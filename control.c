@@ -8,10 +8,18 @@ u8 reserved_after_output[8];
 u8 feature_bytes[8], endpoint_state[8];
 
 enum {
+    USB_IN = 0x80,
+    USB_CLASS = 0x20,
+    USB_VENDOR = 0x40,
+    USB_DEVICE = 0,
+    USB_INTERFACE = 1,
+    USB_ENDPOINT = 2
+};
+
+enum {
     USB_GET_DESCRIPTOR = 6,
     USB_SET_FEATURE = 3,
     USB_SET_INTERFACE = 11,
-    STRING_OS = 0xee,
     HID_GET_REPORT = 1,
     HID_GET_IDLE = 2,
     HID_GET_PROTOCOL = 3,
@@ -42,6 +50,17 @@ static int request_error;
 static const u8 *ep_src;
 static u16 ep_total_len;
 
+void route_report(u8 *p, u32 len)
+{
+    if (len > 1 && p) {
+        if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND)
+            track_output(p, len);
+        else if (!p[0] && p[1] == 8 && output_active(p, len))
+            return;
+    }
+    handle_output(p, len);
+}
+
 static inline void receive_out(unsigned flags, int ep)
 {
     const int bit = 1 << ep;
@@ -55,17 +74,6 @@ static inline void receive_out(unsigned flags, int ep)
         buf[i] = usbhw_read_ep_data(ep);
     route_report(buf, n);
     usbhw_data_ep_ack(ep);
-}
-
-void route_report(u8 *p, u32 len)
-{
-    if (len > 1 && p) {
-        if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND)
-            track_output(p, len);
-        else if (!p[0] && p[1] == 8 && output_active(p, len))
-            return;
-    }
-    handle_output(p, len);
 }
 
 void store_callback(UsbCallback value)
@@ -85,23 +93,23 @@ void send_control_chunk(void)
     }
     ep0_sent = n;
     usbhw_reset_ctrl_ep_ptr();
-    if (n)
+    if (n) {
         while (n--)
             usbhw_write_ctrl_ep_data(*ep_src++);
-    else
+    } else
         usbhw_write_ctrl_ep_data(0);
 }
 
 void get_descriptor(void)
 {
     u16 value = setup.value;
-    ep_src = 0;
+    ep_src = NULL;
     ep_bytes_remaining = 0;
     switch (value >> 8) {
         case DESC_DEVICE:
             ep_src = get_device();
             ep_bytes_remaining = sizeof(struct device_id);
-            usbhw_data_ep_ack(5);
+            usbhw_data_ep_ack(EP_XINPUT_OUT);
             select_direct();
             break;
         case DESC_CONFIG:
@@ -109,18 +117,18 @@ void get_descriptor(void)
             ep_bytes_remaining = size_configuration();
             break;
         case DESC_STRING:
-            if ((u8)value == 0) {
+            if ((u8)value == STRING_LANGUAGE) {
                 ep_src = get_language();
                 ep_bytes_remaining = 4;
-            } else if ((u8)value == 1) {
+            } else if ((u8)value == STRING_MANUFACTURER) {
                 ep_src = get_manufacturer();
                 ep_bytes_remaining = size_manufacturer();
-            } else if ((u8)value == 2) {
-                ep_src = get_serial();
-                ep_bytes_remaining = size_serial();
-            } else if ((u8)value == 3) {
+            } else if ((u8)value == STRING_PRODUCT) {
                 ep_src = get_product();
                 ep_bytes_remaining = size_product();
+            } else if ((u8)value == STRING_SERIAL) {
+                ep_src = get_serial();
+                ep_bytes_remaining = size_serial();
             } else if ((u8)value == STRING_OS) {
                 ep_src = get_os_string();
                 ep_bytes_remaining = size_os_string();
@@ -182,7 +190,7 @@ void set_hid(int data)
                 case HID_FEATURE:
                     if (data) {
                         usbhw_reset_ctrl_ep_ptr();
-                        for (int i = 0; i < 8; i++)
+                        for (size_t i = 0; i < sizeof feature_bytes; i++)
                             feature_bytes[i] = usbhw_read_ctrl_ep_data();
                     }
                     break;
@@ -199,7 +207,7 @@ void set_hid(int data)
             if (data)
                 (void)usbhw_read_ctrl_ep_data();
             hid_protocol_mode = id;
-            reg_usb_ep_ctrl(2) = 0;
+            reg_usb_ep_ctrl(EP_DESKTOP) = 0;
             break;
         default:
             request_error = 1;
@@ -213,15 +221,13 @@ void get_hid(void)
             usbhw_write_ctrl_ep_data(0);
             break;
         case HID_GET_REPORT:
-            if (setup.value == 0x305) {
+            if (setup.value == ((HID_FEATURE << 8) | VENDOR_REPORT_ID)) {
                 usbhw_write_ctrl_ep_data(4);
                 usbhw_write_ctrl_ep_data(0x55);
                 usbhw_write_ctrl_ep_data(0x91);
                 usbhw_write_ctrl_ep_data(1);
-                usbhw_write_ctrl_ep_data(hid_info[0]);
-                usbhw_write_ctrl_ep_data(hid_info[1]);
-                usbhw_write_ctrl_ep_data(hid_info[2]);
-                usbhw_write_ctrl_ep_data(hid_info[3]);
+                for (size_t i = 0; i < sizeof hid_info; i++)
+                    usbhw_write_ctrl_ep_data(hid_info[i]);
             }
             break;
         case HID_GET_IDLE:
@@ -242,11 +248,11 @@ void control_request(u8 data)
     u16 n = setup.length;
     usbhw_reset_ctrl_ep_ptr();
     switch (type) {
-        case 0:
+        case USB_DEVICE:
             if ((u8)setup.value)
                 usb_configured = 1;
             break;
-        case 1:
+        case USB_INTERFACE:
             if (code == USB_SET_INTERFACE)
                 break;
             if (code == USB_SET_FEATURE) {
@@ -254,30 +260,30 @@ void control_request(u8 data)
                 interface_delay = 1;
             }
             break;
-        case 0x21:
+        case USB_CLASS | USB_INTERFACE:
             set_hid(data);
             break;
-        case 0x22:
-        case 0xa2:
+        case USB_CLASS | USB_ENDPOINT:
+        case USB_IN | USB_CLASS | USB_ENDPOINT:
             break;
-        case 0x80:
+        case USB_IN | USB_DEVICE:
             if (code == USB_GET_DESCRIPTOR) {
                 if (!data)
                     get_descriptor();
                 send_control_chunk();
             }
             break;
-        case 0x81:
+        case USB_IN | USB_INTERFACE:
             if (code == USB_GET_DESCRIPTOR) {
                 if (!data)
                     get_hid_descriptor();
                 send_control_chunk();
             }
             break;
-        case 0xa1:
+        case USB_IN | USB_CLASS | USB_INTERFACE:
             get_hid();
             break;
-        case 0xc0:
+        case USB_IN | USB_VENDOR | USB_DEVICE:
             if (code == 1) {
                 if (n != 4)
                     break;
@@ -303,10 +309,10 @@ void control_request(u8 data)
                 }
             }
             break;
-        case 0xc1:
+        case USB_IN | USB_VENDOR | USB_INTERFACE:
             if (code != 1)
                 break;
-            if (n == 20) {
+            if (n == XINPUT_SIZE) {
                 if (!data) {
                     ep_src = get_xinput_caps();
                     ep_bytes_remaining = size_xinput_caps();
@@ -351,13 +357,11 @@ void usb_data(void)
     control_request(1);
     if (request_error)
         usbhw_write_ctrl_ep_ctrl(FLD_EP_DAT_STALL);
-    else {
-        if (!(ep_total_len & (EP_CONTROL_SIZE - 1)) && !ep0_sent && ep_requested != ep_total_len) {
-            reg_usb_sups_cyc_cali = 0x18;
-            usbhw_write_ctrl_ep_ctrl(FLD_EP_DAT_ACK);
-        } else
-            usbhw_write_ctrl_ep_ctrl(FLD_EP_DAT_ACK);
-    }
+    else if (!(ep_total_len & (EP_CONTROL_SIZE - 1)) && !ep0_sent && ep_requested != ep_total_len) {
+        reg_usb_sups_cyc_cali = 0x18;
+        usbhw_write_ctrl_ep_ctrl(FLD_EP_DAT_ACK);
+    } else
+        usbhw_write_ctrl_ep_ctrl(FLD_EP_DAT_ACK);
 }
 
 void poll_usb(void)
@@ -384,23 +388,23 @@ void poll_usb(void)
             usbhw_write_ctrl_ep_ctrl(FLD_EP_STA_ACK);
     }
     flags = usbhw_get_eps_irq();
-    receive_out(flags, 6);
-    receive_out(flags, 5);
+    receive_out(flags, EP_CONTROLLER_OUT);
+    receive_out(flags, EP_XINPUT_OUT);
     if (reg_irq_src & FLD_IRQ_USB_RST_EN) {
         hid_protocol_mode = 1;
         reg_irq_src |= FLD_IRQ_USB_RST_EN;
-        for (int i = 0; i < 8; i++) {
+        for (size_t i = 0; i < sizeof endpoint_state; i++) {
             reg_usb_ep_ctrl(i) = 0;
             endpoint_state[i] = 0;
         }
-        usbhw_data_ep_ack(5);
-        usbhw_data_ep_ack(6);
+        usbhw_data_ep_ack(EP_XINPUT_OUT);
+        usbhw_data_ep_ack(EP_CONTROLLER_OUT);
     }
 }
 
 void init_usb_irq(void)
 {
-    usbhw_enable_manual_interrupt(0xa0);
+    usbhw_enable_manual_interrupt(FLD_CTRL_EP_AUTO_STD | FLD_CTRL_EP_AUTO_DESC);
     reg_usb_ep_en = 0xff;
 }
 
@@ -409,10 +413,10 @@ void init_usb_fifo(void)
     reg_usb_iso_mode &= 0x3f;
     init_usb_irq();
     reg_usb_mdev &= ~8;
-    reg_usb_ep_buf_addr(1) = 0x20;
-    reg_usb_ep_buf_addr(2) = 0x40;
-    reg_usb_ep_buf_addr(3) = 0x60;
-    reg_usb_ep_buf_addr(4) = 0x80;
-    reg_usb_ep_buf_addr(5) = 0xc0;
-    reg_usb_ep_buf_addr(6) = 0xe0;
+    reg_usb_ep_buf_addr(EP_XINPUT) = 0x20;
+    reg_usb_ep_buf_addr(EP_DESKTOP) = 0x40;
+    reg_usb_ep_buf_addr(EP_CONTROLLER) = 0x60;
+    reg_usb_ep_buf_addr(EP_VENDOR) = 0x80;
+    reg_usb_ep_buf_addr(EP_XINPUT_OUT) = 0xc0;
+    reg_usb_ep_buf_addr(EP_CONTROLLER_OUT) = 0xe0;
 }

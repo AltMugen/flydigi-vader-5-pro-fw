@@ -11,9 +11,9 @@
 0ac4 receive_payload
 0cc8 accept_link
 0d78 parse_response
-0e54 other_timer
+0e54 desktop_timer
 0fc0 parse_input
-1348 usb_ep1
+1348 send_xinput
 13d0 make_xinput
 1434 extend_xinput
 3710 queue_command

@@ -8,8 +8,8 @@
 u8 radio_link_state = 0;
 u32 link_since = 0;
 u8 rf_hop_position = 0;
-u8 link_rx_seq = 0;
-u32 got_response = 0;
+static u8 link_rx_seq = 0;
+static u32 got_response = 0;
 u8 payload_seen = 0;
 
 u8 usb_tx_pool[4][80] = {{0}};
@@ -19,7 +19,7 @@ u16 stat_0x8431DC = 0;
 
 enum { PAIRED_RX_WAIT = 550 };
 
-PairPacket pair_packet = {11, 10, RF_KIND_PAIR, 0x0c0c0c0c, 0x0c0c0c0c};
+static PairPacket pair_packet = {11, 10, RF_KIND_PAIR, 0x0c0c0c0c, 0x0c0c0c0c};
 Packet tx = {
     .dma_length = sizeof tx.body + 2, .radio_length = sizeof tx.body + 1, .kind = RF_KIND_DATA};
 u8 last_ef = 1;

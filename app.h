@@ -3,15 +3,10 @@
 
 #include "state.h"
 
-extern u8 target_channel_index, last_ef, default_input_mode, axis_mode;
-extern u8 hop_channels[CHANNEL_COUNT];
-extern volatile u32 rx_window;
-
 /* Radio test */
 void single_tone(u8 level, signed char channel);
 
 /* control.c */
-void route_report(u8 *p, u32 len);
 void store_callback(UsbCallback value);
 void poll_usb(void);
 void init_usb_fifo(void);
@@ -61,7 +56,7 @@ int clear_unit(void);
 
 /* host.c */
 void filter_axes(u16 *axis, int mode);
-void other_timer(void);
+void desktop_timer(void);
 void set_usb_pullup(int on);
 void track_output(const u8 *p, u32 len);
 void expire_output(void);
@@ -70,10 +65,13 @@ void configure_uart(void);
 void remember_output(const u8 *p, u8 n);
 void repeat_output(void);
 
-/* desktop.c */
-void clear_extra(FullInput *p, u8 *last);
-
 /* endpoints.c */
+int send_controller(const u8 *src, u8 n);
+int send_vendor(const u8 *src, u8 n);
+int send_keyboard(u8 mods, const u8 *keys);
+int send_mouse(u8 buttons, int x, int y, int scroll);
+int send_consumer(u8 buttons);
+int send_system(u16 buttons);
 void uart_reply(u8 size, const void *data);
 u8 byte_sum(const u8 *p, unsigned n);
 void reset_queues(void);
@@ -85,7 +83,7 @@ int report_changed(const u8 *report, u8 n);
 /* cache.c */
 void handle_output(const u8 *src, u32 len);
 void uart_irq(void);
-int usb_ep1(const u8 *src, u8 n);
+int send_xinput(const u8 *src, u8 n);
 void decay(void);
 void stage_ef(const Report *p);
 void stage_xinput(const XReport *p);

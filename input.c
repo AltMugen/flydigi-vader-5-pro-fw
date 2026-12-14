@@ -49,7 +49,7 @@ static inline void send_gamepad(const FullInput *p)
     filter_axes(report.axes, axis_mode);
     if (memcmp(&last_xinput_report, &report, XINPUT_SIZE)) {
         /* Keep the new report even when EP1 is busy. */
-        usb_ep1((u8 *)&report, XINPUT_SIZE);
+        send_xinput((u8 *)&report, XINPUT_SIZE);
         last_xinput_report = report;
     }
 }
@@ -94,7 +94,7 @@ static inline void dispatch_report(const u8 *raw)
                 XReport *short_packet = short_input(packet);
                 /* The prefix puts the short report axes at an odd address. */
                 filter_axes(short_packet->axes, axis_mode);
-                usb_ep1((u8 *)short_packet, XINPUT_SIZE);
+                send_xinput((u8 *)short_packet, XINPUT_SIZE);
             } else
                 stage_xinput(short_input(packet));
         } else if (packet->type == INPUT_FORGET_PEER) {
@@ -123,7 +123,7 @@ static inline void dispatch_report(const u8 *raw)
     } else if (desktop_active == PATH_DIRECT_USB) {
         u8 copy[REPORT_SIZE];
         memcpy(copy, packet->bytes, REPORT_SIZE);
-        send_other(copy, REPORT_SIZE);
+        send_controller(copy, REPORT_SIZE);
     } else if (app_config.mode == MODE_RADIO)
         queue_command(&radio_command_queue, packet->bytes, REPORT_SIZE);
 }

@@ -20,8 +20,8 @@ enum {
 #define FLASH_ERASED_WORD 0xffffffffu
 #define FLASH_ERASED_BYTE 0xff
 
-extern int load_record(u32 base, void *dst, u8 size);
-extern int append_record(u32 base, u32 size, void *src, u32 *last);
-extern int check_image_crc(u32 initial, u32 base);
+int load_record(u32 base, void *dst, u8 size);
+int append_record(u32 base, u32 size, void *src, u32 *last);
+int check_image_crc(u32 initial, u32 base);
 
 #endif

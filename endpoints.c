@@ -48,9 +48,9 @@ _attribute_ram_code_sec_ u8 byte_sum(const u8 *p, unsigned n)
     return sum;
 }
 
-int send_other(const u8 *src, u8 n)
+int send_controller(const u8 *src, u8 n)
 {
-    return write_endpoint(EP_OTHER, src, n);
+    return write_endpoint(EP_CONTROLLER, src, n);
 }
 
 int send_vendor(const u8 *src, u8 n)
@@ -65,7 +65,7 @@ int send_desktop(const u8 *src, u8 n)
 
 int send_keyboard(u8 mods, const u8 *keys)
 {
-    u8 msg[9] = {1, mods};
+    u8 msg[9] = {KEYBOARD_ID, mods};
     msg[3] = keys[0];
     msg[4] = keys[1];
     msg[5] = keys[2];
@@ -87,7 +87,7 @@ static inline int clamp_delta(int x)
 int send_mouse(u8 buttons, int x, int y, int scroll)
 {
     u8 msg[5];
-    msg[0] = 3;
+    msg[0] = MOUSE_ID;
     x = clamp_delta(x);
     y = clamp_delta(y);
     scroll = clamp_delta(scroll);
@@ -100,13 +100,13 @@ int send_mouse(u8 buttons, int x, int y, int scroll)
 
 int send_consumer(u8 buttons)
 {
-    u8 msg[3] = {4, buttons};
+    u8 msg[3] = {CONSUMER_ID, buttons};
     return send_desktop(msg, sizeof msg);
 }
 
 int send_system(u16 buttons)
 {
-    u8 msg[3] = {5, buttons, (buttons >> 8) & 63};
+    u8 msg[3] = {SYSTEM_ID, buttons, (buttons >> 8) & 63};
     return send_desktop(msg, sizeof msg);
 }
 

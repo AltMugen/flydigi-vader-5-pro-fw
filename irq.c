@@ -10,7 +10,7 @@ _attribute_ram_code_sec_ void irq_handler(void)
             decay();
             tx_timer();
         } else if (app_config.mode == MODE_USB)
-            other_timer();
+            desktop_timer();
         reg_tmr_sta = FLD_TMR_STA_TMR0;
     }
     if (app_config.mode == MODE_RADIO)

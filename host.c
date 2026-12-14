@@ -10,9 +10,9 @@ u8 uart_status = 0;
 u32 last_desktop_tick = 0;
 u8 last_uart_input[REPORT_SIZE] = {0};
 FullInput desktop_input = {.type = 0};
-u8 output_copy[REPORT_SIZE] = {0};
+static u8 output_copy[REPORT_SIZE] = {0};
 u8 desktop_dirty_mask = 0;
-u32 output_start_tick = 0;
+static u32 output_start_tick = 0;
 
 u8 desktop_active = PATH_STARTUP;
 
@@ -43,7 +43,7 @@ _attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode)
     }
 }
 
-_attribute_ram_code_sec_ void other_timer(void)
+_attribute_ram_code_sec_ void desktop_timer(void)
 {
     if (desktop_active != PATH_DIRECT_USB)
         return;

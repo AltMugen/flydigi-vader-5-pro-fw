@@ -66,7 +66,7 @@ _attribute_ram_code_sec_ void uart_irq(void)
         uart_clear_parity_error();
 }
 
-_attribute_ram_code_sec_ int usb_ep1(const u8 *src, u8 n)
+_attribute_ram_code_sec_ int send_xinput(const u8 *src, u8 n)
 {
     if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
         reg_usb_ep_ctrl(EP_XINPUT) = 0;
@@ -214,7 +214,7 @@ void report_mode(const u8 *p, u8 n)
     data[6] = power;
     data[7] = channel;
     data[8] = byte_sum(data + 2, 6);
-    send_other(data, REPORT_SIZE);
+    send_controller(data, REPORT_SIZE);
 }
 
 void report_version(const u8 *p, u8 n)
@@ -224,7 +224,7 @@ void report_version(const u8 *p, u8 n)
     data[7] = RF_VERSION_LO;
     data[8] = RF_VERSION_HI;
     data[9] = byte_sum(data + 2, 7);
-    send_other(data, REPORT_SIZE);
+    send_controller(data, REPORT_SIZE);
 }
 
 void handle_output(const u8 *src, u32 len)
@@ -252,7 +252,7 @@ void handle_output(const u8 *src, u32 len)
             uart_reply(REPORT_SIZE, p);
         }
     } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
-        send_other(p, REPORT_SIZE);
+        send_controller(p, REPORT_SIZE);
     }
     memset(p, 0, sizeof host_frame);
 }
@@ -305,6 +305,6 @@ void clear_ef(void)
 
 void forward_ef(void)
 {
-    send_other(last_ef_report.bytes, REPORT_SIZE);
+    send_controller(last_ef_report.bytes, REPORT_SIZE);
     ef_cache_pending = 0;
 }

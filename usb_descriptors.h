@@ -12,6 +12,8 @@ enum {
     DESC_REPORT = 0x22,
 };
 
+enum { STRING_LANGUAGE, STRING_MANUFACTURER, STRING_PRODUCT, STRING_SERIAL, STRING_OS = 0xee };
+
 struct device_id {
     u8 length, type;
     u16 usb;
@@ -37,8 +39,8 @@ DECLARE_DESCRIPTOR(xinput_caps);
 DECLARE_DESCRIPTOR(xinput_zero);
 DECLARE_DESCRIPTOR(configuration);
 DECLARE_DESCRIPTOR(manufacturer);
-DECLARE_DESCRIPTOR(serial);
 DECLARE_DESCRIPTOR(product);
+DECLARE_DESCRIPTOR(serial);
 #undef DECLARE_DESCRIPTOR
 
 #endif

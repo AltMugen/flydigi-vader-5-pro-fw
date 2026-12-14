@@ -11,16 +11,12 @@ STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
 extern u8 desktop_active;
 extern const u8 masks[4], diff_masks[4];
-extern void merge_desktop(u8, const FullInput *, u8, Desktop *);
-extern u8 stage_desktop(const Desktop *, const Desktop *, FullInput *, u8 *);
-extern int send_other(const u8 *, u8);
-extern int send_vendor(const u8 *, u8);
-extern int send_desktop(const u8 *, u8);
-extern int send_keyboard(u8, const u8 *);
-extern int send_mouse(u8, int, int, int);
-extern int send_system(u16);
-extern int send_consumer(u8);
-extern int desktop_empty(const Desktop *);
-extern void clear_desktop(Desktop *);
-extern void record_desktop(u8, const FullInput *, Desktop *);
+
+int desktop_empty(const Desktop *s);
+void clear_desktop(Desktop *s);
+void clear_extra(FullInput *p, u8 *last);
+void merge_desktop(u8 groups, const FullInput *p, u8 high, Desktop *held_state);
+u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pending);
+void record_desktop(u8 index, const FullInput *p, Desktop *s);
+
 #endif

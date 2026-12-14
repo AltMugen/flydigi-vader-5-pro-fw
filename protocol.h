@@ -60,9 +60,19 @@ enum { CHANNEL_COUNT = 10, SCAN_COUNT = 15, SCORE_ROUNDS = 2, MISS_THRESHOLD = 1
 
 enum { RF_VERSION_LO = 0x48, RF_VERSION_HI = 0x10 };
 
-enum { EP_CONTROL_SIZE = 8, EP_XINPUT = 1, EP_DESKTOP = 2, EP_OTHER = 3, EP_VENDOR = 4 };
+enum {
+    EP_CONTROL_SIZE = 8,
+    EP_XINPUT = 1,
+    EP_DESKTOP = 2,
+    EP_CONTROLLER = 3,
+    EP_VENDOR = 4,
+    EP_XINPUT_OUT = 5,
+    EP_CONTROLLER_OUT = 6
+};
 
+/* The EE group bits differ from the report IDs on the desktop interface. */
 enum { MOUSE = 2, KEYBOARD = 4, CONSUMER = 8, SYSTEM = 16 };
+enum { KEYBOARD_ID = 1, MOUSE_ID = 3, CONSUMER_ID = 4, SYSTEM_ID = 5 };
 
 typedef struct {
     u8 type, groups;
