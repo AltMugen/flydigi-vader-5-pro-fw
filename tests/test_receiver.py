@@ -293,22 +293,43 @@ def compare_desktop(trace):
 
 
 def feedback(trace):
-    # Ordinary motor commands overwrite the front entry. The two one-shot
-    # patterns queue a separate command without changing the repeat state.
-    for left, right, repeats in ((0, 0, 2), (9, 21, 255), (0xAA, 0, 255),
-                                 (0xAA, 0xAA, None), (0xBB, 0xBB, None)):
+    # The two one-shot pairs enqueue a new command and leave prior repeats intact.
+    src = 0x3900
+    for left, right in product((0, 9, 0xAA, 0xBB), (0, 21, 0xAA, 0xBB)):
         ram = initial()
-        src = 0x3900
         for motors in ((7, 8), (left, right)):
-            ram[src : src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
+            ram[src:src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
             trace.run("handle_output", ram, RAM + src, 8)
         first = offset("command_storage")
-        if repeats is None:
-            assert ram[first + 5 : first + 7] == bytes([7, 8])
+        once = left == right and left in (0xAA, 0xBB)
+        assert ram[offset("radio_tx_queue") + 6] == 1 + once
+        if once:
+            assert ram[first + 5:first + 7] == bytes([7, 8])
             first += 39
-            repeats = 255
-        assert ram[first : first + 7] == bytes([10, 2, 0x5A, 0xA5, 0xBA, left, right])
+        assert ram[first:first + 7] == bytes([10, 2, 0x5A, 0xA5, 0xBA, left, right])
+        repeats = 255 if left or right else 2
         assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == repeats
+        cache = offset("repeat_data")
+        assert ram[cache + 3:cache + 5] == bytes([7, 8] if once else [left, right])
+
+
+def usb_feedback(trace):
+    # Only a BA command at the front can be replaced during initial attachment.
+    for command in (None, 0x53, 0xBA):
+        ram = initial()
+        first = offset("command_storage")
+        cache = offset("repeat_data")
+        if command is not None:
+            ram[offset("radio_tx_queue") + 6] = 1
+            ram[first:first + 12] = bytes([10, 2, 0x5A, 0xA5, command, 7, 8]) + bytes(5)
+        previous = ram[first:first + 12]
+        trace.run("usb_changed", ram, 1)
+        greeting = bytes.fromhex("5a a5 ba 30 30") + bytes(5)
+        replaced = command == 0xBA
+        assert ram[first:first + 12] == (bytes([10, 2]) + greeting if replaced else previous)
+        assert ram[cache:cache + 10] == (greeting[:3] + bytes(7) if replaced else greeting)
+        assert ram[offset("last_usb")] == (0 if replaced else 1)
+        assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == 254
 
 
 def repeat_feedback(trace):
@@ -502,6 +523,7 @@ if __name__ == "__main__":
     desktop(trace)
     compare_desktop(trace)
     feedback(trace)
+    usb_feedback(trace)
     repeat_feedback(trace)
     reconnect(trace)
     pairing(trace)

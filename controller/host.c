@@ -53,18 +53,19 @@ void set_usb_pullup(int on)
 
 void track_output(const u8 *p, u32 len)
 {
-    if ((u8)len < REPORT_SIZE || !p || p[0] != SYNC_FIRST || p[1] != SYNC_SECOND)
+    const Report *report = (const Report *)p;
+    if ((u8)len < REPORT_SIZE || !report ||
+        report->sync[0] != SYNC_FIRST || report->sync[1] != SYNC_SECOND)
         return;
-    enum { COMMAND = 2, LENGTH, OPERATION, TARGET, STATE };
-    if (p[COMMAND] == CMD_OUTPUT_TIMED) {
-        if (p[LENGTH] == 27) {
+    if (report->command == CMD_OUTPUT_TIMED) {
+        if (report->output.length == 27) {
             output_flags |= OUTPUT_TIMED;
             output_start_tick = clock_time();
         }
-    } else if (p[COMMAND] == CMD_OUTPUT_STATE && p[LENGTH] > 4 && p[LENGTH] < 30 &&
-               p[OPERATION] == 1) {
+    } else if (report->command == CMD_OUTPUT_STATE && report->output.length > 4 &&
+               report->output.length < 30 && report->output.operation == 1) {
         u8 mask, active_state;
-        switch (p[TARGET]) {
+        switch (report->output.target) {
             case 0:
                 mask = 1;
                 active_state = 3;
@@ -92,7 +93,7 @@ void track_output(const u8 *p, u32 len)
             default:
                 return;
         }
-        if (p[STATE] == active_state)
+        if (report->output.state == active_state)
             output_flags |= mask;
         else
             output_flags &= ~mask;

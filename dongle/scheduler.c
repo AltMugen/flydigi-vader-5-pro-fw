@@ -234,20 +234,15 @@ void queue_output(u8 enabled)
         queue_command(&radio_tx_queue, output_data.bytes, output_length);
 }
 
-/* Return one if the caller needs to enqueue the new command. */
-static inline u8 replace_queued_output(void)
+/* The caller has checked that the queue is nonempty. Only a motor
+ * command at the front may be replaced in place. */
+static inline Command *front_output(void)
 {
-    if (queue_size(&radio_tx_queue)) {
-        Command *cmd = queue_front(&radio_tx_queue);
-        switch (cmd->data[offsetof(Report, command)]) {
-            case CMD_OUTPUT:
-                memcpy(cmd->data, output_data.bytes, output_length);
-                return 0;
-        }
-    }
-    return 1;
+    Command *cmd = queue_front(&radio_tx_queue);
+    return cmd->data[offsetof(Report, command)] == CMD_OUTPUT ? cmd : NULL;
 }
 
+/* Return one when the caller must enqueue a separate command. */
 u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
 {
     RumbleCommand *cmd = &output_data.rumble;
@@ -279,7 +274,15 @@ repeat:
         repeat_count = REPEAT_CONTINUOUS;
     repeat_length = RUMBLE_BYTES;
     memcpy(repeat_data.bytes, output_data.bytes, RUMBLE_BYTES);
-    return replace_queued_output();
+
+    if (queue_size(&radio_tx_queue)) {
+        Command *first = front_output();
+        if (first) {
+            memcpy(first->data, output_data.bytes, output_length);
+            return 0;
+        }
+    }
+    return 1;
 }
 
 void report_mode(const ModeRequest *request, u8 n)
@@ -302,8 +305,8 @@ void usb_changed(u8 status)
         memset(repeat_data.bytes + offset, 0, sizeof *initial - offset);
         repeat_count = 254;
         if (queue_size(&radio_tx_queue)) {
-            Command *cmd = queue_front(&radio_tx_queue);
-            if (cmd->data[offsetof(Report, command)] == CMD_OUTPUT) {
+            Command *cmd = front_output();
+            if (cmd) {
                 memcpy(cmd->data, repeat_data.bytes, repeat_length);
                 initial->low_frequency = 0;
                 initial->high_frequency = 0;

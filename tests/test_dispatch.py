@@ -380,6 +380,18 @@ def output_flags():
         active = state == (3 if target < 16 else 2)
         assert out[flags] == (previous | mask if active else previous & ~mask)
 
+    # The length inside the report and the USB transfer length are independent.
+    for length, operation, size in product((4, 5, 29, 30), (0, 1), (31, 32)):
+        ram = bytearray(0x4000)
+        ram[0x600:0x607] = bytes([0x5A, 0xA5, 0x53, length, operation, 2, 3])
+        _, out, *_ = track.check(ram, SCRATCH, size)
+        assert out[flags] == (3 if size == 32 and operation and 5 <= length < 30 else 0)
+    for length in (26, 28):
+        ram = bytearray(0x4000)
+        ram[0x600:0x604] = bytes([0x5A, 0xA5, 0x57, length])
+        _, out, *_ = track.check(ram, SCRATCH, 32)
+        assert not out[flags]
+
     ram = bytearray(0x4000)
     ram[flags] = 15
     ram[0x600:0x604] = bytes.fromhex("5aa5571b")

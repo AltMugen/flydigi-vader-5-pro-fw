@@ -186,6 +186,11 @@ COMMON symbol name can change the final layout.
    can be distinguished from a reply to the current request. The scheduler
    favors fewer attempts and breaks ties by age. Commands expire after 30 ms.
 
+The [controller](controller/host.c) tracks the state of six targets
+in 0x53 reports. Each target selects one or both bits in a pair of
+output flags. A 0x57 report with length 27 starts a 50 ms timeout.
+When that timer expires the controller clears all output flags.
+
 The [USB feedback path](dongle/scheduler.c) translates an eight-byte XInput
 output report into a ten-byte radio command. Most motor updates replace
 an existing 0xBA command at the front of the queue. AA/AA and BB/BB are

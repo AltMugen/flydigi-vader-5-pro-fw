@@ -160,6 +160,11 @@ typedef union {
             struct {
                 u8 low_frequency, high_frequency;
             } rumble;
+            /* Both 0x53 and 0x57 carry a length. Only 0x53 uses the
+             * operation, target and state fields in the controller. */
+            struct {
+                u8 length, operation, target, state;
+            } output;
             struct {
                 u8 type, value;
             };
@@ -174,6 +179,7 @@ STATIC_ASSERT(radio_report_size, sizeof(Report) == REPORT_SIZE);
 STATIC_ASSERT(device_info_version, offsetof(Report, device_info.receiver_hi) == 17);
 STATIC_ASSERT(link_status_layout,
               offsetof(Report, link.transport) == 4 && offsetof(Report, link.version_hi) == 7);
+STATIC_ASSERT(output_layout, offsetof(Report, output.length) == 3 && offsetof(Report, output.state) == 6);
 STATIC_ASSERT(rumble_layout,
               offsetof(Report, rumble.low_frequency) == offsetof(XOutput, low_frequency) &&
                   offsetof(Report, rumble.high_frequency) == offsetof(XOutput, high_frequency));
