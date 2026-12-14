@@ -1,12 +1,9 @@
 /* Boot settings, device identity and pairing. */
 #include "driver.h"
 #include "app.h"
-#include "b80_registers.h"
 #include "storage.h"
 
 u32 link_tick;
-
-static u16 watchdog_period;
 
 int load_record(u32 base, void *dst, u8 size)
 {
@@ -69,7 +66,7 @@ int main(void)
     cpu_wakeup_init(0);
     wd_32k_stop();
     load_calibration();
-    clock_init(0xf20);
+    clock_init(SYS_CLK_48M_Crystal);
     gpio_init(1);
     app_config[0] = 0;
     app_config[2] = 3;
@@ -83,16 +80,13 @@ int main(void)
     random_generator_init();
     read_image_crc();
     load_settings();
-    unit_record = load_record(0x1a000, &unit_id, 4);
+    unit_record = load_record(UNIT_RECORD_BASE, &unit_id, sizeof unit_id);
     init_io();
     reset_queues();
-    watchdog_period = 146;
-    TIMER2_TICK = 0;
-    TIMER_CTRL = (TIMER_CTRL & 0xff8001ffu) | (146u << 9);
-    TIMER_CTRL |= 0x40;
-    TIMER_CTRL |= 0x800000;
+    wd_set_interval_ms(800, SYSTEM_CLOCK_HZ / 1000);
+    wd_start();
     for (;;) {
-        TIMER_STATUS = 8;
+        wd_clear();
         run_cycle();
     }
 }

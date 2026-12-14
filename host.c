@@ -2,9 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "uart.h"
-#include "compiler.h"
+#include "timer.h"
 #include "app.h"
-#include "b80_registers.h"
 
 u8 desktop_active = PATH_STARTUP;
 const AxisMode axis_modes[6] = {{0xffc0, 0x7fc0}, {0xff00, 0x7f00}, {0xffc0, 0x7fc0},
@@ -34,7 +33,7 @@ _attribute_ram_code_sec_ void other_timer(void)
 {
     if (desktop_active != PATH_DIRECT_USB)
         return;
-    if (!desktop_empty(&held) && SYSTEM_TICK - last_desktop_tick > TICKS_MS(200)) {
+    if (!desktop_empty(&held) && clock_time_exceed(last_desktop_tick, 200 * 1000)) {
         clear_desktop(&held);
         stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
     }
@@ -96,7 +95,7 @@ void track_output(const u8 *p, u32 len)
     if (p[2] == 0x57) {
         if (p[3] == 27) {
             output_flags |= 16;
-            output_since = SYSTEM_TICK;
+            output_since = clock_time();
         }
     } else if (p[2] == 0x53 && p[3] > 4 && p[3] < 30 && p[4] == 1) {
         u8 mask, state;
@@ -137,7 +136,7 @@ void track_output(const u8 *p, u32 len)
 
 void expire_output(void)
 {
-    if ((output_flags & 16) && SYSTEM_TICK - output_since > TICKS_MS(50))
+    if ((output_flags & 16) && clock_time_exceed(output_since, 50 * 1000))
         output_flags = 0;
 }
 
@@ -149,17 +148,16 @@ int output_active(const u8 *p, u32 len)
 void configure_uart(void)
 {
     uart_recbuff_init((u8 *)&uart_in, sizeof(uart_in));
-    uart_gpio_set(64, 128);
-    REG8(0x800060) |= 4;
-    REG8(0x800060) &= ~4;
-    uart_init_baudrate(1500000, 48000000, 0, 0);
+    uart_gpio_set(GPIO_PA6, GPIO_PA7);
+    uart_reset();
+    uart_init_baudrate(1500000, SYSTEM_CLOCK_HZ, PARITY_NONE, STOP_BIT_ONE);
     uart_dma_enable(1, 1);
-    IRQ_MASK |= 0x10;
-    DMA_RX_READY = 1;
-    DMA_IRQ_MASK |= 1;
-    UART_RX_TIMEOUT1 |= 64;
+    reg_irq_mask |= FLD_IRQ_DMA_EN;
+    reg_dma_rx_rdy0 = FLD_DMA_IRQ_UART_RX;
+    reg_dma_chn_irq_msk |= FLD_DMA_IRQ_UART_RX;
+    uart_mask_tx_done_irq_enable();
     uart_mask_error_irq_enable();
-    IRQ_MASK |= 64;
+    reg_irq_mask |= FLD_IRQ_UART_EN;
     uart_status = 0;
     reply_pending = 0;
 }
@@ -179,8 +177,8 @@ void repeat_output(void)
         if (app_config[13])
             app_config[13] = 0;
         output_tick = 0;
-    } else if (SYSTEM_TICK - output_time > TICKS_MS(10)) {
-        output_time = SYSTEM_TICK;
+    } else if (clock_time_exceed(output_time, 10 * 1000)) {
+        output_time = clock_time();
         if (app_config[13]) {
             if (++output_tick >= 5) {
                 output_tick = 0;

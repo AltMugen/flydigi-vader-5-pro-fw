@@ -27,8 +27,6 @@ FLAGS = [
     "-fms-extensions",
     "-std=gnu99",
     "-DMCU_CORE_B80=1",
-    "-DMCU_STARTUP_FLASH",
-    "-DBLC_PM_DEEP_RETENTION_MODE_EN=1",
 ]
 
 
@@ -44,9 +42,7 @@ def run(prog, *args):
 def compile_obj(target, src):
     run(
         "gcc",
-        *FLAGS,
-        "-I",
-        CHIP,
+        *(["-DMCU_STARTUP_FLASH"] if src.suffix == ".S" else FLAGS),
         "-I",
         CHIP / "drivers",
         "-I",

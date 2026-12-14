@@ -1,7 +1,7 @@
 /* Fixed-stride packet queues. Slot wrapping follows the original bit mask. */
 #include <string.h>
-#include "app.h"
 #include "driver.h"
+#include "app.h"
 
 void queue_reset(Queue *q)
 {

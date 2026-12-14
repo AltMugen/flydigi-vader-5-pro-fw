@@ -1,10 +1,11 @@
 /* Connection state, transmit scheduling and packet reception. */
-#include <stdbool.h>
 #include <string.h>
 #include "driver.h"
 #include "app.h"
 #include "b80_registers.h"
 #include "storage.h"
+
+enum { PAIRED_RX_WAIT = 550 };
 
 PairPacket pair_packet = {11, 10, 1, 0x0c0c0c0c, 0x0c0c0c0c};
 Packet tx = {36, 35, 2, {0}};
@@ -99,12 +100,12 @@ void init_link(void)
     if (!pairing_enabled) {
         link_state = LINK_PAIRED;
         rx_window = PAIRED_RX_WAIT;
-        state_tick = SYSTEM_TICK;
+        state_tick = clock_time();
         link_timer = 0;
-        link_tick = SYSTEM_TICK;
+        link_tick = clock_time();
     } else {
         link_state = LINK_PAIRING;
-        state_tick = SYSTEM_TICK;
+        state_tick = clock_time();
     }
 
     tx_phase = TX_IDLE;
@@ -120,22 +121,22 @@ void init_io(void)
 {
     radio_init();
     init_link();
-    timer0_set_mode(0, 0, 48000);
-    timer_start(0);
+    timer0_set_mode(TIMER_MODE_SYSCLK, 0, SYSTEM_CLOCK_HZ / 1000);
+    timer_start(TIMER0);
     setup_usb();
     configure_uart();
-    pm_set_suspend_power_cfg(2, 1);
+    pm_set_suspend_power_cfg(PM_POWER_USB, 1);
     irq_enable();
     system_ready = 1;
-    system_tick = SYSTEM_TICK;
+    system_tick = clock_time();
     start_state = 6;
-    gpio_set_func(0x140, 255);
-    GPIO_B_OUTPUT_ENABLE |= 64;
-    gpio_set_input_en(0x140, 1);
-    gpio_setup_up_down_resistor(0x140, 3);
-    cpu_set_gpio_wakeup(0x101, 1, 1);
-    gpio_set_input_en(0x101, 1);
-    gpio_setup_up_down_resistor(0x101, 2);
+    gpio_set_func(GPIO_PB6, AS_GPIO);
+    gpio_set_output_en(GPIO_PB6, 0);
+    gpio_set_input_en(GPIO_PB6, 1);
+    gpio_setup_up_down_resistor(GPIO_PB6, PM_PIN_PULLUP_10K);
+    cpu_set_gpio_wakeup(GPIO_PB0, 1, 1);
+    gpio_set_input_en(GPIO_PB0, 1);
+    gpio_setup_up_down_resistor(GPIO_PB0, PM_PIN_PULLDOWN_100K);
 }
 
 void select_direct(void)
@@ -149,8 +150,9 @@ void update_path(void)
 {
     if (app_config[CFG_MODE] == MODE_EMI)
         return;
-    if (!(GPIO_B_IN & 64)) {
-        if ((USB_HOST_CONNECTED & 128) && (IRQ_SOURCE & 8) && (USB_MDEV & 4)) {
+    if (!gpio_read(GPIO_PB6)) {
+        if ((reg_usb_host_conn & 128) && (reg_irq_src & FLD_IRQ_USB_PWDN_EN) &&
+            (reg_usb_mdev & 4)) {
             if (desktop_active != PATH_USB_IRQ) {
                 desktop_active = PATH_USB_IRQ;
                 app_config[CFG_MODE] = MODE_RADIO;
@@ -182,12 +184,12 @@ void retire(void)
                 if (peer_changed && !save_unit())
                     unit_id = 0;
                 link_state = LINK_PAIRED;
-                rx_window = 550;
+                rx_window = PAIRED_RX_WAIT;
                 link_seen = 1;
                 end_pairing();
                 if (!pairing_enabled) {
                     link_timer = 0;
-                    link_tick = SYSTEM_TICK;
+                    link_tick = clock_time();
                 }
             }
             queue_reset(&short_queue);
@@ -251,8 +253,8 @@ void prepare_frame(void)
 void service_tx(void)
 {
     u32 previous = last_tick;
-    if ((SYSTEM_TICK - previous) > TICKS_MS(2000)) {
-        last_tick = SYSTEM_TICK;
+    if (clock_time_exceed(previous, 2000 * 1000)) {
+        last_tick = clock_time();
         power_state = 1;
     }
     if (tx_phase == TX_IDLE) {
@@ -297,10 +299,10 @@ _attribute_ram_code_sec_ void send_frame(void *src, u32 unused)
     (void)unused;
     radio_power();
     rf_set_channel((s8)hop_channels[channel_idx], 0);
-    RF_START_TICK = SYSTEM_TICK;
-    RF_LL_CTRL3 |= 4;
-    REG8(0x800f00) = 0x85;
-    DMA3_ADDRESS = (u16)(u32)src;
+    RF_START_TICK = clock_time();
+    reg_rf_ll_ctrl_3 |= 4;
+    REG_ADDR8(0xf00) = 0x85;
+    reg_dma3_addr = (u16)(u32)src;
 }
 
 _attribute_ram_code_sec_ void dispatch(void)
@@ -319,7 +321,7 @@ _attribute_ram_code_sec_ void dispatch(void)
         have_reply = 0;
         u32 wait = rx_window;
         send_frame(tx_ptr, wait);
-        RF_IRQ_STATUS = 0xffff;
+        reg_rf_irq_status = 0xffff;
         ready = 0;
         if (sending_ef == 1) {
             sending_ef = 0;
@@ -388,7 +390,7 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
                         app_config[CFG_PACKET_COUNTS] = 1;
                         packet_counter[PACKETS_SENT] = 0;
                         packet_counter[PACKETS_RECEIVED] = 0;
-                        count_start = SYSTEM_TICK;
+                        count_start = clock_time();
                     }
                 }
             } else if (p->body[4] == 2)
@@ -404,29 +406,29 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
 
 _attribute_ram_code_sec_ void radio_irq(void)
 {
-    u16 status = RF_IRQ_STATUS;
+    u16 status = reg_rf_irq_status;
     if (!status)
         return;
-    if (status & RF_IRQ_TX) {
+    if (status & FLD_RF_IRQ_TX) {
         u32 now, wait;
         tx_phase = TX_WAIT_REPLY;
-        RF_IRQ_STATUS = RF_IRQ_TX;
-        now = SYSTEM_TICK;
+        reg_rf_irq_status = FLD_RF_IRQ_TX;
+        now = clock_time();
         wait = rx_window;
-        REG8(0x800f00) = 0x80;
+        REG_ADDR8(0xf00) = 0x80;
         RF_WAIT_TICKS = wait - 1;
         RF_START_TICK = now;
-        RF_LL_CTRL3 |= 4;
-        REG16(0x800f00) = 0x3f86;
+        reg_rf_ll_ctrl_3 |= 4;
+        REG_ADDR16(0xf00) = 0x3f86;
     }
-    if (status & RF_IRQ_RX) {
+    if (status & FLD_RF_IRQ_RX) {
         tx_phase = TX_RECEIVED;
-        RF_IRQ_STATUS = RF_IRQ_RX;
+        reg_rf_irq_status = FLD_RF_IRQ_RX;
     }
-    if (status & RF_IRQ_TIMEOUT) {
+    if (status & FLD_RF_IRQ_FIRST_TIMEOUT) {
         ++timeout_count;
         tx_phase = TX_TIMEOUT;
-        RF_IRQ_STATUS = RF_IRQ_TIMEOUT;
+        reg_rf_irq_status = FLD_RF_IRQ_FIRST_TIMEOUT;
     }
 }
 
@@ -457,7 +459,10 @@ _attribute_ram_code_sec_ int accept_link(u8 *buf)
 _attribute_ram_code_sec_ void parse_response(void)
 {
     u8 *p = receive_buffer;
-    if (!(p[(u16)(REG8(p) + 3)] & 1) && p[0] == (p[4] & 63) + 11) {
+    /* The DMA length is read again when checking the packet length. */
+    const volatile u8 *dma = p;
+    u16 status_offset = dma[0] + 3;
+    if (!(p[status_offset] & 1) && RF_NRF_ESB_PACKET_LENGTH_OK(p)) {
         if (p[5] == 1) {
             if (accept_link(p))
                 have_reply = 1;

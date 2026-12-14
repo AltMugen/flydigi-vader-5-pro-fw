@@ -2,24 +2,23 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
-#include "b80_registers.h"
 
 u8 previous_report[68];
 
 static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
 {
-    if (IRQ_SOURCE & 8) {
-        USB_EP_CTRL(ep) = 0;
+    if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
+        reg_usb_ep_ctrl(ep) = 0;
     } else {
-        if (!USB_HOST_CONNECTED)
-            USB_EP_CTRL(ep) = 0;
+        if (!reg_usb_host_conn)
+            reg_usb_ep_ctrl(ep) = 0;
         else {
-            if (USB_EP_CTRL(ep) & USB_EP_BUSY)
+            if (usbhw_is_ep_busy(ep))
                 return 0;
-            USB_EP_PTR(ep) = 0;
+            usbhw_reset_ep_ptr(ep);
             for (u8 i = 0; i < n; i++)
-                USB_EP_DATA(ep) = src[i];
-            USB_EP_CTRL(ep) = 1;
+                usbhw_write_ep_data(ep, src[i]);
+            usbhw_data_ep_ack(ep);
         }
     }
     return 1;

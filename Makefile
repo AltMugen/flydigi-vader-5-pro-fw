@@ -26,8 +26,7 @@ endif
 
 CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
           -ffunction-sections -fdata-sections -finline-small-functions -fms-extensions
-CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN=1 \
-            -I$(CHIP) -I$(DRIVERS) -I$(F5_SDK)/common
+CPPFLAGS := -I$(DRIVERS) -I$(F5_SDK)/common
 
 # The order of the objects determines the order of flash and RAM code.
 APP := irq control queue reports settings entry update state radio link cycle storage \
@@ -57,20 +56,20 @@ $(BUILD)/libdriver.a: $(SDK_LIB) $(BUILD)/pm.o
 	mv $@.tmp $@
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
-	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CROSS)gcc $(CPPFLAGS) -DMCU_CORE_B80=1 $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/div_mod.o: $(F5_SDK)/common/div_mod.S Makefile | $(BUILD)
-	$(CROSS)gcc $(CPPFLAGS) -c $< -o $@
+	$(CROSS)gcc $(CPPFLAGS) -DMCU_STARTUP_FLASH -c $< -o $@
 
 $(BUILD)/boot.o: $(CHIP)/boot/cstartup_flash.S Makefile | $(BUILD)
-	$(CROSS)gcc $(CPPFLAGS) -MMD -MP -c $< -o $@
+	$(CROSS)gcc $(CPPFLAGS) -DMCU_STARTUP_FLASH -MMD -MP -c $< -o $@
 
 ifeq ($(filter clean,$(MAKECMDGOALS)),)
 -include $(OBJECTS:.o=.d) $(BUILD)/pm.d
 endif
 
 $(IMAGE).elf: $(OBJECTS) $(LIB) boot.link
-	$(CROSS)gcc -nostdlib -T boot.link -Wl,--gc-sections,-Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
+	$(CROSS)ld --gc-sections -T boot.link -Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
 	$(CROSS)size $@
 
 $(IMAGE).raw: $(IMAGE).elf

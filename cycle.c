@@ -2,7 +2,6 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
-#include "b80_registers.h"
 
 u8 reserved_after_stats[76];
 u16 stat_39a8;
@@ -13,9 +12,9 @@ u8 previous_mode = MODE_RADIO;
 static inline void notify_controller(void)
 {
     if (system_ready == 1) {
-        if (SYSTEM_TICK - system_tick <= TICKS_MS(500))
+        if (!clock_time_exceed(system_tick, 500 * 1000))
             return;
-        system_tick = SYSTEM_TICK;
+        system_tick = clock_time();
         app_config[CFG_NOTIFY] = 1;
         if (!start_state || !--start_state)
             system_ready = 0;
@@ -101,7 +100,7 @@ static inline void run_radio(void)
     }
     if (app_config[CFG_PACKET_COUNTS]) {
         if (app_config[CFG_PACKET_COUNTS] == 1) {
-            if (SYSTEM_TICK - count_start > TICKS_MS(1000)) {
+            if (clock_time_exceed(count_start, 1000 * 1000)) {
                 u8 cmd[REPORT_SIZE] = {0};
                 cmd[0] = SYNC_FIRST;
                 cmd[1] = SYNC_SECOND;
@@ -112,7 +111,7 @@ static inline void run_radio(void)
                 cmd[9] = packet_counter[PACKETS_RECEIVED];
                 cmd[10] = packet_counter[PACKETS_RECEIVED] >> 8;
                 if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
-                    count_start = SYSTEM_TICK;
+                    count_start = clock_time();
                     app_config[CFG_PACKET_COUNTS] = 2;
                 }
             }
@@ -127,13 +126,13 @@ static inline void run_radio(void)
                 app_config[CFG_PACKET_COUNTS] = 3;
                 packet_counter[PACKETS_SENT] = 0;
                 packet_counter[PACKETS_RECEIVED] = 0;
-                count_start = SYSTEM_TICK;
+                count_start = clock_time();
             }
         }
     }
     service_tx();
-    if (SYSTEM_TICK - score_tick > TICKS_MS(1000)) {
-        score_tick = SYSTEM_TICK;
+    if (clock_time_exceed(score_tick, 1000 * 1000)) {
+        score_tick = clock_time();
         if (app_config[CFG_CHANNEL_STATS] == 1 && !queue_size(&radio_command_queue)) {
             u8 cmd[REPORT_SIZE] = {0};
             cmd[0] = SYNC_FIRST;
@@ -197,9 +196,9 @@ void run_cycle(void)
     poll_usb();
     service_vendor();
     update_path();
-    if (app_config[CFG_MODE] != MODE_EMI && !(GPIO_B_IN & 1)) {
+    if (app_config[CFG_MODE] != MODE_EMI && !(reg_gpio_pb_in & 1)) {
         sleep_us(10000);
-        if (!(GPIO_B_IN & 1)) {
+        if (!(reg_gpio_pb_in & 1)) {
             analog_write(11, analog_read(11) & 127);
             cpu_sleep_wakeup_and_longsleep(0x30, 1, 0, 0);
         }
@@ -227,8 +226,8 @@ void run_cycle(void)
 notify:
     notify_controller();
 stats:
-    if (SYSTEM_TICK - stats_tick > TICKS_MS(1000)) {
-        stats_tick = SYSTEM_TICK;
+    if (clock_time_exceed(stats_tick, 1000 * 1000)) {
+        stats_tick = clock_time();
         stat_3ada = 0;
         stat_39a8 = 0;
         stat_3954[0] = 0;

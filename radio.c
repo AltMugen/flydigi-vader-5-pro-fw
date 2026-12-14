@@ -25,24 +25,24 @@ u8 band_mode = 0xff;
 
 static inline void timing_pair(u32 addr, u8 value)
 {
-    REG8(addr) = value;
-    REG8(addr + 1) &= ~1;
+    REG_ADDR8(addr) = value;
+    REG_ADDR8(addr + 1) &= ~1;
 }
 
 _attribute_ram_code_sec_ void start_rx(u32 now, u32 wait)
 {
-    REG8(0x800f00) = 0x80;
+    REG_ADDR8(0xf00) = 0x80;
     RF_WAIT_TICKS = wait - 1;
     RF_START_TICK = now;
-    RF_LL_CTRL3 |= 4;
-    REG16(0x800f00) = 0x3f86;
+    reg_rf_ll_ctrl_3 |= 4;
+    REG_ADDR16(0xf00) = 0x3f86;
 }
 
 _attribute_ram_code_sec_ void power_tick(void)
 {
     u32 previous = last_tick;
-    if (SYSTEM_TICK - previous > TICKS_MS(2000)) {
-        last_tick = SYSTEM_TICK;
+    if (clock_time_exceed(previous, 2000 * 1000)) {
+        last_tick = clock_time();
         power_state = 1;
     }
 }
@@ -58,15 +58,15 @@ _attribute_ram_code_sec_ void power_change(void)
 _attribute_ram_code_sec_ void radio_power(void)
 {
     if (power_state > 1) {
-        REG8(0x800f04) = 70;
-        REG8(0x801229) |= 2;
-        REG8(0x800f0c) = 54;
-        REG8(0x801229) |= 1;
+        REG_ADDR8(0xf04) = 70;
+        REG_ADDR8(0x1229) |= 2;
+        REG_ADDR8(0xf0c) = 54;
+        REG_ADDR8(0x1229) |= 1;
     } else {
-        REG8(0x800f04) = 112;
-        REG8(0x801229) &= ~2;
-        REG8(0x800f0c) = 84;
-        REG8(0x801229) &= ~1;
+        REG_ADDR8(0xf04) = 112;
+        REG_ADDR8(0x1229) &= ~2;
+        REG_ADDR8(0xf0c) = 84;
+        REG_ADDR8(0x1229) &= ~1;
     }
 }
 
@@ -106,64 +106,65 @@ _attribute_ram_code_sec_ void radio_init(void)
 {
     rf_mode_init();
     rf_set_pri_2M_mode();
-    REG16(0x800f06) = 0;
-    REG8(0x800f0c) = 0x54;
-    REG16(0x800f0e) = 0;
-    REG8(0x800f04) = 0x70;
-    REG8(0x800f10) = 0;
+    REG_ADDR16(0xf06) = 0;
+    REG_ADDR8(0xf0c) = 0x54;
+    REG_ADDR16(0xf0e) = 0;
+    REG_ADDR8(0xf04) = 0x70;
+    REG_ADDR8(0xf10) = 0;
     power_state = 0;
-    last_tick = SYSTEM_TICK | 1;
+    last_tick = clock_time() | 1;
     configure_timing_b0();
-    REG8(0x801229) &= ~1;
+    REG_ADDR8(0x1229) &= ~1;
     configure_timing_a4();
-    REG8(0x801229) &= ~2;
-    DMA_ENABLE |= 12;
+    REG_ADDR8(0x1229) &= ~2;
+    reg_dma_chn_en |= 12;
     rf_rx_buffer_set(receive_buffer, 64, 0);
-    REG8(0x800405) = (REG8(0x800405) & ~7) | 5;
-    REG8(0x800420) = 38;
-    REG8(0x800402) = 68;
+    reg_rf_acc_len = (reg_rf_acc_len & ~7) | 5;
+    REG_ADDR8(0x420) = 38;
+    REG_ADDR8(0x402) = 68;
     rf_set_tx_rx_off();
     irq_disable();
-    IRQ_SOURCE = ~0u;
-    RF_IRQ_STATUS = 0xffff;
-    IRQ_MASK |= 0x2000;
-    RF_IRQ_MASK &= 0xc000;
-    RF_IRQ_MASK |= 0x407;
+    reg_irq_src = ~0u;
+    reg_rf_irq_status = 0xffff;
+    reg_irq_mask |= FLD_IRQ_ZB_RT_EN;
+    reg_rf_irq_mask &= 0xc000;
+    reg_rf_irq_mask |=
+        FLD_RF_IRQ_RX | FLD_RF_IRQ_TX | FLD_RF_IRQ_RX_TIMEOUT | FLD_RF_IRQ_FIRST_TIMEOUT;
     irq_enable();
 }
 
 void configure_timing_b0(void)
 {
-    REG8(0x801284) = (REG8(0x801284) & 0x87) | 0x30;
-    timing_pair(0x8012b0, 0);
-    timing_pair(0x8012b2, 16);
-    timing_pair(0x8012b4, 16);
-    timing_pair(0x8012b6, 50);
-    timing_pair(0x8012b8, 88);
-    timing_pair(0x8012ba, 88);
+    REG_ADDR8(0x1284) = (REG_ADDR8(0x1284) & 0x87) | 0x30;
+    timing_pair(0x12b0, 0);
+    timing_pair(0x12b2, 16);
+    timing_pair(0x12b4, 16);
+    timing_pair(0x12b6, 50);
+    timing_pair(0x12b8, 88);
+    timing_pair(0x12ba, 88);
 }
 
 void configure_timing_a4(void)
 {
-    REG8(0x801284) = (REG8(0x801284) & 0xf8) | 2;
-    timing_pair(0x8012a4, 0);
-    timing_pair(0x8012a6, 16);
-    timing_pair(0x8012a8, 98);
-    timing_pair(0x8012aa, 100);
-    timing_pair(0x8012ac, 106);
-    timing_pair(0x8012ae, 106);
-    timing_pair(0x8012bc, 98);
+    REG_ADDR8(0x1284) = (REG_ADDR8(0x1284) & 0xf8) | 2;
+    timing_pair(0x12a4, 0);
+    timing_pair(0x12a6, 16);
+    timing_pair(0x12a8, 98);
+    timing_pair(0x12aa, 100);
+    timing_pair(0x12ac, 106);
+    timing_pair(0x12ae, 106);
+    timing_pair(0x12bc, 98);
 }
 
 void setup_usb(void)
 {
     init_usb_fifo();
     store_callback(usb_callback);
-    USB_EP_ENABLE = 0x7e;
+    reg_usb_ep_en = 0x7e;
     reset_usb_queue();
-    gpio_set_func(4, 0);
-    gpio_set_func(2, 0);
-    gpio_set_input_en(6, 1);
+    gpio_set_func(GPIO_DP, DP);
+    gpio_set_func(GPIO_DM, DM);
+    gpio_set_input_en(GPIO_DP | GPIO_DM, 1);
     analog_write(11, analog_read(11) | 128);
     init_input_state();
     clear_pending();

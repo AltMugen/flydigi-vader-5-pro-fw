@@ -2,7 +2,6 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
-#include "b80_registers.h"
 
 /* Names refer to the bytes touched by make_xinput and extend_xinput.
  * The offsets of the unknown extension fields refer to the input state.
@@ -45,13 +44,13 @@ static inline void put_le16(u8 *dst, u16 value)
 
 _attribute_ram_code_sec_ void uart_irq(void)
 {
-    if (UART_STATUS1 & 1)
-        UART_STATE = 0x80;
-    if (DMA_RX_READY & 1) {
+    if (reg_uart_status1 & FLD_UART_TX_DONE)
+        uart_clr_tx_done();
+    if (reg_dma_rx_rdy0 & FLD_DMA_IRQ_UART_RX) {
         parse_input();
         memset(uart_in.payload, 0, uart_in.n);
         uart_in.n = 0;
-        DMA_RX_READY = 1;
+        reg_dma_rx_rdy0 = FLD_DMA_IRQ_UART_RX;
     }
     if (uart_is_parity_error())
         uart_clear_parity_error();
@@ -59,18 +58,18 @@ _attribute_ram_code_sec_ void uart_irq(void)
 
 _attribute_ram_code_sec_ int usb_ep1(const u8 *src, u8 n)
 {
-    if (IRQ_SOURCE & 8) {
-        USB_EP_CTRL(EP_XINPUT) = 0;
+    if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
+        reg_usb_ep_ctrl(EP_XINPUT) = 0;
     } else {
-        if (!USB_HOST_CONNECTED)
-            USB_EP_CTRL(EP_XINPUT) = 0;
+        if (!reg_usb_host_conn)
+            reg_usb_ep_ctrl(EP_XINPUT) = 0;
         else {
-            if (USB_EP_CTRL(EP_XINPUT) & USB_EP_BUSY)
+            if (usbhw_is_ep_busy(EP_XINPUT))
                 return 0;
-            USB_EP_PTR(EP_XINPUT) = 0;
+            usbhw_reset_ep_ptr(EP_XINPUT);
             for (int i = 0; i < n; i++)
-                USB_EP_DATA(EP_XINPUT) = src[i];
-            USB_EP_CTRL(EP_XINPUT) = 1;
+                usbhw_write_ep_data(EP_XINPUT, src[i]);
+            usbhw_data_ep_ack(EP_XINPUT);
         }
     }
     return 1;

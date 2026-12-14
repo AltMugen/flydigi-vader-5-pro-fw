@@ -2,10 +2,9 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
-#include "b80_registers.h"
 #include "storage.h"
 
-enum { VENDOR_REPORT_ID = 5 };
+enum { VENDOR_REPORT_ID = 5, UPDATE_BEGIN = 0xff01, UPDATE_END = 0xff02 };
 
 typedef struct {
     u8 id, command;
@@ -42,7 +41,7 @@ typedef char check_block_layout
 
 int reply_and_restart(u8 status)
 {
-    u32 tick = SYSTEM_TICK;
+    u32 tick = clock_time();
 
     struct {
         u8 id, command;
@@ -61,8 +60,8 @@ int reply_and_restart(u8 status)
     int result = 0;
     for (;;) {
         poll_usb();
-        if (SYSTEM_TICK - tick > 800000) {
-            tick = SYSTEM_TICK;
+        if (clock_time_exceed(tick, 50 * 1000)) {
+            tick = clock_time();
             if (done)
                 break;
             result = send_vendor((const u8 *)&r, 64);
@@ -100,19 +99,19 @@ u8 update_request(u8 *raw)
     u32 index = wire[0];
     index |= (u32)wire[1] << 8;
     if (index == UPDATE_BEGIN && m->length == 2) {
-        session_tick = SYSTEM_TICK;
+        session_tick = clock_time();
         vendor_active = 1;
         reset_usb_queue();
-        TIMER_CTRL &= ~(u32)UPDATE_TIMER_BIT;
+        wd_stop();
         update_word = 0;
         update_offset = 0;
         update_index = 0;
         update_size = 0;
         update_error = 0;
         flash_erase_sector(image_slot);
-        TIMER_CTRL &= ~(u32)UPDATE_TIMER_BIT;
+        wd_stop();
         update_active = 1;
-        session_tick = SYSTEM_TICK;
+        session_tick = clock_time();
         vendor_active = 1;
     } else if (!update_error) {
         if (index == UPDATE_END && m->length == 6) {
@@ -204,7 +203,7 @@ void handle_vendor(u8 *raw, u16 n)
             reply_and_restart(result);
     }
     if (!send_vendor(raw, sizeof(*p))) {
-        vendor_tick = SYSTEM_TICK | 1;
+        vendor_tick = clock_time() | 1;
         queue_push(&usb_tx_queue, raw, sizeof(*p));
     }
 }
@@ -217,7 +216,7 @@ void usb_callback(u8 active, u32 unused, u16 value)
     } else if (control_count < 64) {
         u16 pos = control_index;
         for (int i = 0; i < 8; i++)
-            control_data[pos++] = USB_CTRL_DATA;
+            control_data[pos++] = usbhw_read_ctrl_ep_data();
         control_index = pos;
         control_count += 8;
         if (control_count == VENDOR_SIZE) {
@@ -230,7 +229,7 @@ void usb_callback(u8 active, u32 unused, u16 value)
 
 void flush_vendor(void)
 {
-    if (vendor_tick && SYSTEM_TICK - vendor_tick > TICKS_US(600)) {
+    if (vendor_tick && clock_time_exceed(vendor_tick, 600)) {
         u8 *item = queue_front(&usb_tx_queue);
         if (!item)
             vendor_tick = 0;
@@ -243,7 +242,7 @@ void flush_vendor(void)
 
 void service_vendor(void)
 {
-    if (vendor_active == 1 && SYSTEM_TICK - session_tick > TICKS_MS(120000))
+    if (vendor_active == 1 && clock_time_exceed(session_tick, 120 * 1000000))
         reply_and_restart(13);
     flush_vendor();
 }

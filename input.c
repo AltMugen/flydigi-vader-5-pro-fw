@@ -1,9 +1,8 @@
 /* Parse UART input and dispatch controller reports. */
+#include "timer.h"
+#include "app.h"
 #include <stdbool.h>
 #include <string.h>
-#include "compiler.h"
-#include "app.h"
-#include "b80_registers.h"
 
 u8 default_input_mode = 1;
 
@@ -77,7 +76,7 @@ _attribute_ram_code_sec_ int parse_input(void)
                 /* Last byte before the checksum, including the frame prefix. */
                 u8 high = report_buffer.bytes[REPORT_SIZE - 1];
                 if (groups & GROUP_DESKTOP) {
-                    last_desktop_tick = SYSTEM_TICK;
+                    last_desktop_tick = clock_time();
                     merge_desktop(groups & GROUP_DESKTOP, p, high, &held);
                     FullInput *out = &desktop_data;
                     stage_desktop(&held, &last_sent, out, &desktop_pending);
