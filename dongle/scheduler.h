@@ -1,0 +1,103 @@
+#ifndef F5_SCHEDULER_H
+#define F5_SCHEDULER_H
+
+#include "app.h"
+
+/* A token distinguishes the current request from a previous occupant of a slot. */
+enum { REPLY_NONE, REPLY_QUEUED, REPLY_TIMED, REPLY_SPECIAL, REPLY_SHORT };
+enum { PENDING_SLOTS = 4, NO_SLOT = 255, RETRY_TIMEOUT_US = 30000, MAX_ATTEMPTS = 30 };
+enum { MAX_OUTPUT_LENGTH = 39 };
+
+typedef struct {
+    u8 bytes[MAX_OUTPUT_LENGTH], length;
+    struct {
+        u8 active, attempts, token;
+        u32 start, deadline;
+    } status;
+} Pending;
+STATIC_ASSERT(pending_stride, sizeof(Pending) == 51 && offsetof(Pending, status) == 40);
+
+extern const u8 retry_limit[PENDING_SLOTS + 1];
+extern Pending pending[PENDING_SLOTS] _attribute_aligned_(4);
+extern u8 special_pending, special_length, special[40];
+extern u16 sequence_errors;
+
+/* The main loop selects the next reply. The radio ISR stages it for TX.
+ * Committing it advances the attempt count and identifies the expected ACK. */
+extern volatile u8 next_kind, next_slot, next_token, next_ready;
+extern volatile u8 staged_ready, staged, staged_kind, staged_slot, staged_token, staged_sequence;
+extern volatile u8 sent_kind, sent_slot, sent_token, sent_sequence;
+
+void init_queues(void);
+void schedule_response(void);
+void stage_response(void);
+void commit_response(void);
+void tick_timeout(void);
+void link_timeout(void);
+
+/* Input, desktop and diagnostic reports. */
+enum { USB_ACTIVE = 1, USB_POWER_DOWN_MDEV2, USB_DETACHED, USB_POWER_DOWN };
+enum { REPORT_STATS_RUNNING = 2 };
+enum { REPORT_STATS_RESET, REPORT_RECEIVED, REPORT_SENT, REPORT_BUSY };
+
+typedef union {
+    u8 raw[36];
+    u8 xinput[XINPUT_SIZE];
+    XReport pad;
+} InputBuffer;
+
+extern InputBuffer input_buffer _attribute_aligned_(4);
+extern const u8 group_masks[DESKTOP_SLOTS];
+extern u8 usb_enabled, previous_usb, input_ready, ef_pending, ef_data[40];
+extern u8 last_raw[XINPUT_SIZE], raw_length;
+extern u8 last_gamepad[XINPUT_SIZE] _attribute_aligned_(4);
+extern u8 last_radio_report[REPORT_SIZE];
+extern u8 idle_reports, dirty_groups;
+extern u16 secondary_timer, report_delay;
+extern u8 channel_samples, version_pending;
+extern u8 channel_report[REPORT_SIZE] _attribute_aligned_(4);
+extern u8 version_report[REPORT_SIZE] _attribute_aligned_(4);
+extern u16 report_count, sent_count, busy_count;
+extern u32 desktop_tick, channel_tick, report_time;
+
+void check_usb(void);
+void usb_changed(u8 status);
+void service_input(void);
+void stage_input(void);
+void tick_input(void);
+void count_report(u8 event);
+u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p);
+
+/* The motion cache stores Y before X for each stick. */
+enum { MOTION_IDLE, MOTION_WAIT, MOTION_REPEAT };
+
+typedef union {
+    struct {
+        u16 ly, lx, ry, rx;
+    };
+    u16 values[4];
+} StickState;
+
+extern StickState previous_axes _attribute_aligned_(4), current_axes _attribute_aligned_(4);
+extern u8 mode_delay, step;
+extern u32 motion_time, first_motion, repeat_time_ms;
+
+void reset_motion(void);
+void service_motion(void);
+void set_axes(u16 *src, s16 *dst, unsigned mode, unsigned sample);
+
+/* USB feedback and retransmission. */
+extern u8 output_length, output_data[40];
+extern u8 host_length, reconnect_step, last_usb;
+extern u8 repeat_length, repeat_ticks, repeat_data[20];
+extern u16 repeat_count;
+extern u32 repeat_tick;
+
+void queue_output(u8 enabled);
+void handle_rumble(void);
+u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2);
+void service_repeat(void);
+void send_mode(u8 *p, u8 n);
+void reconnect(void);
+
+#endif

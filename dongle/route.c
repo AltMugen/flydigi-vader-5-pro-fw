@@ -1,6 +1,7 @@
 #include <string.h>
 #include "driver.h"
 #include "receiver.h"
+#include "scheduler.h"
 
 u16 usb_count;
 
@@ -52,11 +53,11 @@ static inline void acknowledge(u8 seq)
             }
         } break;
         case REPLY_TIMED: {
-            u8 slot = sent_slot, token = sent_token;
-            if (slot < PENDING_SLOTS && pending[slot].status.active &&
-                pending[slot].status.token == token)
-                pending[slot].status.active = 0;
-            if (next_kind == REPLY_TIMED && slot == next_slot && token == next_token) {
+            u8 ack_slot = sent_slot, token = sent_token;
+            if (ack_slot < PENDING_SLOTS && pending[ack_slot].status.active &&
+                pending[ack_slot].status.token == token)
+                pending[ack_slot].status.active = 0;
+            if (next_kind == REPLY_TIMED && ack_slot == next_slot && token == next_token) {
                 next_kind = REPLY_SHORT;
                 next_slot = NO_SLOT;
                 next_token = 0;
@@ -75,7 +76,7 @@ static inline void sample_channel(void)
     if (!channel_report[5 + 2 * i]) {
         channel_report[5 + 2 * i] = channel_info(2);
         channel_report[6 + 2 * i] = get_rssi();
-        if (++channel_samples >= 10) {
+        if (++channel_samples >= CHANNEL_COUNT) {
             channel_report[0] = SYNC_FIRST;
             channel_report[1] = SYNC_SECOND;
             channel_report[2] = CMD_CHANNEL_REPORT;
@@ -83,7 +84,7 @@ static inline void sample_channel(void)
             channel_report[4] = 0;
             if (clock_time_exceed(channel_tick, 100000)) {
                 channel_tick = clock_time();
-                send_controller(channel_report, 32);
+                send_controller(channel_report, sizeof channel_report);
             }
             channel_samples = 0;
             memset(channel_report, 0, sizeof channel_report);
@@ -93,23 +94,25 @@ static inline void sample_channel(void)
 
 static inline void process_input(u8 *p, u8 n)
 {
-    FullInput *input = (FullInput *)(p + 3);
+    FullInput *input = (FullInput *)(p + offsetof(Report, input));
     u8 groups = input->groups;
     if (groups & GROUP_GAMEPAD) {
-        mode_delay = 0;
+        mode_delay = MOTION_IDLE;
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
-        u8 report[XINPUT_SIZE] = {0};
-        report[1] = sizeof report;
-        memcpy(report + 2, p + 5, 2);
-        memcpy(report + 4, p + 9, 10);
-        if (memcmp(last_gamepad, report, sizeof report)) {
-            memcpy(last_gamepad, report, sizeof report);
-            memcpy(input_buffer.xinput, report, report[1]);
+        XReport report = {.len = sizeof report};
+        memcpy(&report.buttons_lo, p + offsetof(Report, input.buttons), sizeof input->buttons);
+        /* Triggers and four stick axes are contiguous in both formats. */
+        enum { ANALOG_BYTES = offsetof(XReport, tail) - offsetof(XReport, lt) };
+        memcpy(&report.lt, p + offsetof(Report, input.lt), ANALOG_BYTES);
+        if (memcmp(last_gamepad, &report, sizeof report)) {
+            memcpy(last_gamepad, &report, sizeof report);
+            memcpy(input_buffer.xinput, &report, report.len);
             input_ready = 1;
         }
     }
-    u8 high = n > 30 ? p[30] : 0;
+    enum { SYSTEM_HIGH = offsetof(Report, input.system.high) };
+    u8 high = n > SYSTEM_HIGH ? p[SYSTEM_HIGH] : 0;
     if (groups & GROUP_DESKTOP) {
         idle_reports = 0;
         last_desktop_tick = clock_time();
@@ -137,7 +140,7 @@ static inline void process_input(u8 *p, u8 n)
 _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
 {
     commit_response();
-    acknowledge(p[n - 2]);
+    acknowledge(p[n - RF_TRAILER_SIZE]);
     if (n <= 4)
         return;
     if (receiver_config.channel_stats == 1)
@@ -148,7 +151,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             return;
         }
         if (p[2] != CMD_EF && !(p[2] == CMD_INPUT && p[3] == INPUT_FULL)) {
-            if (!report_changed(p, n - 2))
+            if (!report_changed(p, n - RF_TRAILER_SIZE))
                 return;
             report_delay = 900;
         }
@@ -162,44 +165,44 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             process_input(p, n);
         } else if (p[2] == CMD_PACKET_COUNTS) {
             if (p[3] == 6 && p[4] == 3) {
-                if (receiver_config.packet_counts != COUNT_START) {
-                    receiver_config.packet_counts = COUNT_START;
+                if (receiver_config.packet_counts != PACKET_COUNTS_RUNNING) {
+                    receiver_config.packet_counts = PACKET_COUNTS_RUNNING;
                     reset_stats();
                 }
                 return;
             }
-            u8 report[32] = {0};
+            u8 report[REPORT_SIZE] = {0};
             const PacketStats *stats = get_stats();
             memcpy(report, p, n);
             report[COUNT_RECEIVER_RX] = stats->rx + 1;
             report[COUNT_RECEIVER_RX + 1] = (stats->rx + 1) >> 8;
             report[COUNT_RECEIVER_TX] = stats->tx;
             report[COUNT_RECEIVER_TX + 1] = stats->tx >> 8;
-            send_controller(report, 32);
-            if (receiver_config.packet_counts == COUNT_START)
-                receiver_config.packet_counts = COUNT_REPORT;
+            send_controller(report, sizeof report);
+            if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
+                receiver_config.packet_counts = PACKET_COUNTS_REPORTED;
             return;
         } else {
             switch (p[2]) {
                 case 1:
                     p[17] = RECEIVER_VERSION_HI;
                     p[18] = RECEIVER_VERSION_LO;
-                    p[31] = byte_sum(p + 2, 29);
+                    p[REPORT_SIZE - 1] = report_checksum(p);
                     break;
             }
         enqueue:
-            if (n > 32)
-                n = 32;
+            if (n > REPORT_SIZE)
+                n = REPORT_SIZE;
             queue_command(&uart_reply_queue, p, n);
         }
-    } else if (!p[0] && p[1] == 20) {
-        mode_delay = 0;
+    } else if (!p[0] && p[1] == XINPUT_SIZE) {
+        mode_delay = MOTION_IDLE;
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
         raw_length = n;
-        if (!memcmp(last_raw, p, 20))
+        if (!memcmp(last_raw, p, sizeof last_raw))
             return;
-        memcpy(last_raw, p, 20);
+        memcpy(last_raw, p, sizeof last_raw);
         memcpy(input_buffer.raw, p, n);
         input_ready = 1;
     }

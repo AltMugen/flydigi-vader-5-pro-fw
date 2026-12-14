@@ -25,6 +25,7 @@ void read_mode(u8 *power, u8 *channel);
 u8 set_test_mode(u8 command, u8 power, u8 channel);
 
 /* USB endpoints and report scheduling. */
+int send_ep2(const u8 *src, u8 n);
 int send_controller(const u8 *src, u8 n);
 int send_xinput(const u8 *src, u8 n);
 int report_changed(const u8 *report, u8 n);

@@ -1,6 +1,7 @@
 #include <string.h>
 #include "driver.h"
 #include "receiver.h"
+#include "scheduler.h"
 
 Response response _attribute_aligned_(4);
 u32 image_slot;
@@ -52,7 +53,7 @@ _attribute_ram_code_sec_ int parse_frame(u8 *p)
     if (receiver_config.channel_stats == 1)
         rssi = p[p[0] + 2];
     route_input(rx->body, rx->radio_length - 1);
-    if (receiver_config.packet_counts == COUNT_START)
+    if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
         ++packet_stats.rx;
     update_channel(rx->body, rx->radio_length - 1);
     u8 size = reply_size;
@@ -64,7 +65,7 @@ _attribute_ram_code_sec_ int parse_frame(u8 *p)
     response.dma_length = tx[LENGTH] + 1;
     stage_response();
     start_response(tx[LENGTH]);
-    if (receiver_config.packet_counts == COUNT_START)
+    if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
         ++packet_stats.tx;
     return 1;
 }

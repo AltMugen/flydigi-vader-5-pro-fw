@@ -1,4 +1,4 @@
-#include "receiver.h"
+#include "scheduler.h"
 
 u8 ef_data[40];
 u8 reserved_after_ef[4];

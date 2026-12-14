@@ -1,6 +1,7 @@
 #include <string.h>
 #include "driver.h"
 #include "receiver.h"
+#include "scheduler.h"
 #include "radio.h"
 #include "storage.h"
 

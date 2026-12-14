@@ -6,6 +6,7 @@
 #include "timer.h"
 #include "gpio.h"
 #include "receiver.h"
+#include "scheduler.h"
 #include "legacy.h"
 #include "axes.h"
 
@@ -84,7 +85,7 @@ static void select_response(u8 kind)
     }
 }
 
-void set_axes(u16 *src, s16 *dst, unsigned mode, unsigned step)
+void set_axes(u16 *src, s16 *dst, unsigned mode, unsigned sample)
 {
     int index = 2;
     if ((u8)(mode - 1) < 5)
@@ -100,7 +101,7 @@ void set_axes(u16 *src, s16 *dst, unsigned mode, unsigned step)
         else if (dst[i] <= -limit)
             dst[i] = -32768;
         else
-            dst[i] += (step & 1) == 0 ? 1 : -1;
+            dst[i] += (sample & 1) == 0 ? 1 : -1;
     }
 }
 
@@ -223,7 +224,7 @@ int report_changed(const u8 *report, u8 n)
 
 void desktop_timer(void)
 {
-    if (usb_enabled != 1)
+    if (usb_enabled != USB_ACTIVE)
         return;
     if (!desktop_empty(&desktop_held) && last_desktop_tick &&
         clock_time_exceed(last_desktop_tick, 200000)) {
@@ -275,6 +276,7 @@ void desktop_timer(void)
 const u8 group_masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
 
 /* Host feedback and radio test mode. */
+enum { RUMBLE_BYTES = 10, RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B = 0xbb };
 enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOUS = 0xff };
 
 void service_repeat(void)
@@ -316,25 +318,25 @@ static inline u8 replace_queued_output(void)
     return 1;
 }
 
-u8 rumble(u8 left, u8 right, u8 c, u8 d, u8 e)
+u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
 {
-    output_length = 10;
+    output_length = RUMBLE_BYTES;
     output_data[0] = SYNC_FIRST;
     output_data[1] = SYNC_SECOND;
     output_data[2] = CMD_OUTPUT;
     output_data[3] = left;
     output_data[4] = right;
-    output_data[5] = c;
-    output_data[6] = d;
-    output_data[7] = e;
+    output_data[5] = extra0;
+    output_data[6] = extra1;
+    output_data[7] = extra2;
     output_data[8] = 0;
     output_data[9] = 0;
 
     /* Send AA/AA and BB/BB once, without replacing a queued command. */
-    if (output_data[3] != 0xaa) {
-        if (output_data[4] != 0xbb || output_data[3] != 0xbb)
+    if (output_data[3] != RUMBLE_ONCE_A) {
+        if (output_data[4] != RUMBLE_ONCE_B || output_data[3] != RUMBLE_ONCE_B)
             goto repeat;
-    } else if (output_data[4] != 0xaa) {
+    } else if (output_data[4] != RUMBLE_ONCE_A) {
         goto repeat;
     }
     return 1;
@@ -344,8 +346,8 @@ repeat:
         repeat_count = STOP_REPEATS;
     else
         repeat_count = REPEAT_CONTINUOUS;
-    repeat_length = 10;
-    memcpy(repeat_data, output_data, 10);
+    repeat_length = RUMBLE_BYTES;
+    memcpy(repeat_data, output_data, RUMBLE_BYTES);
     return replace_queued_output();
 }
 
@@ -390,8 +392,8 @@ void send_mode(u8 *p, u8 n)
 
 void usb_changed(u8 status)
 {
-    if (last_usb == 0 && status == 1) {
-        repeat_length = 10;
+    if (last_usb == 0 && status == USB_ACTIVE) {
+        repeat_length = RUMBLE_BYTES;
         repeat_data[0] = SYNC_FIRST;
         repeat_data[1] = SYNC_SECOND;
         repeat_data[2] = CMD_OUTPUT;
@@ -450,29 +452,29 @@ static inline void put_axes(s16 *a)
 void service_motion(void)
 {
     s16 axes[4] = {0};
-    u8 phase = mode_delay;
-    if (!phase)
+    u8 motion_phase = mode_delay;
+    if (!motion_phase)
         return;
-    if (phase == 1) {
+    if (motion_phase == MOTION_WAIT) {
         if (clock_time_exceed(motion_time, 1000)) {
             first_motion = motion_time;
             set_axes(current_axes.values, axes, axis_mode, 1);
             put_axes(axes);
             send_xinput(input_buffer.raw, XINPUT_SIZE);
-            mode_delay = 2;
+            mode_delay = MOTION_REPEAT;
             repeat_time_ms = clock_time();
             step = 0;
         }
     } else if (clock_time_exceed(repeat_time_ms, 1000)) {
         set_axes(current_axes.values, axes, axis_mode, step);
         put_axes(axes);
-        if (phase == 2) {
+        if (motion_phase == MOTION_REPEAT) {
             send_xinput(input_buffer.raw, XINPUT_SIZE);
             repeat_time_ms = clock_time();
             if (++step >= 200) {
                 step = 0;
                 if (mode_delay)
-                    mode_delay = 0;
+                    mode_delay = MOTION_IDLE;
             }
         }
     }
@@ -482,13 +484,13 @@ void reset_motion(void)
 {
     memset(&previous_axes, 0, sizeof previous_axes);
     memset(&current_axes, 0, sizeof current_axes);
-    mode_delay = 0;
+    mode_delay = MOTION_IDLE;
     motion_time = 0;
 }
 
 void service_input(void)
 {
-    if (usb_enabled != 1)
+    if (usb_enabled != USB_ACTIVE)
         return;
     if (version_pending) {
         memset(version_report, 0, sizeof version_report);
@@ -500,13 +502,13 @@ void service_input(void)
         version_report[7] = RECEIVER_VERSION_LO;
         version_report[8] = RECEIVER_VERSION_HI;
         version_report[9] = byte_sum(version_report + 2, 7);
-        send_controller(version_report, 32);
+        send_controller(version_report, sizeof version_report);
         version_pending = 0;
     }
     if (queue_size(&uart_reply_queue)) {
         Command *cmd = queue_front(&uart_reply_queue);
-        if (cmd->length > 32)
-            cmd->length = 32;
+        if (cmd->length > REPORT_SIZE)
+            cmd->length = REPORT_SIZE;
         u8 report[35] = {0};
         memcpy(report, cmd->data, cmd->length);
         if (send_controller(report, cmd->length) == 1)
@@ -526,17 +528,17 @@ void service_input(void)
         } else if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_BUSY);
         input_ready = 0;
-        u8 *axis = input_buffer.xinput + 6;
+        u8 *axis = input_buffer.xinput + offsetof(XReport, axes);
         current_axes.lx = (axis[1] << 8) | axis[0];
         current_axes.ly = (axis[3] << 8) | axis[2];
         current_axes.rx = (axis[5] << 8) | axis[4];
         current_axes.ry = (axis[7] << 8) | axis[6];
-        mode_delay = 0;
+        mode_delay = MOTION_IDLE;
         for (int i = 0; i < 4; i++) {
             if (previous_axes.values[i] != current_axes.values[i] &&
                 abs(previous_axes.values[i] - current_axes.values[i]) > 100) {
                 previous_axes = current_axes;
-                mode_delay = 1;
+                mode_delay = MOTION_WAIT;
                 motion_time = clock_time();
                 break;
             }
@@ -561,7 +563,7 @@ void handle_rumble(void)
     if (!host_length)
         return;
     u8 result = 0;
-    if (!host_data[0] && host_data[1] == 8) {
+    if (!host_data[0] && host_data[1] == XINPUT_OUTPUT_SIZE) {
         if (!reconnect_step) {
             if (host_data[3] == 0xab && host_data[4] == 0xba) {
                 reconnect_step = 1;
@@ -600,9 +602,9 @@ static inline int free_slot(void)
 static inline void save_pending(u8 n)
 {
     expire_pending();
-    int slot = free_slot();
+    int index = free_slot();
     /* Replace the oldest request if all four slots are in use. */
-    if (slot < 0) {
+    if (index < 0) {
         u8 best = NO_SLOT;
         u32 now = clock_time(), oldest = 0;
         for (u8 i = 0; i < PENDING_SLOTS; ++i) {
@@ -616,11 +618,11 @@ static inline void save_pending(u8 n)
         }
         if (best == NO_SLOT)
             return;
-        slot = best;
-        if ((u8)slot < PENDING_SLOTS && pending[slot].status.active)
-            pending[slot].status.active = 0;
+        index = best;
+        if ((u8)index < PENDING_SLOTS && pending[index].status.active)
+            pending[index].status.active = 0;
     }
-    Pending *item = &pending[slot];
+    Pending *item = &pending[index];
     u32 now = clock_time();
     ++item->status.token;
     item->status.active = 1;
@@ -657,22 +659,22 @@ void handle_output(const u8 *src, u32 len)
         else {
             if (cmd == CMD_PACKET_COUNTS) {
                 if (host_data[4] == 2)
-                    receiver_config.packet_counts = 0;
+                    receiver_config.packet_counts = PACKET_COUNTS_OFF;
             }
             memcpy(output_data, host_data, n);
-            output_length = n + 2;
+            output_length = n + RF_TRAILER_SIZE;
             if (cmd == CMD_SPECIAL) {
-                if (output_length <= 39) {
+                if (output_length <= MAX_OUTPUT_LENGTH) {
                     memcpy(special, output_data, output_length);
                     special_length = output_length;
                     special_pending = 1;
                 }
             } else if (cmd == CMD_OUTPUT_TIMED) {
-                if (output_length <= 39)
+                if (output_length <= MAX_OUTPUT_LENGTH)
                     save_pending(output_length);
             } else
                 queue_output(1);
         }
-    } else if (!host_data[0] && host_data[1] == 8)
+    } else if (!host_data[0] && host_data[1] == XINPUT_OUTPUT_SIZE)
         handle_rumble();
 }

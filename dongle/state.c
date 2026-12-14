@@ -1,6 +1,7 @@
 /* Receiver globals in declaration order. Explicit initializers distinguish
  * zero-initialized state from tentative definitions in the SDK. */
 #include "receiver.h"
+#include "scheduler.h"
 
 u16 report_count = 0;
 u8 saw_sync = 0;

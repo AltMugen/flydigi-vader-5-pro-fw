@@ -1,5 +1,5 @@
 /* USB report storage. The extent of the unused fields is provisional. */
-#include "receiver.h"
+#include "scheduler.h"
 
 u8 reserved_after_stats[36];
 u8 repeat_data[20];

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "driver.h"
 #include "receiver.h"
+#include "scheduler.h"
 #include "storage.h"
 #include "calibration.h"
 #include "sdk_version.h"
@@ -40,7 +41,7 @@ int main(void)
     receiver_config.initial[1] = 1;
     receiver_config.channel_stats = 0;
     receiver_config.report_stats = 0;
-    receiver_config.packet_counts = 0;
+    receiver_config.packet_counts = PACKET_COUNTS_OFF;
     receiver_config.test_enabled = 0;
     random_generator_init();
     read_image_crc();

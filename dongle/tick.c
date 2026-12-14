@@ -1,6 +1,7 @@
 #include <string.h>
 #include "driver.h"
 #include "receiver.h"
+#include "scheduler.h"
 
 u8 reserved_after_session[40];
 u32 slot;

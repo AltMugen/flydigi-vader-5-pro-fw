@@ -1,6 +1,7 @@
 #include <string.h>
 #include "driver.h"
 #include "receiver.h"
+#include "scheduler.h"
 
 u8 reserved_before_reply[4];
 u8 reply_bytes[REPLY_CAPACITY];
@@ -67,13 +68,13 @@ void check_usb(void)
     if (reg_usb_host_conn & BIT(7)) {
         if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
             if (reg_usb_mdev & BIT(2))
-                usb_enabled = 2;
+                usb_enabled = USB_POWER_DOWN_MDEV2;
             else
-                usb_enabled = 4;
+                usb_enabled = USB_POWER_DOWN;
         } else
-            usb_enabled = 1;
+            usb_enabled = USB_ACTIVE;
     } else
-        usb_enabled = 3;
+        usb_enabled = USB_DETACHED;
     if (previous_usb != usb_enabled) {
         previous_usb = usb_enabled;
         usb_changed(usb_enabled);
@@ -218,7 +219,7 @@ void receiver_cycle(void)
         service_link();
         service_input();
         service_radio();
-        if (usb_enabled == 1)
+        if (usb_enabled == USB_ACTIVE)
             service_repeat();
         service_motion();
         if (receiver_config.report_stats == REPORT_STATS_RUNNING && clock_time_exceed(report_time, 1000000)) {
