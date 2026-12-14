@@ -1,10 +1,6 @@
-/* Reflected image checksum, stock 1.0.4.8. For offline comparison only. */
-#include "platform.h"
+/* Check the firmware CRC in flash one page at a time. */
+#include "app.h"
 #include "storage.h"
-
-extern u32 crc32_half_cal(u32, const u8 *, const u32 *, int);
-extern const u32 crc4[16];
-extern u32 image_crc_state;
 
 int check_image_crc(u32 initial, u32 base)
 {

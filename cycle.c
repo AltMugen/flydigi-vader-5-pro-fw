@@ -1,93 +1,8 @@
-/* Controller-side RF main loop. Timing is in ticks of the stock 16 MHz timer.
- * The notify path also handles a pending report from the previous iteration. */
+/* Main loop. The 16 MHz timer also drives periodic status reports. */
 #include <string.h>
-#include "state.h"
+#include "driver.h"
+#include "app.h"
 #include "b80_registers.h"
-
-extern void expire_output(void), poll_usb(void), service_vendor(void), update_path(void);
-extern void repeat_output(void), score_channels(void), drop_link(void), service_tx(void);
-extern int clear_unit(void);
-extern u8 uart_reply(u8, const void *), byte_sum(const u8 *, unsigned), analog_read(u8);
-extern void sleep_us(u32), analog_write(u8, u8), rf_emi_stop(void), single_tone(u8, signed char);
-extern void (*cpu_sleep_wakeup_and_longsleep)(u32, u32, u32, u32);
-extern u8 previous_mode;
-
-static inline void run_radio(void)
-{
-    if (seq_changed) {
-        seq_changed = 0;
-        if (queue_size(&command_queue)) {
-            u8 *entry = queue_front(&command_queue);
-            if (entry[1] && !--entry[1])
-                queue_pop(&command_queue);
-        }
-    }
-    if (config[CFG_PACKET_COUNTS]) {
-        if (config[CFG_PACKET_COUNTS] == 1) {
-            if (SYSTEM_TICK - count_start > TICKS_MS(1000)) {
-                u8 cmd[REPORT_SIZE] = {0};
-                cmd[0] = SYNC_FIRST;
-                cmd[1] = SYNC_SECOND;
-                cmd[2] = CMD_PACKET_COUNTS;
-                cmd[3] = 1;
-                cmd[5] = packet_counter.sent + 1;
-                cmd[6] = (packet_counter.sent + 1) >> 8;
-                cmd[9] = packet_counter.received;
-                cmd[10] = packet_counter.received >> 8;
-                if (queue_command(&command_queue, cmd, REPORT_SIZE)) {
-                    count_start = SYSTEM_TICK;
-                    config[CFG_PACKET_COUNTS] = 2;
-                }
-            }
-        } else if (config[CFG_PACKET_COUNTS] == 2) {
-            u8 cmd[REPORT_SIZE] = {0};
-            cmd[0] = SYNC_FIRST;
-            cmd[1] = SYNC_SECOND;
-            cmd[2] = CMD_PACKET_COUNTS;
-            cmd[3] = 6;
-            cmd[4] = 3;
-            if (queue_command(&command_queue, cmd, REPORT_SIZE)) {
-                config[CFG_PACKET_COUNTS] = 3;
-                packet_counter.sent = 0;
-                packet_counter.received = 0;
-                count_start = SYSTEM_TICK;
-            }
-        }
-    }
-    service_tx();
-    if (SYSTEM_TICK - score_tick > TICKS_MS(1000)) {
-        score_tick = SYSTEM_TICK;
-        if (config[CFG_CHANNEL_STATS] == 1 && !queue_size(&command_queue)) {
-            u8 cmd[REPORT_SIZE] = {0};
-            cmd[0] = SYNC_FIRST;
-            cmd[1] = SYNC_SECOND;
-            cmd[2] = CMD_CHANNEL_STATS;
-            cmd[3] = 1;
-            cmd[5] = timeout_count;
-            cmd[6] = timeout_count >> 8;
-            for (int i = 0; i < CHANNEL_COUNT; i++)
-                cmd[i + 7] = channel_misses[i];
-            cmd[17] = 2;
-            queue_command(&command_queue, cmd, REPORT_SIZE);
-        }
-        score_channels();
-        timeout_count = 0;
-        memset(channel_misses, 0, 20);
-    }
-}
-
-static int is_emi(int mode)
-{
-    if (mode == MODE_EMI)
-        return 1;
-    return 0;
-}
-
-static inline void start_tone(void)
-{
-    single_tone(emi_state[2], emi_state[1]);
-    emi_state[0] = 2;
-}
 
 static inline void notify_controller(void)
 {
@@ -153,6 +68,121 @@ notify:
         uart_reply(REPORT_SIZE, msg);
         config[CFG_NOTIFY] = 0;
     }
+}
+
+static inline void start_tone(void)
+{
+    single_tone(emi_state[2], emi_state[1]);
+    emi_state[0] = 2;
+}
+
+static int is_emi(int mode)
+{
+    if (mode == MODE_EMI)
+        return 1;
+    return 0;
+}
+
+static inline void run_radio(void)
+{
+    if (seq_changed) {
+        seq_changed = 0;
+        if (queue_size(&command_queue)) {
+            u8 *entry = queue_front(&command_queue);
+            if (entry[1] && !--entry[1])
+                queue_pop(&command_queue);
+        }
+    }
+    if (config[CFG_PACKET_COUNTS]) {
+        if (config[CFG_PACKET_COUNTS] == 1) {
+            if (SYSTEM_TICK - count_start > TICKS_MS(1000)) {
+                u8 cmd[REPORT_SIZE] = {0};
+                cmd[0] = SYNC_FIRST;
+                cmd[1] = SYNC_SECOND;
+                cmd[2] = CMD_PACKET_COUNTS;
+                cmd[3] = 1;
+                cmd[5] = packet_counter.sent + 1;
+                cmd[6] = (packet_counter.sent + 1) >> 8;
+                cmd[9] = packet_counter.received;
+                cmd[10] = packet_counter.received >> 8;
+                if (queue_command(&command_queue, cmd, REPORT_SIZE)) {
+                    count_start = SYSTEM_TICK;
+                    config[CFG_PACKET_COUNTS] = 2;
+                }
+            }
+        } else if (config[CFG_PACKET_COUNTS] == 2) {
+            u8 cmd[REPORT_SIZE] = {0};
+            cmd[0] = SYNC_FIRST;
+            cmd[1] = SYNC_SECOND;
+            cmd[2] = CMD_PACKET_COUNTS;
+            cmd[3] = 6;
+            cmd[4] = 3;
+            if (queue_command(&command_queue, cmd, REPORT_SIZE)) {
+                config[CFG_PACKET_COUNTS] = 3;
+                packet_counter.sent = 0;
+                packet_counter.received = 0;
+                count_start = SYSTEM_TICK;
+            }
+        }
+    }
+    service_tx();
+    if (SYSTEM_TICK - score_tick > TICKS_MS(1000)) {
+        score_tick = SYSTEM_TICK;
+        if (config[CFG_CHANNEL_STATS] == 1 && !queue_size(&command_queue)) {
+            u8 cmd[REPORT_SIZE] = {0};
+            cmd[0] = SYNC_FIRST;
+            cmd[1] = SYNC_SECOND;
+            cmd[2] = CMD_CHANNEL_STATS;
+            cmd[3] = 1;
+            cmd[5] = timeout_count;
+            cmd[6] = timeout_count >> 8;
+            for (int i = 0; i < CHANNEL_COUNT; i++)
+                cmd[i + 7] = channel_misses[i];
+            cmd[17] = 2;
+            queue_command(&command_queue, cmd, REPORT_SIZE);
+        }
+        score_channels();
+        timeout_count = 0;
+        memset(channel_misses, 0, 20);
+    }
+}
+
+void read_mode(u8 *a, u8 *b)
+{
+    *a = emi_state[2];
+    *b = emi_state[1];
+}
+
+u8 set_test_mode(u8 command, u8 a, u8 b)
+{
+    switch (command) {
+        case 0:
+            rf_emi_stop();
+            sleep_us(50000);
+            emi_state[0] = 0;
+            emi_state[1] = 0;
+            emi_state[2] = 0;
+            config[CFG_MODE] = MODE_USB;
+            break;
+        case 1:
+            if (emi_state[0] == 0) {
+                emi_state[0] = 1;
+                emi_state[1] = b;
+                emi_state[2] = a;
+                config[CFG_MODE] = MODE_EMI;
+            } else if (emi_state[0] == 2) {
+                emi_state[0] = 3;
+                emi_state[1] = b;
+                emi_state[2] = a;
+            }
+            break;
+        case 2:
+            rf_emi_stop();
+            sleep_us(50000);
+            emi_state[0] = 0;
+            break;
+    }
+    return 1;
 }
 
 void run_cycle(void)

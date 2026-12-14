@@ -1,15 +1,88 @@
-/* Stock routing of USB OUT reports, UART setup and reply packing. */
+/* UART setup, axis limits and timed USB reports. */
+#include <stdlib.h>
 #include <string.h>
-#include "state.h"
+#include "uart.h"
+#include "compiler.h"
+#include "app.h"
 #include "b80_registers.h"
 
-extern void uart_recbuff_init(void *, u32), uart_gpio_set(u32, u32);
-extern void uart_init_baudrate(u32, u32, u32, u32), uart_dma_enable(int, int);
-extern void uart_mask_error_irq_enable(void);
-extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
-extern u8 set_test_mode(u8, u8, u8);
-extern int send_other(const u8 *, u8);
-extern void read_mode(u8 *, u8 *);
+_attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode)
+{
+    if (!axis)
+        return;
+    int idx = mode;
+    if ((u8)(mode - 1) > 4)
+        idx = 2;
+    u16 mask = axis_modes[idx].mask;
+    u16 limit = axis_modes[idx].limit;
+    for (int i = 0; i < 4; i++) {
+        s16 raw = axis[i];
+        u16 value = abs(raw) & mask;
+        axis[i] = raw > 0 ? value : -value;
+        if ((s16)axis[i] >= limit)
+            axis[i] = 32767;
+        else if ((s16)axis[i] <= -limit)
+            axis[i] = -32768;
+    }
+}
+
+_attribute_ram_code_sec_ void other_timer(void)
+{
+    if (desktop_active != PATH_DIRECT_USB)
+        return;
+    if (!desktop_empty(&held) && SYSTEM_TICK - last_desktop_tick > TICKS_MS(200)) {
+        clear_desktop(&held);
+        stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
+    }
+    if (!desktop_pending)
+        return;
+    int pos = next_desktop;
+    for (u8 i = 0; i < 4; i++, pos++) {
+        u8 index = pos & 3;
+        u8 group = masks[index];
+        if (!(desktop_pending & group))
+            continue;
+        int ok;
+        switch (index) {
+            case 1: {
+                u8 keys[6] = {0};
+                keys[0] = desktop_data.key[0];
+                keys[1] = desktop_data.key[1];
+                keys[2] = desktop_data.key[2];
+                ok = send_keyboard(desktop_data.mods, keys);
+                break;
+            }
+            case 2:
+                ok = send_consumer(desktop_data.consumer);
+                break;
+            case 3:
+                ok = send_system(desktop_data.system);
+                break;
+            case 0:
+                if (!send_mouse(desktop_data.mouse, desktop_data.dx, desktop_data.dy, wheel))
+                    return;
+                wheel = 0;
+                ok = 1;
+                break;
+        }
+        if (!ok)
+            return;
+        desktop_pending &= ~group;
+        next_desktop = (index + 1) & 3;
+        record_desktop(index, &desktop_data, &last_sent);
+        return;
+    }
+}
+
+void set_analog_flag(int on)
+{
+    u8 v = analog_read(11);
+    if (on)
+        v |= 0x80;
+    else
+        v &= 0x7f;
+    analog_write(11, v);
+}
 
 void track_output(const u8 *p, u32 len)
 {
@@ -71,7 +144,7 @@ int output_active(const u8 *p, u32 len)
 
 void configure_uart(void)
 {
-    uart_recbuff_init(&uart_in, sizeof(uart_in));
+    uart_recbuff_init((u8 *)&uart_in, sizeof(uart_in));
     uart_gpio_set(64, 128);
     REG8(0x800060) |= 4;
     REG8(0x800060) &= ~4;
@@ -114,50 +187,4 @@ void repeat_output(void)
         } else
             output_tick = 0;
     }
-}
-
-static int can_set_mode(u8 mode)
-{
-    if (mode <= MODE_EMI)
-        return 1;
-    return 0;
-}
-
-void report_mode(const u8 *p, u8 n)
-{
-    u8 data[REPORT_SIZE] = {0};
-    u8 a = 0, b = 0;
-    u8 ok = 0;
-    int mode = p[4];
-    if ((unsigned)mode < 4 && p[5] < 64) {
-        ok = 1;
-        if (can_set_mode(mode))
-            ok = set_test_mode(mode, p[5], p[6]);
-    }
-
-    read_mode(&a, &b);
-    data[0] = SYNC_FIRST;
-    data[1] = SYNC_SECOND;
-    data[2] = CMD_MODE;
-    data[3] = 6;
-    data[4] = ok;
-    data[5] = config[CFG_MODE] == MODE_EMI;
-    data[6] = a;
-    data[7] = b;
-    data[8] = byte_sum(data + 2, 6);
-    send_other(data, REPORT_SIZE);
-}
-
-void report_version(const u8 *p, u8 n)
-{
-    u8 data[REPORT_SIZE] = {0};
-    data[0] = SYNC_FIRST;
-    data[1] = SYNC_SECOND;
-    data[2] = CMD_VERSION;
-    data[3] = 1;
-    data[5] = 1;
-    data[7] = RF_VERSION_LO;
-    data[8] = RF_VERSION_HI;
-    data[9] = byte_sum(data + 2, 7);
-    send_other(data, REPORT_SIZE);
 }

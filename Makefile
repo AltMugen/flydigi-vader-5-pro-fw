@@ -29,9 +29,9 @@ CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
 CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN=1 \
             -I$(CHIP) -I$(DRIVERS) -I$(F5_SDK)/common
 
-APP := cache calibration checksum control cycle data desktop entry \
-       hid_timer host input input_path link metadata more queue radio receive \
-       routes service state stock storage tx update usb
+# The order of the objects determines the order of flash and RAM code.
+APP := tone irq control queue reports entry update radio link cycle storage \
+       host desktop usb endpoints input cache calibration checksum data metadata state
 SDK := string adc analog bsp clock emi flash gpio timer uart usbhw watchdog
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(SDK) $(APP)))
 DRIVER_DIR ?= $(BUILD)

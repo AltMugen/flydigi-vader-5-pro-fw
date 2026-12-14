@@ -1,105 +1,8 @@
-/* Reconstructed stock flash access through SDK callbacks. */
+/* Append-only records in the unit settings sector. */
 #include <string.h>
-#include "state.h"
-#include "b80_registers.h"
+#include "driver.h"
+#include "app.h"
 #include "storage.h"
-
-extern void sleep_us(u32), fill_random(int, u8 *);
-extern void rf_update_internal_cap(u8);
-extern void poll_usb(void), analog_write(u8, u8), start_reboot(void);
-extern int send_vendor(const u8 *, u8);
-extern u32 defaults[19];
-
-int load_record(u32 base, void *dst, u8 size)
-{
-    u32 marker;
-    int offset;
-    for (offset = 0; offset < FLASH_SECTOR_SIZE - size; offset += size) {
-        flash_read_page(base + offset, 4, (u8 *)&marker);
-        if (marker == FLASH_ERASED_WORD)
-            break;
-    }
-    offset -= size;
-    if (offset >= 0) {
-        flash_read_page(base + offset, size, dst);
-        if (offset > RECORD_COMPACT_AFTER) {
-            flash_erase_sector(base);
-            sleep_us(10);
-            flash_write_page(base, size, dst);
-            offset = 0;
-        }
-    }
-    return offset;
-}
-
-void load_settings(void)
-{
-    flash_read_page(SETTINGS_BASE, sizeof tx_settings, tx_settings.bytes);
-    if (tx_settings.id == FLASH_ERASED_WORD) {
-        fill_random(4, tx_settings.bytes);
-        flash_write_page(SETTINGS_BASE, 4, tx_settings.bytes);
-    }
-    if (tx_settings.bytes[SETTING_PAIR_POWER] == FLASH_ERASED_BYTE)
-        tx_settings.bytes[SETTING_PAIR_POWER] = 191;
-    if (tx_settings.bytes[SETTING_TX_POWER] == FLASH_ERASED_BYTE)
-        tx_settings.bytes[SETTING_TX_POWER] = 43;
-    if (tx_settings.bytes[11] == FLASH_ERASED_BYTE)
-        tx_settings.bytes[11] = 168;
-    if (tx_settings.bytes[15] == FLASH_ERASED_BYTE)
-        ((u8 *)defaults)[8] = 8;
-    else
-        ((u8 *)defaults)[8] = tx_settings.bytes[15];
-    if (tx_settings.bytes[SETTING_CAP] != FLASH_ERASED_BYTE)
-        rf_update_internal_cap(tx_settings.bytes[SETTING_CAP]);
-}
-
-int reply_and_restart(u8 status)
-{
-    u32 tick = SYSTEM_TICK;
-
-    struct __attribute__((aligned(4))) {
-        u8 id, command;
-        u16 size;
-        u8 type, marker, status, rest[57];
-    } r;
-
-    r.id = 5;
-    r.command = 2;
-    r.size = 3;
-    r.type = 6;
-    r.marker = 255;
-    r.status = status;
-    /* Stock code initializes only the header before writing all 64 bytes. */
-    u8 done = 0;
-    int result = 0;
-    for (;;) {
-        poll_usb();
-        if (SYSTEM_TICK - tick > 800000) {
-            tick = SYSTEM_TICK;
-            if (done)
-                break;
-            result = send_vendor((const u8 *)&r, 64);
-            if (result)
-                done = 1;
-        }
-    }
-    analog_write(0x3b, 10);
-    start_reboot();
-    return result;
-}
-
-int read_image_crc(void)
-{
-    IRQ_ENABLE &= 0;
-    u32 marker = 0;
-    flash_read_page(IMAGE_MARKER_OFFSET, 4, (u8 *)&marker);
-    if (marker == IMAGE_MARKER)
-        image_slot = IMAGE_SLOT_SIZE;
-    u32 size = 0;
-    flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, 4, (u8 *)&size);
-    flash_read_page(size + 0xfffc - image_slot, 4, (u8 *)defaults);
-    return 1;
-}
 
 int append_record(u32 base, u32 size, void *src, u32 *last)
 {
@@ -128,4 +31,17 @@ int append_record(u32 base, u32 size, void *src, u32 *last)
         offset = 0;
     }
     return -1;
+}
+
+int save_unit(void)
+{
+    return !append_record(UNIT_RECORD_BASE, 4, &unit_id, &unit_record);
+}
+
+int clear_unit(void)
+{
+    u8 *p = (u8 *)&unit_id;
+    for (int i = 0; i < 4; i++)
+        p[i] = 0;
+    return !append_record(UNIT_RECORD_BASE, 4, &unit_id, &unit_record);
 }

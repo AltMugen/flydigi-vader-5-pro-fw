@@ -1,23 +1,42 @@
-/* Vader 5 Pro RF 1.0.4.8, stock code. All names inferred.
- * MMIO widths and the order of volatile accesses matter. */
+/* Radio timing, channel scan and link setup. */
 #include <string.h>
-#include "state.h"
+#include "driver.h"
+#include "app.h"
 #include "b80_registers.h"
 
-extern void rf_set_tx_rx_off(void);
-extern u8 next_channel(u8, u8);
-extern void rf_set_channel(s8 channel, u16 mode);
-extern u8 uart_is_parity_error(void);
-extern void uart_clear_parity_error(void);
-extern u8 uart_send_dma(void *data);
-extern void other_timer(void);
-extern int parse_input(void);
+static inline void timing_pair(u32 addr, u8 value)
+{
+    REG8(addr) = value;
+    REG8(addr + 1) &= ~1;
+}
 
-extern u8 last_ef;
-extern u8 channels[];
-extern volatile u32 rx_wait;
+_attribute_ram_code_sec_ void start_rx(u32 now, u32 wait)
+{
+    REG8(0x800f00) = 0x80;
+    RF_WAIT_TICKS = wait - 1;
+    RF_START_TICK = now;
+    RF_LL_CTRL3 |= 4;
+    REG16(0x800f00) = 0x3f86;
+}
 
-void radio_power(void)
+_attribute_ram_code_sec_ void power_tick(void)
+{
+    u32 previous = last_tick;
+    if (SYSTEM_TICK - previous > TICKS_MS(2000)) {
+        last_tick = SYSTEM_TICK;
+        power_state = 1;
+    }
+}
+
+_attribute_ram_code_sec_ void power_change(void)
+{
+    if (power_state == 1)
+        power_state = 0;
+    else
+        power_state = 2;
+}
+
+_attribute_ram_code_sec_ void radio_power(void)
 {
     if (power_state > 1) {
         REG8(0x800f04) = 70;
@@ -32,132 +51,164 @@ void radio_power(void)
     }
 }
 
-void send_frame(void *src, u32 unused)
+_attribute_ram_code_sec_ void frame_sum(u8 *frame)
+{
+    short end = frame[4] - 1;
+    u8 i = 0;
+    u8 sum = 0;
+    for (; i < end; i++)
+        sum += frame[5 + i];
+    frame[5 + end] = sum;
+}
+
+_attribute_ram_code_sec_ u8 next_channel(u8 unused, u8 channel)
 {
     (void)unused;
-    radio_power();
-    rf_set_channel((s8)channels[channel_idx], 0);
-    RF_START_TICK = SYSTEM_TICK;
-    RF_LL_CTRL3 |= 4;
-    REG8(0x800f00) = 0x85;
-    DMA3_ADDRESS = (u16)(u32)src;
+    return (channel + 1) % CHANNEL_COUNT;
 }
 
-void dispatch(void)
+_attribute_ram_code_sec_ int verify_frame(u8 *frame)
 {
-    if (ready == 1) {
-        if (config[CFG_PACKET_COUNTS]) {
-            if (config[CFG_PACKET_COUNTS] == 1)
-                ++packet_counter.sent;
-            else if (config[CFG_PACKET_COUNTS] == 3) {
-                config[CFG_PACKET_COUNTS] = 1;
-                ++packet_counter.sent;
+    short end = frame[4] - 1;
+    u8 i = 0;
+    if (frame[4] > 2) {
+        u8 sum = 0;
+        for (; i < end; i++)
+            sum += frame[5 + i];
+        if (sum != frame[5 + end]) {
+            ++bad_frames;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+_attribute_ram_code_sec_ void radio_init(void)
+{
+    rf_mode_init();
+    rf_set_pri_2M_mode();
+    REG16(0x800f06) = 0;
+    REG8(0x800f0c) = 0x54;
+    REG16(0x800f0e) = 0;
+    REG8(0x800f04) = 0x70;
+    REG8(0x800f10) = 0;
+    power_state = 0;
+    last_tick = SYSTEM_TICK | 1;
+    configure_timing_b0();
+    REG8(0x801229) &= ~1;
+    configure_timing_a4();
+    REG8(0x801229) &= ~2;
+    DMA_ENABLE |= 12;
+    rf_rx_buffer_set(receive_buffer, 64, 0);
+    REG8(0x800405) = (REG8(0x800405) & ~7) | 5;
+    REG8(0x800420) = 38;
+    REG8(0x800402) = 68;
+    rf_set_tx_rx_off();
+    (void)IRQ_ENABLE;
+    IRQ_ENABLE = 0;
+    IRQ_SOURCE = ~0u;
+    RF_IRQ_STATUS = 0xffff;
+    IRQ_MASK |= 0x2000;
+    RF_IRQ_MASK &= 0xc000;
+    RF_IRQ_MASK |= 0x407;
+    (void)IRQ_ENABLE;
+    IRQ_ENABLE = 1;
+}
+
+void configure_timing_b0(void)
+{
+    REG8(0x801284) = (REG8(0x801284) & 0x87) | 0x30;
+    timing_pair(0x8012b0, 0);
+    timing_pair(0x8012b2, 16);
+    timing_pair(0x8012b4, 16);
+    timing_pair(0x8012b6, 50);
+    timing_pair(0x8012b8, 88);
+    timing_pair(0x8012ba, 88);
+}
+
+void configure_timing_a4(void)
+{
+    REG8(0x801284) = (REG8(0x801284) & 0xf8) | 2;
+    timing_pair(0x8012a4, 0);
+    timing_pair(0x8012a6, 16);
+    timing_pair(0x8012a8, 98);
+    timing_pair(0x8012aa, 100);
+    timing_pair(0x8012ac, 106);
+    timing_pair(0x8012ae, 106);
+    timing_pair(0x8012bc, 98);
+}
+
+void setup_usb(void)
+{
+    init_usb_fifo();
+    store_callback(usb_callback);
+    USB_EP_ENABLE = 0x7e;
+    reset_usb_queue();
+    gpio_set_func(4, 0);
+    gpio_set_func(2, 0);
+    gpio_set_input_en(6, 1);
+    analog_write(11, analog_read(11) | 128);
+    init_input_state();
+    clear_pending();
+}
+
+void reset_channels(void)
+{
+    handshake = 0;
+    band_mode = 0;
+    countdown = 0;
+    boost = 0;
+    /* Keep aligned words and the final partial word separate for TC32 GCC. */
+    memcpy(channels, hopping, 8);
+    memcpy(channels + 8, hopping + 8, 2);
+    memcpy(scan_data, scan, 12);
+    memcpy(scan_data + 12, scan + 12, 3);
+}
+
+void drop_link(void)
+{
+    channel_idx = 0;
+    link_up = 0;
+    tick_window = 0;
+    link_seen = 0;
+    reset_channels();
+}
+
+void rotate_channel(u8 old)
+{
+    int i;
+    const volatile u8(*table)[sizeof scan_data] = (void *)&scan_data;
+    for (i = 0; i < SCAN_COUNT; i++)
+        if ((*table)[i] == old)
+            break;
+    if (i >= SCAN_COUNT)
+        return;
+    for (; i < SCAN_COUNT - 1; i++)
+        scan_data[i] = scan_data[i + 1];
+    scan_data[SCAN_COUNT - 1] = old;
+    if (scan_data[0]) {
+        for (i = 0; i < CHANNEL_COUNT; i++) {
+            if (channels[i] == old) {
+                channels[i] = scan_data[0];
+                break;
             }
         }
-        tx_phase = TX_SENDING;
-        rf_set_tx_rx_off();
-        have_reply = 0;
-        u32 wait = rx_wait;
-        send_frame(tx_ptr, wait);
-        RF_IRQ_STATUS = 0xffff;
-        ready = 0;
-        if (sending_ef == 1) {
-            sending_ef = 0;
-            last_ef = 1;
-        } else
-            last_ef = 0;
     }
 }
 
-void tx_timer(void)
+void advance_handshake(void)
 {
-    link_flag = 0;
-    if (!link_up)
-        link_wait = 1;
-    else if (link_state == LINK_PAIRED && tick_window)
-        channel_idx = next_channel(0, channel_idx);
-    dispatch();
-}
-
-void radio_irq(void)
-{
-    u16 status = RF_IRQ_STATUS;
-    if (!status)
+    u8 mode = band_mode;
+    if (handshake != 2)
         return;
-    if (status & RF_IRQ_TX) {
-        u32 now, wait;
-        tx_phase = TX_WAIT_REPLY;
-        RF_IRQ_STATUS = RF_IRQ_TX;
-        now = SYSTEM_TICK;
-        wait = rx_wait;
-        REG8(0x800f00) = 0x80;
-        RF_WAIT_TICKS = wait - 1;
-        RF_START_TICK = now;
-        RF_LL_CTRL3 |= 4;
-        REG16(0x800f00) = 0x3f86;
+    if (mode == 3)
+        return;
+    if (mode == 0)
+        return;
+    if (mode == 6)
+        return;
+    if (mode < CHANNEL_COUNT) {
+        rotate_channel(channels[mode]);
+        handshake = 3;
     }
-    if (status & RF_IRQ_RX) {
-        tx_phase = TX_RECEIVED;
-        RF_IRQ_STATUS = RF_IRQ_RX;
-    }
-    if (status & RF_IRQ_TIMEOUT) {
-        ++timeout_count;
-        tx_phase = TX_TIMEOUT;
-        RF_IRQ_STATUS = RF_IRQ_TIMEOUT;
-    }
-}
-
-u8 uart_reply(u8 size, const void *data)
-{
-    uart_out.n = size;
-    memcpy(uart_out.payload, data, size);
-    return uart_send_dma(&uart_out);
-}
-
-void uart_irq(void)
-{
-    if (UART_STATUS1 & 1)
-        UART_STATE = 0x80;
-    if (DMA_RX_READY & 1) {
-        parse_input();
-        memset(uart_in.payload, 0, uart_in.n);
-        uart_in.n = 0;
-        DMA_RX_READY = 1;
-    }
-    if (uart_is_parity_error())
-        uart_clear_parity_error();
-}
-
-void decay(void)
-{
-    if (report_timer && --report_timer == 0)
-        report_flag = 0;
-}
-
-void irq_handler(void)
-{
-    uart_irq();
-    if (IRQ_SOURCE & 1) {
-        if (config[CFG_MODE] == MODE_RADIO) {
-            decay();
-            tx_timer();
-        } else if (!config[CFG_MODE])
-            other_timer();
-        TIMER_STATUS = 1;
-    }
-    if (config[CFG_MODE] == MODE_RADIO)
-        radio_irq();
-    IRQ_SOURCE = ~0u;
-}
-
-void store_callback(UsbCallback value)
-{
-    callback_slot = value;
-}
-
-u32 crc32_half_cal(u32 state, const u8 *p, const u32 *lookup, int n)
-{
-    for (int j = 0; j < n; ++j)
-        state = (state >> 4) ^ lookup[(state ^ p[j]) & 15];
-    return state;
 }

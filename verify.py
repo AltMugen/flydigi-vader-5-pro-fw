@@ -4,9 +4,16 @@ import collections
 import hashlib
 import sys
 import zlib
+from functools import lru_cache
 
 from build import ELF, TARGET_HASH, TARGET_SIZE, O, packaged_rows
 from match import image, read, read_object
+
+
+@lru_cache(maxsize=1)
+def code_symbols(data):
+    _, symbols, _ = read_object(data)
+    return sorted((value & ~1, name) for name, value, size, _ in symbols if name and size)
 
 
 def blocks(data, stock):
@@ -20,11 +27,21 @@ def blocks(data, stock):
             contiguous = False
             yield pos, a, "gap", "missing", None
         crc = zlib.crc32(b, crc)
-        # The F5 wakeup routine now shares pm.o's RAM section with seven
-        # SDK functions. Keep its own comparison and negative control.
-        if kind == "pm" and title == "pm_ram_code":
-            _, symbols, _ = read_object(data)
-            (start,) = [value & ~1 for name, value, _, _ in symbols if name == "cpu_wakeup_init"]
+        if kind == "c" and title.endswith("_ram_code"):
+            # RAM routines in the same object share a section. Literal pools
+            # and any inter-function alignment belong to the preceding routine.
+            end = a + len(b)
+            starts = [(addr, name) for addr, name in code_symbols(data) if a <= addr < end]
+            if not starts or starts[0][0] != a:
+                raise ValueError(("missing RAM entry", title))
+            owner = title.removesuffix("_ram_code")
+            for (addr, name), (stop, _) in zip(starts, starts[1:] + [(end, "")]):
+                if addr >= stop:
+                    raise ValueError(("ambiguous RAM entry", name))
+                yield addr, stop, kind, owner + "_" + name, b[addr - a : stop - a]
+        elif kind == "pm" and title == "pm_ram_code":
+            # Check the F5 wakeup routine separately from the seven SDK routines.
+            (start,) = [addr for addr, name in code_symbols(data) if name == "cpu_wakeup_init"]
             if not a < start < a + len(b):
                 raise ValueError("cpu_wakeup_init outside PM RAM section")
             yield a, start, kind, title, b[: start - a]

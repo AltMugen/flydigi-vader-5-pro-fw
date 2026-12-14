@@ -1,13 +1,9 @@
-/* ADC and RF calibration in the stock 1.0.4.8 image. */
-#include "platform.h"
+/* Apply OTP and flash calibration, with the B80 CRC helper. */
+#include "driver.h"
+#include "app.h"
 #include "storage.h"
 
-extern void rf_update_internal_cap(u8);
 extern u8 otp_program_flag;
-extern void otp_set_active_mode(void), otp_set_deep_standby_mode(void);
-extern void otp_read(u32, u32, void *);
-extern void adc_set_gpio_calib_vref(u16, s8), adc_set_vbat_calib_vref(u16, s8);
-extern int flash_read_mid_uid_with_check(u32 *, u8 *);
 
 int load_rf_cap(u32 addr)
 {
@@ -22,12 +18,13 @@ int load_rf_cap(u32 addr)
 int load_adc_trim(u32 addr)
 {
     u8 flash[4] = {0};
-    u8 otp[4] = {0};
+    u32 otp_word = 0;
     if (!otp_program_flag)
         otp_set_active_mode();
-    otp_read(0x3fd0, 1, otp);
+    otp_read(0x3fd0, 1, &otp_word);
     if (!otp_program_flag)
         otp_set_deep_standby_mode();
+    const u8 *otp = (const u8 *)&otp_word;
     if (addr == 0) {
         if (otp[1] != 255)
             adc_set_gpio_calib_vref(1000 + otp[0], otp[1] - 20);
@@ -101,4 +98,11 @@ void load_calibration(void)
         }
     } else
         load_adc_trim(0);
+}
+
+u32 crc32_half_cal(u32 state, const u8 *p, const u32 *lookup, int n)
+{
+    for (int j = 0; j < n; ++j)
+        state = (state >> 4) ^ lookup[(state ^ p[j]) & 15];
+    return state;
 }

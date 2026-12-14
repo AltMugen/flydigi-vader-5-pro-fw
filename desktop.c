@@ -1,12 +1,6 @@
-/* Desktop HID report packing and the three auxiliary USB IN endpoints. */
+/* Keyboard, mouse, consumer and system reports. */
 #include <string.h>
-#include "platform.h"
-#include "b80_registers.h"
-#include "protocol.h"
-#include "rf_layout.h"
-
-extern void queue_reset(Queue *q);
-#include "desktop.h"
+#include "app.h"
 
 int group_empty(u8 group, const Desktop *s)
 {
@@ -110,6 +104,25 @@ void clear_desktop(Desktop *s)
     memset(s, 0, sizeof *s);
 }
 
+void clear_extra(ReportFields *p, u8 *last)
+{
+    u8 *v = (u8 *)p;
+    v[16] = 0;
+    v[17] = 0;
+    v[18] = 0;
+    v[19] = 0;
+    v[20] = 0;
+    v[21] = 0;
+    v[22] = 0;
+    v[23] = 0;
+    v[24] = 0;
+    v[25] = 0;
+    v[26] = 0;
+    v[27] = 0;
+    if (last)
+        *last = 0;
+}
+
 u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pending)
 {
     u8 changed = 0;
@@ -162,98 +175,4 @@ void record_desktop(u8 index, const FullInput *p, Desktop *s)
             s->system = p->system;
             break;
     }
-}
-
-static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
-{
-    if (IRQ_SOURCE & 8) {
-        USB_EP_CTRL(ep) = 0;
-    } else {
-        if (!USB_HOST_CONNECTED)
-            USB_EP_CTRL(ep) = 0;
-        else {
-            if (USB_EP_CTRL(ep) & USB_EP_BUSY)
-                return 0;
-            USB_EP_PTR(ep) = 0;
-            for (u8 i = 0; i < n; i++)
-                USB_EP_DATA(ep) = src[i];
-            USB_EP_CTRL(ep) = 1;
-        }
-    }
-    return 1;
-}
-
-int send_other(const u8 *src, u8 n)
-{
-    return write_endpoint(EP_OTHER, src, n);
-}
-
-int send_vendor(const u8 *src, u8 n)
-{
-    return write_endpoint(EP_VENDOR, src, n);
-}
-
-int send_desktop(const u8 *src, u8 n)
-{
-    return write_endpoint(EP_DESKTOP, src, n);
-}
-
-int send_keyboard(u8 mods, const u8 *keys)
-{
-    u8 msg[9] = {0};
-    msg[0] = 1;
-    msg[1] = mods;
-    msg[3] = keys[0];
-    msg[4] = keys[1];
-    msg[5] = keys[2];
-    msg[6] = keys[3];
-    msg[7] = keys[4];
-    msg[8] = keys[5];
-    return send_desktop(msg, 9);
-}
-
-int send_mouse(u8 buttons, int x, int y, int scroll)
-{
-    u8 msg[5];
-    msg[0] = 3;
-    if (x > 127)
-        x = 127;
-    else if (x < -127)
-        x = -127;
-    if (y > 127)
-        y = 127;
-    else if (y < -127)
-        y = -127;
-    if (scroll > 127)
-        scroll = 127;
-    else if (scroll < -127)
-        scroll = -127;
-    msg[1] = buttons & 31;
-    msg[2] = x;
-    msg[3] = y;
-    msg[4] = scroll;
-    return send_desktop(msg, 5);
-}
-
-int send_consumer(u8 buttons)
-{
-    u8 msg[3] = {0};
-    msg[0] = 4;
-    msg[1] = buttons;
-    return send_desktop(msg, 3);
-}
-
-int send_system(u16 buttons)
-{
-    u8 msg[3];
-    msg[0] = 5;
-    msg[1] = buttons;
-    msg[2] = (buttons >> 8) & 63;
-    return send_desktop(msg, 3);
-}
-
-void reset_queues(void)
-{
-    queue_reset(&command_queue);
-    queue_reset(&reply_queue);
 }

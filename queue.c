@@ -1,7 +1,7 @@
-/* F5 RF queue ABI and operations. Masking and length tests follow the stock image. */
+/* Fixed-stride packet queues. Slot wrapping follows the original bit mask. */
 #include <string.h>
-#include "platform.h"
-#include "rf_layout.h"
+#include "app.h"
+#include "b80_registers.h"
 
 void queue_reset(Queue *q)
 {
@@ -34,4 +34,34 @@ u8 *queue_front(Queue *q)
     if (q->in == q->out)
         return 0;
     return q->base + (q->out & (q->slots - 1)) * q->stride;
+}
+
+int queue_command(Queue *q, const u8 *p, int n)
+{
+    u8 msg[39];
+    int send = 0;
+    if (n > 37)
+        return 0;
+    msg[0] = n;
+    msg[1] = 2;
+    for (u8 i = 0; i < n; i++)
+        msg[i + 2] = p[i];
+    (void)IRQ_ENABLE;
+    IRQ_ENABLE = 0;
+    if (q->in != q->out) {
+        u8 *first = q->base + (q->out & (q->slots - 1)) * q->stride;
+        /* Stock compares n bytes from the record header, not n+2. */
+        for (u8 i = 0; i < (u8)n; i++) {
+            if (msg[i] != first[i]) {
+                send = 1;
+                break;
+            }
+        }
+    } else
+        send = 1;
+    if (send)
+        queue_push(q, msg, n + 2);
+    (void)IRQ_ENABLE;
+    IRQ_ENABLE = 1;
+    return send;
 }

@@ -1,5 +1,5 @@
-# origin | address (file) | object | one or more input sections in link order
-# Use the whole section, including any literal pools
+# Independent byte-range checks. The Makefile does not use this file.
+# origin | flash offset | object | input sections in address order
 sdk 0000 boot .vectors
 sdk 0230 analog .ram_code
 sdk 02b0 clock .ram_code
@@ -7,10 +7,14 @@ sdk 02e8 flash .ram_code
 sdk 04c4 gpio .ram_code
 sdk 05ac timer .ram_code
 sdk 05c0 watchdog .ram_code
-c 0690 stock ee_copy
-c 06b8 routes select_report
-c 0fa4 stock byte_sum
-c 147c stock stage_ef
+c 0634 irq .ram_code
+c 0690 reports .ram_code
+c 0744 radio .ram_code
+c 0994 link .ram_code
+c 0dd8 host .ram_code
+c 0f88 endpoints .ram_code
+c 0fc0 input .ram_code
+c 12f8 cache .ram_code
 lib 15e0 otp_base .ram_code
 lib 16b8 otp_read .ram_code
 pm 16d8 pm .ram_code
@@ -21,6 +25,7 @@ sdk 2200 div_mod .text
 sdk 23a0 string memcmp bcopy memset memcpy
 sdk 2428 adc adc_set_ref_voltage adc_set_ain_pre_scaler adc_init adc_set_gpio_calib_vref adc_set_vbat_calib_vref
 sdk 2540 emi rf_set_power_level_index_singletone rf_set_channel_singletone
+c 2628 tone single_tone
 sdk 2648 bsp sub_wr
 sdk 2680 clock rc_24m_cal rc_32k_cal
 sdk 2744 emi rf_emi_stop
@@ -29,45 +34,30 @@ sdk 2884 gpio gpio_set_func gpio_set_input_en gpio_setup_up_down_resistor
 sdk 2a44 timer timer0_set_mode timer_start
 sdk 2b3c uart IsPrime uart_init_baudrate uart_dma_enable uart_send_dma uart_recbuff_init uart_is_parity_error uart_clear_parity_error uart_set_pin_mux uart_gpio_set uart_mask_error_irq_enable
 sdk 2ef8 usbhw usbhw_enable_manual_interrupt usbhw_read_ctrl_ep_u16
-c 5b74 stock has_ef clear_ef
+c 2f18 control route_report store_callback send_control_chunk get_descriptor get_hid_descriptor set_hid get_hid control_request usb_setup usb_data poll_usb init_usb_irq init_usb_fifo
+c 364c queue queue_reset queue_push queue_size queue_pop queue_front queue_command
+c 37e0 entry load_record fill_random load_settings main begin_pairing end_pairing crc16
+c 3aa0 update reply_and_restart read_image_crc reset_usb_queue update_request handle_vendor usb_callback flush_vendor service_vendor
+c 4018 radio configure_timing_b0 configure_timing_a4 setup_usb reset_channels drop_link rotate_channel advance_handshake
+c 4298 link status_byte link_ack score_channels init_link init_io select_direct update_path retire stage_command prepare_frame service_tx
+c 49ec cycle read_mode set_test_mode run_cycle
+c 4eec storage append_record save_unit clear_unit
+c 4fe8 host set_analog_flag track_output expire_output output_active configure_uart remember_output repeat_output
+c 5250 desktop group_empty desktop_empty input_empty group_equal merge_desktop clear_desktop clear_extra stage_desktop record_desktop
+c 55a0 usb get_os_string size_os_string get_qualifier size_qualifier get_os_header size_os_header get_os_compat size_os_compat get_xinput_caps size_xinput_caps get_xinput_zero size_xinput_zero get_device get_configuration size_configuration report_descriptor interface_descriptor get_language get_manufacturer size_manufacturer get_serial size_serial get_product size_product
+c 56bc endpoints send_other send_vendor send_desktop send_keyboard send_mouse send_consumer send_system reset_queues
+c 58d4 input report_changed report_mode report_version handle_output
+c 5ad4 cache request_reboot init_input_state clear_pending has_ef clear_ef forward_ef
+c 5ba8 calibration load_rf_cap load_adc_trim load_calibration crc32_half_cal
+c 5da8 checksum check_image_crc
 pm 5ee4 pm clock_time irq_disable pwm_kick_32k_pad.clone.1 pm_set_suspend_power_cfg pwm_kick_32k_pad_times.clone.0 cpu_wakeup_no_deepretn_back_init cpu_set_gpio_wakeup
 lib 606c random adc_rng_result rng_init random_generator_init rand
 lib 6274 rf_drv rf_mode_init rf_set_pri_2M_mode rf_set_channel rf_set_power_level_index rf_rx_buffer_set rf_turn_off_internal_cap rf_update_internal_cap
 sdk 6500 flash .rodata.C.0.*
-lib 67fc rf_drv .rodata.rf_chn_table
-sdk 680c adc .retention_data
-sdk 6818 clock .retention_data
-sdk 681c flash .retention_data
-pm 6824 pm .retention_data
-lib 685c random .retention_data
-lib 6864 rf_drv .retention_data
-sdk 6868 flash .data.flash_support_mid
-pm 6a98 pm .data.g_pm_r_delay_cycle .data.g_pm_early_wakeup_time_us
-lib 6aa4 otp .data.g_pce_timeout
-meta 6aa8 metadata .sdk_version
-c 0634 radio irq_handler
-c 07b8 radio radio_power
-c 0844 link next_channel
-c 0994 radio send_frame
-c 09e4 radio dispatch
-c 0a70 radio tx_timer
-c 0c34 radio radio_irq
-c 0f88 radio uart_reply
-c 12f8 radio uart_irq
-c 13ac radio decay
-c 2f58 radio store_callback
-c 5d88 radio crc32_half_cal
-c 364c queue queue_reset queue_push
-c 36b4 queue queue_size queue_pop queue_front
-c 4298 tx status_byte
-c 47b4 tx stage_command
-c 47f8 tx prepare_frame
-c 48c0 tx service_tx
-c 1498 cache stage20 stage7 stage_ee
-c 547c cache clear_extra
-c 5b8c cache forward_ef
 data 6510 data .rodata.hopping
 data 651c data .rodata.scan
+data 652c host .rodata.track_output
+data 6578 data .rodata.axis_modes
 data 6590 data .rodata.masks .rodata.diff_masks
 data 6598 usb .rodata.xinput_zero .rodata.xinput_caps
 data 65b4 usb .rodata.configuration
@@ -77,7 +67,16 @@ data 6684 usb .rodata.qualifier
 data 6690 usb .rodata.desktop_hid
 data 6758 usb .rodata.vendor_hid
 data 6778 usb .rodata.os_compat
+data 67a0 calibration .rodata.load_calibration
 data 67bc data .rodata.crc4
+lib 67fc rf_drv .rodata.rf_chn_table
+sdk 680c adc .retention_data
+sdk 6818 clock .retention_data
+sdk 681c flash .retention_data
+pm 6824 pm .retention_data
+lib 685c random .retention_data
+lib 6864 rf_drv .retention_data
+sdk 6868 flash .data.flash_support_mid
 data 6878 data .data.defaults
 data 68c4 data .data.scan_data .data.queue0 .data.link_params .data.band_mode
 data 68e8 data .data.rx_wait .data.channels .data.pairing .data.tx .data.last_ef .data.previous_mode .data.desktop_active
@@ -86,127 +85,6 @@ data 6968 usb .data.manufacturer .data.device
 data 69d0 usb .data.product .data.serial
 data 6a78 data .data.enabled
 data 6a7c data .data.reply_queue .data.command_queue .data.image_crc_state
-c 0744 more start_rx power_tick power_change
-c 0818 more frame_sum
-c 0858 more verify_frame
-c 089c more radio_init
-c 1348 more usb_ep1
-c 13d0 more make_xinput
-c 1434 more extend_xinput
-c 2628 more single_tone
-c 2f18 more route_report
-c 42e8 more link_ack
-c 49ec more read_mode
-c 4018 more configure_timing_b0
-c 4098 more configure_timing_a4
-c 4204 more rotate_channel
-c 425c more advance_handshake
-c 5b48 more clear_pending
-c 0d78 more parse_response
-c 49fc more set_test_mode
-c 0cc8 more accept_link
-c 0ac4 receive receive_payload
-c 0dd8 receive filter_axes
-c 3710 receive queue_command
-c 58d4 receive report_changed
-data 6578 data .rodata.axis_modes
-c 55a0 usb get_os_string
-c 55a8 usb size_os_string
-c 55ac usb get_qualifier
-c 55b4 usb size_qualifier
-c 55b8 usb get_os_header
-c 55c0 usb size_os_header
-c 55c4 usb get_os_compat
-c 55cc usb size_os_compat
-c 55d0 usb get_xinput_caps
-c 55d8 usb size_xinput_caps
-c 55dc usb get_xinput_zero
-c 55e4 usb size_xinput_zero
-c 55e8 usb get_device
-c 55f0 usb get_configuration
-c 55f8 usb size_configuration
-c 55fc usb report_descriptor
-c 563c usb interface_descriptor
-c 5678 usb get_language
-c 5680 usb get_manufacturer
-c 5688 usb size_manufacturer
-c 5694 usb get_serial
-c 569c usb size_serial
-c 56a8 usb get_product
-c 56b0 usb size_product
-c 5250 desktop group_empty
-c 52ac desktop desktop_empty
-c 52e8 desktop input_empty
-c 5350 desktop group_equal
-c 53c8 desktop merge_desktop
-c 545c desktop clear_desktop
-c 54a0 desktop stage_desktop
-c 555c desktop record_desktop
-c 56bc desktop send_other
-c 5724 desktop send_vendor
-c 578c desktop send_desktop
-c 57f4 desktop send_keyboard
-c 5828 desktop send_mouse
-c 5880 desktop send_consumer
-c 589c desktop send_system
-c 58bc desktop reset_queues
-c 4fe8 input_path set_analog_flag
-c 45d8 input_path select_direct
-c 45f4 input_path update_path
-c 1278 input_path send_reply
-c 0fc0 input parse_input
-c 5ad4 entry request_reboot
-c 0e54 hid_timer other_timer
-c 5010 host track_output
-c 50b8 host expire_output
-c 50e8 host output_active
-c 50f8 host configure_uart
-c 519c host remember_output
-c 51d0 host repeat_output
-c 5930 host report_mode
-c 59bc host report_version
-c 5a04 routes handle_output
-data 652c host .rodata.track_output
-c 35f0 link init_usb_irq
-c 3604 link init_usb_fifo
-c 3a28 link begin_pairing
-c 3a40 link end_pairing
-c 3b94 link reset_usb_queue
-c 4128 link setup_usb
-c 4180 link reset_channels
-c 41d8 link drop_link
-c 4fa0 link save_unit
-c 4678 link retire
-c 5adc more init_input_state
-c 3a58 service crc16
-c 3f20 service usb_callback
-c 3f90 service flush_vendor
-c 3fe0 service service_vendor
-c 4310 service score_channels
-c 4430 routes init_link
-c 452c service init_io
-c 387c entry fill_random
-c 3954 entry main
-c 3e98 service handle_vendor
-c 2f64 control send_control_chunk
-c 2fd0 control get_descriptor
-c 30b8 control get_hid_descriptor
-c 3110 control set_hid
-c 31e8 control get_hid
-c 3268 control control_request
-c 33bc control usb_setup
-c 3420 control usb_data
-c 3490 control poll_usb
-c 4fc0 link clear_unit
-c 5ba8 calibration load_rf_cap
-c 5bdc calibration load_adc_trim
-c 5cd4 calibration load_calibration
-data 67a0 calibration .rodata.load_calibration
-c 37e0 storage load_record
-c 38ac storage load_settings
-c 3aa0 storage reply_and_restart
-c 3b14 storage read_image_crc
-c 4eec storage append_record
-c 4a74 cycle run_cycle
-c 3ba4 update update_request
-c 5da8 checksum check_image_crc
+pm 6a98 pm .data.g_pm_r_delay_cycle .data.g_pm_early_wakeup_time_us
+lib 6aa4 otp .data.g_pce_timeout
+meta 6aa8 metadata .sdk_version

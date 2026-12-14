@@ -1,19 +1,30 @@
-/* Stock RF application entry point. Addresses bind to the original SDK layout. */
-#include "state.h"
+/* Boot settings, device identity and pairing. */
+#include "driver.h"
+#include "app.h"
 #include "b80_registers.h"
 #include "storage.h"
 
-extern u8 blt_miscParam[];
-extern void cpu_sleep_wakeup_32k_rc(u32, u32, u32, u32);
-extern u32 pm_tim_recover_32k_rc(u32);
-extern void (*cpu_sleep_wakeup_and_longsleep)(u32, u32, u32, u32);
-extern u32 (*pm_tim_recover)(u32);
-extern void cpu_wakeup_init(int), wd_32k_stop(void), load_calibration(void);
-extern void clock_init(u32), gpio_init(int), random_generator_init(void);
-extern void load_settings(void), init_io(void), reset_queues(void), run_cycle(void);
-extern int read_image_crc(void);
-extern int rand(void);
-extern void start_reboot(void);
+int load_record(u32 base, void *dst, u8 size)
+{
+    u32 marker;
+    int offset;
+    for (offset = 0; offset < FLASH_SECTOR_SIZE - size; offset += size) {
+        flash_read_page(base + offset, 4, (u8 *)&marker);
+        if (marker == FLASH_ERASED_WORD)
+            break;
+    }
+    offset -= size;
+    if (offset >= 0) {
+        flash_read_page(base + offset, size, dst);
+        if (offset > RECORD_COMPACT_AFTER) {
+            flash_erase_sector(base);
+            sleep_us(10);
+            flash_write_page(base, size, dst);
+            offset = 0;
+        }
+    }
+    return offset;
+}
 
 void fill_random(int n, u8 *dst)
 {
@@ -27,11 +38,30 @@ void fill_random(int n, u8 *dst)
     }
 }
 
+void load_settings(void)
+{
+    flash_read_page(SETTINGS_BASE, sizeof tx_settings, tx_settings.bytes);
+    if (tx_settings.id == FLASH_ERASED_WORD) {
+        fill_random(4, tx_settings.bytes);
+        flash_write_page(SETTINGS_BASE, 4, tx_settings.bytes);
+    }
+    if (tx_settings.bytes[SETTING_PAIR_POWER] == FLASH_ERASED_BYTE)
+        tx_settings.bytes[SETTING_PAIR_POWER] = 191;
+    if (tx_settings.bytes[SETTING_TX_POWER] == FLASH_ERASED_BYTE)
+        tx_settings.bytes[SETTING_TX_POWER] = 43;
+    if (tx_settings.bytes[11] == FLASH_ERASED_BYTE)
+        tx_settings.bytes[11] = 168;
+    if (tx_settings.bytes[15] == FLASH_ERASED_BYTE)
+        ((u8 *)defaults)[8] = 8;
+    else
+        ((u8 *)defaults)[8] = tx_settings.bytes[15];
+    if (tx_settings.bytes[SETTING_CAP] != FLASH_ERASED_BYTE)
+        rf_update_internal_cap(tx_settings.bytes[SETTING_CAP]);
+}
+
 int main(void)
 {
-    cpu_sleep_wakeup_and_longsleep = cpu_sleep_wakeup_32k_rc;
-    pm_tim_recover = pm_tim_recover_32k_rc;
-    blt_miscParam[2] = 1;
+    blc_pm_select_internal_32k_crystal();
     cpu_wakeup_init(0);
     wd_32k_stop();
     load_calibration();
@@ -63,7 +93,28 @@ int main(void)
     }
 }
 
-void request_reboot(void)
+void begin_pairing(void)
 {
-    start_reboot();
+    pairing_enabled = 1;
+    analog_write(60, 1);
+}
+
+void end_pairing(void)
+{
+    pairing_enabled = 0;
+    analog_write(60, 0);
+}
+
+u32 crc16(const u8 *p, int n)
+{
+    u16 taps[2] = {0, 0xa001};
+    u32 result = 0xffff;
+    for (int i = n; i > 0; --i) {
+        u32 byte = *p++;
+        for (int j = 0; j < 8; j++) {
+            result = (result >> 1) ^ taps[(result ^ byte) & 1];
+            byte >>= 1;
+        }
+    }
+    return result;
 }

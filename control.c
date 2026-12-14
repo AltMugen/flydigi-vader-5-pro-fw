@@ -1,5 +1,6 @@
-/* USB control requests and polling in the stock controller-side RF image. */
-#include "state.h"
+/* USB setup packets, control transfers and endpoint initialization. */
+#include "driver.h"
+#include "app.h"
 #include "b80_registers.h"
 
 enum {
@@ -29,8 +30,6 @@ enum {
 
 typedef char check_setup_size[sizeof(Setup) == EP_CONTROL_SIZE ? 1 : -1];
 static const u8 *ep_src;
-extern void select_direct(void), sleep_us(u32), route_report(u8 *, u32);
-extern u16 usbhw_read_ctrl_ep_u16(void);
 extern const u8 *interface_descriptor(u8, u16 *), *report_descriptor(u8, u16 *);
 #define DECL(field)                                                                                \
     extern const u8 *get_##field(void);                                                            \
@@ -47,6 +46,36 @@ DECL(language);
 DECL(manufacturer);
 DECL(serial);
 DECL(product);
+static inline void receive_out(unsigned flags, int ep)
+{
+    const int bit = 1 << ep;
+    if (!(flags & bit))
+        return;
+    u8 buf[32];
+    USB_IRQ = bit;
+    u8 n = USB_EP_PTR(ep);
+    USB_EP_PTR(ep) = 0;
+    for (u8 i = 0; i < n; i++)
+        buf[i] = USB_EP_DATA(ep);
+    route_report(buf, n);
+    USB_EP_CTRL(ep) = 1;
+}
+
+void route_report(u8 *p, u32 len)
+{
+    if (len > 1 && p) {
+        if (p[0] == 0x5a && p[1] == 0xa5)
+            track_output(p, len);
+        else if (!p[0] && p[1] == 8 && output_active(p, len))
+            return;
+    }
+    handle_output(p, len);
+}
+
+void store_callback(UsbCallback value)
+{
+    callback_slot = value;
+}
 
 void send_control_chunk(void)
 {
@@ -335,21 +364,6 @@ void usb_data(void)
     }
 }
 
-static inline void receive_out(unsigned flags, int ep)
-{
-    const int bit = 1 << ep;
-    if (!(flags & bit))
-        return;
-    u8 buf[32];
-    USB_IRQ = bit;
-    u8 n = USB_EP_PTR(ep);
-    USB_EP_PTR(ep) = 0;
-    for (u8 i = 0; i < n; i++)
-        buf[i] = USB_EP_DATA(ep);
-    route_report(buf, n);
-    USB_EP_CTRL(ep) = 1;
-}
-
 void poll_usb(void)
 {
     u8 flags = USB_CTRL_IRQ;
@@ -386,4 +400,23 @@ void poll_usb(void)
         USB_EP_CTRL(5) = 1;
         USB_EP_CTRL(6) = 1;
     }
+}
+
+void init_usb_irq(void)
+{
+    usbhw_enable_manual_interrupt(0xa0);
+    USB_EP_ENABLE = 0xff;
+}
+
+void init_usb_fifo(void)
+{
+    USB_ISO_MODE &= 0x3f;
+    init_usb_irq();
+    USB_MDEV &= ~8;
+    USB_EP_BUFFER(1) = 0x20;
+    USB_EP_BUFFER(2) = 0x40;
+    USB_EP_BUFFER(3) = 0x60;
+    USB_EP_BUFFER(4) = 0x80;
+    USB_EP_BUFFER(5) = 0xc0;
+    USB_EP_BUFFER(6) = 0xe0;
 }
