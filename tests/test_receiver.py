@@ -98,7 +98,7 @@ class Trace:
 
 def stage_frame(ram, body, kind=2, *, bad_crc=False, bad_length=False, rssi=90):
     """Populate a DMA slot with synthetic B80 length, RSSI and CRC metadata."""
-    index = struct.unpack_from("<I", ram, offset("slot"))[0]
+    index = struct.unpack_from("<I", ram, offset("rx_slot_index"))[0]
     assert index in (0, 1)
     slot = offset("slots") + SLOT_BYTES * index
     length = 1 + len(body)
@@ -116,7 +116,7 @@ def receive(trace, ram, body, kind=2, *, bad_crc=False, bad_length=False):
     _, calls = trace.run("rx_done", ram)
     other = index ^ 1
     assert calls[0] == ("rx", ADDRESS["slots"] + SLOT_BYTES * other, SLOT_BYTES, 0)
-    assert struct.unpack_from("<I", ram, offset("slot"))[0] == other
+    assert struct.unpack_from("<I", ram, offset("rx_slot_index"))[0] == other
     assert struct.unpack_from("<I", ram, offset("frame"))[0] == RAM + slot
     assert ram[slot] == 1
     return calls[1:]
@@ -132,6 +132,27 @@ def endpoint_payload(writes, endpoint):
 def usb(trace, ram, busy=False, *, endpoint=3, tick=0):
     writes, _ = trace.run("service_input", ram, busy_ep=endpoint if busy else 0, tick=tick)
     return endpoint_payload(writes, endpoint)
+
+
+def input_timers(trace):
+    # Only expiry of the second timer clears the 35-byte buffer.
+    # Check all surrounding RAM, including the next counter.
+    start = offset("secondary")
+    for delay, timeout in product((0, 1, 2, 0xFFFF), repeat=2):
+        ram = bytearray([0xA5]) * 0x4000
+        struct.pack_into("<H", ram, offset("report_delay"), delay)
+        struct.pack_into("<H", ram, offset("secondary_timer"), timeout)
+        want = ram[:]
+        if delay:
+            struct.pack_into("<H", want, offset("report_delay"), delay - 1)
+        if delay == 1:
+            want[offset("last_report_length")] = 0
+        if timeout:
+            struct.pack_into("<H", want, offset("secondary_timer"), timeout - 1)
+        if timeout == 1:
+            want[start:start + 35] = bytes(35)
+        trace.run("tick_input", ram)
+        assert ram == want, (delay, timeout)
 
 
 def link_timers(trace):
@@ -599,6 +620,7 @@ if __name__ == "__main__":
     forwarding(trace)
     queued_replies(trace)
     link_timers(trace)
+    input_timers(trace)
     channel_report(trace)
     xinput(trace)
     motion(trace)

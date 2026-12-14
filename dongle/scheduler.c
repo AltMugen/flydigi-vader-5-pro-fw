@@ -22,7 +22,10 @@ union {
     ModeRequest mode;
     DiagnosticReport diagnostic;
     Report report;
-} host_data;
+} host_frame;
+
+InputBuffer input_buffer;
+u8 secondary[REPLY_CAPACITY];
 
 Pending pending[PENDING_SLOTS] = {{.length = 0}};
 
@@ -436,7 +439,7 @@ void handle_rumble(void)
 {
     if (!host_length)
         return;
-    const XOutput *motors = &host_data.motors;
+    const XOutput *motors = &host_frame.motors;
     u8 result = 0;
     if (!motors->id && motors->length == XINPUT_OUTPUT_SIZE) {
         /* AB BA, BA AB, AB BA arm a reconnect on the next XInput report. */
@@ -513,31 +516,31 @@ void handle_output(const u8 *src, u32 len)
 {
     u8 n = len;
     host_length = n;
-    memcpy(host_data.bytes, src, n);
-    if (host_data.bytes[0] == SYNC_FIRST && host_data.bytes[1] == SYNC_SECOND) {
-        u8 cmd = host_data.report.command;
+    memcpy(host_frame.bytes, src, n);
+    if (host_frame.bytes[0] == SYNC_FIRST && host_frame.bytes[1] == SYNC_SECOND) {
+        u8 cmd = host_frame.report.command;
         if (cmd == CMD_CHANNEL_REPORT) {
-            if (host_data.diagnostic.operation == DIAG_START) {
+            if (host_frame.diagnostic.operation == DIAG_START) {
                 memset(channel_report.bytes, 0, sizeof channel_report);
                 channel_samples = 0;
                 channel_tick = clock_time();
                 receiver_config.channel_stats = 1;
-            } else if (host_data.diagnostic.operation == DIAG_STOP) {
+            } else if (host_frame.diagnostic.operation == DIAG_STOP) {
                 memset(channel_report.bytes, 0, sizeof channel_report);
                 channel_samples = 0;
                 channel_tick = 0;
                 receiver_config.channel_stats = 0;
             }
         } else if (cmd == CMD_MODE)
-            report_mode(&host_data.mode, n);
+            report_mode(&host_frame.mode, n);
         else if (cmd == CMD_VERSION)
             version_pending = 1;
         else {
             if (cmd == CMD_PACKET_COUNTS) {
-                if (host_data.diagnostic.operation == DIAG_STOP)
+                if (host_frame.diagnostic.operation == DIAG_STOP)
                     receiver_config.packet_counts = PACKET_COUNTS_OFF;
             }
-            memcpy(output_data.bytes, host_data.bytes, n);
+            memcpy(output_data.bytes, host_frame.bytes, n);
             output_length = n + RF_TRAILER_SIZE;
             if (cmd == CMD_SPECIAL) {
                 if (output_length <= MAX_OUTPUT_LENGTH) {
@@ -551,6 +554,6 @@ void handle_output(const u8 *src, u32 len)
             } else
                 queue_output(1);
         }
-    } else if (!host_data.bytes[0] && host_data.bytes[1] == XINPUT_OUTPUT_SIZE)
+    } else if (!host_frame.bytes[0] && host_frame.bytes[1] == XINPUT_OUTPUT_SIZE)
         handle_rumble();
 }

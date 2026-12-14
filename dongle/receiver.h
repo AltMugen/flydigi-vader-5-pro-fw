@@ -45,7 +45,7 @@ STATIC_ASSERT(receiver_settings_layout,
                   offsetof(ReceiverSettings, pair_timeout_s) == 13 &&
                   offsetof(ReceiverSettings, power) == 16 && offsetof(ReceiverSettings, direct_id) == 17);
 
-extern ReceiverSettings settings _attribute_aligned_(4);
+extern ReceiverSettings settings;
 extern volatile u32 access_id;
 extern u32 pairing_access_code, last_id, peer, pair_start, pairing_time;
 extern u8 pairing, pair_state;
@@ -62,9 +62,7 @@ typedef struct {
 } Response;
 STATIC_ASSERT(response_layout, sizeof(Response) == 64 && offsetof(Response, payload) == 6);
 
-extern u8 secondary[REPLY_CAPACITY] _attribute_aligned_(4);
 extern RxSlot slots[RX_SLOT_COUNT];
-extern u32 slot;
 extern RxSlot *volatile frame;
 extern Response response _attribute_aligned_(4);
 extern u8 link_code, sequence, reply_size, reply_bytes[REPLY_CAPACITY];
@@ -102,7 +100,6 @@ void reset_link(void);
 void tick_link(void);
 void tick_connected(void);
 void timer_tick(void);
-void restart_timer(u8 fast);
 
 /* Link statistics. */
 typedef struct {

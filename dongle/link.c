@@ -5,6 +5,10 @@
 #include "radio.h"
 #include "storage.h"
 
+ReceiverSettings settings;
+u8 reply_size;
+u32 session_tick;
+
 volatile u8 hop_option = HOP_TOGGLE_BIT;
 
 void tick_connected(void)

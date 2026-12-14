@@ -7,6 +7,22 @@ u8 pairing = 1;
 Response response;
 u32 image_slot;
 
+void restart_timer(u8 fast)
+{
+    /* Both frame types restart timer 0 at the same offset. */
+    if (!fast) {
+        timer_period = 380;
+        ++normal_frames;
+    } else {
+        timer_period = 380;
+        ++fast_frames;
+    }
+    timer_stop(TIMER0);
+    timer0_set_mode(TIMER_MODE_SYSCLK, TIMER_COUNTS_PER_MS - timer_period * TIMER_COUNTS_PER_US,
+                    TIMER_COUNTS_PER_MS);
+    timer_start(TIMER0);
+}
+
 _attribute_ram_code_sec_ void tx_done(void)
 {
     reg_gpio_pd_out &= ~BIT(2);

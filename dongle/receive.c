@@ -1,11 +1,9 @@
-#include <string.h>
 #include "driver.h"
 #include "receiver.h"
 #include "radio_frame.h"
 
-ReceiverSettings settings;
-u8 reply_size;
-u32 session_tick;
+u8 reserved_before_slot[40];
+u32 rx_slot_index;
 
 _attribute_ram_code_sec_ int verify_frame(const u8 *data)
 {
@@ -18,9 +16,9 @@ _attribute_ram_code_sec_ void rx_done(void)
     ++rx_count;
     reg_gpio_pa_out |= BIT(4);
     /* Hand the other DMA slot to the radio before parsing this frame. */
-    frame = &slots[slot];
-    slot = (slot + 1) & (RX_SLOT_COUNT - 1);
-    rf_rx_buffer_set(slots[slot].dma, sizeof slots[0], 0);
+    frame = &slots[rx_slot_index];
+    rx_slot_index = (rx_slot_index + 1) & (RX_SLOT_COUNT - 1);
+    rf_rx_buffer_set(slots[rx_slot_index].dma, sizeof slots[0], 0);
     RxSlot *rx = frame;
     if (RF_NRF_ESB_PACKET_CRC_OK(rx->dma) && RF_NRF_ESB_PACKET_LENGTH_OK(rx->dma)) {
         int accepted = pairing && (rx->packet.kind & RF_KIND_MASK) == RF_KIND_PAIR

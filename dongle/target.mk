@@ -5,6 +5,6 @@ DONGLE_REFERENCE ?= ../OTA_F5_Dongle_V0485_1130.bin
 REFERENCE ?= $(DONGLE_REFERENCE)
 CPPFLAGS += -DF5_DONGLE
 APP := irq control queue identity entry crc16 update state transmit hopping channels radio_timing \
-       radio defaults parse receive tick link usb_device status test_mode cycle buffers \
+       radio defaults parse link receive tick usb_device status test_mode cycle buffers \
        xinput endpoints desktop usb input commands usb_hid scheduler axes reports \
        report_sum route calibration crc32 checksum

@@ -218,8 +218,7 @@ def handshake():
 def input_defaults():
     routines = pair(symbols["init_input_state"])
     slot = region("controller_state", 84)
-    output = "host_frame" if TARGET == "controller" else "host_data"
-    assert slot.stop == symbols[output] - RAM
+    assert slot.stop == symbols["host_frame"] - RAM
     for mode in range(256):
         ram = bytearray(rng.randbytes(0x4000))
         ram[symbols["default_input_mode"] - RAM] = mode
