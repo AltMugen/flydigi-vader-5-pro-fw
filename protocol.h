@@ -65,8 +65,8 @@ typedef struct {
     u16 system;
 } FullInput;
 
-typedef char check_desktop_offsets[offsetof(FullInput, system) == 26 ? 1 : -1];
-typedef char check_full_input_size[sizeof(FullInput) == 28 ? 1 : -1];
+STATIC_ASSERT(desktop_offsets, offsetof(FullInput, system) == 26);
+STATIC_ASSERT(full_input_size, sizeof(FullInput) == 28);
 
 /* Both EE and EF occupy one report. Only EE carries FullInput. */
 typedef union {
@@ -77,7 +77,7 @@ typedef union {
         u8 checksum;
     };
 } Report;
-typedef char check_radio_report_size[sizeof(Report) == REPORT_SIZE ? 1 : -1];
+STATIC_ASSERT(radio_report_size, sizeof(Report) == REPORT_SIZE);
 
 /* UART staging area. The wire packet occupies bytes 1 through 32. */
 typedef struct {
@@ -85,7 +85,7 @@ typedef struct {
     u8 data[REPORT_SIZE];
     u8 tail[3];
 } InputFrame;
-typedef char check_input_frame[sizeof(InputFrame) == 36 ? 1 : -1];
+STATIC_ASSERT(input_frame, sizeof(InputFrame) == 36);
 typedef union {
     InputFrame frame;
     u8 bytes[sizeof(InputFrame)];
@@ -93,12 +93,12 @@ typedef union {
 extern ReportBuffer report_buffer;
 
 /* UART DMA uses a 4-byte length followed by a 128-byte buffer. */
-typedef struct __attribute__((aligned(4))) {
+typedef struct _attribute_aligned_(4) {
     u32 n;
     u8 payload[128];
 } UartReport;
 
-typedef char check_uart_size[sizeof(UartReport) == 132 ? 1 : -1];
+STATIC_ASSERT(uart_size, sizeof(UartReport) == 132);
 typedef void (*UsbCallback)(u8, u32, u16);
 
 /* The RF chip reads 20 bytes from the factory settings page. */

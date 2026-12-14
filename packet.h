@@ -21,8 +21,8 @@ typedef struct {
     u32 token;
 } PairPacket;
 
-typedef char check_packet_size[sizeof(Packet) == 40 ? 1 : -1];
-typedef char check_pair_token[offsetof(PairPacket, token) == 10 ? 1 : -1];
+STATIC_ASSERT(packet_size, sizeof(Packet) == 40);
+STATIC_ASSERT(pair_token, offsetof(PairPacket, token) == 10);
 extern Packet tx;
 extern PairPacket pair_packet;
 #endif

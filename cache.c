@@ -24,13 +24,13 @@ typedef struct {
     u8 tail[18];
 } XInputBuffer;
 
-typedef char check_report_size[sizeof(XInputBuffer) == 45 ? 1 : -1];
-typedef char check_state_buttons[offsetof(InputState, buttons_lo) == 40 ? 1 : -1];
+STATIC_ASSERT(xinput_buffer_size, sizeof(XInputBuffer) == 45);
+STATIC_ASSERT(state_buttons, offsetof(InputState, buttons_lo) == 40);
 
 XInputBuffer xinput_report;
 InputState input_state;
 u8 reserved_after_input[24];
-u8 host_payload[45];
+u8 host_payload[sizeof(XInputBuffer)];
 u8 reserved_after_host_payload[46];
 u16 stat_3ada;
 
@@ -69,17 +69,15 @@ _attribute_ram_code_sec_ int usb_ep1(const u8 *src, u8 n)
 {
     if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
         reg_usb_ep_ctrl(EP_XINPUT) = 0;
+    } else if (!reg_usb_host_conn) {
+        reg_usb_ep_ctrl(EP_XINPUT) = 0;
     } else {
-        if (!reg_usb_host_conn)
-            reg_usb_ep_ctrl(EP_XINPUT) = 0;
-        else {
-            if (usbhw_is_ep_busy(EP_XINPUT))
-                return 0;
-            usbhw_reset_ep_ptr(EP_XINPUT);
-            for (int i = 0; i < n; i++)
-                usbhw_write_ep_data(EP_XINPUT, src[i]);
-            usbhw_data_ep_ack(EP_XINPUT);
-        }
+        if (usbhw_is_ep_busy(EP_XINPUT))
+            return 0;
+        usbhw_reset_ep_ptr(EP_XINPUT);
+        for (int i = 0; i < n; i++)
+            usbhw_write_ep_data(EP_XINPUT, src[i]);
+        usbhw_data_ep_ack(EP_XINPUT);
     }
     return 1;
 }
@@ -95,7 +93,7 @@ _attribute_ram_code_sec_ void make_xinput(void)
     XInputBuffer *b = &xinput_report;
     const InputState *v = &input_state;
     memset(b, 0, sizeof *b);
-    b->length = 20;
+    b->length = XINPUT_SIZE;
     b->buttons_lo = v->buttons_lo;
     b->buttons_hi = v->buttons_hi;
     b->lt = v->lt;
@@ -110,19 +108,14 @@ _attribute_ram_code_sec_ void extend_xinput(void)
 {
     XInputBuffer *b = &xinput_report;
     const InputState *v = &input_state;
-    b->extra28[0] = v->extra28[0];
-    b->extra28[1] = v->extra28[1];
-    b->extra28[2] = v->extra28[2];
-    b->extra04[0] = v->extra04[0];
-    b->extra04[1] = v->extra04[1];
-    b->extra04[2] = v->extra04[2];
-    b->extra04[3] = v->extra04[3];
-    b->extra16[0] = v->extra16[0];
-    b->extra16[1] = v->extra16[1];
-    b->extra16[2] = v->extra16[2];
-    b->extra16[3] = v->extra16[3];
-    b->extra38[0] = v->extra38[0];
-    b->extra38[1] = v->extra38[1];
+    for (size_t i = 0; i < sizeof b->extra28; i++)
+        b->extra28[i] = v->extra28[i];
+    for (size_t i = 0; i < sizeof b->extra04; i++)
+        b->extra04[i] = v->extra04[i];
+    for (size_t i = 0; i < sizeof b->extra16; i++)
+        b->extra16[i] = v->extra16[i];
+    for (size_t i = 0; i < sizeof b->extra38; i++)
+        b->extra38[i] = v->extra38[i];
 }
 
 _attribute_ram_code_sec_ void stage_ef(const u8 *p)
@@ -173,9 +166,8 @@ _attribute_ram_code_sec_ void stage_ee(const u8 *src)
         }
         if (flags & KEYBOARD) {
             out->mods = in->mods;
-            out->key[0] = in->key[0];
-            out->key[1] = in->key[1];
-            out->key[2] = in->key[2];
+            for (size_t i = 0; i < sizeof out->key; i++)
+                out->key[i] = in->key[i];
         }
         if (flags & CONSUMER)
             out->consumer = in->consumer;
@@ -284,16 +276,14 @@ void init_input_state(void)
     s->ly = 128;
     s->rx = 128;
     s->ry = 128;
-    s->unknown00[0] = 0;
-    s->unknown00[1] = 0;
-    s->unknown00[2] = 0;
-    s->unknown00[3] = 0;
+    for (size_t i = 0; i < sizeof s->unknown00; i++)
+        s->unknown00[i] = 0;
     s->lt = 0;
     s->rt = 0;
-    s->unknown31[0] = 0;
-    s->unknown31[1] = 0;
+    for (size_t i = 0; i < sizeof s->unknown31; i++)
+        s->unknown31[i] = 0;
     s->unknown33 = 0;
-    for (int i = 0; i < 12; i++)
+    for (size_t i = 0; i < sizeof s->tail; i++)
         s->tail[i] = 0;
 }
 

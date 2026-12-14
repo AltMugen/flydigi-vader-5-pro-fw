@@ -1,6 +1,7 @@
 /* USB setup packets, control transfers and endpoint initialization. */
 #include "driver.h"
 #include "app.h"
+#include "usb_descriptors.h"
 
 u8 output_byte;
 u8 reserved_after_output[8];
@@ -10,12 +11,6 @@ enum {
     USB_GET_DESCRIPTOR = 6,
     USB_SET_FEATURE = 3,
     USB_SET_INTERFACE = 11,
-    DESC_DEVICE = 1,
-    DESC_CONFIG = 2,
-    DESC_STRING = 3,
-    DESC_QUALIFIER = 6,
-    DESC_HID = 0x21,
-    DESC_REPORT = 0x22,
     STRING_OS = 0xee,
     HID_GET_REPORT = 1,
     HID_GET_IDLE = 2,
@@ -32,7 +27,7 @@ typedef struct {
     u16 value, index, length;
 } Setup;
 
-typedef char check_setup_size[sizeof(Setup) == EP_CONTROL_SIZE ? 1 : -1];
+STATIC_ASSERT(setup_size, sizeof(Setup) == EP_CONTROL_SIZE);
 
 static u8 usb_configured;
 static u8 hid_idle_rate;
@@ -46,23 +41,6 @@ static u16 ep_bytes_remaining;
 static int request_error;
 static const u8 *ep_src;
 static u16 ep_total_len;
-
-extern const u8 *interface_descriptor(u8, u16 *), *report_descriptor(u8, u16 *);
-#define DECL(field)                                                                                \
-    extern const u8 *get_##field(void);                                                            \
-    extern u16 size_##field(void)
-DECL(os_string);
-DECL(qualifier);
-DECL(os_header);
-DECL(os_compat);
-DECL(xinput_caps);
-DECL(xinput_zero);
-DECL(device);
-DECL(configuration);
-DECL(language);
-DECL(manufacturer);
-DECL(serial);
-DECL(product);
 
 static inline void receive_out(unsigned flags, int ep)
 {
@@ -122,7 +100,7 @@ void get_descriptor(void)
     switch (value >> 8) {
         case DESC_DEVICE:
             ep_src = get_device();
-            ep_bytes_remaining = 18;
+            ep_bytes_remaining = sizeof(struct device_id);
             usbhw_data_ep_ack(5);
             select_direct();
             break;

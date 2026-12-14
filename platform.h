@@ -1,10 +1,14 @@
 #ifndef F5_PLATFORM_H
 #define F5_PLATFORM_H
+#include "compiler.h"
 #include "types.h"
 
 #define SYSTEM_CLOCK_HZ 48000000u
 
-typedef char check_tc32_abi
-    [sizeof(u8) == 1 && sizeof(u16) == 2 && sizeof(u32) == 4 && sizeof(void *) == 4 ? 1 : -1];
+/* The TC32 C99 compiler predates _Static_assert. */
+#define STATIC_ASSERT(name, condition) typedef char check_##name[(condition) ? 1 : -1]
+
+STATIC_ASSERT(tc32_abi,
+              sizeof(u8) == 1 && sizeof(u16) == 2 && sizeof(u32) == 4 && sizeof(void *) == 4);
 
 #endif

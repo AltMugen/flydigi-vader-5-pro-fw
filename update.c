@@ -36,8 +36,8 @@ typedef struct {
     Block blocks[];
 } __attribute__((may_alias)) Message;
 
-typedef char check_block_layout
-    [sizeof(Block) == BLOCK_WIRE_BYTES && offsetof(Block, crc) == BLOCK_CRC_OFFSET ? 1 : -1];
+STATIC_ASSERT(block_layout,
+              sizeof(Block) == BLOCK_WIRE_BYTES && offsetof(Block, crc) == BLOCK_CRC_OFFSET);
 
 int reply_and_restart(u8 status)
 {

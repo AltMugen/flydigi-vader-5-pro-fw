@@ -7,7 +7,7 @@ typedef struct {
     u16 system;
 } Desktop;
 
-typedef char check_desktop_size[sizeof(Desktop) == 8 ? 1 : -1];
+STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
 extern u8 desktop_active;
 extern const u8 masks[4], diff_masks[4];

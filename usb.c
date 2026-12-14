@@ -1,71 +1,35 @@
 /* USB descriptors and the fixed replies to XInput capability requests. */
-#include "platform.h"
+#include "usb_descriptors.h"
 
 #define LOHI(n)                  ((n) & 255), (((n) >> 8) & 255)
 #define IFACE(i, n, cl, sub, pr) 9, 4, i, 0, n, cl, sub, pr, 0
-#define HID(n)                   9, 0x21, LOHI(0x111), 0, 1, 0x22, LOHI(n)
+#define HID(n)                   9, DESC_HID, LOHI(0x111), 0, 1, DESC_REPORT, LOHI(n)
 #define EP(a, n, t)              7, 5, a, 3, LOHI(n), t
-#define STRING(s)                {sizeof(L##s), 3, L##s}
+#define STRING(s)                {sizeof(L##s), DESC_STRING, L##s}
 
 struct string_slot {
     u8 length, kind;
     u16 chars[41];
 };
 
-struct device_id {
-    u8 length, type;
-    u16 usb;
-    u8 cls, sub, protocol, packet_size;
-    u16 vid, pid, release;
-    u8 vendor, product, serial, configs;
-};
-
 /* The device descriptor and its three strings live in RAM. */
 static struct string_slot manufacturer_str = STRING("Flydigi");
-static struct device_id usb_device_desc = {18,     1,      0x0200, 0, 0, 0, 8,
-                                           0x37d7, 0x2401, 1,      0, 2, 3, 1};
+static struct device_id usb_device_desc = {
+    .length = sizeof(struct device_id),
+    .type = DESC_DEVICE,
+    .usb = 0x0200,
+    .packet_size = 8,
+    .vid = 0x37d7,
+    .pid = 0x2401,
+    .release = 1,
+    .product = 2,
+    .serial = 3,
+    .configs = 1,
+};
 static struct string_slot product_str = STRING("Flydigi Vader 5 Pro");
 static struct string_slot serial_str = STRING("Flydigi Vader 5 Pro");
 
-static const u8 configuration_desc[] = {9,
-                                        2,
-                                        LOHI(131),
-                                        4,
-                                        1,
-                                        0,
-                                        0x80,
-                                        250,
-                                        IFACE(0, 2, 0xff, 0x5d, 1),
-                                        17,
-                                        0x21,
-                                        0x10,
-                                        1,
-                                        1,
-                                        0x25,
-                                        0x81,
-                                        20,
-                                        3,
-                                        3,
-                                        3,
-                                        4,
-                                        0x13,
-                                        5,
-                                        8,
-                                        3,
-                                        3,
-                                        EP(0x81, 32, 1),
-                                        EP(5, 32, 1),
-                                        IFACE(1, 1, 3, 0, 0),
-                                        HID(199),
-                                        EP(0x82, 64, 1),
-                                        IFACE(2, 2, 3, 0, 0),
-                                        HID(34),
-                                        EP(0x83, 64, 1),
-                                        EP(6, 64, 2),
-                                        IFACE(3, 1, 3, 0, 0),
-                                        HID(31),
-                                        EP(0x84, 64, 1)};
-static const u8 language_desc[] = {4, 3, LOHI(0x409)};
+static const u8 language_desc[] = {4, DESC_STRING, LOHI(0x409)};
 
 static const struct {
     u8 length, type;
@@ -98,7 +62,7 @@ static const struct compat_id ms_feature_header = {40, 0x100, 4, 1, {0}};
 static const u8 controller_hid[] = {VENDOR(0xffa0), USE(1),    APPLICATION, USE(3), BYTE_LIMITS,
                                     BITS(8),        COUNT(32), IN(2),       USE(5), BYTE_LIMITS,
                                     BITS(8),        COUNT(32), OUT(2),      END};
-static const u8 device_qualifier[] = {10, 6, LOHI(0x200), 0xff, 0, 0xff, 64, 1, 0};
+static const u8 device_qualifier[] = {10, DESC_QUALIFIER, LOHI(0x200), 0xff, 0, 0xff, 64, 1, 0};
 static const u8 desktop_hid[] = {
     /* Keyboard */
     PAGE(1), USE(6), APPLICATION, ID(1), PAGE(7), USAGES(0xe0, 0xe7), BOUNDS(0, 1), BITS(1),
@@ -127,11 +91,34 @@ static const struct {
     u8 pad[6];
 } ms_compatible_id_descriptor = {{40, 0x100, 4, 1, {0}}, 0, 4, "XUSB10", {0}, {0}};
 
-typedef char sizes[(sizeof(controller_hid) == 34 && sizeof(desktop_hid) == 199 &&
-                    sizeof(vendor_control_hid) == 31 && sizeof(configuration_desc) == 131 &&
-                    sizeof(struct string_slot) == 84 && sizeof(struct device_id) == 18)
-                       ? 1
-                       : -1];
+/* Each interface request starts after the interface header and includes its endpoints. */
+struct configuration {
+    u8 header[9];
+    u8 xinput_iface[9], xinput[17 + 2 * 7];
+    u8 desktop_iface[9], desktop[9 + 7];
+    u8 controller_iface[9], controller[9 + 2 * 7];
+    u8 vendor_iface[9], vendor[9 + 7];
+};
+
+static const struct configuration configuration_desc = {
+    .header = {9, DESC_CONFIG, LOHI(sizeof(struct configuration)), 4, 1, 0, 0x80, 250},
+    .xinput_iface = {IFACE(0, 2, 0xff, 0x5d, 1)},
+    .xinput = {17, 0x21, 0x10, 1, 1, 0x25, 0x81, 20, 3, 3, 3, 4, 0x13, 5, 8, 3, 3, EP(0x81, 32, 1),
+               EP(5, 32, 1)},
+    .desktop_iface = {IFACE(1, 1, 3, 0, 0)},
+    .desktop = {HID(sizeof desktop_hid), EP(0x82, 64, 1)},
+    .controller_iface = {IFACE(2, 2, 3, 0, 0)},
+    .controller = {HID(sizeof controller_hid), EP(0x83, 64, 1), EP(6, 64, 2)},
+    .vendor_iface = {IFACE(3, 1, 3, 0, 0)},
+    .vendor = {HID(sizeof vendor_control_hid), EP(0x84, 64, 1)},
+};
+
+STATIC_ASSERT(controller_hid_size, sizeof(controller_hid) == 34);
+STATIC_ASSERT(desktop_hid_size, sizeof(desktop_hid) == 199);
+STATIC_ASSERT(vendor_hid_size, sizeof(vendor_control_hid) == 31);
+STATIC_ASSERT(config_size, sizeof(configuration_desc) == 131);
+STATIC_ASSERT(string_slot_size, sizeof(struct string_slot) == 84);
+STATIC_ASSERT(device_size, sizeof(struct device_id) == 18);
 
 /* Request 1 on the XInput interface returns either 8 or 20 bytes. */
 static const u8 xinput_data_short[] = {0, 8, 0, 0xff, 0xff, 0, 0, 0};
@@ -187,17 +174,17 @@ const u8 *report_descriptor(u8 iface, u16 *n)
 const u8 *interface_descriptor(u8 iface, u16 *n)
 {
     if (iface == 0) {
-        *n = 31;
-        return configuration_desc + 18;
+        *n = sizeof configuration_desc.xinput;
+        return configuration_desc.xinput;
     } else if (iface == 1) {
-        *n = 16;
-        return configuration_desc + 58;
+        *n = sizeof configuration_desc.desktop;
+        return configuration_desc.desktop;
     } else if (iface == 2) {
-        *n = 23;
-        return configuration_desc + 83;
+        *n = sizeof configuration_desc.controller;
+        return configuration_desc.controller;
     } else {
-        *n = 16;
-        return configuration_desc + 115;
+        *n = sizeof configuration_desc.vendor;
+        return configuration_desc.vendor;
     }
 }
 

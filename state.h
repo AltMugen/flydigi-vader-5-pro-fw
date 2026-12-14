@@ -12,10 +12,10 @@ typedef struct __attribute__((may_alias)) {
     u16 axes[4];
     u8 tail[6];
 } WireXReport;
-typedef WireXReport XReport __attribute__((aligned(4)));
+typedef WireXReport XReport _attribute_aligned_(4);
 
-typedef char check_axis_offset[offsetof(WireXReport, axes) == 6 ? 1 : -1];
-typedef char report_size[sizeof(XReport) == XINPUT_SIZE ? 1 : -1];
+STATIC_ASSERT(axis_offset, offsetof(WireXReport, axes) == 6);
+STATIC_ASSERT(xinput_report_size, sizeof(XReport) == XINPUT_SIZE);
 
 typedef union {
     u8 bytes[16];
@@ -23,7 +23,7 @@ typedef union {
 } FirstBlock;
 
 /* Both arrays are cleared in word-sized stores. */
-typedef u16 ChannelCounters[CHANNEL_COUNT] __attribute__((aligned(4)));
+typedef u16 ChannelCounters[CHANNEL_COUNT] _attribute_aligned_(4);
 
 /* Radio link and update state */
 extern u32 unit_record;
@@ -53,7 +53,7 @@ extern u8 countdown;
 extern u32 vendor_tick;
 extern u8 active_kind;
 extern u8 control_data[VENDOR_SIZE];
-extern FirstBlock first_block __attribute__((aligned(4)));
+extern FirstBlock first_block _attribute_aligned_(4);
 extern volatile u16 unanswered;
 extern u32 count_start;
 extern u8 handshake;
@@ -84,7 +84,7 @@ extern u32 accepted_count;
 extern u8 uart_status;
 extern u32 last_desktop_tick;
 extern u8 last_uart[REPORT_SIZE];
-extern FullInput desktop_data __attribute__((aligned(4)));
+extern FullInput desktop_data _attribute_aligned_(4);
 extern u8 output_copy[REPORT_SIZE];
 extern u8 desktop_pending;
 extern u32 output_since;
