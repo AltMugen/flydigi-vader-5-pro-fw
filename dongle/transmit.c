@@ -1,6 +1,13 @@
 #include "driver.h"
 #include "receiver.h"
 
+u32 ota_offset = 0;
+u16 link_events = 0;
+
+u8 usb_tx_pool[4][80] = {{0}};
+u32 pairing_time = 0;
+u8 last_request = 0;
+
 _attribute_ram_code_sec_ void start_response(int length)
 {
     phase = TX_SENDING;

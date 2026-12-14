@@ -12,8 +12,8 @@ if TARGET == "controller":
     tail.append("rx_bad_checksums")
     tail.extend(f"unknown_interval_value_{i}" for i in range(11, 14))
 else:
-    tail = ["interval_io_slot_06", "links", "rx_frames", "tx_count", "rx_count",
-            "rx_bad_checksums", "interval_io_slot_12", "fast_ticks", "slow_ticks"]
+    tail = ["interval_io_slot_06", "link_events", "rx_valid_total", "tx_count", "rx_frame_irqs",
+            "rx_bad_checksums", "io_counter_12", "fast_slot_count", "slow_ticks"]
 counters.extend(symbols[name] for name in tail)
 
 

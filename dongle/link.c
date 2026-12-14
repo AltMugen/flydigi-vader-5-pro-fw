@@ -35,7 +35,7 @@ void service_radio(void)
         if (idle_time_ms > 18) {
             if (!pairing) {
                 idle_time_ms = 14;
-                use_access_code(access_id, DATA_ACCESS_TAG);
+                use_access_code(receiver_id, DATA_ACCESS_TAG);
             } else {
                 idle_time_ms = 17;
                 if (alternate) {
@@ -43,7 +43,7 @@ void service_radio(void)
                     use_access_code(pairing_access_code, PAIR_ACCESS_TAG);
                 } else {
                     alternate = 1;
-                    use_access_code(access_id, DATA_ACCESS_TAG);
+                    use_access_code(receiver_id, DATA_ACCESS_TAG);
                 }
                 rf_set_tx_rx_off();
                 if (power_ctrl_state == 2) {
@@ -77,13 +77,13 @@ void prepare_reply(u8 *p, u8 n)
 
 void reset_stats(void)
 {
-    packet_stats.tx = 0;
-    packet_stats.rx = 0;
+    tx_rx_counts.tx = 0;
+    tx_rx_counts.rx = 0;
 }
 
 const PacketStats *get_stats(void)
 {
-    return &packet_stats;
+    return &tx_rx_counts;
 }
 
 /* Reflected CRC-16 (polynomial 0x1021) over the ID in flash byte order. */
@@ -112,7 +112,7 @@ void init_receiver(void)
         settings.direct_id = 0;
     }
     if (settings.direct_id == 1)
-        access_id = settings.id;
+        receiver_id = settings.id;
     else {
         /* Encode each pair of CRC bits followed by its complement. */
         u16 crc = address_crc(record, sizeof settings.id);
@@ -121,10 +121,10 @@ void init_receiver(void)
             u8 bits = (crc >> i) & 3;
             code = (code << 4) | ((bits << 2) | (~bits & 3));
         }
-        access_id = code;
+        receiver_id = code;
     }
     /* The receiver reads the selected code back on both paths. */
-    (void)access_id;
+    (void)receiver_id;
     /* Pairing encodes one bit at a time, least significant bit first. */
     if (settings.pair_code != 0xffff) {
         pairing_access_code = 0;

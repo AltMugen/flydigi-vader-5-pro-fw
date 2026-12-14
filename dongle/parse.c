@@ -31,12 +31,12 @@ _attribute_ram_code_sec_ void tx_done(void)
 {
     reg_gpio_pd_out &= ~BIT(2);
     if (!pairing) {
-        connected = 1;
-        ++links;
+        link_established = 1;
+        ++link_events;
     }
     ++tx_count;
     if (!hold_ticks)
-        ++active_tx;
+        ++active_tx_total;
     listen();
 }
 
@@ -69,23 +69,23 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     };
     u8 *tx = (u8 *)&response;
     response.type = RF_KIND_DATA;
-    ++rx_frames;
+    ++rx_valid_total;
     if (receiver_config.channel_stats == 1)
-        rssi = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
+        last_rx_rssi = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
     route_input(packet->body, packet->radio_length - 1);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
-        ++packet_stats.rx;
+        ++tx_rx_counts.rx;
     update_channel(packet->body, packet->radio_length - 1);
     u8 size = reply_size;
     memcpy(tx + BODY, reply_bytes, size);
     tx[BODY + size - RF_TRAILER_SIZE] = sequence;
     if (tx[BODY] == SYNC_FIRST && tx[BODY + 1] == SYNC_SECOND)
-        reply_sync_seen = 1;
+        response_sync_seen = 1;
     tx[LENGTH] = size + 1;
     response.dma_length = tx[LENGTH] + 1;
     stage_response();
     start_response(tx[LENGTH]);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
-        ++packet_stats.tx;
+        ++tx_rx_counts.tx;
     return 1;
 }

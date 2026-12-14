@@ -101,7 +101,7 @@ def check():
             if option in (0, 255):
                 record[13], record[16] = 30, 0xA4
             code = device if record[17] == 1 else access_code(record[:4])
-            assert word(state, "access_id") == code
+            assert word(state, "receiver_id") == code
             pair = 0x39517695
             if pairing != 0xFFFF:
                 pair = sum((1 if pairing & (1 << i) else 2) << (30 - i * 2) for i in range(16))

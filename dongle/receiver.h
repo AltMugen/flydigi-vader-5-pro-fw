@@ -46,8 +46,8 @@ STATIC_ASSERT(receiver_settings_layout,
                   offsetof(ReceiverSettings, power) == 16 && offsetof(ReceiverSettings, direct_id) == 17);
 
 extern ReceiverSettings settings;
-extern volatile u32 access_id;
-extern u32 pairing_access_code, last_id, peer, pair_start, pairing_time;
+extern volatile u32 receiver_id;
+extern u32 pairing_access_code, last_id, peer, pairing_started, pairing_time;
 extern u8 pairing, pair_state;
 extern int (*pair_callback)(const PairPacket *);
 
@@ -78,13 +78,13 @@ void start_response(int length);
 /* Link timing and channel selection. */
 enum { LINK_STARTUP, LINK_MONITOR };
 enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
-extern u8 phase, connected, timed_out, received;
-extern u8 link_phase, link_active, alternate, data_frame_seen, reply_sync_seen;
+extern u8 phase, link_established, link_tick_ready, received;
+extern u8 link_phase, link_active, alternate, data_frame_seen, response_sync_seen;
 extern u16 timer_period, startup_delay, disconnect_delay, hold_ticks;
 extern volatile int idle_time_ms;
-extern u32 last_tick, active_tx;
+extern u32 last_tick, active_tx_total;
 extern volatile u8 channel_index, last_channel, hop_option;
-extern u8 last_request, confirmations, rssi, last_rssi;
+extern u8 last_request, confirmations, last_rx_rssi, recent_pair_rssi;
 extern u32 smoothed_rssi;
 
 void setup_radio(void);
@@ -106,12 +106,12 @@ typedef struct {
     u16 tx, rx;
 } PacketStats;
 
-extern PacketStats packet_stats _attribute_aligned_(4);
-extern u16 rx_frames, rx_count, tx_count, links, fast_ticks, slow_ticks;
+extern PacketStats tx_rx_counts _attribute_aligned_(4);
+extern u16 rx_valid_total, rx_frame_irqs, tx_count, link_events, fast_slot_count, slow_ticks;
 extern u16 fast_frame_total, normal_frames;
 /* No use beyond the one-second reset at these zero-based positions is known. */
-extern u16 interval_io_slot_06, interval_io_slot_12;
-extern u32 stats_time;
+extern u16 interval_io_slot_06, io_counter_12;
+extern u32 stats_start_tick;
 
 void reset_stats(void);
 const PacketStats *get_stats(void);

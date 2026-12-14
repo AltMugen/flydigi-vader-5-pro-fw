@@ -7,7 +7,7 @@ volatile u32 tx_power_timer = 0;
 
 void update_channel(u8 *data, u8 n)
 {
-    if (!connected || !data[n - 1])
+    if (!link_established || !data[n - 1])
         link_code = RF_SYNC;
     else if (data[n - 1] == HOP_SYNC_BYTE) {
         reset_channels();
@@ -30,9 +30,9 @@ void tune(s8 channel, u16 flags)
 
 void expire_pairing(void)
 {
-    if (!pair_start)
-        pair_start = clock_time() | 1;
-    else if (pairing && clock_time_exceed(pair_start, 100000)) {
+    if (!pairing_started)
+        pairing_started = clock_time() | 1;
+    else if (pairing && clock_time_exceed(pairing_started, 100000)) {
         pairing = 0;
         pair_state = 0;
     }

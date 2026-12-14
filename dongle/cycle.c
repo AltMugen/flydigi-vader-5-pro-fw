@@ -32,12 +32,12 @@ void receiver_cycle(void)
             DiagnosticReport message = {{SYNC_FIRST, SYNC_SECOND, CMD_REPORT_STATS, DIAG_SAMPLE, 0, 2, 0xfe}};
             message.usb.received.low = report_count;
             message.usb.received.high = report_count >> 8;
-            message.usb.sent.low = sent_count;
-            message.usb.sent.high = sent_count >> 8;
+            message.usb.sent.low = sent_total;
+            message.usb.sent.high = sent_total >> 8;
             message.usb.busy.low = busy_count;
             message.usb.busy.high = busy_count >> 8;
             send_controller(message.bytes, sizeof message);
-            busy_count = sent_count = report_count = 0;
+            busy_count = sent_total = report_count = 0;
             report_time = clock_time();
         }
     }

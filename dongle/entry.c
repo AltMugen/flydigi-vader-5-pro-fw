@@ -1,5 +1,4 @@
-/* Boot settings, device identity and pairing. */
-#include <string.h>
+/* Boot settings and device identity. */
 #include "boot.h"
 #include "receiver.h"
 #include "scheduler.h"
@@ -34,15 +33,4 @@ int main(void)
         wd_clear();
         receiver_cycle();
     }
-}
-
-int check_id(const PairPacket *request)
-{
-    u8 id[16] = {0};
-    memcpy(id, &request->controller_token, sizeof last_id);
-    if (!memcmp(&last_id, id, sizeof last_id))
-        pair_state = 1;
-    else
-        memcpy(&last_id, id, sizeof last_id);
-    return 1;
 }

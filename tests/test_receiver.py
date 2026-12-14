@@ -165,14 +165,14 @@ def link_timers(trace):
     # service_link clears the statistics window, even across clock wrap.
     for start in (0, 0xFFFF0000):
         ram = initial()
-        struct.pack_into("<H", ram, offset("rx_frames"), 256)
-        struct.pack_into("<I", ram, offset("stats_time"), start)
+        struct.pack_into("<H", ram, offset("rx_valid_total"), 256)
+        struct.pack_into("<I", ram, offset("stats_start_tick"), start)
         for elapsed in (16000000, 16000001):
             tick = (start + elapsed) & 0xFFFFFFFF
             writes, _ = trace.run("service_link", ram, tick=tick)
             present = elapsed == 16000000
             check_io_stats(writes, not present)
-            assert struct.unpack_from("<H", ram, offset("rx_frames"))[0] == (256 if present else 0)
+            assert struct.unpack_from("<H", ram, offset("rx_valid_total"))[0] == (256 if present else 0)
             writes, calls = trace.run("tick_link", ram)
             assert calls == ([("pullup", 0xB5)] if present else [])
             assert ram[phase] == 1 and ram[active] == present
@@ -266,7 +266,7 @@ def frame_status(trace):
         struct.pack_into("<I", ram, offset("idle_time_ms"), 19)
         receive(trace, ram, bytes([0xAA, 0, 0]), bad_crc=bad)
         assert ram[offset("data_frame_seen")] == int(not bad)
-        assert ram[offset("reply_sync_seen")] == seen
+        assert ram[offset("response_sync_seen")] == seen
         assert struct.unpack_from("<I", ram, offset("idle_time_ms"))[0] == (19 if bad else 0)
 
 
@@ -555,7 +555,7 @@ def pairing_levels(trace):
             trace.run("rx_done", ram)
             if abs(last - level) <= 16:
                 average = (average * 2 + level) // 3
-            assert ram[offset("last_rssi")] == level
+            assert ram[offset("recent_pair_rssi")] == level
             assert struct.unpack_from("<I", ram, offset("smoothed_rssi"))[0] == average
             last = level
 
@@ -563,7 +563,7 @@ def pairing_levels(trace):
 def pairing(trace):
     token, receiver = 0xAABBCC01, 0x12345678
     ram = initial()
-    struct.pack_into("<I", ram, offset("access_id"), receiver)
+    struct.pack_into("<I", ram, offset("receiver_id"), receiver)
     for state in (0, 1):
         ram[offset("pair_state")] = state
         # Pair frames have one additional radio byte beyond the two IDs.

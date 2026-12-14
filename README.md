@@ -141,15 +141,16 @@ The linker rounds the RAM code size up to 256 bytes, placing
 flash code at 0x2200 for the controller and 0x2000 for the receiver.
 
 Initialized receiver globals use ordinary C definitions and the SDK's
-`-fdata-sections`. The [boot defaults](dongle/entry.c), [pairing code](dongle/state.c)
+`-fdata-sections`. The [boot defaults](dongle/entry.c), [pairing code](dongle/pairing.c)
 and [queue descriptors](dongle/reports.c) each get per-variable sections.
 TC32 GCC can reorder these sections when symbol names or translation
 units change. The receiver sends queued replies to USB EP3. The controller
 sends them to its UART.
 
-Two groups of zero-initialized receiver globals still use the SDK's
-`_attribute_session_` in [state.c](dongle/state.c) and [reports.c](dongle/reports.c).
-The linker places both in BSS and the SDK startup clears them.
+Only the remaining report buffers and flags in [reports.c](dongle/reports.c)
+share an explicit BSS section. Startup clears these and the ordinary
+per-variable sections together. The receiver state, pairing and transfer
+variables use ordinary C declarations.
 
 Only `driver/pm.c` adds `-fno-inline`. The B80 library's `pm.o` calls
 `clock_time` and `irq_disable` as local functions, even though the SDK headers
@@ -184,10 +185,10 @@ The choice of names also affects BSS order.
 | Reset position | [Controller](controller/cycle.c) | [Receiver](dongle/status.c) |
 | --- | --- | --- |
 | 0–5 | `usb_counter`, `window_events`, `input_stats[0..3]` | Same |
-| 6–9 | `event_count_06` through `09` | `interval_io_slot_06`, `links`, `rx_frames`, `tx_count` |
-| 10 | `rx_bad_checksums` | `rx_count` |
+| 6–9 | `event_count_06` through `09` | `interval_io_slot_06`, `link_events`, `rx_valid_total`, `tx_count` |
+| 10 | `rx_bad_checksums` | `rx_frame_irqs` |
 | 11 | `unknown_interval_value_11` | `rx_bad_checksums` |
-| 12–13 | `unknown_interval_value_12` and `13` | `interval_io_slot_12`, `fast_ticks` |
+| 12–13 | `unknown_interval_value_12` and `13` | `io_counter_12`, `fast_slot_count` |
 | 14 | — | `slow_ticks` |
 
 On both targets the [legacy input state](common/legacy.h) starts 84 bytes

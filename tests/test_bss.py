@@ -55,7 +55,7 @@ def check():
         expect("rx_bad_checksums", 2)
     else:
         expect("interval_io_slot_06", 1)
-        expect("interval_io_slot_12", 1)
+        expect("io_counter_12", 1)
         expect("rx_bad_checksums", 3)
     print(f"{TARGET} BSS: USB globals and counters matched, {total} reserved bytes without direct references")
 

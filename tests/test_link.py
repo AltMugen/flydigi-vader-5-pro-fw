@@ -95,7 +95,7 @@ def pairing(receiver):
         # Supply a synthetic last byte in each direction.
         body = pad[request + 6:request + 14] + bytes(1)
         dongle = initial()
-        pack_into("<I", dongle, offset("access_id"), access_id)
+        pack_into("<I", dongle, offset("receiver_id"), access_id)
         for attempt in range(5):
             slot, _ = stage_frame(dongle, body, kind=1)
             dongle, _, calls = receiver.invoke(dongle, (), 0, 0)
@@ -149,7 +149,7 @@ def channel_changes(receiver):
         pad[PAD["rf_hop_phase"] - RAM] = phase
         dongle = initial()
         dongle[offset("pairing")] = 0
-        dongle[offset("connected")] = 1
+        dongle[offset("link_established")] = 1
         original = tables(pad, PAD)
         assert original == tables(dongle, ADDRESS)
         fixed = index in (0, 3, 6)
@@ -184,13 +184,13 @@ def packet_counts(receiver):
         assert body[:32] == header + pack("<3H", (sent + 1) & 0xFFFF, 0, 0xABCD) + bytes(21)
         ram = initial()
         ram[offset("receiver_config") + 5] = 1
-        pack_into("<HH", ram, offset("packet_stats"), 0x2468, received)
+        pack_into("<HH", ram, offset("tx_rx_counts"), 0x2468, received)
         stage_frame(ram, body)
         state, writes, calls = receiver.invoke(ram, (), 0, busy)
         assert ADDRESS["route_input"] in receiver.visited and calls[0][0] == "rx"
         assert state[offset("receiver_config") + 5] == 2
         # Routing sets the state to REPORTED before the frame counters advance.
-        assert unpack_from("<HH", state, offset("packet_stats")) == (0x2468, received)
+        assert unpack_from("<HH", state, offset("tx_rx_counts")) == (0x2468, received)
         expected = header + pack("<4H", (sent + 1) & 0xFFFF, (received + 1) & 0xFFFF, 0xABCD, 0x2468)
         assert endpoint_payload(writes, 3) == (b"" if busy else expected + bytes(19))
         count += 1

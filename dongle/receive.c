@@ -15,7 +15,7 @@ _attribute_ram_code_sec_ int verify_frame(const u8 *data)
 _attribute_ram_code_sec_ void rx_done(void)
 {
     phase = TX_RECEIVED;
-    ++rx_count;
+    ++rx_frame_irqs;
     reg_gpio_pa_out |= BIT(4);
     /* Hand the other DMA slot to the radio before parsing this frame. */
     frame = &slots[rx_slot_index];

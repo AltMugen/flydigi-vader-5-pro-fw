@@ -15,13 +15,13 @@ _attribute_ram_code_sec_ void timer_tick(void)
     if (!pairing) {
         if (hold_ticks)
             --hold_ticks;
-        if (connected) {
+        if (link_established) {
             tick_connected();
             if (timer_period == 500)
-                ++fast_ticks;
+                ++fast_slot_count;
             else
                 ++slow_ticks;
-            timed_out = 1;
+            link_tick_ready = 1;
         }
         tick_timeout();
     }

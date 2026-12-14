@@ -65,10 +65,10 @@ int accept_pair(const RxSlot *rx)
     u8 level = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
     if (!smoothed_rssi)
         smoothed_rssi = level;
-    int delta = last_rssi - level;
+    int delta = recent_pair_rssi - level;
     if ((delta < 0 ? -delta : delta) <= 16)
         smoothed_rssi = (smoothed_rssi * 2 + level) / 3;
-    last_rssi = level;
+    recent_pair_rssi = level;
     if (smoothed_rssi > (unsigned)(46 - settings.rssi_threshold)) {
         const PairPacket *request = &rx->pairing;
         if (peer && peer == request->controller_token) {
@@ -81,7 +81,7 @@ int accept_pair(const RxSlot *rx)
         }
         if (confirmations >= 2) {
             response.type = RF_KIND_PAIR;
-            u32 id = access_id;
+            u32 id = receiver_id;
             for (int i = 0; i < 4; ++i)
                 response.payload[i] = id >> (8 * i);
             for (int i = 0; i < 4; ++i)

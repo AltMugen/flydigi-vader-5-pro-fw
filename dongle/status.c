@@ -24,23 +24,23 @@ void init_io_receiver(void)
 
 void service_link(void)
 {
-    if (timed_out) {
-        timed_out = 0;
+    if (link_tick_ready) {
+        link_tick_ready = 0;
         schedule_response();
     }
     if (received)
         received = 0;
-    if (clock_time_exceed(stats_time, 1000000)) {
-        stats_time = clock_time();
+    if (clock_time_exceed(stats_start_tick, 1000000)) {
+        stats_start_tick = clock_time();
         reset_io_stats();
         interval_io_slot_06 = 0;
-        links = 0;
-        rx_frames = 0;
+        link_events = 0;
+        rx_valid_total = 0;
         tx_count = 0;
-        rx_count = 0;
+        rx_frame_irqs = 0;
         rx_bad_checksums = 0;
-        interval_io_slot_12 = 0;
-        fast_ticks = 0;
+        io_counter_12 = 0;
+        fast_slot_count = 0;
         slow_ticks = 0;
     }
     if (pairing_time && clock_time_exceed(pairing_time, settings.pair_timeout_s * 1000000)) {
@@ -78,7 +78,7 @@ void reset_link(void)
 static inline int refresh_link(void)
 {
     /* service_link clears the frame count once per statistics window. */
-    if (!rx_frames)
+    if (!rx_valid_total)
         link_active = 0;
     else
         link_active = 1;
@@ -132,17 +132,17 @@ u8 channel_info(u8 item)
 
 u8 get_rssi(void)
 {
-    return rssi;
+    return last_rx_rssi;
 }
 
 void count_report(u8 event)
 {
     if (event == REPORT_STATS_RESET)
-        busy_count = sent_count = report_count = 0;
+        busy_count = sent_total = report_count = 0;
     else if (event == REPORT_RECEIVED)
         ++report_count;
     else if (event == REPORT_SENT)
-        ++sent_count;
+        ++sent_total;
     else if (event == REPORT_BUSY)
         ++busy_count;
 }
