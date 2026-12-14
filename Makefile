@@ -29,6 +29,7 @@ APP := irq control queue reports settings entry update state radio link cycle st
 # tone.c implements the F5 test mode next to the B80 drivers.
 SDK := string adc analog tone bsp clock emi flash gpio timer uart usbhw watchdog
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,cstartup_flash div_mod $(SDK) $(APP)))
+LOCAL_DRIVERS := $(patsubst driver/%.c,$(BUILD)/%.o,$(wildcard driver/*.c))
 DRIVER_DIR ?= $(BUILD)
 LIB := $(DRIVER_DIR)/libdriver.a
 vpath %.c driver $(DRIVERS) $(F5_SDK)/common
@@ -44,15 +45,19 @@ dev:
 $(BUILD):
 	@mkdir -p $@
 
+# The SDK archive keeps clock_time and irq_disable as local functions in pm.o.
+# Disable inlining only for sources built into the library.
+$(LOCAL_DRIVERS): CFLAGS += -fno-inline
+
 # Rebuild the driver archive from one object per source, in filename order.
 # The B80 1.5.0 archive contains two identical copies of random.o.
-DRIVER_OBJS = $(sort $(shell $(CROSS)ar t "$(SDK_LIB)"))
+DRIVER_MEMBERS = $(sort $(shell $(CROSS)ar t "$(SDK_LIB)"))
 driver: $(BUILD)/libdriver.a
-$(BUILD)/libdriver.a: $(SDK_LIB) $(BUILD)/pm.o
+$(BUILD)/libdriver.a: $(SDK_LIB) $(LOCAL_DRIVERS)
 	@mkdir -p $(BUILD)/driver
 	cd $(BUILD)/driver && $(CROSS)ar x "$(abspath $<)"
-	cp $(BUILD)/pm.o $(BUILD)/driver/
-	$(CROSS)ar rcs $@.tmp $(addprefix $(BUILD)/driver/,$(DRIVER_OBJS))
+	cp $(LOCAL_DRIVERS) $(BUILD)/driver/
+	$(CROSS)ar rcs $@.tmp $(addprefix $(BUILD)/driver/,$(DRIVER_MEMBERS))
 	mv $@.tmp $@
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
@@ -61,7 +66,8 @@ $(BUILD)/%.o: %.c Makefile | $(BUILD)
 $(BUILD)/%.o: %.S Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(ASFLAGS) -MMD -MP -c $< -o $@
 
--include $(OBJECTS:.o=.d) $(BUILD)/pm.d
+COMPILED := $(OBJECTS) $(LOCAL_DRIVERS)
+-include $(COMPILED:.o=.d)
 
 $(IMAGE).elf: $(OBJECTS) $(LIB) boot.link
 	$(CROSS)ld --gc-sections -T boot.link -Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
@@ -98,5 +104,6 @@ check: exact dev
 
 clean:
 	@rm -f $(foreach dir,out/make out/make-exact,\
-	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) pm.o pm.d libdriver.a libdriver.a.tmp image-crc.exe symbols.txt ranges.tsv progress.txt) $(wildcard $(dir)/driver/*.o)) \
+	    $(addprefix $(dir)/,$(notdir $(COMPILED) $(COMPILED:.o=.d)) libdriver.a libdriver.a.tmp \
+	    image-crc.exe symbols.txt ranges.tsv progress.txt) $(wildcard $(dir)/driver/*.o)) \
 	    $(foreach ext,elf map raw bin lst,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))

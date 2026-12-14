@@ -2,12 +2,14 @@
  * different cpu_wakeup_init in the same RAM section as the other routines. */
 #include "lib/include/pm.h"
 #include "analog.h"
+#include "timer.h"
+#include "irq.h"
 #include "lib/include/otp/otp_base.h"
 #include "lib/include/otp/otp_read.h"
 #include "lib/include/rf_drv.h"
 
-extern void sleep_us(unsigned long us);
 extern void start_suspend(void);
+
 unsigned char otp_program_flag = 0;
 unsigned char g_chip_version = 0;
 
@@ -77,20 +79,6 @@ void pm_set_suspend_power_cfg(pm_suspend_power_cfg_e value, unsigned char on_off
 void bls_pm_registerFuncBeforeSuspend(suspend_handler_t func)
 {
     func_before_suspend = func;
-}
-
-/* The SDK driver calls these two flash routines from its RAM code.
- * Their inline definitions in irq.h and timer.h would extend .ram_code. */
-_attribute_no_inline_ static unsigned long clock_time(void)
-{
-    return reg_system_tick;
-}
-
-_attribute_no_inline_ static unsigned char irq_disable(void)
-{
-    unsigned char enabled = reg_irq_en;
-    reg_irq_en = 0;
-    return enabled;
 }
 
 _attribute_ram_code_sec_ void pm_wait_bbpll_done(void)
@@ -217,7 +205,7 @@ _attribute_ram_code_sec_ void cpu_set_32k_tick(unsigned int tick)
     }
 }
 
-_attribute_no_inline_ static void pwm_kick_32k_pad(unsigned int us)
+static void pwm_kick_32k_pad(unsigned int us)
 {
     reg_clk_sel = 0x43;
     reg_pwm_clk = 0xf3;
@@ -234,7 +222,7 @@ _attribute_no_inline_ static void pwm_kick_32k_pad(unsigned int us)
     reg_pwm0_enable = 0;
 }
 
-_attribute_no_inline_ static int pwm_kick_32k_pad_times(unsigned int count)
+static int pwm_kick_32k_pad_times(unsigned int count)
 {
     analog_write(0x2d, 0x95);
     analog_write(5, 0);
@@ -248,7 +236,7 @@ _attribute_no_inline_ static int pwm_kick_32k_pad_times(unsigned int count)
     return 1;
 }
 
-void cpu_wakeup_no_deepretn_back_init(void)
+static void cpu_wakeup_no_deepretn_back_init(void)
 {
     if (blt_miscParam.pad32k_en)
         pwm_kick_32k_pad_times(10);

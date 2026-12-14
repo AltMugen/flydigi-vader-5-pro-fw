@@ -22,7 +22,8 @@ b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec
 ```
 
 The Makefile uses the [B80 RF demo flags](https://github.com/telink-semi/tc_platform_sdk/blob/348c538f726e5e8322d531a9d5f2b3400906e1a2/project/tlsr_tc32/B80/.cproject#L1710-L1728)
-and the unmodified SDK `boot.link`. It replaces only `pm.o` in a local copy of the driver library.
+and the unmodified SDK `boot.link`. Only `pm.o` is rebuilt in the driver archive.
+The library build adds `-fno-inline` to reproduce the SDK's local copies of `clock_time` and `irq_disable`.
 Names and object order were inferred. Renaming a variable can change the binary layout.
 
 ## Verify
