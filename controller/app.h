@@ -16,7 +16,7 @@ void end_pairing(void);
 
 /* radio.c */
 void radio_power(void);
-u8 next_channel(u8 unused, u8 channel);
+u8 next_channel(u8 option, u8 index);
 void radio_init(void);
 void advance_handshake(void);
 

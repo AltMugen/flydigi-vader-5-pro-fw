@@ -10,14 +10,13 @@ volatile u8 hop_option = HOP_TOGGLE_BIT;
 void tick_connected(void)
 {
     commit_response();
+    /* While transmitting, tx_done will resume listening. */
     if (phase == TX_SENDING) {
-        (void)hop_option;
-        channel_index = (u8)((channel_index + 1) % CHANNEL_COUNT);
-    } else {
-        (void)hop_option;
-        channel_index = (u8)((channel_index + 1) % CHANNEL_COUNT);
-        listen();
+        channel_index = next_hop(hop_option, channel_index);
+        return;
     }
+    channel_index = next_hop(hop_option, channel_index);
+    listen();
 }
 
 void service_radio(void)

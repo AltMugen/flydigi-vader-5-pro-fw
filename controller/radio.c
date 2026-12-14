@@ -42,10 +42,9 @@ _attribute_ram_code_sec_ void frame_sum(u8 *data)
     data[RF_KIND_OFFSET + end] = sum;
 }
 
-_attribute_ram_code_sec_ u8 next_channel(u8 unused, u8 channel)
+_attribute_ram_code_sec_ u8 next_channel(u8 option, u8 index)
 {
-    (void)unused;
-    return (channel + 1) % CHANNEL_COUNT;
+    return next_hop(option, index);
 }
 
 _attribute_ram_code_sec_ int verify_frame(const u8 *data)

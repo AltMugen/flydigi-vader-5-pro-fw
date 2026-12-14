@@ -3,6 +3,9 @@ No device access. The emulator covers the relevant Thumb-equivalent subset only.
 """
 
 import random
+from itertools import product
+
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
 from match import ELF, TARGET
 from tc32 import Routine, images, symbol_addresses
@@ -102,6 +105,54 @@ def channels():
     print(f"{TARGET} channels: reset and 768 rotations passed, including absent and repeated entries")
 
 
+class Hop(Routine):
+    """Run the hop code up to the hardware divider and receiver tuning calls."""
+
+    def code(self, c, pc, n, arg):
+        if pc == symbols["__modsi3"]:
+            dividend = c.reg_read(UC_ARM_REG_R0)
+            divisor = c.reg_read(UC_ARM_REG_R1)
+            self.calls.append(("mod", dividend, divisor))
+            assert 1 <= dividend <= 256 and divisor == len(DEFAULT_HOPS)
+            c.reg_write(UC_ARM_REG_R0, dividend % divisor)
+        elif TARGET == "dongle" and pc == symbols["listen"]:
+            self.calls.append(("listen", c.mem_read(symbols["channel_index"], 1)[0]))
+        else:
+            return super().code(c, pc, n, arg)
+        c.reg_write(UC_ARM_REG_PC, c.reg_read(UC_ARM_REG_LR))
+
+
+def hop_step():
+    # The controller calls a RAM helper. The receiver steps inside its timer callback.
+    controller = TARGET == "controller"
+    entry = symbols["next_channel" if controller else "tick_connected"]
+    peers = [Hop(rom, entry) for rom in (stock, rebuilt)]
+    cases = 0
+    phases = (None,) if controller else (0, 1, 3)
+    for option, index, phase in product((0, 0x80, 0xFF), (*range(11), 255), phases):
+        ram = bytearray(0x4000)
+        expected = (index + 1) % len(DEFAULT_HOPS)
+        calls = [("mod", index + 1, len(DEFAULT_HOPS))]
+        if controller:
+            for vm in peers:
+                vm.c.reg_write(UC_ARM_REG_R1, index)
+            want = ram
+        else:
+            ram[symbols["phase"] - RAM] = phase
+            ram[symbols["hop_option"] - RAM] = option
+            ram[symbols["channel_index"] - RAM] = index
+            want = ram[:]
+            want[symbols["channel_index"] - RAM] = expected
+            if phase != 1:
+                calls.append(("listen", expected))
+        for vm in peers:
+            vm.calls = []
+        compare(peers, ram, want, option, expected if controller else None)
+        assert all(vm.calls == calls for vm in peers)
+        cases += 1
+    print(f"{TARGET} hop step: {cases} index, option and phase cases passed")
+
+
 def handshake():
     # Test the stock caller chain in addition to rotate_channel in isolation.
     ack = pair(symbols["link_ack"])
@@ -173,6 +224,7 @@ def reports():
 
 if __name__ == "__main__":
     channels()
+    hop_step()
     if TARGET == "controller":
         input_defaults()
         reports()

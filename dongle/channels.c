@@ -11,7 +11,7 @@ void update_channel(u8 *data, u8 n)
         link_code = HOP_ACK;
     } else if (data[n - 1] != last_request) {
         last_request = data[n - 1];
-        u8 old = data[n - 1] & 127;
+        u8 old = data[n - 1] & ~HOP_TOGGLE_BIT;
         if (old <= 72) {
             rotate_channel(old);
             link_code = HOP_ACK;

@@ -8,6 +8,14 @@
 
 extern u8 hop_channels[CHANNEL_COUNT] _attribute_aligned_(4);
 
+/* The controller passes zero. The receiver reads a volatile option
+ * before each hop. Both builds step through the entire channel list. */
+static inline u8 next_hop(u8 option, u8 index)
+{
+    (void)option;
+    return (index + 1) % CHANNEL_COUNT;
+}
+
 void reset_channels(void);
 void rotate_channel(u8 old);
 
