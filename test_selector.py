@@ -9,7 +9,7 @@ import random
 import struct
 import sys
 
-from match import BASE, elf_rows, image
+from match import BASE, image
 
 sys.path.insert(0, str(BASE / "tx-lab/audit_lib"))
 import capstone as cs
@@ -116,14 +116,9 @@ class Routine:
 
 
 def images():
-    from build import ELF
+    from build import ELF, package, payload
 
-    factory = image()
-    # The second address space only contains linked code from the reconstruction.
-    sparse = bytearray([255]) * len(factory)
-    for p, _, _, body in elf_rows(ELF.read_bytes()):
-        sparse[p : p + len(body)] = body
-    return factory, bytes(sparse)
+    return image(), package(payload(ELF.read_bytes()))
 
 
 def check():
@@ -157,4 +152,3 @@ def check():
 
 if __name__ == "__main__":
     check()
-

@@ -20,15 +20,7 @@ def clean_build():
     scratch = Path(tempfile.mkdtemp(prefix="proof-", dir=work))
     project = scratch / "rebuild"
     project.mkdir(parents=True)
-    files = [
-        ROOT / name
-        for name in (
-            "build.py",
-            "match.py",
-            "layout.txt",
-            "symbols.ld",
-        )
-    ]
+    files = [ROOT / name for name in ("build.py", "match.py", "boot.link")]
     (project / "driver").mkdir()
     files.append(ROOT / "driver" / "pm.c")
     files.extend(ROOT.glob("*.c"))

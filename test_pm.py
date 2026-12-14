@@ -1,7 +1,7 @@
 """Check the B80 power-management reconstruction against the untouched SDK archive."""
 
-from build import CHIP, O, inputs
-from match import archive, read_object
+from build import CHIP, ELF, O
+from match import archive, linked_sections, read_object
 
 
 def verify_pm():
@@ -17,7 +17,11 @@ def verify_pm():
     ]
     if wake_start != boundary or (wake_start + wake_size + 3) & ~3 != len(actual[".ram_code"]):
         raise AssertionError("expected the F5 wakeup code at the end of the B80 PM section")
-    used = [k for origin, _, _, names in inputs() if origin == "pm" for k in names]
+    used = [
+        name
+        for _, name, obj, _ in linked_sections(ELF.read_bytes(), ELF.with_suffix(".map"))
+        if obj.endswith("libdriver.a(pm.o)")
+    ]
     extra = [
         ".text.pm_set_wakeup_time_param",
         ".text.pm_set_xtal_stable_timer_param",
@@ -39,6 +43,8 @@ def verify_pm():
         if sec in used:
             checked[sec] = len(data)
             relocations += len(linked)
+    if sum(checked.values()) != 1252 or relocations != 55:
+        raise AssertionError("unexpected B80 PM coverage")
     print(
         "B80 PM:",
         sum(checked.values()),

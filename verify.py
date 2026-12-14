@@ -6,14 +6,66 @@ import sys
 import zlib
 from functools import lru_cache
 
-from build import ELF, TARGET_HASH, TARGET_SIZE, O, packaged_rows
-from match import image, read, read_object
+from build import ELF, TARGET_HASH, TARGET_SIZE, O, inputs, package, payload
+from match import ROOT, image, linked_sections, read, read_object
 
 
 @lru_cache(maxsize=1)
 def code_symbols(data):
     _, symbols, _ = read_object(data)
     return sorted((value & ~1, name) for name, value, size, _ in symbols if name and size)
+
+
+def origin(obj, section, sources):
+    if section == "*fill*":
+        return "pad", "align_4"
+    if obj.endswith(")"):
+        unit = obj.rsplit("(", 1)[1].removesuffix(".o)")
+        kind = "pm" if unit == "pm" else "lib"
+    else:
+        unit = obj.removesuffix(".o")
+        if sources[unit].parent != ROOT:
+            kind = "sdk"
+        elif section == ".sdk_version":
+            kind = "meta"
+        elif section.startswith((".text.", ".ram_code")):
+            kind = "c"
+        else:
+            kind = "data"
+    label = section.split(".", 2)[-1]
+    return kind, unit + "_" + label
+
+
+@lru_cache(maxsize=1)
+def packaged_rows(elf):
+    """Identify every byte after linking. No addresses from an earlier build are used."""
+    raw = payload(elf)
+    result = package(raw)
+    rows = []
+    sources = dict(inputs())
+    pos = 0
+    for at, section, obj, data in linked_sections(elf, ELF.with_suffix(".map")):
+        if at != pos:
+            if at != (pos + 255) & ~255 or any(raw[pos:at]):
+                raise ValueError(("unexpected alignment", pos, at))
+            rows.append((pos, "pad", "align_256", raw[pos:at]))
+        kind, label = origin(obj, section, sources)
+        pos = at + len(data)
+        if at:
+            rows.append((at, kind, label, data))
+        else:
+            rows.extend(
+                [
+                    (0, kind, label, result[:6]),
+                    (6, "meta", "check_type", result[6:8]),
+                    (8, kind, label + "_body", result[8:pos]),
+                ]
+            )
+    if pos != len(raw):
+        raise ValueError("incomplete coverage of linked bytes")
+    if len(result) > pos + 4:
+        rows.append((pos, "pad", "align_16", result[pos:-4]))
+    return rows
 
 
 def blocks(data, stock):

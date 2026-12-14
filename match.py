@@ -1,5 +1,6 @@
 """Read-only ELF32 LE / ar comparison for the B80 TC32 SDKs. No disassembler needed."""
 
+import re
 import struct
 from hashlib import sha256
 from pathlib import Path
@@ -101,8 +102,31 @@ def elf_rows(data):
         ]
         if len(match) != 1:
             raise ValueError(("cannot locate section", nm, match))
-        g, offset, desc = nm[1:].split("_", 2)
-        at = match[0]
-        if at != int(offset, 16):
-            raise ValueError((nm, "unexpected LMA", hex(at)))
-        yield at, g, desc, d
+        yield match[0], v, nm, d
+
+
+def linked_sections(elf, link_map):
+    """Map input sections to file offsets, using ELF PT_LOAD for every output section."""
+    loaded = {name: (at, vma, data) for at, vma, name, data in elf_rows(elf)}
+    text = link_map.read_text().split("Linker script and memory map", 1)[1]
+    entry = re.compile(
+        r"^ (\.\S+|\*fill\*)\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)[ \t]+(.+)$", re.MULTILINE
+    )
+    for block in re.split(r"(?=^\.)", text, flags=re.MULTILINE):
+        name = block.split(maxsplit=1)[0] if block.strip() else ""
+        if name not in loaded:
+            continue
+        at, vma, data = loaded.pop(name)
+        used = 0
+        for section, addr, size, obj in entry.findall(block):
+            n = int(size, 16)
+            if not n:
+                continue
+            if int(addr, 16) != vma + used or used + n > len(data):
+                raise ValueError(("map and ELF disagree", section, addr, size))
+            yield at + used, section, obj, data[used : used + n]
+            used += n
+        if used != len(data):
+            raise ValueError(("incomplete link map", name, used, len(data)))
+    if loaded:
+        raise ValueError(("unmapped ELF sections", list(loaded)))

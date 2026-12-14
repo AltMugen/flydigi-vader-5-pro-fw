@@ -66,7 +66,7 @@ def verify_tone(folder):
 
 
 def check_make():
-    # Compare the complete application objects, including symbols and relocations.
+    # Compare the complete objects, including symbols and relocations.
     dev = ROOT / "out/make"
     exact = ROOT / "out/make-exact"
     if (exact / "F5-RF-1048.bin").read_bytes() != image():
@@ -93,16 +93,14 @@ def check_make():
     verify_tone(exact)
     check_driver(dev)
     check_driver(exact)
-    objects = {
-        unit + ".o" for origin, _, unit, _ in inputs() if origin in ("c", "pm", "data", "meta")
-    }
-    if not objects:
-        raise AssertionError("no application objects")
-    objects.add("state.o")
+    objects = {name + ".o" for name, _ in inputs()} | {"pm.o"}
     for name in sorted(objects):
-        if (dev / name).read_bytes() != (exact / name).read_bytes():
-            raise AssertionError(("application object differs", name))
-    print(f"{len(objects)} identical application and PM objects including relocations", flush=True)
+        reference = (O / name).read_bytes()
+        if any((folder / name).read_bytes() != reference for folder in (dev, exact)):
+            raise AssertionError(("object differs from independent build", name))
+    if raw != (O / "firmware.raw").read_bytes():
+        raise AssertionError("objcopy results differ from independent build")
+    print(f"{len(objects)} identical objects including relocations across three builds", flush=True)
 
 
 def main():

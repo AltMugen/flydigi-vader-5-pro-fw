@@ -1,4 +1,4 @@
-"""Rebuild the byte-exact image with the TC32 compiler and SDK. Offline only."""
+"""Independent TC32 build using the stock B80 linker script. Offline only."""
 
 import hashlib
 import os
@@ -8,7 +8,7 @@ import sys
 import zlib
 from pathlib import Path
 
-from match import BASE, ROOT, archive, elf_rows, sections
+from match import BASE, ROOT, archive, elf_rows
 
 SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_150")).resolve()
 CHIP = SDK / "chip/B80"
@@ -54,18 +54,95 @@ def compile_obj(target, src):
     )
 
 
+TARGET_SIZE = 27380
+TARGET_HASH = "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
+
+
 def inputs():
-    for row in (ROOT / "layout.txt").read_text().splitlines():
-        if not row or row.startswith("#"):
-            continue
-        group, addr, obj, *names = row.split()
-        yield group, int(addr, 16), obj, [x if x.startswith(".") else ".text." + x for x in names]
+    """Source order for the independent build. No link addresses are inputs."""
+    yield "boot", CHIP / "boot/cstartup_flash.S"
+    yield "div_mod", SDK / "common/div_mod.S"
+    yield "string", SDK / "common/string.c"
+    for name in [
+        "adc",
+        "analog",
+        "tone",
+        "bsp",
+        "clock",
+        "emi",
+        "flash",
+        "gpio",
+        "timer",
+        "uart",
+        "usbhw",
+        "watchdog",
+    ]:
+        folder = ROOT if name == "tone" else CHIP / "drivers"
+        yield name, folder / (name + ".c")
+    for name in [
+        "irq",
+        "control",
+        "queue",
+        "reports",
+        "settings",
+        "entry",
+        "update",
+        "state",
+        "radio",
+        "link",
+        "cycle",
+        "storage",
+        "host",
+        "desktop",
+        "usb",
+        "endpoints",
+        "input",
+        "cache",
+        "calibration",
+        "checksum",
+        "metadata",
+    ]:
+        yield name, ROOT / (name + ".c")
 
 
-def vma(a):
-    if 0x680C <= a < 0x6AA8:
-        return 0x842B00 + a - 0x680C
-    return a
+def build_driver():
+    path = CHIP / "drivers/lib/libdriver.a"
+    if hashlib.sha256(path.read_bytes()).hexdigest() != (
+        "0b38a40d776571b3928149a4900e1960ebfc5bed59ca3d6469f7a628417fef12"
+    ):
+        raise ValueError("expected B80 SDK 1.5.0 library")
+    members = dict(archive(path))
+    compile_obj("pm", ROOT / "driver/pm.c")
+    for name, data in members.items():
+        if name != "pm.o":
+            (O / name).write_bytes(data)
+    # Always start with an empty archive, even after an interrupted build.
+    lib = O / "libdriver.a"
+    lib.unlink(missing_ok=True)
+    run("ar", "rcs", lib.name, *sorted(members))
+
+
+def payload(elf):
+    """Read load addresses from ELF segments and account for the RAM copy alignment."""
+    result = bytearray()
+    for addr, _, section, data in sorted(elf_rows(elf)):
+        if addr != len(result):
+            raise ValueError(("non-contiguous load", section, addr, len(result)))
+        result.extend(data)
+        if section == ".ram_code":
+            result.extend(bytes(-len(result) % 256))
+    return result
+
+
+def package(raw):
+    data = bytearray(raw)
+    if data[6:12] != b"\0\0KNLT" or int.from_bytes(data[24:28], "little") != len(data):
+        raise ValueError("unexpected B80 flash header")
+    data.extend(b"\xff" * (-len(data) % 16))
+    data[6:8] = b"\x5d\x02"
+    data[24:28] = (len(data) + 4).to_bytes(4, "little")
+    data.extend(struct.pack("<I", zlib.crc32(data) ^ 0xFFFFFFFF))
+    return bytes(data)
 
 
 def build():
@@ -73,139 +150,37 @@ def build():
     os.environ["PATH"] = str(TOOL) + os.pathsep + os.environ["PATH"]
     os.environ["TMP"] = os.environ["TEMP"] = str(O)
     print(run("gcc", "--version").decode().splitlines()[0], flush=True)
-    path = CHIP / "drivers/lib/libdriver.a"
-    if hashlib.sha256(path.read_bytes()).hexdigest() != (
-        "0b38a40d776571b3928149a4900e1960ebfc5bed59ca3d6469f7a628417fef12"
-    ):
-        raise ValueError("expected B80 SDK 1.5.0 library")
-    lib = dict(archive(path))
-    targets = {}
-    sym = (ROOT / "symbols.ld").read_text()
-    ld = [sym, "SECTIONS", "{"]
-    plan = sorted(inputs(), key=lambda row: row[1])
-    for i, (group, a, obj, names) in enumerate(plan):
-        if group == "asm":
-            raise ValueError("application assembly not supported")
-        if obj not in targets:
-            targets[obj] = group
-            if group == "lib":
-                (O / (obj + ".o")).write_bytes(lib[obj + ".o"])
-            elif group == "pm":
-                compile_obj(obj, ROOT / "driver" / "pm.c")
-            elif group in ["c", "meta", "data"]:
-                compile_obj(obj, ROOT / (obj + ".c"))
-            elif obj == "boot":
-                compile_obj(obj, CHIP / "boot/cstartup_flash.S")
-            elif obj == "div_mod":
-                compile_obj(obj, SDK / "common/div_mod.S")
-            elif obj == "string":
-                compile_obj(obj, SDK / "common/string.c")
-            else:
-                compile_obj(obj, CHIP / ("drivers/" + obj + ".c"))
-        sections_in = sections((O / (obj + ".o")).read_bytes())
-        for nm in names:
-            hits = [
-                d
-                for k, _, d, h in sections_in
-                if k == nm or nm.endswith("*") and k.startswith(nm[:-1])
-            ]
-            if len(hits) != 1:
-                raise ValueError((obj, nm, len(hits)))
-            ld.append(
-                f" .{group}_{a:04x}_{obj}_{nm.split('.')[-1].replace('*', 'blob')} 0x{vma(a):x} : AT(0x{a:x}) {{ {obj}.o({nm}) }}"
-            )
-            a += len(hits[0])
-        # Only bridge adjacent data groups when the alignment alone reaches
-        # the next object. Keep alignments out of the code and library totals.
-        # RAM code has a 256-byte copy boundary. The version footer ends on
-        # a 16-byte boundary before the trailing CRC. Neither rule fills code.
-        align, fill = 1, 0
-        if (obj, names[-1]) == ("otp", ".ram_code"):
-            align = 256
-        elif group == "meta":
-            align, fill = 16, 255
-        elif group == "data" or names[-1].startswith((".retention_data", ".data.")):
-            align = 4
-        stop = (a + align - 1) & -align
-        following = plan[i + 1][1] if i + 1 < len(plan) else TARGET_SIZE - 4
-        if a < stop and stop == following:
-            ld.append(
-                f" .pad_{a:04x}_align_{align} 0x{vma(a):x} : AT(0x{a:x}) "
-                f"{{ FILL(0x{fill * 0x1010101:08x}); BYTE({fill}); . = ALIGN({align}); }}"
-            )
-    ld += [
-        " .irq_stack 0x842da0 (NOLOAD) : { boot.o(.bss) }",
-        " .bwpc 0x842f20 (NOLOAD) : { uart.o(.bss.g_bwpc) }",
-        " .uart_div 0x842f24 (NOLOAD) : { uart.o(.bss.g_uart_div) }",
-        " .ep0 0x842f28 (NOLOAD) : { control.o(.bss.*) }",
-        " .watchdog 0x842f4e (NOLOAD) : { entry.o(.bss.*) }",
-        " .cache 0x843830 (NOLOAD) : { cache.o(.bss.*) }",
-        " .otp_program 0x843831 (NOLOAD) : { pm.o(.bss.otp_program_flag) }",
-        " .revision 0x843832 (NOLOAD) : { pm.o(.bss.g_chip_version) }",
-        " .rng 0x843834 (NOLOAD) : { random.o(.bss.rng) }",
-        " .irq_en 0x843838 (NOLOAD) : { otp.o(.bss.g_irq_en) }",
-        " /DISCARD/ : { *(*) }",
-        "}",
-    ]
-    (O / "layout.ld").write_text("\n".join(ld) + "\n")
+    sources = dict(inputs())
+    for name, src in sources.items():
+        compile_obj(name, src)
+    build_driver()
     run(
         "ld",
-        "-Map=" + STEM + ".map",
+        "--gc-sections",
         "-T",
-        "layout.ld",
+        ROOT / "boot.link",
+        "-Map=" + STEM + ".map",
         "-o",
         ELF.name,
-        *[k + ".o" for k in targets],
+        *[name + ".o" for name in sources],
+        "-L.",
+        "-ldriver",
     )
     (O / (STEM + ".lst")).write_bytes(run("objdump", "-d", ELF.name).replace(b"\r\r\n", b"\n"))
     (O / "symbols.txt").write_bytes(run("nm", "-n", "-S", ELF.name).replace(b"\r\r\n", b"\n"))
-
-    if not try_finalize(ELF.read_bytes()):
-        raise SystemExit(1)
-
-
-TARGET_SIZE = 27380
-TARGET_HASH = "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
-
-
-def packaged_rows(elf):
-    """Account for the two check-type bytes added after linking by tl_check_fw2."""
-    for addr, origin, name, data in elf_rows(elf):
-        if addr:
-            yield addr, origin, name, data
-            continue
-        if data[6:12] != b"\0\0KNLT":
-            raise ValueError("unexpected SDK boot header")
-        yield 0, origin, name, data[:6]
-        yield 6, "meta", "check_type", bytes([0x5D, 2])
-        yield 8, origin, name + "_body", data[8:]
-
-
-def try_finalize(elf):
-    """Coverage gate. No reference image or unchecked area can enter this output."""
-    result = bytearray()
-    for a, _, name, body in sorted(packaged_rows(elf)):
-        if a < len(result):
-            raise ValueError(("overlap", name))
-        if a != len(result):
-            print("INCOMPLETE, no binary. First unmapped offset", hex(len(result)))
-            return False
-        result.extend(body)
-    if len(result) != TARGET_SIZE - 4:
-        print("INCOMPLETE, missing data before CRC")
-        return False
-    result.extend(struct.pack("<I", zlib.crc32(result) ^ 0xFFFFFFFF))
-    if hashlib.sha256(result).hexdigest() != TARGET_HASH:
-        print("INCOMPLETE, different SHA-256, output suppressed")
-        return False
+    raw = payload(ELF.read_bytes())
+    run("objcopy", "-O", "binary", ELF.name, STEM + ".raw")
+    if raw != (O / (STEM + ".raw")).read_bytes():
+        raise ValueError("ELF load segments disagree with objcopy")
+    result = package(raw)
+    if len(result) != TARGET_SIZE or hashlib.sha256(result).hexdigest() != TARGET_HASH:
+        raise ValueError("different firmware, output suppressed")
     dest = O / "F5-RF-1048.rebuilt.bin"
     if not dest.exists():
-        with dest.open("xb") as stream:
-            stream.write(result)
+        dest.write_bytes(result)
     if dest.read_bytes() != result:
         raise FileExistsError(dest)
     print("BYTE-EXACT", dest)
-    return True
 
 
 if __name__ == "__main__":
