@@ -1,6 +1,8 @@
 /* Stock routines manually reconstructed with Ghidra guidance.
  * Each entry is checked in the final ELF against the original TC32 image.
  */
+#include <stddef.h>
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -143,7 +145,7 @@ typedef struct {
 } XInputBuffer;
 
 typedef char check_report_size[sizeof(XInputBuffer) == 45 ? 1 : -1];
-typedef char check_state_buttons[__builtin_offsetof(InputState, buttons_lo) == 40 ? 1 : -1];
+typedef char check_state_buttons[offsetof(InputState, buttons_lo) == 40 ? 1 : -1];
 extern InputState input_state __attribute__((aligned(4)));
 extern XInputBuffer xinput __attribute__((aligned(4)));
 
@@ -157,7 +159,7 @@ void make_xinput(void)
 {
     XInputBuffer *b = &xinput;
     const InputState *v = &input_state;
-    __builtin_memset(b, 0, sizeof *b);
+    memset(b, 0, sizeof *b);
     b->length = 20;
     b->buttons_lo = v->buttons_lo;
     b->buttons_hi = v->buttons_hi;
@@ -257,7 +259,7 @@ extern u8 band_mode, scan_data[16], channels[12];
 void rotate_channel(u8 old)
 {
     int i;
-    const volatile u8 (*table)[sizeof scan_data] = (void *)&scan_data;
+    const volatile u8(*table)[sizeof scan_data] = (void *)&scan_data;
     for (i = 0; i < SCAN_COUNT; i++)
         if ((*table)[i] == old)
             break;

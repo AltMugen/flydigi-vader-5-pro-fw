@@ -1,11 +1,11 @@
 /* Stock timer, USB queue and pairing setup. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
 #include "rf_layout.h"
 #include "packet.h"
 
-extern void *memset(void *, int, unsigned);
 extern int reply_and_restart(u8);
 extern u16 control_count, control_index;
 extern u8 control_data[64];
@@ -38,7 +38,6 @@ u32 crc16(const u8 *p, int n)
 }
 
 extern u8 update_request(u8 *);
-extern void *memcpy(void *, const void *, unsigned);
 extern u32 defaults[];
 
 typedef struct {

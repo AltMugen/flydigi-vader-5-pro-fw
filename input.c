@@ -1,5 +1,7 @@
 /* UART input dispatch and the direct USB path, stock behavior only. */
 #include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -13,7 +15,7 @@ typedef struct __attribute__((may_alias)) {
 } WireXReport;
 typedef WireXReport XReport __attribute__((aligned(4)));
 
-typedef char check_axis_offset[__builtin_offsetof(WireXReport, axes) == 6 ? 1 : -1];
+typedef char check_axis_offset[offsetof(WireXReport, axes) == 6 ? 1 : -1];
 typedef char report_size[sizeof(XReport) == XINPUT_SIZE ? 1 : -1];
 extern XReport last_xinput;
 extern u8 last_uart[REPORT_SIZE], config[], axis_mode;
@@ -21,13 +23,11 @@ extern u8 byte_sum(const u8 *, unsigned);
 extern void stage_ef(const u8 *), stage_ee(const u8 *), stage20(const u8 *), forward_ef(void);
 extern int usb_ep1(const u8 *, u8);
 extern void filter_axes(u16 *, int);
-extern void *memcpy(void *, const void *, unsigned);
-extern int memcmp(const void *, const void *, unsigned);
 extern void set_analog_flag(int on);
 
 static inline u8 *frame_data(void *buffer)
 {
-    return (u8 *)buffer + __builtin_offsetof(InputFrame, data);
+    return (u8 *)buffer + offsetof(InputFrame, data);
 }
 
 static int valid_report_length(u32 n)

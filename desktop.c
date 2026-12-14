@@ -1,4 +1,5 @@
 /* Desktop HID report packing and the three auxiliary USB IN endpoints. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"

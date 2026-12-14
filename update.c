@@ -1,4 +1,6 @@
 /* Offline stock reconstruction. This translation unit is never run on a device. */
+#include <stddef.h>
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "storage.h"
@@ -26,8 +28,6 @@ extern union {
 extern void reset_usb_queue(void);
 extern int reply_and_restart(u8);
 extern u32 crc16(const u8 *, int);
-extern int memcmp(const void *, const void *, unsigned);
-extern void *memcpy(void *, const void *, unsigned);
 
 typedef struct {
     u16 index;
@@ -41,10 +41,8 @@ typedef struct {
     Block blocks[];
 } __attribute__((packed, may_alias)) Message;
 
-typedef char check_block_layout[sizeof(Block) == BLOCK_WIRE_BYTES &&
-                                        __builtin_offsetof(Block, crc) == BLOCK_CRC_OFFSET
-                                    ? 1
-                                    : -1];
+typedef char check_block_layout
+    [sizeof(Block) == BLOCK_WIRE_BYTES && offsetof(Block, crc) == BLOCK_CRC_OFFSET ? 1 : -1];
 
 u8 update_request(u8 *raw)
 {

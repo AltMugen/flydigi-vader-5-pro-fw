@@ -1,11 +1,10 @@
 /* Report routing and RF setup. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
 #include "packet.h"
 
-extern void *memcpy(void *, const void *, unsigned);
-extern void *memset(void *, int, unsigned);
 extern u8 ef_cache[REPORT_SIZE], ee_pending, last_ef, sending_ef, ready;
 extern void clear_ef(void), ee_copy(void);
 extern u8 has_ef(void);

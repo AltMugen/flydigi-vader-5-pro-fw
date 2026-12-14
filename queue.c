@@ -1,8 +1,7 @@
 /* F5 RF queue ABI and operations. Masking and length tests follow the stock image. */
+#include <string.h>
 #include "platform.h"
 #include "rf_layout.h"
-
-extern void *memcpy(void *, const void *, unsigned);
 
 void queue_reset(Queue *q)
 {

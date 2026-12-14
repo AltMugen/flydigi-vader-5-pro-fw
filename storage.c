@@ -1,4 +1,5 @@
 /* Reconstructed stock flash access through SDK callbacks. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -101,8 +102,6 @@ int read_image_crc(void)
     flash_read_page(size + 0xfffc - image_slot, 4, (u8 *)&image_crc);
     return 1;
 }
-
-extern int memcmp(const void *, const void *, u32);
 
 int append_record(u32 base, u32 size, void *src, u32 *last)
 {

@@ -1,4 +1,5 @@
 /* Stock initialization and RF link state transitions. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -6,8 +7,6 @@
 #include "rf_layout.h"
 #include "packet.h"
 
-extern void *memcpy(void *, const void *, unsigned);
-extern void *memset(void *, int, unsigned);
 extern void queue_reset(Queue *);
 extern Queue queue0, queue1;
 extern u8 analog_read(u8);

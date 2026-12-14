@@ -1,4 +1,6 @@
 /* Receive side of the F5 RF path. No hardware access during reconstruction. */
+#include <stdlib.h>
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -13,8 +15,6 @@ extern u8 remote_seq, previous_seq, seq_changed, rx_seen, config[];
 extern u8 report_flag, previous_report[];
 extern u16 report_timer;
 extern u32 count_start;
-extern void *memcpy(void *, const void *, unsigned);
-extern void *memset(void *, int, unsigned);
 extern void link_ack(u8 *);
 extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
 
@@ -79,7 +79,7 @@ void filter_axes(u16 *axis, int mode)
     u16 limit = axis_modes[idx].limit;
     for (int i = 0; i < 4; i++) {
         s16 raw = axis[i];
-        u16 value = __builtin_abs(raw) & mask;
+        u16 value = abs(raw) & mask;
         axis[i] = raw > 0 ? value : -value;
         if ((s16)axis[i] >= limit)
             axis[i] = 32767;

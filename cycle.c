@@ -1,5 +1,6 @@
 /* Controller-side RF main loop. Timing is in ticks of the stock 16 MHz timer.
  * The notify path also handles a pending report from the previous iteration. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -79,7 +80,7 @@ static inline void run_radio(void)
         }
         score_channels();
         timeout_count = 0;
-        __builtin_memset(channel_misses, 0, 20);
+        memset(channel_misses, 0, 20);
     }
 }
 

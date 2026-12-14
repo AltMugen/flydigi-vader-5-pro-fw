@@ -1,12 +1,11 @@
 /* Vader 5 Pro RF 1.0.4.8, stock code. All names inferred.
  * MMIO widths and the order of volatile accesses matter. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
 #include "rf_layout.h"
 
-extern void *memcpy(void *, const void *, unsigned);
-extern void *memset(void *, int, unsigned);
 extern void rf_set_tx_rx_off(void);
 extern u8 next_channel(u8, u8);
 extern void rf_set_channel(s8 channel, u16 mode);

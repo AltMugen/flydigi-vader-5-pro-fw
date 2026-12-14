@@ -1,5 +1,7 @@
 #ifndef F5_PACKET_H
 #define F5_PACKET_H
+#include <stddef.h>
+#include <stdint.h>
 #include "platform.h"
 
 /* Layout shared between transmit, receive and the initial RAM image.
@@ -32,10 +34,10 @@ typedef union __attribute__((aligned(4))) {
     u8 raw[16];
 } PairPacket;
 
-typedef char check_pair_token[__builtin_offsetof(PairFields, token) == 10 ? 1 : -1];
+typedef char check_pair_token[offsetof(PairFields, token) == 10 ? 1 : -1];
 extern UnitId unit_id;
 extern Packet tx;
 /* Form the address from the packet base to preserve the shared TC32 relocation. */
-#define TX_BODY ((u8 *)((u32) & tx + __builtin_offsetof(Packet, body)))
+#define TX_BODY ((u8 *)((uintptr_t)&tx + offsetof(Packet, body)))
 extern PairPacket pairing;
 #endif

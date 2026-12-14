@@ -1,8 +1,8 @@
 /* The caches in the controller's RF firmware. Field names describe observed offsets. */
+#include <string.h>
 #include "platform.h"
 #include "protocol.h"
 
-extern void *memcpy(void *, const void *, unsigned);
 extern int send_other(const u8 *, u8);
 
 typedef struct {

@@ -1,4 +1,5 @@
 /* Stock routing of USB OUT reports, UART setup and reply packing. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -10,8 +11,6 @@ extern void uart_recbuff_init(void *, u32), uart_gpio_set(u32, u32);
 extern void uart_init_baudrate(u32, u32, u32, u32), uart_dma_enable(int, int);
 extern void uart_mask_error_irq_enable(void);
 extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
-extern void *memcpy(void *, const void *, unsigned);
-extern void *memset(void *, int, unsigned);
 extern u8 set_test_mode(u8, u8, u8);
 extern int send_other(const u8 *, u8);
 extern void read_mode(u8 *, u8 *);

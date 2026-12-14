@@ -1,11 +1,11 @@
 /* Main-loop side of the stock transmitter. */
+#include <string.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
 #include "packet.h"
 #include "rf_layout.h"
 
-extern void *memcpy(void *, const void *, unsigned);
 extern void rf_set_power_level_index(u8);
 extern void select_report(void);
 extern void parse_response(void), retire(void);
