@@ -5,6 +5,8 @@
 #include "receiver.h"
 #include "test_mode.h"
 
+int power_ctrl_state = 0;
+
 RxSlot slots[RX_SLOT_COUNT];
 u8 reserved_after_slots[36];
 u32 last_id;
@@ -61,13 +63,13 @@ static inline int finish_pairing(void)
 int accept_pair(const RxSlot *rx)
 {
     u8 level = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
-    if (!smooth_rssi)
-        smooth_rssi = level;
+    if (!smoothed_rssi)
+        smoothed_rssi = level;
     int delta = last_rssi - level;
     if ((delta < 0 ? -delta : delta) <= 16)
-        smooth_rssi = (smooth_rssi * 2 + level) / 3;
+        smoothed_rssi = (smoothed_rssi * 2 + level) / 3;
     last_rssi = level;
-    if (smooth_rssi > (unsigned)(46 - settings.rssi_threshold)) {
+    if (smoothed_rssi > (unsigned)(46 - settings.rssi_threshold)) {
         const PairPacket *request = &rx->pairing;
         if (peer && peer == request->controller_token) {
             ++confirmations;

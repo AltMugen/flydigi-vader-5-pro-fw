@@ -177,16 +177,17 @@ Both targets begin the one-second statistics reset with six halfword
 stores in the [same order](common/io_stats.h). The tests check the entire
 sequence against the linked symbols, including the width and value of each
 write. The first six counters and seven more on the controller have no
-known increments. Their names are provisional. Numeric suffixes give the
-zero-based reset position. The choice of names also affects BSS order.
+known increments. The same holds for receiver slots 6 and 12. Their
+names are provisional. Numeric suffixes give the zero-based reset position.
+The choice of names also affects BSS order.
 
 | Reset position | [Controller](controller/cycle.c) | [Receiver](dongle/status.c) |
 | --- | --- | --- |
 | 0–5 | `usb_counter`, `window_events`, `input_stats[0..3]` | Same |
-| 6–9 | `event_count_06` through `09` | `timeouts`, `links`, `rx_frames`, `tx_count` |
+| 6–9 | `event_count_06` through `09` | `interval_io_slot_06`, `links`, `rx_frames`, `tx_count` |
 | 10 | `rx_bad_checksums` | `rx_count` |
 | 11 | `unknown_interval_value_11` | `rx_bad_checksums` |
-| 12–13 | `unknown_interval_value_12` and `13` | `errors`, `fast_ticks` |
+| 12–13 | `unknown_interval_value_12` and `13` | `interval_io_slot_12`, `fast_ticks` |
 | 14 | — | `slow_ticks` |
 
 On both targets the [legacy input state](common/legacy.h) starts 84 bytes

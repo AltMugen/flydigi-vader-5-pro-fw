@@ -239,7 +239,7 @@ def forwarding(trace):
         assert len(calls) == int(valid)
         assert ram[offset("rx_bad_checksums")] == int(not valid)
         assert ram[offset("ef_ready")] == int(valid)
-        assert ram[offset("fast_frames" if fast else "normal_frames")] == int(valid)
+        assert ram[offset("fast_frame_total" if fast else "normal_frames")] == int(valid)
         # EF has no application checksum gate. A busy EP3 consumes the flag.
         assert usb(trace, ram, busy) == (packet if valid and not busy else b"")
         assert ram[offset("ef_ready")] == 0
@@ -252,6 +252,22 @@ def forwarding(trace):
     prefix = b"\x5a\xa5\xef\x09\x00\x08"
     receive(trace, ram, prefix)
     assert usb(trace, ram) == prefix + packet[len(prefix):]
+
+
+def frame_status(trace):
+    # Only an accepted frame resets the idle timer. The TX sync marker
+    # describes the reply and survives a following response.
+    ram = initial()
+    reply = offset("reply_bytes")
+    for prefix, bad, seen in ((b"AB", True, 0), (b"AB", False, 0),
+                              (b"\x5a\xa5", False, 1), (b"AB", False, 1)):
+        ram[reply:reply + 2] = prefix
+        ram[offset("reply_size")] = 5
+        struct.pack_into("<I", ram, offset("idle_time_ms"), 19)
+        receive(trace, ram, bytes([0xAA, 0, 0]), bad_crc=bad)
+        assert ram[offset("data_frame_seen")] == int(not bad)
+        assert ram[offset("reply_sync_seen")] == seen
+        assert struct.unpack_from("<I", ram, offset("idle_time_ms"))[0] == (19 if bad else 0)
 
 
 def queued_replies(trace):
@@ -526,6 +542,24 @@ def reconnect(trace):
             assert not calls and ram[offset("radio_tx_queue") + 6] == 1
 
 
+def pairing_levels(trace):
+    # A jump of 17 skips the filter but still changes the comparison
+    # level for the next observation. Exactly 16 is accepted.
+    for delta in (-17, -16, 0, 16, 17):
+        ram = initial()
+        start = 90
+        average = start
+        last = 0
+        for level in (start, start + delta, start + delta):
+            stage_frame(ram, struct.pack("<IIB", 0, 1, 0), kind=1, rssi=level)
+            trace.run("rx_done", ram)
+            if abs(last - level) <= 16:
+                average = (average * 2 + level) // 3
+            assert ram[offset("last_rssi")] == level
+            assert struct.unpack_from("<I", ram, offset("smoothed_rssi"))[0] == average
+            last = level
+
+
 def pairing(trace):
     token, receiver = 0xAABBCC01, 0x12345678
     ram = initial()
@@ -660,6 +694,7 @@ if __name__ == "__main__":
     assert TARGET == "dongle"
     trace = Trace()
     forwarding(trace)
+    frame_status(trace)
     queued_replies(trace)
     special_output(trace)
     raw_input(trace)
@@ -676,6 +711,7 @@ if __name__ == "__main__":
     repeat_feedback(trace)
     reconnect(trace)
     pairing(trace)
+    pairing_levels(trace)
     commit_timed_reply(trace)
     acknowledge(trace)
     pending_commands(trace)

@@ -3,6 +3,13 @@
 #include "scheduler.h"
 #include "test_mode.h"
 
+volatile int idle_time_ms = 0;
+u32 smoothed_rssi = 0, report_time = 0;
+u8 data_frame_seen = 0;
+
+u32 image_file_size = 0;
+VendorFrame usb_ep0_rx_buffer = {{0}};
+
 void receiver_cycle(void)
 {
     poll_usb();

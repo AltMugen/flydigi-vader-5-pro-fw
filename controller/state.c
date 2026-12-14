@@ -31,13 +31,13 @@ u8 last_connection_status = 0;
 u8 link_status_reports = 0;
 u8 short_command_packets[8][8] = {{0}};
 
-VendorFrame ep0_report_buffer = {{0}};
+VendorFrame usb_ep0_rx_buffer = {{0}};
 u16 vendor_offset = 0;
 u32 vendor_send_time = 0;
 u8 usb_ota_running = 0;
 u8 ota_failure = 0;
 u32 image_file_size = 0;
-u16 ota_index = 0;
+u16 update_transfer_index = 0;
 u32 ota_offset = 0;
 FirstBlock update_first_block = {{0}};
 

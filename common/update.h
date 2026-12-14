@@ -18,12 +18,12 @@ typedef struct {
 STATIC_ASSERT(device_info_size, sizeof(DeviceInfo) == 8);
 
 extern DeviceInfo device_info;
-extern VendorFrame ep0_report_buffer;
+extern VendorFrame usb_ep0_rx_buffer;
 extern FirstBlock update_first_block _attribute_aligned_(4);
 extern u16 vendor_offset, usb_rx_length;
 extern u32 vendor_send_time, session_tick;
 extern u8 usb_ota_running, update_enabled, ota_failure;
-extern u16 ota_index, ota_word;
+extern u16 update_transfer_index, ota_word;
 extern u32 image_slot, image_file_size, ota_offset;
 
 int read_image_crc(void);

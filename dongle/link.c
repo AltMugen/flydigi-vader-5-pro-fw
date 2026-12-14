@@ -5,6 +5,9 @@
 #include "radio.h"
 #include "storage.h"
 
+u32 peer = 0;
+u16 rx_bad_checksums = 0;
+
 ReceiverSettings settings;
 u8 reply_size;
 u32 session_tick;
@@ -28,13 +31,13 @@ void service_radio(void)
     power_tick();
     if (clock_time_exceed(last_tick, 1000)) {
         last_tick = clock_time();
-        ++idle_time;
-        if (idle_time > 18) {
+        ++idle_time_ms;
+        if (idle_time_ms > 18) {
             if (!pairing) {
-                idle_time = 14;
+                idle_time_ms = 14;
                 use_access_code(access_id, DATA_ACCESS_TAG);
             } else {
-                idle_time = 17;
+                idle_time_ms = 17;
                 if (alternate) {
                     alternate = 0;
                     use_access_code(pairing_access_code, PAIR_ACCESS_TAG);

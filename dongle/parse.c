@@ -3,6 +3,10 @@
 #include "receiver.h"
 #include "scheduler.h"
 
+RxSlot *volatile frame = 0;
+volatile u8 channel_index = 0;
+u16 tx_count = 0;
+
 u8 pairing = 1;
 Response response;
 u32 image_slot;
@@ -15,7 +19,7 @@ void restart_timer(u8 fast)
         ++normal_frames;
     } else {
         timer_period = 380;
-        ++fast_frames;
+        ++fast_frame_total;
     }
     timer_stop(TIMER0);
     timer0_set_mode(TIMER_MODE_SYSCLK, TIMER_COUNTS_PER_MS - timer_period * TIMER_COUNTS_PER_US,
@@ -50,7 +54,7 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     u8 type = packet->kind;
     if ((type & RF_KIND_MASK) != RF_KIND_DATA)
         return 0;
-    saw_data = 1;
+    data_frame_seen = 1;
     if ((type & RF_FLAGS_MASK) == RF_FAST_FRAME)
         restart_timer(1);
     else
@@ -76,7 +80,7 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     memcpy(tx + BODY, reply_bytes, size);
     tx[BODY + size - RF_TRAILER_SIZE] = sequence;
     if (tx[BODY] == SYNC_FIRST && tx[BODY + 1] == SYNC_SECOND)
-        saw_sync = 1;
+        reply_sync_seen = 1;
     tx[LENGTH] = size + 1;
     response.dma_length = tx[LENGTH] + 1;
     stage_response();

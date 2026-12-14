@@ -2,6 +2,8 @@
 #include "receiver.h"
 #include "radio_frame.h"
 
+u16 vendor_offset = 0;
+
 u8 reserved_before_slot[40];
 u32 rx_slot_index;
 
@@ -25,7 +27,7 @@ _attribute_ram_code_sec_ void rx_done(void)
                            ? accept_pair(rx)
                            : parse_frame(rx);
         if (accepted)
-            idle_time = 0;
+            idle_time_ms = 0;
         /* Reload the shared pointer after dispatch, as in the stock ISR. */
         rx = frame;
     } else

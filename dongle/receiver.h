@@ -79,13 +79,13 @@ void start_response(int length);
 enum { LINK_STARTUP, LINK_MONITOR };
 enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
 extern u8 phase, connected, timed_out, received;
-extern u8 link_phase, link_active, alternate, saw_data, saw_sync;
+extern u8 link_phase, link_active, alternate, data_frame_seen, reply_sync_seen;
 extern u16 timer_period, startup_delay, disconnect_delay, hold_ticks;
-extern volatile int idle_time;
+extern volatile int idle_time_ms;
 extern u32 last_tick, active_tx;
 extern volatile u8 channel_index, last_channel, hop_option;
 extern u8 last_request, confirmations, rssi, last_rssi;
-extern u32 smooth_rssi;
+extern u32 smoothed_rssi;
 
 void setup_radio(void);
 void service_radio(void);
@@ -108,7 +108,9 @@ typedef struct {
 
 extern PacketStats packet_stats _attribute_aligned_(4);
 extern u16 rx_frames, rx_count, tx_count, links, fast_ticks, slow_ticks;
-extern u16 fast_frames, normal_frames, timeouts, errors;
+extern u16 fast_frame_total, normal_frames;
+/* No use beyond the one-second reset at these zero-based positions is known. */
+extern u16 interval_io_slot_06, interval_io_slot_12;
 extern u32 stats_time;
 
 void reset_stats(void);

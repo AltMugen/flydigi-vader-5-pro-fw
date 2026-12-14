@@ -2,6 +2,9 @@
 #include "radio.h"
 #include "receiver.h"
 
+volatile u8 last_channel = 0;
+volatile u32 tx_power_timer = 0;
+
 void update_channel(u8 *data, u8 n)
 {
     if (!connected || !data[n - 1])

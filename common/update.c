@@ -87,7 +87,7 @@ static void begin_update(void)
     wd_stop();
     ota_word = 0;
     ota_offset = 0;
-    ota_index = 0;
+    update_transfer_index = 0;
     image_file_size = 0;
     ota_failure = 0;
     flash_erase_sector(image_slot);
@@ -139,9 +139,9 @@ u8 update_request(VendorFrame *m)
             if (update_first_block.marker != IMAGE_MARKER)
                 return fail_update(ERR_MARKER);
             if (image_file_size % BLOCK_DATA_BYTES == 0) {
-                if ((ota_index + 1) * BLOCK_DATA_BYTES != (int)image_file_size)
+                if ((update_transfer_index + 1) * BLOCK_DATA_BYTES != (int)image_file_size)
                     return fail_update(ERR_IMAGE_SIZE);
-            } else if ((image_file_size & ~(BLOCK_DATA_BYTES - 1u)) != ota_index * BLOCK_DATA_BYTES)
+            } else if ((image_file_size & ~(BLOCK_DATA_BYTES - 1u)) != update_transfer_index * BLOCK_DATA_BYTES)
                 return fail_update(ERR_IMAGE_SIZE);
             if (write_first_block() != 0) {
                 flash_erase_sector(image_slot);
@@ -181,11 +181,11 @@ u8 update_request(VendorFrame *m)
                 if (valid_block(cur)) {
                     if (!cur->index) {
                         memcpy(update_first_block.bytes, cur->bytes, BLOCK_DATA_BYTES);
-                        ota_index = 0;
+                        update_transfer_index = 0;
                     } else {
-                        if (ota_index + 1 != cur->index)
+                        if (update_transfer_index + 1 != cur->index)
                             return fail_update(ERR_INDEX);
-                        ota_index = cur->index;
+                        update_transfer_index = cur->index;
                         if (cur->index == 1) {
                             image_file_size =
                                 read_le32(cur->bytes + (IMAGE_LENGTH_OFFSET % BLOCK_DATA_BYTES));
@@ -240,13 +240,13 @@ void usb_callback(u8 data, u32 report_id, u16 length)
     } else if (usb_rx_length < VENDOR_SIZE) {
         u16 pos = vendor_offset;
         for (int i = 0; i < EP_CONTROL_SIZE; i++)
-            ep0_report_buffer.raw[pos++] = usbhw_read_ctrl_ep_data();
+            usb_ep0_rx_buffer.raw[pos++] = usbhw_read_ctrl_ep_data();
         vendor_offset = pos;
         usb_rx_length += EP_CONTROL_SIZE;
         if (usb_rx_length == VENDOR_SIZE) {
             vendor_offset = 0;
             usb_rx_length = 0;
-            handle_vendor(&ep0_report_buffer, length);
+            handle_vendor(&usb_ep0_rx_buffer, length);
         }
     }
 }

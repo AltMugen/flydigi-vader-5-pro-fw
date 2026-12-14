@@ -4,6 +4,9 @@
 #include "receiver.h"
 #include "scheduler.h"
 
+u16 normal_frames = 0;
+u8 previous_usb = 0, received = 0;
+
 u8 reserved_before_reply[4];
 u8 reply_bytes[REPLY_CAPACITY];
 u8 usb_enabled;
@@ -30,13 +33,13 @@ void service_link(void)
     if (clock_time_exceed(stats_time, 1000000)) {
         stats_time = clock_time();
         reset_io_stats();
-        timeouts = 0;
+        interval_io_slot_06 = 0;
         links = 0;
         rx_frames = 0;
         tx_count = 0;
         rx_count = 0;
         rx_bad_checksums = 0;
-        errors = 0;
+        interval_io_slot_12 = 0;
         fast_ticks = 0;
         slow_ticks = 0;
     }
