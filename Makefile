@@ -12,8 +12,19 @@ PYTHON ?= python
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
 LIB := $(DRIVERS)/lib/libdriver.a
+# "exact" uses the same linker and CRC tool, with the stock compiler profile
+# and just the required prefix of the SDK's monolithic power-management code.
+ifneq ($(filter exact check,$(MAKECMDGOALS)),)
+BUILD := out/make-exact
+IMAGE := $(BUILD)/F5-RF-1048
+PROFILE_FLAGS := $(shell $(PYTHON) -B branch_weights.py --flags)
+ifeq ($(strip $(PROFILE_FLAGS)),)
+$(error Could not load TC32 profile flags)
+endif
+else
 BUILD := out/make
 IMAGE := $(BUILD)/F5-RF-dev
+endif
 CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
           -ffunction-sections -fdata-sections -finline-small-functions -fms-extensions
 CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN=1 \
@@ -33,6 +44,17 @@ all: $(IMAGE).bin
 $(BUILD):
 	@mkdir -p $@
 
+$(BUILD)/input.o: CFLAGS += -fno-tree-vrp
+$(BUILD)/checksum.o: CFLAGS += -fno-tree-ccp
+$(BUILD)/storage.o: CFLAGS += -fno-tree-sink
+
+ifdef PROFILE_FLAGS
+$(addprefix $(BUILD)/,cycle.o update.o routes.o checksum.o): $(BUILD)/%.o: %.c branch_weights.py Makefile | $(BUILD)
+	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -ftest-coverage -c $< -o $@
+	$(PYTHON) -B branch_weights.py $(@:.o=.gcno)
+	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) $(PROFILE_FLAGS) -MMD -MP -c $< -o $@
+endif
+
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
@@ -49,11 +71,19 @@ $(BUILD)/boot.o: $(BUILD)/boot.S Makefile
 
 $(addprefix $(BUILD)/,$(addsuffix .o,$(filter-out pm,$(LIBOBJS)))): $(LIB) Makefile | $(BUILD)
 	cd $(BUILD) && "$(abspath $(CROSS)ar)" x "$(abspath $<)" $(@F)
+
+ifdef PROFILE_FLAGS
+$(BUILD)/pm.o: $(LIB) pm_prefix.py match.py Makefile | $(BUILD)
+	$(PYTHON) -B pm_prefix.py $< $(BUILD)/pm-sdk.o
+	$(CROSS)objcopy --globalize-symbol=cpu_wakeup_no_deepretn_back_init $(BUILD)/pm-sdk.o $@
+else
 # Keep the SDK RAM section intact. Link the application wakeup routine as
 # the strong definition, and expose the SDK helper it calls.
 $(BUILD)/pm.o: $(LIB) Makefile | $(BUILD)
-	cd $(BUILD) && "$(abspath $(CROSS)ar)" x "$(abspath $<)" pm.o && mv pm.o pm-sdk.o
-	$(CROSS)objcopy --weaken-symbol=cpu_wakeup_init --globalize-symbol=cpu_wakeup_no_deepretn_back_init $(BUILD)/pm-sdk.o $@
+	@mkdir -p $(BUILD)/sdk
+	cd $(BUILD)/sdk && "$(abspath $(CROSS)ar)" x "$(abspath $<)" pm.o
+	$(CROSS)objcopy --weaken-symbol=cpu_wakeup_init --globalize-symbol=cpu_wakeup_no_deepretn_back_init $(BUILD)/sdk/pm.o $@
+endif
 
 ifeq ($(filter clean,$(MAKECMDGOALS)),)
 -include $(OBJECTS:.o=.d)
@@ -72,14 +102,14 @@ $(BUILD)/image-crc.exe: tools/image-crc.c Makefile | $(BUILD)
 $(IMAGE).bin: $(IMAGE).raw $(BUILD)/image-crc.exe
 	$(BUILD)/image-crc.exe $< $@
 
-# Independent research and verification targets. Only these use Python.
-exact:
-	$(PYTHON) -B build.py --exact
-	$(PYTHON) -B verify.py --exact --strict
+exact: $(IMAGE).bin
+	@echo "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec  $<" | sha256sum -c -
 
-check:
+check: exact
 	$(PYTHON) -B check.py
 
 clean:
-	@rm -f $(OBJECTS) $(OBJECTS:.o=.d) $(BUILD)/boot.S $(BUILD)/pm-sdk.o $(BUILD)/image-crc.exe \
-	       $(IMAGE).elf $(IMAGE).map $(IMAGE).raw $(IMAGE).bin
+	@rm -f $(foreach dir,out/make out/make-exact,\
+	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) boot.S pm-sdk.o sdk/pm.o image-crc.exe \
+	    $(addsuffix .gcno,cycle update routes checksum) $(addsuffix .gcda,cycle update routes checksum))) \
+	    $(foreach ext,elf map raw bin,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))

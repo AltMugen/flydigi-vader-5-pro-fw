@@ -8,6 +8,8 @@ The relative frequencies affect block placement and the register allocator.
 
 import hashlib
 import struct
+import sys
+from pathlib import Path
 
 # Keep the compiler's profile reader enabled without turning on the extra
 # unrolling, speculative inlining, cloning and vectorization passes.
@@ -104,12 +106,126 @@ def crc_weights():
 def cycle_weights():
     # GCC non-tree arcs in .gcno order. Includes the ten-iteration channel
     # loop. These counts control layout only, they are not device statistics.
-    return [500, 500, 500, 500, 500, 378, 102, 102, 27, 27, 27, 132, 36, 36, 2, 2, 1, 1, 61, 14, 56, 13, 13, 1, 22, 22, 17, 132, 93, 3, 3, 34, 3, 3, 93, 114, 254, 78, 78, 57, 28, 28, 28, 48, 77, 60, 53, 34, 65, 65, 65, 88, 315, 12, 8, 12, 4, 3, 2, 1, 1, 41, 64, 30, 186, 321, 321, 196, 304]
+    return [
+        500,
+        500,
+        500,
+        500,
+        500,
+        378,
+        102,
+        102,
+        27,
+        27,
+        27,
+        132,
+        36,
+        36,
+        2,
+        2,
+        1,
+        1,
+        61,
+        14,
+        56,
+        13,
+        13,
+        1,
+        22,
+        22,
+        17,
+        132,
+        93,
+        3,
+        3,
+        34,
+        3,
+        3,
+        93,
+        114,
+        254,
+        78,
+        78,
+        57,
+        28,
+        28,
+        28,
+        48,
+        77,
+        60,
+        53,
+        34,
+        65,
+        65,
+        65,
+        88,
+        315,
+        12,
+        8,
+        12,
+        4,
+        3,
+        2,
+        1,
+        1,
+        41,
+        64,
+        30,
+        186,
+        321,
+        321,
+        196,
+        304,
+    ]
+
+
+def update_weights():
+    # GCC non-tree arcs for begin, finish, block processing and error exits.
+    # Keep both size checks on their original paths through the shared exits.
+    return [
+        200,
+        42,
+        27,
+        27,
+        27,
+        13,
+        3,
+        8,
+        10,
+        3,
+        7,
+        3,
+        2,
+        5,
+        2,
+        5,
+        5,
+        114,
+        38,
+        83,
+        29,
+        29,
+        920,
+        962,
+        8,
+        445,
+        14,
+        15,
+        934,
+        16,
+        400,
+        98,
+        98,
+        1854,
+        1918,
+        112,
+    ]
 
 
 # Fingerprints cover (source block, destination block, arc flags) in order.
 # No source locations, machine code or firmware offsets are encoded here.
 WEIGHTS = {
+    "update_request": ("ceefad5003063fe8ee78", update_weights),
     "run_cycle": ("3dd8238d7351580e7e62", cycle_weights),
     "check_image_crc": ("10df0e08f699513b2057", crc_weights),
     "select_report": ("bb4a053adc90fd22d706", report_weights),
@@ -118,6 +234,7 @@ WEIGHTS = {
 }
 
 PROFILE_UNITS = {
+    "update": {"update_request"},
     "cycle": {"run_cycle"},
     "checksum": {"check_image_crc"},
     "routes": {"select_report", "init_link", "handle_output"},
@@ -180,3 +297,12 @@ def make_profile(notes, expected):
     peak = max(all_counts)
     data.extend(record(0xA3000000, 0, len(all_counts), 1, sum(all_counts), 0, peak, 0, peak, 0))
     return bytes(data)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--flags"]:
+        print(*PROFILE_FLAGS)
+    else:
+        notes = Path(sys.argv[1])
+        profile = make_profile(notes.read_bytes(), PROFILE_UNITS[notes.stem])
+        notes.with_suffix(".gcda").write_bytes(profile)

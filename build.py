@@ -1,4 +1,4 @@
-"""Rebuild from sources, using --exact for the final TC32 scheduling pass. Offline only."""
+"""Rebuild the byte-exact image with the TC32 compiler and SDK. Offline only."""
 
 import hashlib
 import os
@@ -10,23 +10,15 @@ import zlib
 from pathlib import Path
 
 from branch_weights import PROFILE_FLAGS, PROFILE_UNITS, make_profile
-from match import BASE, ROOT, archive, elf_rows, sections
-from pm_prefix import pm_prefix
-from tc32_schedule import SCHEDULES, schedule
+from match import BASE, ROOT, elf_rows, sections
+from pm_prefix import driver_objects
 
 SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_150")).resolve()
 CHIP = SDK / "chip/B80"
 TOOL = Path(os.environ.get("F5_BIN", BASE / "toolchain/tc32/bin")).resolve()
-EXACT = "--exact" in sys.argv
-O = ROOT / "out" / "exact" if EXACT else ROOT / "out"
-STEM = "firmware" if EXACT else "partial"
+O = ROOT / "out" / "exact"
+STEM = "firmware"
 ELF = O / (STEM + ".elf")
-# Both modes compile all application functions from the same C.
-# For the GCC-only comparison, choose flags that keep the unscheduled
-# function within its original address range.
-SCHEDULED = {
-    "update": ("update_request", "-fira-region=one"),
-}
 FLAGS = [
     "-O2",
     "-fshort-enums",
@@ -53,19 +45,6 @@ def run(prog, *args):
 
 
 def compile_obj(target, src, *extra):
-    if target in SCHEDULED:
-        name, comparison_option = SCHEDULED[target]
-        if EXACT:
-            # Retain the two stages for inspection. Only the compiler-generated
-            # operations reach the assembler, with new layout and allocation.
-            run("gcc", *FLAGS, *extra, "-S", src, "-o", target + ".gcc.s")
-            gcc = (O / (target + ".gcc.s")).read_text()
-            result = schedule(name, gcc)
-            work = O / (target + ".scheduled.s")
-            work.write_text(result)
-            run("gcc", "-c", work.name, "-o", target + ".o")
-            return
-        extra = (*extra, comparison_option)
     if src == ROOT / "input.c":
         # Keep both halves of the packed mouse delta live through the dx store.
         extra = (*extra, "-fno-tree-vrp")
@@ -132,19 +111,11 @@ def build():
         raise ValueError("unexpected vectors")
     (O / "boot.S").write_text(boot, encoding="utf-8")
     path = CHIP / "drivers/lib/libdriver.a"
-    if (
-        hashlib.sha256(path.read_bytes()).hexdigest()
-        != "0b38a40d776571b3928149a4900e1960ebfc5bed59ca3d6469f7a628417fef12"
-    ):
-        raise ValueError("expected 348c538 B80 SDK library")
-    lib = dict(archive(path))
-    lib["pm.o"] = pm_prefix(lib["pm.o"])
+    lib = driver_objects(path)
     targets = {}
     sym = (ROOT / "symbols.ld").read_text()
     ld = [sym, "SECTIONS", "{"]
     plan = sorted(inputs(), key=lambda row: row[1])
-    if {name for name, opt in SCHEDULED.values()} != set(SCHEDULES):
-        raise ValueError("inconsistent schedule list")
     for i, (group, a, obj, names) in enumerate(plan):
         if group == "asm":
             raise ValueError("application assembly not supported")
@@ -227,7 +198,7 @@ def build():
     (O / (STEM + ".lst")).write_bytes(run("objdump", "-d", ELF.name).replace(b"\r\r\n", b"\n"))
     (O / "symbols.txt").write_bytes(run("nm", "-n", "-S", ELF.name).replace(b"\r\r\n", b"\n"))
 
-    if not try_finalize(ELF.read_bytes()) and EXACT:
+    if not try_finalize(ELF.read_bytes()):
         raise SystemExit(1)
 
 

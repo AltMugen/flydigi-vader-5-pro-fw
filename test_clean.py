@@ -24,7 +24,6 @@ def clean_build():
         ROOT / name
         for name in (
             "build.py",
-            "tc32_schedule.py",
             "match.py",
             "pm_prefix.py",
             "branch_weights.py",
@@ -47,7 +46,7 @@ import sys,os,runpy
 from pathlib import Path
 project=Path.cwd()
 sys.path.insert(0,str(project))
-sys.argv=['build.py','--exact']
+sys.argv=['build.py']
 allowed=(project, Path(os.environ['F5_SDK']), Path(os.environ['F5_BIN']), Path(sys.base_prefix))
 def audit(event,args):
     if event!='open' or not isinstance(args[0],(str,bytes)):return

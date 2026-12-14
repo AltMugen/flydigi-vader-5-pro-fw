@@ -44,9 +44,9 @@ def exercise(folder: Path, unit: str, names: set[str]):
 
 
 def main():
-    for folder in (ROOT / "out", ROOT / "out/exact"):
-        count = sum(exercise(folder, unit, names) for unit, names in PROFILE_UNITS.items())
-        print(folder.name, count, "profiled functions, rejected changed graphs and invalid headers")
+    folder = ROOT / "out/exact"
+    count = sum(exercise(folder, unit, names) for unit, names in PROFILE_UNITS.items())
+    print(folder.name, count, "profiled functions, rejected changed graphs and invalid headers")
 
 
 if __name__ == "__main__":

@@ -6,9 +6,12 @@ object copy. No SDK instruction, addend or relocation is rewritten. Resolve
 cpu_wakeup_init from wakeup.c instead. Only used with the pinned SDK hash.
 """
 
+import hashlib
 import struct
+import sys
+from pathlib import Path
 
-from match import cstr, read, sections
+from match import archive, cstr, read, sections
 
 
 def pm_prefix(raw):
@@ -55,3 +58,18 @@ def pm_prefix(raw):
         else:
             raise ValueError(("unexpected PM symbol", name))
     return bytes(out)
+
+
+def driver_objects(path):
+    if (
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        != "0b38a40d776571b3928149a4900e1960ebfc5bed59ca3d6469f7a628417fef12"
+    ):
+        raise ValueError("expected 348c538 B80 SDK library")
+    lib = dict(archive(path))
+    lib["pm.o"] = pm_prefix(lib["pm.o"])
+    return lib
+
+
+if __name__ == "__main__":
+    Path(sys.argv[2]).write_bytes(driver_objects(Path(sys.argv[1]))["pm.o"])

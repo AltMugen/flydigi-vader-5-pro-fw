@@ -1,4 +1,4 @@
-# origin | address (file) | object | one or more input_path sections in link order
+# origin | address (file) | object | one or more input sections in link order
 # Use the whole section, including any literal pools
 sdk 0000 boot .vectors
 sdk 0230 analog .ram_code
