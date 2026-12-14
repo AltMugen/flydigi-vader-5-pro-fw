@@ -115,7 +115,7 @@ INLINE void notify_controller(void)
                 config[CFG_NOTIFY] = 1;
         }
     }
-    if (!config[CFG_NOTIFY])
+    if (__builtin_expect(!config[CFG_NOTIFY], 1))
         return;
 
 notify:
@@ -163,13 +163,13 @@ void run_cycle(void)
             sleep_hook(0x30, 1, 0, 0);
         }
     }
-    if (config[CFG_MODE] == MODE_RADIO)
+
+    const u8 mode = config[CFG_MODE];
+    if (mode == MODE_RADIO)
         run_radio();
-    else if (!config[CFG_MODE])
+    else if (mode == MODE_USB)
         repeat_output();
-    else if (config[CFG_MODE] == MODE_EMI) {
-        /* Reload the mode after the EMI path, including its idle case. */
-        __asm__("" ::: "memory");
+    else if (mode == MODE_EMI) {
         if (emi_state[0] == 1)
             goto tone;
         if (emi_state[0] == 3) {
@@ -179,9 +179,15 @@ void run_cycle(void)
             single_tone(emi_state[2], emi_state[1]);
             emi_state[0] = 2;
         }
+    } else {
+        goto notify;
     }
-    if (config[CFG_MODE] != MODE_EMI)
-        notify_controller();
+    /* The active mode is sampled again even when EMI was idle. */
+    if (*(volatile u8 *)&config[CFG_MODE] == MODE_EMI)
+        goto stats;
+notify:
+    notify_controller();
+stats:
     if (SYSTEM_TICK - stats_tick > TICKS_MS(1000)) {
         stats_tick = SYSTEM_TICK;
         stat_3ada = 0;
