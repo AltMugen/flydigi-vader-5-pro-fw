@@ -1,4 +1,4 @@
-"""Pass controller TX frames to the receiver after both image checks.
+"""Exchange pairing frames and diagnostic reports after both image checks.
 
 Run the linked controller's main loop, including the real command queue and
 frame producer. Transfer the body intact using synthetic B80 RX metadata.
@@ -21,12 +21,12 @@ PAD = symbol_addresses(PAD_ELF)
 
 
 class Controller(Routine):
-    def __init__(self):
-        super().__init__(package(payload(PAD_ELF)), PAD["run_cycle"])
+    def __init__(self, entry):
+        super().__init__(package(payload(PAD_ELF)), PAD[entry])
         self.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
         self.skip = {PAD[name] for name in (
             "expire_output", "poll_usb", "service_vendor", "update_path",
-            "rf_set_power_level_index", "uart_reply",
+            "rf_set_power_level_index", "uart_reply", "analog_write",
         )}
 
     def code(self, c, pc, n, arg):
@@ -35,11 +35,16 @@ class Controller(Routine):
             return
         super().code(c, pc, n, arg)
 
-    def transmit(self, tx, rx):
+    @staticmethod
+    def initial():
         ram = bytearray(0x4000)
         for _, vma, _, data in elf_rows(PAD_ELF):
             if RAM <= vma < RAM + len(ram):
                 ram[vma - RAM:vma - RAM + len(data)] = data
+        return ram
+
+    def transmit(self, tx, rx):
+        ram = self.initial()
         ram[PAD["radio_link_state"] - RAM] = 3
         ram[PAD["peer_synced"] - RAM] = 1
         cfg = PAD["app_config"] - RAM
@@ -63,10 +68,66 @@ class Controller(Routine):
         return body
 
 
-def check():
-    assert TARGET == "dongle"
-    pad = Controller()
-    receiver = Receiver(package(payload(ELF_BYTES)), "rx_done")
+def pairing(receiver):
+    init = Controller("init_link")
+    tx = Controller("service_tx")
+    rx = Controller("parse_response")
+    callback = Receiver(package(payload(ELF_BYTES)), "check_id")
+    access_id = 0x345678AB
+    controller_id = 0x123456CD
+    token = (controller_id & ~255) | 1
+    paired = PAD["paired_receiver_id"] - RAM
+    for previous in (0, access_id, 0x12345678):
+        pad = Controller.initial()
+        # Exercise automatic pairing with no record and explicit re-pairing.
+        pad[PAD["pairing_enabled"] - RAM] = int(previous != 0)
+        pack_into("<I", pad, PAD["tx_settings"] - RAM, controller_id)
+        pack_into("<I", pad, paired, previous)
+        _, pad = init.call(bytes(pad))
+        assert pad[PAD["radio_link_state"] - RAM] == 2
+        _, pad = tx.call(bytes(pad))
+        source, = unpack_from("<I", pad, PAD["rf_tx_source"] - RAM)
+        assert source == PAD["pair_packet"]
+        request = source - RAM
+        assert unpack_from("<IBBII", pad, request) == (11, 10, 1, previous, token)
+
+        # Pair packets contain eight ID bytes and one additional radio byte.
+        # Supply a synthetic last byte in each direction.
+        body = pad[request + 6:request + 14] + bytes(1)
+        dongle = initial()
+        pack_into("<I", dongle, offset("access_id"), access_id)
+        for attempt in range(5):
+            slot, _ = stage_frame(dongle, body, kind=1)
+            dongle, _, calls = receiver.invoke(dongle, (), 0, 0)
+            assert calls[1:] == ([("tx", 10)] if attempt == 4 else [])
+            pending, = unpack_from("<I", dongle, offset("pair_callback"))
+            if attempt < 2:
+                assert not pending
+                continue
+            assert pending & ~1 == ADDRESS["check_id"]
+            dongle, _, _ = callback.invoke(dongle, (RAM + slot,), 0, 0)
+            pack_into("<I", dongle, offset("pair_callback"), 0)
+            assert dongle[offset("pair_state")] == int(attempt >= 3)
+        pos = offset("response")
+        assert unpack_from("<IBBII", dongle, pos) == (11, 10, 1, access_id, token)
+
+        for valid in (False, True):
+            state = pad.copy()
+            buf = PAD["receive_buffer"] - RAM
+            state[buf + 4:buf + 14] = dongle[pos + 4:pos + 14]
+            state[buf] = state[buf + 4] + 11  # B80 receive length
+            if not valid:
+                state[buf + 10] ^= 1  # Different controller token
+            _, result = rx.call(bytes(state))
+            assert PAD["accept_link"] in rx.visited
+            assert result[PAD["pair_flag"] - RAM] == valid
+            assert result[PAD["pair_save_pending"] - RAM] == (valid and previous != access_id)
+            assert unpack_from("<I", result, paired)[0] == (access_id if valid else previous)
+    print("Pairing: 6 response cases checked for ID, token and pending save")
+
+
+def packet_counts(receiver):
+    pad = Controller("run_cycle")
     count = 0
     for sent, received, busy in product((0, 255, 0xFFFF), (0, 0x12FF, 0xFFFF), (0, 3)):
         body = pad.transmit(sent, 0xABCD)
@@ -88,4 +149,7 @@ def check():
 
 
 if __name__ == "__main__":
-    check()
+    assert TARGET == "dongle"
+    receiver = Receiver(package(payload(ELF_BYTES)), "rx_done")
+    pairing(receiver)
+    packet_counts(receiver)

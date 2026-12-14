@@ -84,10 +84,12 @@ invalid operations, the power limit and a busy EP3. They also check the E0
 version reply. The controller responds immediately. The receiver sets a
 flag and sends the reply from its next input service call.
 
-After both suites pass, `check-both` runs a [link test](tests/test_link.py).
-It takes a packet counter report (0xFB) from the controller's transmit buffer,
-passes it to the receiver with synthetic radio metadata and checks the bytes
-written to USB EP3. The cases include counter rollover and a busy endpoint.
+After both suites pass, `check-both` runs [link tests](tests/test_link.py)
+with synthetic radio metadata. The pairing test passes the controller's
+request to the receiver and returns its response. It checks the controller
+token, the receiver ID and the decision to save a changed ID. The packet
+counter test follows a 0xFB report from the controller's transmit buffer
+to USB EP3, including counter rollover and a busy endpoint.
 
 The receiver tests exercise DMA slot rotation, pairing, EF forwarding,
 XInput filtering, desktop HID reports, busy endpoints, rumble, channel

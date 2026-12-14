@@ -109,7 +109,7 @@ void init_link(void)
     p->token[2] = token >> 16;
     p->token[3] = token >> 24;
 
-    peer_id_valid = valid_peer_id(unit_id);
+    peer_id_valid = valid_peer_id(paired_receiver_id);
     if (!peer_id_valid)
         begin_pairing();
 
@@ -194,8 +194,8 @@ void retire(void)
         if (radio_link_state < LINK_PAIRED) {
             if (pair_flag) {
                 pair_flag = 0;
-                if (pair_save_pending && !save_unit())
-                    unit_id = 0;
+                if (pair_save_pending && !save_receiver_id())
+                    paired_receiver_id = 0;
                 radio_link_state = LINK_PAIRED;
                 rx_window = PAIRED_RX_WAIT;
                 link_seen = 1;
@@ -259,7 +259,7 @@ void prepare_frame(void)
     tx.dma_length = tx.radio_length + 1;
     if (tx_packet_flag == 1)
         tx.kind |= RF_FAST_FRAME;
-    use_access_code(unit_id, DATA_ACCESS_TAG);
+    use_access_code(paired_receiver_id, DATA_ACCESS_TAG);
     rf_set_power_level_index(tx_settings.tx_power);
     rf_tx_staged = 1;
 }
@@ -279,7 +279,7 @@ void service_tx(void)
             pair_packet.radio_length = PAIR_RADIO_LENGTH;
             pair_packet.dma_length = PAIR_DMA_LENGTH;
             pair_packet.kind = RF_KIND_PAIR;
-            pair_packet.receiver_id = unit_id;
+            pair_packet.receiver_id = paired_receiver_id;
             rf_tx_source = &pair_packet;
             rf_active_frame_type = RF_KIND_PAIR;
             rf_tx_staged = 1;
@@ -429,11 +429,11 @@ _attribute_ram_code_sec_ int accept_link(const PairPacket *p)
         if (p->kind == RF_KIND_PAIR && p->controller_token == pair_packet.controller_token) {
             pair_flag = 1;
             u32 granted_id = p->receiver_id;
-            if (unit_id != granted_id)
+            if (paired_receiver_id != granted_id)
                 pair_save_pending = 1;
             else
                 pair_save_pending = 0;
-            unit_id = granted_id;
+            paired_receiver_id = granted_id;
             return 1;
         }
     } else if (radio_link_state == LINK_PAIRED && rf_active_frame_type == RF_KIND_DATA) {

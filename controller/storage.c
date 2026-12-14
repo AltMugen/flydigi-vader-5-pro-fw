@@ -33,15 +33,16 @@ int append_record(u32 base, u32 size, void *src, u32 *last)
     return -1;
 }
 
-int save_unit(void)
+inline int save_receiver_id(void)
 {
-    return !append_record(RECEIVER_RECORD_BASE, sizeof unit_id, &unit_id, &flash_peer_offset);
+    return !append_record(RECEIVER_RECORD_BASE, sizeof paired_receiver_id, &paired_receiver_id,
+                          &flash_peer_offset);
 }
 
-int clear_unit(void)
+int clear_receiver_id(void)
 {
-    u8 *p = (u8 *)&unit_id;
-    for (size_t i = 0; i < sizeof unit_id; i++)
+    u8 *p = (u8 *)&paired_receiver_id;
+    for (size_t i = 0; i < sizeof paired_receiver_id; i++)
         p[i] = 0;
-    return !append_record(RECEIVER_RECORD_BASE, sizeof unit_id, &unit_id, &flash_peer_offset);
+    return save_receiver_id();
 }

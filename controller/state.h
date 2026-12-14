@@ -63,8 +63,7 @@ extern u8 desktop_active;
 typedef u16 ChannelCounters[CHANNEL_COUNT] _attribute_aligned_(4);
 
 /* Pairing and link status */
-/* unit_id holds the receiver access ID. Its COMMON symbol name affects BSS order. */
-extern u32 unit_id, flash_peer_offset, link_tick;
+extern u32 paired_receiver_id, flash_peer_offset, link_tick;
 extern u8 radio_link_state, pairing_enabled, pair_flag, peer_id_valid, pair_save_pending;
 extern u8 peer_synced, link_waiting, link_seen;
 extern u16 active_ticks, connect_timer;

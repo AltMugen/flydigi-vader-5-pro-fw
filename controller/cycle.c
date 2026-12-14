@@ -65,7 +65,7 @@ static inline void notify_controller(void)
 
     int mode_changed = 0;
     if (app_config.forget_peer == 1) {
-        clear_unit();
+        clear_receiver_id();
         drop_link();
         radio_link_state = LINK_PAIRING;
         app_config.forget_peer = 0;

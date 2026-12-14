@@ -37,8 +37,8 @@ void parse_response(void);
 void run_cycle(void);
 
 /* storage.c */
-int save_unit(void);
-int clear_unit(void);
+int save_receiver_id(void);
+int clear_receiver_id(void);
 
 /* host.c */
 void filter_axes(u16 *axis, int mode);

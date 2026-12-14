@@ -4,7 +4,7 @@
 u8 reserved_after_link_tick[32];
 u8 pair_flag;
 u32 image_slot;
-u32 unit_id;
+u32 paired_receiver_id;
 u32 session_tick;
 
 u32 flash_peer_offset = 0;
