@@ -6,9 +6,25 @@ from struct import unpack_from
 from match import BUILD, ELF, TARGET, payload, read_object, sections
 
 
+def check_alignment(symbols):
+    # A word-aligned base does not imply an aligned stride. In particular
+    # the pending entries have a packed 51-byte stride.
+    bases = ["axis_table", "desktop_input", "hop_channels", "update_first_block"]
+    if TARGET == "controller":
+        bases.extend(("uart_rx_frame", "uart_tx_frame", "current_misses", "rolling_misses"))
+    else:
+        bases.extend(("response", "tx_rx_counts", "pending", "input_buffer", "last_gamepad",
+                      "channel_stats_report", "version_buffer", "previous_axes", "stick_positions"))
+    addresses = {name: addr for name, addr, size, _ in symbols if size}
+    for name in bases:
+        assert addresses[name] % 4 == 0, (name, hex(addresses[name]))
+    print(f"{TARGET} alignment: {len(bases)} word-aligned object bases")
+
+
 def check():
     elf = ELF.read_bytes()
     _, symbols, _ = read_object(elf)
+    check_alignment(symbols)
     bss = next(i for i, row in enumerate(sections(elf)) if row[0] == ".bss")
     spans = {name: (addr, size) for name, addr, size, sec in symbols if sec == bss and size}
 

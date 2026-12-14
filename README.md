@@ -154,6 +154,12 @@ that each named BSS section has one matching variable before linking.
 File boundaries and some names were chosen to reproduce the observed
 order. The original source file organization is unknown.
 
+The SDK flags include `-fpack-struct`. Word alignment on selected buffers
+and tables affects how TC32 GCC reads and copies them across files.
+The tests check these base addresses in each linked ELF. The receiver's
+pending command table starts on a word boundary and still uses a 51-byte
+stride.
+
 Only `driver/pm.c` adds `-fno-inline`. The B80 library's `pm.o` calls
 `clock_time` and `irq_disable` as local functions, even though the SDK headers
 define them as inline. This flag reproduces those calls using the SDK headers.
@@ -246,8 +252,14 @@ When that timer expires the controller clears all output flags.
 
 The [USB feedback path](dongle/scheduler.c) translates an eight-byte XInput
 output report into a ten-byte radio command. Most motor updates replace
-an existing 0xBA command at the front of the queue. AA/AA and BB/BB are
-one-shot pairs. Both peers use the same [10 ms timer](common/feedback.h)
+an existing 0xBA command at the front of the queue. The receiver enqueues
+AA/AA and BB/BB separately and preserves the previous repeat state, even
+when two stop reports are still pending. The wired controller repeats
+both pairs continuously. The [receiver tests](tests/test_receiver.py)
+cover 160 transitions from idle and active commands. The
+[controller tests](tests/test_dispatch.py) check 121 motor pairs.
+
+Both peers use the same [10 ms timer](common/feedback.h)
 and repeat every five ticks. On an idle tick the controller resets its
 divider and the receiver leaves its divider alone.
 A busy queue consumes a finite repeat even when nothing is enqueued.

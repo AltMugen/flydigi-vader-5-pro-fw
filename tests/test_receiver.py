@@ -455,22 +455,26 @@ def compare_desktop(trace):
 def feedback(trace):
     # The two one-shot pairs enqueue a new command and leave prior repeats intact.
     src = 0x3900
-    for left, right in product((0, 9, 0xAA, 0xBB), (0, 21, 0xAA, 0xBB)):
+    levels = (0, 1, 0xA9, 0xAA, 0xAB, 0xBA, 0xBB, 0xBC, 0xFF)
+    for previous, left, right in product(((0, 0), (7, 8)), levels, levels):
+        if (left, right) == (0xAB, 0xBA):
+            continue  # The reconnect sequence is tested separately.
         ram = initial()
-        for motors in ((7, 8), (left, right)):
+        for motors in (previous, (left, right)):
             ram[src:src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
             trace.run("handle_output", ram, RAM + src, 8)
         first = offset("radio_tx_pool")
         once = left == right and left in (0xAA, 0xBB)
         assert ram[offset("radio_tx_queue") + 6] == 1 + once
         if once:
-            assert ram[first + 5:first + 7] == bytes([7, 8])
+            assert ram[first + 5:first + 7] == bytes(previous)
             first += 39
         assert ram[first:first + 7] == bytes([10, 2, 0x5A, 0xA5, 0xBA, left, right])
-        repeats = 255 if left or right else 2
+        cached = previous if once else (left, right)
+        repeats = 255 if any(cached) else 2
         assert struct.unpack_from("<H", ram, offset("remaining_repeats"))[0] == repeats
         cache = offset("repeat_data")
-        assert ram[cache + 3:cache + 5] == bytes([7, 8] if once else [left, right])
+        assert ram[cache + 3:cache + 5] == bytes(cached)
 
 
 def usb_feedback(trace):

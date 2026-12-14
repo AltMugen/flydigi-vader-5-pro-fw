@@ -343,7 +343,9 @@ def rumble():
     """Check the XInput output conversion, periodic sends and cancellation."""
     convert = Pair(0x5A04, {UART_REPLY})
     repeat = Pair(0x51D0, {UART_REPLY})
-    for low, high in ((0, 0), (0x88, 0), (0, 0xCC), (0xFF, 0xFF)):
+    # The wired path treats both receiver one-shot pairs as continuous.
+    levels = (0, 1, 0x88, 0xA9, 0xAA, 0xAB, 0xBA, 0xBB, 0xBC, 0xCC, 0xFF)
+    for low, high in product(levels, repeat=2):
         ram = bytearray(0x4000)
         ram[0x600:0x608] = bytes((0, 8, 0, low, high, 0, 0, 0))
         msg = bytearray(32)
