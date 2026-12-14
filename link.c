@@ -203,13 +203,13 @@ void retire(void)
 int stage_command(void)
 {
     if (queue_size(&radio_command_queue)) {
-        u8 *item = queue_front(&radio_command_queue);
-        u8 length = item[0];
+        const Command *item = queue_front(&radio_command_queue);
+        u8 length = item->length;
         if (length > REPORT_SIZE) {
             queue_pop(&radio_command_queue);
         } else {
             tx.radio_length = sizeof tx.body + 1;
-            memcpy(tx.body, item + 2, length);
+            memcpy(tx.body, item->data, length);
             return 1;
         }
     }

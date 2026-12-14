@@ -3,17 +3,22 @@
 #include "driver.h"
 #include "app.h"
 
+static inline u8 *queue_slot(const Queue *q, u8 index)
+{
+    return q->base + (index & (q->slots - 1)) * q->stride;
+}
+
 void queue_reset(Queue *q)
 {
     q->in = 0;
     q->out = 0;
 }
 
-int queue_push(Queue *q, const u8 *src, int n)
+int queue_push(Queue *q, const void *src, int n)
 {
     if (((q->in - q->out) & 255) >= q->slots || (u32)n >= q->stride)
         return -1;
-    u8 *dst = q->base + (q->in & (q->slots - 1)) * q->stride;
+    u8 *dst = queue_slot(q, q->in);
     q->in++;
     memcpy(dst, src, n);
     return 0;
@@ -29,29 +34,30 @@ void queue_pop(Queue *q)
     ++q->out;
 }
 
-u8 *queue_front(Queue *q)
+void *queue_front(Queue *q)
 {
     if (q->in == q->out)
         return 0;
-    return q->base + (q->out & (q->slots - 1)) * q->stride;
+    return queue_slot(q, q->out);
 }
 
 int queue_command(Queue *q, const u8 *p, int n)
 {
-    u8 msg[sizeof command_storage[0]];
+    Command msg;
+    const u8 *bytes = (const u8 *)&msg;
     int send = 0;
-    if (n > (int)sizeof msg - 2)
+    if (n > (int)sizeof msg.data)
         return 0;
-    msg[0] = n;
-    msg[1] = 2;
+    msg.length = n;
+    msg.repeats = 2;
     for (u8 i = 0; i < n; i++)
-        msg[i + 2] = p[i];
+        msg.data[i] = p[i];
     irq_disable();
     if (q->in != q->out) {
-        u8 *first = q->base + (q->out & (q->slots - 1)) * q->stride;
-        /* Stock compares n bytes from the record header, not n+2. */
+        u8 *first = queue_slot(q, q->out);
+        /* Stock compares n bytes starting at the record header. */
         for (u8 i = 0; i < (u8)n; i++) {
-            if (msg[i] != first[i]) {
+            if (bytes[i] != first[i]) {
                 send = 1;
                 break;
             }
@@ -59,7 +65,7 @@ int queue_command(Queue *q, const u8 *p, int n)
     } else
         send = 1;
     if (send)
-        queue_push(q, msg, n + 2);
+        queue_push(q, &msg, n + offsetof(Command, data));
     irq_enable();
     return send;
 }

@@ -6,7 +6,6 @@
 extern u8 target_channel_index, last_ef, default_input_mode, axis_mode, previous_mode;
 extern u8 hop_channels[CHANNEL_COUNT];
 extern volatile u32 rx_window;
-extern Queue usb_tx_queue, short_queue;
 extern u32 image_crc_state;
 extern const u32 crc4[16];
 
@@ -18,9 +17,6 @@ void route_report(u8 *p, u32 len);
 void store_callback(UsbCallback value);
 void poll_usb(void);
 void init_usb_fifo(void);
-
-/* queue.c */
-void queue_reset(Queue *q);
 
 /* reports.c */
 void select_report(void);
@@ -93,9 +89,9 @@ void handle_output(const u8 *src, u32 len);
 void uart_irq(void);
 int usb_ep1(const u8 *src, u8 n);
 void decay(void);
-void stage_ef(const u8 *p);
+void stage_ef(const Report *p);
 void stage_xinput(const u8 *p);
-void stage_ee(const u8 *src);
+void stage_ee(const Report *packet);
 void request_reboot(void);
 void init_input_state(void);
 void clear_pending(void);

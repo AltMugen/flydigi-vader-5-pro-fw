@@ -94,7 +94,10 @@ typedef union {
         union {
             FullInput input;
             struct {
-                u8 type;
+                u8 type, value;
+            };
+            struct {
+                u8 xinput_type;
                 WireXReport xinput;
             };
         };

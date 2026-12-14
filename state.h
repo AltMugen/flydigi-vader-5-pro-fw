@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include "protocol.h"
 #include "settings.h"
-#include "rf_layout.h"
+#include "queue.h"
 #include "desktop.h"
 #include "packet.h"
 
@@ -97,9 +97,9 @@ extern u8 report_flag, host_size;
 extern u8 xinput_data[XINPUT_SIZE];
 extern Report ee_cache;
 extern u8 ee_group_mask, ee_cache_pending;
-extern u8 command_storage[12][39];
+extern Command command_storage[12];
 extern u16 report_timeout;
-extern u8 reply_storage[12][39];
+extern Command reply_storage[12];
 
 /* Shared buffers and counters */
 extern u8 output_byte;

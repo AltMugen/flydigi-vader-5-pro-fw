@@ -9,18 +9,18 @@ static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
 {
     if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
         reg_usb_ep_ctrl(ep) = 0;
-    } else {
-        if (!reg_usb_host_conn)
-            reg_usb_ep_ctrl(ep) = 0;
-        else {
-            if (usbhw_is_ep_busy(ep))
-                return 0;
-            usbhw_reset_ep_ptr(ep);
-            for (u8 i = 0; i < n; i++)
-                usbhw_write_ep_data(ep, src[i]);
-            usbhw_data_ep_ack(ep);
-        }
+        return 1;
     }
+    if (!reg_usb_host_conn) {
+        reg_usb_ep_ctrl(ep) = 0;
+        return 1;
+    }
+    if (usbhw_is_ep_busy(ep))
+        return 0;
+    usbhw_reset_ep_ptr(ep);
+    for (u8 i = 0; i < n; i++)
+        usbhw_write_ep_data(ep, src[i]);
+    usbhw_data_ep_ack(ep);
     return 1;
 }
 
@@ -57,56 +57,49 @@ int send_desktop(const u8 *src, u8 n)
 
 int send_keyboard(u8 mods, const u8 *keys)
 {
-    u8 msg[9] = {0};
-    msg[0] = 1;
-    msg[1] = mods;
+    u8 msg[9] = {1, mods};
     msg[3] = keys[0];
     msg[4] = keys[1];
     msg[5] = keys[2];
     msg[6] = keys[3];
     msg[7] = keys[4];
     msg[8] = keys[5];
-    return send_desktop(msg, 9);
+    return send_desktop(msg, sizeof msg);
+}
+
+static inline int clamp_delta(int x)
+{
+    if (x > 127)
+        return 127;
+    if (x < -127)
+        return -127;
+    return x;
 }
 
 int send_mouse(u8 buttons, int x, int y, int scroll)
 {
     u8 msg[5];
     msg[0] = 3;
-    if (x > 127)
-        x = 127;
-    else if (x < -127)
-        x = -127;
-    if (y > 127)
-        y = 127;
-    else if (y < -127)
-        y = -127;
-    if (scroll > 127)
-        scroll = 127;
-    else if (scroll < -127)
-        scroll = -127;
+    x = clamp_delta(x);
+    y = clamp_delta(y);
+    scroll = clamp_delta(scroll);
     msg[1] = buttons & 31;
     msg[2] = x;
     msg[3] = y;
     msg[4] = scroll;
-    return send_desktop(msg, 5);
+    return send_desktop(msg, sizeof msg);
 }
 
 int send_consumer(u8 buttons)
 {
-    u8 msg[3] = {0};
-    msg[0] = 4;
-    msg[1] = buttons;
-    return send_desktop(msg, 3);
+    u8 msg[3] = {4, buttons};
+    return send_desktop(msg, sizeof msg);
 }
 
 int send_system(u16 buttons)
 {
-    u8 msg[3];
-    msg[0] = 5;
-    msg[1] = buttons;
-    msg[2] = (buttons >> 8) & 63;
-    return send_desktop(msg, 3);
+    u8 msg[3] = {5, buttons, (buttons >> 8) & 63};
+    return send_desktop(msg, sizeof msg);
 }
 
 void reset_queues(void)

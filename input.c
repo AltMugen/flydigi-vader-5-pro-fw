@@ -35,7 +35,7 @@ _attribute_ram_code_sec_ int parse_input(void)
     u8 *msg = frame->report.bytes;
     memcpy(msg, raw, REPORT_SIZE);
     if (frame->report.command == CMD_EF) {
-        stage_ef(msg);
+        stage_ef(&frame->report);
         if (desktop_active == PATH_DIRECT_USB)
             forward_ef();
     } else if (frame->report.command == CMD_INPUT) {
@@ -73,8 +73,8 @@ _attribute_ram_code_sec_ int parse_input(void)
                         last_xinput = report;
                     }
                 }
-                /* Last byte before the checksum, including the frame prefix. */
-                u8 high = report_buffer.bytes[REPORT_SIZE - 1];
+                /* The high system byte immediately precedes the checksum. */
+                u8 high = report_buffer.frame.report.bytes[REPORT_SIZE - 2];
                 if (groups & GROUP_DESKTOP) {
                     last_desktop_tick = clock_time();
                     merge_desktop(groups & GROUP_DESKTOP, p, high, &held);
@@ -95,15 +95,15 @@ _attribute_ram_code_sec_ int parse_input(void)
                     stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
                 }
             } else
-                stage_ee(frame_data(report_buffer.bytes));
+                stage_ee((const Report *)frame_data(report_buffer.bytes));
         } else if (frame->report.type == INPUT_ANALOG_FLAG) {
-            if (report_buffer.bytes[5] == 0)
+            if (report_buffer.frame.report.value == 0)
                 set_analog_flag(0);
             else
                 set_analog_flag(1);
         } else if (frame->report.type == INPUT_AXIS_MODE) {
             if (desktop_active == PATH_DIRECT_USB)
-                axis_mode = report_buffer.bytes[5];
+                axis_mode = report_buffer.frame.report.value;
             else if (app_config.mode == MODE_RADIO) {
                 queue_command(&radio_command_queue, frame_data(report_buffer.bytes), REPORT_SIZE);
             }
@@ -123,10 +123,10 @@ _attribute_ram_code_sec_ void send_reply(void)
 {
     if (queue_size(&uart_reply_queue)) {
         u8 msg[REPORT_SIZE] = {0};
-        u8 *first = queue_front(&uart_reply_queue);
-        if (first[0] > REPORT_SIZE)
-            first[0] = REPORT_SIZE;
-        memcpy(msg, first + 2, first[0]);
+        Command *first = queue_front(&uart_reply_queue);
+        if (first->length > REPORT_SIZE)
+            first->length = REPORT_SIZE;
+        memcpy(msg, first->data, first->length);
         msg[REPORT_SIZE - 1] = byte_sum(msg + 2, REPORT_SUM_BYTES);
         uart_reply(REPORT_SIZE, msg);
         queue_pop(&uart_reply_queue);

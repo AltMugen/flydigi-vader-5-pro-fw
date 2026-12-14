@@ -93,8 +93,8 @@ static inline void run_radio(void)
     if (seq_changed) {
         seq_changed = 0;
         if (queue_size(&radio_command_queue)) {
-            u8 *entry = queue_front(&radio_command_queue);
-            if (entry[1] && !--entry[1])
+            Command *entry = queue_front(&radio_command_queue);
+            if (entry->repeats && !--entry->repeats)
                 queue_pop(&radio_command_queue);
         }
     }

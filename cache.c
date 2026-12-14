@@ -40,9 +40,9 @@ static u8 pending_xinput_report;
 u8 ee_group_mask = 0;
 static u8 ef_cache_pending;
 u8 ee_cache_pending = 0;
-u8 command_storage[12][39] = {{0}};
+Command command_storage[12] = {};
 u16 report_timeout = 0;
-u8 reply_storage[12][39] = {{0}};
+Command reply_storage[12] = {};
 static u8 pending_short;
 
 static inline void put_le16(u8 *dst, u16 value)
@@ -118,9 +118,9 @@ _attribute_ram_code_sec_ void extend_xinput(void)
         b->extra38[i] = v->extra38[i];
 }
 
-_attribute_ram_code_sec_ void stage_ef(const u8 *p)
+_attribute_ram_code_sec_ void stage_ef(const Report *p)
 {
-    memcpy(ef_cache.bytes, p, REPORT_SIZE);
+    ef_cache = *p;
     ef_cache_pending = 1;
 }
 
@@ -136,15 +136,15 @@ _attribute_ram_code_sec_ void stage_short(const u8 *p)
     pending_short = 1;
 }
 
-_attribute_ram_code_sec_ void stage_ee(const u8 *src)
+_attribute_ram_code_sec_ void stage_ee(const Report *packet)
 {
-    const FullInput *in = (const FullInput *)(src + offsetof(Report, input));
+    const FullInput *in = (const FullInput *)(packet->bytes + offsetof(Report, input));
     FullInput *out = (FullInput *)(ee_cache.bytes + offsetof(Report, input));
     u8 flags = in->groups;
     u8 desktop_groups = flags & GROUP_DESKTOP;
-    ee_cache.sync[0] = src[0];
-    ee_cache.sync[1] = src[1];
-    ee_cache.command = src[2];
+    ee_cache.sync[0] = packet->sync[0];
+    ee_cache.sync[1] = packet->sync[1];
+    ee_cache.command = packet->command;
     out->type = INPUT_FULL;
     if (flags & GROUP_GAMEPAD) {
         out->buttons = in->buttons;
@@ -174,7 +174,7 @@ _attribute_ram_code_sec_ void stage_ee(const u8 *src)
         if (flags & SYSTEM) {
             out->system = in->system;
             /* The original also copies the high system byte separately. */
-            ee_cache.bytes[REPORT_SIZE - 2] = src[REPORT_SIZE - 2];
+            ee_cache.bytes[REPORT_SIZE - 2] = packet->bytes[REPORT_SIZE - 2];
         }
     } else {
         ee_group_mask = 0;

@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include "protocol.h"
 
+enum { PACKETS_SENT, PACKETS_RECEIVED };
+
 /* Layout shared between transmit, receive and the initial RAM image.
  * TC32 uses little-endian packed fields. The peer field begins at byte 6. */
 typedef struct {
