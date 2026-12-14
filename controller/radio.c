@@ -1,5 +1,4 @@
-/* Radio timing, channel scan and link setup. */
-#include <string.h>
+/* Controller radio setup and frame checks. */
 #include "driver.h"
 #include "app.h"
 #include "tx.h"
@@ -27,9 +26,6 @@ u8 reserved_after_receive_buffer[48];
 TxSettings tx_settings;
 u16 stat_0x843954[4];
 
-static const u8 hopping[CHANNEL_COUNT] = DEFAULT_HOPS;
-static const u8 scan[SCAN_COUNT] = DEFAULT_SCAN;
-static u8 scan_order[SCAN_COUNT] = DEFAULT_SCAN;
 u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
 
 Queue usb_tx_queue = QUEUE_INIT(usb_tx_pool);
@@ -86,46 +82,6 @@ _attribute_ram_code_sec_ void radio_init(void)
     reg_rf_irq_mask |=
         FLD_RF_IRQ_RX | FLD_RF_IRQ_TX | FLD_RF_IRQ_RX_TIMEOUT | FLD_RF_IRQ_FIRST_TIMEOUT;
     irq_enable();
-}
-
-void reset_channels(void)
-{
-    hop_state = HOP_IDLE;
-    target_channel_index = 0;
-    hop_holdoff = 0;
-    rf_hop_phase = 0;
-    memcpy(hop_channels, hopping, sizeof hopping);
-    memcpy(scan_order, scan, sizeof scan);
-}
-
-void drop_link(void)
-{
-    rf_hop_position = 0;
-    peer_synced = 0;
-    active_ticks = 0;
-    link_seen = 0;
-    reset_channels();
-}
-
-void rotate_channel(u8 old)
-{
-    int i;
-    for (i = 0; i < SCAN_COUNT; i++)
-        if (scan_order[i] == old)
-            break;
-    if (i == SCAN_COUNT)
-        return;
-    for (; i < SCAN_COUNT - 1; i++)
-        scan_order[i] = scan_order[i + 1];
-    scan_order[SCAN_COUNT - 1] = old;
-    if (!scan_order[0])
-        return;
-    for (i = 0; i < CHANNEL_COUNT; i++) {
-        if (hop_channels[i] == old) {
-            hop_channels[i] = scan_order[0];
-            break;
-        }
-    }
 }
 
 void advance_handshake(void)

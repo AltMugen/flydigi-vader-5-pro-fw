@@ -148,11 +148,11 @@ def main():
     check_link_map()
     check_make()
     run("test_pm.py")
+    run("test_routines.py")
     run("test_usb_setup.py")
     run("test_usb_commands.py")
     controller_tests = (
         "selector",
-        "routines",
         "input_path",
         "storage",
         "cycle",

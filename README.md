@@ -77,6 +77,11 @@ invalidates the entire affected range. It then rebuilds the selected target
 from just its sources and the shared files in a clean directory. The test
 compares complete object files, including symbols and relocations.
 
+The [channel tests](tests/test_routines.py) check both builds against an
+independent model. Each peer moves the requested channel to the back of
+its scan list and uses the new head to replace the first matching active
+channel. The tests also cover reset, duplicate entries and missing channels.
+
 Both targets run [USB setup tests](tests/test_usb_setup.py) that check the
 endpoint mask, FIFO addresses, callback, pull-up and initial report state.
 The [USB command tests](tests/test_usb_commands.py) cover F3 tone control,
@@ -87,9 +92,14 @@ flag and sends the reply from its next input service call.
 After both suites pass, `check-both` runs [link tests](tests/test_link.py)
 with synthetic radio metadata. The pairing test passes the controller's
 request to the receiver and returns its response. It checks the controller
-token, the receiver ID and the decision to save a changed ID. The packet
-counter test follows a 0xFB report from the controller's transmit buffer
-to USB EP3, including counter rollover and a busy endpoint.
+token, the receiver ID and the decision to save a changed ID.
+
+The channel test sends two frames per slot and phase. In this sequence
+the receiver changes its tables on the first request and sends the
+acknowledgment in its next short reply. The controller then makes the
+same change. Slots 0, 3 and 6 stay fixed. The packet counter test follows
+a 0xFB report from the controller's transmit buffer to USB EP3, including
+counter rollover and a busy endpoint.
 
 The receiver tests exercise DMA slot rotation, pairing, EF forwarding,
 XInput filtering, desktop HID reports, busy endpoints, rumble, channel
@@ -105,7 +115,7 @@ registers. They do not measure peripheral timing or flash a device.
 - [common/](common/) contains the wire formats, [diagnostic reports](common/diagnostics.h),
   [USB setup](common/usb_device.c),
   control transfers and descriptors, queues, desktop reports, [firmware updates](common/update.h),
-  radio helpers, [F3 test mode](common/test_mode.c) and CRC code.
+  [channel hopping](common/hopping.c), [F3 test mode](common/test_mode.c) and CRC code.
   The two applications keep separate entry points, interrupt handlers,
   radio state machines and USB output settings.
 - [driver/pm.c](driver/pm.c) replaces only `pm.o` in the SDK driver archive.

@@ -4,10 +4,25 @@ No device access. The emulator covers the relevant Thumb-equivalent subset only.
 
 import random
 
-from tc32 import Routine, images
+from match import ELF, TARGET
+from tc32 import Routine, images, symbol_addresses
 
 stock, rebuilt = images()
 rng = random.Random(1048)
+symbols = symbol_addresses(ELF.read_bytes())
+RAM = 0x840000
+DEFAULT_SCAN = bytes([28, 56, 8, 32, 64, 12, 36, 68, 16, 44, 72, 20, 48, 24, 52])
+DEFAULT_HOPS = bytes([5, 28, 56, 40, 8, 32, 75, 12, 36, 68])
+
+
+def region(name, size):
+    start = symbols[name] - RAM
+    assert 0 <= start <= 0x4000 - size
+    return slice(start, start + size)
+
+
+scan_order = region("scan_order", len(DEFAULT_SCAN))
+hop_channels = region("hop_channels", len(DEFAULT_HOPS))
 
 
 def pair(addr):
@@ -53,54 +68,68 @@ def checksums():
 
 
 def channels():
-    rotate = pair(0x4204)
+    ram = bytearray([0xCD]) * 0x4000
+    want = ram[:]
+    want[scan_order] = DEFAULT_SCAN
+    want[hop_channels] = DEFAULT_HOPS
+    if TARGET == "controller":
+        for name in ("hop_state", "target_channel_index", "hop_holdoff", "rf_hop_phase"):
+            want[symbols[name] - RAM] = 0
+    else:
+        want[symbols["link_code"] - RAM] = 0xAA
+        want[symbols["last_request"] - RAM] = 0
+    compare(pair(symbols["reset_channels"]), ram, want)
+
+    rotate = pair(symbols["rotate_channel"])
     for scan, active in [
-        (stock[0x68C4:0x68D3], stock[0x68EC:0x68F6]),
+        (DEFAULT_SCAN, DEFAULT_HOPS),
         (bytes(range(15)), bytes(range(7, 17))),
         (bytes([7, 8, 7] + list(range(12))), bytes([7, 7] + list(range(8)))),
     ]:
         for old in range(256):
             ram = bytearray(rng.randbytes(0x4000))
-            ram[0x2BB8:0x2BC7] = scan
-            ram[0x2BE0:0x2BEA] = active
+            ram[scan_order] = scan
+            ram[hop_channels] = active
             want = ram[:]
             if old in scan:
                 new = list(scan)
                 new.remove(old)
                 new.append(old)
-                want[0x2BB8:0x2BC7] = bytes(new)
+                want[scan_order] = bytes(new)
                 if new[0] and old in active:
-                    want[0x2BE0 + active.index(old)] = new[0]
+                    want[hop_channels.start + active.index(old)] = new[0]
             compare(rotate, ram, want, old)
-    print("rotate_channel: 768 cases passed, including absent and repeated entries")
+    print(f"{TARGET} channels: reset and 768 rotations passed, including absent and repeated entries")
 
 
 def handshake():
     # Test the stock caller chain in addition to rotate_channel in isolation.
-    ack = pair(0x42E8)
+    ack = pair(symbols["link_ack"])
+    hop_state = symbols["hop_state"] - RAM
+    target = symbols["target_channel_index"] - RAM
     count = 0
     for reply in (0, 0xAB):
         for state in (0, 2, 3, 17):
             for index in (*range(11), 255):
                 ram = bytearray(rng.randbytes(0x4000))
-                ram[0x2BB8:0x2BC7] = stock[0x68C4:0x68D3]
-                ram[0x2BE0:0x2BEA] = stock[0x68EC:0x68F6]
+                ram[scan_order] = DEFAULT_SCAN
+                ram[hop_channels] = DEFAULT_HOPS
                 ram[0x1000] = reply
-                ram[0x3060] = state
-                ram[0x2BD8] = index
+                ram[hop_state] = state
+                ram[target] = index
                 want = ram[:]
                 if reply == 0xAB:
                     if state == 17:
-                        want[0x3060] = 1
+                        want[hop_state] = 1
                     if state == 2 and index in (1, 2, 4, 5, 7, 8, 9):
-                        old = ram[0x2BE0 + index]
-                        scan = list(ram[0x2BB8:0x2BC7])
+                        old = ram[hop_channels.start + index]
+                        scan = list(ram[scan_order])
                         assert old in scan
                         scan.remove(old)
                         scan.append(old)
-                        want[0x2BB8:0x2BC7] = bytes(scan)
-                        want[0x2BE0 + index] = scan[0]
-                        want[0x3060] = 3
+                        want[scan_order] = bytes(scan)
+                        want[hop_channels.start + index] = scan[0]
+                        want[hop_state] = 3
                 compare(ack, ram, want, 0x841000)
                 count += 1
     print(
@@ -143,8 +172,9 @@ def reports():
 
 
 if __name__ == "__main__":
-    input_defaults()
-    reports()
     channels()
-    handshake()
-    checksums()
+    if TARGET == "controller":
+        input_defaults()
+        reports()
+        handshake()
+        checksums()

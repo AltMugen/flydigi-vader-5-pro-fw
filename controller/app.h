@@ -20,8 +20,10 @@ u8 next_channel(u8 unused, u8 channel);
 void radio_init(void);
 void configure_timing_b0(void);
 void configure_timing_a4(void);
-void drop_link(void);
 void advance_handshake(void);
+
+/* hopping.c */
+void drop_link(void);
 
 /* link.c */
 void score_channels(void);

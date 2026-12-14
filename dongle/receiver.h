@@ -2,6 +2,7 @@
 #define F5_RECEIVER_H
 
 #include "app.h"
+#include "hopping.h"
 
 enum { RECEIVER_VERSION_LO = 0x85, RECEIVER_VERSION_HI = 0x04 };
 enum { TIMER_COUNTS_PER_US = SYSTEM_CLOCK_HZ / 1000000, TIMER_COUNTS_PER_MS = SYSTEM_CLOCK_HZ / 1000 };
@@ -74,7 +75,6 @@ extern u8 link_phase, link_active, alternate, saw_data, saw_sync;
 extern u16 timer_period, startup_delay, disconnect_delay, hold_ticks;
 extern volatile int idle_time;
 extern u32 last_tick, active_tx;
-extern u8 hop_channels[CHANNEL_COUNT] _attribute_aligned_(4);
 extern volatile u8 channel_index, last_channel, hop_option;
 extern u8 last_request, confirmations, rssi, last_rssi;
 extern u32 smooth_rssi;
@@ -83,8 +83,6 @@ void setup_radio(void);
 void service_radio(void);
 void listen(void);
 void tune(s8 channel, u16 flags);
-void reset_channels(void);
-void rotate_channel(u8 old);
 void update_channel(u8 *data, u8 n);
 enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 };
 u8 channel_info(u8 item);

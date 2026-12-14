@@ -1,4 +1,4 @@
-"""Exchange pairing frames and diagnostic reports after both image checks.
+"""Exchange pairing, channel and diagnostic frames after both image checks.
 
 Run the linked controller's main loop, including the real command queue and
 frame producer. Transfer the body intact using synthetic B80 RX metadata.
@@ -126,6 +126,55 @@ def pairing(receiver):
     print("Pairing: 6 response cases checked for ID, token and pending save")
 
 
+def channel_changes(receiver):
+    """The receiver prepares its short reply before the next frame arrives."""
+    tx = Controller("service_tx")
+    rx = Controller("parse_response")
+    schedule = Receiver(package(payload(ELF_BYTES)), "schedule_response")
+    state = PAD["hop_state"] - RAM
+    packet = PAD["tx"] - RAM
+    buf = PAD["receive_buffer"] - RAM
+    response = offset("response")
+
+    def tables(ram, symbols):
+        return tuple(ram[symbols[name] - RAM:symbols[name] - RAM + size]
+                     for name, size in (("hop_channels", 10), ("scan_order", 15)))
+
+    for index, phase in product(range(10), (0, 1)):
+        pad = Controller.initial()
+        pad[PAD["radio_link_state"] - RAM] = 3
+        pad[PAD["peer_synced"] - RAM] = 1
+        pad[state] = 2  # HOP_REQUEST
+        pad[PAD["target_channel_index"] - RAM] = index
+        pad[PAD["rf_hop_phase"] - RAM] = phase
+        dongle = initial()
+        dongle[offset("pairing")] = 0
+        dongle[offset("connected")] = 1
+        original = tables(pad, PAD)
+        assert original == tables(dongle, ADDRESS)
+        fixed = index in (0, 3, 6)
+        request = 0 if fixed else original[0][index] | (phase << 7)
+        for attempt in range(2):
+            dongle, _, _ = schedule.invoke(dongle, (), 0, 0)
+            _, pad = tx.call(bytes(pad))
+            body = pad[packet + 6:packet + 40]
+            assert body[-1] == request
+            stage_frame(dongle, body)
+            dongle, _, calls = receiver.invoke(dongle, (), 0, 0)
+            assert calls[-1] == ("tx", 4)
+            assert (ADDRESS["rotate_channel"] in receiver.visited) == (not fixed and attempt == 0)
+            ack = not fixed and attempt == 1
+            assert dongle[response + 6] == (0xAB if ack else 0xAA)
+            pad[buf + 4:buf + 9] = dongle[response + 4:response + 9]
+            pad[buf] = pad[buf + 4] + 11
+            _, pad = rx.call(bytes(pad))
+            assert PAD["link_ack"] in rx.visited
+            assert pad[state] == (3 if ack else 2)
+            assert (tables(pad, PAD) != original) == ack
+        assert tables(pad, PAD) == tables(dongle, ADDRESS)
+    print("Channel changes: all 10 slots and both phases passed over two frames each")
+
+
 def packet_counts(receiver):
     pad = Controller("run_cycle")
     count = 0
@@ -152,4 +201,5 @@ if __name__ == "__main__":
     assert TARGET == "dongle"
     receiver = Receiver(package(payload(ELF_BYTES)), "rx_done")
     pairing(receiver)
+    channel_changes(receiver)
     packet_counts(receiver)

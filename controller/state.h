@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include "protocol.h"
+#include "hopping.h"
 #include "settings.h"
 #include "queue.h"
 #include "update.h"
@@ -71,7 +72,7 @@ extern u8 previous_path, last_connection_status, startup_pending, link_status_re
 extern u32 system_notify_time;
 
 /* Channel selection and transmit power */
-extern u8 target_channel_index, hop_channels[CHANNEL_COUNT];
+extern u8 target_channel_index;
 extern u8 hop_state, rf_hop_position, rf_hop_phase, hop_holdoff, scan_round_count;
 extern ChannelCounters current_misses, rolling_misses;
 extern u32 channel_stats_tick;
