@@ -8,7 +8,7 @@
 
 extern int reply_and_restart(u8);
 extern u16 control_count, control_index;
-extern u8 control_data[64];
+extern u8 control_data[VENDOR_SIZE];
 extern u32 vendor_tick, session_tick;
 extern u8 vendor_active;
 extern Queue queue0;
@@ -40,16 +40,21 @@ u32 crc16(const u8 *p, int n)
 extern u8 update_request(u8 *);
 extern u32 defaults[];
 
+enum { VENDOR_REPORT_ID = 5 };
+
 typedef struct {
     u8 id, command;
     u16 length;
-    u8 bytes[60];
+    u8 bytes[VENDOR_SIZE - 4];
 } VendorFrame;
 
 void handle_vendor(u8 *raw, u16 n)
 {
     VendorFrame *p = (VendorFrame *)raw;
-    if (__builtin_expect(n != 64 || p->id != 5, 0))
+    if (n > sizeof(control_data))
+        return;
+    /* TC32 GCC 4.5 folds the bounds to a single comparison in this order. */
+    if (n < sizeof(*p) || p->id > VENDOR_REPORT_ID || p->id < VENDOR_REPORT_ID)
         return;
     if (p->command == 1) {
         if (!p->length) {
@@ -62,9 +67,9 @@ void handle_vendor(u8 *raw, u16 n)
         if (result)
             reply_and_restart(result);
     }
-    if (!send_vendor(raw, 64)) {
+    if (!send_vendor(raw, sizeof(*p))) {
         vendor_tick = SYSTEM_TICK | 1;
-        queue_push(&queue0, raw, 64);
+        queue_push(&queue0, raw, sizeof(*p));
     }
 }
 
@@ -79,7 +84,7 @@ void usb_callback(u8 active, u32 unused, u16 value)
             control_data[pos++] = USB_CTRL_DATA;
         control_index = pos;
         control_count += 8;
-        if (control_count == 64) {
+        if (control_count == VENDOR_SIZE) {
             control_index = 0;
             control_count = 0;
             handle_vendor(control_data, value);

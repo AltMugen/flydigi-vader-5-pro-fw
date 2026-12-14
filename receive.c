@@ -1,4 +1,5 @@
 /* Receive side of the F5 RF path. No hardware access during reconstruction. */
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include "platform.h"
@@ -108,7 +109,10 @@ void receive_payload(u8 *frame)
         return;
     }
     const RxPacket *p = (const RxPacket *)frame;
-    if (p->body[0] != SYNC_FIRST || p->body[1] != SYNC_SECOND)
+    bool first_sync = false;
+    if (p->body[0] == SYNC_FIRST)
+        first_sync = true;
+    if (!first_sync || p->body[1] != SYNC_SECOND)
         return;
     if (p->body[2] != 0x12 && p->body[2] != 0xfa && p->body[2] != CMD_OUTPUT) {
         if (!report_changed(frame + 6, n - 2))
@@ -121,9 +125,8 @@ void receive_payload(u8 *frame)
                 config[CFG_CHANNEL_STATS] = 0;
             return;
         }
-        /* Hints reproduce the branch layout on TC32 GCC 4.5.1. */
-        if (__builtin_expect(p->body[2] == CMD_PACKET_COUNTS, 1)) {
-            if (__builtin_expect(p->body[4] == 1, 0)) {
+        if (p->body[2] == CMD_PACKET_COUNTS) {
+            if (p->body[4] == 1) {
                 if (!config[CFG_PACKET_COUNTS]) {
                     u8 ack[REPORT_SIZE] = {0};
                     ack[0] = SYNC_FIRST;

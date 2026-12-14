@@ -82,6 +82,11 @@ void bls_pm_registerFuncBeforeSuspend(suspend_handler_t func)
 
 /* The SDK driver calls these two flash routines from its RAM code.
  * Their inline definitions in irq.h and timer.h would extend .ram_code. */
+_attribute_no_inline_ static unsigned long clock_time(void)
+{
+    return reg_system_tick;
+}
+
 _attribute_no_inline_ static unsigned char irq_disable(void)
 {
     unsigned char enabled = reg_irq_en;
@@ -89,12 +94,7 @@ _attribute_no_inline_ static unsigned char irq_disable(void)
     return enabled;
 }
 
-_attribute_no_inline_ static unsigned long clock_time(void)
-{
-    return reg_system_tick;
-}
-
-_attribute_ram_code_sec_noinline_ void pm_wait_bbpll_done(void)
+_attribute_ram_code_sec_ void pm_wait_bbpll_done(void)
 {
     unsigned char saved = analog_read(0x81);
     analog_write(0x81, saved | BIT(6));
@@ -115,7 +115,7 @@ _attribute_ram_code_sec_noinline_ void pm_wait_bbpll_done(void)
     }
 }
 
-_attribute_ram_code_sec_noinline_ void crystal_manual_settle(void)
+_attribute_ram_code_sec_ void crystal_manual_settle(void)
 {
     unsigned char v = analog_read(0x40);
     analog_write(0x40, v | BIT(1));
@@ -125,7 +125,7 @@ _attribute_ram_code_sec_noinline_ void crystal_manual_settle(void)
     analog_write(5, v & ~BIT(3));
 }
 
-_attribute_ram_code_sec_noinline_ void start_reboot(void)
+_attribute_ram_code_sec_ void start_reboot(void)
 {
     irq_disable();
     reg_pwdn_ctrl = BIT(5);
@@ -133,7 +133,7 @@ _attribute_ram_code_sec_noinline_ void start_reboot(void)
     }
 }
 
-_attribute_ram_code_sec_noinline_ void pm_wait_xtal_ready(void)
+_attribute_ram_code_sec_ void pm_wait_xtal_ready(void)
 {
     /* Both delay loops and the timer sample use volatile storage in the SDK. */
     volatile unsigned int j, i, t;
@@ -153,7 +153,7 @@ _attribute_ram_code_sec_noinline_ void pm_wait_xtal_ready(void)
     reg_system_ctrl &= ~FLD_SYSTEM_TIMER_MANUAL_EN;
 }
 
-_attribute_ram_code_sec_noinline_ void sleep_start(void)
+_attribute_ram_code_sec_ void sleep_start(void)
 {
     analog_write(0x34, g_pm_suspend_power_cfg);
     analog_write(0xe4, 0x10);
@@ -186,7 +186,7 @@ _attribute_ram_code_sec_noinline_ void sleep_start(void)
     pm_wait_bbpll_done();
 }
 
-_attribute_ram_code_sec_noinline_ unsigned int pm_get_32k_tick(void)
+_attribute_ram_code_sec_ unsigned int pm_get_32k_tick(void)
 {
     /* The analog counter is read one byte at a time across clock domains. */
     unsigned int previous = 0;
@@ -205,7 +205,7 @@ _attribute_ram_code_sec_noinline_ unsigned int pm_get_32k_tick(void)
     }
 }
 
-_attribute_ram_code_sec_noinline_ void cpu_set_32k_tick(unsigned int tick)
+_attribute_ram_code_sec_ void cpu_set_32k_tick(unsigned int tick)
 {
     reg_system_ctrl |= FLD_SYSTEM_32K_WR_EN;
     while (reg_system_status & FLD_SYSTEM_32K_TIMER_BUSY) {
@@ -277,7 +277,7 @@ void cpu_set_gpio_wakeup(GPIO_PinTypeDef pin, GPIO_LevelTypeDef pol, int en)
     analog_write(reg, tmp);
 }
 
-_attribute_ram_code_sec_noinline_ void cpu_wakeup_init(XTAL_TypeDef mode)
+_attribute_ram_code_sec_ void cpu_wakeup_init(XTAL_TypeDef mode)
 {
     REG_ADDR32(0x60) = 0xff080000;
     REG_ADDR16(0x64) = 0xf7ff;
