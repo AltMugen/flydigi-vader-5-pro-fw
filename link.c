@@ -98,7 +98,7 @@ void init_link(void)
 {
     const u32 token = (tx_settings.id & ~0xffu) | 1;
     pair_packet.token = token;
-    LinkSettings *p = link_settings;
+    LinkToken *p = link_token_copy;
     p->length = sizeof p->token;
     p->token[0] = token;
     p->token[1] = token >> 8;
@@ -240,15 +240,17 @@ void prepare_frame(void)
     if (radio_link_state != LINK_PAIRED)
         return;
     if (!peer_synced) {
-        tx.radio_length = 4;
-        tx.body[0] = 0xaa;
+        tx.radio_length = 2 + RF_TRAILER_SIZE;
+        tx.body[0] = RF_SYNC;
+        /* Sync writes the sequence here and again in the common trailer. */
         tx.body[1] = link_rx_seq;
     } else if (!stage_command()) {
         select_report();
         tx.radio_length = sizeof tx.body + 1;
     }
-    tx.body[tx.radio_length - 3] = link_rx_seq;
-    tx.body[tx.radio_length - 2] = status_byte();
+    const int tail = tx.radio_length - 1 - RF_TRAILER_SIZE;
+    tx.body[tail] = link_rx_seq;
+    tx.body[tail + 1] = status_byte();
     tx.kind = RF_KIND_DATA;
     tx.dma_length = tx.radio_length + 1;
     if (tx_packet_flag == 1)
@@ -353,15 +355,15 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
     if (n > sizeof p->body)
         return;
     payload_seen = 1;
-    if (len > 2)
-        link_rx_seq = p->body[len - 3];
+    if (len > RF_TRAILER_SIZE)
+        link_rx_seq = p->body[len - 1 - RF_TRAILER_SIZE];
     if (previous_seq != link_rx_seq) {
         remote_seq_advanced = 1;
         previous_seq = link_rx_seq;
     }
     if (app_config.packet_counts == COUNTS_RUNNING)
         ++packet_counter[PACKETS_RECEIVED];
-    if (n < 4) {
+    if (n <= 1 + RF_TRAILER_SIZE) {
         link_ack(p->body);
         return;
     }
@@ -369,7 +371,7 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
     if (p->report.sync[0] != SYNC_FIRST || p->report.sync[1] != SYNC_SECOND)
         return;
     if (p->report.command != 0x12 && p->report.command != 0xfa && p->report.command != CMD_OUTPUT) {
-        if (!report_changed(p->body, n - 2))
+        if (!report_changed(p->body, n - RF_TRAILER_SIZE))
             return;
         report_timeout = 900;
         if (p->report.command == CMD_CHANNEL_STATS) {

@@ -3,9 +3,10 @@
 #include "app.h"
 #include "usb_descriptors.h"
 
-u8 output_byte;
+u8 hid_output_byte;
 u8 reserved_after_output[8];
-u8 feature_bytes[8], endpoint_state[8];
+u8 host_cmd[EP_CONTROL_SIZE];
+u8 edp_toggle[8];
 
 enum {
     USB_IN = 0x80,
@@ -42,7 +43,7 @@ static u8 usb_configured;
 static u8 hid_idle_rate;
 static UsbCallback set_report_callback;
 static u16 ep_requested;
-static u8 interface_delay;
+static u8 set_feature_delay_pending;
 static u8 hid_protocol_mode;
 static u16 ep0_sent;
 static Setup setup;
@@ -181,7 +182,7 @@ void set_hid(int data)
                     if (data) {
                         if (setup.value == (HID_OUTPUT << 8)) {
                             if (setup.length == 1)
-                                output_byte = usbhw_read_ctrl_ep_data();
+                                hid_output_byte = usbhw_read_ctrl_ep_data();
                         } else if (setup.value == ((HID_OUTPUT << 8) | VENDOR_REPORT_ID)) {
                             u16 length = setup.length;
                             if (set_report_callback)
@@ -192,8 +193,8 @@ void set_hid(int data)
                 case HID_FEATURE:
                     if (data) {
                         usbhw_reset_ctrl_ep_ptr();
-                        for (size_t i = 0; i < sizeof feature_bytes; i++)
-                            feature_bytes[i] = usbhw_read_ctrl_ep_data();
+                        for (size_t i = 0; i < sizeof host_cmd; i++)
+                            host_cmd[i] = usbhw_read_ctrl_ep_data();
                     }
                     break;
                 default:
@@ -259,7 +260,7 @@ void control_request(u8 data)
                 break;
             if (code == USB_SET_FEATURE) {
                 request_error = 1;
-                interface_delay = 1;
+                set_feature_delay_pending = 1;
             }
             break;
         case USB_CLASS | USB_INTERFACE:
@@ -377,9 +378,10 @@ void poll_usb(void)
         usbhw_clr_ctrl_ep_irq(FLD_CTRL_EP_IRQ_DATA);
         usb_data();
     }
-    if (interface_delay == 1) {
+    if (set_feature_delay_pending == 1) {
+        /* The B80 USB demo delays SET_FEATURE for the Chapter 8 test. */
         sleep_us(1000);
-        interface_delay = 0;
+        set_feature_delay_pending = 0;
     }
     if (flags & FLD_CTRL_EP_IRQ_STA) {
         usbhw_clr_ctrl_ep_irq(FLD_CTRL_EP_IRQ_STA);
@@ -395,9 +397,9 @@ void poll_usb(void)
     if (reg_irq_src & FLD_IRQ_USB_RST_EN) {
         hid_protocol_mode = 1;
         reg_irq_src |= FLD_IRQ_USB_RST_EN;
-        for (size_t i = 0; i < sizeof endpoint_state; i++) {
+        for (size_t i = 0; i < sizeof edp_toggle; i++) {
             reg_usb_ep_ctrl(i) = 0;
-            endpoint_state[i] = 0;
+            edp_toggle[i] = 0;
         }
         usbhw_data_ep_ack(EP_XINPUT_OUT);
         usbhw_data_ep_ack(EP_CONTROLLER_OUT);

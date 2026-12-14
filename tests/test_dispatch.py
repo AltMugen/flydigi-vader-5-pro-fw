@@ -33,11 +33,12 @@ def U16(v):
     return struct.pack("<H", v)
 
 
-# Arguments used by the specific call sites in these four routines.
+# Arguments used by the emulated call sites.
 ANALOG_WRITE = 0x270
 UART_REPLY = 0xF88
 RESTART = 0x5AD4
 VERSION, MODE, OTHER, REMEMBER = 0x59BC, 0x5930, 0x56BC, 0x519C
+FILL_RANDOM, SET_CAP = 0x387C, 0x64CC
 FLASH_READ, FLASH_WRITE, ERASE = 0x2760, 0x277C, 0x27B8
 FINISH, CHECK_CRC = 0x3AA0, 0x5DA8
 MODULO, DIVIDE = 0x2208, 0x220C
@@ -66,6 +67,11 @@ class Boundary(Routine):
             self.trace.append((pc,))
         elif pc == FINISH:
             self.trace.append((pc, a))
+        elif pc == FILL_RANDOM:
+            assert a == 4 and b == RAM + 0x3940
+            c.mem_write(b, U32(0x12345678))
+        elif pc == SET_CAP:
+            self.trace.append((pc, a))
         elif pc == ANALOG_WRITE:
             self.trace.append((pc, a, b))
         elif pc == UART_REPLY:
@@ -80,7 +86,8 @@ class Boundary(Routine):
             self.flash[a : a + 4096] = b"\xff" * 4096
             self.trace.append((pc, a))
         elif pc in (FLASH_READ, FLASH_WRITE):
-            assert a + b <= len(self.flash) and b in (4, 16) and RAM <= p <= RAM + 0x4000 - b
+            assert a + b <= len(self.flash) and RAM <= p <= RAM + 0x4000 - b
+            assert b in (4, 16) or (pc, a, b) == (FLASH_READ, 0x1F000, 20)
             if pc == FLASH_READ:
                 block = bytes(self.flash[a : a + b])
                 if self.fail_header:
@@ -150,6 +157,36 @@ def paths():
     pair.finish("update_path")
 
 
+def settings():
+    """Vary the ID and five optional bytes. Check the entire visible RAM against a model."""
+    pair = Pair(0x38AC, {FLASH_READ, FLASH_WRITE, FILL_RANDOM, SET_CAP})
+    rng = random.Random(0x38AC)
+    for missing_id, *erased_fields in product((False, True), repeat=6):
+        ram = bytearray(rng.randbytes(0x4000))
+        ram[0x2B10:0x2B18] = U32(FLASH_READ | 1) + U32(FLASH_WRITE | 1)
+        record = bytearray(rng.randbytes(20))
+        record[:4] = U32(0xFFFFFFFF if missing_id else 0xABCD1234)
+        for erased, offset in zip(erased_fields, (9, 10, 11, 13, 15)):
+            record[offset] = 0xFF if erased else offset
+        for vm in pair.pair:
+            vm.flash[0x1F000:0x1F014] = record
+        trace, out, *_ = pair.check(ram)
+        calls = [(FLASH_READ, 0x1F000, 20, bytes(record))]
+        if missing_id:
+            record[:4] = U32(0x12345678)
+            calls.append((FLASH_WRITE, 0x1F000, 4, bytes(record[:4])))
+        if record[13] != 0xFF:
+            calls.append((SET_CAP, record[13]))
+        assert trace == calls
+        for offset, default in ((9, 43), (10, 191), (11, 0xA8)):
+            if record[offset] == 0xFF:
+                record[offset] = default
+        ram[0x3940:0x3954] = record
+        ram[0x2B74] = 8 if record[15] == 0xFF else record[15]
+        assert out == ram[: len(out)]
+    pair.finish("load_settings")
+
+
 def init():
     pair = Pair(0x4430, {ANALOG_WRITE})
     for ident, enabled, tick in product(
@@ -158,15 +195,103 @@ def init():
         (0, 0x12345678, 0xFFFFFFFF),
     ):
         ram = bytearray(0x4000)
+        ram[0x2B78:0x2BB8] = bytes(range(64))
         ram[0x2BD4:0x2BD8] = U32(RAM + 0x2B7D)
         ram[0x3940:0x3944] = U32(0xAABBCCDD)
         ram[0x389C:0x38A0] = U32(ident)
         ram[0x31E5] = enabled
         trace, out, *_ = pair.check(ram, io={0x740: U32(tick)})
-        assert out[0x2B80:0x2B84] == U32(0xAABBCC01)
+        ram[0x2B7D] = 4
+        ram[0x2B80:0x2B84] = U32(0xAABBCC01)
+        assert out[0x2B78:0x2BB8] == ram[0x2B78:0x2BB8]
+        assert out[0x2BF6:0x2BFA] == U32(0xAABBCC01)
         assert bool(trace) == (ident in (0, 32, 0xFFFFFFFF))
         assert out[0x3090] == (2 if enabled or trace else 3)
     pair.finish("init_link")
+
+
+def hid_reports():
+    """Trace the EP0 data register and the RAM used by SET_REPORT and GET_REPORT."""
+    data_reg = 0x800101
+    command = bytes(range(0xA0, 0xA8))
+
+    def read_data(c, kind, addr, size, value, vm):
+        i = len(vm.trace)
+        vm.trace.append(command[i])
+        c.mem_write(addr, command[i : i + 1])
+
+    def write_data(c, kind, addr, size, value, vm):
+        vm.trace.append(value)
+
+    send = Pair(0x3110, set())
+    get = Pair(0x31E8, set())
+    for vm in send.pair:
+        vm.c.hook_add(u.UC_HOOK_MEM_READ, read_data, vm, data_reg, data_reg)
+    for vm in get.pair:
+        vm.c.hook_add(u.UC_HOOK_MEM_WRITE, write_data, vm, data_reg, data_reg)
+    for kind, rid, size, data in product(range(4), (0, 1, 5), (0, 1, 8, 64), (0, 1)):
+        ram = bytearray(0x4000)
+        ram[0x3840:0x385C] = bytes(range(28))
+        info = b"\xea\xb7\x33\x27" if data else bytes(4)
+        ram[0x386C:0x3870] = info
+        value = kind << 8 | rid
+        struct.pack_into("<BBHHH", ram, 0x2F38, 0x21, 9, value, 0, size)
+        trace, out, *_ = send.check(ram, data)
+        expected = b""
+        if data and value == 0x200 and size == 1:
+            expected = command[:1]
+            ram[0x3840] = command[0]
+        if data and kind == 3:
+            expected = command
+            ram[0x384C:0x3854] = command
+        assert bytes(trace) == expected
+        assert out[0x3840:0x3870] == ram[0x3840:0x3870]
+
+        # GET_REPORT returns a separate four-byte field even after SET_REPORT.
+        ram[: len(out)] = out
+        struct.pack_into("<BBHHH", ram, 0x2F38, 0xA1, 1, value, 0, size)
+        trace, out, *_ = get.check(ram)
+        assert bytes(trace) == (b"\x04\x55\x91\x01" + info if value == 0x305 else b"")
+        assert out[0x3840:0x3870] == ram[0x3840:0x3870]
+    send.finish("set_hid")
+    get.finish("get_hid")
+
+    poll = Pair(0x3490, set())
+    for reset in (0, 1):
+        ram = bytearray(0x4000)
+        ram[0x3840:0x385C] = bytes(range(28))
+        _, out, *_ = poll.check(ram, io={0x648: U32(reset << 17)})
+        if reset:
+            ram[0x3854:0x385C] = bytes(8)
+        assert out[0x3840:0x385C] == ram[0x3840:0x385C]
+    poll.finish("poll_usb reset")
+
+
+def radio_reports():
+    """Check the cache boundary and which bytes affect duplicate suppression."""
+    pair = Pair(0xAC4, {UART_REPLY})
+    packet, cache, next_buffer = 0x38D0, 0x39B4, 0x39F8
+    body = packet + 6
+    report = bytes((0x5A, 0xA5, 0x21)) + bytes(range(3, 32))
+    for size, case in product(range(2, 33), ("new", "same", "changed", "trailer")):
+        ram = bytearray(0x4000)
+        ram[cache:next_buffer] = b"\xb0" * (next_buffer - cache)
+        ram[packet + 4] = size + 3  # kind, payload, sequence and status
+        ram[body : body + size] = report[:size]
+        ram[body + size : body + size + 2] = b"\x21\x00"
+        if case != "new":
+            ram[0x3448] = size
+            ram[cache : cache + size] = report[:size]
+        if case == "changed":
+            ram[cache + size - 1] ^= 1
+        if case == "trailer":
+            ram[body + size : body + size + 2] = b"\x22\x80"
+        trace, out, *_ = pair.check(ram, RAM + packet)
+        ram[cache : cache + size] = report[:size]
+        assert out[cache:next_buffer] == ram[cache:next_buffer]
+        assert out[0x3448] == size and out[0x3082] == ram[body + size]
+        assert len(trace) == int(case in ("new", "changed"))
+    pair.finish("receive_payload report cache")
 
 
 def output():
@@ -233,6 +358,9 @@ def requests():
 
 if __name__ == "__main__":
     paths()
+    settings()
     init()
+    hid_reports()
+    radio_reports()
     output()
     requests()

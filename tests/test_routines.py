@@ -110,6 +110,24 @@ def handshake():
     )
 
 
+def input_defaults():
+    routines = pair(0x5ADC)
+    for mode in range(256):
+        ram = bytearray(rng.randbytes(0x4000))
+        ram[0x2D6C] = mode
+        want = ram[:]
+        state = memoryview(want)[0x3A28:0x3A61]
+        state[:4] = bytes(4)
+        state[8:16] = b"\x80\x00" * 4
+        state[31:35] = bytes(4)
+        state[36:38] = bytes(2)
+        if mode < 2:
+            state[44] = (0xA5, 3)[mode]
+        state[45:] = bytes(12)
+        compare(routines, ram, want)
+    print("init_input_state: all 256 modes, including unchanged fields and neighboring RAM")
+
+
 def reports():
     base, extra = pair(0x13D0), pair(0x1434)
     for _ in range(256):
@@ -125,6 +143,7 @@ def reports():
 
 
 if __name__ == "__main__":
+    input_defaults()
     reports()
     channels()
     handshake()

@@ -37,7 +37,7 @@ u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
 
 Queue usb_tx_queue = QUEUE_INIT(usb_tx_pool);
 volatile u32 rx_window = 350;
-LinkSettings *link_settings = &link_options.link;
+LinkToken *link_token_copy = &pairing_template.payload;
 u8 target_channel_index = 0xff;
 
 static void timing_pair(u32 addr, u8 value)

@@ -4,15 +4,19 @@
 #include "protocol.h"
 
 enum { PACKETS_SENT, PACKETS_RECEIVED };
+enum { RF_TRAILER_SIZE = 2, RF_SYNC = 0xaa };
 
-/* Layout shared between transmit, receive and the initial RAM image.
- * TC32 uses little-endian packed fields. The peer field begins at byte 6. */
+/* radio_length counts kind and the body. A data frame ends with two bytes
+ * after the report, or directly after RF_SYNC during synchronization. */
 typedef struct {
     u32 dma_length;
     u8 radio_length, kind;
     union {
-        u8 body[REPORT_SIZE + 2];
-        Report report;
+        u8 body[REPORT_SIZE + RF_TRAILER_SIZE];
+        struct {
+            Report report;
+            u8 sequence, hop_status;
+        };
     };
 } Packet;
 
@@ -23,7 +27,8 @@ typedef struct {
     u32 token;
 } PairPacket;
 
-/* The receive DMA writes the packet and radio status into the same buffer. */
+/* B80 ESB places the timestamp, RSSI and CRC status at byte offsets
+ * dma[0] - 4, dma[0] + 2 and dma[0] + 3 in the variable-length DMA record. */
 typedef union {
     volatile u8 dma[64];
     Packet packet;

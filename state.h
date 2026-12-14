@@ -83,7 +83,6 @@ extern u8 last_report_length, host_payload_length;
 extern u16 report_timeout;
 extern Command command_storage[12], reply_storage[12];
 extern u8 short_command_packets[8][8], usb_tx_pool[4][80];
-extern u8 previous_report[];
 
 /* USB endpoints */
 extern u8 hid_info[4];

@@ -3,40 +3,45 @@
 #include "driver.h"
 #include "app.h"
 
-/* Names refer to the bytes touched by make_xinput and extend_xinput.
- * The offsets of the unknown extension fields refer to the input state.
- * The report begins with 20 bytes, but the allocated buffer is larger.
- */
+/* setup_usb calls init_input_state. The two legacy encoders stay in uart_irq's
+ * RAM section without known callers. The active UART path uses XReport.
+ * The extraNN suffix gives the offset in LegacyInput. */
 typedef struct {
-    u8 unknown00[4], extra04[4];
+    u8 reset_prefix[4], extra04[4];
     u16 lx, ly, rx, ry;
-    u8 extra16[4], unknown20[8], extra28[3], unknown31[2];
-    u16 unknown33;
-    u8 unknown35;
+    u8 extra16[4], reserved20[8], extra28[3];
+    u8 reset_bytes[2];
+    u16 reset_word;
+    u8 reserved35;
     u8 lt, rt, extra38[2], buttons_lo, buttons_hi;
-    u8 unknown42[2], mode, tail[12];
-} InputState;
+    u8 reserved42[2];
+    u8 mode, reset_tail[12];
+} LegacyInput;
 
 typedef struct {
     u8 id, length, buttons_lo, buttons_hi, lt, rt;
     u8 lx[2], ly[2], rx[2], ry[2];
+    /* The extension starts at byte 14, overlapping the standard report padding. */
     u8 extra28[3], extra04[4], extra16[4], extra38[2];
-    u8 tail[18];
-} XInputBuffer;
+    u8 reserved[18];
+} LegacyXInput;
 
 typedef struct {
     u8 sync[2], command, length;
     u8 operation, power, channel;
 } ModeRequest;
 
-STATIC_ASSERT(xinput_buffer_size, sizeof(XInputBuffer) == 45);
-STATIC_ASSERT(state_buttons, offsetof(InputState, buttons_lo) == 40);
+STATIC_ASSERT(xinput_buffer_size, sizeof(LegacyXInput) == 45);
+STATIC_ASSERT(state_buttons, offsetof(LegacyInput, buttons_lo) == 40);
+STATIC_ASSERT(state_tail, offsetof(LegacyInput, reset_tail) == 45 && sizeof(LegacyInput) == 57);
 
-XInputBuffer xinput_packet;
-InputState controller_state;
+LegacyXInput xinput_packet;
+LegacyInput controller_state;
 u8 reserved_after_input_buffer[24];
+
+/* handle_output accepts at most 32 bytes but clears all 45. */
 union {
-    u8 bytes[sizeof(XInputBuffer)];
+    u8 bytes[45];
     ModeRequest mode;
 } host_frame;
 u8 reserved_after_frame[46];
@@ -99,8 +104,8 @@ _attribute_ram_code_sec_ void decay(void)
 
 _attribute_ram_code_sec_ void make_xinput(void)
 {
-    XInputBuffer *b = &xinput_packet;
-    const InputState *v = &controller_state;
+    LegacyXInput *b = &xinput_packet;
+    const LegacyInput *v = &controller_state;
     memset(b, 0, sizeof *b);
     b->length = XINPUT_SIZE;
     b->buttons_lo = v->buttons_lo;
@@ -115,8 +120,8 @@ _attribute_ram_code_sec_ void make_xinput(void)
 
 _attribute_ram_code_sec_ void extend_xinput(void)
 {
-    XInputBuffer *b = &xinput_packet;
-    const InputState *v = &controller_state;
+    LegacyXInput *b = &xinput_packet;
+    const LegacyInput *v = &controller_state;
     for (size_t i = 0; i < sizeof b->extra28; i++)
         b->extra28[i] = v->extra28[i];
     for (size_t i = 0; i < sizeof b->extra04; i++)
@@ -275,7 +280,7 @@ void request_reboot(void)
 
 void init_input_state(void)
 {
-    InputState *s = &controller_state;
+    LegacyInput *s = &controller_state;
     if (default_input_mode == 1)
         s->mode = 3;
     else if (!default_input_mode)
@@ -284,15 +289,15 @@ void init_input_state(void)
     s->ly = 128;
     s->rx = 128;
     s->ry = 128;
-    for (size_t i = 0; i < sizeof s->unknown00; i++)
-        s->unknown00[i] = 0;
+    for (size_t i = 0; i < sizeof s->reset_prefix; i++)
+        s->reset_prefix[i] = 0;
     s->lt = 0;
     s->rt = 0;
-    for (size_t i = 0; i < sizeof s->unknown31; i++)
-        s->unknown31[i] = 0;
-    s->unknown33 = 0;
-    for (size_t i = 0; i < sizeof s->tail; i++)
-        s->tail[i] = 0;
+    for (size_t i = 0; i < sizeof s->reset_bytes; i++)
+        s->reset_bytes[i] = 0;
+    s->reset_word = 0;
+    for (size_t i = 0; i < sizeof s->reset_tail; i++)
+        s->reset_tail[i] = 0;
 }
 
 void clear_pending(void)

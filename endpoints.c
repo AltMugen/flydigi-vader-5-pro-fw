@@ -11,8 +11,6 @@ UartReport uart_rx_frame = {.n = 0};
 u8 uart_reply_pending = 0;
 static UartReport uart_tx_frame;
 
-u8 previous_report[68];
-
 static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
 {
     if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
