@@ -19,15 +19,6 @@ _attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)
     uart_send_dma((u8 *)&uart_tx_frame);
 }
 
-_attribute_ram_code_sec_ u8 byte_sum(const u8 *p, unsigned n)
-{
-    unsigned i;
-    u8 sum = 0;
-    for (i = 0; i < n; ++i)
-        sum += p[i];
-    return sum;
-}
-
 int send_controller(const u8 *src, u8 n)
 {
     return write_endpoint(EP_CONTROLLER, src, n);

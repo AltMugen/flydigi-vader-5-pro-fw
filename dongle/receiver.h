@@ -67,7 +67,6 @@ extern u8 link_code, sequence, reply_size, reply_bytes[REPLY_CAPACITY];
 
 void tx_done(void);
 void rx_done(void);
-int verify_frame(u8 *data);
 int parse_frame(u8 *p);
 void route_input(u8 *data, u8 n);
 void prepare_reply(u8 *p, u8 n);

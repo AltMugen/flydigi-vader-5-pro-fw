@@ -1,24 +1,15 @@
 #include <string.h>
 #include "driver.h"
 #include "receiver.h"
+#include "radio_frame.h"
 
 ReceiverSettings settings;
 u8 reply_size;
 u32 session_tick;
 
-_attribute_ram_code_sec_ int verify_frame(u8 *data)
+_attribute_ram_code_sec_ int verify_frame(const u8 *data)
 {
-    const short end = data[4] - 1;
-    if (data[4] > 2) {
-        u8 sum = 0;
-        for (u8 i = 0; i < end; i++)
-            sum += data[5 + i];
-        if (sum != data[5 + end]) {
-            ++rx_bad_checksums;
-            return 1;
-        }
-    }
-    return 0;
+    return frame_checksum_error(data);
 }
 
 /* DMA addresses on B80 are 32 bits. Each slot includes its receive metadata. */

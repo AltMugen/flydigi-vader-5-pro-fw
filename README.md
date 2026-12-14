@@ -107,7 +107,7 @@ COMMON symbol name can change the final layout.
 
 ## How reports travel
 
-1. The controller's [UART interrupt](controller/cache.c) calls
+1. The controller's [UART interrupt](controller/input.c) calls
    [`parse_input`](controller/input.c) to update the report caches.
    [`prepare_frame`](controller/link.c) uses a queued command if available. Otherwise it
    calls [`select_report`](controller/reports.c) to choose an EE or EF report.

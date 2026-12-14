@@ -1,23 +1,12 @@
-/* UART interrupts, XInput and the EE/EF report caches. */
+/* Legacy XInput and the EE/EF report caches. */
 #include <string.h>
 #include "driver.h"
 #include "app.h"
+#include "legacy.h"
 
-/* setup_usb calls init_input_state. The two legacy encoders stay in uart_irq's
+/* setup_usb calls init_input_state. The two legacy encoders stay in the report cache
  * RAM section without known callers. The active UART path uses XReport.
  * The extraNN suffix gives the offset in LegacyInput. */
-typedef struct {
-    u8 reset_prefix[4], extra04[4];
-    u16 lx, ly, rx, ry;
-    u8 extra16[4], reserved20[8], extra28[3];
-    u8 reset_bytes[2];
-    u16 reset_word;
-    u8 reserved35;
-    u8 lt, rt, extra38[2], buttons_lo, buttons_hi;
-    u8 reserved42[2];
-    u8 mode, reset_tail[12];
-} LegacyInput;
-
 typedef struct {
     u8 id, length, buttons_lo, buttons_hi, lt, rt;
     u8 lx[2], ly[2], rx[2], ry[2];
@@ -26,15 +15,7 @@ typedef struct {
     u8 reserved[18];
 } LegacyXInput;
 
-typedef struct {
-    u8 sync[2], command, length;
-    u8 operation, power, channel;
-} ModeRequest;
-
 STATIC_ASSERT(xinput_buffer_size, sizeof(LegacyXInput) == 45);
-STATIC_ASSERT(state_buttons, offsetof(LegacyInput, buttons_lo) == 40);
-STATIC_ASSERT(state_tail, offsetof(LegacyInput, reset_tail) == 45 && sizeof(LegacyInput) == 57);
-
 LegacyXInput xinput_packet;
 LegacyInput controller_state;
 u8 reserved_after_input_buffer[24];
@@ -64,37 +45,6 @@ static void put_le16(u8 *dst, u16 value)
 {
     dst[0] = value;
     dst[1] = value >> 8;
-}
-
-_attribute_ram_code_sec_ void uart_irq(void)
-{
-    if (reg_uart_status1 & FLD_UART_TX_DONE)
-        uart_clr_tx_done();
-    if (reg_dma_rx_rdy0 & FLD_DMA_IRQ_UART_RX) {
-        parse_input();
-        memset(uart_rx_frame.payload, 0, uart_rx_frame.n);
-        uart_rx_frame.n = 0;
-        reg_dma_rx_rdy0 = FLD_DMA_IRQ_UART_RX;
-    }
-    if (uart_is_parity_error())
-        uart_clear_parity_error();
-}
-
-_attribute_ram_code_sec_ int send_xinput(const u8 *src, u8 n)
-{
-    if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
-        reg_usb_ep_ctrl(EP_XINPUT) = 0;
-    } else if (!reg_usb_host_conn) {
-        reg_usb_ep_ctrl(EP_XINPUT) = 0;
-    } else {
-        if (usbhw_is_ep_busy(EP_XINPUT))
-            return 0;
-        usbhw_reset_ep_ptr(EP_XINPUT);
-        for (int i = 0; i < n; i++)
-            usbhw_write_ep_data(EP_XINPUT, src[i]);
-        usbhw_data_ep_ack(EP_XINPUT);
-    }
-    return 1;
 }
 
 _attribute_ram_code_sec_ void decay(void)
@@ -282,24 +232,7 @@ void request_reboot(void)
 
 void init_input_state(void)
 {
-    LegacyInput *s = &controller_state;
-    if (default_input_mode == 1)
-        s->mode = 3;
-    else if (!default_input_mode)
-        s->mode = 0xa5;
-    s->lx = 128;
-    s->ly = 128;
-    s->rx = 128;
-    s->ry = 128;
-    for (size_t i = 0; i < sizeof s->reset_prefix; i++)
-        s->reset_prefix[i] = 0;
-    s->lt = 0;
-    s->rt = 0;
-    for (size_t i = 0; i < sizeof s->reset_bytes; i++)
-        s->reset_bytes[i] = 0;
-    s->reset_word = 0;
-    for (size_t i = 0; i < sizeof s->reset_tail; i++)
-        s->reset_tail[i] = 0;
+    reset_legacy_input(&controller_state, default_input_mode);
 }
 
 void clear_pending(void)

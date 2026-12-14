@@ -4,6 +4,7 @@
 #include "app.h"
 #include "tx.h"
 #include "radio.h"
+#include "radio_frame.h"
 
 u8 hop_state = HOP_IDLE;
 u8 rf_hop_phase = 0;
@@ -36,13 +37,13 @@ volatile u32 rx_window = 350;
 LinkToken *link_token_copy = &pairing_template.payload;
 u8 target_channel_index = 0xff;
 
-_attribute_ram_code_sec_ void frame_sum(u8 *frame)
+_attribute_ram_code_sec_ void frame_sum(u8 *data)
 {
-    const short end = frame[4] - 1;
+    const short end = data[RF_LENGTH_OFFSET] - 1;
     u8 sum = 0;
-    for (u8 i = 0; i < end; i++)
-        sum += frame[5 + i];
-    frame[5 + end] = sum;
+    for (u8 i = 0; i < end; ++i)
+        sum += data[RF_KIND_OFFSET + i];
+    data[RF_KIND_OFFSET + end] = sum;
 }
 
 _attribute_ram_code_sec_ u8 next_channel(u8 unused, u8 channel)
@@ -51,19 +52,9 @@ _attribute_ram_code_sec_ u8 next_channel(u8 unused, u8 channel)
     return (channel + 1) % CHANNEL_COUNT;
 }
 
-_attribute_ram_code_sec_ int verify_frame(u8 *frame)
+_attribute_ram_code_sec_ int verify_frame(const u8 *data)
 {
-    const short end = frame[4] - 1;
-    if (frame[4] > 2) {
-        u8 sum = 0;
-        for (u8 i = 0; i < end; i++)
-            sum += frame[5 + i];
-        if (sum != frame[5 + end]) {
-            ++rx_bad_checksums;
-            return 1;
-        }
-    }
-    return 0;
+    return frame_checksum_error(data);
 }
 
 _attribute_ram_code_sec_ void radio_init(void)

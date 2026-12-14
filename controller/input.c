@@ -1,6 +1,8 @@
 /* Parse UART input and dispatch controller reports. */
 #include "timer.h"
+#include "uart.h"
 #include "app.h"
+#include "report_cache.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -163,23 +165,21 @@ _attribute_ram_code_sec_ void send_reply(void)
     }
 }
 
+_attribute_ram_code_sec_ void uart_irq(void)
+{
+    if (reg_uart_status1 & FLD_UART_TX_DONE)
+        uart_clr_tx_done();
+    if (reg_dma_rx_rdy0 & FLD_DMA_IRQ_UART_RX) {
+        parse_input();
+        memset(uart_rx_frame.payload, 0, uart_rx_frame.n);
+        uart_rx_frame.n = 0;
+        reg_dma_rx_rdy0 = FLD_DMA_IRQ_UART_RX;
+    }
+    if (uart_is_parity_error())
+        uart_clear_parity_error();
+}
+
 int report_changed(const u8 *report, u8 n)
 {
-    if (n != last_report_length) {
-        last_report_length = n;
-        for (u8 i = 0; i < n; i++)
-            last_radio_report[i] = report[i];
-        return 1;
-    }
-
-    /* The equal-length path also stores the length before comparing bytes. */
-    last_report_length = n;
-    int changed = 0;
-    for (u8 i = 0; i < n; i++) {
-        if (report[i] != last_radio_report[i]) {
-            last_radio_report[i] = report[i];
-            changed = 1;
-        }
-    }
-    return changed;
+    return update_report_cache(last_radio_report, &last_report_length, report, n);
 }

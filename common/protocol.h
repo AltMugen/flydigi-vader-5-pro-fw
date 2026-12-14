@@ -37,6 +37,11 @@ enum {
     GROUP_DESKTOP = 0x1e
 };
 
+typedef struct {
+    u8 sync[2], command, length;
+    u8 operation, power, channel;
+} ModeRequest;
+
 enum { TONE_EXIT, TONE_SET, TONE_STOP, TONE_QUERY };
 enum { RF_KIND_MASK = 0x0f, RF_FLAGS_MASK = 0xf0, RF_FAST_FRAME = 0x80 };
 enum { RF_KIND_PAIR = 1, RF_KIND_DATA = 2, RF_TRAILER_SIZE = 2, RF_SYNC = 0xaa };

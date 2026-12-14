@@ -41,14 +41,5 @@ StickState current_axes = {.values = {0}};
 u32 last_desktop_tick = 0, repeat_tick = 0;
 u8 channel_report[REPORT_SIZE] = {0};
 
-_attribute_ram_code_sec_ u8 byte_sum(const u8 *p, unsigned n)
-{
-    unsigned i;
-    u8 sum = 0;
-    for (i = 0; i < n; ++i)
-        sum += p[i];
-    return sum;
-}
-
 InputBuffer input_buffer;
 u8 secondary[REPLY_CAPACITY];

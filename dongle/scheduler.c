@@ -9,6 +9,7 @@
 #include "scheduler.h"
 #include "legacy.h"
 #include "axes.h"
+#include "report_cache.h"
 
 LegacyInput controller_state _attribute_aligned_(4);
 u8 reserved_after_input[24];
@@ -203,23 +204,7 @@ void schedule_response(void)
 /* Desktop report comparison and endpoint rotation. */
 int report_changed(const u8 *report, u8 n)
 {
-    if (n != last_report_length) {
-        last_report_length = n;
-        for (u8 i = 0; i < n; i++)
-            last_radio_report[i] = report[i];
-        return 1;
-    }
-
-    /* The equal-length path also stores the length before comparing bytes. */
-    last_report_length = n;
-    int changed = 0;
-    for (u8 i = 0; i < n; i++) {
-        if (report[i] != last_radio_report[i]) {
-            last_radio_report[i] = report[i];
-            changed = 1;
-        }
-    }
-    return changed;
+    return update_report_cache(last_radio_report, &last_report_length, report, n);
 }
 
 void desktop_timer(void)
@@ -351,11 +336,6 @@ repeat:
     return replace_queued_output();
 }
 
-typedef struct {
-    u8 sync[2], command, length;
-    u8 operation, power, channel;
-} ModeRequest;
-
 static int can_set_mode(u8 command)
 {
     if (command == TONE_EXIT || command == TONE_SET || command == TONE_STOP)
@@ -417,24 +397,7 @@ void usb_changed(u8 status)
 /* Input cache, motion detection and USB service. */
 void init_input_state(void)
 {
-    LegacyInput *s = &controller_state;
-    if (default_input_mode == 1)
-        s->mode = 3;
-    else if (!default_input_mode)
-        s->mode = 0xa5;
-    s->lx = 128;
-    s->ly = 128;
-    s->rx = 128;
-    s->ry = 128;
-    for (size_t i = 0; i < sizeof s->reset_prefix; i++)
-        s->reset_prefix[i] = 0;
-    s->lt = 0;
-    s->rt = 0;
-    for (size_t i = 0; i < sizeof s->reset_bytes; i++)
-        s->reset_bytes[i] = 0;
-    s->reset_word = 0;
-    for (size_t i = 0; i < sizeof s->reset_tail; i++)
-        s->reset_tail[i] = 0;
+    reset_legacy_input(&controller_state, default_input_mode);
 }
 
 static inline void put_axes(s16 *a)
