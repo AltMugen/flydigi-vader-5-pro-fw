@@ -25,8 +25,19 @@ def check_provenance():
     if any(r["status"] != "EXACT" or r["origin"] in ("asm", "gap") for r in exact):
         raise AssertionError("non-C application input or incomplete image")
     funcs = [r for r in exact if r["origin"] == "c"]
-    if len(funcs) != 158 or len({r["section"] for r in funcs}) != 158:
-        raise AssertionError("expected 158 distinct functions")
+    calibration = {
+        r["section"]
+        for r in exact
+        if r["origin"] == "sdk" and r["section"].startswith("calibration_")
+    }
+    if calibration != {
+        "calibration_user_calib_freq_offset",
+        "calibration_user_calib_adc_vref",
+        "calibration_user_read_flash_value_calib",
+    }:
+        raise AssertionError("expected the B80 flash calibration routines")
+    if len(funcs) != 155 or len({r["section"] for r in funcs}) != 155:
+        raise AssertionError("expected 155 distinct application functions")
     print(f"{len(funcs)} direct from C, all sections byte-exact", flush=True)
 
 

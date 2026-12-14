@@ -92,13 +92,10 @@ typedef union {
     struct {
         u8 sync[2], command;
         union {
+            u8 payload[sizeof(FullInput)];
             FullInput input;
             struct {
                 u8 type, value;
-            };
-            struct {
-                u8 xinput_type;
-                XReport xinput;
             };
         };
         u8 checksum;

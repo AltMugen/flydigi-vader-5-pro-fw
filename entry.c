@@ -2,6 +2,15 @@
 #include "driver.h"
 #include "app.h"
 #include "storage.h"
+#include "calibration.h"
+#include "sdk_version.h"
+
+#if PACKAGE_TYPE != FLASH_PACKAGE
+#error "Select FLASH_PACKAGE in the B80 SDK calibration.h for the Vader 5 Pro"
+#endif
+
+const char version_strings[] _attribute_session_(".sdk_version") =
+    SDK_VERSION(B80_S2_V1.5.0) "app_sdk_Mouse_V3.2.0$$$";
 
 u32 link_tick;
 
@@ -65,7 +74,7 @@ int main(void)
     blc_pm_select_internal_32k_crystal();
     cpu_wakeup_init(0);
     wd_32k_stop();
-    load_calibration();
+    user_read_flash_value_calib();
     clock_init(SYS_CLK_48M_Crystal);
     gpio_init(1);
     app_config.initial[0] = 0;

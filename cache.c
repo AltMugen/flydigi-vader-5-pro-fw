@@ -35,7 +35,7 @@ u8 reserved_after_frame[46];
 u16 stat_0x843ADA;
 
 /* Report state shared between UART reception and radio transmission. */
-static u8 xinput_packet_data[XINPUT_SIZE];
+static XReport xinput_packet_data;
 Report ee_cache = {{0}};
 static u8 pending_xinput_report;
 u8 ee_group_mask = 0;
@@ -125,9 +125,9 @@ _attribute_ram_code_sec_ void stage_ef(const Report *p)
     ef_cache_pending = 1;
 }
 
-_attribute_ram_code_sec_ void stage_xinput(const u8 *p)
+_attribute_ram_code_sec_ void stage_xinput(const XReport *p)
 {
-    memcpy(xinput_packet_data, p, sizeof xinput_packet_data);
+    xinput_packet_data = *p;
     pending_xinput_report = 1;
 }
 
@@ -139,8 +139,8 @@ _attribute_ram_code_sec_ void stage_short(const u8 *p)
 
 _attribute_ram_code_sec_ void stage_ee(const Report *packet)
 {
-    const FullInput *in = (const FullInput *)(packet->bytes + offsetof(Report, input));
-    FullInput *out = (FullInput *)(ee_cache.bytes + offsetof(Report, input));
+    const FullInput *in = (const FullInput *)packet->payload;
+    FullInput *out = (FullInput *)ee_cache.payload;
     u8 flags = in->groups;
     u8 desktop_groups = flags & GROUP_DESKTOP;
     ee_cache.sync[0] = packet->sync[0];

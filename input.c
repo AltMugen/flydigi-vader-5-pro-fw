@@ -23,9 +23,109 @@ static int valid_report_length(u32 n)
     return 1;
 }
 
-static inline u8 *frame_data(void *buffer)
+/* A short EE payload starts with the type byte followed by an XInput report. */
+static inline XReport *short_input(Report *packet)
 {
-    return (u8 *)buffer + offsetof(InputFrame, report);
+    return (XReport *)(packet->payload + 1);
+}
+
+static inline Report *frame_report(void)
+{
+    return (Report *)(report_buffer.bytes + offsetof(InputFrame, report));
+}
+
+static inline void send_gamepad(const FullInput *p)
+{
+    XReport report = {.len = XINPUT_SIZE};
+    u16 buttons = p->buttons;
+    report.buttons_lo = buttons;
+    report.buttons_hi = buttons >> 8;
+    report.lt = p->lt;
+    report.rt = p->rt;
+    report.axes[0] = p->lx;
+    report.axes[1] = p->ly;
+    report.axes[2] = p->rx;
+    report.axes[3] = p->ry;
+    filter_axes(report.axes, axis_mode);
+    if (memcmp(&last_xinput_report, &report, XINPUT_SIZE)) {
+        /* Keep the new report even when EP1 is busy. */
+        usb_ep1((u8 *)&report, XINPUT_SIZE);
+        last_xinput_report = report;
+    }
+}
+
+static inline void update_desktop(const FullInput *p, u8 groups)
+{
+    /* The high system byte immediately precedes the checksum. */
+    u8 high = report_buffer.frame.report.bytes[REPORT_SIZE - 2];
+    if (groups & GROUP_DESKTOP) {
+        last_desktop_tick = clock_time();
+        merge_desktop(groups & GROUP_DESKTOP, p, high, &desktop_held);
+        FullInput *out = &desktop_input;
+        stage_desktop(&desktop_held, &desktop_reported, out, &desktop_dirty_mask);
+
+        u8 scroll = p->extra >> 8;
+        const bool scrolling = scroll != 0;
+        if ((groups & MOUSE) && (p->dx || scrolling || p->dy)) {
+            out->dx = p->dx;
+            out->dy = p->dy;
+            wheel = scroll;
+            out->mouse = desktop_held.mouse;
+            desktop_dirty_mask |= MOUSE;
+        }
+    } else if (!desktop_empty(&desktop_held)) {
+        clear_desktop(&desktop_held);
+        stage_desktop(&desktop_held, &desktop_reported, &desktop_input, &desktop_dirty_mask);
+    }
+}
+
+static inline void dispatch_report(const u8 *raw)
+{
+    InputFrame *frame = (InputFrame *)report_buffer.bytes;
+    Report *packet = &frame->report;
+    memcpy(packet->bytes, raw, REPORT_SIZE);
+    if (packet->command == CMD_EF) {
+        stage_ef(packet);
+        if (desktop_active == PATH_DIRECT_USB)
+            forward_ef();
+    } else if (packet->command == CMD_INPUT) {
+        if (packet->type == INPUT_XINPUT) {
+            if (desktop_active == PATH_DIRECT_USB) {
+                XReport *short_packet = short_input(packet);
+                /* The prefix puts the short report axes at an odd address. */
+                filter_axes(short_packet->axes, axis_mode);
+                usb_ep1((u8 *)short_packet, XINPUT_SIZE);
+            } else
+                stage_xinput(short_input(packet));
+        } else if (packet->type == INPUT_FORGET_PEER) {
+            if (app_config.mode == MODE_RADIO)
+                app_config.forget_peer = 1;
+        } else if (packet->type == INPUT_FULL) {
+            const FullInput *p = (const FullInput *)packet->payload;
+            u8 groups = p->groups;
+            if (desktop_active == PATH_DIRECT_USB) {
+                if (groups & GROUP_GAMEPAD)
+                    send_gamepad(p);
+                update_desktop(p, groups);
+            } else
+                stage_ee(frame_report());
+        } else if (packet->type == INPUT_ANALOG_FLAG) {
+            if (report_buffer.frame.report.value == 0)
+                set_analog_flag(0);
+            else
+                set_analog_flag(1);
+        } else if (packet->type == INPUT_AXIS_MODE) {
+            if (desktop_active == PATH_DIRECT_USB)
+                axis_mode = report_buffer.frame.report.value;
+            else if (app_config.mode == MODE_RADIO)
+                queue_command(&radio_command_queue, frame_report()->bytes, REPORT_SIZE);
+        }
+    } else if (desktop_active == PATH_DIRECT_USB) {
+        u8 copy[REPORT_SIZE];
+        memcpy(copy, packet->bytes, REPORT_SIZE);
+        send_other(copy, REPORT_SIZE);
+    } else if (app_config.mode == MODE_RADIO)
+        queue_command(&radio_command_queue, packet->bytes, REPORT_SIZE);
 }
 
 _attribute_ram_code_sec_ int parse_input(void)
@@ -37,92 +137,8 @@ _attribute_ram_code_sec_ int parse_input(void)
         return 0;
 
     memcpy(last_uart_input, raw, REPORT_SIZE);
-    InputFrame *frame = (void *)report_buffer.bytes;
-    u8 *msg = frame->report.bytes;
-    memcpy(msg, raw, REPORT_SIZE);
-    if (frame->report.command == CMD_EF) {
-        stage_ef(&frame->report);
-        if (desktop_active == PATH_DIRECT_USB)
-            forward_ef();
-    } else if (frame->report.command == CMD_INPUT) {
-        if (frame->report.type == INPUT_XINPUT) {
-            if (desktop_active == PATH_DIRECT_USB) {
-                XReport *short_packet = (XReport *)(msg + offsetof(Report, xinput));
-                /* In the short wire report axes start at msg+10. The original
-                 * code passes this odd address straight to the halfword filter. */
-                filter_axes(short_packet->axes, axis_mode);
-                usb_ep1((u8 *)short_packet, XINPUT_SIZE);
-            } else
-                stage_xinput(msg + offsetof(Report, xinput));
-        } else if (frame->report.type == INPUT_FORGET_PEER) {
-            if (app_config.mode == MODE_RADIO)
-                app_config.forget_peer = 1;
-        } else if (frame->report.type == INPUT_FULL) {
-            const FullInput *p = (const FullInput *)(msg + offsetof(Report, input));
-            u8 groups = p->groups;
-            if (desktop_active == PATH_DIRECT_USB) {
-                if (groups & GROUP_GAMEPAD) {
-                    XReport report = {.len = XINPUT_SIZE};
-                    u16 buttons = p->buttons;
-                    report.buttons_lo = buttons;
-                    report.buttons_hi = buttons >> 8;
-                    report.lt = p->lt;
-                    report.rt = p->rt;
-                    report.axes[0] = p->lx;
-                    report.axes[1] = p->ly;
-                    report.axes[2] = p->rx;
-                    report.axes[3] = p->ry;
-                    filter_axes(report.axes, axis_mode);
-                    if (memcmp(&last_xinput_report, &report, XINPUT_SIZE)) {
-                        /* 0x1226..0x1234: stock updates the cache even when EP1 is busy. */
-                        usb_ep1((u8 *)&report, XINPUT_SIZE);
-                        last_xinput_report = report;
-                    }
-                }
-                /* The high system byte immediately precedes the checksum. */
-                u8 high = report_buffer.frame.report.bytes[REPORT_SIZE - 2];
-                if (groups & GROUP_DESKTOP) {
-                    last_desktop_tick = clock_time();
-                    merge_desktop(groups & GROUP_DESKTOP, p, high, &desktop_held);
-                    FullInput *out = &desktop_input;
-                    stage_desktop(&desktop_held, &desktop_reported, out, &desktop_dirty_mask);
-
-                    u8 scroll = p->extra >> 8;
-                    const bool scrolling = scroll;
-                    if ((groups & MOUSE) && (p->dx || scrolling || p->dy)) {
-                        out->dx = p->dx;
-                        out->dy = p->dy;
-                        wheel = scroll;
-                        out->mouse = desktop_held.mouse;
-                        desktop_dirty_mask |= MOUSE;
-                    }
-                } else if (!desktop_empty(&desktop_held)) {
-                    clear_desktop(&desktop_held);
-                    stage_desktop(&desktop_held, &desktop_reported, &desktop_input,
-                                  &desktop_dirty_mask);
-                }
-            } else
-                stage_ee((const Report *)frame_data(report_buffer.bytes));
-        } else if (frame->report.type == INPUT_ANALOG_FLAG) {
-            if (report_buffer.frame.report.value == 0)
-                set_analog_flag(0);
-            else
-                set_analog_flag(1);
-        } else if (frame->report.type == INPUT_AXIS_MODE) {
-            if (desktop_active == PATH_DIRECT_USB)
-                axis_mode = report_buffer.frame.report.value;
-            else if (app_config.mode == MODE_RADIO) {
-                queue_command(&radio_command_queue, frame_data(report_buffer.bytes), REPORT_SIZE);
-            }
-        }
-    } else if (desktop_active == PATH_DIRECT_USB) {
-        u8 copy[REPORT_SIZE];
-        memcpy(copy, msg, REPORT_SIZE);
-        send_other(copy, REPORT_SIZE);
-    } else if (app_config.mode == MODE_RADIO)
-        queue_command(&radio_command_queue, msg, REPORT_SIZE);
-
-    memset(frame_data(report_buffer.bytes), 0, REPORT_SIZE);
+    dispatch_report(raw);
+    memset(frame_report(), 0, REPORT_SIZE);
     return 1;
 }
 

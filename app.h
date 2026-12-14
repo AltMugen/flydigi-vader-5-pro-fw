@@ -6,8 +6,6 @@
 extern u8 target_channel_index, last_ef, default_input_mode, axis_mode, previous_mode;
 extern u8 hop_channels[CHANNEL_COUNT];
 extern volatile u32 rx_window;
-extern u32 image_crc_state;
-extern const u32 crc4[16];
 
 /* Radio test */
 void single_tone(u8 level, signed char channel);
@@ -90,7 +88,7 @@ void uart_irq(void);
 int usb_ep1(const u8 *src, u8 n);
 void decay(void);
 void stage_ef(const Report *p);
-void stage_xinput(const u8 *p);
+void stage_xinput(const XReport *p);
 void stage_ee(const Report *packet);
 void request_reboot(void);
 void init_input_state(void);
@@ -99,9 +97,7 @@ u8 has_ef(void);
 void clear_ef(void);
 void forward_ef(void);
 
-/* calibration.c */
-int load_adc_trim(u32 addr);
-void load_calibration(void);
+/* crc32.c */
 u32 crc32_half_cal(u32 state, const u8 *p, const u32 *lookup, int n);
 
 #endif

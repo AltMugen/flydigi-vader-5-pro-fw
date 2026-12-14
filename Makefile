@@ -10,6 +10,7 @@ HOSTCC ?= cc
 PYTHON ?= python
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
+CALIB := $(F5_SDK)/demo/vendor/common/B80/calibration
 SDK_LIB := $(DRIVERS)/lib/libdriver.a
 
 BUILD := out/make-exact
@@ -20,19 +21,19 @@ endif
 
 CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
           -ffunction-sections -fdata-sections -finline-small-functions -fms-extensions
-CPPFLAGS := -I$(DRIVERS) -I$(F5_SDK)/common
+CPPFLAGS := -I$(DRIVERS) -I$(F5_SDK)/common -I$(CALIB)
 ASFLAGS := -DMCU_STARTUP_FLASH
 
 # The order of the objects determines the order of flash and RAM code.
 APP := irq control queue reports settings entry update state radio link cycle storage \
-       host desktop usb endpoints input cache calibration checksum metadata
+       host desktop usb endpoints input cache calibration crc32 checksum
 # tone.c implements the F5 test mode next to the B80 drivers.
 SDK := string adc analog tone bsp clock emi flash gpio timer uart usbhw watchdog
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,cstartup_flash div_mod $(SDK) $(APP)))
 LOCAL_DRIVERS := $(patsubst driver/%.c,$(BUILD)/%.o,$(wildcard driver/*.c))
 DRIVER_DIR ?= $(BUILD)
 LIB := $(DRIVER_DIR)/libdriver.a
-vpath %.c driver $(DRIVERS) $(F5_SDK)/common
+vpath %.c driver $(DRIVERS) $(F5_SDK)/common $(CALIB)
 vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
 .PHONY: all clean dev exact check driver

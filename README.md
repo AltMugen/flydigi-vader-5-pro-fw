@@ -13,6 +13,9 @@ Set these paths if your tools are elsewhere.
 | `F5_SDK` | [Telink SDK 1.5.0](https://github.com/telink-semi/tc_platform_sdk/tree/348c538f726e5e8322d531a9d5f2b3400906e1a2) | `../tc_platform_150` |
 | `F5_BIN` | TC32 GCC 4.5.1-tc32-1.3 and binutils | `../toolchain/tc32/bin` |
 
+Set `PACKAGE_TYPE` to `FLASH_PACKAGE` in the SDK’s
+`demo/vendor/common/B80/calibration/calibration.h`.
+
 Run `make -j6 exact` or `.\make.ps1 -j6 exact` on Windows.
 The build needs neither Python nor the original firmware. It checks the SHA-256 of
 `out/make-exact/F5-RF-1048.bin` against the following value.
