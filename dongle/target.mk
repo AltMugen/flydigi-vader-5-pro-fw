@@ -5,7 +5,7 @@ DONGLE_REFERENCE ?= ../OTA_F5_Dongle_V0485_1130.bin
 REFERENCE ?= $(DONGLE_REFERENCE)
 CPPFLAGS += -DF5_DONGLE
 APP := irq control queue entry update settings transmit radio defaults parse receive tick link \
-       cycle buffers endpoints desktop groups usb queues hid state scheduler reports route \
+       cycle buffers endpoints desktop groups usb queues usb_hid state scheduler axes reports route \
        calibration crc32 checksum
 
 # The layout of these data tables follows their declaration order.

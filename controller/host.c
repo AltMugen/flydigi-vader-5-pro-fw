@@ -5,6 +5,7 @@
 #include "uart.h"
 #include "timer.h"
 #include "app.h"
+#include "axes.h"
 
 u8 uart_status = 0;
 u32 last_desktop_tick = 0;
@@ -19,32 +20,7 @@ u8 desktop_active = PATH_STARTUP;
 enum { OUTPUT_TIMED = BIT(4), OUTPUT_TIMEOUT_MS = 50 };
 enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOUS = 0xff };
 
-typedef struct {
-    u16 mask, limit;
-} AxisMode;
-
-static const AxisMode axis_modes[6] = {{0xffc0, 0x7fc0}, {0xff00, 0x7f00}, {0xffc0, 0x7fc0},
-                                       {0xfff0, 0x7fd0}, {0xff80, 0x7f80}, {0xffe0, 0x7fc0}};
-
-_attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode)
-{
-    if (!axis)
-        return;
-    int idx = mode;
-    if ((u8)(mode - 1) > 4)
-        idx = 2;
-    u16 mask = axis_modes[idx].mask;
-    u16 limit = axis_modes[idx].limit;
-    for (int i = 0; i < 4; i++) {
-        s16 raw = axis[i];
-        u16 value = abs(raw) & mask;
-        axis[i] = raw > 0 ? value : -value;
-        if ((s16)axis[i] >= limit)
-            axis[i] = 32767;
-        else if ((s16)axis[i] <= -limit)
-            axis[i] = -32768;
-    }
-}
+extern _attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode);
 
 _attribute_ram_code_sec_ void desktop_timer(void)
 {

@@ -1,5 +1,5 @@
-#ifndef RECEIVER_USB_ENDPOINT_H
-#define RECEIVER_USB_ENDPOINT_H
+#ifndef F5_USB_ENDPOINT_H
+#define F5_USB_ENDPOINT_H
 
 #include "driver.h"
 

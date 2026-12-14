@@ -120,10 +120,6 @@ const PacketStats *get_stats(void);
 u8 get_rssi(void), channel_info(u8 item);
 void short_reply(void);
 void set_axes(u16 *src, s16 *dst, unsigned mode, unsigned step);
-typedef struct {
-    u16 mask, limit;
-} AxisMode;
-extern const AxisMode axis_table[6] _attribute_aligned_(4);
 void fill_random(int n, u8 *dst);
 u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p);
 void queue_output(u8 enabled);

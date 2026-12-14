@@ -2,6 +2,7 @@
 #define F5_APP_H
 
 #include "state.h"
+#include "usb_hid.h"
 
 /* Radio test */
 void single_tone(u8 level, signed char channel);
@@ -67,11 +68,6 @@ void repeat_output(void);
 
 /* endpoints.c */
 int send_controller(const u8 *src, u8 n);
-int send_vendor(const u8 *src, u8 n);
-int send_keyboard(u8 mods, const u8 *keys);
-int send_mouse(u8 buttons, int x, int y, int scroll);
-int send_consumer(u8 buttons);
-int send_system(u16 buttons);
 void uart_reply(u8 size, const void *data);
 void reset_queues(void);
 

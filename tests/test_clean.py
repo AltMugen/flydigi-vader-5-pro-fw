@@ -56,7 +56,7 @@ def clean_build():
 
     folder = app / "out" / TARGET
     files = [*folder.glob("*.o"), lib / "pm.o"]
-    count = {"controller": 37, "dongle": 43}[TARGET]
+    count = {"controller": 39, "dongle": 44}[TARGET]
     if (folder / "pm.o").exists() or len(files) != count:
         raise AssertionError("unexpected set of compiled objects")
     for obj in files:

@@ -1,11 +1,12 @@
-#include <string.h>
+/* USB HID reports for the vendor and desktop interfaces. */
 #include "driver.h"
 #include "app.h"
 #include "usb_endpoint.h"
 
-
+#ifdef F5_DONGLE
 u8 last_radio_report[REPORT_SIZE];
 u8 reserved_after_report[72];
+#endif
 
 int send_vendor(const u8 *src, u8 n)
 {

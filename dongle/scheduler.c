@@ -7,6 +7,7 @@
 #include "gpio.h"
 #include "receiver.h"
 #include "legacy.h"
+#include "axes.h"
 
 LegacyInput controller_state _attribute_aligned_(4);
 u8 reserved_after_input[24];
@@ -272,8 +273,6 @@ void desktop_timer(void)
 }
 
 const u8 group_masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
-const AxisMode axis_table[6] = {{0xffc0, 0x7fc0}, {0xff00, 0x7f00}, {0xffc0, 0x7fc0},
-                                {0xfff0, 0x7fd0}, {0xff80, 0x7f80}, {0xffe0, 0x7fc0}};
 
 /* Host feedback and radio test mode. */
 enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOUS = 0xff };
@@ -487,27 +486,6 @@ void reset_motion(void)
     motion_time = 0;
 }
 
-/* Same filter as the pad's host.c. Here it runs on a packed USB report. */
-static inline void filter_sticks(u16 *axis, int mode)
-{
-    if (!axis)
-        return;
-    int idx = mode;
-    if ((u8)(mode - 1) > 4)
-        idx = 2;
-    u16 mask = axis_table[idx].mask;
-    u16 limit = axis_table[idx].limit;
-    for (int i = 0; i < 4; i++) {
-        s16 raw = axis[i];
-        u16 value = abs(raw) & mask;
-        axis[i] = raw > 0 ? value : -value;
-        if ((s16)axis[i] >= limit)
-            axis[i] = 32767;
-        else if ((s16)axis[i] <= -limit)
-            axis[i] = -32768;
-    }
-}
-
 void service_input(void)
 {
     if (usb_enabled != 1)
@@ -540,7 +518,7 @@ void service_input(void)
     }
     if (input_ready) {
         XReport *pad = (XReport *)input_buffer.xinput;
-        filter_sticks(pad->axes, axis_mode);
+        filter_axes(pad->axes, axis_mode);
         int ok = send_xinput(input_buffer.xinput, XINPUT_SIZE);
         if (ok == 1) {
             if (receiver_config.report_stats == 2)
