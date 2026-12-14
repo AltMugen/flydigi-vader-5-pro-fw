@@ -5,10 +5,8 @@ intercepted in Unicorn. No clock, device or radio access. byte_sum executes norm
 import random
 import struct
 
-from test_selector import Routine, images, u
+from tc32 import Routine, images, u
 
-# test_selector sets up the local audit_lib path for Unicorn.
-# isort: split
 from unicorn.arm_const import (
     UC_ARM_REG_LR,
     UC_ARM_REG_PC,

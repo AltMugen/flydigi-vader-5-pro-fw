@@ -4,7 +4,7 @@ No device access. The emulator covers the relevant Thumb-equivalent subset only.
 
 import random
 
-from test_selector import Routine, images
+from tc32 import Routine, images
 
 stock, rebuilt = images()
 rng = random.Random(1048)

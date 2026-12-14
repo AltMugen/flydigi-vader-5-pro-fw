@@ -6,7 +6,7 @@ with explicit input values. No USB controller or radio simulation is implied.
 
 import struct
 
-from test_selector import Routine, images, u
+from tc32 import Routine, images, u
 
 
 class UsbCall(Routine):

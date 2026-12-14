@@ -8,12 +8,13 @@ import struct
 from itertools import product
 
 from match import ELF, TARGET, elf_rows, read_object
-from test_selector import Routine, images, u, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
+from tc32 import Routine, images, u
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
 
 IO = 0x800000
 RAM = 0x840000
-EP3_DATA = IO + 0x11B
-EP3_CTRL = IO + 0x123
+EP_DATA = IO + 0x118
+EP_CTRL = IO + 0x120
 SLOT_BYTES = 80
 ELF_BYTES = ELF.read_bytes()
 # TC32 function symbols carry a low tag bit. Data addresses can be odd.
@@ -56,11 +57,12 @@ class Receiver(Routine):
             return super().code(c, pc, n, arg)
         c.reg_write(UC_ARM_REG_PC, c.reg_read(UC_ARM_REG_LR))
 
-    def invoke(self, ram, args, tick, busy):
+    def invoke(self, ram, args, tick, busy_ep):
         self.calls = []
         self.c.mem_write(IO, bytes(0x2000))
         self.c.mem_write(IO + 0x10B, b"\x01")
-        self.c.mem_write(EP3_CTRL, bytes([busy]))
+        if busy_ep:
+            self.c.mem_write(EP_CTRL + busy_ep, b"\x01")
         self.c.mem_write(IO + 0x740, struct.pack("<I", tick))
         for i, value in enumerate(args[1:], 1):
             self.c.reg_write(UC_ARM_REG_R0 + i, value)
@@ -74,10 +76,10 @@ class Trace:
         self.runners = {}
         self.count = 0
 
-    def run(self, name, ram, *args, tick=0, busy=False):
+    def run(self, name, ram, *args, tick=0, busy_ep=0):
         if name not in self.runners:
             self.runners[name] = [Receiver(rom, name) for rom in self.roms]
-        stock, built = [r.invoke(ram, args, tick, busy) for r in self.runners[name]]
+        stock, built = [r.invoke(ram, args, tick, busy_ep) for r in self.runners[name]]
         assert stock == built, (name, self.count)
         self.count += 1
         state, writes, calls = built
@@ -106,10 +108,10 @@ def receive(trace, ram, body, kind=2, *, bad_crc=False, bad_length=False):
     return calls[1:]
 
 
-def usb(trace, ram, busy=False):
-    writes, _ = trace.run("service_input", ram, busy=busy)
-    payload = bytes(value for address, _, value in writes if address == EP3_DATA)
-    ack = [value for address, _, value in writes if address == EP3_CTRL]
+def usb(trace, ram, busy=False, *, endpoint=3, tick=0):
+    writes, _ = trace.run("service_input", ram, busy_ep=endpoint if busy else 0, tick=tick)
+    payload = bytes(value for address, _, value in writes if address == EP_DATA + endpoint)
+    ack = [value for address, _, value in writes if address == EP_CTRL + endpoint]
     assert ack == ([1] if payload else [])
     return payload
 
@@ -138,6 +140,72 @@ def forwarding(trace):
     prefix = b"\x5a\xa5\xef\x09\x00\x08"
     receive(trace, ram, prefix)
     assert usb(trace, ram) == prefix + packet[len(prefix):]
+
+
+def xinput(trace):
+    # Mode zero and unknown values fall back to the mode 2 axis mask.
+    for mode, magnitude in ((0, 448), (1, 256), (2, 448), (3, 496),
+                            (4, 384), (5, 480), (255, 448)):
+        ram = initial()
+        ram[offset("axis_mode")] = mode
+        report = bytearray(32)
+        report[:5] = b"\x5a\xa5\xee\x10\x01"
+        # Buttons, extra flags, triggers, then signed axes in LX/LY/RX/RY order.
+        struct.pack_into("<HHBB4h", report, 5, 0x1204, 0x55AA, 13, 245,
+                         32767, -32767, 511, -511)
+        report[-1] = sum(report[2:-1]) & 255
+        receive(trace, ram, report + bytes(2))
+        assert ram[offset("input_ready")] == 1
+        expected = struct.pack("<BBHBB4h6x", 0, 20, 0x1204, 13, 245,
+                               32767, -32768, magnitude, -magnitude)
+        assert usb(trace, ram, endpoint=1) == expected
+        assert ram[offset("input_ready")] == 0
+        # The cache compares the unfiltered input and suppresses a duplicate.
+        receive(trace, ram, report + b"\x01\x00")
+        assert not usb(trace, ram, endpoint=1)
+
+
+def desktop(trace):
+    ram = initial()
+    report = bytearray(32)
+    report[:5] = b"\x5a\xa5\xee\x10\x1e"
+    report[8] = 0xFF  # wheel
+    struct.pack_into("<Bhh", report, 19, 0xE5, 300, -300)
+    report[24:31] = bytes([2, 4, 5, 6, 0x17, 0xBA, 0xCC])
+    report[-1] = sum(report[2:-1]) & 255
+    receive(trace, ram, report + bytes(2))
+    # A busy EP2 retains the change for the next tick.
+    assert not usb(trace, ram, busy=True, endpoint=2, tick=16001)
+    assert ram[offset("desktop_dirty_mask")] == 0x1E
+    # The scheduler rotates through the four groups, one report per tick.
+    reports = (
+        bytes([3, 5, 127, 129, 255]),
+        bytes([1, 2, 0, 4, 5, 6, 0, 0, 0]),
+        bytes([4, 0x17, 0]),
+        bytes([5, 0xBA, 0x0C]),
+        b"",
+    )
+    for i, expected in enumerate(reports, 2):
+        assert usb(trace, ram, endpoint=2, tick=i * 16001) == expected
+
+
+def feedback(trace):
+    # Ordinary motor commands overwrite the front entry. The two one-shot
+    # patterns queue a separate command without changing the repeat state.
+    for left, right, repeats in ((0, 0, 2), (9, 21, 255), (0xAA, 0, 255),
+                                 (0xAA, 0xAA, None), (0xBB, 0xBB, None)):
+        ram = initial()
+        src = 0x3900
+        for motors in ((7, 8), (left, right)):
+            ram[src : src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
+            trace.run("handle_output", ram, RAM + src, 8)
+        first = offset("command_storage")
+        if repeats is None:
+            assert ram[first + 5 : first + 7] == bytes([7, 8])
+            first += 39
+            repeats = 255
+        assert ram[first : first + 7] == bytes([10, 2, 0x5A, 0xA5, 0xBA, left, right])
+        assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == repeats
 
 
 def pairing(trace):
@@ -183,6 +251,9 @@ if __name__ == "__main__":
     assert TARGET == "dongle"
     trace = Trace()
     forwarding(trace)
+    xinput(trace)
+    desktop(trace)
+    feedback(trace)
     pairing(trace)
     pending_commands(trace)
     print(f"Receiver: {trace.count} matching calls, DMA slots, RAM and ordered writes")

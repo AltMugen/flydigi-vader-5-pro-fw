@@ -5,10 +5,8 @@ Only the flash read callback is intercepted. The CRC loop and table are from eac
 import struct
 import zlib
 
-from test_selector import END, Routine, images
+from tc32 import END, Routine, images
 
-# test_selector sets up the local audit_lib path for Unicorn.
-# isort: split
 from unicorn.arm_const import (
     UC_ARM_REG_LR,
     UC_ARM_REG_PC,

@@ -60,9 +60,12 @@ reference with `cmp`. It also compares `boot.link` to the SDK copy.
 
 ### Regression tests
 
-Use Python 3, Unicorn 2.1.4 and Capstone 5.0.9 for the optional test suites.
+The optional suites use Python 3.10 or newer with Unicorn 2.1.4 and
+Capstone 5.0.9. Install the pinned packages in your Python environment and
+run the checks with both reference paths configured.
 
 ```sh
+python -m pip install -r tests/requirements.txt
 make -j4 check                 # controller
 make -j4 TARGET=dongle check   # USB receiver
 make -j4 check-both            # both suites
@@ -75,8 +78,9 @@ from just its sources and the shared files in a clean directory. The test
 compares complete object files, including symbols and relocations.
 
 The receiver tests exercise DMA slot rotation, pairing, EF forwarding,
-a busy USB endpoint, command retries and timer wraparound. The tests use
-synthetic inputs and emulated registers. They do not measure peripheral
+XInput filtering, desktop HID reports, busy endpoints, rumble, command
+retries and timer wraparound. Both suites use the [same TC32 test harness](tests/tc32.py)
+with synthetic inputs and emulated registers. They do not measure peripheral
 timing or flash a device.
 
 ## Project layout
@@ -100,3 +104,44 @@ placing flash code at 0x2200 for the controller and 0x2000 for the receiver.
 The source organization, names and some buffer capacities are inferred.
 The `reserved_*` fields account for unidentified RAM. Even a change to a
 COMMON symbol name can change the final layout.
+
+## How reports travel
+
+1. The controller's [UART interrupt](controller/cache.c) calls
+   [`parse_input`](controller/input.c) to update the report caches.
+   [`prepare_frame`](controller/link.c) uses a queued command if available. Otherwise it
+   calls [`select_report`](controller/reports.c) to choose an EE or EF report.
+   The timer interrupt starts DMA from the same transmit buffer the main
+   loop prepares. The reconstruction preserves this ownership pattern.
+2. On the dongle, [`rx_done`](dongle/receive.c) gives the other DMA slot to
+   the radio, checks the B80 length and CRC flags, then dispatches pairing
+   or [data frames](dongle/parse.c). [`route_input`](dongle/route.c) splits
+   full EE reports into XInput for EP1 and desktop HID groups for EP2.
+   EF reports go into a single buffer for EP3 without an additional
+   application checksum check.
+3. [`service_input`](dongle/scheduler.c) sends the cached reports. A busy
+   EP2 leaves a desktop change pending. The EF path clears its flag even
+   on a busy EP3. These details are covered by [receiver tests](tests/test_receiver.py).
+4. In the opposite direction, `handle_output` stores timed commands (0x57)
+   in four slots. Each reuse increments a token so a late acknowledgement
+   can be distinguished from a reply to the current request. The scheduler
+   favors fewer attempts and breaks ties by age. Commands expire after 30 ms.
+
+The [scheduler interface](dongle/scheduler.h) describes the handoff between
+the main loop and the radio interrupt. The reply selector and the USB output
+handler share a translation unit with the pending table. Moving either to
+another file changes how TC32 GCC addresses the table and changes the image.
+
+## Working on changes
+
+Keep a verified build in `out/` and use a separate output root for experiments.
+The `all` target builds and packages the image. The optional `progress` target
+compares byte positions with the selected reference using Python.
+
+```sh
+make -j4 TARGET=dongle OUT=out/dev all
+make TARGET=dongle OUT=out/dev progress
+```
+
+Use `TARGET=controller` for the radio processor. The expected digests in
+the target makefiles belong to the stock releases.
