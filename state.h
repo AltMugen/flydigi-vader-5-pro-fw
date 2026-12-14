@@ -71,35 +71,25 @@ extern u16 stat_31e8;
 extern u8 update_active, sending_ef, ready;
 extern u32 accepted_count;
 
-/* UART and report queues */
-extern u8 uart_status;
+/* UART and USB reports */
+extern UartReport uart_rx_frame;
+extern u8 uart_status, uart_reply_pending;
+extern u8 uart_reply_buffer[128], last_uart_input[REPORT_SIZE];
+extern Desktop desktop_held, desktop_reported;
+extern FullInput desktop_input _attribute_aligned_(4);
 extern u32 last_desktop_tick;
-extern u8 last_uart[REPORT_SIZE];
-extern FullInput desktop_data _attribute_aligned_(4);
-extern u8 output_copy[REPORT_SIZE];
-extern u8 desktop_pending;
-extern u32 output_since;
-extern Desktop held;
-extern u8 next_desktop;
+extern u8 desktop_dirty_mask, next_desktop;
 extern s8 wheel;
-extern Desktop last_sent;
-extern u8 output_tick;
-extern u32 output_time;
-extern u8 reply_packet[128];
-extern u8 output_flags;
-extern UartReport uart_in;
-extern u8 reply_pending;
-extern UartReport uart_out;
-extern XReport last_xinput;
-extern u8 short_data[7];
-extern Report ef_cache;
-extern u8 report_flag, host_size;
-extern u8 xinput_data[XINPUT_SIZE];
-extern Report ee_cache;
+extern u8 output_copy[REPORT_SIZE], output_flags, repeat_counter;
+extern u32 output_start_tick, repeat_time;
+
+/* Radio report cache and queues */
+extern u8 short_report[7];
+extern Report last_ef_report, ee_cache;
 extern u8 ee_group_mask, ee_cache_pending;
-extern Command command_storage[12];
+extern u8 last_report_length, host_payload_length;
 extern u16 report_timeout;
-extern Command reply_storage[12];
+extern Command command_storage[12], reply_storage[12];
 
 /* Shared buffers and counters */
 extern u8 output_byte;

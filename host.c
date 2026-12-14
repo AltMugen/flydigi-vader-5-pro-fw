@@ -5,7 +5,16 @@
 #include "timer.h"
 #include "app.h"
 
+u8 uart_status = 0;
+u32 last_desktop_tick = 0;
+u8 last_uart_input[REPORT_SIZE] = {0};
+FullInput desktop_input = {.type = 0};
+u8 output_copy[REPORT_SIZE] = {0};
+u8 desktop_dirty_mask = 0;
+u32 output_start_tick = 0;
+
 u8 desktop_active = PATH_STARTUP;
+
 typedef struct {
     u16 mask, limit;
 } AxisMode;
@@ -37,36 +46,36 @@ _attribute_ram_code_sec_ void other_timer(void)
 {
     if (desktop_active != PATH_DIRECT_USB)
         return;
-    if (!desktop_empty(&held) && clock_time_exceed(last_desktop_tick, 200 * 1000)) {
-        clear_desktop(&held);
-        stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
+    if (!desktop_empty(&desktop_held) && clock_time_exceed(last_desktop_tick, 200 * 1000)) {
+        clear_desktop(&desktop_held);
+        stage_desktop(&desktop_held, &desktop_reported, &desktop_input, &desktop_dirty_mask);
     }
-    if (!desktop_pending)
+    if (!desktop_dirty_mask)
         return;
     int pos = next_desktop;
     for (u8 i = 0; i < 4; i++, pos++) {
         u8 index = pos & 3;
         u8 group = masks[index];
-        if (!(desktop_pending & group))
+        if (!(desktop_dirty_mask & group))
             continue;
         int ok;
         switch (index) {
             case 1: {
                 u8 keys[6] = {0};
-                keys[0] = desktop_data.key[0];
-                keys[1] = desktop_data.key[1];
-                keys[2] = desktop_data.key[2];
-                ok = send_keyboard(desktop_data.mods, keys);
+                keys[0] = desktop_input.key[0];
+                keys[1] = desktop_input.key[1];
+                keys[2] = desktop_input.key[2];
+                ok = send_keyboard(desktop_input.mods, keys);
                 break;
             }
             case 2:
-                ok = send_consumer(desktop_data.consumer);
+                ok = send_consumer(desktop_input.consumer);
                 break;
             case 3:
-                ok = send_system(desktop_data.system);
+                ok = send_system(desktop_input.system);
                 break;
             case 0:
-                if (!send_mouse(desktop_data.mouse, desktop_data.dx, desktop_data.dy, wheel))
+                if (!send_mouse(desktop_input.mouse, desktop_input.dx, desktop_input.dy, wheel))
                     return;
                 wheel = 0;
                 ok = 1;
@@ -74,9 +83,9 @@ _attribute_ram_code_sec_ void other_timer(void)
         }
         if (!ok)
             return;
-        desktop_pending &= ~group;
+        desktop_dirty_mask &= ~group;
         next_desktop = (index + 1) & 3;
-        record_desktop(index, &desktop_data, &last_sent);
+        record_desktop(index, &desktop_input, &desktop_reported);
         return;
     }
 }
@@ -99,7 +108,7 @@ void track_output(const u8 *p, u32 len)
     if (p[2] == 0x57) {
         if (p[3] == 27) {
             output_flags |= 16;
-            output_since = clock_time();
+            output_start_tick = clock_time();
         }
     } else if (p[2] == 0x53 && p[3] > 4 && p[3] < 30 && p[4] == 1) {
         u8 mask, state;
@@ -140,7 +149,7 @@ void track_output(const u8 *p, u32 len)
 
 void expire_output(void)
 {
-    if ((output_flags & 16) && clock_time_exceed(output_since, 50 * 1000))
+    if ((output_flags & 16) && clock_time_exceed(output_start_tick, 50 * 1000))
         output_flags = 0;
 }
 
@@ -151,7 +160,7 @@ int output_active(const u8 *p, u32 len)
 
 void configure_uart(void)
 {
-    uart_recbuff_init((u8 *)&uart_in, sizeof(uart_in));
+    uart_recbuff_init((u8 *)&uart_rx_frame, sizeof(uart_rx_frame));
     uart_gpio_set(GPIO_PA6, GPIO_PA7);
     uart_reset();
     uart_init_baudrate(1500000, SYSTEM_CLOCK_HZ, PARITY_NONE, STOP_BIT_ONE);
@@ -163,7 +172,7 @@ void configure_uart(void)
     uart_mask_error_irq_enable();
     reg_irq_mask |= FLD_IRQ_UART_EN;
     uart_status = 0;
-    reply_pending = 0;
+    uart_reply_pending = 0;
 }
 
 void remember_output(const u8 *p, u8 n)
@@ -180,17 +189,17 @@ void repeat_output(void)
     if (output_flags) {
         if (app_config.output_repeats)
             app_config.output_repeats = 0;
-        output_tick = 0;
-    } else if (clock_time_exceed(output_time, 10 * 1000)) {
-        output_time = clock_time();
+        repeat_counter = 0;
+    } else if (clock_time_exceed(repeat_time, 10 * 1000)) {
+        repeat_time = clock_time();
         if (app_config.output_repeats) {
-            if (++output_tick >= 5) {
-                output_tick = 0;
+            if (++repeat_counter >= 5) {
+                repeat_counter = 0;
                 if (app_config.output_repeats != 255)
                     --app_config.output_repeats;
                 uart_reply(REPORT_SIZE, output_copy);
             }
         } else
-            output_tick = 0;
+            repeat_counter = 0;
     }
 }

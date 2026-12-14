@@ -12,7 +12,7 @@ _attribute_ram_code_sec_ void select_report(void)
 {
     if (sending_ef) {
         if (has_ef()) {
-            tx.report = ef_cache;
+            tx.report = last_ef_report;
             clear_ef();
         }
         return;
@@ -20,7 +20,7 @@ _attribute_ram_code_sec_ void select_report(void)
     if (!ready) {
         u8 send_ef = has_ef() && !last_ef;
         if (send_ef) {
-            tx.report = ef_cache;
+            tx.report = last_ef_report;
             clear_ef();
             sending_ef = 1;
         } else {

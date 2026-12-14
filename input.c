@@ -4,6 +4,12 @@
 #include <stdbool.h>
 #include <string.h>
 
+static XReport last_xinput_report;
+u8 short_report[7] = {0};
+Report last_ef_report = {{0}};
+u8 last_report_length = 0;
+u8 host_payload_length = 0;
+
 u8 default_input_mode = 1;
 
 /* Stock uses 12 slots and index & 11, so slots 4 through 7 are skipped. */
@@ -24,13 +30,13 @@ static inline u8 *frame_data(void *buffer)
 
 _attribute_ram_code_sec_ int parse_input(void)
 {
-    const u8 *raw = uart_in.payload;
+    const u8 *raw = uart_rx_frame.payload;
     const bool synced = raw[0] == SYNC_FIRST && raw[1] == SYNC_SECOND;
-    if (!synced || !valid_report_length(uart_in.n) ||
+    if (!synced || !valid_report_length(uart_rx_frame.n) ||
         byte_sum(raw + 2, REPORT_SUM_BYTES) != raw[REPORT_SIZE - 1])
         return 0;
 
-    memcpy(last_uart, raw, REPORT_SIZE);
+    memcpy(last_uart_input, raw, REPORT_SIZE);
     InputFrame *frame = (void *)report_buffer.bytes;
     u8 *msg = frame->report.bytes;
     memcpy(msg, raw, REPORT_SIZE);
@@ -41,7 +47,7 @@ _attribute_ram_code_sec_ int parse_input(void)
     } else if (frame->report.command == CMD_INPUT) {
         if (frame->report.type == INPUT_XINPUT) {
             if (desktop_active == PATH_DIRECT_USB) {
-                WireXReport *short_packet = (WireXReport *)(msg + offsetof(Report, xinput));
+                XReport *short_packet = (XReport *)(msg + offsetof(Report, xinput));
                 /* In the short wire report axes start at msg+10. The original
                  * code passes this odd address straight to the halfword filter. */
                 filter_axes(short_packet->axes, axis_mode);
@@ -67,19 +73,19 @@ _attribute_ram_code_sec_ int parse_input(void)
                     report.axes[2] = p->rx;
                     report.axes[3] = p->ry;
                     filter_axes(report.axes, axis_mode);
-                    if (memcmp(&last_xinput, &report, XINPUT_SIZE)) {
+                    if (memcmp(&last_xinput_report, &report, XINPUT_SIZE)) {
                         /* 0x1226..0x1234: stock updates the cache even when EP1 is busy. */
                         usb_ep1((u8 *)&report, XINPUT_SIZE);
-                        last_xinput = report;
+                        last_xinput_report = report;
                     }
                 }
                 /* The high system byte immediately precedes the checksum. */
                 u8 high = report_buffer.frame.report.bytes[REPORT_SIZE - 2];
                 if (groups & GROUP_DESKTOP) {
                     last_desktop_tick = clock_time();
-                    merge_desktop(groups & GROUP_DESKTOP, p, high, &held);
-                    FullInput *out = &desktop_data;
-                    stage_desktop(&held, &last_sent, out, &desktop_pending);
+                    merge_desktop(groups & GROUP_DESKTOP, p, high, &desktop_held);
+                    FullInput *out = &desktop_input;
+                    stage_desktop(&desktop_held, &desktop_reported, out, &desktop_dirty_mask);
 
                     u8 scroll = p->extra >> 8;
                     const bool scrolling = scroll;
@@ -87,12 +93,13 @@ _attribute_ram_code_sec_ int parse_input(void)
                         out->dx = p->dx;
                         out->dy = p->dy;
                         wheel = scroll;
-                        out->mouse = held.mouse;
-                        desktop_pending |= MOUSE;
+                        out->mouse = desktop_held.mouse;
+                        desktop_dirty_mask |= MOUSE;
                     }
-                } else if (!desktop_empty(&held)) {
-                    clear_desktop(&held);
-                    stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
+                } else if (!desktop_empty(&desktop_held)) {
+                    clear_desktop(&desktop_held);
+                    stage_desktop(&desktop_held, &desktop_reported, &desktop_input,
+                                  &desktop_dirty_mask);
                 }
             } else
                 stage_ee((const Report *)frame_data(report_buffer.bytes));
@@ -130,22 +137,22 @@ _attribute_ram_code_sec_ void send_reply(void)
         msg[REPORT_SIZE - 1] = byte_sum(msg + 2, REPORT_SUM_BYTES);
         uart_reply(REPORT_SIZE, msg);
         queue_pop(&uart_reply_queue);
-    } else if (reply_pending == 1) {
-        reply_pending = 0;
-        uart_reply(REPORT_SIZE, reply_packet);
+    } else if (uart_reply_pending == 1) {
+        uart_reply_pending = 0;
+        uart_reply(REPORT_SIZE, uart_reply_buffer);
     }
 }
 
 int report_changed(const u8 *report, u8 n)
 {
     int changed = 0;
-    if (n != report_flag) {
-        report_flag = n;
+    if (n != last_report_length) {
+        last_report_length = n;
         for (u8 i = 0; i < n; i++)
             previous_report[i] = report[i];
         changed = 1;
     } else {
-        report_flag = n;
+        last_report_length = n;
         for (u8 i = 0; i < n; i++) {
             if (report[i] != previous_report[i]) {
                 previous_report[i] = report[i];

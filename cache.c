@@ -35,6 +35,7 @@ u8 reserved_after_host_payload[46];
 u16 stat_3ada;
 
 /* Report state shared between UART reception and radio transmission. */
+static u8 xinput_packet_data[XINPUT_SIZE];
 Report ee_cache = {{0}};
 static u8 pending_xinput_report;
 u8 ee_group_mask = 0;
@@ -57,8 +58,8 @@ _attribute_ram_code_sec_ void uart_irq(void)
         uart_clr_tx_done();
     if (reg_dma_rx_rdy0 & FLD_DMA_IRQ_UART_RX) {
         parse_input();
-        memset(uart_in.payload, 0, uart_in.n);
-        uart_in.n = 0;
+        memset(uart_rx_frame.payload, 0, uart_rx_frame.n);
+        uart_rx_frame.n = 0;
         reg_dma_rx_rdy0 = FLD_DMA_IRQ_UART_RX;
     }
     if (uart_is_parity_error())
@@ -85,7 +86,7 @@ _attribute_ram_code_sec_ int usb_ep1(const u8 *src, u8 n)
 _attribute_ram_code_sec_ void decay(void)
 {
     if (report_timeout && --report_timeout == 0)
-        report_flag = 0;
+        last_report_length = 0;
 }
 
 _attribute_ram_code_sec_ void make_xinput(void)
@@ -120,19 +121,19 @@ _attribute_ram_code_sec_ void extend_xinput(void)
 
 _attribute_ram_code_sec_ void stage_ef(const Report *p)
 {
-    ef_cache = *p;
+    last_ef_report = *p;
     ef_cache_pending = 1;
 }
 
 _attribute_ram_code_sec_ void stage_xinput(const u8 *p)
 {
-    memcpy(xinput_data, p, sizeof xinput_data);
+    memcpy(xinput_packet_data, p, sizeof xinput_packet_data);
     pending_xinput_report = 1;
 }
 
 _attribute_ram_code_sec_ void stage_short(const u8 *p)
 {
-    memcpy(short_data, p, sizeof short_data);
+    memcpy(short_report, p, sizeof short_report);
     pending_short = 1;
 }
 
@@ -235,7 +236,7 @@ void handle_output(const u8 *src, u32 len)
     u8 n = len;
     if (n > REPORT_SIZE)
         return;
-    host_size = n;
+    host_payload_length = n;
     u8 *p = host_payload;
     memcpy(p, src, n);
     if (!p[0] && p[1] == 8) {
@@ -308,6 +309,6 @@ void clear_ef(void)
 
 void forward_ef(void)
 {
-    send_other(ef_cache.bytes, REPORT_SIZE);
+    send_other(last_ef_report.bytes, REPORT_SIZE);
     ef_cache_pending = 0;
 }

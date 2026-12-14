@@ -2,6 +2,11 @@
 #include <string.h>
 #include "app.h"
 
+Desktop desktop_held = {.mouse = 0};
+u8 next_desktop = 0;
+s8 wheel = 0;
+Desktop desktop_reported = {.mouse = 0};
+
 Queue short_queue = QUEUE_INIT(short_storage);
 ReportBuffer report_buffer = {.bytes = {0, SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;

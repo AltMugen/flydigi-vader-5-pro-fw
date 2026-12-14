@@ -1,4 +1,4 @@
-/* Shared F5 state. Tentative definitions use COMMON. The initialized state shares a BSS section. */
+/* Shared radio link, update and power state. */
 #include "compiler.h"
 #include "state.h"
 
@@ -63,27 +63,3 @@ STATE u8 tx_phase, pairing_enabled, system_ready;
 STATE u16 stat_31e8;
 STATE u8 update_active, sending_ef, ready;
 STATE u32 accepted_count;
-
-STATE u8 uart_status;
-STATE u32 last_desktop_tick;
-STATE u8 last_uart[REPORT_SIZE];
-STATE FullInput desktop_data;
-STATE u8 output_copy[REPORT_SIZE];
-STATE u8 desktop_pending;
-STATE u32 output_since;
-STATE Desktop held;
-STATE u8 next_desktop;
-STATE s8 wheel;
-STATE Desktop last_sent;
-STATE u8 output_tick;
-STATE u32 output_time;
-STATE u8 reply_packet[128];
-STATE u8 output_flags;
-STATE UartReport uart_in;
-STATE u8 reply_pending;
-STATE UartReport uart_out;
-STATE XReport last_xinput;
-STATE u8 short_data[7];
-STATE Report ef_cache;
-STATE u8 report_flag, host_size;
-STATE u8 xinput_data[XINPUT_SIZE];

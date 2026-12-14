@@ -3,6 +3,14 @@
 #include "driver.h"
 #include "app.h"
 
+u8 repeat_counter = 0;
+u32 repeat_time = 0;
+u8 uart_reply_buffer[128] = {0};
+u8 output_flags = 0;
+UartReport uart_rx_frame = {.n = 0};
+u8 uart_reply_pending = 0;
+static UartReport uart_tx_frame;
+
 u8 previous_report[68];
 
 static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
@@ -26,9 +34,9 @@ static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
 
 _attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)
 {
-    uart_out.n = size;
-    memcpy(uart_out.payload, data, size);
-    uart_send_dma((u8 *)&uart_out);
+    uart_tx_frame.n = size;
+    memcpy(uart_tx_frame.payload, data, size);
+    uart_send_dma((u8 *)&uart_tx_frame);
 }
 
 _attribute_ram_code_sec_ u8 byte_sum(const u8 *p, unsigned n)

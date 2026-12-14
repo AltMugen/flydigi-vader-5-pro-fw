@@ -80,10 +80,9 @@ typedef struct {
     u8 id, len, buttons_lo, buttons_hi, lt, rt;
     u16 axes[4];
     u8 tail[6];
-} WireXReport;
-typedef WireXReport XReport _attribute_aligned_(4);
+} XReport;
 
-STATIC_ASSERT(axis_offset, offsetof(WireXReport, axes) == 6);
+STATIC_ASSERT(axis_offset, offsetof(XReport, axes) == 6);
 STATIC_ASSERT(xinput_report_size, sizeof(XReport) == XINPUT_SIZE);
 
 /* Both EE and EF occupy one report. EE byte 3 selects the payload format. */
@@ -98,7 +97,7 @@ typedef union {
             };
             struct {
                 u8 xinput_type;
-                WireXReport xinput;
+                XReport xinput;
             };
         };
         u8 checksum;
