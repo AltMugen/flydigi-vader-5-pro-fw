@@ -53,9 +53,9 @@ static void select_response(u8 kind)
 
 void set_axes(u16 *src, s16 *dst, unsigned mode, unsigned sample)
 {
-    int index = 2;
-    if ((u8)(mode - 1) < 5)
-        index = mode;
+    int index = mode;
+    if (!AXIS_MODE_VALID(mode))
+        index = AXIS_MODE_DEFAULT;
     unsigned mask = axis_table[index].mask;
     int limit = axis_table[index].limit;
     for (int i = 0; i < 4; i++) {
@@ -322,6 +322,9 @@ void init_input_state(void)
     reset_legacy_input(&controller_state, default_input_mode);
 }
 
+enum { MOTION_INTERVAL_US = 1000, MOTION_REPEAT_STEPS = 200, MOTION_THRESHOLD = 100 };
+
+/* Keep the cache in Y/X order and the USB bytes in X/Y order. */
 static inline void put_axes(const s16 *a)
 {
     u8 *axes = input_buffer.raw + offsetof(XReport, axes);
@@ -334,29 +337,29 @@ static inline void put_axes(const s16 *a)
 void service_motion(void)
 {
     s16 axes[4] = {0};
-    u8 motion_phase = mode_delay;
-    if (!motion_phase)
+    u8 phase = motion_state;
+    if (phase == MOTION_IDLE)
         return;
-    if (motion_phase == MOTION_WAIT) {
-        if (clock_time_exceed(motion_time, 1000)) {
-            first_motion = motion_time;
+    if (phase == MOTION_WAIT) {
+        if (clock_time_exceed(motion_start_tick, MOTION_INTERVAL_US)) {
+            first_motion_tick = motion_start_tick;
             set_axes(current_axes.values, axes, axis_filter_mode, 1);
             put_axes(axes);
             send_xinput(input_buffer.raw, XINPUT_SIZE);
-            mode_delay = MOTION_REPEAT;
-            repeat_time_ms = clock_time();
-            step = 0;
+            motion_state = MOTION_REPEAT;
+            motion_repeat_tick = clock_time();
+            motion_step = 0;
         }
-    } else if (clock_time_exceed(repeat_time_ms, 1000)) {
-        set_axes(current_axes.values, axes, axis_filter_mode, step);
+    } else if (clock_time_exceed(motion_repeat_tick, MOTION_INTERVAL_US)) {
+        set_axes(current_axes.values, axes, axis_filter_mode, motion_step);
         put_axes(axes);
-        if (motion_phase == MOTION_REPEAT) {
+        if (phase == MOTION_REPEAT) {
             send_xinput(input_buffer.raw, XINPUT_SIZE);
-            repeat_time_ms = clock_time();
-            if (++step >= 200) {
-                step = 0;
-                if (mode_delay)
-                    mode_delay = MOTION_IDLE;
+            motion_repeat_tick = clock_time();
+            if (++motion_step >= MOTION_REPEAT_STEPS) {
+                motion_step = 0;
+                if (motion_state)
+                    motion_state = MOTION_IDLE;
             }
         }
     }
@@ -366,8 +369,8 @@ void reset_motion(void)
 {
     memset(&previous_axes, 0, sizeof previous_axes);
     memset(&current_axes, 0, sizeof current_axes);
-    mode_delay = MOTION_IDLE;
-    motion_time = 0;
+    motion_state = MOTION_IDLE;
+    motion_start_tick = 0;
 }
 
 void service_input(void)
@@ -384,7 +387,7 @@ void service_input(void)
         Command *cmd = queue_front(&usb_reply_queue);
         if (cmd->length > REPORT_SIZE)
             cmd->length = REPORT_SIZE;
-        u8 report[35] = {0};
+        u8 report[REPLY_CAPACITY] = {0};
         memcpy(report, cmd->data, cmd->length);
         if (send_controller(report, cmd->length) == 1)
             queue_pop(&usb_reply_queue);
@@ -408,13 +411,13 @@ void service_input(void)
         current_axes.ly = get_le16(axis + 2);
         current_axes.rx = get_le16(axis + 4);
         current_axes.ry = get_le16(axis + 6);
-        mode_delay = MOTION_IDLE;
+        motion_state = MOTION_IDLE;
         for (int i = 0; i < 4; i++) {
             if (previous_axes.values[i] != current_axes.values[i] &&
-                abs(previous_axes.values[i] - current_axes.values[i]) > 100) {
+                abs(previous_axes.values[i] - current_axes.values[i]) > MOTION_THRESHOLD) {
                 previous_axes = current_axes;
-                mode_delay = MOTION_WAIT;
-                motion_time = clock_time();
+                motion_state = MOTION_WAIT;
+                motion_start_tick = clock_time();
                 break;
             }
         }

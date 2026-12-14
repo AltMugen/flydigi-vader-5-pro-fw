@@ -80,8 +80,8 @@ typedef union {
 } StickState;
 
 extern StickState previous_axes _attribute_aligned_(4), current_axes _attribute_aligned_(4);
-extern u8 mode_delay, step;
-extern u32 motion_time, first_motion, repeat_time_ms;
+extern u8 motion_state, motion_step;
+extern u32 motion_start_tick, first_motion_tick, motion_repeat_tick;
 
 void reset_motion(void);
 void service_motion(void);

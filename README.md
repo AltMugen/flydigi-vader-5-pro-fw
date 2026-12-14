@@ -192,6 +192,13 @@ mode values and verify that the surrounding RAM stays intact.
    can be distinguished from a reply to the current request. The scheduler
    favors fewer attempts and breaks ties by age. Commands expire after 30 ms.
 
+The receiver compares each filtered stick position with the last motion
+trigger as an unsigned 16-bit word. A difference above 100 starts a wait.
+After more than 1 ms it sends the first adjusted report, followed by up
+to 200 steps with alternating +1 and −1 offsets on unclipped axes. The
+[tests](tests/test_receiver.py) cover the threshold, a sign change, timer
+wraparound and a busy EP1 on the last step.
+
 The [controller](controller/host.c) tracks the state of six targets
 in 0x53 reports. Each target selects one or both bits in a pair of
 output flags. A 0x57 report with length 27 starts a 50 ms timeout.

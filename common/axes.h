@@ -7,8 +7,13 @@ typedef struct {
     u16 mask, limit;
 } AxisMode;
 
-/* The six modes quantize signed input and saturate near full travel. */
-extern const AxisMode axis_table[6] _attribute_aligned_(4);
+/* Each entry quantizes signed input and saturates near full travel. */
+enum { AXIS_MODE_DEFAULT = 2, AXIS_MODE_MAX = 5 };
+extern const AxisMode axis_table[AXIS_MODE_MAX + 1] _attribute_aligned_(4);
+
+/* Modes 1 through 5 are selectable. The firmware tests only the low
+ * byte of mode - 1 before using the original index. */
+#define AXIS_MODE_VALID(mode) ((u8)((mode) - 1) < AXIS_MODE_MAX)
 
 /* The controller calls the RAM routine from two paths. The receiver
  * filters one packed report directly in its USB service loop. */
@@ -21,8 +26,8 @@ static inline void filter_axes(u16 *axis, int mode)
     if (!axis)
         return;
     int idx = mode;
-    if ((u8)(mode - 1) > 4)
-        idx = 2;
+    if (!AXIS_MODE_VALID(mode))
+        idx = AXIS_MODE_DEFAULT;
     u16 mask = axis_table[idx].mask;
     u16 limit = axis_table[idx].limit;
     for (int i = 0; i < 4; i++) {

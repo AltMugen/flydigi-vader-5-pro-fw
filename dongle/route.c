@@ -98,7 +98,7 @@ static inline void process_input(u8 *p, u8 n)
     FullInput *input = (FullInput *)(p + offsetof(Report, input));
     u8 groups = input->groups;
     if (groups & GROUP_GAMEPAD) {
-        mode_delay = MOTION_IDLE;
+        motion_state = MOTION_IDLE;
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
         XReport report = {.len = sizeof report};
@@ -217,7 +217,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             queue_reply(p, n);
         }
     } else if (!p[0] && p[1] == XINPUT_SIZE) {
-        mode_delay = MOTION_IDLE;
+        motion_state = MOTION_IDLE;
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
         raw_length = n;

@@ -247,6 +247,42 @@ def motion(trace):
         assert endpoint_payload(writes, 1) == (report if delta else b"")
 
 
+def motion_limits(trace):
+    # The trigger compares cached unsigned words, even across a sign change.
+    for previous, current, triggered in ((924, 1024, False), (923, 1024, True),
+                                         (1124, 1024, False), (1125, 1024, True),
+                                         (0xFFC0, 0, True)):
+        ram = initial()
+        ram[offset("input_ready")] = 1
+        ram[offset("axis_filter_mode")] = 2
+        struct.pack_into("<BB4x4h", ram, offset("input_buffer"), 0, 20, current, 0, 0, 0)
+        struct.pack_into("<4H", ram, offset("previous_axes"), 0, previous, 0, 0)
+        start = 0xFFFFF000
+        usb(trace, ram, endpoint=1, tick=start)
+        assert ram[offset("motion_state")] == int(triggered)
+        assert struct.unpack_from("<H", ram, offset("previous_axes") + 2)[0] == (
+            current if triggered else previous)
+        for elapsed in (16000, 16001):
+            tick = (start + elapsed) & 0xFFFFFFFF
+            writes, _ = trace.run("service_motion", ram, tick=tick)
+            sent = triggered and elapsed > 16000
+            assert bool(endpoint_payload(writes, 1)) == sent
+            assert ram[offset("motion_state")] == int(triggered) + int(sent)
+            if sent:
+                assert struct.unpack_from("<I", ram, offset("first_motion_tick"))[0] == start
+                assert struct.unpack_from("<I", ram, offset("motion_repeat_tick"))[0] == tick
+
+    # Step 199 still sends a report. Busy EP1 also ends the repeat sequence.
+    for busy in (0, 1):
+        ram = initial()
+        ram[offset("motion_state")] = 2
+        ram[offset("motion_step")] = 198
+        for i, (phase, step) in enumerate(((2, 199), (0, 0), (0, 0)), 1):
+            writes, _ = trace.run("service_motion", ram, tick=16001 * i, busy_ep=busy)
+            assert bool(endpoint_payload(writes, 1)) == (i < 3 and not busy)
+            assert ram[offset("motion_state")] == phase and ram[offset("motion_step")] == step
+
+
 def desktop(trace):
     ram = initial()
     report = bytearray(32)
@@ -520,6 +556,7 @@ if __name__ == "__main__":
     channel_report(trace)
     xinput(trace)
     motion(trace)
+    motion_limits(trace)
     desktop(trace)
     compare_desktop(trace)
     feedback(trace)
