@@ -34,5 +34,7 @@ int check_image_crc(u32 initial, u32 base)
         image_crc_state = crc32_half_cal(image_crc_state, nibbles, crc4, 2 * (tail - 4));
     }
     flash_read_page(base + size - 4, 4, (u8 *)&stored);
-    return stored != image_crc_state;
+    if (stored != image_crc_state)
+        return 1;
+    return 0;
 }

@@ -46,8 +46,6 @@ $(BUILD):
 $(BUILD)/pm.o: CFLAGS += -fno-inline
 $(BUILD)/routes.o: CFLAGS += -fno-tree-forwprop
 $(BUILD)/input.o: CFLAGS += -fno-tree-vrp -fno-gcse
-# Keep the GCC estimate of loop iterations separate from the actual page size.
-$(BUILD)/checksum.o: CFLAGS += --param max-predicted-iterations=64
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
