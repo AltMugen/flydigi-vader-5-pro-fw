@@ -133,6 +133,49 @@ def usb(trace, ram, busy=False, *, endpoint=3, tick=0):
     return endpoint_payload(writes, endpoint)
 
 
+def link_timers(trace):
+    startup, disconnect = offset("startup_delay"), offset("disconnect_delay")
+    active, phase = offset("link_active"), offset("link_phase")
+    queue = offset("radio_tx_queue")
+    assert struct.unpack_from("<H", initial(), startup)[0] == 60000
+
+    # A nonzero frame count keeps refreshing the disconnect timer until
+    # service_link clears the statistics window, even across clock wrap.
+    for start in (0, 0xFFFF0000):
+        ram = initial()
+        struct.pack_into("<H", ram, offset("rx_frames"), 256)
+        struct.pack_into("<I", ram, offset("stats_time"), start)
+        for elapsed in (16000000, 16000001):
+            tick = (start + elapsed) & 0xFFFFFFFF
+            trace.run("service_link", ram, tick=tick)
+            present = elapsed == 16000000
+            assert struct.unpack_from("<H", ram, offset("rx_frames"))[0] == (256 if present else 0)
+            writes, calls = trace.run("tick_link", ram)
+            assert calls == ([("pullup", 0xB5)] if present else [])
+            assert ram[phase] == 1 and ram[active] == present
+            assert struct.unpack_from("<H", ram, disconnect)[0] == 1999 + present
+            assert [v for a, n, v in writes if a == RAM + active] == ([1, 1] if present else [0])
+
+    # Both countdowns act on the tick after reaching zero. Only a lost
+    # established link resets the queues and feedback repeats.
+    for monitoring, test in product((0, 1), repeat=2):
+        ram = initial()
+        ram[phase] = monitoring
+        ram[offset("receiver_config") + 6] = test
+        ram[queue + 6] = 2
+        ram[offset("repeat_count")] = 17
+        timer = disconnect if monitoring else startup
+        struct.pack_into("<H", ram, timer, 1)
+        _, calls = trace.run("tick_link", ram)
+        assert not calls and ram[phase] == monitoring and ram[timer:timer + 2] == bytes(2)
+        _, calls = trace.run("tick_link", ram)
+        assert calls == ([] if test else [("pullup", 0x35)])
+        assert ram[phase] == 1 and not ram[active]
+        cleared = monitoring and not test
+        assert ram[queue + 6] == (0 if cleared else 2)
+        assert ram[offset("repeat_count")] == (0 if cleared else 17)
+
+
 def channel_report(trace):
     # Each channel contributes its first RSSI value, regardless of arrival order.
     channels = bytes(range(7, 77, 7))
@@ -553,6 +596,7 @@ if __name__ == "__main__":
     trace = Trace()
     forwarding(trace)
     queued_replies(trace)
+    link_timers(trace)
     channel_report(trace)
     xinput(trace)
     motion(trace)

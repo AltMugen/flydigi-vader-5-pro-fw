@@ -77,6 +77,8 @@ void short_reply(void);
 void start_response(int length);
 
 /* Link timing and channel selection. */
+enum { LINK_STARTUP, LINK_MONITOR };
+enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
 extern u8 phase, connected, timed_out, received;
 extern u8 link_phase, link_active, alternate, saw_data, saw_sync;
 extern u16 timer_period, startup_delay, disconnect_delay, hold_ticks;

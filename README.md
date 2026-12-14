@@ -192,6 +192,13 @@ mode values and verify that the surrounding RAM stays intact.
    can be distinguished from a reply to the current request. The scheduler
    favors fewer attempts and breaks ties by age. Commands expire after 30 ms.
 
+The [link timer](dongle/status.c) uses a 60,000-tick startup delay and a
+2,000-tick disconnect delay. The main loop clears the received frame count
+once per second. Until that reset, a single frame keeps refreshing the
+disconnect timer. Both timers expire on the tick after reaching zero.
+Outside test mode, losing an established link also clears the queues and
+motor repeats.
+
 The receiver compares each filtered stick position with the last motion
 trigger as an unsigned 16-bit word. A difference above 100 starts a wait.
 After more than 1 ms it sends the first adjusted report, followed by up

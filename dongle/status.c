@@ -77,20 +77,22 @@ void reset_link(void)
 
 void tick_link(void)
 {
+    /* service_link clears the frame count once per statistics window. */
     if (!rx_frames)
         link_active = 0;
     else
         link_active = 1;
     if (link_active) {
+        /* The firmware writes link_active again after updating the timer. */
         usb_dp_pullup_en(1);
-        link_phase = 1;
-        disconnect_delay = 2000;
+        link_phase = LINK_MONITOR;
+        disconnect_delay = DISCONNECT_TICKS;
         link_active = 1;
         return;
     }
-    /* Phase zero has its own startup timer below. */
+
     switch (link_phase) {
-        case 1:
+        case LINK_MONITOR:
             if (disconnect_delay) {
                 --disconnect_delay;
                 return;
@@ -101,16 +103,17 @@ void tick_link(void)
             }
             break;
     }
-    if (!link_phase) {
-        if (!startup_delay) {
-            link_phase = 1;
-            if (!link_active && !receiver_config.test_enabled) {
-                usb_dp_pullup_en(0);
-                link_timeout();
-            }
-        } else
-            --startup_delay;
-    }
+    /* The stock handler reads the phase again after reset_link. */
+    if (link_phase != LINK_STARTUP)
+        return;
+    if (!startup_delay) {
+        link_phase = LINK_MONITOR;
+        if (!link_active && !receiver_config.test_enabled) {
+            usb_dp_pullup_en(0);
+            link_timeout();
+        }
+    } else
+        --startup_delay;
 }
 
 u8 channel_info(u8 item)

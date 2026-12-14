@@ -5,7 +5,7 @@
 /* The SDK startup clears the entire state group. */
 #define RX_BSS _attribute_session_(".bss.receiver")
 
-u16 startup_delay = 60000;
+u16 startup_delay = STARTUP_TICKS;
 u32 pairing_access_code = DEFAULT_PAIR_ID;
 
 RX_BSS u16 report_count = 0;
@@ -48,7 +48,7 @@ RX_BSS u8 confirmations = 0;
 RX_BSS u16 busy_count = 0;
 RX_BSS u32 last_tick = 0;
 RX_BSS u16 fast_frames = 0;
-RX_BSS u8 link_phase = 0;
+RX_BSS u8 link_phase = LINK_STARTUP;
 RX_BSS u16 normal_frames = 0;
 RX_BSS u8 previous_usb = 0, received = 0;
 RX_BSS volatile int idle_time = 0;
