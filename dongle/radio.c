@@ -49,9 +49,7 @@ void setup_radio(void)
     reg_rf_irq_mask |= FLD_RF_IRQ_TX | FLD_RF_IRQ_RX;
     timer0_set_mode(TIMER_MODE_SYSCLK, 0, TIMER_COUNTS_PER_MS);
     timer_start(TIMER0);
-    emi.state = TONE_IDLE;
-    emi.channel = 0;
-    emi.power = 0;
+    reset_tone();
 }
 
 static inline int finish_pairing(void)

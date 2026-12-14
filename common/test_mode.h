@@ -11,14 +11,20 @@
 enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART };
 typedef struct {
     u8 state, channel, power;
-#ifdef F5_CONTROLLER
     u8 reserved;
-#endif
 } ToneTest;
 
 extern ToneTest emi;
 void read_mode(u8 *power, u8 *channel);
 u8 set_test_mode(u8 command, u8 power, u8 channel);
+
+/* Both images leave the fourth byte of the tone state untouched. */
+static inline void reset_tone(void)
+{
+    emi.state = TONE_IDLE;
+    emi.channel = 0;
+    emi.power = 0;
+}
 
 static inline int test_mode_active(void)
 {

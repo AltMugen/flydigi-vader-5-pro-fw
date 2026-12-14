@@ -128,9 +128,7 @@ void init_link(void)
     rf_tx_staged = 0;
     ef_in_flight = 0;
     last_ef = 1;
-    emi.state = TONE_IDLE;
-    emi.channel = 0;
-    emi.power = 0;
+    reset_tone();
 }
 
 void init_io(void)

@@ -22,9 +22,7 @@ u8 set_test_mode(u8 command, u8 power, u8 channel)
     switch (command) {
         case TONE_EXIT:
             stop_tone();
-            emi.state = TONE_IDLE;
-            emi.channel = 0;
-            emi.power = 0;
+            reset_tone();
             enable_test_mode(0);
             break;
         case TONE_SET:

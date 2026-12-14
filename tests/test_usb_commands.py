@@ -132,7 +132,8 @@ def tone(stock, linked):
         active = ENABLED if phase else 0
         channel, level = 21, 12
         ram[MODE] = active
-        ram[TONE:TONE + 3] = bytes([phase, channel, level])
+        # The byte following the three tone fields survives even an EXIT.
+        ram[TONE:TONE + 4] = bytes([phase, channel, level, 0xA7])
         ram[REQUEST - RAM:REQUEST - RAM + 7] = bytes([0x5A, 0xA5, 0xF3, 4, op, power, 37])
         result = linked.run(ram, busy)
         assert stock.run(ram, busy) == result, (phase, op, power, busy)
@@ -150,7 +151,7 @@ def tone(stock, linked):
             phase += 1
             active, channel, level = ENABLED, 37, power
         assert state[MODE] == active
-        assert state[TONE:TONE + 3] == bytes([phase, channel, level])
+        assert state[TONE:TONE + 4] == bytes([phase, channel, level, 0xA7])
 
         prefix = bytes([0x5A, 0xA5, 0xF3, 6, accepted, active == ENABLED, level, channel])
         reply = prefix + bytes([sum(prefix[2:]) & 255]) + bytes(23)

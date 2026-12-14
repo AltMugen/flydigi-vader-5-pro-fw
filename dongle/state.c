@@ -38,7 +38,7 @@ RX_BSS volatile u32 tx_power_timer = 0;
 RX_BSS int power_ctrl_state = 0;
 RX_BSS u16 ota_index = 0, timeouts = 0;
 RX_BSS ToneTest emi = {.state = TONE_IDLE};
-RX_BSS u8 usb_ota_running _attribute_aligned_(4) = 0;
+RX_BSS u8 usb_ota_running = 0;
 RX_BSS RxSlot *volatile frame = 0;
 RX_BSS volatile u8 channel_index = 0;
 RX_BSS u16 tx_count = 0;
