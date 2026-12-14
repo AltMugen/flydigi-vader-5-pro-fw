@@ -76,6 +76,9 @@ dev:
 $(BUILD):
 	@mkdir -p $@
 
+# The SDK's pm.o calls clock_time and irq_disable as local functions.
+$(BUILD)/pm.o: CFLAGS += -fno-inline
+
 # Rebuild the driver archive from one object per source, in filename order.
 # The B80 1.5.0 archive contains two identical copies of random.o.
 DRIVER_MEMBERS = $(sort $(shell $(CROSS)ar t "$(SDK_LIB)"))

@@ -2,28 +2,13 @@
  * different cpu_wakeup_init in the same RAM section as the other routines. */
 #include "lib/include/pm.h"
 #include "analog.h"
+#include "timer.h"
+#include "irq.h"
 #include "lib/include/otp/otp_base.h"
 #include "lib/include/otp/otp_read.h"
 #include "lib/include/rf_drv.h"
 
 extern void start_suspend(void);
-extern void sleep_us(unsigned long us);
-
-enum { SYSTEM_TICKS_PER_US = 16 };
-
-/* As in the B80 PM library, keep these register accesses in flash.
- * The SDK application headers inline both helpers into the RAM callers. */
-static _attribute_no_inline_ unsigned long clock_time(void)
-{
-    return reg_system_tick;
-}
-
-static _attribute_no_inline_ unsigned char irq_disable(void)
-{
-    unsigned char enabled = reg_irq_en;
-    reg_irq_en = 0;
-    return enabled;
-}
 
 unsigned char otp_program_flag = 0;
 unsigned char g_chip_version = 0;
@@ -145,7 +130,7 @@ _attribute_ram_code_sec_ void pm_wait_xtal_ready(void)
         for (j = 0; j < 50; ++j) {
             CLOCK_DLY_1_CYC;
         }
-        if (clock_time() - t > 20 * SYSTEM_TICKS_PER_US)
+        if (clock_time() - t > 20 * CLOCK_16M_SYS_TIMER_CLK_1US)
             break;
     }
     if (i == g_pm_xtal_stable_loopnum) {
@@ -220,7 +205,7 @@ _attribute_ram_code_sec_ void cpu_set_32k_tick(unsigned int tick)
     }
 }
 
-static _attribute_no_inline_ void pwm_kick_32k_pad(unsigned int us)
+static void pwm_kick_32k_pad(unsigned int us)
 {
     reg_clk_sel = (unsigned char)SYS_CLK_16M_Crystal;
     reg_pwm_clk = 0xf3;
@@ -237,7 +222,7 @@ static _attribute_no_inline_ void pwm_kick_32k_pad(unsigned int us)
     reg_pwm0_enable = 0;
 }
 
-static _attribute_no_inline_ int pwm_kick_32k_pad_times(unsigned int count)
+static int pwm_kick_32k_pad_times(unsigned int count)
 {
     analog_write(0x2d, 0x95);
     analog_write(5, 0);
@@ -251,7 +236,7 @@ static _attribute_no_inline_ int pwm_kick_32k_pad_times(unsigned int count)
     return 1;
 }
 
-static _attribute_no_inline_ void cpu_wakeup_no_deepretn_back_init(void)
+static void cpu_wakeup_no_deepretn_back_init(void)
 {
     if (blt_miscParam.pad32k_en)
         pwm_kick_32k_pad_times(10);
