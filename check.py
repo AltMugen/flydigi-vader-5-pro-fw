@@ -33,19 +33,26 @@ def check_provenance():
 
 def check_make():
     # Compare the complete application objects, including symbols and relocations.
-    # The SDK's pm.o changes the link addresses of other functions.
     dev = ROOT / "out/make"
     exact = ROOT / "out/make-exact"
     if (exact / "F5-RF-1048.bin").read_bytes() != image():
         raise AssertionError("Makefile image differs from stock")
 
-    objects = {unit + ".o" for origin, _, unit, _ in inputs() if origin == "c"}
+    if (dev / "F5-RF-dev.bin").read_bytes() != image():
+        raise AssertionError("portable C packer differs from stock")
+    raw = (exact / "F5-RF-1048.raw").read_bytes()
+    if raw != (dev / "F5-RF-dev.raw").read_bytes():
+        raise AssertionError("different ELF payloads before packaging")
+    if raw[6:8] != bytes(2) or raw[:6] + raw[8:] != image()[:6] + image()[8:-4]:
+        raise AssertionError("unexpected packaging changes")
+
+    objects = {unit + ".o" for origin, _, unit, _ in inputs() if origin in ("c", "pm")}
     if not objects:
         raise AssertionError("no application objects")
     for name in sorted(objects):
         if (dev / name).read_bytes() != (exact / name).read_bytes():
             raise AssertionError(("application object differs", name))
-    print(f"{len(objects)} identical application objects including relocations", flush=True)
+    print(f"{len(objects)} identical application and PM objects including relocations", flush=True)
 
 
 def main():
@@ -55,6 +62,7 @@ def main():
     if "--make" in sys.argv:
         check_make()
     for suite in (
+        "pm",
         "selector",
         "routines",
         "input_path",

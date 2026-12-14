@@ -2,15 +2,13 @@
 
 import hashlib
 import os
-import re
 import struct
 import subprocess
 import sys
 import zlib
 from pathlib import Path
 
-from match import BASE, ROOT, elf_rows, sections
-from pm_prefix import driver_objects
+from match import BASE, ROOT, archive, elf_rows, sections
 
 SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_150")).resolve()
 CHIP = SDK / "chip/B80"
@@ -90,17 +88,12 @@ def build():
     os.environ["PATH"] = str(TOOL) + os.pathsep + os.environ["PATH"]
     os.environ["TMP"] = os.environ["TEMP"] = str(O)
     print(run("gcc", "--version").decode().splitlines()[0], flush=True)
-    # The SDK has an unused two-byte field in front of the marker at offset 8.
-    # Preserve the stock header value as metadata. Its exact meaning is unknown.
-    boot = (CHIP / "boot/cstartup_flash.S").read_text(encoding="utf-8")
-    boot, n = re.subn(
-        r"(?m)^\s*\.org\s+0x8\s*$", r"\n\t.org 0x6\n\t.short 0x025d\n\t.org 0x8", boot
-    )
-    if n != 1:
-        raise ValueError("unexpected vectors")
-    (O / "boot.S").write_text(boot, encoding="utf-8")
     path = CHIP / "drivers/lib/libdriver.a"
-    lib = driver_objects(path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != (
+        "0b38a40d776571b3928149a4900e1960ebfc5bed59ca3d6469f7a628417fef12"
+    ):
+        raise ValueError("expected B80 SDK 1.5.0 library")
+    lib = dict(archive(path))
     targets = {}
     sym = (ROOT / "symbols.ld").read_text()
     ld = [sym, "SECTIONS", "{"]
@@ -111,20 +104,13 @@ def build():
         if obj not in targets:
             targets[obj] = group
             if group == "lib":
-                if obj == "pm":
-                    (O / "pm-local.o").write_bytes(lib["pm.o"])
-                    run(
-                        "objcopy",
-                        "--globalize-symbol=cpu_wakeup_no_deepretn_back_init",
-                        "pm-local.o",
-                        "pm.o",
-                    )
-                else:
-                    (O / (obj + ".o")).write_bytes(lib[obj + ".o"])
+                (O / (obj + ".o")).write_bytes(lib[obj + ".o"])
+            elif group == "pm":
+                compile_obj(obj, ROOT / "pm.c", "-fno-inline")
             elif group in ["c", "meta", "data"]:
                 compile_obj(obj, ROOT / (obj + ".c"))
             elif obj == "boot":
-                compile_obj(obj, O / "boot.S")
+                compile_obj(obj, CHIP / "boot/cstartup_flash.S")
             elif obj == "div_mod":
                 compile_obj(obj, SDK / "common/div_mod.S")
             elif obj == "string":
@@ -195,10 +181,23 @@ TARGET_SIZE = 27380
 TARGET_HASH = "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
 
 
+def packaged_rows(elf):
+    """Account for the two check-type bytes added after linking by tl_check_fw2."""
+    for addr, origin, name, data in elf_rows(elf):
+        if addr:
+            yield addr, origin, name, data
+            continue
+        if data[6:12] != b"\0\0KNLT":
+            raise ValueError("unexpected SDK boot header")
+        yield 0, origin, name, data[:6]
+        yield 6, "meta", "check_type", bytes([0x5D, 2])
+        yield 8, origin, name + "_body", data[8:]
+
+
 def try_finalize(elf):
     """Coverage gate. No reference image or unchecked area can enter this output."""
     result = bytearray()
-    for a, _, name, body in sorted(elf_rows(elf)):
+    for a, _, name, body in sorted(packaged_rows(elf)):
         if a < len(result):
             raise ValueError(("overlap", name))
         if a != len(result):

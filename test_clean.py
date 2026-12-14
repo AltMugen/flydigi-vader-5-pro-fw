@@ -25,7 +25,6 @@ def clean_build():
         for name in (
             "build.py",
             "match.py",
-            "pm_prefix.py",
             "layout.txt",
             "symbols.ld",
         )

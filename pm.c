@@ -1,0 +1,263 @@
+/* B80 power management used by this image. Reconstructed against the
+ * SDK 1.5.0 driver object. The F5-specific wakeup path is in wakeup.c. */
+#include "lib/include/pm.h"
+#include "analog.h"
+#include "irq.h"
+#include "timer.h"
+#include "lib/include/otp/otp_base.h"
+
+extern void start_suspend(void);
+unsigned char otp_program_flag = 0;
+unsigned char g_chip_version = 0;
+
+cpu_pm_handler_t cpu_sleep_wakeup_and_longsleep;
+pm_para_t pmParam;
+pm_tim_recover_handler_t pm_tim_recover;
+check_32k_clk_handler_t pm_check_32k_clk_stable = 0;
+unsigned int g_pm_watchdog_enable = 0;
+
+volatile pm_r_delay_cycle_s g_pm_r_delay_cycle = {15, 7};
+volatile pm_early_wakeup_time_us_s g_pm_early_wakeup_time_us = {900, 590, 1090, 1100};
+
+_attribute_data_retention_ unsigned int g_pm_suspend_delay_us = 200;
+_attribute_data_retention_ unsigned int g_pm_xtal_stable_suspend_nopnum = 250;
+_attribute_data_retention_ unsigned int g_pm_xtal_stable_loopnum = 10;
+_attribute_data_retention_
+    _attribute_aligned_(4) static unsigned char g_pm_suspend_power_cfg = 0x83;
+_attribute_data_retention_ suspend_handler_t func_before_suspend;
+_attribute_data_retention_ misc_para_t blt_miscParam;
+_attribute_data_retention_ _attribute_aligned_(4) unsigned char tl_24mrc_cal = 0x80;
+_attribute_data_retention_ unsigned int RAM_CRC_EN_16KRAM_TIME = 40000000;
+_attribute_data_retention_ unsigned int RAM_CRC_EN_32KRAM_TIME = 96000000;
+_attribute_data_retention_ _attribute_aligned_(4) unsigned short tl_multi_addr;
+_attribute_data_retention_ unsigned int tick_32k_calib;
+_attribute_data_retention_ unsigned int tick_cur;
+_attribute_data_retention_ unsigned int tick_32k_cur;
+_attribute_data_retention_ _attribute_aligned_(4) unsigned char pm_long_suspend;
+
+/* The SDK also exports these timing setters. They share the retention
+ * variables above. This image links only pm_set_suspend_power_cfg. */
+void pm_set_wakeup_time_param(pm_r_delay_cycle_s param)
+{
+    g_pm_r_delay_cycle.deep_r_delay_cycle = param.deep_r_delay_cycle;
+    g_pm_r_delay_cycle.suspend_ret_r_delay_cycle = param.suspend_ret_r_delay_cycle;
+    unsigned short deep = ((g_pm_r_delay_cycle.deep_r_delay_cycle + 1) * 125) >> 1;
+    unsigned short suspend = ((g_pm_r_delay_cycle.suspend_ret_r_delay_cycle + 1) * 125) >> 1;
+    g_pm_early_wakeup_time_us.suspend = suspend + 200 + g_pm_suspend_delay_us;
+    g_pm_early_wakeup_time_us.deep_ret = suspend + 90;
+    g_pm_early_wakeup_time_us.deep = deep + 90;
+    if (g_pm_early_wakeup_time_us.deep < g_pm_early_wakeup_time_us.suspend)
+        g_pm_early_wakeup_time_us.min = g_pm_early_wakeup_time_us.suspend + 200;
+    else
+        g_pm_early_wakeup_time_us.min = g_pm_early_wakeup_time_us.deep + 200;
+}
+
+void pm_set_xtal_stable_timer_param(unsigned int delay_us, unsigned int loopnum,
+                                    unsigned int nopnum)
+{
+    g_pm_xtal_stable_suspend_nopnum = nopnum;
+    g_pm_xtal_stable_loopnum = loopnum;
+    g_pm_suspend_delay_us = delay_us;
+    g_pm_early_wakeup_time_us.suspend =
+        delay_us + 200 + (((g_pm_r_delay_cycle.suspend_ret_r_delay_cycle + 1) * 125) >> 1);
+    if (g_pm_early_wakeup_time_us.deep < g_pm_early_wakeup_time_us.suspend)
+        g_pm_early_wakeup_time_us.min = g_pm_early_wakeup_time_us.suspend + 200;
+    else
+        g_pm_early_wakeup_time_us.min = g_pm_early_wakeup_time_us.deep + 200;
+}
+
+void pm_set_suspend_power_cfg(pm_suspend_power_cfg_e value, unsigned char on_off)
+{
+    if (!on_off)
+        g_pm_suspend_power_cfg |= value;
+    else
+        g_pm_suspend_power_cfg &= ~value;
+}
+
+void bls_pm_registerFuncBeforeSuspend(suspend_handler_t func)
+{
+    func_before_suspend = func;
+}
+
+_attribute_ram_code_sec_noinline_ void pm_wait_bbpll_done(void)
+{
+    unsigned char saved = analog_read(0x81);
+    analog_write(0x81, saved | BIT(6));
+    for (unsigned char i = 0; i < 3; ++i) {
+        for (volatile unsigned char delay = 0; delay < 30; ++delay) {
+            CLOCK_DLY_1_CYC;
+        }
+        if (analog_read(0x88) & BIT(5)) {
+            analog_write(0x81, saved & ~BIT(6));
+            break;
+        }
+        if (i == 0)
+            analog_write(1, 0x4e);
+        else if (i == 1)
+            analog_write(1, 0x4b);
+        else
+            analog_write(0x81, saved & ~BIT(6));
+    }
+}
+
+_attribute_ram_code_sec_noinline_ void crystal_manual_settle(void)
+{
+    unsigned char v = analog_read(0x40);
+    analog_write(0x40, v | BIT(1));
+    analog_write(0x40, v & ~BIT(1));
+    v = analog_read(5);
+    analog_write(5, v | BIT(3));
+    analog_write(5, v & ~BIT(3));
+}
+
+_attribute_ram_code_sec_noinline_ void start_reboot(void)
+{
+    irq_disable();
+    reg_pwdn_ctrl = BIT(5);
+    while (1) {
+    }
+}
+
+_attribute_ram_code_sec_noinline_ void pm_wait_xtal_ready(void)
+{
+    /* Both delay loops and the timer sample use volatile storage in the SDK. */
+    volatile unsigned int j, i, t;
+    reg_system_ctrl |= FLD_SYSTEM_TIMER_MANUAL_EN;
+    for (i = 0; i < g_pm_xtal_stable_loopnum; ++i) {
+        t = clock_time();
+        for (j = 0; j < 50; ++j) {
+            CLOCK_DLY_1_CYC;
+        }
+        if (clock_time() - t > 320)
+            break;
+    }
+    if (i == g_pm_xtal_stable_loopnum) {
+        analog_write(0x3a, analog_read(0x3a) | BIT(1));
+        start_reboot();
+    }
+    reg_system_ctrl &= ~FLD_SYSTEM_TIMER_MANUAL_EN;
+}
+
+_attribute_ram_code_sec_noinline_ void sleep_start(void)
+{
+    analog_write(0x34, g_pm_suspend_power_cfg);
+    analog_write(0xe4, 0x10);
+    analog_write(0x82, 0x85);
+    if (otp_program_flag)
+        otp_set_deep_standby_mode();
+    else
+        reg_gpio_pe_ie = 0;
+    start_suspend();
+    crystal_manual_settle();
+    if (otp_program_flag)
+        otp_set_active_mode();
+    else
+        reg_gpio_pe_ie = 15;
+    analog_write(0x82, 0x65);
+    analog_write(0xe4, 0);
+    analog_write(0x34, 0x80);
+    volatile unsigned int i;
+    if (otp_program_flag) {
+        unsigned int delay = g_pm_xtal_stable_suspend_nopnum - 60;
+        for (i = 0; i < delay; ++i) {
+            CLOCK_DLY_1_CYC;
+        }
+    } else {
+        for (i = 0; i < g_pm_xtal_stable_suspend_nopnum; ++i) {
+            CLOCK_DLY_1_CYC;
+        }
+    }
+    pm_wait_xtal_ready();
+    pm_wait_bbpll_done();
+}
+
+_attribute_ram_code_sec_noinline_ unsigned int pm_get_32k_tick(void)
+{
+    /* The analog counter is read one byte at a time across clock domains. */
+    unsigned int previous = 0;
+    for (unsigned int i = 0;; ++i) {
+        unsigned int tick = analog_read(0x43);
+        tick = (tick << 8) + analog_read(0x42);
+        tick = (tick << 8) + analog_read(0x41);
+        tick = (tick << 8) + analog_read(0x40);
+        if (i) {
+            if (tick - previous <= 1)
+                return tick;
+            if ((tick ^ previous) == 1)
+                return previous;
+        }
+        previous = tick;
+    }
+}
+
+_attribute_ram_code_sec_noinline_ void cpu_set_32k_tick(unsigned int tick)
+{
+    reg_system_ctrl |= FLD_SYSTEM_32K_WR_EN;
+    while (reg_system_status & FLD_SYSTEM_32K_TIMER_BUSY) {
+    }
+    reg_system_32k_tick_wt = tick;
+    reg_system_status = FLD_SYSTEM_32K_TIMER_SYCN_TRIG;
+    CLOCK_DLY_10_CYC;
+    CLOCK_DLY_6_CYC;
+    while (reg_system_status & FLD_SYSTEM_32K_TIMER_SYCN_TRIG) {
+    }
+}
+
+static void pwm_kick_32k_pad(unsigned int us)
+{
+    reg_clk_sel = 0x43;
+    reg_pwm_clk = 0xf3;
+    reg_gpio_func_mux(GPIO_PC2) = 3;
+    reg_gpio_pc_gpio = 0xfb;
+    reg_pwm_cycle(0) = (2 << 16) | 1;
+    reg_pwm0_enable = 1;
+    sleep_us(us);
+    reg_clk_sel = 6;
+    reg_pwm_clk = 0;
+    reg_pwm_cycle(0) = 0;
+    reg_gpio_pc_gpio = 0xff;
+    reg_gpio_func_mux(GPIO_PC2) = 0;
+    reg_pwm0_enable = 0;
+}
+
+static int pwm_kick_32k_pad_times(unsigned int count)
+{
+    analog_write(0x2d, 0x95);
+    analog_write(5, 0);
+    for (int i = 0; i < count; i++) {
+        pwm_kick_32k_pad(10000);
+        unsigned int start = pm_get_32k_tick();
+        sleep_us(305);
+        if (pm_get_32k_tick() != start)
+            return 0;
+    }
+    return 1;
+}
+
+void cpu_wakeup_no_deepretn_back_init(void)
+{
+    if (blt_miscParam.pad32k_en)
+        pwm_kick_32k_pad_times(10);
+    else
+        rc_32k_cal();
+}
+
+void cpu_set_gpio_wakeup(GPIO_PinTypeDef pin, GPIO_LevelTypeDef pol, int en)
+{
+    unsigned char mask = pin;
+    unsigned char group = pin >> 8;
+    unsigned char reg = group == 5 ? 0x24 : 0x20 + group;
+    unsigned char tmp = analog_read(reg);
+    if (pol)
+        tmp &= ~mask;
+    else
+        tmp |= mask;
+    analog_write(reg, tmp);
+    reg = group == 5 ? 0x29 : 0x25 + group;
+    tmp = analog_read(reg);
+    if (en)
+        tmp |= mask;
+    else
+        tmp &= ~mask;
+    analog_write(reg, tmp);
+}

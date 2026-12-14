@@ -5,15 +5,15 @@ import hashlib
 import sys
 import zlib
 
-from build import ELF, TARGET_HASH, TARGET_SIZE, O
-from match import elf_rows, image, read
+from build import ELF, TARGET_HASH, TARGET_SIZE, O, packaged_rows
+from match import image, read
 
 
 def blocks(data, stock):
     pos = 0
     contiguous = True
     crc = 0
-    for a, kind, title, b in sorted(elf_rows(data)):
+    for a, kind, title, b in sorted(packaged_rows(data)):
         if a < pos or a + len(b) > len(stock):
             raise ValueError(("section bounds", title))
         if a > pos:
@@ -66,7 +66,8 @@ def verify():
         f"{exact} / {len(s)} B ({exact / len(s):.2%}) exact",
         f"{missing} missing, {diff} in mismatched sections, {len(s) - exact} left",
         " ".join(
-            f"{k}={totals[k]}" for k in ["c", "asm", "sdk", "lib", "data", "meta", "pad", "crc"]
+            f"{k}={totals[k]}"
+            for k in ["c", "asm", "sdk", "pm", "lib", "data", "meta", "pad", "crc"]
         ),
     ]
     nwrong = sum(len(r[-1]) for r in rows)

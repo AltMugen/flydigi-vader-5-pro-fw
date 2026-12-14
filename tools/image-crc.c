@@ -1,4 +1,4 @@
-/* Append the controller image's little-endian CRC32 (no final inversion). */
+/* Set the B80 image check type and append the little-endian CRC32 (no final inversion). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,11 +19,14 @@ int main(int argc, char **argv)
     int failed = ferror(input);
     fclose(input);
     if (failed || n < 32 || n > sizeof data - 4 || n % 16 ||
-        data[6] != 0x5d || data[7] != 2 ||
+        data[6] != 0 || data[7] != 0 ||
         data[8] != 'K' || data[9] != 'N' || data[10] != 'L' || data[11] != 'T') {
         fprintf(stderr, "Invalid length or boot header\n");
         return 1;
     }
+    /* Same header fields written by the SDK's tl_check_fw2 after objcopy. */
+    data[6] = 0x5d;
+    data[7] = 2;
     uint32_t crc = UINT32_MAX;
     for (size_t i = 0; i < n; ++i) {
         crc ^= data[i];

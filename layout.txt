@@ -13,7 +13,7 @@ c 0fa4 stock byte_sum
 c 147c stock stage_ef
 lib 15e0 otp_base .ram_code
 lib 16b8 otp_read .ram_code
-lib 16d8 pm .ram_code
+pm 16d8 pm .ram_code
 lib 1c00 pm_32k_rc .ram_code
 lib 1ffc rf_drv .ram_code
 lib 201c otp .ram_code
@@ -30,7 +30,7 @@ sdk 2a44 timer timer0_set_mode timer_start
 sdk 2b3c uart IsPrime uart_init_baudrate uart_dma_enable uart_send_dma uart_recbuff_init uart_is_parity_error uart_clear_parity_error uart_set_pin_mux uart_gpio_set uart_mask_error_irq_enable
 sdk 2ef8 usbhw usbhw_enable_manual_interrupt usbhw_read_ctrl_ep_u16
 c 5b74 stock has_ef clear_ef
-lib 5ee4 pm clock_time irq_disable pwm_kick_32k_pad.clone.1 pm_set_suspend_power_cfg pwm_kick_32k_pad_times.clone.0 cpu_wakeup_no_deepretn_back_init cpu_set_gpio_wakeup
+pm 5ee4 pm clock_time irq_disable pwm_kick_32k_pad.clone.1 pm_set_suspend_power_cfg pwm_kick_32k_pad_times.clone.0 cpu_wakeup_no_deepretn_back_init cpu_set_gpio_wakeup
 lib 606c random adc_rng_result rng_init random_generator_init rand
 lib 6274 rf_drv rf_mode_init rf_set_pri_2M_mode rf_set_channel rf_set_power_level_index rf_rx_buffer_set rf_turn_off_internal_cap rf_update_internal_cap
 sdk 6500 flash .rodata.C.0.*
@@ -38,11 +38,11 @@ lib 67fc rf_drv .rodata.rf_chn_table
 sdk 680c adc .retention_data
 sdk 6818 clock .retention_data
 sdk 681c flash .retention_data
-lib 6824 pm .retention_data
+pm 6824 pm .retention_data
 lib 685c random .retention_data
 lib 6864 rf_drv .retention_data
 sdk 6868 flash .data.flash_support_mid
-lib 6a98 pm .data.g_pm_r_delay_cycle .data.g_pm_early_wakeup_time_us
+pm 6a98 pm .data.g_pm_r_delay_cycle .data.g_pm_early_wakeup_time_us
 lib 6aa4 otp .data.g_pce_timeout
 meta 6aa8 metadata .sdk_version
 c 0634 radio irq_handler
