@@ -9,6 +9,7 @@
 #include "update.h"
 #include "desktop.h"
 #include "packet.h"
+#include "io_stats.h"
 
 enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
 
@@ -109,6 +110,6 @@ extern u8 short_command_packets[8][8];
 
 /* Only the periodic reset is visible for these counters. Names give their RAM addresses. */
 extern u16 stat_0x842F84, stat_0x842FE0, stat_0x842FE2, stat_0x842FEA, stat_0x842FFA;
-extern u16 stat_0x8431DC, stat_0x843954[4], stat_0x843ADA;
+extern u16 stat_0x8431DC;
 
 #endif

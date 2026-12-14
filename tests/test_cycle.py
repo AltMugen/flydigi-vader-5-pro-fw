@@ -5,6 +5,7 @@ intercepted in Unicorn. No clock, device or radio access. byte_sum executes norm
 import random
 import struct
 
+from io_stats import check_io_stats, stats_tick
 from tc32 import Routine, images, u
 
 from unicorn.arm_const import (
@@ -93,7 +94,9 @@ class Cycle(Routine):
         self.accept = accept
         self.c.mem_write(0x800508, bytes([gpio]))
         self.c.mem_write(0x800740, struct.pack("<I", tick))
-        _, out = self.call(bytes(ram))
+        start = struct.unpack_from("<I", ram, stats_tick - 0x840000)[0]
+        writes, out = self.call(bytes(ram))
+        check_io_stats(writes, ((tick - start) & 0xFFFFFFFF) > 16000000)
         assert [e[0] for e in self.events[:4]] == [0x50B8, 0x3490, 0x3FE0, 0x45F4]
         return self.events, out
 

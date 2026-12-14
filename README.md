@@ -160,6 +160,13 @@ The source organization, names and some buffer capacities are inferred.
 The `reserved_*` fields account for unidentified RAM. Even a change to a
 COMMON symbol name can change the final layout.
 
+Both targets begin the one-second statistics reset with six halfword
+stores in the [same order](common/io_stats.h). The tests check their
+addresses, widths and values against the linked symbols. No increments
+of these six counters are visible in either release, so their names are
+provisional. Seven more controller counters still have address-based
+names. These names do not assign RAM addresses.
+
 On both targets the [legacy input state](common/legacy.h) starts 84 bytes
 before the USB output buffer. The last known write by `init_input_state`
 is at offset 56. The following 27 bytes are marked reserved. Their

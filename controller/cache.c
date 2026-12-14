@@ -27,7 +27,7 @@ union {
     Report report;
 } host_frame;
 u8 reserved_after_frame[46];
-u16 stat_0x843ADA;
+u16 usb_counter;
 
 /* Report state shared between UART reception and radio transmission. */
 static XReport xinput_packet_data;

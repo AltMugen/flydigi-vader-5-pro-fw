@@ -29,10 +29,7 @@ void service_link(void)
         received = 0;
     if (clock_time_exceed(stats_time, 1000000)) {
         stats_time = clock_time();
-        usb_count = 0;
-        events = 0;
-        for (int i = 0; i < 4; i++)
-            input_stats[i] = 0;
+        reset_io_stats();
         timeouts = 0;
         links = 0;
         rx_frames = 0;

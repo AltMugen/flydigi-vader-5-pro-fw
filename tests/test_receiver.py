@@ -7,6 +7,7 @@ DMA and radio start calls are recorded without modeling hardware or timing.
 import struct
 from itertools import product
 
+from io_stats import check_io_stats
 from match import ELF, TARGET, elf_rows
 from tc32 import Routine, images, symbol_addresses, u
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
@@ -147,8 +148,9 @@ def link_timers(trace):
         struct.pack_into("<I", ram, offset("stats_time"), start)
         for elapsed in (16000000, 16000001):
             tick = (start + elapsed) & 0xFFFFFFFF
-            trace.run("service_link", ram, tick=tick)
+            writes, _ = trace.run("service_link", ram, tick=tick)
             present = elapsed == 16000000
+            check_io_stats(writes, not present)
             assert struct.unpack_from("<H", ram, offset("rx_frames"))[0] == (256 if present else 0)
             writes, calls = trace.run("tick_link", ram)
             assert calls == ([("pullup", 0xB5)] if present else [])

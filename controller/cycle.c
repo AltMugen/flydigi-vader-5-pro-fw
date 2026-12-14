@@ -19,8 +19,8 @@ u32 rx_valid_count = 0;
 u16 stat_0x8431E8 = 0;
 
 u8 reserved_after_stats[76];
-u16 stat_0x8439A8;
-u8 reserved_after_stat_39a8[8];
+u16 window_events;
+u8 reserved_before_report_cache[8];
 
 /* Cached states used to detect changes before sending an EE/F0 report. */
 enum { STATUS_UNSYNCED = 1, STATUS_PAIRING, STATUS_SYNCED };
@@ -167,10 +167,7 @@ static void reset_stats(void)
     if (!clock_time_exceed(stats_tick, 1000 * 1000))
         return;
     stats_tick = clock_time();
-    stat_0x843ADA = 0;
-    stat_0x8439A8 = 0;
-    for (int i = 0; i < 4; i++)
-        stat_0x843954[i] = 0;
+    reset_io_stats();
     stat_0x842FEA = 0;
     stat_0x8431DC = 0;
     stat_0x842FFA = 0;

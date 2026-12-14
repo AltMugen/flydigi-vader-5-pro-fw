@@ -3,6 +3,7 @@
 
 #include "app.h"
 #include "hopping.h"
+#include "io_stats.h"
 
 enum { RECEIVER_VERSION_LO = 0x85, RECEIVER_VERSION_HI = 0x04 };
 enum { TIMER_COUNTS_PER_US = SYSTEM_CLOCK_HZ / 1000000, TIMER_COUNTS_PER_MS = SYSTEM_CLOCK_HZ / 1000 };
@@ -110,7 +111,7 @@ typedef struct {
 
 extern PacketStats packet_stats _attribute_aligned_(4);
 extern u16 rx_frames, rx_count, tx_count, links, fast_ticks, slow_ticks;
-extern u16 fast_frames, normal_frames, timeouts, errors, events, usb_count;
+extern u16 fast_frames, normal_frames, timeouts, errors;
 extern u32 stats_time;
 
 void reset_stats(void);

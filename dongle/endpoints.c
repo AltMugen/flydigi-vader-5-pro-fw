@@ -3,7 +3,7 @@
 #include "receiver.h"
 #include "usb_endpoint.h"
 
-u16 events;
+u16 window_events;
 
 _attribute_ram_code_sec_ int send_controller(const u8 *src, u8 n)
 {

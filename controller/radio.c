@@ -24,7 +24,7 @@ u8 reserved_after_session_tick[44];
 RxBuffer receive_buffer;
 u8 reserved_after_receive_buffer[48];
 TxSettings tx_settings;
-u16 stat_0x843954[4];
+u16 input_stats[4];
 
 u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
 

@@ -5,7 +5,7 @@
 
 enum { RESYNC_LIMIT = 5000, REPORT_HOLD_TICKS = 900 };
 
-u16 usb_count;
+u16 usb_counter;
 volatile u8 sent_command_slot = NO_SLOT, next_command_slot = NO_SLOT;
 
 static inline int same_timed_reply(void)
