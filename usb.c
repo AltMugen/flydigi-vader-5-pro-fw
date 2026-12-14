@@ -1,5 +1,6 @@
 /* USB descriptors and the fixed replies to XInput capability requests. */
 #include "usb_descriptors.h"
+#include "protocol.h"
 
 #define LOHI(n)                  ((n) & 255), (((n) >> 8) & 255)
 #define IFACE(i, n, cl, sub, pr) 9, 4, i, 0, n, cl, sub, pr, 0
@@ -80,9 +81,13 @@ static const u8 desktop_hid[] = {
     PAGE(1), USE(0x80), APPLICATION, ID(5), USE(0x81), USE(0x82), USE(0x83), USE(0x84), USE(0x85),
     USE(0x86), USE(0x87), USE(0x88), USE(0x89), USE(0x8a), USE(0x8b), USE(0x8c), USE(0x8d),
     BOUNDS(0, 1), BITS(1), COUNT(14), IN(2), COUNT(2), IN(3), END};
-static const u8 vendor_control_hid[] = {VENDOR(0xffef), USE(0),  APPLICATION, ID(5), BYTE_LIMITS,
-                                        COUNT(63),      BITS(8), USE(1),      IN(2), USE(2),
-                                        OUT(2),         USE(3),  FEATURE(2),  END};
+static const u8 vendor_control_hid[] = {VENDOR(0xffef), USE(0),
+                                        APPLICATION,    ID(VENDOR_REPORT_ID),
+                                        BYTE_LIMITS,    COUNT(VENDOR_SIZE - 1),
+                                        BITS(8),        USE(1),
+                                        IN(2),          USE(2),
+                                        OUT(2),         USE(3),
+                                        FEATURE(2),     END};
 
 static const struct {
     struct compat_id header;
@@ -110,7 +115,7 @@ static const struct configuration configuration_desc = {
     .controller_iface = {IFACE(2, 2, 3, 0, 0)},
     .controller = {HID(sizeof controller_hid), EP(0x83, 64, 1), EP(6, 64, 2)},
     .vendor_iface = {IFACE(3, 1, 3, 0, 0)},
-    .vendor = {HID(sizeof vendor_control_hid), EP(0x84, 64, 1)},
+    .vendor = {HID(sizeof vendor_control_hid), EP(0x84, VENDOR_SIZE, 1)},
 };
 
 STATIC_ASSERT(controller_hid_size, sizeof(controller_hid) == 34);

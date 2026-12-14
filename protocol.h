@@ -12,6 +12,7 @@ enum {
     REPORT_SUM_BYTES = REPORT_SIZE - 3,
     XINPUT_SIZE = 20,
     VENDOR_SIZE = 64,
+    VENDOR_REPORT_ID = 5,
     CMD_OUTPUT = 0xba,
     CMD_VERSION = 0xe0,
     CMD_INPUT = 0xee,

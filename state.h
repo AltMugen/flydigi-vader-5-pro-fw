@@ -8,9 +8,13 @@
 #include "desktop.h"
 #include "packet.h"
 
+/* The first block contains the boot marker at byte 8. */
 typedef union {
-    u8 bytes[16];
-    u32 words[4];
+    u8 bytes[BLOCK_DATA_BYTES];
+    struct {
+        u8 prefix[8];
+        u32 marker;
+    };
 } FirstBlock;
 
 /* Both arrays are cleared in word-sized stores. */

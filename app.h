@@ -27,7 +27,7 @@ u32 crc16(const u8 *p, int n);
 /* update.c */
 int read_image_crc(void);
 void reset_usb_queue(void);
-void usb_callback(u8 active, u32 unused, u16 value);
+void usb_callback(u8 data, u32 report_id, u16 length);
 void service_vendor(void);
 
 /* radio.c */

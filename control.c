@@ -169,10 +169,10 @@ void set_hid(int data)
                     break;
                 case HID_OUTPUT:
                     if (data) {
-                        if (setup.value == 0x200) {
+                        if (setup.value == (HID_OUTPUT << 8)) {
                             if (setup.length == 1)
                                 output_byte = usbhw_read_ctrl_ep_data();
-                        } else if (setup.value == 0x205) {
+                        } else if (setup.value == ((HID_OUTPUT << 8) | VENDOR_REPORT_ID)) {
                             u16 length = setup.length;
                             if (set_report_callback)
                                 set_report_callback(data, id, length);
