@@ -149,7 +149,7 @@ def main():
     check_make()
     run("test_pm.py")
     run("test_usb_setup.py")
-    run("test_mode.py")
+    run("test_usb_commands.py")
     controller_tests = (
         "selector",
         "routines",

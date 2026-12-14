@@ -41,7 +41,7 @@ REPORT_BSS u8 special_length = 0, output_length = 0;
 REPORT_BSS u16 repeat_count = 0;
 REPORT_BSS Desktop desktop_held = {.mouse = 0};
 REPORT_BSS u8 version_pending = 0;
-REPORT_BSS u8 version_report[REPORT_SIZE] = {0};
+REPORT_BSS VersionReply version_report = {{0}};
 REPORT_BSS u32 channel_tick = 0;
 REPORT_BSS u8 reconnect_step = 0, idle_reports = 0;
 REPORT_BSS volatile u8 next_kind = 0;

@@ -199,6 +199,22 @@ def xinput(trace):
         assert not usb(trace, ram, endpoint=1)
 
 
+def motion(trace):
+    # The cache holds Y before X. The EP1 payload holds X before Y.
+    ram = initial()
+    ram[offset("axis_mode")] = 1
+    ram[offset("input_ready")] = 1
+    axes = (1024, -512, -1024, 2048)
+    struct.pack_into("<BB4x4h", ram, offset("input_buffer"), 0, 20, *axes)
+    assert usb(trace, ram, endpoint=1) == struct.pack("<BB4x4h6x", 0, 20, *axes)
+    cache = struct.unpack_from("<4h", ram, offset("current_axes"))
+    assert cache == (axes[1], axes[0], axes[3], axes[2])
+    for now, delta in ((16000, 0), (16001, -1), (32002, 1), (48003, -1)):
+        writes, _ = trace.run("service_motion", ram, tick=now)
+        report = struct.pack("<BB4x4h6x", 0, 20, *(v + delta for v in axes))
+        assert endpoint_payload(writes, 1) == (report if delta else b"")
+
+
 def desktop(trace):
     ram = initial()
     report = bytearray(32)
@@ -287,6 +303,7 @@ if __name__ == "__main__":
     forwarding(trace)
     channel_report(trace)
     xinput(trace)
+    motion(trace)
     desktop(trace)
     feedback(trace)
     pairing(trace)

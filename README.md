@@ -79,8 +79,10 @@ compares complete object files, including symbols and relocations.
 
 Both targets run [USB setup tests](tests/test_usb_setup.py) that check the
 endpoint mask, FIFO addresses, callback, pull-up and initial report state.
-The [F3 tests](tests/test_mode.py) exercise the USB output handler with all
-four tone states, the power limit, invalid operations, STOP, EXIT and a busy EP3.
+The [USB command tests](tests/test_usb_commands.py) cover F3 tone control,
+invalid operations, the power limit and a busy EP3. They also check the E0
+version reply. The controller responds immediately. The receiver sets a
+flag and sends the reply from its next input service call.
 
 After both suites pass, `check-both` runs a [link test](tests/test_link.py).
 It takes a packet counter report (0xFB) from the controller's transmit buffer,

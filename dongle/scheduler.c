@@ -373,16 +373,13 @@ void init_input_state(void)
     reset_legacy_input(&controller_state, default_input_mode);
 }
 
-static inline void put_axes(s16 *a)
+static inline void put_axes(const s16 *a)
 {
-    input_buffer.raw[6] = a[1];
-    input_buffer.raw[7] = a[1] >> 8;
-    input_buffer.raw[8] = a[0];
-    input_buffer.raw[9] = a[0] >> 8;
-    input_buffer.raw[10] = a[3];
-    input_buffer.raw[11] = a[3] >> 8;
-    input_buffer.raw[12] = a[2];
-    input_buffer.raw[13] = a[2] >> 8;
+    u8 *axes = input_buffer.raw + offsetof(XReport, axes);
+    put_le16(axes, a[1]);
+    put_le16(axes + 2, a[0]);
+    put_le16(axes + 4, a[3]);
+    put_le16(axes + 6, a[2]);
 }
 
 void service_motion(void)
@@ -429,16 +426,9 @@ void service_input(void)
     if (usb_enabled != USB_ACTIVE)
         return;
     if (version_pending) {
-        memset(version_report, 0, sizeof version_report);
-        version_report[0] = SYNC_FIRST;
-        version_report[1] = SYNC_SECOND;
-        version_report[2] = CMD_VERSION;
-        version_report[3] = 1;
-        version_report[5] = 2;
-        version_report[7] = RECEIVER_VERSION_LO;
-        version_report[8] = RECEIVER_VERSION_HI;
-        version_report[9] = byte_sum(version_report + 2, 7);
-        send_controller(version_report, sizeof version_report);
+        memset(&version_report, 0, sizeof version_report);
+        fill_version_reply(&version_report, VERSION_RECEIVER, RECEIVER_VERSION_LO, RECEIVER_VERSION_HI);
+        send_controller((const u8 *)&version_report, sizeof version_report);
         version_pending = 0;
     }
     if (queue_size(&uart_reply_queue)) {
@@ -464,11 +454,11 @@ void service_input(void)
         } else if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_BUSY);
         input_ready = 0;
-        u8 *axis = input_buffer.xinput + offsetof(XReport, axes);
-        current_axes.lx = (axis[1] << 8) | axis[0];
-        current_axes.ly = (axis[3] << 8) | axis[2];
-        current_axes.rx = (axis[5] << 8) | axis[4];
-        current_axes.ry = (axis[7] << 8) | axis[6];
+        const u8 *axis = input_buffer.xinput + offsetof(XReport, axes);
+        current_axes.lx = get_le16(axis);
+        current_axes.ly = get_le16(axis + 2);
+        current_axes.rx = get_le16(axis + 4);
+        current_axes.ry = get_le16(axis + 6);
         mode_delay = MOTION_IDLE;
         for (int i = 0; i < 4; i++) {
             if (previous_axes.values[i] != current_axes.values[i] &&

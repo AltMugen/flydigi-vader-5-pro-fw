@@ -1,4 +1,4 @@
-"""Exercise the F3 request through handle_output and USB EP3 in both builds.
+"""Exercise E0 and F3 requests through handle_output and USB EP3 in both builds.
 
 The TC32 model records radio stop and delay calls without driving peripherals.
 """
@@ -22,7 +22,7 @@ else:
     MODE, ENABLED = SYMBOL["receiver_config"] - RAM + 6, 1
 
 
-class Mode(Routine):
+class Output(Routine):
     def __init__(self, rom):
         super().__init__(rom, SYMBOL["handle_output"])
         self.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
@@ -43,12 +43,43 @@ class Mode(Routine):
         self.c.mem_write(EP3_CTRL, bytes([busy]))
         self.c.reg_write(UC_ARM_REG_R1, 32)
         writes, state = self.call(bytes(ram), REQUEST)
-        assert SYMBOL["report_mode"] in self.visited
         return writes, state, self.calls
 
 
-def check():
-    stock, linked = map(Mode, images())
+def assert_reply(writes, expected):
+    data = bytes(v for addr, _, v in writes if addr == EP3_DATA)
+    assert data == expected
+    assert [v for addr, _, v in writes if addr == EP3_CTRL] == ([1] if expected else [])
+
+
+def version(stock, linked):
+    if TARGET == "dongle":
+        from test_receiver import Trace, initial, offset
+        trace = Trace()
+        prefix = bytes.fromhex("5a a5 e0 01 00 02 00 85 04")
+    else:
+        prefix = bytes.fromhex("5a a5 e0 01 00 01 00 48 10")
+    reply = prefix + bytes([sum(prefix[2:]) & 255]) + bytes(22)
+    for busy in (0, 1):
+        ram = initial() if TARGET == "dongle" else bytearray(0x4000)
+        ram[REQUEST - RAM:REQUEST - RAM + 3] = bytes.fromhex("5a a5 e0")
+        result = linked.run(ram, busy)
+        assert stock.run(ram, busy) == result
+        writes, state, calls = result
+        assert not calls
+        if TARGET == "controller":
+            assert SYMBOL["report_version"] in linked.visited
+        else:
+            assert_reply(writes, b"")
+            assert state[offset("version_pending")] == 1
+            ram[:len(state)] = state
+            writes, _ = trace.run("service_input", ram, busy_ep=3 if busy else 0)
+            assert ram[offset("version_pending")] == 0
+        assert_reply(writes, b"" if busy else reply)
+    print(f"{TARGET} E0: device, version, checksum, padding and busy EP3 matched")
+
+
+def tone(stock, linked):
     count = 0
     # Start in idle, waiting for start, running or waiting for restart.
     for phase, op, power, busy in product(range(4), (0, 1, 2, 3, 4, 255), (0, 63, 64, 255), (0, 1)):
@@ -60,6 +91,7 @@ def check():
         ram[REQUEST - RAM:REQUEST - RAM + 7] = bytes([0x5A, 0xA5, 0xF3, 4, op, power, 37])
         result = linked.run(ram, busy)
         assert stock.run(ram, busy) == result, (phase, op, power, busy)
+        assert SYMBOL["report_mode"] in linked.visited
         writes, state, calls = result
 
         accepted = op <= 3 and power < 64
@@ -77,12 +109,12 @@ def check():
 
         prefix = bytes([0x5A, 0xA5, 0xF3, 6, accepted, active == ENABLED, level, channel])
         reply = prefix + bytes([sum(prefix[2:]) & 255]) + bytes(23)
-        data = bytes(v for addr, _, v in writes if addr == EP3_DATA)
-        assert data == (b"" if busy else reply)
-        assert [v for addr, _, v in writes if addr == EP3_CTRL] == ([] if busy else [1])
+        assert_reply(writes, b"" if busy else reply)
         count += 1
     print(f"{TARGET} F3: {count} matching requests, tone state, delays and EP3 replies")
 
 
 if __name__ == "__main__":
-    check()
+    stock, linked = map(Output, images())
+    version(stock, linked)
+    tone(stock, linked)

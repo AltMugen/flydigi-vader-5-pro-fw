@@ -42,12 +42,6 @@ u16 report_timeout = 0;
 Command reply_storage[COMMAND_SLOTS] = {};
 static u8 pending_short;
 
-static void put_le16(u8 *dst, u16 value)
-{
-    dst[0] = value;
-    dst[1] = value >> 8;
-}
-
 _attribute_ram_code_sec_ void decay(void)
 {
     if (report_timeout && --report_timeout == 0)
@@ -160,12 +154,9 @@ void report_version(const u8 *p, u8 n)
 {
     (void)p;
     (void)n;
-    u8 data[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_VERSION, 1};
-    data[5] = 1;
-    data[7] = RF_VERSION_LO;
-    data[8] = RF_VERSION_HI;
-    data[9] = byte_sum(data + 2, 7);
-    send_controller(data, REPORT_SIZE);
+    VersionReply reply = {0};
+    fill_version_reply(&reply, VERSION_CONTROLLER, RF_VERSION_LO, RF_VERSION_HI);
+    send_controller((const u8 *)&reply, sizeof reply);
 }
 
 void handle_output(const u8 *src, u32 len)

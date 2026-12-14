@@ -3,6 +3,17 @@
 #include <stddef.h>
 #include "platform.h"
 
+static inline u16 get_le16(const u8 *p)
+{
+    return (p[1] << 8) | p[0];
+}
+
+static inline void put_le16(u8 *dst, u16 value)
+{
+    dst[0] = value;
+    dst[1] = value >> 8;
+}
+
 /* Names describe the observed wire format. The byte count passed to
  * byte_sum excludes both sync bytes and the checksum at the end. */
 enum {
@@ -155,6 +166,32 @@ u8 byte_sum(const u8 *p, unsigned n);
 static inline u8 report_checksum(const u8 *report)
 {
     return byte_sum(report + offsetof(Report, command), REPORT_SUM_BYTES);
+}
+
+/* Both E0 replies carry a device ID and two version bytes.
+ * The checksum covers the seven bytes from command through version_hi. */
+enum { VERSION_CONTROLLER = 1, VERSION_RECEIVER = 2 };
+
+typedef struct {
+    u8 sync[2], command, type, reserved0, device, reserved1;
+    u8 version_lo, version_hi, checksum;
+    u8 padding[REPORT_SIZE - 10];
+} VersionReply;
+STATIC_ASSERT(version_layout, sizeof(VersionReply) == REPORT_SIZE &&
+                                   offsetof(VersionReply, checksum) == 9);
+
+static inline void fill_version_reply(VersionReply *reply, u8 device, u8 lo, u8 hi)
+{
+    reply->sync[0] = SYNC_FIRST;
+    reply->sync[1] = SYNC_SECOND;
+    reply->command = CMD_VERSION;
+    reply->type = 1;
+    reply->device = device;
+    reply->version_lo = lo;
+    reply->version_hi = hi;
+    const u8 *data = (const u8 *)reply;
+    enum { FIRST = offsetof(VersionReply, command), CHECKSUM = offsetof(VersionReply, checksum) };
+    reply->checksum = byte_sum(data + FIRST, CHECKSUM - FIRST);
 }
 
 /* radio_length counts kind and the body. A data frame ends with two bytes
