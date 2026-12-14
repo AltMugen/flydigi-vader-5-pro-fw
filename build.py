@@ -23,7 +23,6 @@ ELF = O / (STEM + ".elf")
 # Explicit allowlist. The comparison build always selects the C definitions.
 ASSEMBLY = frozenset(
     [
-        "parse_input",
         "update_request",
         "run_cycle",
     ]
@@ -54,6 +53,9 @@ def run(prog, *args):
 
 
 def compile_obj(target, src, *extra):
+    if src == ROOT / "input.c":
+        # Keep both halves of the packed mouse delta live through the dx store.
+        extra = (*extra, "-fno-tree-vrp")
     if src == ROOT / "checksum.c":
         # Preserve the register allocation in the page and tail loops.
         extra = (*extra, "-fno-tree-ccp")
