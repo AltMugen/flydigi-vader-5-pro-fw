@@ -121,6 +121,13 @@ void repeat_output(void)
     }
 }
 
+static int can_set_mode(u8 mode)
+{
+    if (mode <= MODE_EMI)
+        return 1;
+    return 0;
+}
+
 void report_mode(const u8 *p, u8 n)
 {
     u8 data[REPORT_SIZE] = {0};
@@ -129,9 +136,10 @@ void report_mode(const u8 *p, u8 n)
     int mode = p[4];
     if ((unsigned)mode < 4 && p[5] < 64) {
         ok = 1;
-        if (__builtin_expect((u8)mode <= 2, 1))
+        if (can_set_mode(mode))
             ok = set_test_mode(mode, p[5], p[6]);
     }
+
     read_mode(&a, &b);
     data[0] = SYNC_FIRST;
     data[1] = SYNC_SECOND;
