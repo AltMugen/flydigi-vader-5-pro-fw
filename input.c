@@ -65,7 +65,6 @@ int parse_input(void)
                     XReport report = {0};
                     report.len = XINPUT_SIZE;
                     u16 buttons = p->buttons;
-                    __asm__("" : "+r"(buttons));
                     report.buttons_lo = buttons;
                     report.buttons_hi = buttons >> 8;
                     report.lt = p->lt;
@@ -92,9 +91,7 @@ int parse_input(void)
                         enum { DY = __builtin_offsetof(FullInput, dy) };
                         unsigned lo = ((u8 *)p)[DY];
                         unsigned hi = ((u8 *)p)[DY + 1];
-                        __asm__("" : : "r"(lo), "r"(hi));
                         desktop_data.dx = p->dx;
-                        __asm__("" : "+r"(lo), "+r"(hi));
                         desktop_data.dy = lo | (hi << 8);
                         wheel = scroll;
                         desktop_data.mouse = held.mouse;
@@ -115,9 +112,6 @@ int parse_input(void)
             if (desktop_active == PATH_DIRECT_USB)
                 mode_word[0] = buffer[5];
             else if (config[CFG_MODE] == MODE_RADIO) {
-                /* Keep this dispatch distinct from the fallback below. */
-
-                __asm__("" : : "r"(buffer));
                 queue_command(&command_queue, buffer + 1, REPORT_SIZE);
             }
         }

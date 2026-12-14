@@ -16,15 +16,10 @@ int load_record(u32 base, void *dst, u8 size)
 {
     u32 marker;
     int limit = FLASH_SECTOR_SIZE - size;
-    u32 *probe = &marker;
-    /* Retain the marker pointer across reads and keep the sector base live.
-     * Both constraints are empty and emit no instructions. */
-    __asm__("" : "+r"(probe) : "r"(base));
-    __asm__("" : : "r"(base));
-
+    volatile u32 *probe = &marker;
     int offset;
     for (offset = 0; __builtin_expect(offset < limit, 1); offset += size) {
-        flash_read_page(base + offset, 4, probe);
+        flash_read_page(base + offset, 4, (void *)probe);
         if (marker == FLASH_ERASED_WORD)
             break;
     }
@@ -115,6 +110,7 @@ int read_image_crc(void)
 
 extern int memcmp(const void *, const void *, u32);
 
+__attribute__((optimize("no-tree-sink,no-tree-ter,no-schedule-insns,no-schedule-insns2")))
 FN(append_record)
 int append_record(u32 base, u32 size, void *src, u32 *last)
 {
@@ -123,9 +119,6 @@ int append_record(u32 base, u32 size, void *src, u32 *last)
         return -1;
     const u32 previous = *last;
     const u32 limit = FLASH_SECTOR_SIZE - 2 * size;
-    /* No instructions emitted. Keep both operands in registers before computing
-     * the next offset, as in the stock TC32 build. */
-    __asm__("" : : "r"(limit), "r"(previous));
     u32 offset = previous + size;
     if (previous > limit) {
         flash_erase_sector(base);

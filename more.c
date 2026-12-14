@@ -269,6 +269,7 @@ void configure_timing_a4(void)
 
 extern u8 band_mode, scan_data[16], channels[12];
 
+__attribute__((optimize("no-cse-follow-jumps,no-schedule-insns,no-schedule-insns2")))
 FN(rotate_channel)
 void rotate_channel(u8 old)
 {
@@ -278,9 +279,6 @@ void rotate_channel(u8 old)
             break;
     if (i >= SCAN_COUNT)
         return;
-    /* The empty constraint emits no instruction. Keep the index in a register across the
-       two loops so GCC 4.5 does not move the shift-address calculation into the search. */
-    __asm__("" : "+r"(i));
     for (; i < SCAN_COUNT - 1; i++)
         scan_data[i] = scan_data[i + 1];
     scan_data[SCAN_COUNT - 1] = old;

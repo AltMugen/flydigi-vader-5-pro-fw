@@ -81,7 +81,7 @@ u8 update_request(u8 *raw)
             if (length != 6)
                 goto process;
             /* Hold the aligned first-block address across both callbacks. */
-            register u8 *block __asm__("r4") = first_block.bytes;
+            u8 *block = first_block.bytes;
             __asm__("" : "+r"(block));
             if (((u32 *)block)[2] != IMAGE_MARKER)
                 return update_error = ERR_MARKER;
