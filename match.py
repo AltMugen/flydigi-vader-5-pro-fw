@@ -1,0 +1,84 @@
+"""Read-only ELF32 LE / ar comparison for the B80 TC32 SDKs. No disassembler needed."""
+
+from hashlib import sha256
+from pathlib import Path
+from struct import unpack_from as read
+
+ROOT = Path(__file__).resolve().parent
+BASE = ROOT.parent
+APP = BASE / "tc_ble_simple_sdk/b80_ble_sdk"
+PLAT = BASE / "tc_platform_sdk/chip/B80/drivers"
+IMAGE = BASE / "OTA_F5_8208_V1048_1130.bin"
+
+
+def image():
+    data = IMAGE.read_bytes()
+    if (
+        sha256(data).hexdigest()
+        != "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
+    ):
+        raise ValueError("unexpected stock firmware")
+    return data
+
+
+def cstr(s, at):
+    return s[at : s.index(b"\0", at)].decode("ascii", "replace")
+
+
+def sections(s):
+    if s[:6] != b"\x7fELF\x01\x01":
+        raise ValueError("expected ELF32 LE")
+    (off,) = read("<I", s, 32)
+    stride, n, table = read("<HHH", s, 46)
+    rows = [read("<10I", s, off + i * stride) for i in range(n)]
+
+    def body(r):
+        return s[r[4] : r[4] + r[5]] if r[1] != 8 else b""
+
+    names = body(rows[table])
+    return [(cstr(names, r[0]), r[3], body(r), r) for r in rows]
+
+
+def archive(path):
+    s = path.read_bytes()
+    if s[:8] != b"!<arch>\n":
+        raise ValueError(path)
+    off = 8
+    longnames = b""
+    while off < len(s):
+        h = s[off : off + 60]
+        if h[58:] != b"\x60\n":
+            raise ValueError((path, off))
+        name = h[:16].strip()
+        size = int(h[48:58])
+        off += 60
+        b = s[off : off + size]
+        off += size + size % 2
+        if name == b"//":
+            longnames = b
+        if name.startswith(b"/") and name[1:].isdigit():
+            name = longnames[int(name[1:]) :].split(b"/\n", 1)[0]
+        if b.startswith(b"\x7fELF"):
+            yield name.rstrip(b"/").decode("ascii"), b
+
+
+def elf_rows(data):
+    # Read LMAs from ELF PT_LOAD, independently of section names or symbols.
+    off = read("<I", data, 28)[0]
+    step, num = read("<HH", data, 42)
+    segments = [read("<8I", data, off + i * step) for i in range(num)]
+    for nm, v, d, h in sections(data):
+        if not d or not h[2] & 2:
+            continue
+        match = [
+            pa + h[4] - f
+            for typ, f, va, pa, n, _, _, _ in segments
+            if typ == 1 and f <= h[4] and h[4] + len(d) <= f + n and v == va + h[4] - f
+        ]
+        if len(match) != 1:
+            raise ValueError(("cannot locate section", nm, match))
+        g, offset, desc = nm[1:].split("_", 2)
+        at = match[0]
+        if at != int(offset, 16):
+            raise ValueError((nm, "unexpected LMA", hex(at)))
+        yield at, g, desc, d
