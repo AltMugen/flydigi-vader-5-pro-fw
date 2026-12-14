@@ -14,9 +14,8 @@ extern u32 image_slot, image_crc;
 int load_record(u32 base, void *dst, u8 size)
 {
     u32 marker;
-    int limit = FLASH_SECTOR_SIZE - size;
     int offset;
-    for (offset = 0; __builtin_expect(offset < limit, 1); offset += size) {
+    for (offset = 0; offset < FLASH_SECTOR_SIZE - size; offset += size) {
         flash_read_page(base + offset, 4, (u8 *)&marker);
         if (marker == FLASH_ERASED_WORD)
             break;
