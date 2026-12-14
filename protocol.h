@@ -74,6 +74,13 @@ enum {
 enum { MOUSE = 2, KEYBOARD = 4, CONSUMER = 8, SYSTEM = 16 };
 enum { KEYBOARD_ID = 1, MOUSE_ID = 3, CONSUMER_ID = 4, SYSTEM_ID = 5 };
 
+typedef union {
+    u16 bits;
+    struct {
+        u8 low, high;
+    };
+} SystemKeys;
+
 typedef struct {
     u8 type, groups;
     u16 buttons, extra;
@@ -82,7 +89,7 @@ typedef struct {
     u8 mouse;
     s16 dx, dy;
     u8 mods, key[3], consumer;
-    u16 system;
+    SystemKeys system;
 } FullInput;
 
 STATIC_ASSERT(desktop_offsets, offsetof(FullInput, system) == 26);

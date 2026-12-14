@@ -173,13 +173,13 @@ _attribute_ram_code_sec_ void stage_ee(const Report *packet)
         if (flags & CONSUMER)
             out->consumer = in->consumer;
         if (flags & SYSTEM) {
-            out->system = in->system;
+            out->system.bits = in->system.bits;
             /* The original also copies the high system byte separately. */
-            ee_cache.bytes[REPORT_SIZE - 2] = packet->bytes[REPORT_SIZE - 2];
+            ee_cache.input.system.high = packet->input.system.high;
         }
     } else {
         ee_group_mask = 0;
-        clear_extra(out, &ee_cache.bytes[REPORT_SIZE - 2]);
+        clear_extra(out, &ee_cache.input.system.high);
         out->extra &= 255;
     }
     ee_cache_pending = 1;

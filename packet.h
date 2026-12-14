@@ -25,10 +25,9 @@ typedef struct {
 
 /* The receive DMA writes the packet and radio status into the same buffer. */
 typedef union {
-    u8 bytes[64];
+    volatile u8 dma[64];
     Packet packet;
     PairPacket pairing;
-    volatile u8 dma_length;
 } RxBuffer;
 STATIC_ASSERT(rx_buffer_size, sizeof(RxBuffer) == 64);
 STATIC_ASSERT(packet_size, sizeof(Packet) == 40);

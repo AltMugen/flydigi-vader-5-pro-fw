@@ -25,7 +25,7 @@ int group_empty(u8 group, const Desktop *s)
         case CONSUMER:
             return !s->consumer;
         case SYSTEM:
-            return !s->system;
+            return !s->system.bits;
         default:
             return 1;
     }
@@ -47,7 +47,7 @@ int input_empty(u8 group, const FullInput *s, u8 high)
         case CONSUMER:
             return !s->consumer;
         case SYSTEM: {
-            u16 sys = s->system;
+            u16 sys = s->system.bits;
             ((u8 *)&sys)[1] = high;
             return !sys;
         }
@@ -67,7 +67,7 @@ int group_equal(u8 group, const Desktop *a, const Desktop *b)
         case CONSUMER:
             return a->consumer == b->consumer;
         case SYSTEM:
-            return a->system == b->system;
+            return a->system.bits == b->system.bits;
         default:
             return 1;
     }
@@ -84,14 +84,12 @@ void merge_desktop(u8 groups, const FullInput *p, u8 high, Desktop *held_state)
     if (groups & KEYBOARD) {
         if (input_empty(KEYBOARD, p, high)) {
             held_state->mods = 0;
-            held_state->key[0] = 0;
-            held_state->key[1] = 0;
-            held_state->key[2] = 0;
+            for (size_t i = 0; i < sizeof held_state->key; i++)
+                held_state->key[i] = 0;
         } else {
             held_state->mods = p->mods;
-            held_state->key[0] = p->key[0];
-            held_state->key[1] = p->key[1];
-            held_state->key[2] = p->key[2];
+            for (size_t i = 0; i < sizeof held_state->key; i++)
+                held_state->key[i] = p->key[i];
         }
     }
     if (groups & CONSUMER) {
@@ -102,10 +100,10 @@ void merge_desktop(u8 groups, const FullInput *p, u8 high, Desktop *held_state)
     }
     if (groups & SYSTEM) {
         if (input_empty(SYSTEM, p, high))
-            held_state->system = 0;
+            held_state->system.bits = 0;
         else {
-            ((u8 *)&held_state->system)[0] = (u8)p->system;
-            ((u8 *)&held_state->system)[1] = high;
+            held_state->system.low = p->system.low;
+            held_state->system.high = high;
         }
     }
 }
@@ -138,15 +136,14 @@ u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pendin
                 break;
             case KEYBOARD:
                 p->mods = s->mods;
-                p->key[0] = s->key[0];
-                p->key[1] = s->key[1];
-                p->key[2] = s->key[2];
+                for (size_t key = 0; key < sizeof p->key; key++)
+                    p->key[key] = s->key[key];
                 break;
             case CONSUMER:
                 p->consumer = s->consumer;
                 break;
             case SYSTEM:
-                p->system = s->system;
+                p->system.bits = s->system.bits;
                 break;
         }
     }
@@ -163,15 +160,14 @@ void record_desktop(u8 index, const FullInput *p, Desktop *s)
             break;
         case 1:
             s->mods = p->mods;
-            s->key[0] = p->key[0];
-            s->key[1] = p->key[1];
-            s->key[2] = p->key[2];
+            for (size_t i = 0; i < sizeof s->key; i++)
+                s->key[i] = p->key[i];
             break;
         case 2:
             s->consumer = p->consumer;
             break;
         case 3:
-            s->system = p->system;
+            s->system.bits = p->system.bits;
             break;
     }
 }

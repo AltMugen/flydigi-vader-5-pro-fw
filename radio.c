@@ -66,10 +66,9 @@ _attribute_ram_code_sec_ void radio_power(void)
 
 _attribute_ram_code_sec_ void frame_sum(u8 *frame)
 {
-    short end = frame[4] - 1;
-    u8 i = 0;
+    const short end = frame[4] - 1;
     u8 sum = 0;
-    for (; i < end; i++)
+    for (u8 i = 0; i < end; i++)
         sum += frame[5 + i];
     frame[5 + end] = sum;
 }
@@ -82,11 +81,10 @@ _attribute_ram_code_sec_ u8 next_channel(u8 unused, u8 channel)
 
 _attribute_ram_code_sec_ int verify_frame(u8 *frame)
 {
-    short end = frame[4] - 1;
-    u8 i = 0;
+    const short end = frame[4] - 1;
     if (frame[4] > 2) {
         u8 sum = 0;
-        for (; i < end; i++)
+        for (u8 i = 0; i < end; i++)
             sum += frame[5 + i];
         if (sum != frame[5 + end]) {
             ++rx_bad_checksums;
@@ -111,17 +109,17 @@ _attribute_ram_code_sec_ void radio_init(void)
     REG_ADDR8(0x1229) &= ~1;
     configure_timing_a4();
     REG_ADDR8(0x1229) &= ~2;
-    reg_dma_chn_en |= 12;
-    rf_rx_buffer_set(receive_buffer.bytes, sizeof receive_buffer, 0);
-    reg_rf_acc_len = (reg_rf_acc_len & ~7) | 5;
+    reg_dma_chn_en |= FLD_DMA_CHN_RF_RX | FLD_DMA_CHN_RF_TX;
+    rf_rx_buffer_set((u8 *)&receive_buffer, sizeof receive_buffer, 0);
+    reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;
     REG_ADDR8(0x420) = 38;
-    REG_ADDR8(0x402) = 68;
+    REG_ADDR8(0x402) = 0x44;
     rf_set_tx_rx_off();
     irq_disable();
     reg_irq_src = ~0u;
-    reg_rf_irq_status = 0xffff;
+    CLEAR_ALL_RFIRQ_STATUS;
     reg_irq_mask |= FLD_IRQ_ZB_RT_EN;
-    reg_rf_irq_mask &= 0xc000;
+    reg_rf_irq_mask &= ~FLD_RF_IRQ_ALL;
     reg_rf_irq_mask |=
         FLD_RF_IRQ_RX | FLD_RF_IRQ_TX | FLD_RF_IRQ_RX_TIMEOUT | FLD_RF_IRQ_FIRST_TIMEOUT;
     irq_enable();
@@ -164,22 +162,14 @@ void setup_usb(void)
     clear_pending();
 }
 
-/* Split off the tail so TC32 can copy full words inline. */
-static inline void copy_channels(u8 *dst, const u8 *src, unsigned n)
-{
-    unsigned bulk = n & ~3u;
-    memcpy(dst, src, bulk);
-    memcpy(dst + bulk, src + bulk, n - bulk);
-}
-
 void reset_channels(void)
 {
     hop_state = HOP_IDLE;
     target_channel_index = 0;
     hop_holdoff = 0;
     rf_hop_phase = 0;
-    copy_channels(hop_channels, hopping, sizeof hopping);
-    copy_channels(scan_order, scan, sizeof scan);
+    memcpy(hop_channels, hopping, sizeof hopping);
+    memcpy(scan_order, scan, sizeof scan);
 }
 
 void drop_link(void)
@@ -197,17 +187,17 @@ void rotate_channel(u8 old)
     for (i = 0; i < SCAN_COUNT; i++)
         if (scan_order[i] == old)
             break;
-    if (i >= SCAN_COUNT)
+    if (i == SCAN_COUNT)
         return;
     for (; i < SCAN_COUNT - 1; i++)
         scan_order[i] = scan_order[i + 1];
     scan_order[SCAN_COUNT - 1] = old;
-    if (scan_order[0]) {
-        for (i = 0; i < CHANNEL_COUNT; i++) {
-            if (hop_channels[i] == old) {
-                hop_channels[i] = scan_order[0];
-                break;
-            }
+    if (!scan_order[0])
+        return;
+    for (i = 0; i < CHANNEL_COUNT; i++) {
+        if (hop_channels[i] == old) {
+            hop_channels[i] = scan_order[0];
+            break;
         }
     }
 }
@@ -215,9 +205,7 @@ void rotate_channel(u8 old)
 void advance_handshake(void)
 {
     u8 index = target_channel_index;
-    if (hop_state != HOP_REQUEST)
-        return;
-    if (IS_FIXED_HOP(index))
+    if (hop_state != HOP_REQUEST || IS_FIXED_HOP(index))
         return;
     if (index < CHANNEL_COUNT) {
         rotate_channel(hop_channels[index]);

@@ -24,7 +24,7 @@ int queue_push(Queue *q, const void *src, int n)
     return 0;
 }
 
-u8 queue_size(Queue *q)
+u8 queue_size(const Queue *q)
 {
     return q->in - q->out;
 }
@@ -34,10 +34,10 @@ void queue_pop(Queue *q)
     ++q->out;
 }
 
-void *queue_front(Queue *q)
+void *queue_front(const Queue *q)
 {
     if (q->in == q->out)
-        return 0;
+        return NULL;
     return queue_slot(q, q->out);
 }
 
@@ -54,7 +54,7 @@ int queue_command(Queue *q, const u8 *p, int n)
         msg.data[i] = p[i];
     irq_disable();
     if (q->in != q->out) {
-        u8 *first = queue_slot(q, q->out);
+        const u8 *first = queue_slot(q, q->out);
         /* Stock compares n bytes starting at the record header. */
         for (u8 i = 0; i < (u8)n; i++) {
             if (bytes[i] != first[i]) {

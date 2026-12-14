@@ -16,6 +16,8 @@ static u32 output_start_tick = 0;
 
 u8 desktop_active = PATH_STARTUP;
 
+enum { OUTPUT_TIMED = BIT(4), REPEAT_CONTINUOUS = 0xff };
+
 typedef struct {
     u16 mask, limit;
 } AxisMode;
@@ -59,13 +61,12 @@ _attribute_ram_code_sec_ void desktop_timer(void)
         u8 group = masks[index];
         if (!(desktop_dirty_mask & group))
             continue;
-        int ok;
+        int ok = 0;
         switch (index) {
             case 1: {
                 u8 keys[6] = {0};
-                keys[0] = desktop_input.key[0];
-                keys[1] = desktop_input.key[1];
-                keys[2] = desktop_input.key[2];
+                for (size_t key = 0; key < sizeof desktop_input.key; key++)
+                    keys[key] = desktop_input.key[key];
                 ok = send_keyboard(desktop_input.mods, keys);
                 break;
             }
@@ -73,7 +74,7 @@ _attribute_ram_code_sec_ void desktop_timer(void)
                 ok = send_consumer(desktop_input.consumer);
                 break;
             case 3:
-                ok = send_system(desktop_input.system);
+                ok = send_system(desktop_input.system.bits);
                 break;
             case 0:
                 if (!send_mouse(desktop_input.mouse, desktop_input.dx, desktop_input.dy, wheel))
@@ -98,12 +99,11 @@ void set_usb_pullup(int on)
 
 void track_output(const u8 *p, u32 len)
 {
-    u8 n = len;
-    if (n < 32 || !p || p[0] != SYNC_FIRST || p[1] != SYNC_SECOND)
+    if ((u8)len < REPORT_SIZE || !p || p[0] != SYNC_FIRST || p[1] != SYNC_SECOND)
         return;
     if (p[2] == 0x57) {
         if (p[3] == 27) {
-            output_flags |= 16;
+            output_flags |= OUTPUT_TIMED;
             output_start_tick = clock_time();
         }
     } else if (p[2] == 0x53 && p[3] > 4 && p[3] < 30 && p[4] == 1) {
@@ -145,7 +145,7 @@ void track_output(const u8 *p, u32 len)
 
 void expire_output(void)
 {
-    if ((output_flags & 16) && clock_time_exceed(output_start_tick, 50 * 1000))
+    if ((output_flags & OUTPUT_TIMED) && clock_time_exceed(output_start_tick, 50 * 1000))
         output_flags = 0;
 }
 
@@ -176,7 +176,7 @@ void remember_output(const u8 *p, u8 n)
     if (!p[3] && !p[4])
         app_config.output_repeats = 2;
     else
-        app_config.output_repeats = 255;
+        app_config.output_repeats = REPEAT_CONTINUOUS;
     memcpy(output_copy, p, n);
 }
 
@@ -191,7 +191,7 @@ void repeat_output(void)
         if (app_config.output_repeats) {
             if (++repeat_counter >= 5) {
                 repeat_counter = 0;
-                if (app_config.output_repeats != 255)
+                if (app_config.output_repeats != REPEAT_CONTINUOUS)
                     --app_config.output_repeats;
                 uart_reply(REPORT_SIZE, output_copy);
             }

@@ -22,9 +22,10 @@ typedef struct {
 extern Queue usb_tx_queue, short_queue;
 extern Queue uart_reply_queue, radio_command_queue;
 void queue_reset(Queue *q);
-int queue_push(Queue *, const void *, int);
-u8 queue_size(Queue *);
-void *queue_front(Queue *);
-void queue_pop(Queue *);
-int queue_command(Queue *, const u8 *, int);
+int queue_push(Queue *q, const void *src, int n);
+u8 queue_size(const Queue *q);
+void *queue_front(const Queue *q);
+void queue_pop(Queue *q);
+int queue_command(Queue *q, const u8 *p, int n);
+
 #endif

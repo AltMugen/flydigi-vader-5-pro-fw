@@ -4,7 +4,7 @@
 
 typedef struct {
     u8 mouse, mods, key[3], consumer;
-    u16 system;
+    SystemKeys system;
 } Desktop;
 
 STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);

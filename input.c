@@ -57,7 +57,7 @@ static inline void send_gamepad(const FullInput *p)
 static inline void update_desktop(const FullInput *p, u8 groups)
 {
     /* The high system byte immediately precedes the checksum. */
-    u8 high = report_buffer.frame.report.bytes[REPORT_SIZE - 2];
+    u8 high = report_buffer.frame.report.input.system.high;
     if (groups & GROUP_DESKTOP) {
         last_desktop_tick = clock_time();
         merge_desktop(groups & GROUP_DESKTOP, p, high, &desktop_held);
