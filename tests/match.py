@@ -1,24 +1,28 @@
 """Read-only ELF32 LE / ar comparison for the B80 TC32 SDKs. No disassembler needed."""
 
+import os
 import re
 import struct
+import zlib
 from hashlib import sha256
 from pathlib import Path
 from struct import unpack_from as read
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent
-APP = BASE / "tc_ble_simple_sdk/b80_ble_sdk"
-PLAT = BASE / "tc_platform_sdk/chip/B80/drivers"
+SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_150")).resolve()
+CHIP = SDK / "chip/B80"
+TOOL = Path(os.environ.get("F5_BIN", BASE / "toolchain/tc32/bin")).resolve()
 IMAGE = BASE / "OTA_F5_8208_V1048_1130.bin"
+BUILD = ROOT / "out/make-exact"
+ELF = BUILD / "F5-RF-1048.elf"
+TARGET_SIZE = 27380
+TARGET_HASH = "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
 
 
 def image():
     data = IMAGE.read_bytes()
-    if (
-        sha256(data).hexdigest()
-        != "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
-    ):
+    if len(data) != TARGET_SIZE or sha256(data).hexdigest() != TARGET_HASH:
         raise ValueError("unexpected stock firmware")
     return data
 
@@ -124,9 +128,33 @@ def linked_sections(elf, link_map):
                 continue
             if int(addr, 16) != vma + used or used + n > len(data):
                 raise ValueError(("map and ELF disagree", section, addr, size))
+            obj = obj.replace("\\", "/").rsplit("/", 1)[-1]
             yield at + used, section, obj, data[used : used + n]
             used += n
         if used != len(data):
             raise ValueError(("incomplete link map", name, used, len(data)))
     if loaded:
         raise ValueError(("unmapped ELF sections", list(loaded)))
+
+
+def payload(elf):
+    """Read load addresses from ELF segments and account for the RAM copy alignment."""
+    result = bytearray()
+    for addr, _, section, data in sorted(elf_rows(elf)):
+        if addr != len(result):
+            raise ValueError(("non-contiguous load", section, addr, len(result)))
+        result.extend(data)
+        if section == ".ram_code":
+            result.extend(bytes(-len(result) % 256))
+    return result
+
+
+def package(raw):
+    data = bytearray(raw)
+    if data[6:12] != b"\0\0KNLT" or int.from_bytes(data[24:28], "little") != len(data):
+        raise ValueError("unexpected B80 flash header")
+    data.extend(b"\xff" * (-len(data) % 16))
+    data[6:8] = b"\x5d\x02"
+    data[24:28] = (len(data) + 4).to_bytes(4, "little")
+    data.extend(struct.pack("<I", zlib.crc32(data) ^ 0xFFFFFFFF))
+    return bytes(data)

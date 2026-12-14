@@ -6,8 +6,19 @@ import sys
 import zlib
 from functools import lru_cache
 
-from build import ELF, TARGET_HASH, TARGET_SIZE, O, inputs, package, payload
-from match import ROOT, image, linked_sections, read, read_object
+from match import (
+    BUILD,
+    ELF,
+    ROOT,
+    TARGET_HASH,
+    TARGET_SIZE,
+    image,
+    linked_sections,
+    package,
+    payload,
+    read,
+    read_object,
+)
 
 
 @lru_cache(maxsize=1)
@@ -16,7 +27,7 @@ def code_symbols(data):
     return sorted((value & ~1, name) for name, value, size, _ in symbols if name and size)
 
 
-def origin(obj, section, sources):
+def origin(obj, section):
     if section == "*fill*":
         return "pad", "align_4"
     if obj.endswith(")"):
@@ -24,7 +35,7 @@ def origin(obj, section, sources):
         kind = "pm" if unit == "pm" else "lib"
     else:
         unit = obj.removesuffix(".o")
-        if sources[unit].parent != ROOT:
+        if not (ROOT / (unit + ".c")).is_file():
             kind = "sdk"
         elif section == ".sdk_version":
             kind = "meta"
@@ -42,14 +53,13 @@ def packaged_rows(elf):
     raw = payload(elf)
     result = package(raw)
     rows = []
-    sources = dict(inputs())
     pos = 0
     for at, section, obj, data in linked_sections(elf, ELF.with_suffix(".map")):
         if at != pos:
-            if at != (pos + 255) & ~255 or any(raw[pos:at]):
+            if at != ((pos + 255) & ~255) or any(raw[pos:at]):
                 raise ValueError(("unexpected alignment", pos, at))
             rows.append((pos, "pad", "align_256", raw[pos:at]))
-        kind, label = origin(obj, section, sources)
+        kind, label = origin(obj, section)
         pos = at + len(data)
         if at:
             rows.append((at, kind, label, data))
@@ -169,11 +179,11 @@ def verify():
         )
         if ix:
             summary.append(f"{a:04x} {n}: {len(ix)} differences in {end - a} B, first {ix[0]:04x}")
-    (O / "ranges.tsv").write_text("\n".join(table) + "\n")
-    (O / "progress.txt").write_text("\n".join(summary) + "\n")
+    (BUILD / "ranges.tsv").write_text("\n".join(table) + "\n")
+    (BUILD / "progress.txt").write_text("\n".join(summary) + "\n")
     print(*summary, sep="\n")
     if "--strict" in sys.argv:
-        dest = O / "F5-RF-1048.rebuilt.bin"
+        dest = ELF.with_suffix(".bin")
         if diff or missing or rows[-1][3] != "crc":
             raise SystemExit(1)
         if not dest.is_file() or dest.read_bytes() != s:

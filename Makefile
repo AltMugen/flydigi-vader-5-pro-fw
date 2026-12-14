@@ -11,35 +11,35 @@ PYTHON ?= python
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
 SDK_LIB := $(DRIVERS)/lib/libdriver.a
-# Developer builds also work without the optional Telink packaging tool.
-ifeq ($(MAKECMDGOALS),dev)
-BUILD := out/make
-IMAGE := $(BUILD)/F5-RF-dev
-FW_CHECK :=
-else
+
 BUILD := out/make-exact
 IMAGE := $(BUILD)/F5-RF-1048
 ifeq ($(OS),Windows_NT)
 FW_CHECK ?= $(wildcard ../tc_ble_simple_sdk/b80_ble_sdk/script/tl_check_fw/tl_check_fw2.exe)
 endif
-endif
 
 CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
           -ffunction-sections -fdata-sections -finline-small-functions -fms-extensions
 CPPFLAGS := -I$(DRIVERS) -I$(F5_SDK)/common
+ASFLAGS := -DMCU_STARTUP_FLASH
 
 # The order of the objects determines the order of flash and RAM code.
 APP := irq control queue reports settings entry update state radio link cycle storage \
        host desktop usb endpoints input cache calibration checksum metadata
 # tone.c implements the F5 test mode next to the B80 drivers.
 SDK := string adc analog tone bsp clock emi flash gpio timer uart usbhw watchdog
-OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(SDK) $(APP)))
+OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,cstartup_flash div_mod $(SDK) $(APP)))
 DRIVER_DIR ?= $(BUILD)
 LIB := $(DRIVER_DIR)/libdriver.a
 vpath %.c driver $(DRIVERS) $(F5_SDK)/common
+vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
 .PHONY: all clean dev exact check driver
-all dev: $(IMAGE).bin
+all: $(IMAGE).bin
+
+# Exercise the portable C packer in a separate output directory.
+dev:
+	$(MAKE) BUILD=out/make IMAGE=out/make/F5-RF-dev FW_CHECK= all
 
 $(BUILD):
 	@mkdir -p $@
@@ -58,15 +58,10 @@ $(BUILD)/libdriver.a: $(SDK_LIB) $(BUILD)/pm.o
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) -DMCU_CORE_B80=1 $(CFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD)/div_mod.o: $(F5_SDK)/common/div_mod.S Makefile | $(BUILD)
-	$(CROSS)gcc $(CPPFLAGS) -DMCU_STARTUP_FLASH -c $< -o $@
+$(BUILD)/%.o: %.S Makefile | $(BUILD)
+	$(CROSS)gcc $(CPPFLAGS) $(ASFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD)/boot.o: $(CHIP)/boot/cstartup_flash.S Makefile | $(BUILD)
-	$(CROSS)gcc $(CPPFLAGS) -DMCU_STARTUP_FLASH -MMD -MP -c $< -o $@
-
-ifeq ($(filter clean,$(MAKECMDGOALS)),)
 -include $(OBJECTS:.o=.d) $(BUILD)/pm.d
-endif
 
 $(IMAGE).elf: $(OBJECTS) $(LIB) boot.link
 	$(CROSS)ld --gc-sections -T boot.link -Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
@@ -89,14 +84,19 @@ $(IMAGE).bin: $(IMAGE).raw $(BUILD)/image-crc.exe
 	$(BUILD)/image-crc.exe $< $@
 endif
 
-exact: $(IMAGE).bin
+$(IMAGE).lst: $(IMAGE).elf
+	$(CROSS)objdump -d $< > $@
+
+$(BUILD)/symbols.txt: $(IMAGE).elf
+	$(CROSS)nm -n -S $< > $@
+
+exact: $(IMAGE).bin $(IMAGE).lst $(BUILD)/symbols.txt
 	@echo "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec  $<" | sha256sum -c -
 
-check: exact
-	$(MAKE) dev FW_CHECK=
-	$(PYTHON) -B check.py --make
+check: exact dev
+	$(PYTHON) -B tests/check.py
 
 clean:
 	@rm -f $(foreach dir,out/make out/make-exact,\
-	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) pm.o pm.d libdriver.a libdriver.a.tmp image-crc.exe) $(wildcard $(dir)/driver/*.o)) \
-	    $(foreach ext,elf map raw bin,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))
+	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) pm.o pm.d libdriver.a libdriver.a.tmp image-crc.exe symbols.txt ranges.tsv progress.txt) $(wildcard $(dir)/driver/*.o)) \
+	    $(foreach ext,elf map raw bin lst,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))

@@ -84,7 +84,7 @@ public class DumpF5 extends GhidraScript {
     }
     public void run() throws Exception {
         Path out=Paths.get(getScriptArgs()[0]);
-        Path sym=out.getParent().resolve("exact").resolve("symbols.txt");
+        Path sym=out.getParent().resolve("make-exact").resolve("symbols.txt");
         Memory mem=currentProgram.getMemory();
         MemoryBlock code=mem.getBlock(toAddr(0));
         code.setRead(true);code.setWrite(false);code.setExecute(true);

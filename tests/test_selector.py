@@ -9,7 +9,7 @@ import random
 import struct
 import sys
 
-from match import BASE, image
+from match import BASE, ELF, image, package, payload
 
 sys.path.insert(0, str(BASE / "tx-lab/audit_lib"))
 import capstone as cs
@@ -116,8 +116,6 @@ class Routine:
 
 
 def images():
-    from build import ELF, package, payload
-
     return image(), package(payload(ELF.read_bytes()))
 
 

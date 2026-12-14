@@ -5,13 +5,12 @@ import hashlib
 import subprocess
 import sys
 
-from build import CHIP, O, inputs
-from match import ROOT, archive, image, read_object
+from match import BUILD, CHIP, ELF, ROOT, archive, image, package, payload, read_object
 
 
 def run(script, *args):
     print("\n>>>", script, *args, flush=True)
-    subprocess.run([sys.executable, "-B", script, *args], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, "-B", ROOT / "tests" / script, *args], cwd=ROOT, check=True)
 
 
 def ranges(path):
@@ -20,7 +19,7 @@ def ranges(path):
 
 
 def check_provenance():
-    exact = ranges(ROOT / "out/exact/ranges.tsv")
+    exact = ranges(BUILD / "ranges.tsv")
     if not exact or exact[-1]["origin"] != "crc":
         raise AssertionError("missing CRC")
     if any(r["status"] != "EXACT" or r["origin"] in ("asm", "gap") for r in exact):
@@ -32,7 +31,12 @@ def check_provenance():
 
 
 def check_driver(folder):
-    original = list(archive(CHIP / "drivers/lib/libdriver.a"))
+    stock = CHIP / "drivers/lib/libdriver.a"
+    if hashlib.sha256(stock.read_bytes()).hexdigest() != (
+        "0b38a40d776571b3928149a4900e1960ebfc5bed59ca3d6469f7a628417fef12"
+    ):
+        raise AssertionError("expected B80 SDK 1.5.0 library")
+    original = list(archive(stock))
     sdk = dict(original)
     if len(original) != len(sdk) + 1 or sum(n == "random.o" for n, _ in original) != 2:
         raise AssertionError("unexpected B80 SDK archive inventory")
@@ -44,8 +48,8 @@ def check_driver(folder):
     changed = [n for n, data in rebuilt if data != sdk[n]]
     if changed != ["pm.o"]:
         raise AssertionError(("unexpected driver replacements", changed))
-    if dict(rebuilt)["pm.o"] != (O / "pm.o").read_bytes():
-        raise AssertionError("library PM object differs from independent C build")
+    if dict(rebuilt)["pm.o"] != (folder / "pm.o").read_bytes():
+        raise AssertionError("library PM object differs from its C build")
     maps = list(folder.glob("F5-RF-*.map"))
     if len(maps) != 1 or "libdriver.a(pm.o)" not in maps[0].read_text():
         raise AssertionError("linker did not select pm.o from libdriver.a")
@@ -68,7 +72,7 @@ def verify_tone(folder):
 def check_make():
     # Compare the complete objects, including symbols and relocations.
     dev = ROOT / "out/make"
-    exact = ROOT / "out/make-exact"
+    exact = BUILD
     if (exact / "F5-RF-1048.bin").read_bytes() != image():
         raise AssertionError("Makefile image differs from stock")
 
@@ -77,38 +81,23 @@ def check_make():
     raw = (exact / "F5-RF-1048.raw").read_bytes()
     if raw != (dev / "F5-RF-dev.raw").read_bytes():
         raise AssertionError("different ELF payloads before packaging")
-    # Reconstruct only the SDK packaging step from the linked payload.
-    if raw[6:8] != bytes(2) or int.from_bytes(raw[24:28], "little") != len(raw):
-        raise AssertionError("unexpected boot header from objcopy")
-    packaged = bytearray(raw)
-    packaged.extend(b"\xff" * (-len(raw) % 16))
-    packaged[6:8] = b"\x5d\x02"
-    packaged[24:28] = (len(packaged) + 4).to_bytes(4, "little")
-    if packaged != image()[:-4]:
+    if raw != payload(ELF.read_bytes()):
+        raise AssertionError("ELF load segments disagree with objcopy")
+    if package(raw) != image():
         raise AssertionError("unexpected packaging changes")
-    print(f"SDK packaging: {len(raw)} bytes, {len(packaged) - len(raw)} padding, 4 CRC")
+    print(f"SDK packaging: {len(raw)} bytes, {-len(raw) % 16} padding, 4 CRC")
 
     # Two functions in the F5 tone driver are also present in the SDK.
     # Compare them separately, including all calls to other SDK routines.
     verify_tone(exact)
     check_driver(dev)
     check_driver(exact)
-    objects = {name + ".o" for name, _ in inputs()} | {"pm.o"}
-    for name in sorted(objects):
-        reference = (O / name).read_bytes()
-        if any((folder / name).read_bytes() != reference for folder in (dev, exact)):
-            raise AssertionError(("object differs from independent build", name))
-    if raw != (O / "firmware.raw").read_bytes():
-        raise AssertionError("objcopy results differ from independent build")
-    print(f"{len(objects)} identical objects including relocations across three builds", flush=True)
 
 
 def main():
-    run("build.py")
     run("verify.py", "--strict", "--self-test")
     check_provenance()
-    if "--make" in sys.argv:
-        check_make()
+    check_make()
     for suite in (
         "pm",
         "selector",
@@ -121,7 +110,7 @@ def main():
     ):
         run(f"test_{suite}.py")
     run("test_clean.py")
-    data = (ROOT / "out/exact/F5-RF-1048.rebuilt.bin").read_bytes()
+    data = ELF.with_suffix(".bin").read_bytes()
     if data != image():
         raise AssertionError("byte comparison failed")
     print(f"PASS: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}")

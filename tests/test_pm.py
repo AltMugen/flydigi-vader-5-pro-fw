@@ -1,13 +1,12 @@
 """Check the B80 power-management reconstruction against the untouched SDK archive."""
 
-from build import CHIP, ELF, O
-from match import archive, linked_sections, read_object
+from match import BUILD, CHIP, ELF, archive, linked_sections, read_object
 
 
 def verify_pm():
     sdk = dict(archive(CHIP / "drivers/lib/libdriver.a"))
     ref, syms, ref_rel = read_object(sdk["pm.o"])
-    actual, built_syms, actual_rel = read_object((O / "pm.o").read_bytes())
+    actual, built_syms, actual_rel = read_object((BUILD / "pm.o").read_bytes())
     # Compare up to the first SDK function replaced by the F5 wakeup path.
     (boundary,) = [addr & ~1 for label, addr, _, _ in syms if label == "cpu_wakeup_init"]
     if boundary != 792:
