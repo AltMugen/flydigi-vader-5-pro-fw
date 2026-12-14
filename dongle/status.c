@@ -72,34 +72,39 @@ void reset_link(void)
     reset_channels();
 }
 
-void tick_link(void)
+static inline int refresh_link(void)
 {
     /* service_link clears the frame count once per statistics window. */
     if (!rx_frames)
         link_active = 0;
     else
         link_active = 1;
-    if (link_active) {
-        /* The firmware writes link_active again after updating the timer. */
-        usb_dp_pullup_en(1);
-        link_phase = LINK_MONITOR;
-        disconnect_delay = DISCONNECT_TICKS;
-        link_active = 1;
+    if (!link_active)
+        return 0;
+
+    usb_dp_pullup_en(1);
+    link_phase = LINK_MONITOR;
+    disconnect_delay = DISCONNECT_TICKS;
+    /* The firmware writes link_active again after updating the timer. */
+    link_active = 1;
+    return 1;
+}
+
+void tick_link(void)
+{
+    if (refresh_link())
         return;
+    if (link_phase == LINK_MONITOR) {
+        if (disconnect_delay) {
+            --disconnect_delay;
+            return;
+        }
+        if (!receiver_config.test_enabled) {
+            reset_link();
+            usb_dp_pullup_en(0);
+        }
     }
 
-    switch (link_phase) {
-        case LINK_MONITOR:
-            if (disconnect_delay) {
-                --disconnect_delay;
-                return;
-            }
-            if (!receiver_config.test_enabled) {
-                reset_link();
-                usb_dp_pullup_en(0);
-            }
-            break;
-    }
     /* The stock handler reads the phase again after reset_link. */
     if (link_phase != LINK_STARTUP)
         return;
