@@ -149,6 +149,7 @@ def main():
     check_make()
     run("test_pm.py")
     run("test_routines.py")
+    run("test_settings.py")
     run("test_radio_setup.py")
     run("test_usb_setup.py")
     run("test_usb_commands.py")

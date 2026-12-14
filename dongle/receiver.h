@@ -19,7 +19,6 @@ void init_receiver(void);
 void init_io_receiver(void);
 void receiver_cycle(void);
 void irq_handler(void);
-void fill_random(int n, u8 *dst);
 
 /* Flash settings and pairing. */
 typedef union {

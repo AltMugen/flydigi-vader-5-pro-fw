@@ -101,8 +101,7 @@ void init_receiver(void)
     u32 address = (u32)settings.bytes;
     flash_read_page(SETTINGS_BASE, sizeof settings, (u8 *)address);
     if (settings.id == FLASH_ERASED_WORD) {
-        fill_random(sizeof settings.id, (u8 *)address);
-        flash_write_page(SETTINGS_BASE, sizeof settings.id, (u8 *)address);
+        generate_device_id(settings.bytes);
         settings.direct = 0;
     }
     if (settings.direct == 1)

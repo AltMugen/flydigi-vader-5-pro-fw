@@ -82,6 +82,12 @@ independent model. Each peer moves the requested channel to the back of
 its scan list and uses the new head to replace the first matching active
 channel. The tests also cover reset, duplicate entries and missing channels.
 
+The [settings tests](tests/test_settings.py) supply a 20-byte flash record
+and a deterministic random word. Both devices share [platform setup](common/boot.h)
+and [ID generation](common/identity.c). When the first word is erased, each
+writes just the new four-byte ID. The tests check the distinct defaults and
+the receiver's access code calculation.
+
 The [radio setup tests](tests/test_radio_setup.py) execute the linked B80
 drivers and check the RX buffer address and size, access code and ordered
 register writes. F5 updates only the low byte of each settle time. The

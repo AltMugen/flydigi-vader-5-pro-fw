@@ -20,6 +20,15 @@ enum {
 #define FLASH_ERASED_WORD 0xffffffffu
 #define FLASH_ERASED_BYTE 0xff
 
+void fill_random(int n, u8 *dst);
+
+/* Only the ID at the start of an erased settings record is programmed. */
+static inline void generate_device_id(u8 *record)
+{
+    fill_random(sizeof(u32), record);
+    flash_write_page(SETTINGS_BASE, sizeof(u32), record);
+}
+
 int load_record(u32 base, void *dst, u8 size);
 int append_record(u32 base, u32 size, void *src, u32 *last);
 int check_image_crc(u32 initial, u32 base);
