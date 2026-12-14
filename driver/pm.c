@@ -23,18 +23,17 @@ volatile pm_early_wakeup_time_us_s g_pm_early_wakeup_time_us = {900, 590, 1090, 
 _attribute_data_retention_ unsigned int g_pm_suspend_delay_us = 200;
 _attribute_data_retention_ unsigned int g_pm_xtal_stable_suspend_nopnum = 250;
 _attribute_data_retention_ unsigned int g_pm_xtal_stable_loopnum = 10;
-_attribute_data_retention_
-    _attribute_aligned_(4) static unsigned char g_pm_suspend_power_cfg = 0x83;
+_attribute_data_retention_ static unsigned char g_pm_suspend_power_cfg = 0x83;
 _attribute_data_retention_ suspend_handler_t func_before_suspend;
 _attribute_data_retention_ misc_para_t blt_miscParam;
-_attribute_data_retention_ _attribute_aligned_(4) unsigned char tl_24mrc_cal = 0x80;
+_attribute_data_retention_ unsigned char tl_24mrc_cal = 0x80;
 _attribute_data_retention_ unsigned int RAM_CRC_EN_16KRAM_TIME = 40000000;
 _attribute_data_retention_ unsigned int RAM_CRC_EN_32KRAM_TIME = 96000000;
-_attribute_data_retention_ _attribute_aligned_(4) unsigned short tl_multi_addr;
+_attribute_data_retention_ unsigned short tl_multi_addr;
 _attribute_data_retention_ unsigned int tick_32k_calib;
 _attribute_data_retention_ unsigned int tick_cur;
 _attribute_data_retention_ unsigned int tick_32k_cur;
-_attribute_data_retention_ _attribute_aligned_(4) unsigned char pm_long_suspend;
+_attribute_data_retention_ unsigned char pm_long_suspend;
 
 /* The SDK also exports these timing setters. They share the retention
  * variables above. This image links only pm_set_suspend_power_cfg. */

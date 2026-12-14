@@ -4,6 +4,9 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 previous_report[68];
+XInputBuffer xinput;
+
 static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
 {
     if (IRQ_SOURCE & 8) {

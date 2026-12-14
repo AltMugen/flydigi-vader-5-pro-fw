@@ -4,6 +4,9 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 reserved_after_host_packet[46];
+u16 stat_3ada;
+
 static u8 pending7;
 
 static inline void put_le16(u8 *dst, u16 value)

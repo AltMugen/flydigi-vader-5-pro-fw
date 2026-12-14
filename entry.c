@@ -4,6 +4,8 @@
 #include "b80_registers.h"
 #include "storage.h"
 
+u32 link_tick;
+
 static u16 watchdog_period;
 
 int load_record(u32 base, void *dst, u8 size)
@@ -69,15 +71,15 @@ int main(void)
     load_calibration();
     clock_init(0xf20);
     gpio_init(1);
-    config[0] = 0;
-    config[2] = 3;
-    config[1] = 1;
-    config[9] = 0;
-    config[CFG_MODE] = MODE_RADIO;
-    config[CFG_FORGET_PEER] = 0;
-    config[13] = 0;
-    config[CFG_CHANNEL_STATS] = 0;
-    config[CFG_PACKET_COUNTS] = 0;
+    app_config[0] = 0;
+    app_config[2] = 3;
+    app_config[1] = 1;
+    app_config[9] = 0;
+    app_config[CFG_MODE] = MODE_RADIO;
+    app_config[CFG_FORGET_PEER] = 0;
+    app_config[13] = 0;
+    app_config[CFG_CHANNEL_STATS] = 0;
+    app_config[CFG_PACKET_COUNTS] = 0;
     random_generator_init();
     read_image_crc();
     load_settings();

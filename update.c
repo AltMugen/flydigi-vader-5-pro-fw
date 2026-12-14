@@ -46,7 +46,7 @@ int reply_and_restart(u8 status)
 {
     u32 tick = SYSTEM_TICK;
 
-    struct __attribute__((aligned(4))) {
+    struct {
         u8 id, command;
         u16 size;
         u8 type, marker, status, rest[57];

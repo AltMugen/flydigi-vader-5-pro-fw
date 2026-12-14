@@ -1,6 +1,12 @@
-/* F5 storage in boot order. Each group shares one zero-filled section. */
+/* Shared F5 state. Tentative definitions use COMMON. The initialized state shares a BSS section. */
 #include "compiler.h"
 #include "state.h"
+
+u8 reserved_after_link_tick[32];
+u8 pair_flag;
+u32 image_slot;
+UnitId unit_id;
+u32 session_tick;
 
 #define STATE _attribute_session_(".bss.state")
 
@@ -84,32 +90,3 @@ STATE u8 pending20, ee_flags, ef_pending, ee_pending;
 STATE u8 command_storage[12 * 39];
 STATE u16 report_timer;
 STATE u8 reply_storage[12 * 39];
-
-/* The last block shares RAM with SDK common symbols. The unnamed
- * intervals come from distances between observed objects, so their
- * original types and the number of live bytes there are unknown. */
-#define BUFFER _attribute_session_(".buffers")
-BUFFER u8 output_byte;
-BUFFER u8 reserved0[8];
-BUFFER u8 feature_bytes[8], endpoint_state[8], config[16], hid_info[4];
-BUFFER u32 link_tick;
-BUFFER u8 reserved1[32];
-BUFFER u8 pair_flag;
-BUFFER u32 image_slot;
-BUFFER UnitId unit_id;
-BUFFER u32 session_tick;
-BUFFER u8 reserved2[44];
-BUFFER u8 receive_buffer[64];
-BUFFER u8 reserved3[48];
-BUFFER TxSettings tx_settings;
-BUFFER u16 stat_3954[4];
-BUFFER u8 reserved4[76];
-BUFFER u16 stat_39a8;
-BUFFER u8 reserved5[8];
-BUFFER u8 previous_report[68];
-BUFFER XInputBuffer xinput;
-BUFFER InputState input_state;
-BUFFER u8 reserved6[24];
-BUFFER u8 host_packet[45];
-BUFFER u8 reserved7[46];
-BUFFER u16 stat_3ada;

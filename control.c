@@ -3,6 +3,10 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 output_byte;
+u8 reserved_after_output[8];
+u8 feature_bytes[8], endpoint_state[8];
+
 enum {
     USB_GET_DESCRIPTOR = 6,
     USB_SET_FEATURE = 3,
@@ -28,7 +32,7 @@ enum {
     CTRL_STATUS_STALL = 8
 };
 
-typedef struct __attribute__((aligned(4))) {
+typedef struct {
     u8 type, request;
     u16 value, index, length;
 } Setup;

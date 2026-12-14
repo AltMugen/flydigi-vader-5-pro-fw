@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from build import CHIP, O, inputs
-from match import ROOT, archive, image
+from match import ROOT, archive, image, read_object
 
 
 def run(script, *args):
@@ -26,8 +26,8 @@ def check_provenance():
     if any(r["status"] != "EXACT" or r["origin"] in ("asm", "gap") for r in exact):
         raise AssertionError("non-C application input or incomplete image")
     funcs = [r for r in exact if r["origin"] == "c"]
-    if len(funcs) != 156 or len({r["section"] for r in funcs}) != 156:
-        raise AssertionError("expected 156 distinct functions")
+    if len(funcs) != 158 or len({r["section"] for r in funcs}) != 158:
+        raise AssertionError("expected 158 distinct functions")
     print(f"{len(funcs)} direct from C, all sections byte-exact", flush=True)
 
 
@@ -52,6 +52,19 @@ def check_driver(folder):
     print(f"{folder.name}: verified {len(rebuilt)} archive members, only pm.o replaced")
 
 
+def verify_tone(folder):
+    sdk, _, sdk_reloc = read_object((folder / "emi.o").read_bytes())
+    local, _, local_reloc = read_object((folder / "tone.o").read_bytes())
+    for name, original in (
+        ("tone_set_power", "rf_set_power_level_index_singletone"),
+        ("tone_set_channel", "rf_set_channel_singletone"),
+    ):
+        a, b = ".text." + name, ".text." + original
+        if local[a] != sdk[b] or local_reloc.get(a, []) != sdk_reloc.get(b, []):
+            raise AssertionError(("different B80 radio code", name))
+    print("B80 single tone: power and channel code and relocations match the SDK")
+
+
 def check_make():
     # Compare the complete application objects, including symbols and relocations.
     dev = ROOT / "out/make"
@@ -64,9 +77,20 @@ def check_make():
     raw = (exact / "F5-RF-1048.raw").read_bytes()
     if raw != (dev / "F5-RF-dev.raw").read_bytes():
         raise AssertionError("different ELF payloads before packaging")
-    if raw[6:8] != bytes(2) or raw[:6] + raw[8:] != image()[:6] + image()[8:-4]:
+    # Reconstruct only the SDK packaging step from the linked payload.
+    if raw[6:8] != bytes(2) or int.from_bytes(raw[24:28], "little") != len(raw):
+        raise AssertionError("unexpected boot header from objcopy")
+    packaged = bytearray(raw)
+    packaged.extend(b"\xff" * (-len(raw) % 16))
+    packaged[6:8] = b"\x5d\x02"
+    packaged[24:28] = (len(packaged) + 4).to_bytes(4, "little")
+    if packaged != image()[:-4]:
         raise AssertionError("unexpected packaging changes")
+    print(f"SDK packaging: {len(raw)} bytes, {len(packaged) - len(raw)} padding, 4 CRC")
 
+    # Two functions in the F5 tone driver are also present in the SDK.
+    # Compare them separately, including all calls to other SDK routines.
+    verify_tone(exact)
     check_driver(dev)
     check_driver(exact)
     objects = {

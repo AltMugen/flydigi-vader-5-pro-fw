@@ -5,6 +5,10 @@
 #include "app.h"
 #include "b80_registers.h"
 
+InputState input_state;
+u8 reserved_after_input[24];
+u8 host_packet[45];
+
 u8 default_input_mode = 1;
 
 /* Both rings keep the twelve slots used by the F5. */
@@ -57,8 +61,8 @@ _attribute_ram_code_sec_ int parse_input(void)
             } else
                 stage20(msg + 4);
         } else if (msg[3] == INPUT_FORGET_PEER) {
-            if (config[CFG_MODE] == MODE_RADIO)
-                config[CFG_FORGET_PEER] = 1;
+            if (app_config[CFG_MODE] == MODE_RADIO)
+                app_config[CFG_FORGET_PEER] = 1;
         } else if (msg[3] == INPUT_FULL) {
             const FullInput *p = (const FullInput *)(msg + 3);
             u8 groups = p->groups;
@@ -112,7 +116,7 @@ _attribute_ram_code_sec_ int parse_input(void)
         } else if (msg[3] == INPUT_AXIS_MODE) {
             if (desktop_active == PATH_DIRECT_USB)
                 axis_mode = report_buffer.bytes[5];
-            else if (config[CFG_MODE] == MODE_RADIO) {
+            else if (app_config[CFG_MODE] == MODE_RADIO) {
                 queue_command(&radio_command_queue, frame_data(report_buffer.bytes), REPORT_SIZE);
             }
         }
@@ -120,7 +124,7 @@ _attribute_ram_code_sec_ int parse_input(void)
         u8 copy[REPORT_SIZE];
         memcpy(copy, msg, REPORT_SIZE);
         send_other(copy, REPORT_SIZE);
-    } else if (config[CFG_MODE] == MODE_RADIO)
+    } else if (app_config[CFG_MODE] == MODE_RADIO)
         queue_command(&radio_command_queue, msg, REPORT_SIZE);
 
     memset(frame_data(report_buffer.bytes), 0, REPORT_SIZE);
@@ -182,7 +186,7 @@ void report_mode(const u8 *p, u8 n)
     data[2] = CMD_MODE;
     data[3] = 6;
     data[4] = ok;
-    data[5] = config[CFG_MODE] == MODE_EMI;
+    data[5] = app_config[CFG_MODE] == MODE_EMI;
     data[6] = a;
     data[7] = b;
     data[8] = byte_sum(data + 2, 6);

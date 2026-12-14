@@ -167,25 +167,25 @@ void configure_uart(void)
 void remember_output(const u8 *p, u8 n)
 {
     if (!p[3] && !p[4])
-        config[13] = 2;
+        app_config[13] = 2;
     else
-        config[13] = 255;
+        app_config[13] = 255;
     memcpy(output_copy, p, n);
 }
 
 void repeat_output(void)
 {
     if (output_flags) {
-        if (config[13])
-            config[13] = 0;
+        if (app_config[13])
+            app_config[13] = 0;
         output_tick = 0;
     } else if (SYSTEM_TICK - output_time > TICKS_MS(10)) {
         output_time = SYSTEM_TICK;
-        if (config[13]) {
+        if (app_config[13]) {
             if (++output_tick >= 5) {
                 output_tick = 0;
-                if (config[13] != 255)
-                    --config[13];
+                if (app_config[13] != 255)
+                    --app_config[13];
                 uart_reply(REPORT_SIZE, output_copy);
             }
         } else

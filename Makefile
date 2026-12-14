@@ -30,9 +30,10 @@ CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN
             -I$(CHIP) -I$(DRIVERS) -I$(F5_SDK)/common
 
 # The order of the objects determines the order of flash and RAM code.
-APP := tone irq control queue reports settings entry update radio link cycle storage \
-       host desktop usb endpoints input state cache calibration checksum metadata
-SDK := string adc analog bsp clock emi flash gpio timer uart usbhw watchdog
+APP := irq control queue reports settings entry update state radio link cycle storage \
+       host desktop usb endpoints input cache calibration checksum metadata
+# tone.c implements the F5 test mode next to the B80 drivers.
+SDK := string adc analog tone bsp clock emi flash gpio timer uart usbhw watchdog
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(SDK) $(APP)))
 DRIVER_DIR ?= $(BUILD)
 LIB := $(DRIVER_DIR)/libdriver.a
@@ -68,14 +69,14 @@ ifeq ($(filter clean,$(MAKECMDGOALS)),)
 -include $(OBJECTS:.o=.d) $(BUILD)/pm.d
 endif
 
-$(IMAGE).elf: $(OBJECTS) $(LIB) firmware.ld
-	$(CROSS)gcc -nostdlib -T firmware.ld -Wl,--gc-sections,-Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
+$(IMAGE).elf: $(OBJECTS) $(LIB) boot.link
+	$(CROSS)gcc -nostdlib -T boot.link -Wl,--gc-sections,-Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
 	$(CROSS)size $@
 
 $(IMAGE).raw: $(IMAGE).elf
 	$(CROSS)objcopy -O binary $< $@
 
-# tl_check_fw2 stamps the check type at offsets 6..7 and appends the CRC.
+# tl_check_fw2 pads to 16 bytes, sets the check type and length, and appends the CRC.
 # Keep the unmodified objcopy output for comparison with the portable packer.
 ifneq ($(strip $(FW_CHECK)),)
 $(IMAGE).bin: $(IMAGE).raw $(FW_CHECK)

@@ -10,7 +10,7 @@ typedef struct {
     u8 *base;
 } Queue;
 
-typedef struct __attribute__((aligned(2))) {
+typedef struct {
     u16 mask, limit;
 } AxisMode;
 

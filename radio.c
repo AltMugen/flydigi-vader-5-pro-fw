@@ -4,6 +4,12 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 reserved_after_session_tick[44];
+u8 receive_buffer[64];
+u8 reserved_after_receive_buffer[48];
+TxSettings tx_settings;
+u16 stat_3954[4];
+
 u8 *link_params = (u8 *)defaults + 17;
 u8 band_mode = 0xff;
 

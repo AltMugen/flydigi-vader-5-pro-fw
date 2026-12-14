@@ -4,6 +4,10 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 reserved_after_stats[76];
+u16 stat_39a8;
+u8 reserved_after_stat_39a8[8];
+
 u8 previous_mode = MODE_RADIO;
 
 static inline void notify_controller(void)
@@ -12,33 +16,33 @@ static inline void notify_controller(void)
         if (SYSTEM_TICK - system_tick <= TICKS_MS(500))
             return;
         system_tick = SYSTEM_TICK;
-        config[CFG_NOTIFY] = 1;
+        app_config[CFG_NOTIFY] = 1;
         if (!start_state || !--start_state)
             system_ready = 0;
     }
-    if (config[CFG_FORGET_PEER] == 1) {
+    if (app_config[CFG_FORGET_PEER] == 1) {
         clear_unit();
         drop_link();
         link_state = LINK_PAIRING;
-        config[CFG_FORGET_PEER] = 0;
-        config[CFG_NOTIFY] = 1;
-    } else if (config[CFG_MODE] != previous_mode) {
-        previous_mode = config[CFG_MODE];
-        config[CFG_NOTIFY] = 1;
+        app_config[CFG_FORGET_PEER] = 0;
+        app_config[CFG_NOTIFY] = 1;
+    } else if (app_config[CFG_MODE] != previous_mode) {
+        previous_mode = app_config[CFG_MODE];
+        app_config[CFG_NOTIFY] = 1;
         goto notify;
-    } else if (config[CFG_MODE] == MODE_RADIO) {
+    } else if (app_config[CFG_MODE] == MODE_RADIO) {
         if (link_state < LINK_PAIRED) {
             if (previous_link != 2)
-                config[CFG_NOTIFY] = 1;
+                app_config[CFG_NOTIFY] = 1;
         } else if (link_state == LINK_PAIRED) {
             if (!link_up) {
                 if (previous_link != 1)
-                    config[CFG_NOTIFY] = 1;
+                    app_config[CFG_NOTIFY] = 1;
             } else if (link_up == 1 && previous_link != 3)
-                config[CFG_NOTIFY] = 1;
+                app_config[CFG_NOTIFY] = 1;
         }
     }
-    if (!config[CFG_NOTIFY])
+    if (!app_config[CFG_NOTIFY])
         return;
 
 notify:
@@ -48,7 +52,7 @@ notify:
         msg[1] = SYNC_SECOND;
         msg[2] = CMD_INPUT;
         msg[3] = INPUT_LINK_STATUS;
-        if (config[CFG_MODE] == MODE_USB) {
+        if (app_config[CFG_MODE] == MODE_USB) {
             msg[4] = 1;
             msg[5] = 2;
         } else {
@@ -68,7 +72,7 @@ notify:
         msg[7] = RF_VERSION_HI;
         msg[REPORT_SIZE - 1] = byte_sum(msg + 2, REPORT_SUM_BYTES);
         uart_reply(REPORT_SIZE, msg);
-        config[CFG_NOTIFY] = 0;
+        app_config[CFG_NOTIFY] = 0;
     }
 }
 
@@ -95,8 +99,8 @@ static inline void run_radio(void)
                 queue_pop(&radio_command_queue);
         }
     }
-    if (config[CFG_PACKET_COUNTS]) {
-        if (config[CFG_PACKET_COUNTS] == 1) {
+    if (app_config[CFG_PACKET_COUNTS]) {
+        if (app_config[CFG_PACKET_COUNTS] == 1) {
             if (SYSTEM_TICK - count_start > TICKS_MS(1000)) {
                 u8 cmd[REPORT_SIZE] = {0};
                 cmd[0] = SYNC_FIRST;
@@ -109,10 +113,10 @@ static inline void run_radio(void)
                 cmd[10] = packet_counter.received >> 8;
                 if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
                     count_start = SYSTEM_TICK;
-                    config[CFG_PACKET_COUNTS] = 2;
+                    app_config[CFG_PACKET_COUNTS] = 2;
                 }
             }
-        } else if (config[CFG_PACKET_COUNTS] == 2) {
+        } else if (app_config[CFG_PACKET_COUNTS] == 2) {
             u8 cmd[REPORT_SIZE] = {0};
             cmd[0] = SYNC_FIRST;
             cmd[1] = SYNC_SECOND;
@@ -120,7 +124,7 @@ static inline void run_radio(void)
             cmd[3] = 6;
             cmd[4] = 3;
             if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
-                config[CFG_PACKET_COUNTS] = 3;
+                app_config[CFG_PACKET_COUNTS] = 3;
                 packet_counter.sent = 0;
                 packet_counter.received = 0;
                 count_start = SYSTEM_TICK;
@@ -130,7 +134,7 @@ static inline void run_radio(void)
     service_tx();
     if (SYSTEM_TICK - score_tick > TICKS_MS(1000)) {
         score_tick = SYSTEM_TICK;
-        if (config[CFG_CHANNEL_STATS] == 1 && !queue_size(&radio_command_queue)) {
+        if (app_config[CFG_CHANNEL_STATS] == 1 && !queue_size(&radio_command_queue)) {
             u8 cmd[REPORT_SIZE] = {0};
             cmd[0] = SYNC_FIRST;
             cmd[1] = SYNC_SECOND;
@@ -164,14 +168,14 @@ u8 set_test_mode(u8 command, u8 a, u8 b)
             emi_state[0] = 0;
             emi_state[1] = 0;
             emi_state[2] = 0;
-            config[CFG_MODE] = MODE_USB;
+            app_config[CFG_MODE] = MODE_USB;
             break;
         case 1:
             if (emi_state[0] == 0) {
                 emi_state[0] = 1;
                 emi_state[1] = b;
                 emi_state[2] = a;
-                config[CFG_MODE] = MODE_EMI;
+                app_config[CFG_MODE] = MODE_EMI;
             } else if (emi_state[0] == 2) {
                 emi_state[0] = 3;
                 emi_state[1] = b;
@@ -193,7 +197,7 @@ void run_cycle(void)
     poll_usb();
     service_vendor();
     update_path();
-    if (config[CFG_MODE] != MODE_EMI && !(GPIO_B_IN & 1)) {
+    if (app_config[CFG_MODE] != MODE_EMI && !(GPIO_B_IN & 1)) {
         sleep_us(10000);
         if (!(GPIO_B_IN & 1)) {
             analog_write(11, analog_read(11) & 127);
@@ -201,7 +205,7 @@ void run_cycle(void)
         }
     }
 
-    const int mode = config[CFG_MODE];
+    const int mode = app_config[CFG_MODE];
     if (mode == MODE_RADIO)
         run_radio();
     else if (mode == MODE_USB)
@@ -218,7 +222,7 @@ void run_cycle(void)
         goto notify;
     }
     /* The active mode is sampled again even when EMI was idle. */
-    if (config[CFG_MODE] == MODE_EMI)
+    if (app_config[CFG_MODE] == MODE_EMI)
         goto stats;
 notify:
     notify_controller();

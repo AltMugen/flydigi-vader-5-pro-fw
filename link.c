@@ -144,24 +144,24 @@ void init_io(void)
 void select_direct(void)
 {
     desktop_active = PATH_DIRECT_USB;
-    if (config[CFG_MODE] != MODE_EMI)
-        config[CFG_MODE] = MODE_USB;
+    if (app_config[CFG_MODE] != MODE_EMI)
+        app_config[CFG_MODE] = MODE_USB;
 }
 
 void update_path(void)
 {
-    if (config[CFG_MODE] == MODE_EMI)
+    if (app_config[CFG_MODE] == MODE_EMI)
         return;
     if (!(GPIO_B_IN & 64)) {
         if ((USB_HOST_CONNECTED & 128) && (IRQ_SOURCE & 8) && (USB_MDEV & 4)) {
             if (desktop_active != PATH_USB_IRQ) {
                 desktop_active = PATH_USB_IRQ;
-                config[CFG_MODE] = MODE_RADIO;
+                app_config[CFG_MODE] = MODE_RADIO;
             }
         }
     } else if (desktop_active != PATH_GPIO) {
         desktop_active = PATH_GPIO;
-        config[CFG_MODE] = MODE_RADIO;
+        app_config[CFG_MODE] = MODE_RADIO;
     }
     if (previous_path != desktop_active) {
         if (previous_path == PATH_DIRECT_USB)
@@ -310,11 +310,11 @@ _attribute_ram_code_sec_ void send_frame(void *src, u32 unused)
 _attribute_ram_code_sec_ void dispatch(void)
 {
     if (ready == 1) {
-        if (config[CFG_PACKET_COUNTS]) {
-            if (config[CFG_PACKET_COUNTS] == 1)
+        if (app_config[CFG_PACKET_COUNTS]) {
+            if (app_config[CFG_PACKET_COUNTS] == 1)
                 ++packet_counter.sent;
-            else if (config[CFG_PACKET_COUNTS] == 3) {
-                config[CFG_PACKET_COUNTS] = 1;
+            else if (app_config[CFG_PACKET_COUNTS] == 3) {
+                app_config[CFG_PACKET_COUNTS] = 1;
                 ++packet_counter.sent;
             }
         }
@@ -356,7 +356,7 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
         seq_changed = 1;
         previous_seq = remote_seq;
     }
-    if (config[CFG_PACKET_COUNTS] == 1)
+    if (app_config[CFG_PACKET_COUNTS] == 1)
         ++packet_counter.received;
     if (n < 4) {
         link_ack(frame + 6);
@@ -374,14 +374,14 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
         report_timer = 900;
         if (p->body[2] == CMD_CHANNEL_STATS) {
             if (p->body[4] == 1)
-                config[CFG_CHANNEL_STATS] = 1;
+                app_config[CFG_CHANNEL_STATS] = 1;
             else if (p->body[4] == 2)
-                config[CFG_CHANNEL_STATS] = 0;
+                app_config[CFG_CHANNEL_STATS] = 0;
             return;
         }
         if (p->body[2] == CMD_PACKET_COUNTS) {
             if (p->body[4] == 1) {
-                if (!config[CFG_PACKET_COUNTS]) {
+                if (!app_config[CFG_PACKET_COUNTS]) {
                     u8 ack[REPORT_SIZE] = {0};
                     ack[0] = SYNC_FIRST;
                     ack[1] = SYNC_SECOND;
@@ -389,14 +389,14 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
                     ack[3] = 6;
                     ack[4] = 3;
                     if (queue_command(&radio_command_queue, ack, REPORT_SIZE)) {
-                        config[CFG_PACKET_COUNTS] = 1;
+                        app_config[CFG_PACKET_COUNTS] = 1;
                         packet_counter.sent = 0;
                         packet_counter.received = 0;
                         count_start = SYSTEM_TICK;
                     }
                 }
             } else if (p->body[4] == 2)
-                config[CFG_PACKET_COUNTS] = 0;
+                app_config[CFG_PACKET_COUNTS] = 0;
             return;
         }
     }

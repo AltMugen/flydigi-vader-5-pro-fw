@@ -24,8 +24,7 @@ lib 201c otp .ram_code
 sdk 2200 div_mod .text
 sdk 23a0 string memcmp bcopy memset memcpy
 sdk 2428 adc adc_set_ref_voltage adc_set_ain_pre_scaler adc_init adc_set_gpio_calib_vref adc_set_vbat_calib_vref
-sdk 2540 emi rf_set_power_level_index_singletone rf_set_channel_singletone
-c 2628 tone single_tone
+c 2540 tone tone_set_power tone_set_channel single_tone
 sdk 2648 bsp sub_wr
 sdk 2680 clock rc_24m_cal rc_32k_cal
 sdk 2744 emi rf_emi_stop

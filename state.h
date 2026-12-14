@@ -129,30 +129,22 @@ extern u8 command_storage[12 * 39];
 extern u16 report_timer;
 extern u8 reply_storage[12 * 39];
 
-/* Buffers following the SDK ADC state */
+/* Shared buffers and counters */
 extern u8 output_byte;
-extern u8 reserved0[8];
-extern u8 feature_bytes[8], endpoint_state[8], config[16], hid_info[4];
+extern u8 feature_bytes[8], endpoint_state[8], app_config[16], hid_info[4];
 extern u32 link_tick;
-extern u8 reserved1[32];
 extern u8 pair_flag;
 extern u32 image_slot;
 extern UnitId unit_id;
 extern u32 session_tick;
-extern u8 reserved2[44];
 extern u8 receive_buffer[64];
-extern u8 reserved3[48];
 extern TxSettings tx_settings;
 extern u16 stat_3954[4];
-extern u8 reserved4[76];
 extern u16 stat_39a8;
-extern u8 reserved5[8];
 extern u8 previous_report[];
 extern XInputBuffer xinput __attribute__((aligned(4)));
 extern InputState input_state __attribute__((aligned(4)));
-extern u8 reserved6[24];
 extern u8 host_packet[45] __attribute__((aligned(4)));
-extern u8 reserved7[46];
 extern u16 stat_3ada;
 
 #endif

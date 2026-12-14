@@ -5,13 +5,13 @@
 #include "platform.h"
 
 /* Layout shared between transmit, receive and the initial RAM image.
- * TC32 uses little-endian packed fields. Only the DMA object itself is aligned. */
+ * TC32 uses little-endian packed fields. The peer field begins at byte 6. */
 typedef union __attribute__((aligned(4))) {
     u32 raw;
     u16 halves[2];
 } UnitId;
 
-typedef struct __attribute__((aligned(4))) {
+typedef struct {
     u32 dma_length;
     u8 radio_length, kind;
     u8 body[34];
@@ -29,7 +29,7 @@ typedef struct {
     u32 token;
 } PairFields;
 
-typedef union __attribute__((aligned(4))) {
+typedef union {
     PairFields fields;
     u8 raw[16];
 } PairPacket;
