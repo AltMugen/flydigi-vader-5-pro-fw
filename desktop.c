@@ -2,7 +2,7 @@
 #include <string.h>
 #include "app.h"
 
-Queue queue1 = {8, 8, 0, 0, queue1_storage};
+Queue short_queue = QUEUE_INIT(short_storage);
 ReportBuffer report_buffer = {.bytes = {0, SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
 const u8 masks[4] = {2, 4, 8, 16};

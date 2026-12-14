@@ -10,7 +10,17 @@ u8 reserved_after_receive_buffer[48];
 TxSettings tx_settings;
 u16 stat_3954[4];
 
-u8 *link_params = (u8 *)defaults + 17;
+#define DEFAULT_HOPS {5, 28, 56, 40, 8, 32, 75, 12, 36, 68}
+#define DEFAULT_SCAN {28, 56, 8, 32, 64, 12, 36, 68, 16, 44, 72, 20, 48, 24, 52}
+
+static const u8 hopping[CHANNEL_COUNT] = DEFAULT_HOPS;
+static const u8 scan[SCAN_COUNT] = DEFAULT_SCAN;
+static u8 scan_order[SCAN_COUNT] = DEFAULT_SCAN;
+u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
+
+Queue usb_tx_queue = QUEUE_INIT(usb_tx_storage);
+volatile u32 rx_window = 350;
+u8 *link_settings = (u8 *)defaults + 17;
 u8 band_mode = 0xff;
 
 static inline void timing_pair(u32 addr, u8 value)
@@ -113,15 +123,13 @@ _attribute_ram_code_sec_ void radio_init(void)
     REG8(0x800420) = 38;
     REG8(0x800402) = 68;
     rf_set_tx_rx_off();
-    (void)IRQ_ENABLE;
-    IRQ_ENABLE = 0;
+    irq_disable();
     IRQ_SOURCE = ~0u;
     RF_IRQ_STATUS = 0xffff;
     IRQ_MASK |= 0x2000;
     RF_IRQ_MASK &= 0xc000;
     RF_IRQ_MASK |= 0x407;
-    (void)IRQ_ENABLE;
-    IRQ_ENABLE = 1;
+    irq_enable();
 }
 
 void configure_timing_b0(void)
@@ -161,17 +169,22 @@ void setup_usb(void)
     clear_pending();
 }
 
+/* Split off the tail so TC32 can copy full words inline. */
+static inline void copy_channels(u8 *dst, const u8 *src, unsigned n)
+{
+    unsigned bulk = n & ~3u;
+    memcpy(dst, src, bulk);
+    memcpy(dst + bulk, src + bulk, n - bulk);
+}
+
 void reset_channels(void)
 {
     handshake = 0;
     band_mode = 0;
     countdown = 0;
     boost = 0;
-    /* Keep aligned words and the final partial word separate for TC32 GCC. */
-    memcpy(channels, hopping, 8);
-    memcpy(channels + 8, hopping + 8, 2);
-    memcpy(scan_data, scan, 12);
-    memcpy(scan_data + 12, scan + 12, 3);
+    copy_channels(hop_channels, hopping, sizeof hopping);
+    copy_channels(scan_order, scan, sizeof scan);
 }
 
 void drop_link(void)
@@ -186,19 +199,18 @@ void drop_link(void)
 void rotate_channel(u8 old)
 {
     int i;
-    const volatile u8(*table)[sizeof scan_data] = (void *)&scan_data;
     for (i = 0; i < SCAN_COUNT; i++)
-        if ((*table)[i] == old)
+        if (scan_order[i] == old)
             break;
     if (i >= SCAN_COUNT)
         return;
     for (; i < SCAN_COUNT - 1; i++)
-        scan_data[i] = scan_data[i + 1];
-    scan_data[SCAN_COUNT - 1] = old;
-    if (scan_data[0]) {
+        scan_order[i] = scan_order[i + 1];
+    scan_order[SCAN_COUNT - 1] = old;
+    if (scan_order[0]) {
         for (i = 0; i < CHANNEL_COUNT; i++) {
-            if (channels[i] == old) {
-                channels[i] = scan_data[0];
+            if (hop_channels[i] == old) {
+                hop_channels[i] = scan_order[0];
                 break;
             }
         }
@@ -217,7 +229,7 @@ void advance_handshake(void)
     if (mode == 6)
         return;
     if (mode < CHANNEL_COUNT) {
-        rotate_channel(channels[mode]);
+        rotate_channel(hop_channels[mode]);
         handshake = 3;
     }
 }

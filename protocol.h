@@ -82,6 +82,6 @@ typedef union {
 enum { SETTING_TX_POWER = 9, SETTING_PAIR_POWER = 10, SETTING_CAP = 13 };
 
 /* Link setup writes into the defaults area. */
-extern u8 *link_params;
+extern u8 *link_settings;
 
 #endif

@@ -4,11 +4,10 @@
 #include "state.h"
 
 extern u8 band_mode, last_ef, default_input_mode, axis_mode, previous_mode;
-extern u8 channels[12] __attribute__((aligned(4))), scan_data[16] __attribute__((aligned(4)));
-extern const u8 hopping[10] __attribute__((aligned(4))), scan[15] __attribute__((aligned(4)));
+extern u8 hop_channels[CHANNEL_COUNT];
 extern u32 defaults[19];
-extern volatile u32 rx_wait;
-extern Queue queue0, queue1;
+extern volatile u32 rx_window;
+extern Queue usb_tx_queue, short_queue;
 extern u32 image_crc_state;
 extern const u32 crc4[16];
 
@@ -108,9 +107,9 @@ void reset_queues(void);
 /* input.c */
 int parse_input(void);
 int report_changed(const u8 *report, u8 n);
-void handle_output(const u8 *src, u32 len);
 
 /* cache.c */
+void handle_output(const u8 *src, u32 len);
 void uart_irq(void);
 int usb_ep1(const u8 *src, u8 n);
 void decay(void);

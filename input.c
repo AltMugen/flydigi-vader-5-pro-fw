@@ -1,19 +1,15 @@
-/* Parse controller input and forward host commands. */
+/* Parse UART input and dispatch controller reports. */
 #include <stdbool.h>
 #include <string.h>
 #include "compiler.h"
 #include "app.h"
 #include "b80_registers.h"
 
-InputState input_state;
-u8 reserved_after_input[24];
-u8 host_packet[45];
-
 u8 default_input_mode = 1;
 
-/* Both rings keep the twelve slots used by the F5. */
-Queue uart_reply_queue = {39, 12, 0, 0, reply_storage};
-Queue radio_command_queue = {39, 12, 0, 0, command_storage};
+/* Stock uses 12 slots and index & 11, so slots 4 through 7 are skipped. */
+Queue uart_reply_queue = QUEUE_INIT(reply_storage);
+Queue radio_command_queue = QUEUE_INIT(command_storage);
 
 static int valid_report_length(u32 n)
 {
@@ -25,13 +21,6 @@ static int valid_report_length(u32 n)
 static inline u8 *frame_data(void *buffer)
 {
     return (u8 *)buffer + offsetof(InputFrame, data);
-}
-
-static int can_set_mode(u8 mode)
-{
-    if (mode <= MODE_EMI)
-        return 1;
-    return 0;
 }
 
 _attribute_ram_code_sec_ int parse_input(void)
@@ -166,73 +155,4 @@ int report_changed(const u8 *report, u8 n)
         }
     }
     return changed;
-}
-
-void report_mode(const u8 *p, u8 n)
-{
-    u8 data[REPORT_SIZE] = {0};
-    u8 a = 0, b = 0;
-    u8 ok = 0;
-    int mode = p[4];
-    if ((unsigned)mode < 4 && p[5] < 64) {
-        ok = 1;
-        if (can_set_mode(mode))
-            ok = set_test_mode(mode, p[5], p[6]);
-    }
-
-    read_mode(&a, &b);
-    data[0] = SYNC_FIRST;
-    data[1] = SYNC_SECOND;
-    data[2] = CMD_MODE;
-    data[3] = 6;
-    data[4] = ok;
-    data[5] = app_config[CFG_MODE] == MODE_EMI;
-    data[6] = a;
-    data[7] = b;
-    data[8] = byte_sum(data + 2, 6);
-    send_other(data, REPORT_SIZE);
-}
-
-void report_version(const u8 *p, u8 n)
-{
-    u8 data[REPORT_SIZE] = {0};
-    data[0] = SYNC_FIRST;
-    data[1] = SYNC_SECOND;
-    data[2] = CMD_VERSION;
-    data[3] = 1;
-    data[5] = 1;
-    data[7] = RF_VERSION_LO;
-    data[8] = RF_VERSION_HI;
-    data[9] = byte_sum(data + 2, 7);
-    send_other(data, REPORT_SIZE);
-}
-
-void handle_output(const u8 *src, u32 len)
-{
-    u8 n = len;
-    if (n > REPORT_SIZE)
-        return;
-    host_size = n;
-    u8 *p = host_packet;
-    memcpy(p, src, n);
-    if (!p[0] && p[1] == 8) {
-        p[0] = SYNC_FIRST;
-        p[1] = SYNC_SECOND;
-        p[2] = CMD_OUTPUT;
-        p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
-        remember_output(p, REPORT_SIZE);
-        uart_reply(REPORT_SIZE, p);
-    } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
-        if (p[2] == CMD_MODE) {
-            report_mode(p, n);
-        } else if (p[2] == CMD_VERSION) {
-            report_version(p, n);
-        } else {
-            p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
-            uart_reply(REPORT_SIZE, p);
-        }
-    } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
-        send_other(p, REPORT_SIZE);
-    }
-    memset(p, 0, sizeof host_packet);
 }

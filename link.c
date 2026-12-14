@@ -6,9 +6,7 @@
 #include "b80_registers.h"
 #include "storage.h"
 
-volatile u32 rx_wait = 350;
-u8 channels[12] = {5, 28, 56, 40, 8, 32, 75, 12, 36, 68};
-PairPacket pair_packet = {.fields = {11, 10, 1, {.raw = 0x0c0c0c0c}, 0x0c0c0c0c}};
+PairPacket pair_packet = {11, 10, 1, 0x0c0c0c0c, 0x0c0c0c0c};
 Packet tx = {36, 35, 2, {0}};
 u8 last_ef = 1;
 
@@ -33,7 +31,7 @@ u8 status_byte(void)
         return 0;
     if (mode == 6)
         return 0;
-    u8 value = channels[mode];
+    u8 value = hop_channels[mode];
     if (boost == 1)
         value |= 0x80;
     return value;
@@ -83,15 +81,15 @@ void score_channels(void)
 void init_link(void)
 {
     u32 token = (tx_settings.id & ~255u) | 1;
-    pair_packet.fields.token = token;
-    u8 *p = link_params;
+    pair_packet.token = token;
+    u8 *p = link_settings;
     p[0] = 4;
     p[3] = token;
     p[4] = token >> 8;
     p[5] = token >> 16;
     p[6] = token >> 24;
 
-    if (valid_peer_id(unit_id.raw)) {
+    if (valid_peer_id(unit_id)) {
         known_peer = 1;
     } else {
         known_peer = 0;
@@ -100,7 +98,7 @@ void init_link(void)
 
     if (!pairing_enabled) {
         link_state = LINK_PAIRED;
-        rx_wait = PAIRED_RX_WAIT;
+        rx_window = PAIRED_RX_WAIT;
         state_tick = SYSTEM_TICK;
         link_timer = 0;
         link_tick = SYSTEM_TICK;
@@ -127,8 +125,7 @@ void init_io(void)
     setup_usb();
     configure_uart();
     pm_set_suspend_power_cfg(2, 1);
-    (void)IRQ_ENABLE;
-    IRQ_ENABLE = 1;
+    irq_enable();
     system_ready = 1;
     system_tick = SYSTEM_TICK;
     start_state = 6;
@@ -183,9 +180,9 @@ void retire(void)
             if (pair_flag) {
                 pair_flag = 0;
                 if (peer_changed && !save_unit())
-                    unit_id.raw = 0;
+                    unit_id = 0;
                 link_state = LINK_PAIRED;
-                rx_wait = 550;
+                rx_window = 550;
                 link_seen = 1;
                 end_pairing();
                 if (!pairing_enabled) {
@@ -193,10 +190,10 @@ void retire(void)
                     link_tick = SYSTEM_TICK;
                 }
             }
-            queue_reset(&queue1);
+            queue_reset(&short_queue);
         } else if (link_state == LINK_PAIRED) {
             if (active_kind)
-                queue_pop(&queue1);
+                queue_pop(&short_queue);
             link_seen = 1;
         }
         active_kind = 0;
@@ -244,8 +241,8 @@ void prepare_frame(void)
         tx.dma_length = tx.radio_length + 1;
         if (link_flag == 1)
             tx.kind |= 0x80;
-        RF_ACCESS_CODE = (unit_id.raw & ~255u) | 0x77;
-        RF_ACCESS_BYTE = unit_id.raw;
+        RF_ACCESS_CODE = (unit_id & ~255u) | 0x77;
+        RF_ACCESS_BYTE = unit_id;
         rf_set_power_level_index(tx_settings.bytes[SETTING_TX_POWER]);
         ready = 1;
     }
@@ -268,11 +265,10 @@ void service_tx(void)
             else
                 rf_set_power_level_index(tx_settings.bytes[SETTING_TX_POWER]);
             link_seen = 0;
-            pair_packet.fields.radio_length = 10;
-            pair_packet.fields.dma_length = 11;
-            pair_packet.fields.kind = 1;
-            pair_packet.fields.peer.halves[0] = unit_id.halves[0];
-            pair_packet.fields.peer.halves[1] = unit_id.halves[1];
+            pair_packet.radio_length = 10;
+            pair_packet.dma_length = 11;
+            pair_packet.kind = 1;
+            pair_packet.peer = unit_id;
             tx_ptr = &pair_packet;
             active_kind = 1;
             ready = 1;
@@ -300,7 +296,7 @@ _attribute_ram_code_sec_ void send_frame(void *src, u32 unused)
 {
     (void)unused;
     radio_power();
-    rf_set_channel((s8)channels[channel_idx], 0);
+    rf_set_channel((s8)hop_channels[channel_idx], 0);
     RF_START_TICK = SYSTEM_TICK;
     RF_LL_CTRL3 |= 4;
     REG8(0x800f00) = 0x85;
@@ -312,16 +308,16 @@ _attribute_ram_code_sec_ void dispatch(void)
     if (ready == 1) {
         if (app_config[CFG_PACKET_COUNTS]) {
             if (app_config[CFG_PACKET_COUNTS] == 1)
-                ++packet_counter.sent;
+                ++packet_counter[PACKETS_SENT];
             else if (app_config[CFG_PACKET_COUNTS] == 3) {
                 app_config[CFG_PACKET_COUNTS] = 1;
-                ++packet_counter.sent;
+                ++packet_counter[PACKETS_SENT];
             }
         }
         tx_phase = TX_SENDING;
         rf_set_tx_rx_off();
         have_reply = 0;
-        u32 wait = rx_wait;
+        u32 wait = rx_window;
         send_frame(tx_ptr, wait);
         RF_IRQ_STATUS = 0xffff;
         ready = 0;
@@ -357,7 +353,7 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
         previous_seq = remote_seq;
     }
     if (app_config[CFG_PACKET_COUNTS] == 1)
-        ++packet_counter.received;
+        ++packet_counter[PACKETS_RECEIVED];
     if (n < 4) {
         link_ack(frame + 6);
         return;
@@ -390,8 +386,8 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
                     ack[4] = 3;
                     if (queue_command(&radio_command_queue, ack, REPORT_SIZE)) {
                         app_config[CFG_PACKET_COUNTS] = 1;
-                        packet_counter.sent = 0;
-                        packet_counter.received = 0;
+                        packet_counter[PACKETS_SENT] = 0;
+                        packet_counter[PACKETS_RECEIVED] = 0;
                         count_start = SYSTEM_TICK;
                     }
                 }
@@ -416,7 +412,7 @@ _attribute_ram_code_sec_ void radio_irq(void)
         tx_phase = TX_WAIT_REPLY;
         RF_IRQ_STATUS = RF_IRQ_TX;
         now = SYSTEM_TICK;
-        wait = rx_wait;
+        wait = rx_window;
         REG8(0x800f00) = 0x80;
         RF_WAIT_TICKS = wait - 1;
         RF_START_TICK = now;
@@ -436,15 +432,16 @@ _attribute_ram_code_sec_ void radio_irq(void)
 
 _attribute_ram_code_sec_ int accept_link(u8 *buf)
 {
-    const PairFields *p = (const PairFields *)buf;
+    const PairPacket *p = (const PairPacket *)buf;
     if (link_state == LINK_PAIRING) {
-        if (p->kind == 1 && p->token == pair_packet.fields.token) {
+        if (p->kind == 1 && p->token == pair_packet.token) {
             pair_flag = 1;
-            if (unit_id.raw != p->peer.raw)
+            u32 peer = p->peer;
+            if (unit_id != peer)
                 peer_changed = 1;
             else
                 peer_changed = 0;
-            unit_id.raw = p->peer.raw;
+            unit_id = peer;
             return 1;
         }
     } else if (link_state == LINK_PAIRED && active_kind == 2) {

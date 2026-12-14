@@ -4,7 +4,35 @@
 #include "app.h"
 #include "b80_registers.h"
 
-u8 reserved_after_host_packet[46];
+/* Names refer to the bytes touched by make_xinput and extend_xinput.
+ * The offsets of the unknown extension fields refer to the input state.
+ * The report begins with 20 bytes, but the allocated buffer is larger.
+ */
+typedef struct {
+    u8 unknown00[4], extra04[4];
+    u16 lx, ly, rx, ry;
+    u8 extra16[4], unknown20[8], extra28[3], unknown31[2];
+    u16 unknown33;
+    u8 unknown35;
+    u8 lt, rt, extra38[2], buttons_lo, buttons_hi;
+    u8 unknown42[2], mode, tail[12];
+} InputState;
+
+typedef struct {
+    u8 id, length, buttons_lo, buttons_hi, lt, rt;
+    u8 lx[2], ly[2], rx[2], ry[2];
+    u8 extra28[3], extra04[4], extra16[4], extra38[2];
+    u8 tail[18];
+} XInputBuffer;
+
+typedef char check_report_size[sizeof(XInputBuffer) == 45 ? 1 : -1];
+typedef char check_state_buttons[offsetof(InputState, buttons_lo) == 40 ? 1 : -1];
+
+XInputBuffer xinput_report;
+InputState input_state;
+u8 reserved_after_input[24];
+u8 host_payload[45];
+u8 reserved_after_host_payload[46];
 u16 stat_3ada;
 
 static u8 pending7;
@@ -56,7 +84,7 @@ _attribute_ram_code_sec_ void decay(void)
 
 _attribute_ram_code_sec_ void make_xinput(void)
 {
-    XInputBuffer *b = &xinput;
+    XInputBuffer *b = &xinput_report;
     const InputState *v = &input_state;
     memset(b, 0, sizeof *b);
     b->length = 20;
@@ -72,7 +100,7 @@ _attribute_ram_code_sec_ void make_xinput(void)
 
 _attribute_ram_code_sec_ void extend_xinput(void)
 {
-    XInputBuffer *b = &xinput;
+    XInputBuffer *b = &xinput_report;
     const InputState *v = &input_state;
     b->extra28[0] = v->extra28[0];
     b->extra28[1] = v->extra28[1];
@@ -153,6 +181,82 @@ _attribute_ram_code_sec_ void stage_ee(const u8 *src)
         out->buttons &= 255;
     }
     ee_pending = 1;
+}
+
+static int can_set_mode(u8 mode)
+{
+    if (mode <= MODE_EMI)
+        return 1;
+    return 0;
+}
+
+void report_mode(const u8 *p, u8 n)
+{
+    u8 data[REPORT_SIZE] = {0};
+    u8 a = 0, b = 0;
+    u8 ok = 0;
+    int mode = p[4];
+    if ((unsigned)mode < 4 && p[5] < 64) {
+        ok = 1;
+        if (can_set_mode(mode))
+            ok = set_test_mode(mode, p[5], p[6]);
+    }
+
+    read_mode(&a, &b);
+    data[0] = SYNC_FIRST;
+    data[1] = SYNC_SECOND;
+    data[2] = CMD_MODE;
+    data[3] = 6;
+    data[4] = ok;
+    data[5] = app_config[CFG_MODE] == MODE_EMI;
+    data[6] = a;
+    data[7] = b;
+    data[8] = byte_sum(data + 2, 6);
+    send_other(data, REPORT_SIZE);
+}
+
+void report_version(const u8 *p, u8 n)
+{
+    u8 data[REPORT_SIZE] = {0};
+    data[0] = SYNC_FIRST;
+    data[1] = SYNC_SECOND;
+    data[2] = CMD_VERSION;
+    data[3] = 1;
+    data[5] = 1;
+    data[7] = RF_VERSION_LO;
+    data[8] = RF_VERSION_HI;
+    data[9] = byte_sum(data + 2, 7);
+    send_other(data, REPORT_SIZE);
+}
+
+void handle_output(const u8 *src, u32 len)
+{
+    u8 n = len;
+    if (n > REPORT_SIZE)
+        return;
+    host_size = n;
+    u8 *p = host_payload;
+    memcpy(p, src, n);
+    if (!p[0] && p[1] == 8) {
+        p[0] = SYNC_FIRST;
+        p[1] = SYNC_SECOND;
+        p[2] = CMD_OUTPUT;
+        p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
+        remember_output(p, REPORT_SIZE);
+        uart_reply(REPORT_SIZE, p);
+    } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
+        if (p[2] == CMD_MODE) {
+            report_mode(p, n);
+        } else if (p[2] == CMD_VERSION) {
+            report_version(p, n);
+        } else {
+            p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
+            uart_reply(REPORT_SIZE, p);
+        }
+    } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
+        send_other(p, REPORT_SIZE);
+    }
+    memset(p, 0, sizeof host_payload);
 }
 
 void request_reboot(void)

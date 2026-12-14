@@ -1,7 +1,7 @@
 /* Fixed-stride packet queues. Slot wrapping follows the original bit mask. */
 #include <string.h>
 #include "app.h"
-#include "b80_registers.h"
+#include "driver.h"
 
 void queue_reset(Queue *q)
 {
@@ -38,16 +38,15 @@ u8 *queue_front(Queue *q)
 
 int queue_command(Queue *q, const u8 *p, int n)
 {
-    u8 msg[39];
+    u8 msg[sizeof command_storage[0]];
     int send = 0;
-    if (n > 37)
+    if (n > (int)sizeof msg - 2)
         return 0;
     msg[0] = n;
     msg[1] = 2;
     for (u8 i = 0; i < n; i++)
         msg[i + 2] = p[i];
-    (void)IRQ_ENABLE;
-    IRQ_ENABLE = 0;
+    irq_disable();
     if (q->in != q->out) {
         u8 *first = q->base + (q->out & (q->slots - 1)) * q->stride;
         /* Stock compares n bytes from the record header, not n+2. */
@@ -61,7 +60,6 @@ int queue_command(Queue *q, const u8 *p, int n)
         send = 1;
     if (send)
         queue_push(q, msg, n + 2);
-    (void)IRQ_ENABLE;
-    IRQ_ENABLE = 1;
+    irq_enable();
     return send;
 }

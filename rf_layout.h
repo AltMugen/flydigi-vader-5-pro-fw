@@ -10,13 +10,14 @@ typedef struct {
     u8 *base;
 } Queue;
 
+/* A row holds one slot. Derive the stride and count from the backing array. */
+#define QUEUE_INIT(buf) {sizeof((buf)[0]), sizeof(buf) / sizeof((buf)[0]), 0, 0, (u8 *)&(buf)}
+
 typedef struct {
     u16 mask, limit;
 } AxisMode;
 
-typedef struct __attribute__((aligned(2))) {
-    u16 sent, received;
-} PacketCounts;
+enum { PACKETS_SENT, PACKETS_RECEIVED };
 
 extern const AxisMode axis_modes[6];
 extern Queue uart_reply_queue, radio_command_queue;

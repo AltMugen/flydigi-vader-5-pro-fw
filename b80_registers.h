@@ -30,7 +30,6 @@
 #define TIMER_STATUS         REG8(0x800623)
 #define TIMER2_TICK          REG32(0x800638)
 #define IRQ_MASK             REG32(0x800640)
-#define IRQ_ENABLE           REG8(0x800643)
 #define IRQ_SOURCE           REG32(IRQ_SOURCE_ADDR)
 #define SYSTEM_TICK          REG32(SYSTEM_TICK_ADDR)
 #define SYSTEM_IRQ_MASK      REG8(0x800748)

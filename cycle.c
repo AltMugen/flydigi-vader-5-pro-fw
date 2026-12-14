@@ -107,10 +107,10 @@ static inline void run_radio(void)
                 cmd[1] = SYNC_SECOND;
                 cmd[2] = CMD_PACKET_COUNTS;
                 cmd[3] = 1;
-                cmd[5] = packet_counter.sent + 1;
-                cmd[6] = (packet_counter.sent + 1) >> 8;
-                cmd[9] = packet_counter.received;
-                cmd[10] = packet_counter.received >> 8;
+                cmd[5] = packet_counter[PACKETS_SENT] + 1;
+                cmd[6] = (packet_counter[PACKETS_SENT] + 1) >> 8;
+                cmd[9] = packet_counter[PACKETS_RECEIVED];
+                cmd[10] = packet_counter[PACKETS_RECEIVED] >> 8;
                 if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
                     count_start = SYSTEM_TICK;
                     app_config[CFG_PACKET_COUNTS] = 2;
@@ -125,8 +125,8 @@ static inline void run_radio(void)
             cmd[4] = 3;
             if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
                 app_config[CFG_PACKET_COUNTS] = 3;
-                packet_counter.sent = 0;
-                packet_counter.received = 0;
+                packet_counter[PACKETS_SENT] = 0;
+                packet_counter[PACKETS_RECEIVED] = 0;
                 count_start = SYSTEM_TICK;
             }
         }
@@ -149,7 +149,7 @@ static inline void run_radio(void)
         }
         score_channels();
         timeout_count = 0;
-        memset(channel_misses, 0, 20);
+        memset(channel_misses, 0, sizeof channel_misses);
     }
 }
 

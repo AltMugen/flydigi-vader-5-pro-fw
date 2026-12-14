@@ -45,15 +45,15 @@ c 4fe8 host set_analog_flag track_output expire_output output_active configure_u
 c 5250 desktop group_empty desktop_empty input_empty group_equal merge_desktop clear_desktop clear_extra stage_desktop record_desktop
 c 55a0 usb get_os_string size_os_string get_qualifier size_qualifier get_os_header size_os_header get_os_compat size_os_compat get_xinput_caps size_xinput_caps get_xinput_zero size_xinput_zero get_device get_configuration size_configuration report_descriptor interface_descriptor get_language get_manufacturer size_manufacturer get_serial size_serial get_product size_product
 c 56bc endpoints send_other send_vendor send_desktop send_keyboard send_mouse send_consumer send_system reset_queues
-c 58d4 input report_changed report_mode report_version handle_output
-c 5ad4 cache request_reboot init_input_state clear_pending has_ef clear_ef forward_ef
+c 58d4 input report_changed
+c 5930 cache report_mode report_version handle_output request_reboot init_input_state clear_pending has_ef clear_ef forward_ef
 c 5ba8 calibration load_rf_cap load_adc_trim load_calibration crc32_half_cal
 c 5da8 checksum check_image_crc
 pm 5ee4 pm clock_time irq_disable pwm_kick_32k_pad.clone.1 pm_set_suspend_power_cfg pwm_kick_32k_pad_times.clone.0 cpu_wakeup_no_deepretn_back_init cpu_set_gpio_wakeup
 lib 606c random adc_rng_result rng_init random_generator_init rand
 lib 6274 rf_drv rf_mode_init rf_set_pri_2M_mode rf_set_channel rf_set_power_level_index rf_rx_buffer_set rf_turn_off_internal_cap rf_update_internal_cap
 sdk 6500 flash .rodata.C.0.*
-data 6510 settings .rodata.hopping .rodata.scan
+data 6510 radio .rodata.hopping .rodata.scan
 data 652c host .rodata.track_output .rodata.axis_modes
 data 6590 desktop .rodata.masks .rodata.diff_masks
 data 6598 usb .rodata.xinput_data_short .rodata.xinput_data_full .rodata.configuration_desc .rodata.language_desc .rodata.os_string_descriptor .rodata.ms_feature_header .rodata.controller_hid .rodata.device_qualifier .rodata.desktop_hid .rodata.vendor_control_hid .rodata.ms_compatible_id_descriptor
@@ -67,13 +67,13 @@ pm 6824 pm .retention_data
 lib 685c random .retention_data
 lib 6864 rf_drv .retention_data
 sdk 6868 flash .data.flash_support_mid
-data 6878 settings .data.defaults .data.scan_data
-data 68d4 update .data.queue0
-data 68e0 radio .data.link_params .data.band_mode
-data 68e8 link .data.rx_wait .data.channels .data.pair_packet .data.tx .data.last_ef
+data 6878 settings .data.defaults
+data 68c4 radio .data.scan_order .data.usb_tx_queue .data.link_settings .data.band_mode
+data 68e8 radio .data.rx_window .data.hop_channels
+data 68f8 link .data.pair_packet .data.tx .data.last_ef
 data 6931 cycle .data.previous_mode
 data 6932 host .data.desktop_active
-data 6934 desktop .data.queue1 .data.report_buffer .data.axis_mode
+data 6934 desktop .data.short_queue .data.report_buffer .data.axis_mode
 data 6968 usb .data.manufacturer_str .data.usb_device_desc .data.product_str .data.serial_str
 data 6a78 input .data.default_input_mode
 data 6a7c input .data.uart_reply_queue .data.radio_command_queue

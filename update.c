@@ -5,8 +5,6 @@
 #include "b80_registers.h"
 #include "storage.h"
 
-Queue queue0 = {80, 4, 0, 0, queue0_storage};
-
 enum { VENDOR_REPORT_ID = 5 };
 
 typedef struct {
@@ -79,7 +77,7 @@ int reply_and_restart(u8 status)
 
 int read_image_crc(void)
 {
-    IRQ_ENABLE &= 0;
+    irq_disable();
     u32 marker = 0;
     flash_read_page(IMAGE_MARKER_OFFSET, 4, (u8 *)&marker);
     if (marker == IMAGE_MARKER)
@@ -92,7 +90,7 @@ int read_image_crc(void)
 
 void reset_usb_queue(void)
 {
-    queue_reset(&queue0);
+    queue_reset(&usb_tx_queue);
 }
 
 u8 update_request(u8 *raw)
@@ -207,7 +205,7 @@ void handle_vendor(u8 *raw, u16 n)
     }
     if (!send_vendor(raw, sizeof(*p))) {
         vendor_tick = SYSTEM_TICK | 1;
-        queue_push(&queue0, raw, sizeof(*p));
+        queue_push(&usb_tx_queue, raw, sizeof(*p));
     }
 }
 
@@ -233,11 +231,11 @@ void usb_callback(u8 active, u32 unused, u16 value)
 void flush_vendor(void)
 {
     if (vendor_tick && SYSTEM_TICK - vendor_tick > TICKS_US(600)) {
-        u8 *item = queue_front(&queue0);
+        u8 *item = queue_front(&usb_tx_queue);
         if (!item)
             vendor_tick = 0;
         else if (send_vendor(item + 2, item[0])) {
-            queue_pop(&queue0);
+            queue_pop(&usb_tx_queue);
             vendor_tick = 0;
         }
     }

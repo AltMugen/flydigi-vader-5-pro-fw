@@ -6,11 +6,6 @@
 
 /* Layout shared between transmit, receive and the initial RAM image.
  * TC32 uses little-endian packed fields. The peer field begins at byte 6. */
-typedef union __attribute__((aligned(4))) {
-    u32 raw;
-    u16 halves[2];
-} UnitId;
-
 typedef struct {
     u32 dma_length;
     u8 radio_length, kind;
@@ -20,21 +15,11 @@ typedef struct {
 typedef struct {
     u32 dma_length;
     u8 radio_length, kind;
-
-    union {
-        u32 raw;
-        u16 halves[2];
-    } peer;
-
+    u32 peer;
     u32 token;
-} PairFields;
-
-typedef union {
-    PairFields fields;
-    u8 raw[16];
 } PairPacket;
 
-typedef char check_pair_token[offsetof(PairFields, token) == 10 ? 1 : -1];
+typedef char check_pair_token[offsetof(PairPacket, token) == 10 ? 1 : -1];
 extern Packet tx;
 /* Form the address from the packet base to preserve the shared TC32 relocation. */
 #define TX_BODY ((u8 *)((uintptr_t)&tx + offsetof(Packet, body)))
