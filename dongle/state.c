@@ -57,10 +57,4 @@ RX_BSS u8 saw_data = 0;
 RX_BSS u32 image_file_size = 0;
 RX_BSS VendorFrame ep0_report_buffer = {{0}};
 
-RX_BSS u8 ef_pending = 0, repeat_length = 0, dirty_groups = 0;
-RX_BSS volatile u8 sent_kind = 0;
-RX_BSS u8 last_usb = 0, special_pending = 0, channel_samples = 0, raw_length = 0;
-RX_BSS Desktop desktop_reported = {.mouse = 0};
-RX_BSS u8 special[40] = {0};
-
 u8 hid_info[4];

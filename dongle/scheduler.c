@@ -152,13 +152,13 @@ void schedule_response(void)
         if (cmd) {
             select_response(REPLY_QUEUED);
             prepare_reply(cmd->data, cmd->length);
-        } else if (!special_pending) {
+        } else if (!special_packet_ready) {
             select_response(REPLY_SHORT);
             prepare_reply(NULL, 0);
         } else {
             select_response(REPLY_SPECIAL);
-            prepare_reply(special, special_length);
-            special_pending = 0;
+            prepare_reply(special_packet.bytes, special_length);
+            special_packet_ready = 0;
         }
     } else {
         u8 token = pending[best].status.token;
@@ -291,7 +291,7 @@ void report_mode(const ModeRequest *request, u8 n)
 
 void usb_changed(u8 status)
 {
-    if (last_usb == 0 && status == USB_ACTIVE) {
+    if (last_host_status == 0 && status == USB_ACTIVE) {
         RumbleCommand *initial = &repeat_data.rumble;
         repeat_length = RUMBLE_BYTES;
         initial->sync[0] = SYNC_FIRST;
@@ -312,7 +312,7 @@ void usb_changed(u8 status)
             }
         }
     }
-    last_usb = status;
+    last_host_status = status;
 }
 
 /* Input cache, motion detection and USB service. */
@@ -390,10 +390,10 @@ void service_input(void)
         memcpy(report, cmd->data, cmd->length);
         if (send_controller(report, cmd->length) == 1)
             queue_pop(&usb_reply_queue);
-    } else if (ef_pending) {
+    } else if (ef_ready) {
         /* A busy endpoint still consumes the pending report in this release. */
         send_controller(ef_data, REPORT_SIZE);
-        ef_pending = 0;
+        ef_ready = 0;
     }
     if (input_ready) {
         XReport *pad = (XReport *)input_buffer.xinput;
@@ -544,9 +544,9 @@ void handle_output(const u8 *src, u32 len)
             output_length = n + RF_TRAILER_SIZE;
             if (cmd == CMD_SPECIAL) {
                 if (output_length <= MAX_OUTPUT_LENGTH) {
-                    memcpy(special, output_data.bytes, output_length);
+                    memcpy(special_packet.bytes, output_data.bytes, output_length);
                     special_length = output_length;
-                    special_pending = 1;
+                    special_packet_ready = 1;
                 }
             } else if (cmd == CMD_OUTPUT_TIMED) {
                 if (output_length <= MAX_OUTPUT_LENGTH)

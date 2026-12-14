@@ -4,6 +4,7 @@
 #include "scheduler.h"
 
 volatile u8 staged_command_slot = NO_SLOT;
+OutputBuffer special_packet = {{0}};
 u8 last_radio_report[REPORT_SIZE];
 u8 reserved_after_report[72];
 

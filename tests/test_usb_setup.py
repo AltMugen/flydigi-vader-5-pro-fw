@@ -103,7 +103,7 @@ def check():
             )
             assert all(state[offset(name)] == 0 for name in flags)
         else:
-            assert state[offset("ef_pending")] == 0x59
+            assert state[offset("ef_ready")] == 0x59
     print(f"{TARGET} USB setup: FIFO order, endpoint mask, callback, pull-up and input state matched")
 
 

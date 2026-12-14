@@ -238,11 +238,11 @@ def forwarding(trace):
         valid = not (crc or length)
         assert len(calls) == int(valid)
         assert ram[offset("rx_bad_checksums")] == int(not valid)
-        assert ram[offset("ef_pending")] == int(valid)
+        assert ram[offset("ef_ready")] == int(valid)
         assert ram[offset("fast_frames" if fast else "normal_frames")] == int(valid)
         # EF has no application checksum gate. A busy EP3 consumes the flag.
         assert usb(trace, ram, busy) == (packet if valid and not busy else b"")
-        assert ram[offset("ef_pending")] == 0
+        assert ram[offset("ef_ready")] == 0
         assert not usb(trace, ram)
 
     ram = initial()
@@ -272,6 +272,48 @@ def queued_replies(trace):
         assert usb(trace, ram) == expected
         assert not usb(trace, ram)
         assert struct.unpack_from("<H", ram, offset("report_delay"))[0] == 900
+
+
+def special_output(trace):
+    # Command 12 has a separate single slot. A newer packet replaces it
+    # while queued commands continue to take precedence.
+    src, saved = 0x3900, offset("special_packet")
+    flag, out = offset("special_packet_ready"), offset("reply_bytes")
+    for n, queued in product((4, 8, 32), (False, True)):
+        ram = initial()
+        ram[offset("sequence")] = 0x72
+        for value in (3, 5):
+            packet = b"\x5a\xa5\x12" + bytes([value]) * (n - 3)
+            ram[src:src + n] = packet
+            trace.run("handle_output", ram, RAM + src, n)
+            assert ram[flag] == 1 and ram[offset("special_length")] == n + 2
+            assert ram[saved:saved + n] == packet
+        q = offset("radio_tx_queue")
+        assert ram[q + 6] == 0
+        if queued:
+            first = offset("command_storage")
+            ram[first:first + 7] = bytes([5, 2, 0x5A, 0xA5, 0x53, 0, 0])
+            ram[q + 6] = 1
+            trace.run("schedule_response", ram)
+            assert ram[flag] == 1 and ram[out + 2] == 0x53
+            ram[q + 7] = 1
+        trace.run("schedule_response", ram)
+        assert not ram[flag] and ram[offset("sent_kind")] == 3
+        assert ram[out:out + n + 2] == packet + bytes([0x72, 0])
+        trace.run("schedule_response", ram)
+        assert ram[offset("reply_size")] == 3
+
+
+def raw_input(trace):
+    ram = initial()
+    data = bytes([0, 20]) + bytes(range(2, 20))
+    for length in (22, 24):
+        receive(trace, ram, data + bytes(length - 20))
+        # The size is updated before comparing the 20-byte report.
+        assert ram[offset("raw_size")] == length
+        assert ram[offset("input_ready")] == int(length == 22)
+        assert ram[offset("last_raw"):offset("last_raw") + 20] == data
+        ram[offset("input_ready")] = 0
 
 
 def xinput(trace):
@@ -430,7 +472,7 @@ def usb_feedback(trace):
         replaced = command == 0xBA
         assert ram[first:first + 12] == (bytes([10, 2]) + greeting if replaced else previous)
         assert ram[cache:cache + 10] == (greeting[:3] + bytes(7) if replaced else greeting)
-        assert ram[offset("last_usb")] == (0 if replaced else 1)
+        assert ram[offset("last_host_status")] == (0 if replaced else 1)
         assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == 254
 
 
@@ -619,6 +661,8 @@ if __name__ == "__main__":
     trace = Trace()
     forwarding(trace)
     queued_replies(trace)
+    special_output(trace)
+    raw_input(trace)
     link_timers(trace)
     input_timers(trace)
     channel_report(trace)

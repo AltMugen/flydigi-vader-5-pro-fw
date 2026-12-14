@@ -207,7 +207,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         if (report_command(p) == CMD_EF) {
             /* Preserve the original copy length and single shared EF buffer. */
             memcpy(ef_data, p, n);
-            ef_pending = 1;
+            ef_ready = 1;
         } else if (report_command(p) == CMD_INPUT && report->type == INPUT_FULL) {
             process_input(p, n);
         } else if (report_command(p) == CMD_PACKET_COUNTS) {
@@ -220,7 +220,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         motion_state = MOTION_IDLE;
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
-        raw_length = n;
+        raw_size = n;
         if (!memcmp(last_raw, p, sizeof last_raw))
             return;
         memcpy(last_raw, p, sizeof last_raw);

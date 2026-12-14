@@ -6,13 +6,14 @@
 Desktop desktop_held = {.mouse = 0};
 u8 next_desktop = SLOT_MOUSE;
 s8 wheel = 0;
-Desktop desktop_reported = {.mouse = 0};
 
 Queue short_queue = QUEUE_INIT(short_command_packets);
 ReportBuffer report_buffer = {.frame.report.bytes = {SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
 const u8 group_masks[DESKTOP_SLOTS] = DESKTOP_GROUPS;
 #endif
+
+Desktop desktop_reported = {.mouse = 0};
 
 int group_empty(u8 group, const Desktop *s)
 {

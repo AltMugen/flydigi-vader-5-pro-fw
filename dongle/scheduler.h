@@ -21,7 +21,6 @@ STATIC_ASSERT(pending_stride, sizeof(Pending) == 51 && offsetof(Pending, status)
 extern Queue radio_tx_queue, usb_reply_queue;
 extern const u8 retry_limit[PENDING_SLOTS + 1];
 extern Pending pending[PENDING_SLOTS] _attribute_aligned_(4);
-extern u8 special_pending, special_length, special[40];
 extern u16 sequence_errors;
 
 /* The main loop selects the next reply. The radio ISR stages it for TX.
@@ -50,8 +49,8 @@ typedef union {
 } InputBuffer;
 
 extern InputBuffer input_buffer _attribute_aligned_(4);
-extern u8 usb_enabled, previous_usb, input_ready, ef_pending, ef_data[40];
-extern u8 last_raw[XINPUT_SIZE], raw_length;
+extern u8 usb_enabled, previous_usb, input_ready, ef_ready, ef_data[40];
+extern u8 last_raw[XINPUT_SIZE], raw_size;
 extern u8 last_gamepad[XINPUT_SIZE] _attribute_aligned_(4);
 extern u8 last_radio_report[REPORT_SIZE];
 extern u8 idle_reports, dirty_groups;
@@ -104,9 +103,9 @@ typedef union {
     RumbleCommand rumble;
 } RepeatBuffer;
 
-extern OutputBuffer output_data;
-extern u8 output_length;
-extern u8 host_length, reconnect_step, last_usb;
+extern OutputBuffer output_data, special_packet;
+extern u8 output_length, special_packet_ready, special_length;
+extern u8 host_length, reconnect_step, last_host_status;
 extern RepeatBuffer repeat_data;
 extern u8 repeat_length, repeat_ticks;
 extern u16 repeat_count;
