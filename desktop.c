@@ -7,7 +7,6 @@
 extern void queue_reset(Queue *q);
 #include "desktop.h"
 
-FN(group_empty)
 int group_empty(u8 group, const Desktop *s)
 {
     if (!s)
@@ -26,14 +25,12 @@ int group_empty(u8 group, const Desktop *s)
     }
 }
 
-FN(desktop_empty)
 int desktop_empty(const Desktop *s)
 {
     return group_empty(MOUSE, s) && group_empty(KEYBOARD, s) && group_empty(CONSUMER, s) &&
            group_empty(SYSTEM, s);
 }
 
-FN(input_empty)
 int input_empty(u8 group, const FullInput *s, u8 high)
 {
     switch (group) {
@@ -53,7 +50,6 @@ int input_empty(u8 group, const FullInput *s, u8 high)
     }
 }
 
-FN(group_equal)
 int group_equal(u8 group, const Desktop *a, const Desktop *b)
 {
     switch (group) {
@@ -71,7 +67,6 @@ int group_equal(u8 group, const Desktop *a, const Desktop *b)
     }
 }
 
-FN(merge_desktop)
 void merge_desktop(u8 groups, const FullInput *p, u8 high, Desktop *held_state)
 {
     if (groups & MOUSE) {
@@ -109,13 +104,11 @@ void merge_desktop(u8 groups, const FullInput *p, u8 high, Desktop *held_state)
     }
 }
 
-FN(clear_desktop)
 void clear_desktop(Desktop *s)
 {
     memset(s, 0, sizeof *s);
 }
 
-FN(stage_desktop)
 u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pending)
 {
     u8 changed = 0;
@@ -149,7 +142,6 @@ u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pendin
     return changed;
 }
 
-FN(record_desktop)
 void record_desktop(u8 index, const FullInput *p, Desktop *s)
 {
     switch (index) {
@@ -171,7 +163,7 @@ void record_desktop(u8 index, const FullInput *p, Desktop *s)
     }
 }
 
-static inline __attribute__((always_inline)) int write_endpoint(unsigned ep, const u8 *src, u8 n)
+static inline int write_endpoint(unsigned ep, const u8 *src, u8 n)
 {
     if (IRQ_SOURCE & 8) {
         USB_EP_CTRL(ep) = 0;
@@ -190,25 +182,21 @@ static inline __attribute__((always_inline)) int write_endpoint(unsigned ep, con
     return 1;
 }
 
-FN(send_other)
 int send_other(const u8 *src, u8 n)
 {
     return write_endpoint(EP_OTHER, src, n);
 }
 
-FN(send_vendor)
 int send_vendor(const u8 *src, u8 n)
 {
     return write_endpoint(EP_VENDOR, src, n);
 }
 
-FN(send_desktop)
 int send_desktop(const u8 *src, u8 n)
 {
     return write_endpoint(EP_DESKTOP, src, n);
 }
 
-FN(send_keyboard)
 int send_keyboard(u8 mods, const u8 *keys)
 {
     u8 msg[9] = {0};
@@ -223,7 +211,6 @@ int send_keyboard(u8 mods, const u8 *keys)
     return send_desktop(msg, 9);
 }
 
-FN(send_mouse)
 int send_mouse(u8 buttons, int x, int y, int wheel)
 {
     u8 msg[5];
@@ -247,7 +234,6 @@ int send_mouse(u8 buttons, int x, int y, int wheel)
     return send_desktop(msg, 5);
 }
 
-FN(send_consumer)
 int send_consumer(u8 buttons)
 {
     u8 msg[3] = {0};
@@ -256,7 +242,6 @@ int send_consumer(u8 buttons)
     return send_desktop(msg, 3);
 }
 
-FN(send_system)
 int send_system(u16 buttons)
 {
     u8 msg[3];
@@ -266,7 +251,6 @@ int send_system(u16 buttons)
     return send_desktop(msg, 3);
 }
 
-FN(reset_queues)
 void reset_queues(void)
 {
     queue_reset(&command_queue);

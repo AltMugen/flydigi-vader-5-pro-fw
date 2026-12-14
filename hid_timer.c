@@ -6,7 +6,6 @@
 
 extern void queue_reset(Queue *q);
 #include "desktop.h"
-FN(other_timer)
 void other_timer(void)
 {
     if (desktop_active != PATH_DIRECT_USB)

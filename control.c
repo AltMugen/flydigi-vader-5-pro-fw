@@ -59,7 +59,6 @@ DECL(manufacturer);
 DECL(serial);
 DECL(product);
 
-FN(send_control_chunk)
 void send_control_chunk(void)
 {
     u16 n;
@@ -79,7 +78,6 @@ void send_control_chunk(void)
         USB_CTRL_DATA = 0;
 }
 
-FN(get_descriptor)
 void get_descriptor(void)
 {
     u16 value = setup.value;
@@ -127,7 +125,6 @@ void get_descriptor(void)
         ep_remaining = setup.length;
 }
 
-FN(get_hid_descriptor)
 void get_hid_descriptor(void)
 {
     u8 iface = setup.index;
@@ -146,7 +143,6 @@ void get_hid_descriptor(void)
         ep_remaining = setup.length;
 }
 
-FN(set_hid)
 void set_hid(int data)
 {
     u8 id = setup.value;
@@ -196,7 +192,6 @@ void set_hid(int data)
     }
 }
 
-FN(get_hid)
 void get_hid(void)
 {
     switch (setup.request) {
@@ -226,7 +221,6 @@ void get_hid(void)
     }
 }
 
-FN(control_request)
 void control_request(u8 data)
 {
     u8 type = setup.type;
@@ -317,7 +311,6 @@ void control_request(u8 data)
     }
 }
 
-FN(usb_setup)
 void usb_setup(void)
 {
     USB_SUSPEND_CAL = 0x38;
@@ -336,7 +329,6 @@ void usb_setup(void)
         USB_CTRL_STATUS = CTRL_DATA_ACK;
 }
 
-FN(usb_data)
 void usb_data(void)
 {
     USB_SUSPEND_CAL = 0x38;
@@ -366,7 +358,6 @@ static inline __attribute__((always_inline)) void receive_out(int ep)
     USB_EP_CTRL(ep) = 1;
 }
 
-FN(poll_usb)
 void poll_usb(void)
 {
     u8 flags = USB_CTRL_IRQ;

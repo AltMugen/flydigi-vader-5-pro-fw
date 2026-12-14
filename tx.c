@@ -17,7 +17,6 @@ extern u16 tick_window;
 extern volatile u32 last_tick;
 extern void *tx_ptr;
 
-FN(status_byte)
 u8 status_byte(void)
 {
     u8 mode = band_mode;
@@ -34,7 +33,6 @@ u8 status_byte(void)
     return value;
 }
 
-FN(stage_command)
 int stage_command(void)
 {
     if (queue_size(&command_queue)) {
@@ -51,7 +49,6 @@ int stage_command(void)
     return 0;
 }
 
-FN(prepare_frame)
 void prepare_frame(void)
 {
     if (link_state == LINK_PAIRED) {
@@ -76,7 +73,6 @@ void prepare_frame(void)
     }
 }
 
-FN(service_tx)
 void service_tx(void)
 {
     u32 previous = last_tick;

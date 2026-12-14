@@ -24,7 +24,6 @@ extern void set_analog_flag(int on);
 
 /* UART frames include the two sync bytes and a trailing additive checksum.
  * Preserve the two separate paths, including EP1 cache updates on busy. */
-FN(parse_input)
 int parse_input(void)
 {
     u8 *raw = uart_in.payload;

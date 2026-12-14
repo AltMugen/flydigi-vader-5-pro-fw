@@ -6,13 +6,11 @@ extern const u8 device[], configuration[], language[], desktop_hid[], private_hi
 extern u8 manufacturer[], serial[], product[];
 
 #define DESC(field)                                                                                \
-    FN(get_##field)                                                                                \
     const u8 *get_##field(void)                                                                    \
     {                                                                                              \
         return field;                                                                              \
     }
 #define LEN(field, n)                                                                              \
-    FN(size_##field)                                                                               \
     u16 size_##field(void)                                                                         \
     {                                                                                              \
         return n;                                                                                  \
@@ -33,7 +31,6 @@ DESC(device)
 DESC(configuration)
 LEN(configuration, 131)
 
-FN(report_descriptor)
 const u8 *report_descriptor(u8 iface, u16 *n)
 {
     if (iface == 0) {
@@ -52,7 +49,6 @@ const u8 *report_descriptor(u8 iface, u16 *n)
     return vendor_hid;
 }
 
-FN(interface_descriptor)
 const u8 *interface_descriptor(u8 iface, u16 *n)
 {
     if (iface == 0) {

@@ -6,7 +6,6 @@ extern u32 crc32_half_cal(u32, const u8 *, const u32 *, int);
 extern const u32 crc4[16];
 extern u32 image_crc_state;
 
-FN(check_image_crc)
 int check_image_crc(u32 initial, u32 base)
 {
     u32 size, stored;

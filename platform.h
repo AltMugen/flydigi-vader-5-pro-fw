@@ -12,8 +12,6 @@ typedef unsigned int u32;
 typedef char check_tc32_abi
     [sizeof(u8) == 1 && sizeof(u16) == 2 && sizeof(u32) == 4 && sizeof(void *) == 4 ? 1 : -1];
 
-/* Each recovered routine has its own linker input section. */
-#define FN(name)       __attribute__((noinline, section(".text." #name)))
 #define REG8(address)  (*(volatile u8 *)(address))
 #define REG16(address) (*(volatile u16 *)(address))
 #define REG32(address) (*(volatile u32 *)(address))

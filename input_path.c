@@ -10,9 +10,8 @@ extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
 extern void *memcpy(void *, const void *, unsigned);
 extern u8 analog_read(u8);
 extern void analog_write(u8, u8);
-extern void start_reboot(void);
+extern void request_reboot(void);
 
-FN(set_analog_flag)
 void set_analog_flag(int on)
 {
     u8 v = analog_read(11);
@@ -23,13 +22,6 @@ void set_analog_flag(int on)
     analog_write(11, v);
 }
 
-FN(request_reboot)
-void request_reboot(void)
-{
-    start_reboot();
-}
-
-FN(select_direct)
 void select_direct(void)
 {
     desktop_active = PATH_DIRECT_USB;
@@ -37,7 +29,6 @@ void select_direct(void)
         config[CFG_MODE] = MODE_USB;
 }
 
-FN(update_path)
 void update_path(void)
 {
     if (config[CFG_MODE] == MODE_EMI)
@@ -60,7 +51,6 @@ void update_path(void)
     }
 }
 
-FN(send_reply)
 void send_reply(void)
 {
     if (queue_size(&reply_queue)) {

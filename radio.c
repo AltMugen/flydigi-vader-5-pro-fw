@@ -8,6 +8,7 @@
 extern void *memcpy(void *, const void *, unsigned);
 extern void *memset(void *, int, unsigned);
 extern void rf_set_tx_rx_off(void);
+extern u8 next_channel(u8, u8);
 extern void rf_set_channel(s8 channel, u16 mode);
 extern u8 uart_is_parity_error(void);
 extern void uart_clear_parity_error(void);
@@ -25,7 +26,6 @@ extern volatile u32 rx_wait;
 extern void *volatile tx_ptr;
 extern int power_state;
 
-FN(radio_power)
 void radio_power(void)
 {
     if (power_state > 1) {
@@ -41,14 +41,6 @@ void radio_power(void)
     }
 }
 
-FN(next_channel)
-u8 next_channel(u8 unused, u8 channel)
-{
-    (void)unused;
-    return (channel + 1) % CHANNEL_COUNT;
-}
-
-FN(send_frame)
 void send_frame(void *src, u32 unused)
 {
     (void)unused;
@@ -60,7 +52,6 @@ void send_frame(void *src, u32 unused)
     DMA3_ADDRESS = (u16)(u32)src;
 }
 
-FN(dispatch)
 void dispatch(void)
 {
     if (ready == 1) {
@@ -87,7 +78,6 @@ void dispatch(void)
     }
 }
 
-FN(tx_timer)
 void tx_timer(void)
 {
     link_flag = 0;
@@ -98,7 +88,6 @@ void tx_timer(void)
     dispatch();
 }
 
-FN(radio_irq)
 void radio_irq(void)
 {
     u16 status = RF_IRQ_STATUS;
@@ -127,7 +116,6 @@ void radio_irq(void)
     }
 }
 
-FN(uart_reply)
 u8 uart_reply(u8 size, const void *data)
 {
     uart_out.n = size;
@@ -135,7 +123,6 @@ u8 uart_reply(u8 size, const void *data)
     return uart_send_dma(&uart_out);
 }
 
-FN(uart_irq)
 void uart_irq(void)
 {
     if (UART_STATUS1 & 1)
@@ -150,14 +137,12 @@ void uart_irq(void)
         uart_clear_parity_error();
 }
 
-FN(decay)
 void decay(void)
 {
     if (report_timer && --report_timer == 0)
         report_flag = 0;
 }
 
-FN(irq_handler)
 void irq_handler(void)
 {
     uart_irq();
@@ -174,13 +159,11 @@ void irq_handler(void)
     IRQ_SOURCE = ~0u;
 }
 
-FN(store_callback)
 void store_callback(UsbCallback value)
 {
     callback_slot = value;
 }
 
-FN(crc32_half_cal)
 u32 crc32_half_cal(u32 state, const u8 *p, const u32 *lookup, int n)
 {
     for (int j = 0; j < n; ++j)

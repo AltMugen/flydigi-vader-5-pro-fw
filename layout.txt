@@ -47,7 +47,7 @@ lib 6aa4 otp .data.g_pce_timeout
 meta 6aa8 metadata .sdk_version
 c 0634 radio irq_handler
 c 07b8 radio radio_power
-c 0844 radio next_channel
+c 0844 link next_channel
 c 0994 radio send_frame
 c 09e4 radio dispatch
 c 0a70 radio tx_timer
@@ -152,7 +152,7 @@ c 45d8 input_path select_direct
 c 45f4 input_path update_path
 c 1278 input_path send_reply
 c 0fc0 input parse_input
-c 5ad4 input_path request_reboot
+c 5ad4 entry request_reboot
 c 0e54 hid_timer other_timer
 c 5010 host track_output
 c 50b8 host expire_output

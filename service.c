@@ -23,7 +23,6 @@ extern void pm_set_suspend_power_cfg(int, int), cpu_set_gpio_wakeup(int, int, in
 extern u8 system_ready, start_state;
 extern u32 system_tick;
 
-FN(crc16)
 u32 crc16(const u8 *p, int n)
 {
     u16 taps[2] = {0, 0xa001};
@@ -48,7 +47,6 @@ typedef struct {
     u8 bytes[60];
 } VendorFrame;
 
-FN(handle_vendor)
 void handle_vendor(u8 *raw, u16 n)
 {
     VendorFrame *p = (VendorFrame *)raw;
@@ -71,7 +69,6 @@ void handle_vendor(u8 *raw, u16 n)
     }
 }
 
-FN(usb_callback)
 void usb_callback(u8 active, u32 unused, u16 value)
 {
     if (!active) {
@@ -91,7 +88,6 @@ void usb_callback(u8 active, u32 unused, u16 value)
     }
 }
 
-FN(flush_vendor)
 void flush_vendor(void)
 {
     if (vendor_tick && SYSTEM_TICK - vendor_tick > TICKS_US(600)) {
@@ -105,7 +101,6 @@ void flush_vendor(void)
     }
 }
 
-FN(service_vendor)
 void service_vendor(void)
 {
     if (vendor_active == 1 && SYSTEM_TICK - session_tick > TICKS_MS(120000))
@@ -113,7 +108,6 @@ void service_vendor(void)
     flush_vendor();
 }
 
-FN(score_channels)
 void score_channels(void)
 {
     if (handshake == 1) {
@@ -147,7 +141,6 @@ void score_channels(void)
 
 extern void init_link(void);
 
-FN(init_io)
 void init_io(void)
 {
     radio_init();

@@ -18,7 +18,6 @@ extern void *memset(void *, int, unsigned);
 extern void link_ack(u8 *);
 extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
 
-FN(report_changed)
 int report_changed(const u8 *report, u8 n)
 {
     int changed = 0;
@@ -39,7 +38,6 @@ int report_changed(const u8 *report, u8 n)
     return changed;
 }
 
-FN(queue_command)
 int queue_command(Queue *q, const u8 *p, int n)
 {
     u8 msg[39];
@@ -70,7 +68,6 @@ int queue_command(Queue *q, const u8 *p, int n)
     return send;
 }
 
-FN(filter_axes)
 void filter_axes(u16 *axis, int mode)
 {
     if (!axis)
@@ -91,7 +88,6 @@ void filter_axes(u16 *axis, int mode)
     }
 }
 
-FN(receive_payload)
 void receive_payload(u8 *frame)
 {
     int len = frame[4];

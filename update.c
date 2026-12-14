@@ -46,7 +46,6 @@ typedef char check_block_layout[sizeof(Block) == BLOCK_WIRE_BYTES &&
                                     ? 1
                                     : -1];
 
-FN(update_request)
 u8 update_request(u8 *raw)
 {
     Message *m = (Message *)raw;

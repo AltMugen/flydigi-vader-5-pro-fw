@@ -4,7 +4,7 @@
 #include "b80_registers.h"
 #include "protocol.h"
 #include "rf_layout.h"
-#define INLINE static inline __attribute__((always_inline))
+
 extern void expire_output(void), poll_usb(void), service_vendor(void), update_path(void);
 extern void repeat_output(void), score_channels(void), drop_link(void), service_tx(void);
 extern int clear_unit(void);
@@ -19,7 +19,7 @@ extern u16 channel_misses[10] __attribute__((aligned(4)));
 extern u16 bad_frames, stat_3ada, stat_39a8, stat_3954[4], stat_2fea, stat_31dc;
 extern u16 stat_2ffa, stat_31e8, stat_2f84, stat_2fe0, stat_2fe2;
 
-INLINE void run_radio(void)
+static inline void run_radio(void)
 {
     if (seq_changed) {
         seq_changed = 0;
@@ -83,7 +83,7 @@ INLINE void run_radio(void)
     }
 }
 
-INLINE void notify_controller(void)
+static inline void notify_controller(void)
 {
     if (system_ready == 1) {
         if (SYSTEM_TICK - system_tick <= TICKS_MS(500))
@@ -149,7 +149,6 @@ notify:
     }
 }
 
-FN(run_cycle)
 void run_cycle(void)
 {
     expire_output();

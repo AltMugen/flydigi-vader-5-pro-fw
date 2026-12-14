@@ -17,8 +17,8 @@ extern void clock_init(u32), gpio_init(int), random_generator_init(void);
 extern void load_settings(void), init_io(void), reset_queues(void), run_cycle(void);
 extern int read_image_crc(void);
 extern int rand(void);
+extern void start_reboot(void);
 
-FN(fill_random)
 void fill_random(int n, u8 *dst)
 {
     int i = 0;
@@ -31,7 +31,6 @@ void fill_random(int n, u8 *dst)
     }
 }
 
-FN(main)
 int main(void)
 {
     sleep_hook = cpu_sleep_wakeup_32k_rc;
@@ -66,4 +65,9 @@ int main(void)
         TIMER_STATUS = 8;
         run_cycle();
     }
+}
+
+void request_reboot(void)
+{
+    start_reboot();
 }

@@ -16,7 +16,6 @@ extern u8 set_test_mode(u8, u8, u8);
 extern int send_other(const u8 *, u8);
 extern void read_mode(u8 *, u8 *);
 
-FN(track_output)
 void track_output(const u8 *p, u32 len)
 {
     u8 n = len;
@@ -64,20 +63,17 @@ void track_output(const u8 *p, u32 len)
     }
 }
 
-FN(expire_output)
 void expire_output(void)
 {
     if ((output_flags & 16) && SYSTEM_TICK - output_since > TICKS_MS(50))
         output_flags = 0;
 }
 
-FN(output_active)
 int output_active(const u8 *p, u32 len)
 {
     return output_flags != 0;
 }
 
-FN(configure_uart)
 void configure_uart(void)
 {
     uart_recbuff_init(&uart_in, 132);
@@ -96,7 +92,6 @@ void configure_uart(void)
     reply_pending = 0;
 }
 
-FN(remember_output)
 void remember_output(const u8 *p, u8 n)
 {
     if (!p[3] && !p[4])
@@ -106,7 +101,6 @@ void remember_output(const u8 *p, u8 n)
     memcpy(output_copy, p, n);
 }
 
-FN(repeat_output)
 void repeat_output(void)
 {
     if (output_flags) {
@@ -127,7 +121,6 @@ void repeat_output(void)
     }
 }
 
-FN(report_mode)
 void report_mode(const u8 *p, u8 n)
 {
     u8 data[REPORT_SIZE] = {0};
@@ -152,7 +145,6 @@ void report_mode(const u8 *p, u8 n)
     send_other(data, REPORT_SIZE);
 }
 
-FN(report_version)
 void report_version(const u8 *p, u8 n)
 {
     u8 data[REPORT_SIZE] = {0};

@@ -27,21 +27,18 @@ extern u8 data20[20], data7[7], pending20, pending7;
 extern u8 ee_pending, ee_flags, ef_pending, ef_cache[32];
 extern u8 ee_cache[32];
 
-FN(stage20)
 void stage20(const u8 *p)
 {
     memcpy(data20, p, 20);
     pending20 = 1;
 }
 
-FN(stage7)
 void stage7(const u8 *p)
 {
     memcpy(data7, p, 7);
     pending7 = 1;
 }
 
-FN(clear_extra)
 void clear_extra(Fields *p, u8 *last)
 {
     u8 *v = (u8 *)p;
@@ -61,7 +58,6 @@ void clear_extra(Fields *p, u8 *last)
         *last = 0;
 }
 
-FN(stage_ee)
 void stage_ee(const u8 *src)
 {
     const Fields *in = (const Fields *)(src + 3);
@@ -110,7 +106,6 @@ void stage_ee(const u8 *src)
     ee_pending = 1;
 }
 
-FN(forward_ef)
 void forward_ef(void)
 {
     send_other(ef_cache, REPORT_SIZE);

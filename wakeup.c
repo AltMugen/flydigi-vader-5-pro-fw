@@ -13,7 +13,6 @@ extern void otp_set_active_mode(void), otp_set_deep_standby_mode(void);
 extern void otp_read(u32, u32, void *);
 extern u8 otp_program_flag, g_chip_version, pmParam[];
 
-FN(cpu_wakeup_init)
 void cpu_wakeup_init(int mode)
 {
     REG32(0x800060) = 0xff080000;

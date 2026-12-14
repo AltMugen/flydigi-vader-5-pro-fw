@@ -18,7 +18,6 @@ extern void track_output(const u8 *, u32), handle_output(const u8 *, u32);
 extern void advance_handshake(void);
 extern int output_active(const u8 *, u32);
 
-FN(start_rx)
 void start_rx(u32 now, u32 wait)
 {
     REG8(0x800f00) = 0x80;
@@ -28,7 +27,6 @@ void start_rx(u32 now, u32 wait)
     REG16(0x800f00) = 0x3f86;
 }
 
-FN(power_tick)
 void power_tick(void)
 {
     u32 previous = last_tick;
@@ -38,7 +36,6 @@ void power_tick(void)
     }
 }
 
-FN(power_change)
 void power_change(void)
 {
     if (power_state == 1)
@@ -47,7 +44,6 @@ void power_change(void)
         power_state = 2;
 }
 
-FN(frame_sum)
 void frame_sum(u8 *frame)
 {
     short end = frame[4] - 1;
@@ -58,7 +54,6 @@ void frame_sum(u8 *frame)
     frame[5 + end] = sum;
 }
 
-FN(verify_frame)
 int verify_frame(u8 *frame)
 {
     short end = frame[4] - 1;
@@ -75,7 +70,6 @@ int verify_frame(u8 *frame)
     return 0;
 }
 
-FN(radio_init)
 void radio_init(void)
 {
     rf_mode_init();
@@ -108,7 +102,6 @@ void radio_init(void)
     IRQ_ENABLE = 1;
 }
 
-FN(usb_ep1)
 int usb_ep1(const u8 *src, u8 n)
 {
     if (IRQ_SOURCE & 8) {
@@ -160,7 +153,6 @@ static inline void put_le16(u8 *dst, u16 value)
     dst[1] = value >> 8;
 }
 
-FN(make_xinput)
 void make_xinput(void)
 {
     XInputBuffer *b = &xinput;
@@ -177,7 +169,6 @@ void make_xinput(void)
     put_le16(b->ry, v->ry);
 }
 
-FN(extend_xinput)
 void extend_xinput(void)
 {
     XInputBuffer *b = &xinput;
@@ -197,7 +188,6 @@ void extend_xinput(void)
     b->extra38[1] = v->extra38[1];
 }
 
-FN(single_tone)
 void single_tone(u8 level, signed char channel)
 {
     rf_set_channel_singletone(channel);
@@ -205,7 +195,6 @@ void single_tone(u8 level, signed char channel)
     rf_set_power_level_index_singletone(level);
 }
 
-FN(route_report)
 void route_report(u8 *p, u32 len)
 {
     if (len > 1 && p) {
@@ -217,7 +206,6 @@ void route_report(u8 *p, u32 len)
     handle_output(p, len);
 }
 
-FN(link_ack)
 void link_ack(u8 *p)
 {
     if (*p == 0xab) {
@@ -228,7 +216,6 @@ void link_ack(u8 *p)
     }
 }
 
-FN(read_mode)
 void read_mode(u8 *a, u8 *b)
 {
     *a = emi_state[2];
@@ -242,7 +229,6 @@ static inline void timing_pair(u32 addr, u8 value)
     REG8(addr + 1) &= ~1;
 }
 
-FN(configure_timing_b0)
 void configure_timing_b0(void)
 {
     REG8(0x801284) = (REG8(0x801284) & 0x87) | 0x30;
@@ -254,7 +240,6 @@ void configure_timing_b0(void)
     timing_pair(0x8012ba, 88);
 }
 
-FN(configure_timing_a4)
 void configure_timing_a4(void)
 {
     REG8(0x801284) = (REG8(0x801284) & 0xf8) | 2;
@@ -269,7 +254,6 @@ void configure_timing_a4(void)
 
 extern u8 band_mode, scan_data[16], channels[12];
 
-FN(rotate_channel)
 void rotate_channel(u8 old)
 {
     int i;
@@ -292,7 +276,6 @@ void rotate_channel(u8 old)
     }
 }
 
-FN(advance_handshake)
 void advance_handshake(void)
 {
     u8 mode = band_mode;
@@ -312,7 +295,6 @@ void advance_handshake(void)
 
 extern u8 ef_pending, pending20, pending7, ee_flags, ee_pending;
 
-FN(clear_pending)
 void clear_pending(void)
 {
     ef_pending = 0;
@@ -327,7 +309,6 @@ extern u32 have_reply;
 extern int accept_link(u8 *);
 extern void receive_payload(u8 *);
 
-FN(parse_response)
 void parse_response(void)
 {
     u8 *p = receive_buffer;
@@ -346,7 +327,6 @@ void parse_response(void)
 extern void rf_emi_stop(void), sleep_us(u32);
 extern u8 config[];
 
-FN(set_test_mode)
 u8 set_test_mode(u8 command, u8 a, u8 b)
 {
     switch (command) {
@@ -384,7 +364,6 @@ u8 set_test_mode(u8 command, u8 a, u8 b)
 extern u8 link_state, pair_flag, peer_changed;
 extern u32 response_count, accepted_count;
 
-FN(accept_link)
 int accept_link(u8 *buf)
 {
     const PairFields *p = (const PairFields *)buf;
@@ -410,7 +389,6 @@ int accept_link(u8 *buf)
 
 extern u8 enabled;
 
-FN(init_input_state)
 void init_input_state(void)
 {
     InputState *s = &input_state;

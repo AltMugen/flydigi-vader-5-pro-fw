@@ -11,7 +11,6 @@ extern int send_vendor(const u8 *, u8);
 extern u8 settings_15;
 extern u32 image_slot, image_crc;
 
-FN(load_record)
 int load_record(u32 base, void *dst, u8 size)
 {
     u32 marker;
@@ -36,7 +35,6 @@ int load_record(u32 base, void *dst, u8 size)
     return offset;
 }
 
-FN(load_settings)
 void load_settings(void)
 {
     flash_read_page(SETTINGS_BASE, sizeof tx_settings, tx_settings.bytes);
@@ -58,7 +56,6 @@ void load_settings(void)
         rf_update_internal_cap(tx_settings.bytes[SETTING_CAP]);
 }
 
-FN(reply_and_restart)
 int reply_and_restart(u8 status)
 {
     u32 tick = SYSTEM_TICK;
@@ -94,7 +91,6 @@ int reply_and_restart(u8 status)
     return result;
 }
 
-FN(read_image_crc)
 int read_image_crc(void)
 {
     IRQ_ENABLE &= 0;
@@ -110,7 +106,6 @@ int read_image_crc(void)
 
 extern int memcmp(const void *, const void *, u32);
 
-FN(append_record)
 int append_record(u32 base, u32 size, void *src, u32 *last)
 {
     u8 data[RECORD_MAX_SIZE];

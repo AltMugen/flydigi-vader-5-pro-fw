@@ -9,7 +9,6 @@ extern void otp_read(u32, u32, void *);
 extern void adc_set_gpio_calib_vref(u16, s8), adc_set_vbat_calib_vref(u16, s8);
 extern int flash_read_mid_uid_with_check(u32 *, u8 *);
 
-FN(load_rf_cap)
 int load_rf_cap(u32 addr)
 {
     u8 cap = 255;
@@ -20,7 +19,6 @@ int load_rf_cap(u32 addr)
     return 1;
 }
 
-FN(load_adc_trim)
 int load_adc_trim(u32 addr)
 {
     u8 flash[4] = {0};
@@ -68,7 +66,6 @@ int load_adc_trim(u32 addr)
     return 1;
 }
 
-FN(load_calibration)
 void load_calibration(void)
 {
     u32 mid;

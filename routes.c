@@ -22,7 +22,6 @@ extern int send_other(const u8 *, u8);
 extern void remember_output(const u8 *, u8), report_mode(const u8 *, u8),
     report_version(const u8 *, u8);
 
-FN(select_report)
 void select_report(void)
 {
     if (!sending_ef) {
@@ -49,7 +48,6 @@ void select_report(void)
     }
 }
 
-FN(init_link)
 void init_link(void)
 {
     u32 token = (tx_settings.id & ~255u) | 1;
@@ -92,7 +90,6 @@ void init_link(void)
     emi_state[2] = 0;
 }
 
-FN(handle_output)
 void handle_output(const u8 *src, u32 len)
 {
     u8 n = len;

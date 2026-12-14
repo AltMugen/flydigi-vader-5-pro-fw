@@ -27,14 +27,12 @@ extern u32 have_reply, unit_record, link_tick;
 extern volatile u32 rx_wait;
 extern int power_state;
 
-FN(init_usb_irq)
 void init_usb_irq(void)
 {
     usbhw_enable_manual_interrupt(0xa0);
     USB_EP_ENABLE = 0xff;
 }
 
-FN(init_usb_fifo)
 void init_usb_fifo(void)
 {
     USB_ISO_MODE &= 0x3f;
@@ -48,27 +46,23 @@ void init_usb_fifo(void)
     USB_EP_BUFFER(6) = 0xe0;
 }
 
-FN(begin_pairing)
 void begin_pairing(void)
 {
     pairing_enabled = 1;
     analog_write(60, 1);
 }
 
-FN(end_pairing)
 void end_pairing(void)
 {
     pairing_enabled = 0;
     analog_write(60, 0);
 }
 
-FN(reset_usb_queue)
 void reset_usb_queue(void)
 {
     queue_reset(&queue0);
 }
 
-FN(setup_usb)
 void setup_usb(void)
 {
     init_usb_fifo();
@@ -83,7 +77,12 @@ void setup_usb(void)
     clear_pending();
 }
 
-FN(reset_channels)
+u8 next_channel(u8 unused, u8 channel)
+{
+    (void)unused;
+    return (channel + 1) % CHANNEL_COUNT;
+}
+
 void reset_channels(void)
 {
     handshake = 0;
@@ -97,7 +96,6 @@ void reset_channels(void)
     memcpy(scan_data + 12, scan + 12, 3);
 }
 
-FN(drop_link)
 void drop_link(void)
 {
     channel_idx = 0;
@@ -107,13 +105,11 @@ void drop_link(void)
     reset_channels();
 }
 
-FN(save_unit)
 int save_unit(void)
 {
     return !append_record(UNIT_RECORD_BASE, 4, &unit_id, &unit_record);
 }
 
-FN(clear_unit)
 int clear_unit(void)
 {
     u8 *p = (u8 *)&unit_id;
@@ -122,7 +118,6 @@ int clear_unit(void)
     return !append_record(UNIT_RECORD_BASE, 4, &unit_id, &unit_record);
 }
 
-FN(retire)
 void retire(void)
 {
     tx_phase = TX_IDLE;
