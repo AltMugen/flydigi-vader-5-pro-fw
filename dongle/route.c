@@ -97,8 +97,8 @@ static inline void process_input(u8 *p, u8 n)
     u8 groups = input->groups;
     if (groups & GROUP_GAMEPAD) {
         mode_delay = 0;
-        if (receiver_config.report_stats == 2)
-            change_mode(1);
+        if (receiver_config.report_stats == REPORT_STATS_RUNNING)
+            count_report(REPORT_RECEIVED);
         u8 report[XINPUT_SIZE] = {0};
         report[1] = sizeof report;
         memcpy(report + 2, p + 5, 2);
@@ -162,8 +162,8 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             process_input(p, n);
         } else if (p[2] == CMD_PACKET_COUNTS) {
             if (p[3] == 6 && p[4] == 3) {
-                if (receiver_config.packet_counts != 1) {
-                    receiver_config.packet_counts = 1;
+                if (receiver_config.packet_counts != COUNT_START) {
+                    receiver_config.packet_counts = COUNT_START;
                     reset_stats();
                 }
                 return;
@@ -176,8 +176,8 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             report[COUNT_RECEIVER_TX] = stats->tx;
             report[COUNT_RECEIVER_TX + 1] = stats->tx >> 8;
             send_controller(report, 32);
-            if (receiver_config.packet_counts == 1)
-                receiver_config.packet_counts = 2;
+            if (receiver_config.packet_counts == COUNT_START)
+                receiver_config.packet_counts = COUNT_REPORT;
             return;
         } else {
             switch (p[2]) {
@@ -194,8 +194,8 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         }
     } else if (!p[0] && p[1] == 20) {
         mode_delay = 0;
-        if (receiver_config.report_stats == 2)
-            change_mode(1);
+        if (receiver_config.report_stats == REPORT_STATS_RUNNING)
+            count_report(REPORT_RECEIVED);
         raw_length = n;
         if (!memcmp(last_raw, p, 20))
             return;

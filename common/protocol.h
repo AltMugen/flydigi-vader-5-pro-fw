@@ -38,6 +38,7 @@ enum {
 };
 
 enum { TONE_EXIT, TONE_SET, TONE_STOP, TONE_QUERY };
+enum { RF_KIND_MASK = 0x0f, RF_FLAGS_MASK = 0xf0, RF_FAST_FRAME = 0x80 };
 enum { RF_KIND_PAIR = 1, RF_KIND_DATA = 2, RF_TRAILER_SIZE = 2, RF_SYNC = 0xaa };
 
 /* The receiver returns its access ID and echoes the controller token.
@@ -145,6 +146,25 @@ static inline u8 report_checksum(const u8 *report)
 {
     return byte_sum(report + offsetof(Report, command), REPORT_SUM_BYTES);
 }
+
+/* radio_length counts kind and the body. A data frame ends with two bytes
+ * after the report, or directly after RF_SYNC during synchronization.
+ * The controller echoes the receiver sequence in the penultimate byte. */
+typedef struct {
+    u32 dma_length;
+    u8 radio_length, kind;
+    union {
+        u8 body[REPORT_SIZE + RF_TRAILER_SIZE];
+        struct {
+            Report report;
+            u8 sequence, hop_status;
+        };
+    };
+} Packet;
+
+STATIC_ASSERT(packet_size, sizeof(Packet) == 40);
+STATIC_ASSERT(packet_sequence, offsetof(Packet, sequence) == 38);
+STATIC_ASSERT(packet_hop_status, offsetof(Packet, hop_status) == 39);
 
 /* A 64-byte vendor report can carry up to three update blocks. */
 enum { BLOCK_DATA_BYTES = 16, BLOCK_CRC_OFFSET = 18, BLOCK_WIRE_BYTES = 20 };

@@ -256,7 +256,7 @@ void prepare_frame(void)
     tx.kind = RF_KIND_DATA;
     tx.dma_length = tx.radio_length + 1;
     if (tx_packet_flag == 1)
-        tx.kind |= BIT(7);
+        tx.kind |= RF_FAST_FRAME;
     use_access_code(unit_id, DATA_ACCESS_TAG);
     rf_set_power_level_index(tx_settings.tx_power);
     rf_tx_staged = 1;

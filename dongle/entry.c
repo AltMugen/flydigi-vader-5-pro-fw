@@ -12,6 +12,7 @@
 
 const char version_strings[] _attribute_session_(".sdk_version") =
     SDK_VERSION(B80_S2_V1.5.0) "app_sdk_V2.1.1$$$";
+
 void fill_random(int n, u8 *dst)
 {
     int i = 0;
@@ -54,14 +55,14 @@ int main(void)
     }
 }
 
-int check_id(const u8 *frame)
+int check_id(const u8 *request)
 {
     u8 id[16] = {0};
-    memcpy(id, frame + 10, 4);
-    if (!memcmp(&last_id, id, 4))
+    memcpy(id, request + offsetof(PairPacket, controller_token), sizeof last_id);
+    if (!memcmp(&last_id, id, sizeof last_id))
         pair_state = 1;
     else
-        memcpy(&last_id, id, 4);
+        memcpy(&last_id, id, sizeof last_id);
     return 1;
 }
 

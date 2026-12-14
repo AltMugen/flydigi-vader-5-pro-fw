@@ -26,11 +26,6 @@ u8 reserved_after_receive_buffer[48];
 TxSettings tx_settings;
 u16 stat_0x843954[4];
 
-enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85 };
-
-#define DEFAULT_HOPS {5, 28, 56, 40, 8, 32, 75, 12, 36, 68}
-#define DEFAULT_SCAN {28, 56, 8, 32, 64, 12, 36, 68, 16, 44, 72, 20, 48, 24, 52}
-
 static const u8 hopping[CHANNEL_COUNT] = DEFAULT_HOPS;
 static const u8 scan[SCAN_COUNT] = DEFAULT_SCAN;
 static u8 scan_order[SCAN_COUNT] = DEFAULT_SCAN;
@@ -40,32 +35,6 @@ Queue usb_tx_queue = QUEUE_INIT(usb_tx_pool);
 volatile u32 rx_window = 350;
 LinkToken *link_token_copy = &pairing_template.payload;
 u8 target_channel_index = 0xff;
-
-static void timing_pair(u32 addr, u8 value)
-{
-    REG_ADDR8(addr) = value;
-    REG_ADDR8(addr + 1) &= ~1;
-}
-
-/* Supply the out-of-line RAM definitions for the C99 inline functions in radio.h and tx.h. */
-extern _attribute_ram_code_sec_ void start_rx(u32 now, u32 wait);
-extern _attribute_ram_code_sec_ void power_tick(void);
-extern _attribute_ram_code_sec_ void power_change(void);
-
-_attribute_ram_code_sec_ void radio_power(void)
-{
-    if (power_ctrl_state > 1) {
-        RF_TX_SETTLE_LO = 71 - 1;
-        REG_ADDR8(0x1229) |= BIT(1);
-        RF_RX_SETTLE_LO = 55 - 1;
-        REG_ADDR8(0x1229) |= BIT(0);
-    } else {
-        RF_TX_SETTLE_LO = TX_SETTLE_US - 1;
-        REG_ADDR8(0x1229) &= ~BIT(1);
-        RF_RX_SETTLE_LO = RX_SETTLE_US - 1;
-        REG_ADDR8(0x1229) &= ~BIT(0);
-    }
-}
 
 _attribute_ram_code_sec_ void frame_sum(u8 *frame)
 {
@@ -126,29 +95,6 @@ _attribute_ram_code_sec_ void radio_init(void)
     reg_rf_irq_mask |=
         FLD_RF_IRQ_RX | FLD_RF_IRQ_TX | FLD_RF_IRQ_RX_TIMEOUT | FLD_RF_IRQ_FIRST_TIMEOUT;
     irq_enable();
-}
-
-void configure_timing_b0(void)
-{
-    REG_ADDR8(0x1284) = (REG_ADDR8(0x1284) & 0x87) | 0x30;
-    timing_pair(0x12b0, 0);
-    timing_pair(0x12b2, 16);
-    timing_pair(0x12b4, 16);
-    timing_pair(0x12b6, 50);
-    timing_pair(0x12b8, 88);
-    timing_pair(0x12ba, 88);
-}
-
-void configure_timing_a4(void)
-{
-    REG_ADDR8(0x1284) = (REG_ADDR8(0x1284) & 0xf8) | 2;
-    timing_pair(0x12a4, 0);
-    timing_pair(0x12a6, 16);
-    timing_pair(0x12a8, 98);
-    timing_pair(0x12aa, 100);
-    timing_pair(0x12ac, 106);
-    timing_pair(0x12ae, 106);
-    timing_pair(0x12bc, 98);
 }
 
 void setup_usb(void)

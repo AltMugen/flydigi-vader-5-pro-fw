@@ -521,10 +521,10 @@ void service_input(void)
         filter_axes(pad->axes, axis_mode);
         int ok = send_xinput(input_buffer.xinput, XINPUT_SIZE);
         if (ok == 1) {
-            if (receiver_config.report_stats == 2)
-                change_mode(2);
-        } else if (receiver_config.report_stats == 2)
-            change_mode(3);
+            if (receiver_config.report_stats == REPORT_STATS_RUNNING)
+                count_report(REPORT_SENT);
+        } else if (receiver_config.report_stats == REPORT_STATS_RUNNING)
+            count_report(REPORT_BUSY);
         input_ready = 0;
         u8 *axis = input_buffer.xinput + 6;
         current_axes.lx = (axis[1] << 8) | axis[0];

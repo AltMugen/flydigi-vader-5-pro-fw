@@ -5,5 +5,5 @@ CONTROLLER_REFERENCE ?= ../OTA_F5_8208_V1048_1130.bin
 REFERENCE ?= $(CONTROLLER_REFERENCE)
 CPPFLAGS += -DF5_CONTROLLER
 SDK_EXTRA := uart
-APP := irq control queue reports settings entry update state radio link cycle storage \
-       host axes desktop usb endpoints usb_hid input cache calibration crc32 checksum
+APP := irq control queue reports settings entry update state radio_timing radio link \
+       cycle storage host axes desktop usb endpoints usb_hid input cache calibration crc32 checksum

@@ -26,6 +26,7 @@ _attribute_ram_code_sec_ void timer_tick(void)
 
 void restart_timer(u8 fast)
 {
+    /* Both frame types restart timer 0 at the same offset. */
     if (!fast) {
         timer_period = 380;
         ++normal_frames;
@@ -34,6 +35,7 @@ void restart_timer(u8 fast)
         ++fast_frames;
     }
     timer_stop(TIMER0);
-    timer0_set_mode(TIMER_MODE_SYSCLK, 48000 - timer_period * 48, 48000);
+    timer0_set_mode(TIMER_MODE_SYSCLK, TIMER_COUNTS_PER_MS - timer_period * TIMER_COUNTS_PER_US,
+                    TIMER_COUNTS_PER_MS);
     timer_start(TIMER0);
 }

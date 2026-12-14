@@ -6,14 +6,14 @@ ReceiverSettings settings;
 u8 reply_size;
 u32 session_tick;
 
-_attribute_ram_code_sec_ int verify_frame(u8 *frame)
+_attribute_ram_code_sec_ int verify_frame(u8 *data)
 {
-    const short end = frame[4] - 1;
-    if (frame[4] > 2) {
+    const short end = data[4] - 1;
+    if (data[4] > 2) {
         u8 sum = 0;
         for (u8 i = 0; i < end; i++)
-            sum += frame[5 + i];
-        if (sum != frame[5 + end]) {
+            sum += data[5 + i];
+        if (sum != data[5 + end]) {
             ++rx_bad_checksums;
             return 1;
         }
@@ -33,15 +33,16 @@ _attribute_ram_code_sec_ void rx_done(void)
 {
     phase = TX_RECEIVED;
     ++rx_count;
-    REG_ADDR8(0x503) |= BIT(4);
+    reg_gpio_pa_out |= BIT(4);
     /* Hand the other DMA slot to the radio before parsing this frame. */
     frame = rx_buffer(slot);
-    slot = (slot + 1) & 1;
+    slot = (slot + 1) & (RX_SLOT_COUNT - 1);
     rf_rx_buffer_set(rx_buffer(slot), sizeof slots[0], 0);
     u8 *packet = frame;
-    if (!(packet[packet[0] + 3] & 1) && packet[0] == (packet[4] & 63) + 11) {
-        int accepted =
-            pairing && (packet[5] & 15) == RF_KIND_PAIR ? accept_pair(packet) : parse_frame(packet);
+    if (RF_NRF_ESB_PACKET_CRC_OK(packet) && RF_NRF_ESB_PACKET_LENGTH_OK(packet)) {
+        int accepted = pairing && (packet[offsetof(Packet, kind)] & RF_KIND_MASK) == RF_KIND_PAIR
+                           ? accept_pair(packet)
+                           : parse_frame(packet);
         if (accepted)
             idle_time = 0;
         /* Reload the shared pointer after dispatch, as in the stock ISR. */
@@ -49,5 +50,5 @@ _attribute_ram_code_sec_ void rx_done(void)
     } else
         ++rx_bad_checksums;
     packet[0] = 1;
-    REG_ADDR8(0x503) &= ~BIT(4);
+    reg_gpio_pa_out &= ~BIT(4);
 }

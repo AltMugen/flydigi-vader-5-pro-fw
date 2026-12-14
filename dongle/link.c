@@ -7,12 +7,12 @@
 void tick_connected(void)
 {
     commit_response();
-    if (phase == 1) {
+    if (phase == TX_SENDING) {
         (void)hop_option;
-        channel_index = (u8)((channel_index + 1) % 10);
+        channel_index = (u8)((channel_index + 1) % CHANNEL_COUNT);
     } else {
         (void)hop_option;
-        channel_index = (u8)((channel_index + 1) % 10);
+        channel_index = (u8)((channel_index + 1) % CHANNEL_COUNT);
         listen();
     }
 }
@@ -45,9 +45,9 @@ void service_radio(void)
                     power_ctrl_state = 1;
                     radio_power();
                     tune(channel_index, 0x8000);
-                    REG_ADDR8(0xf02) = 0x45;
+                    reg_rf_ll_ctrl_0 = 0x45;
                     REG_ADDR8(0x428) = 0x81;
-                    REG_ADDR8(0xf02) = 0x65;
+                    reg_rf_ll_ctrl_0 = 0x65;
                 }
             }
         }
@@ -58,7 +58,7 @@ void prepare_reply(u8 *p, u8 n)
 {
     if (n && p) {
         reply_size = n;
-        p[n - 2] = sequence;
+        p[n - RF_TRAILER_SIZE] = sequence;
         memcpy(reply_bytes, p, n);
     } else {
         reply_size = 3;

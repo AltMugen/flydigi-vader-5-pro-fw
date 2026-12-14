@@ -4,9 +4,9 @@ SHA256 := 3116de578957f4745b794a75a412ab9ef6d098e3da4d639889bedc4e9edd2519
 DONGLE_REFERENCE ?= ../OTA_F5_Dongle_V0485_1130.bin
 REFERENCE ?= $(DONGLE_REFERENCE)
 CPPFLAGS += -DF5_DONGLE
-APP := irq control queue entry update settings transmit radio defaults parse receive tick link \
-       cycle buffers endpoints desktop groups usb queues usb_hid state scheduler axes reports route \
-       calibration crc32 checksum
+APP := irq control queue entry update settings transmit channels radio_timing radio \
+       defaults parse receive tick link cycle buffers endpoints desktop groups usb queues \
+       usb_hid state scheduler axes reports route calibration crc32 checksum
 
 # The layout of these data tables follows their declaration order.
 ORDERED := state reports settings defaults queues

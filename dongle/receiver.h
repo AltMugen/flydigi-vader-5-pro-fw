@@ -2,7 +2,12 @@
 #define RECEIVER_H
 #include "app.h"
 
-/* Receiver radio, two DMA slots and the shared response. */
+/* Each DMA slot includes the received frame and B80 status bytes. */
+enum { RX_SLOT_COUNT = 2, RX_SLOT_BYTES = 80, REPLY_CAPACITY = 35 };
+enum { TIMER_COUNTS_PER_US = SYSTEM_CLOCK_HZ / 1000000, TIMER_COUNTS_PER_MS = SYSTEM_CLOCK_HZ / 1000 };
+enum { REPORT_STATS_RUNNING = 2, COUNT_START = 1, COUNT_REPORT = 2 };
+enum { REPORT_STATS_RESET, REPORT_RECEIVED, REPORT_SENT, REPORT_BUSY };
+
 typedef struct {
     u32 dma_length;
     u8 length, type, payload[58];
@@ -21,7 +26,7 @@ extern Response response _attribute_aligned_(4);
 extern u8 phase, pairing, connected;
 extern volatile u8 channel_index;
 extern u16 hold_ticks;
-extern u8 link_code, sequence, reply_size, reply_bytes[35];
+extern u8 link_code, sequence, reply_size, reply_bytes[REPLY_CAPACITY];
 
 void init_receiver(void);
 void init_io_receiver(void);
@@ -61,7 +66,7 @@ extern u8 secondary[35] _attribute_aligned_(4);
 extern Pending pending[PENDING_SLOTS] _attribute_aligned_(4);
 extern volatile u8 next_kind, next_slot, next_token, next_ready;
 extern volatile u8 sent_kind, sent_slot, sent_token, sent_sequence;
-extern u8 slots[2][80];
+extern u8 slots[RX_SLOT_COUNT][RX_SLOT_BYTES];
 extern u8 *volatile frame;
 extern u8 pair_state, rssi, timed_out, received;
 extern u8 usb_enabled, input_ready, ef_pending, ef_data[40];
@@ -114,7 +119,8 @@ void setup_radio(void), reset_channels(void), reset_motion(void), init_queues(vo
 void tick_connected(void), commit_response(void), stage_input(void), schedule_response(void);
 void prepare_reply(u8 *p, u8 n), tick_timeout(void), link_timeout(void);
 void service_radio(void), service_repeat(void), service_motion(void), usb_changed(u8 status);
-void change_mode(u8 mode), send_mode(u8 *p, u8 n);
+void count_report(u8 event);
+void send_mode(u8 *p, u8 n);
 void reset_stats(void);
 const PacketStats *get_stats(void);
 u8 get_rssi(void), channel_info(u8 item);

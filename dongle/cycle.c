@@ -3,7 +3,7 @@
 #include "receiver.h"
 
 u8 reserved_before_reply[4];
-u8 reply_bytes[35];
+u8 reply_bytes[REPLY_CAPACITY];
 u8 usb_enabled;
 u8 reserved_after_usb[12];
 u16 input_stats[4];
@@ -64,9 +64,9 @@ void service_link(void)
 
 void check_usb(void)
 {
-    if (REG_ADDR8(0x10b) & 0x80) {
+    if (reg_usb_host_conn & BIT(7)) {
         if (reg_irq_src & FLD_IRQ_USB_PWDN_EN) {
-            if (REG_ADDR8(0x10a) & 4)
+            if (reg_usb_mdev & BIT(2))
                 usb_enabled = 2;
             else
                 usb_enabled = 4;
@@ -139,15 +139,15 @@ u8 get_rssi(void)
     return rssi;
 }
 
-void change_mode(u8 mode)
+void count_report(u8 event)
 {
-    if (!mode)
+    if (event == REPORT_STATS_RESET)
         busy_count = sent_count = report_count = 0;
-    else if (mode == 1)
+    else if (event == REPORT_RECEIVED)
         ++report_count;
-    else if (mode == 2)
+    else if (event == REPORT_SENT)
         ++sent_count;
-    else if (mode == 3)
+    else if (event == REPORT_BUSY)
         ++busy_count;
 }
 
@@ -221,7 +221,7 @@ void receiver_cycle(void)
         if (usb_enabled == 1)
             service_repeat();
         service_motion();
-        if (receiver_config.report_stats == 2 && clock_time_exceed(report_time, 1000000)) {
+        if (receiver_config.report_stats == REPORT_STATS_RUNNING && clock_time_exceed(report_time, 1000000)) {
             u8 message[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_REPORT_STATS, 1, 0, 2, 0xfe};
             message[7] = report_count;
             message[8] = report_count >> 8;

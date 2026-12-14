@@ -7,7 +7,7 @@ u32 image_slot;
 
 _attribute_ram_code_sec_ void tx_done(void)
 {
-    REG_ADDR8(0x51b) &= ~BIT(2);
+    reg_gpio_pd_out &= ~BIT(2);
     if (!pairing) {
         connected = 1;
         ++links;
@@ -28,35 +28,43 @@ _attribute_ram_code_sec_ void short_reply(void)
 
 _attribute_ram_code_sec_ int parse_frame(u8 *p)
 {
-    u8 type = p[5];
-    if ((type & 15) != RF_KIND_DATA)
+    Packet *rx = (Packet *)p;
+    u8 type = rx->kind;
+    if ((type & RF_KIND_MASK) != RF_KIND_DATA)
         return 0;
     saw_data = 1;
-    if ((type & 0xf0) == 0x80)
+    if ((type & RF_FLAGS_MASK) == RF_FAST_FRAME)
         restart_timer(1);
     else
         restart_timer(0);
     if (pairing)
         expire_pairing();
+    /* Both handlers access the same DMA response. Offset the sequence
+     * from the actual payload end, including on short replies. */
+    enum {
+        LENGTH = offsetof(Response, length),
+        KIND = offsetof(Response, type),
+        BODY = offsetof(Response, payload)
+    };
     u8 *tx = (u8 *)&response;
-    tx[5] = RF_KIND_DATA;
+    tx[KIND] = RF_KIND_DATA;
     ++rx_frames;
     if (receiver_config.channel_stats == 1)
         rssi = p[p[0] + 2];
-    route_input(p + 6, p[4] - 1);
-    if (receiver_config.packet_counts == 1)
+    route_input(rx->body, rx->radio_length - 1);
+    if (receiver_config.packet_counts == COUNT_START)
         ++packet_stats.rx;
-    update_channel(p + 6, p[4] - 1);
+    update_channel(rx->body, rx->radio_length - 1);
     u8 size = reply_size;
-    memcpy(tx + 6, reply_bytes, size);
-    tx[size + 4] = sequence;
-    if (tx[6] == SYNC_FIRST && tx[7] == SYNC_SECOND)
+    memcpy(tx + BODY, reply_bytes, size);
+    tx[BODY + size - RF_TRAILER_SIZE] = sequence;
+    if (tx[BODY] == SYNC_FIRST && tx[BODY + 1] == SYNC_SECOND)
         saw_sync = 1;
-    tx[4] = size + 1;
-    response.dma_length = tx[4] + 1;
+    tx[LENGTH] = size + 1;
+    response.dma_length = tx[LENGTH] + 1;
     stage_response();
-    start_response(tx[4]);
-    if (receiver_config.packet_counts == 1)
+    start_response(tx[LENGTH]);
+    if (receiver_config.packet_counts == COUNT_START)
         ++packet_stats.tx;
     return 1;
 }
