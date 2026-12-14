@@ -35,13 +35,13 @@ int append_record(u32 base, u32 size, void *src, u32 *last)
 
 int save_unit(void)
 {
-    return !append_record(UNIT_RECORD_BASE, 4, &unit_id, &flash_peer_offset);
+    return !append_record(UNIT_RECORD_BASE, sizeof unit_id, &unit_id, &flash_peer_offset);
 }
 
 int clear_unit(void)
 {
     u8 *p = (u8 *)&unit_id;
-    for (int i = 0; i < 4; i++)
+    for (size_t i = 0; i < sizeof unit_id; i++)
         p[i] = 0;
-    return !append_record(UNIT_RECORD_BASE, 4, &unit_id, &flash_peer_offset);
+    return !append_record(UNIT_RECORD_BASE, sizeof unit_id, &unit_id, &flash_peer_offset);
 }

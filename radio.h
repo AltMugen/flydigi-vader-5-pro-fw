@@ -35,4 +35,14 @@ inline void power_change(void)
         power_ctrl_state = 2;
 }
 
+static inline void reset_packet_counts(const u8 *cmd, u8 state)
+{
+    if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
+        app_config.packet_counts = state;
+        packet_counter[PACKETS_SENT] = 0;
+        packet_counter[PACKETS_RECEIVED] = 0;
+        sample_start = clock_time();
+    }
+}
+
 #endif

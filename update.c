@@ -42,7 +42,7 @@ int reply_and_restart(u8 status)
                 done = 1;
         }
     }
-    analog_write(0x3b, 10);
+    analog_write(DEEP_ANA_REG1, 10);
     start_reboot();
     return result;
 }

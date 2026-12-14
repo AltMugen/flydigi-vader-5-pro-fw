@@ -19,7 +19,7 @@ int load_record(u32 base, void *dst, u8 size)
     u32 marker;
     int offset;
     for (offset = 0; offset < FLASH_SECTOR_SIZE - size; offset += size) {
-        flash_read_page(base + offset, 4, (u8 *)&marker);
+        flash_read_page(base + offset, sizeof marker, (u8 *)&marker);
         if (marker == FLASH_ERASED_WORD)
             break;
     }
@@ -56,11 +56,11 @@ void load_settings(void)
         flash_write_page(SETTINGS_BASE, sizeof tx_settings.id, tx_settings.bytes);
     }
     if (tx_settings.pair_power == FLASH_ERASED_BYTE)
-        tx_settings.pair_power = 191;
+        tx_settings.pair_power = RF_POWER_P3p95dBm;
     if (tx_settings.tx_power == FLASH_ERASED_BYTE)
-        tx_settings.tx_power = 43;
+        tx_settings.tx_power = RF_POWER_P8p99dBm;
     if (tx_settings.option_11 == FLASH_ERASED_BYTE)
-        tx_settings.option_11 = 168;
+        tx_settings.option_11 = 0xa8;
     if (tx_settings.link_option == FLASH_ERASED_BYTE)
         link_options.options[0] = 8;
     else
@@ -85,7 +85,7 @@ int main(void)
     app_config.forget_peer = 0;
     app_config.output_repeats = 0;
     app_config.channel_stats = 0;
-    app_config.packet_counts = 0;
+    app_config.packet_counts = COUNTS_OFF;
     random_generator_init();
     read_image_crc();
     load_settings();
@@ -103,13 +103,13 @@ int main(void)
 void begin_pairing(void)
 {
     pairing_enabled = 1;
-    analog_write(60, 1);
+    analog_write(DEEP_ANA_REG2, 1);
 }
 
 void end_pairing(void)
 {
     pairing_enabled = 0;
-    analog_write(60, 0);
+    analog_write(DEEP_ANA_REG2, 0);
 }
 
 u32 crc16(const u8 *p, int n)

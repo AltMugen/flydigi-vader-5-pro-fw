@@ -3,7 +3,7 @@
 
 #include "state.h"
 
-extern u8 target_channel_index, last_ef, default_input_mode, axis_mode, previous_mode;
+extern u8 target_channel_index, last_ef, default_input_mode, axis_mode;
 extern u8 hop_channels[CHANNEL_COUNT];
 extern volatile u32 rx_window;
 
@@ -62,7 +62,7 @@ int clear_unit(void);
 /* host.c */
 void filter_axes(u16 *axis, int mode);
 void other_timer(void);
-void set_analog_flag(int on);
+void set_usb_pullup(int on);
 void track_output(const u8 *p, u32 len);
 void expire_output(void);
 int output_active(const u8 *p, u32 len);

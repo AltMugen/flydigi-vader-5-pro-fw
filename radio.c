@@ -159,7 +159,7 @@ void setup_usb(void)
     gpio_set_func(GPIO_DP, DP);
     gpio_set_func(GPIO_DM, DM);
     gpio_set_input_en(GPIO_DP | GPIO_DM, 1);
-    analog_write(11, analog_read(11) | 128);
+    usb_dp_pullup_en(1);
     init_input_state();
     clear_pending();
 }

@@ -374,19 +374,9 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
         }
         if (p->report.command == CMD_PACKET_COUNTS) {
             if (p->body[4] == 1) {
-                if (!app_config.packet_counts) {
-                    u8 ack[REPORT_SIZE] = {0};
-                    ack[0] = SYNC_FIRST;
-                    ack[1] = SYNC_SECOND;
-                    ack[2] = CMD_PACKET_COUNTS;
-                    ack[3] = 6;
-                    ack[4] = 3;
-                    if (queue_command(&radio_command_queue, ack, REPORT_SIZE)) {
-                        app_config.packet_counts = COUNTS_RUNNING;
-                        packet_counter[PACKETS_SENT] = 0;
-                        packet_counter[PACKETS_RECEIVED] = 0;
-                        sample_start = clock_time();
-                    }
+                if (app_config.packet_counts == COUNTS_OFF) {
+                    u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, 6, 3};
+                    reset_packet_counts(cmd, COUNTS_RUNNING);
                 }
             } else if (p->body[4] == 2)
                 app_config.packet_counts = COUNTS_OFF;

@@ -1,6 +1,7 @@
 /* UART setup, axis limits and timed USB reports. */
 #include <stdlib.h>
 #include <string.h>
+#include "gpio.h"
 #include "uart.h"
 #include "timer.h"
 #include "app.h"
@@ -90,14 +91,9 @@ _attribute_ram_code_sec_ void other_timer(void)
     }
 }
 
-void set_analog_flag(int on)
+void set_usb_pullup(int on)
 {
-    u8 v = analog_read(11);
-    if (on)
-        v |= 0x80;
-    else
-        v &= 0x7f;
-    analog_write(11, v);
+    usb_dp_pullup_en(on);
 }
 
 void track_output(const u8 *p, u32 len)

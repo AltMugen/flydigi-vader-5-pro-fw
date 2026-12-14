@@ -219,11 +219,7 @@ void report_mode(const u8 *p, u8 n)
 
 void report_version(const u8 *p, u8 n)
 {
-    u8 data[REPORT_SIZE] = {0};
-    data[0] = SYNC_FIRST;
-    data[1] = SYNC_SECOND;
-    data[2] = CMD_VERSION;
-    data[3] = 1;
+    u8 data[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_VERSION, 1};
     data[5] = 1;
     data[7] = RF_VERSION_LO;
     data[8] = RF_VERSION_HI;

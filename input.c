@@ -109,11 +109,11 @@ static inline void dispatch_report(const u8 *raw)
                 update_desktop(p, groups);
             } else
                 stage_ee(frame_report());
-        } else if (packet->type == INPUT_ANALOG_FLAG) {
+        } else if (packet->type == INPUT_USB_PULLUP) {
             if (report_buffer.frame.report.value == 0)
-                set_analog_flag(0);
+                set_usb_pullup(0);
             else
-                set_analog_flag(1);
+                set_usb_pullup(1);
         } else if (packet->type == INPUT_AXIS_MODE) {
             if (desktop_active == PATH_DIRECT_USB)
                 axis_mode = report_buffer.frame.report.value;
