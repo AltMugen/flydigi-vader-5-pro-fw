@@ -17,6 +17,15 @@ def copy_sources(folder, names):
         shutil.copyfile(ROOT / name, dst)
 
 
+def link_order(folder):
+    """Capture every direct linker input, including objects discarded by --gc-sections."""
+    path = folder / ELF.with_suffix(".map").name
+    return [
+        line[5:].strip().replace("\\", "/").rsplit("/", 1)[-1]
+        for line in path.read_text().splitlines() if line.startswith("LOAD ")
+    ]
+
+
 def clean_build():
     work = ROOT / "work"
     work.mkdir(exist_ok=True)
@@ -56,9 +65,13 @@ def clean_build():
 
     folder = app / "out" / TARGET
     files = [*folder.glob("*.o"), lib / "pm.o"]
-    count = {"controller": 43, "dongle": 49}[TARGET]
-    if (folder / "pm.o").exists() or len(files) != count:
-        raise AssertionError("unexpected set of compiled objects")
+    order = link_order(folder)
+    names = {obj.name for obj in folder.glob("*.o")}
+    if "pm.o" in names or set(order) != names | {"libdriver.a"} or len(order) != len(names) + 1:
+        raise AssertionError(("unexpected linker inputs", order))
+    for base in (BUILD, BUILD.with_name(TARGET + "-dev")):
+        if link_order(base) != order:
+            raise AssertionError(("different link order", base))
     for obj in files:
         expected = obj.read_bytes()
         for base in (BUILD, BUILD.with_name(TARGET + "-dev")):

@@ -3,6 +3,7 @@
 #include "receiver.h"
 #include "scheduler.h"
 
+u8 pairing = 1;
 Response response _attribute_aligned_(4);
 u32 image_slot;
 

@@ -5,6 +5,8 @@
 #include "radio.h"
 #include "storage.h"
 
+volatile u8 hop_option = HOP_TOGGLE_BIT;
+
 void tick_connected(void)
 {
     commit_response();

@@ -1,6 +1,15 @@
 #include "receiver.h"
 #include "scheduler.h"
 
+u8 axis_mode = 2;
+
+/* Queue descriptors point to the receiver storage defined below. */
+volatile u8 staged_slot = NO_SLOT;
+Queue radio_command_queue = QUEUE_INIT(command_storage);
+u8 default_input_mode = 1;
+Queue uart_reply_queue = QUEUE_INIT(reply_storage);
+volatile u8 sent_slot = NO_SLOT, next_slot = NO_SLOT;
+
 u8 last_gamepad[XINPUT_SIZE] = {0};
 u8 sequence = 0;
 u8 last_raw[XINPUT_SIZE] = {0};

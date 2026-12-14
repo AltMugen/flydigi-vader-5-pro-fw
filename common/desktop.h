@@ -14,6 +14,7 @@ STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
 extern const u8 masks[DESKTOP_SLOTS], diff_masks[DESKTOP_SLOTS];
 
+int group_equal(u8 group, const Desktop *a, const Desktop *b) __attribute__((pure));
 int desktop_empty(const Desktop *s);
 void clear_desktop(Desktop *s);
 void clear_extra(FullInput *p, u8 *last);

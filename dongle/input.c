@@ -1,7 +1,9 @@
-#include "receiver.h"
+/* Raw EF input and desktop group tracking for EE reports. */
 #include "scheduler.h"
 
-int group_equal(u8 group, const Desktop *a, const Desktop *b) __attribute__((pure));
+u8 ef_data[40];
+u8 reserved_after_ef[4];
+
 u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p)
 {
     u8 equal = 0;
@@ -20,5 +22,3 @@ u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p)
     }
     return equal;
 }
-
-u16 events;

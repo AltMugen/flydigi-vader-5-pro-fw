@@ -97,8 +97,9 @@ timing or flash a device.
 
 Both configurations use the [B80 RF demo flags](https://github.com/telink-semi/tc_platform_sdk/blob/348c538f726e5e8322d531a9d5f2b3400906e1a2/project/tlsr_tc32/B80/.cproject#L1710-L1728),
 SDK startup and unmodified [boot.link](boot.link). The PM build adds
-`-fno-inline`. Five receiver data files use `-fno-toplevel-reorder` to keep
-their declaration order. The linker rounds the RAM code size up to 256 bytes,
+`-fno-inline`. Only [state.c](dongle/state.c) and
+[reports.c](dongle/reports.c) use `-fno-toplevel-reorder` to preserve the
+declaration order of receiver globals. Both files contain data only. The linker rounds the RAM code size up to 256 bytes,
 placing flash code at 0x2200 for the controller and 0x2000 for the receiver.
 
 The source organization, names and some buffer capacities are inferred.

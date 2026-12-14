@@ -2,6 +2,16 @@
  * zero-initialized state from tentative definitions in the SDK. */
 #include "receiver.h"
 #include "scheduler.h"
+#include "radio.h"
+
+u8 hid_info[4];
+
+DeviceInfo device_info = {.signature = 0x01020304};
+u8 link_code = RF_SYNC;
+u16 hold_ticks = 2000;
+u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
+u16 startup_delay = 60000;
+u32 pair_id = DEFAULT_PAIR_ID;
 
 u16 report_count = 0;
 u8 saw_sync = 0;
@@ -55,6 +65,3 @@ volatile u8 sent_kind = 0;
 u8 last_usb = 0, special_pending = 0, channel_samples = 0, raw_length = 0;
 Desktop desktop_reported = {.mouse = 0};
 u8 special[40] = {0};
-
-/* Indexed by the number of outstanding timed commands. */
-const u8 retry_limit[PENDING_SLOTS + 1] = {0, MAX_ATTEMPTS, 15, 7, 4};
