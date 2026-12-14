@@ -1,6 +1,7 @@
 /* Keyboard, mouse, consumer and system reports. */
 #include <string.h>
 #include "app.h"
+#include "io_stats.h"
 
 #ifdef F5_CONTROLLER
 Desktop desktop_held = {.mouse = 0};
@@ -11,8 +12,13 @@ Queue short_queue = QUEUE_INIT(short_command_packets);
 ReportBuffer report_buffer = {.frame.report.bytes = {SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
 const u8 group_masks[DESKTOP_SLOTS] = DESKTOP_GROUPS;
+
+/* The controller has additional unassigned RAM around the shared counter. */
+u8 reserved_after_stats[76];
+u8 reserved_before_report_cache[8];
 #endif
 
+u16 window_events;
 Desktop desktop_reported = {.mouse = 0};
 
 int group_empty(u8 group, const Desktop *s)

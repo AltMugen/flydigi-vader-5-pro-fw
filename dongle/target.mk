@@ -6,5 +6,5 @@ REFERENCE ?= $(DONGLE_REFERENCE)
 CPPFLAGS += -DF5_DONGLE
 APP := irq control queue identity entry state vendor pairing crc16 update transmit hopping \
        channels radio_timing radio defaults parse link receive tick usb_device status test_mode cycle \
-       buffers xinput endpoints desktop usb input commands usb_hid scheduler axes \
+       xinput endpoints desktop usb commands usb_hid scheduler axes \
        reports tx_queue feedback replies sticks report_sum route calibration crc32 checksum

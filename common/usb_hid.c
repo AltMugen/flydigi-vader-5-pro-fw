@@ -2,6 +2,16 @@
 #include "driver.h"
 #include "app.h"
 #include "usb_endpoint.h"
+#include "report_cache.h"
+
+/* Both peers keep the last radio report for duplicate suppression.
+ * The owner of the following RAM is unknown in each release. */
+u8 last_radio_report[REPORT_SIZE];
+#ifdef F5_CONTROLLER
+u8 reserved_after_report_cache[36];
+#else
+u8 reserved_after_report[72];
+#endif
 
 int send_vendor(const u8 *src, u8 n)
 {

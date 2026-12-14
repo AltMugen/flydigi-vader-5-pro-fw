@@ -45,6 +45,37 @@ def compare(routines, ram, want, arg=0, result=None):
     return left[1]
 
 
+def report_cache():
+    routines = pair(symbols["report_changed"])
+    length = symbols["last_report_length" if TARGET == "controller" else "last_radio_length"] - RAM
+    cache = region("last_radio_report", 32)
+    src = 0x1000
+    packet = bytes(range(32))
+    cases = 0
+    for size in range(33):
+        # Vary length independently of content. Leave a sentinel after the prefix.
+        changes = [None]
+        if size:
+            changes.append(0)
+        if size > 1:
+            changes.append(size - 1)
+        for previous, change in product((size, (size + 1) % 33), changes):
+            ram = bytearray(0x4000)
+            ram[src:src + 32] = packet
+            ram[length] = previous
+            ram[cache] = packet[:size] + bytes([0xCC]) * (32 - size)
+            if change is not None:
+                ram[cache.start + change] ^= 1
+            want = ram[:]
+            want[length] = size
+            want[cache.start:cache.start + size] = packet[:size]
+            for vm in routines:
+                vm.c.reg_write(UC_ARM_REG_R1, size)
+            compare(routines, ram, want, RAM + src, int(previous != size or change is not None))
+            cases += 1
+    print(f"{TARGET} report cache: {cases} length, duplicate and payload change cases passed")
+
+
 def checksums():
     encode, check = pair(0x818), pair(0x858)
     p = 0x1000
@@ -253,6 +284,7 @@ if __name__ == "__main__":
     channels()
     hop_step()
     repeat_clock()
+    report_cache()
     input_defaults()
     if TARGET == "controller":
         reports()

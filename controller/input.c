@@ -6,11 +6,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-/* receive_payload strips the two trailer bytes before comparing reports. */
-u8 last_radio_report[REPORT_SIZE];
-/* The bytes up to xinput_packet have no known owner in this build. */
-u8 reserved_after_report_cache[36];
-
 static XReport last_xinput_report;
 u8 short_report[7] = {0};
 Report last_ef_report = {{0}};
@@ -187,5 +182,5 @@ void reset_queues(void)
 
 int report_changed(const u8 *report, u8 n)
 {
-    return update_report_cache(last_radio_report, &last_report_length, report, n);
+    return update_report_cache(&last_report_length, report, n);
 }

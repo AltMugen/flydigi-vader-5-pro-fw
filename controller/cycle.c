@@ -18,10 +18,6 @@ u8 ef_in_flight = 0;
 u32 rx_valid_count = 0;
 u16 event_count_09 = 0;
 
-u8 reserved_after_stats[76];
-u16 window_events;
-u8 reserved_before_report_cache[8];
-
 /* Cached states used to detect changes before sending an EE/F0 report. */
 enum { STATUS_UNSYNCED = 1, STATUS_PAIRING, STATUS_SYNCED };
 static u8 previous_mode = MODE_RADIO;

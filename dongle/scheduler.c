@@ -174,7 +174,7 @@ void schedule_response(void)
 /* Desktop report comparison and endpoint rotation. */
 int report_changed(const u8 *report, u8 n)
 {
-    return update_report_cache(last_radio_report, &last_radio_length, report, n);
+    return update_report_cache(&last_radio_length, report, n);
 }
 
 void desktop_timer(void)
