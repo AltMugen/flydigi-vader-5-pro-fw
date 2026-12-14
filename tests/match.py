@@ -109,10 +109,40 @@ def elf_rows(data):
         yield match[0], v, nm, d
 
 
+def driver_sections(path):
+    """Index the archive when Linux TC32 ld omits member names from its map."""
+    index = {}
+    for member, data in archive(path):
+        _, symbols, _ = read_object(data)
+        for idx, (name, _, body, _) in enumerate(sections(data)):
+            if not body:
+                continue
+            labels = [(key, offset, size) for key, offset, size, sec in symbols
+                      if sec == idx and key and size]
+            index.setdefault((name, len(body)), {})[member] = labels
+    return index
+
+
+def driver_owner(index, linked, section, address, size):
+    """Use the linked symbol table to distinguish equal-sized RAM sections."""
+    members = index.get((section, size), {})
+    matches = [
+        member for member, labels in members.items()
+        if any((name, address + offset, length) in linked for name, offset, length in labels)
+    ]
+    if len(matches) != 1:
+        raise ValueError(("unresolved driver section", section, hex(address), size, matches))
+    return "libdriver.a(" + matches[0] + ")"
+
+
 def linked_sections(elf, link_map):
     """Map input sections to file offsets, using ELF PT_LOAD for every output section."""
     loaded = {name: (at, vma, data) for at, vma, name, data in elf_rows(elf)}
     text = link_map.read_text().split("Linker script and memory map", 1)[1]
+    # Linux ld inserts a diagnostic between the section size and object path.
+    # Preserve the addresses and sizes for the same coverage checks on both hosts.
+    text = text.replace("ok now generated...\n", "")
+    drivers = None
     entry = re.compile(
         r"^ (\.\S+|\*fill\*)\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)[ \t]+(.+)$", re.MULTILINE
     )
@@ -129,6 +159,11 @@ def linked_sections(elf, link_map):
             if int(addr, 16) != vma + used or used + n > len(data):
                 raise ValueError(("map and ELF disagree", section, addr, size))
             obj = obj.replace("\\", "/").rsplit("/", 1)[-1]
+            if obj.endswith("ld generated"):
+                if drivers is None:
+                    drivers = driver_sections(link_map.with_name("libdriver.a"))
+                    linked = {(key, addr, size) for key, addr, size, _ in read_object(elf)[1]}
+                obj = driver_owner(drivers, linked, section, vma + used, n)
             yield at + used, section, obj, data[used : used + n]
             used += n
         if used != len(data):

@@ -4,8 +4,11 @@ import csv
 import hashlib
 import subprocess
 import sys
+from unittest.mock import Mock
 
-from match import BUILD, CHIP, ELF, ROOT, archive, image, package, payload, read_object
+from match import (
+    BUILD, CHIP, ELF, ROOT, archive, elf_rows, image, linked_sections, package, payload, read_object,
+)
 
 
 def run(script, *args):
@@ -39,6 +42,39 @@ def check_provenance():
     if len(funcs) != 155 or len({r["section"] for r in funcs}) != 155:
         raise AssertionError("expected 155 distinct application functions")
     print(f"{len(funcs)} direct from C, all sections byte-exact", flush=True)
+
+
+def check_link_map():
+    """Both TC32 host toolchains must attribute the same linked sections."""
+    elf = ELF.read_bytes()
+    path = ELF.with_suffix(".map")
+    rows = list(linked_sections(elf, path))
+    # Two different 32-byte driver sections must resolve to different owners.
+    small_ram = {obj for _, section, obj, body in rows
+                 if section == ".ram_code" and len(body) == 32 and obj.endswith(")")}
+    if small_ram != {"libdriver.a(otp_read.o)", "libdriver.a(rf_drv.o)"}:
+        raise AssertionError(("ambiguous driver attribution", small_ram))
+
+    # Recreate both object-name formats independently of the local host.
+    for linux in (False, True):
+        lines = ["Linker script and memory map"]
+        sections = iter(rows)
+        for _, vma, name, data in elf_rows(elf):
+            lines.append(name)
+            offset = 0
+            while offset < len(data):
+                _, section, obj, body = next(sections)
+                if linux and obj.endswith(")"):
+                    obj = "tc32-elf-ld generated"
+                if linux:
+                    obj = "ok now generated...\n" + obj
+                lines.append(f" {section} {vma + offset:#x} {len(body):#x} {obj}")
+                offset += len(body)
+        fixture = Mock(wraps=path)
+        fixture.read_text.return_value = "\n".join(lines)
+        if list(linked_sections(elf, fixture)) != rows:
+            raise AssertionError(("different linker map attribution", linux))
+    print("Windows and Linux TC32 map formats agree on", len(rows), "sections")
 
 
 def check_driver(folder):
@@ -108,6 +144,7 @@ def check_make():
 def main():
     run("verify.py", "--strict", "--self-test")
     check_provenance()
+    check_link_map()
     check_make()
     for suite in (
         "pm",
