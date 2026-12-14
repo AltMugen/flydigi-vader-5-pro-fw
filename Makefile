@@ -12,9 +12,10 @@ PYTHON ?= python
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
 LIB := $(DRIVERS)/lib/libdriver.a
-# "exact" uses the same linker and CRC tool, with the stock compiler profile
+# "exact" uses the same linker and CRC tool, with reconstructed branch weights
 # and just the required prefix of the SDK's monolithic power-management code.
-ifneq ($(filter exact check,$(MAKECMDGOALS)),)
+EXACT := $(filter exact check,$(MAKECMDGOALS))
+ifneq ($(EXACT),)
 BUILD := out/make-exact
 IMAGE := $(BUILD)/F5-RF-1048
 PROFILE_FLAGS := $(shell $(PYTHON) -B branch_weights.py --flags)
@@ -34,6 +35,7 @@ APP := cache calibration checksum control cycle data descriptors desktop entry \
        hid_timer host input input_path link metadata more queue radio receive \
        routes service stock storage tx update usb wakeup
 SDK := adc analog bsp clock emi flash gpio timer uart usbhw watchdog string
+PROFILE_UNITS := cycle update routes
 LIBOBJS := otp otp_base otp_read pm pm_32k_rc random rf_drv
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(APP) $(SDK) $(LIBOBJS)))
 vpath %.c $(DRIVERS) $(F5_SDK)/common
@@ -45,11 +47,12 @@ $(BUILD):
 	@mkdir -p $@
 
 $(BUILD)/input.o: CFLAGS += -fno-tree-vrp
-$(BUILD)/checksum.o: CFLAGS += -fno-tree-ccp
+# Keep the GCC estimate of loop iterations separate from the actual page size.
+$(BUILD)/checksum.o: CFLAGS += -fno-tree-ccp --param max-predicted-iterations=64
 $(BUILD)/storage.o: CFLAGS += -fno-tree-sink
 
-ifdef PROFILE_FLAGS
-$(addprefix $(BUILD)/,cycle.o update.o routes.o checksum.o): $(BUILD)/%.o: %.c branch_weights.py Makefile | $(BUILD)
+ifneq ($(EXACT),)
+$(addprefix $(BUILD)/,$(addsuffix .o,$(PROFILE_UNITS))): $(BUILD)/%.o: %.c branch_weights.py Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -ftest-coverage -c $< -o $@
 	$(PYTHON) -B branch_weights.py $(@:.o=.gcno)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) $(PROFILE_FLAGS) -MMD -MP -c $< -o $@
@@ -72,7 +75,7 @@ $(BUILD)/boot.o: $(BUILD)/boot.S Makefile
 $(addprefix $(BUILD)/,$(addsuffix .o,$(filter-out pm,$(LIBOBJS)))): $(LIB) Makefile | $(BUILD)
 	cd $(BUILD) && "$(abspath $(CROSS)ar)" x "$(abspath $<)" $(@F)
 
-ifdef PROFILE_FLAGS
+ifneq ($(EXACT),)
 $(BUILD)/pm.o: $(LIB) pm_prefix.py match.py Makefile | $(BUILD)
 	$(PYTHON) -B pm_prefix.py $< $(BUILD)/pm-sdk.o
 	$(CROSS)objcopy --globalize-symbol=cpu_wakeup_no_deepretn_back_init $(BUILD)/pm-sdk.o $@
@@ -111,5 +114,5 @@ check: exact
 clean:
 	@rm -f $(foreach dir,out/make out/make-exact,\
 	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) boot.S pm-sdk.o sdk/pm.o image-crc.exe \
-	    $(addsuffix .gcno,cycle update routes checksum) $(addsuffix .gcda,cycle update routes checksum))) \
+	    $(addsuffix .gcno,$(PROFILE_UNITS)) $(addsuffix .gcda,$(PROFILE_UNITS)))) \
 	    $(foreach ext,elf map raw bin,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))

@@ -84,25 +84,6 @@ def output_weights():
     ]
 
 
-def crc_weights():
-    # 100 calls, 800 complete pages. 80 calls also unpack 40 tail bytes.
-    pages, tail_calls = 800, 80
-    return [
-        98,
-        2,
-        pages * 256,
-        pages,
-        pages,
-        pages,
-        100,
-        tail_calls,
-        tail_calls * 40,
-        tail_calls,
-        tail_calls,
-        100,
-    ]
-
-
 def cycle_weights():
     # GCC non-tree arcs in .gcno order. Includes the ten-iteration channel
     # loop. These counts control layout only, they are not device statistics.
@@ -227,7 +208,6 @@ def update_weights():
 WEIGHTS = {
     "update_request": ("ceefad5003063fe8ee78", update_weights),
     "run_cycle": ("3dd8238d7351580e7e62", cycle_weights),
-    "check_image_crc": ("10df0e08f699513b2057", crc_weights),
     "select_report": ("bb4a053adc90fd22d706", report_weights),
     "init_link": ("ebb4a6571bc18d2ecc54", link_weights),
     "handle_output": ("447486342c3af4b2cfbf", output_weights),
@@ -236,7 +216,6 @@ WEIGHTS = {
 PROFILE_UNITS = {
     "update": {"update_request"},
     "cycle": {"run_cycle"},
-    "checksum": {"check_image_crc"},
     "routes": {"select_report", "init_link", "handle_output"},
 }
 

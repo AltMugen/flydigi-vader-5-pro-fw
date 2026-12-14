@@ -49,8 +49,9 @@ def compile_obj(target, src, *extra):
         # Keep both halves of the packed mouse delta live through the dx store.
         extra = (*extra, "-fno-tree-vrp")
     if src == ROOT / "checksum.c":
-        # Preserve the register allocation in the page and tail loops.
-        extra = (*extra, "-fno-tree-ccp")
+        # Bound GCC's estimated trip count to keep r6/r7 allocation in the
+        # page and tail loops. This does not change the runtime loop bounds.
+        extra = (*extra, "-fno-tree-ccp", "--param", "max-predicted-iterations=64")
     if src.stem in PROFILE_UNITS and src.suffix == ".c":
         # Derive branch metadata from the exact same translation unit.
         compile_pass(target, src, *extra, "-ftest-coverage")
