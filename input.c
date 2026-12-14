@@ -25,40 +25,51 @@ extern void *memcpy(void *, const void *, unsigned);
 extern int memcmp(const void *, const void *, unsigned);
 extern void set_analog_flag(int on);
 
+static inline u8 *frame_data(void *buffer)
+{
+    return (u8 *)buffer + __builtin_offsetof(InputFrame, data);
+}
+
+static int valid_report_length(u32 n)
+{
+    if (n != REPORT_SIZE)
+        return 0;
+    return 1;
+}
+
 /* UART frames include the two sync bytes and a trailing additive checksum.
  * Preserve the two separate paths, including EP1 cache updates on busy. */
 int parse_input(void)
 {
     const u8 *raw = uart_in.payload;
-    if (raw[0] != SYNC_FIRST || raw[1] != SYNC_SECOND || uart_in.n != REPORT_SIZE)
-        return 0;
-    if (__builtin_expect(byte_sum(raw + 2, REPORT_SUM_BYTES) != raw[REPORT_SIZE - 1], 0))
+    const bool synced = raw[0] == SYNC_FIRST && raw[1] == SYNC_SECOND;
+    if (!synced || !valid_report_length(uart_in.n) ||
+        byte_sum(raw + 2, REPORT_SUM_BYTES) != raw[REPORT_SIZE - 1])
         return 0;
 
     memcpy(last_uart, raw, REPORT_SIZE);
     InputFrame *frame = (void *)report_buffer.bytes;
-    u8 *buffer = (u8 *)frame;
     u8 *msg = frame->data;
     memcpy(msg, raw, REPORT_SIZE);
-    if (buffer[3] == CMD_EF) {
+    if (msg[2] == CMD_EF) {
         stage_ef(msg);
         if (desktop_active == PATH_DIRECT_USB)
             forward_ef();
-    } else if (buffer[3] == CMD_INPUT) {
-        if (buffer[4] == INPUT_XINPUT) {
+    } else if (msg[2] == CMD_INPUT) {
+        if (msg[3] == INPUT_XINPUT) {
             if (desktop_active == PATH_DIRECT_USB) {
-                WireXReport *short_packet = (WireXReport *)(buffer + 5);
-                /* In the short wire report axes start at buffer+11. The original
+                WireXReport *short_packet = (WireXReport *)(msg + 4);
+                /* In the short wire report axes start at msg+10. The original
                  * code passes this odd address straight to the halfword filter. */
                 filter_axes(short_packet->axes, axis_mode);
                 usb_ep1((u8 *)short_packet, XINPUT_SIZE);
             } else
-                stage20(buffer + 5);
-        } else if (buffer[4] == INPUT_FORGET_PEER) {
+                stage20(msg + 4);
+        } else if (msg[3] == INPUT_FORGET_PEER) {
             if (config[CFG_MODE] == MODE_RADIO)
                 config[CFG_FORGET_PEER] = 1;
-        } else if (buffer[4] == INPUT_FULL) {
-            const FullInput *p = (const FullInput *)(buffer + 4);
+        } else if (msg[3] == INPUT_FULL) {
+            const FullInput *p = (const FullInput *)(msg + 3);
             u8 groups = p->groups;
             if (desktop_active == PATH_DIRECT_USB) {
                 if (groups & GROUP_GAMEPAD) {
@@ -79,50 +90,39 @@ int parse_input(void)
                         last_xinput = report;
                     }
                 }
-                u8 high = buffer[REPORT_SIZE - 1];
+                /* Last byte before the checksum, including the frame prefix. */
+                u8 high = report_buffer.bytes[REPORT_SIZE - 1];
                 if (groups & GROUP_DESKTOP) {
                     last_desktop_tick = SYSTEM_TICK;
-                    Desktop *state = (void *)held.bytes;
-                    merge_desktop(groups & GROUP_DESKTOP, p, high, state);
-                    AlignedInput *out = (void *)desktop_data.bytes;
-                    u8 *restrict pending = (void *)&desktop_pending;
-                    stage_desktop(state, &last_sent, out, pending);
+                    merge_desktop(groups & GROUP_DESKTOP, p, high, &held);
+                    FullInput *out = &desktop_data;
+                    stage_desktop(&held, &last_sent, out, &desktop_pending);
+
                     u8 scroll = p->extra >> 8;
                     const bool scrolling = scroll != 0;
-                    if (groups & MOUSE) {
-                        /* Snapshot the packed Y bytes before changing X. Both fields
-                         * cross natural alignment boundaries in the input report. */
-                        u8 y[2];
-                        if (!p->dx && !scrolling) {
-                            memcpy(y, &p->dy, sizeof y);
-                            if (!(y[0] | (y[1] << 8)))
-                                goto clear;
-                        } else {
-                            memcpy(y, &p->dy, sizeof y);
-                        }
+                    if ((groups & MOUSE) && (p->dx || scrolling || p->dy)) {
                         out->dx = p->dx;
-                        out->dy = y[0] | (y[1] << 8);
+                        out->dy = p->dy;
                         wheel = scroll;
-                        out->mouse = state->mouse;
-                        *pending |= MOUSE;
+                        out->mouse = held.mouse;
+                        desktop_pending |= MOUSE;
                     }
-                } else if (!desktop_empty(&held.state)) {
-                    clear_desktop(&held.state);
-                    stage_desktop(&held.state, &last_sent, &desktop_data.report,
-                                  &desktop_pending.groups);
+                } else if (!desktop_empty(&held)) {
+                    clear_desktop(&held);
+                    stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
                 }
             } else
-                stage_ee(buffer + 1);
-        } else if (buffer[4] == INPUT_ANALOG_FLAG) {
-            if (buffer[5] == 0)
+                stage_ee(frame_data(report_buffer.bytes));
+        } else if (msg[3] == INPUT_ANALOG_FLAG) {
+            if (report_buffer.bytes[5] == 0)
                 set_analog_flag(0);
             else
                 set_analog_flag(1);
-        } else if (buffer[4] == INPUT_AXIS_MODE) {
+        } else if (msg[3] == INPUT_AXIS_MODE) {
             if (desktop_active == PATH_DIRECT_USB)
-                axis_mode = buffer[5];
+                axis_mode = report_buffer.bytes[5];
             else if (config[CFG_MODE] == MODE_RADIO) {
-                queue_command(&command_queue, buffer + 1, REPORT_SIZE);
+                queue_command(&command_queue, frame_data(report_buffer.bytes), REPORT_SIZE);
             }
         }
     } else if (desktop_active == PATH_DIRECT_USB) {
@@ -131,7 +131,7 @@ int parse_input(void)
         send_other(copy, REPORT_SIZE);
     } else if (config[CFG_MODE] == MODE_RADIO)
         queue_command(&command_queue, msg, REPORT_SIZE);
-clear:
-    memset(buffer + 1, 0, REPORT_SIZE);
+
+    memset(frame_data(report_buffer.bytes), 0, REPORT_SIZE);
     return 1;
 }

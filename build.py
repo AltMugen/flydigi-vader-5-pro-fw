@@ -42,9 +42,6 @@ def run(prog, *args):
 
 
 def compile_obj(target, src, *extra):
-    if src == ROOT / "input.c":
-        # Preserve the separate report data addresses used by the dispatcher.
-        extra = (*extra, "-fno-gcse")
     run(
         "gcc",
         *FLAGS,

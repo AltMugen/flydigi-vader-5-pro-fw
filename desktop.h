@@ -23,26 +23,12 @@ typedef struct {
 typedef char check_desktop_offsets[__builtin_offsetof(FullInput, system) == 26 ? 1 : -1];
 typedef char check_full_input_size[sizeof(FullInput) == 28 ? 1 : -1];
 typedef char check_desktop_size[sizeof(Desktop) == 8 ? 1 : -1];
-/* The packed wire format is byte-aligned, the saved report is word-aligned. */
-typedef FullInput AlignedInput __attribute__((aligned(4)));
-typedef union {
-    Desktop state;
-    u8 bytes[sizeof(Desktop)];
-} DesktopBuffer;
-typedef union {
-    FullInput report;
-    u8 bytes[sizeof(FullInput)];
-} InputBuffer;
-typedef struct {
-    u8 groups;
-} PendingGroups;
 
-extern u8 desktop_active, next_desktop;
-extern PendingGroups desktop_pending;
+extern u8 desktop_active, next_desktop, desktop_pending;
 extern s8 wheel;
-extern DesktopBuffer held;
-extern Desktop last_sent;
-extern InputBuffer desktop_data __attribute__((aligned(4)));
+extern Desktop held, last_sent;
+/* The saved report is word-aligned even though the wire format is packed. */
+extern FullInput desktop_data __attribute__((aligned(4)));
 extern u32 last_desktop_tick;
 extern const u8 masks[4], diff_masks[4];
 extern void merge_desktop(u8, const FullInput *, u8, Desktop *);
