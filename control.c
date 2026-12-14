@@ -26,6 +26,7 @@ enum {
     HID_SET_REPORT = 9,
     HID_SET_IDLE = 10,
     HID_SET_PROTOCOL = 11,
+    HID_INPUT = 1,
     HID_OUTPUT = 2,
     HID_FEATURE = 3
 };
@@ -55,7 +56,7 @@ void route_report(u8 *p, u32 len)
     if (len > 1 && p) {
         if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND)
             track_output(p, len);
-        else if (!p[0] && p[1] == 8 && output_active(p, len))
+        else if (!p[0] && p[1] == XINPUT_OUTPUT_SIZE && output_active(p, len))
             return;
     }
     handle_output(p, len);
@@ -155,7 +156,8 @@ void get_hid_descriptor(void)
             ep_src = interface_descriptor(iface, &ep_bytes_remaining);
             break;
         case DESC_REPORT:
-            if (iface < 5)
+            /* Stock also accepts index 4 and returns the vendor report. */
+            if (iface <= INTERFACE_COUNT)
                 ep_src = report_descriptor(iface, &ep_bytes_remaining);
             else
                 request_error = 1;
@@ -173,7 +175,7 @@ void set_hid(int data)
         case HID_SET_REPORT:
             switch (type) {
                 case 0:
-                case 1:
+                case HID_INPUT:
                     break;
                 case HID_OUTPUT:
                     if (data) {
@@ -289,21 +291,21 @@ void control_request(u8 data)
                     break;
                 if (!data) {
                     ep_bytes_remaining = 0;
-                    reg_usb_mdev &= ~8;
+                    reg_usb_mdev &= ~BIT(3);
                 }
                 send_control_chunk();
-            } else if (code == 0x90) {
-                if (n == 16) {
+            } else if (code == OS_VENDOR_CODE) {
+                if (n == OS_HEADER_SIZE) {
                     if (!data) {
                         ep_src = get_os_header();
                         ep_bytes_remaining = size_os_header();
                     }
                     send_control_chunk();
-                } else if (n == 40) {
+                } else if (n == OS_COMPAT_SIZE) {
                     if (!data) {
                         ep_src = get_os_compat();
                         ep_bytes_remaining = size_os_compat();
-                        reg_usb_mdev |= 8;
+                        reg_usb_mdev |= BIT(3);
                     }
                     send_control_chunk();
                 }
@@ -318,10 +320,10 @@ void control_request(u8 data)
                     ep_bytes_remaining = size_xinput_caps();
                 }
                 send_control_chunk();
-            } else if (n == 8) {
+            } else if (n == XINPUT_OUTPUT_SIZE) {
                 if (!data) {
-                    ep_src = get_xinput_zero();
-                    ep_bytes_remaining = size_xinput_zero();
+                    ep_src = get_xinput_output_caps();
+                    ep_bytes_remaining = size_xinput_output_caps();
                 }
                 send_control_chunk();
             }
@@ -412,7 +414,7 @@ void init_usb_fifo(void)
 {
     reg_usb_iso_mode &= 0x3f;
     init_usb_irq();
-    reg_usb_mdev &= ~8;
+    reg_usb_mdev &= ~BIT(3);
     reg_usb_ep_buf_addr(EP_XINPUT) = 0x20;
     reg_usb_ep_buf_addr(EP_DESKTOP) = 0x40;
     reg_usb_ep_buf_addr(EP_CONTROLLER) = 0x60;

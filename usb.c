@@ -3,9 +3,9 @@
 #include "protocol.h"
 
 #define LOHI(n)                  ((n) & 255), (((n) >> 8) & 255)
-#define IFACE(i, n, cl, sub, pr) 9, 4, i, 0, n, cl, sub, pr, 0
+#define IFACE(i, n, cl, sub, pr) 9, DESC_INTERFACE, i, 0, n, cl, sub, pr, 0
 #define HID(n)                   9, DESC_HID, LOHI(0x111), 0, 1, DESC_REPORT, LOHI(n)
-#define EP(a, n, t)              7, 5, a, 3, LOHI(n), t
+#define EP(a, n, t)              7, DESC_ENDPOINT, a, 3, LOHI(n), t
 #define STRING(s)                {sizeof(L##s), DESC_STRING, L##s}
 
 struct string_slot {
@@ -37,14 +37,16 @@ static const struct {
     u8 length, type;
     u16 name[7];
     u8 code, pad;
-} os_string_descriptor = {18, 3, {'M', 'S', 'F', 'T', '1', '0', '0'}, 0x90, 0};
+} os_string_descriptor = {18, DESC_STRING, {'M', 'S', 'F', 'T', '1', '0', '0'}, OS_VENDOR_CODE, 0};
 
 struct compat_id {
     u32 size;
     u16 version, index;
     u8 n, reserved[7];
 };
-static const struct compat_id ms_feature_header = {40, 0x100, 4, 1, {0}};
+
+#define COMPAT_HEADER {OS_COMPAT_SIZE, 0x100, 4, 1, {0}}
+static const struct compat_id ms_feature_header = COMPAT_HEADER;
 
 #define PAGE(x)      0x05, x
 #define VENDOR(x)    0x06, LOHI(x)
@@ -96,7 +98,10 @@ static const struct {
     u8 interface, reserved;
     char driver[8], sub[8];
     u8 pad[6];
-} ms_compatible_id_descriptor = {{40, 0x100, 4, 1, {0}}, 0, 4, "XUSB10", {0}, {0}};
+} ms_compatible_id_descriptor = {COMPAT_HEADER, IF_XINPUT, 4, "XUSB10", {0}, {0}};
+
+STATIC_ASSERT(os_header_size, sizeof ms_feature_header == OS_HEADER_SIZE);
+STATIC_ASSERT(os_compat_size, sizeof ms_compatible_id_descriptor == OS_COMPAT_SIZE);
 
 /* Each interface request starts after the interface header and includes its endpoints. */
 struct configuration {
@@ -108,17 +113,18 @@ struct configuration {
 };
 
 static const struct configuration configuration_desc = {
-    .header = {9, DESC_CONFIG, LOHI(sizeof(struct configuration)), 4, 1, 0, 0x80, 250},
-    .xinput_iface = {IFACE(0, 2, 0xff, 0x5d, 1)},
+    .header = {9, DESC_CONFIG, LOHI(sizeof(struct configuration)), INTERFACE_COUNT, 1, 0, 0x80,
+               250},
+    .xinput_iface = {IFACE(IF_XINPUT, 2, 0xff, 0x5d, 1)},
     .xinput = {17, 0x21, 0x10, 1, 1, 0x25, 0x80 | EP_XINPUT, XINPUT_SIZE, 3, 3, 3, 4, 0x13,
-               EP_XINPUT_OUT, 8, 3, 3, EP(0x80 | EP_XINPUT, REPORT_SIZE, 1),
+               EP_XINPUT_OUT, XINPUT_OUTPUT_SIZE, 3, 3, EP(0x80 | EP_XINPUT, REPORT_SIZE, 1),
                EP(EP_XINPUT_OUT, REPORT_SIZE, 1)},
-    .desktop_iface = {IFACE(1, 1, 3, 0, 0)},
+    .desktop_iface = {IFACE(IF_DESKTOP, 1, 3, 0, 0)},
     .desktop = {HID(sizeof desktop_hid), EP(0x80 | EP_DESKTOP, 64, 1)},
-    .controller_iface = {IFACE(2, 2, 3, 0, 0)},
+    .controller_iface = {IFACE(IF_CONTROLLER, 2, 3, 0, 0)},
     .controller = {HID(sizeof controller_hid), EP(0x80 | EP_CONTROLLER, 64, 1),
                    EP(EP_CONTROLLER_OUT, 64, 2)},
-    .vendor_iface = {IFACE(3, 1, 3, 0, 0)},
+    .vendor_iface = {IFACE(IF_VENDOR, 1, 3, 0, 0)},
     .vendor = {HID(sizeof vendor_control_hid), EP(0x80 | EP_VENDOR, VENDOR_SIZE, 1)},
 };
 
@@ -130,10 +136,13 @@ STATIC_ASSERT(string_slot_size, sizeof(struct string_slot) == 84);
 STATIC_ASSERT(device_size, sizeof(struct device_id) == 18);
 
 /* Request 1 on the XInput interface returns either 8 or 20 bytes. */
-static const u8 xinput_data_short[] = {0, 8, 0, 0xff, 0xff, 0, 0, 0};
+static const u8 xinput_data_short[] = {0, XINPUT_OUTPUT_SIZE, 0, 0xff, 0xff, 0, 0, 0};
 static const u8 xinput_data_full[] = {
     0, XINPUT_SIZE, 0xff, 0xf7, 0xff, 0xff, LOHI(0xffc0), LOHI(0xffc0), LOHI(0xffc0), LOHI(0xffc0),
     0, 0,           0,    0,    0,    0};
+
+STATIC_ASSERT(input_caps_size, sizeof xinput_data_full == XINPUT_SIZE);
+STATIC_ASSERT(output_caps_size, sizeof xinput_data_short == XINPUT_OUTPUT_SIZE);
 
 #define DESC(name, field)                                                                          \
     const u8 *get_##name(void)                                                                     \
@@ -158,21 +167,21 @@ FIXED_DESC(qualifier, device_qualifier)
 FIXED_DESC(os_header, ms_feature_header)
 FIXED_DESC(os_compat, ms_compatible_id_descriptor)
 FIXED_DESC(xinput_caps, xinput_data_full)
-FIXED_DESC(xinput_zero, xinput_data_short)
+FIXED_DESC(xinput_output_caps, xinput_data_short)
 DESC(device, usb_device_desc)
 FIXED_DESC(configuration, configuration_desc)
 
 const u8 *report_descriptor(u8 iface, u16 *n)
 {
-    if (iface == 0) {
+    if (iface == IF_XINPUT) {
         *n = 0;
         return language_desc;
     }
-    if (iface == 1) {
+    if (iface == IF_DESKTOP) {
         *n = sizeof(desktop_hid);
         return desktop_hid;
     }
-    if (iface == 2) {
+    if (iface == IF_CONTROLLER) {
         *n = sizeof(controller_hid);
         return controller_hid;
     }
@@ -182,13 +191,13 @@ const u8 *report_descriptor(u8 iface, u16 *n)
 
 const u8 *interface_descriptor(u8 iface, u16 *n)
 {
-    if (iface == 0) {
+    if (iface == IF_XINPUT) {
         *n = sizeof configuration_desc.xinput;
         return configuration_desc.xinput;
-    } else if (iface == 1) {
+    } else if (iface == IF_DESKTOP) {
         *n = sizeof configuration_desc.desktop;
         return configuration_desc.desktop;
-    } else if (iface == 2) {
+    } else if (iface == IF_CONTROLLER) {
         *n = sizeof configuration_desc.controller;
         return configuration_desc.controller;
     } else {

@@ -8,7 +8,7 @@ s8 wheel = 0;
 Desktop desktop_reported = {.mouse = 0};
 
 Queue short_queue = QUEUE_INIT(short_command_packets);
-ReportBuffer report_buffer = {.bytes = {0, SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
+ReportBuffer report_buffer = {.frame.report.bytes = {SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
 const u8 masks[4] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
 const u8 diff_masks[4] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};

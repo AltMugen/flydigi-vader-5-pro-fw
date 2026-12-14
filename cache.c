@@ -246,7 +246,7 @@ void handle_output(const u8 *src, u32 len)
     host_payload_length = n;
     u8 *p = host_frame.bytes;
     memcpy(p, src, n);
-    if (!p[0] && p[1] == 8) {
+    if (!p[0] && p[1] == XINPUT_OUTPUT_SIZE) {
         p[0] = SYNC_FIRST;
         p[1] = SYNC_SECOND;
         p[2] = CMD_OUTPUT;
