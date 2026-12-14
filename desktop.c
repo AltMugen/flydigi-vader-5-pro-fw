@@ -110,21 +110,9 @@ void clear_desktop(Desktop *s)
     memset(s, 0, sizeof *s);
 }
 
-void clear_extra(ReportFields *p, u8 *last)
+void clear_extra(FullInput *p, u8 *last)
 {
-    u8 *v = (u8 *)p;
-    v[16] = 0;
-    v[17] = 0;
-    v[18] = 0;
-    v[19] = 0;
-    v[20] = 0;
-    v[21] = 0;
-    v[22] = 0;
-    v[23] = 0;
-    v[24] = 0;
-    v[25] = 0;
-    v[26] = 0;
-    v[27] = 0;
+    memset(&p->mouse, 0, sizeof(*p) - offsetof(FullInput, mouse));
     if (last)
         *last = 0;
 }

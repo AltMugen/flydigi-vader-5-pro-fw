@@ -1,5 +1,6 @@
 #ifndef F5_PROTOCOL_H
 #define F5_PROTOCOL_H
+#include <stddef.h>
 #include "platform.h"
 
 /* Names describe the observed wire format. The byte count passed to
@@ -50,6 +51,33 @@ enum { CHANNEL_COUNT = 10, SCAN_COUNT = 15, SCORE_ROUNDS = 2, MISS_THRESHOLD = 1
 enum { RF_VERSION_LO = 0x48, RF_VERSION_HI = 0x10 };
 
 enum { EP_CONTROL_SIZE = 8, EP_XINPUT = 1, EP_DESKTOP = 2, EP_OTHER = 3, EP_VENDOR = 4 };
+
+enum { MOUSE = 2, KEYBOARD = 4, CONSUMER = 8, SYSTEM = 16 };
+
+typedef struct {
+    u8 type, groups;
+    u16 buttons, extra;
+    u8 lt, rt;
+    u16 lx, ly, rx, ry;
+    u8 mouse;
+    s16 dx, dy;
+    u8 mods, key[3], consumer;
+    u16 system;
+} FullInput;
+
+typedef char check_desktop_offsets[offsetof(FullInput, system) == 26 ? 1 : -1];
+typedef char check_full_input_size[sizeof(FullInput) == 28 ? 1 : -1];
+
+/* Both EE and EF occupy one report. Only EE carries FullInput. */
+typedef union {
+    u8 bytes[REPORT_SIZE];
+    struct {
+        u8 sync[2], command;
+        FullInput input;
+        u8 checksum;
+    };
+} Report;
+typedef char check_radio_report_size[sizeof(Report) == REPORT_SIZE ? 1 : -1];
 
 /* UART staging area. The wire packet occupies bytes 1 through 32. */
 typedef struct {

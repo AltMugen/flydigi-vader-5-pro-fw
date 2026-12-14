@@ -8,7 +8,7 @@
 enum { PAIRED_RX_WAIT = 550 };
 
 PairPacket pair_packet = {11, 10, 1, 0x0c0c0c0c, 0x0c0c0c0c};
-Packet tx = {36, 35, 2, {0}};
+Packet tx = {.dma_length = 36, .radio_length = 35, .kind = 2};
 u8 last_ef = 1;
 
 typedef struct {
@@ -369,7 +369,7 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
     if (p->body[2] != 0x12 && p->body[2] != 0xfa && p->body[2] != CMD_OUTPUT) {
         if (!report_changed(frame + 6, n - 2))
             return;
-        report_timer = 900;
+        report_timeout = 900;
         if (p->body[2] == CMD_CHANNEL_STATS) {
             if (p->body[4] == 1)
                 app_config[CFG_CHANNEL_STATS] = 1;

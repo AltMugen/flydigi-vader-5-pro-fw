@@ -47,7 +47,7 @@ _attribute_ram_code_sec_ int parse_input(void)
                 filter_axes(short_packet->axes, axis_mode);
                 usb_ep1((u8 *)short_packet, XINPUT_SIZE);
             } else
-                stage20(msg + 4);
+                stage_xinput(msg + 4);
         } else if (msg[3] == INPUT_FORGET_PEER) {
             if (app_config[CFG_MODE] == MODE_RADIO)
                 app_config[CFG_FORGET_PEER] = 1;

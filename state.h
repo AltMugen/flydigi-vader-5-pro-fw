@@ -100,13 +100,14 @@ extern UartReport uart_in;
 extern u8 reply_pending;
 extern UartReport uart_out;
 extern XReport last_xinput;
-extern u8 data7[7];
-extern u8 ef_cache[REPORT_SIZE];
+extern u8 short_data[7];
+extern Report ef_cache;
 extern u8 report_flag, host_size;
-extern u8 data20[20], ee_cache[REPORT_SIZE];
-extern u8 pending20, ee_flags, ef_pending, ee_pending;
+extern u8 xinput_data[XINPUT_SIZE];
+extern Report ee_cache;
+extern u8 ee_group_mask, ee_cache_pending;
 extern u8 command_storage[12][39];
-extern u16 report_timer;
+extern u16 report_timeout;
 extern u8 reply_storage[12][39];
 
 /* Shared buffers and counters */

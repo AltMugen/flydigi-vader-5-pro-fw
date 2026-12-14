@@ -77,27 +77,8 @@ void configure_uart(void);
 void remember_output(const u8 *p, u8 n);
 void repeat_output(void);
 
-typedef struct {
-    u8 type, flags;
-    u16 mask, buttons;
-    u8 lt, rt;
-    u16 lx, ly, rx, ry;
-    u8 extra;
-    u16 extra_x, extra_y;
-    u8 values[4], other;
-    u16 ext;
-} ReportFields;
-
-typedef struct {
-    u8 header[3];
-    ReportFields data;
-    u8 checksum;
-} Report;
-
-typedef char check_layout[sizeof(Report) == 32 ? 1 : -1];
-
 /* desktop.c */
-void clear_extra(ReportFields *p, u8 *last);
+void clear_extra(FullInput *p, u8 *last);
 
 /* endpoints.c */
 void uart_reply(u8 size, const void *data);
@@ -114,7 +95,7 @@ void uart_irq(void);
 int usb_ep1(const u8 *src, u8 n);
 void decay(void);
 void stage_ef(const u8 *p);
-void stage20(const u8 *p);
+void stage_xinput(const u8 *p);
 void stage_ee(const u8 *src);
 void request_reboot(void);
 void init_input_state(void);

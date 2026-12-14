@@ -34,7 +34,16 @@ u8 host_payload[45];
 u8 reserved_after_host_payload[46];
 u16 stat_3ada;
 
-static u8 pending7;
+/* Report state shared between UART reception and radio transmission. */
+Report ee_cache = {{0}};
+static u8 pending_xinput_report;
+u8 ee_group_mask = 0;
+static u8 ef_cache_pending;
+u8 ee_cache_pending = 0;
+u8 command_storage[12][39] = {{0}};
+u16 report_timeout = 0;
+u8 reply_storage[12][39] = {{0}};
+static u8 pending_short;
 
 static inline void put_le16(u8 *dst, u16 value)
 {
@@ -77,7 +86,7 @@ _attribute_ram_code_sec_ int usb_ep1(const u8 *src, u8 n)
 
 _attribute_ram_code_sec_ void decay(void)
 {
-    if (report_timer && --report_timer == 0)
+    if (report_timeout && --report_timeout == 0)
         report_flag = 0;
 }
 
@@ -118,35 +127,35 @@ _attribute_ram_code_sec_ void extend_xinput(void)
 
 _attribute_ram_code_sec_ void stage_ef(const u8 *p)
 {
-    memcpy(ef_cache, p, REPORT_SIZE);
-    ef_pending = 1;
+    memcpy(ef_cache.bytes, p, REPORT_SIZE);
+    ef_cache_pending = 1;
 }
 
-_attribute_ram_code_sec_ void stage20(const u8 *p)
+_attribute_ram_code_sec_ void stage_xinput(const u8 *p)
 {
-    memcpy(data20, p, 20);
-    pending20 = 1;
+    memcpy(xinput_data, p, sizeof xinput_data);
+    pending_xinput_report = 1;
 }
 
-_attribute_ram_code_sec_ void stage7(const u8 *p)
+_attribute_ram_code_sec_ void stage_short(const u8 *p)
 {
-    memcpy(data7, p, 7);
-    pending7 = 1;
+    memcpy(short_data, p, sizeof short_data);
+    pending_short = 1;
 }
 
 _attribute_ram_code_sec_ void stage_ee(const u8 *src)
 {
-    const ReportFields *in = (const ReportFields *)(src + 3);
-    ReportFields *out = (ReportFields *)(ee_cache + 3);
-    u8 flags = in->flags;
-    u8 extra = flags & GROUP_DESKTOP;
-    ee_cache[0] = src[0];
-    ee_cache[1] = src[1];
-    ee_cache[2] = src[2];
+    const FullInput *in = (const FullInput *)(src + offsetof(Report, input));
+    FullInput *out = (FullInput *)(ee_cache.bytes + offsetof(Report, input));
+    u8 flags = in->groups;
+    u8 desktop_groups = flags & GROUP_DESKTOP;
+    ee_cache.sync[0] = src[0];
+    ee_cache.sync[1] = src[1];
+    ee_cache.command = src[2];
     out->type = INPUT_FULL;
-    if (flags & 1) {
-        out->mask = in->mask;
+    if (flags & GROUP_GAMEPAD) {
         out->buttons = in->buttons;
+        out->extra = in->extra;
         out->lt = in->lt;
         out->rt = in->rt;
         out->lx = in->lx;
@@ -154,32 +163,33 @@ _attribute_ram_code_sec_ void stage_ee(const u8 *src)
         out->rx = in->rx;
         out->ry = in->ry;
     }
-    if (extra) {
-        ee_flags = extra;
-        if (flags & 2) {
-            out->extra = in->extra;
-            out->extra_x = in->extra_x;
-            out->extra_y = in->extra_y;
-            out->buttons = (out->buttons & 255) | (in->buttons & 0xff00);
+    if (desktop_groups) {
+        ee_group_mask = desktop_groups;
+        if (flags & MOUSE) {
+            out->mouse = in->mouse;
+            out->dx = in->dx;
+            out->dy = in->dy;
+            out->extra = (out->extra & 255) | (in->extra & 0xff00);
         }
-        if (flags & 4) {
-            out->values[0] = in->values[0];
-            out->values[1] = in->values[1];
-            out->values[2] = in->values[2];
-            out->values[3] = in->values[3];
+        if (flags & KEYBOARD) {
+            out->mods = in->mods;
+            out->key[0] = in->key[0];
+            out->key[1] = in->key[1];
+            out->key[2] = in->key[2];
         }
-        if (flags & 8)
-            out->other = in->other;
-        if (flags & 16) {
-            out->ext = in->ext;
-            ee_cache[30] = src[30];
+        if (flags & CONSUMER)
+            out->consumer = in->consumer;
+        if (flags & SYSTEM) {
+            out->system = in->system;
+            /* The original also copies the high system byte separately. */
+            ee_cache.bytes[REPORT_SIZE - 2] = src[REPORT_SIZE - 2];
         }
     } else {
-        ee_flags = 0;
-        clear_extra(out, (u8 *)((u32)ee_cache + 30));
-        out->buttons &= 255;
+        ee_group_mask = 0;
+        clear_extra(out, &ee_cache.bytes[REPORT_SIZE - 2]);
+        out->extra &= 255;
     }
-    ee_pending = 1;
+    ee_cache_pending = 1;
 }
 
 static int can_set_mode(u8 mode)
@@ -289,25 +299,25 @@ void init_input_state(void)
 
 void clear_pending(void)
 {
-    ef_pending = 0;
-    pending20 = 0;
-    pending7 = 0;
-    ee_flags = 0;
-    ee_pending = 0;
+    ef_cache_pending = 0;
+    pending_xinput_report = 0;
+    pending_short = 0;
+    ee_group_mask = 0;
+    ee_cache_pending = 0;
 }
 
 u8 has_ef(void)
 {
-    return ef_pending;
+    return ef_cache_pending;
 }
 
 void clear_ef(void)
 {
-    ef_pending = 0;
+    ef_cache_pending = 0;
 }
 
 void forward_ef(void)
 {
-    send_other(ef_cache, REPORT_SIZE);
-    ef_pending = 0;
+    send_other(ef_cache.bytes, REPORT_SIZE);
+    ef_cache_pending = 0;
 }

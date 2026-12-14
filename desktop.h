@@ -1,28 +1,12 @@
 #ifndef F5_DESKTOP_H
 #define F5_DESKTOP_H
-#include <stddef.h>
-#include "platform.h"
-
-enum { MOUSE = 2, KEYBOARD = 4, CONSUMER = 8, SYSTEM = 16 };
+#include "protocol.h"
 
 typedef struct {
     u8 mouse, mods, key[3], consumer;
     u16 system;
 } Desktop;
 
-typedef struct {
-    u8 type, groups;
-    u16 buttons, extra;
-    u8 lt, rt;
-    u16 lx, ly, rx, ry;
-    u8 mouse;
-    s16 dx, dy;
-    u8 mods, key[3], consumer;
-    u16 system;
-} FullInput;
-
-typedef char check_desktop_offsets[offsetof(FullInput, system) == 26 ? 1 : -1];
-typedef char check_full_input_size[sizeof(FullInput) == 28 ? 1 : -1];
 typedef char check_desktop_size[sizeof(Desktop) == 8 ? 1 : -1];
 
 extern u8 desktop_active;
