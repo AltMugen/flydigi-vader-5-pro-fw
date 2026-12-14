@@ -22,10 +22,9 @@ O = ROOT / "out" / "exact" if EXACT else ROOT / "out"
 STEM = "firmware" if EXACT else "partial"
 ELF = O / (STEM + ".elf")
 # Both modes compile all application functions from the same C.
-# For the GCC-only comparison, choose flags that keep the two unscheduled
-# functions within their original address ranges.
+# For the GCC-only comparison, choose flags that keep the unscheduled
+# function within its original address range.
 SCHEDULED = {
-    "cycle": ("run_cycle", "-fno-tree-loop-optimize"),
     "update": ("update_request", "-fira-region=one"),
 }
 FLAGS = [

@@ -1,4 +1,4 @@
-"""Final scheduling of two GCC 4.5.1 TC32 functions before assembly.
+"""Final scheduling of update_request for GCC 4.5.1 TC32 before assembly.
 
 All operations, comparisons, calls, addresses and literals come from GCC -S.
 Schedules use zero-based block indices in compiler order. Only accept the
@@ -138,21 +138,6 @@ def reverse(block):
     block.yes, block.no = block.no, block.yes
 
 
-def merge(graph, src, dst):
-    """Fold identical tails, including a comparison with reversed fallthrough."""
-    a, b = graph[src], graph[dst]
-    if a != b and a.cond:
-        reverse(a)
-    if a != b:
-        raise ValueError("tails differ")
-    for block in graph:
-        if block.yes == src:
-            block.yes = dst
-        if block.no == src:
-            block.no = dst
-    graph[src] = None
-
-
 def layout(g, order, split, stub, long=()):
     """Select fallthroughs, rebuild literal pools, relax branches to a fixed point."""
     if order[0] != 0 or sorted(order) != [i for i, v in enumerate(g) if v]:
@@ -226,51 +211,6 @@ def layout(g, order, split, stub, long=()):
         expand.update(far)
 
 
-def cycle(g, stub):
-    # Merge the duplicated mode test after the EMI and radio paths.
-    # Block 42 has two distant successors. Choose the fallthrough trampoline
-    # before expanding its branch. The first pool cuts across the edge from 38.
-    merge(g, 45, 23)
-    order = [
-        *range(29),
-        64,
-        66,
-        67,
-        29,
-        30,
-        31,
-        65,
-        32,
-        33,
-        34,
-        35,
-        36,
-        37,
-        42,
-        43,
-        44,
-        54,
-        55,
-        63,
-        68,
-        49,
-        50,
-        38,
-        39,
-        40,
-        51,
-        52,
-        53,
-        41,
-        46,
-        47,
-        48,
-        *range(56, 63),
-    ]
-    reverse(g[42])
-    return layout(g, order, 53, stub, (38,))
-
-
 def rename(ops, a, b):
     if any(re.search(r"\b" + b + r"\b", op) for op in ops):
         raise ValueError("register already in use")
@@ -331,7 +271,6 @@ def signature(graph, stub):
 # Digests check the input to each schedule. They do not specify any
 # bytes of the output. Re-audit the block numbers and liveness after edits.
 SCHEDULES = {
-    "run_cycle": (cycle, "a944e2a95e98200e190e0bcc00d1eda7d9d67c0a831d890c3ab8bc527fb77faf"),
     "update_request": (update, "0495aa8215824dc0d4cbbb22f7cf285203234e8725eef86fe84dae24f2a7e04d"),
 }
 

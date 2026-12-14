@@ -163,6 +163,8 @@ void run_cycle(void)
     else if (!config[CFG_MODE])
         repeat_output();
     else if (config[CFG_MODE] == MODE_EMI) {
+        /* Reload the mode after the EMI path, including its idle case. */
+        __asm__("" ::: "memory");
         if (emi_state[0] == 1)
             goto tone;
         if (emi_state[0] == 3) {
@@ -171,9 +173,6 @@ void run_cycle(void)
         tone:
             single_tone(emi_state[2], emi_state[1]);
             emi_state[0] = 2;
-        } else {
-            /* The mode is read again on the idle EMI path. */
-            __asm__("" ::: "memory");
         }
     }
     if (config[CFG_MODE] != MODE_EMI)

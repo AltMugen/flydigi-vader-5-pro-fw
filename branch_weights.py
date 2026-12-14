@@ -101,9 +101,16 @@ def crc_weights():
     ]
 
 
+def cycle_weights():
+    # GCC non-tree arcs in .gcno order. Includes the ten-iteration channel
+    # loop. These counts control layout only, they are not device statistics.
+    return [500, 500, 500, 500, 500, 378, 102, 102, 27, 27, 27, 132, 36, 36, 2, 2, 1, 1, 61, 14, 56, 13, 13, 1, 22, 22, 17, 132, 93, 3, 3, 34, 3, 3, 93, 114, 254, 78, 78, 57, 28, 28, 28, 48, 77, 60, 53, 34, 65, 65, 65, 88, 315, 12, 8, 12, 4, 3, 2, 1, 1, 41, 64, 30, 186, 321, 321, 196, 304]
+
+
 # Fingerprints cover (source block, destination block, arc flags) in order.
 # No source locations, machine code or firmware offsets are encoded here.
 WEIGHTS = {
+    "run_cycle": ("3dd8238d7351580e7e62", cycle_weights),
     "check_image_crc": ("10df0e08f699513b2057", crc_weights),
     "select_report": ("bb4a053adc90fd22d706", report_weights),
     "init_link": ("ebb4a6571bc18d2ecc54", link_weights),
@@ -111,6 +118,7 @@ WEIGHTS = {
 }
 
 PROFILE_UNITS = {
+    "cycle": {"run_cycle"},
     "checksum": {"check_image_crc"},
     "routes": {"select_report", "init_link", "handle_output"},
 }
