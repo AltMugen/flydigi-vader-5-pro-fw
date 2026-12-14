@@ -50,7 +50,6 @@ typedef union {
 } InputBuffer;
 
 extern InputBuffer input_buffer _attribute_aligned_(4);
-extern const u8 group_masks[DESKTOP_SLOTS];
 extern u8 usb_enabled, previous_usb, input_ready, ef_pending, ef_data[40];
 extern u8 last_raw[XINPUT_SIZE], raw_length;
 extern u8 last_gamepad[XINPUT_SIZE] _attribute_aligned_(4);

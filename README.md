@@ -95,6 +95,9 @@ SDK's 16-bit setters would also overwrite the high byte.
 
 Both targets run [USB setup tests](tests/test_usb_setup.py) that check the
 endpoint mask, FIFO addresses, callback, pull-up and initial report state.
+Both use the same [HID sender](common/usb_hid.h) on EP2. The tests exercise
+all four starting slots and every combination of pending groups, including
+wheel movement while EP2 is busy or USB reports are disabled.
 The [USB command tests](tests/test_usb_commands.py) cover F3 tone control,
 invalid operations, the power limit and a busy EP3. They also check the E0
 version reply. The controller responds immediately. The receiver sets a

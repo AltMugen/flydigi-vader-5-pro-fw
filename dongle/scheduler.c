@@ -229,27 +229,7 @@ void desktop_timer(void)
         if (!(desktop_dirty_mask & group))
             continue;
         dirty_groups |= group;
-        int ok;
-        switch (index) {
-            case SLOT_KEYBOARD: {
-                u8 keys[USB_KEY_COUNT] = {0};
-                for (unsigned key = 0; key < sizeof desktop_input.key; key++)
-                    keys[key] = desktop_input.key[key];
-                ok = send_keyboard(desktop_input.mods, keys);
-                break;
-            }
-            case SLOT_CONSUMER:
-                ok = send_consumer(desktop_input.consumer);
-                break;
-            case SLOT_SYSTEM:
-                ok = send_system(desktop_input.system.bits);
-                break;
-            default:
-                ok = send_mouse(desktop_input.mouse, desktop_input.dx, desktop_input.dy, wheel);
-                if (ok)
-                    wheel = 0;
-        }
-        if (!ok) {
+        if (!send_hid_slot(index)) {
             dirty_groups &= ~group;
             return;
         }
@@ -261,7 +241,7 @@ void desktop_timer(void)
     }
 }
 
-const u8 group_masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
+const u8 group_masks[DESKTOP_SLOTS] = DESKTOP_GROUPS;
 
 /* Host feedback and radio test mode. */
 enum { RUMBLE_BYTES = 10, RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B = 0xbb };

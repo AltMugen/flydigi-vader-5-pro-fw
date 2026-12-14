@@ -1,9 +1,10 @@
-"""Exercise E0 and F3 requests through handle_output and USB EP3 in both builds.
+"""Exercise desktop reports on EP2 and E0 and F3 requests on EP3 in both builds.
 
 The TC32 model records radio stop and delay calls without driving peripherals.
 """
 
 from itertools import product
+from struct import pack_into
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
@@ -13,6 +14,7 @@ from tc32 import Routine, images, symbol_addresses, u
 RAM = 0x840000
 IO = 0x800000
 REQUEST = RAM + 0x3E00
+EP2_DATA, EP2_CTRL = IO + 0x11A, IO + 0x122
 EP3_DATA, EP3_CTRL = IO + 0x11B, IO + 0x123
 SYMBOL = symbol_addresses(ELF.read_bytes())
 TONE = SYMBOL["emi"] - RAM
@@ -50,6 +52,49 @@ def assert_reply(writes, expected):
     data = bytes(v for addr, _, v in writes if addr == EP3_DATA)
     assert data == expected
     assert [v for addr, _, v in writes if addr == EP3_CTRL] == ([1] if expected else [])
+
+
+def desktop():
+    """One EP2 report per tick, starting at the first pending slot after the last success."""
+    stock, linked = (Routine(rom, SYMBOL["desktop_timer"]) for rom in images())
+    for vm in (stock, linked):
+        vm.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
+    active = SYMBOL["desktop_active" if TARGET == "controller" else "usb_enabled"] - RAM
+    cursor = SYMBOL["next_desktop"] - RAM
+    pending = SYMBOL["desktop_dirty_mask"] - RAM
+    wheel = SYMBOL["wheel"] - RAM
+    reports = (
+        bytes([3, 5, 127, 129, 255]),
+        bytes([1, 2, 0, 4, 5, 6, 0, 0, 0]),
+        bytes([4, 0x17, 0]),
+        bytes([5, 0xBA, 0x0C]),
+    )
+    count = 0
+    for start, mask, enabled, busy in product(range(4), range(0, 32, 2), (0, 1), (0, 1)):
+        ram = bytearray(0x4000)
+        ram[active], ram[cursor], ram[pending], ram[wheel] = enabled, start, mask, 255
+        # FullInput starts with 16 bytes of gamepad fields.
+        pack_into("<Bhh7B", ram, SYMBOL["desktop_input"] - RAM + 16,
+                  0xE5, 300, -300, 2, 4, 5, 6, 0x17, 0xBA, 0xCC)
+        for vm in (stock, linked):
+            vm.c.mem_write(IO + 0x10B, b"\x01")
+            vm.c.mem_write(EP2_CTRL, bytes([busy]))
+        writes, state = linked.call(bytes(ram))
+        assert stock.call(bytes(ram)) == (writes, state)
+        expected = b""
+        if enabled and mask and not busy:
+            order = [(start + i) % 4 for i in range(4)]
+            slot = next(i for i in order if mask & (2 << i))
+            expected = reports[slot]
+            ram[cursor] = (slot + 1) % 4
+            ram[pending] &= ~(2 << slot)
+            if slot == 0:
+                ram[wheel] = 0
+        assert bytes(v for a, _, v in writes if a == EP2_DATA) == expected
+        assert [v for a, _, v in writes if a == EP2_CTRL] == ([1] if expected else [])
+        assert all(state[i] == ram[i] for i in (cursor, pending, wheel))
+        count += 1
+    print(f"{TARGET} desktop: {count} EP2 priority, mask, wheel and busy cases passed")
 
 
 def version(stock, linked):
@@ -115,6 +160,7 @@ def tone(stock, linked):
 
 
 if __name__ == "__main__":
+    desktop()
     stock, linked = map(Output, images())
     version(stock, linked)
     tone(stock, linked)

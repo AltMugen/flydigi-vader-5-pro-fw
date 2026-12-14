@@ -11,11 +11,8 @@ Desktop desktop_reported = {.mouse = 0};
 Queue short_queue = QUEUE_INIT(short_command_packets);
 ReportBuffer report_buffer = {.frame.report.bytes = {SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
+const u8 group_masks[DESKTOP_SLOTS] = DESKTOP_GROUPS;
 #endif
-
-/* The scheduler and change detector each have a copy of the table in flash. */
-const u8 masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
-const u8 diff_masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
 
 int group_empty(u8 group, const Desktop *s)
 {
@@ -124,15 +121,13 @@ void clear_extra(FullInput *p, u8 *last)
         *last = 0;
 }
 
+static const u8 stage_masks[DESKTOP_SLOTS] = DESKTOP_GROUPS;
+
 u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pending)
 {
     u8 changed = 0;
     for (int i = 0; i < DESKTOP_SLOTS; i++) {
-#ifdef F5_CONTROLLER
-        u8 group = diff_masks[i];
-#else
-        u8 group = masks[i];
-#endif
+        u8 group = stage_masks[i];
         if (group_equal(group, s, sent))
             continue;
         changed |= group;
@@ -182,6 +177,7 @@ void record_desktop(u8 index, const FullInput *p, Desktop *s)
 
 u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p)
 {
+    static const u8 groups[DESKTOP_SLOTS] = DESKTOP_GROUPS;
     u8 equal = 0;
     if (mask && s && p) {
         Desktop current;
@@ -192,8 +188,8 @@ u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p)
         current.consumer = p->consumer;
         current.system.bits = p->system.bits;
         for (int i = 0; i < DESKTOP_SLOTS; ++i)
-            if ((mask & diff_masks[i]) && group_equal(diff_masks[i], s, &current))
-                equal |= diff_masks[i];
+            if ((mask & groups[i]) && group_equal(groups[i], s, &current))
+                equal |= groups[i];
     }
     return equal;
 }

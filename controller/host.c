@@ -35,32 +35,10 @@ _attribute_ram_code_sec_ void desktop_timer(void)
     int pos = next_desktop;
     for (u8 i = 0; i < DESKTOP_SLOTS; i++, pos++) {
         u8 index = pos & (DESKTOP_SLOTS - 1);
-        u8 group = masks[index];
+        u8 group = group_masks[index];
         if (!(desktop_dirty_mask & group))
             continue;
-        int ok = 0;
-        switch (index) {
-            case SLOT_KEYBOARD: {
-                u8 keys[USB_KEY_COUNT] = {0};
-                for (size_t key = 0; key < sizeof desktop_input.key; key++)
-                    keys[key] = desktop_input.key[key];
-                ok = send_keyboard(desktop_input.mods, keys);
-                break;
-            }
-            case SLOT_CONSUMER:
-                ok = send_consumer(desktop_input.consumer);
-                break;
-            case SLOT_SYSTEM:
-                ok = send_system(desktop_input.system.bits);
-                break;
-            case SLOT_MOUSE:
-                if (!send_mouse(desktop_input.mouse, desktop_input.dx, desktop_input.dy, wheel))
-                    return;
-                wheel = 0;
-                ok = 1;
-                break;
-        }
-        if (!ok)
+        if (!send_hid_slot(index))
             return;
         desktop_dirty_mask &= ~group;
         next_desktop = (index + 1) & (DESKTOP_SLOTS - 1);
