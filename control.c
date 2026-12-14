@@ -346,10 +346,13 @@ void usb_data(void)
     }
 }
 
-static inline __attribute__((always_inline)) void receive_out(int ep)
+static inline void receive_out(unsigned flags, int ep)
 {
+    const int bit = 1 << ep;
+    if (!(flags & bit))
+        return;
     u8 buf[32];
-    USB_IRQ = 1 << ep;
+    USB_IRQ = bit;
     u8 n = USB_EP_PTR(ep);
     USB_EP_PTR(ep) = 0;
     for (u8 i = 0; i < n; i++)
@@ -382,10 +385,8 @@ void poll_usb(void)
             USB_CTRL_STATUS = CTRL_STATUS_ACK;
     }
     flags = USB_IRQ;
-    if (flags & 64)
-        receive_out(6);
-    if (flags & 32)
-        receive_out(5);
+    receive_out(flags, 6);
+    receive_out(flags, 5);
     if (IRQ_SOURCE & 0x20000) {
         hid_protocol = 1;
         IRQ_SOURCE |= 0x20000;
