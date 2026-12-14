@@ -13,6 +13,7 @@ from match import (
     TARGET,
     TARGET_HASH,
     TARGET_SIZE,
+    elf_rows,
     image,
     linked_sections,
     package,
@@ -48,12 +49,45 @@ def origin(obj, section):
     return kind, unit + "_" + label
 
 
+def data_symbols(elf):
+    """Map initialized globals from their exact RAM addresses to file offsets."""
+    _, symbols, _ = read_object(elf)
+    for at, vma, section, body in elf_rows(elf):
+        if section == ".data":
+            return sorted(
+                (at + value - vma, size, name)
+                for name, value, size, _ in symbols
+                if name and size and vma <= value < vma + len(body)
+            )
+    raise ValueError("missing .data")
+
+
+def initialized_globals(at, data, obj, symbols):
+    """Check each initializer and the gaps between them independently."""
+    cursor = 0
+    for address, size, name in symbols:
+        offset = address - at
+        if not 0 <= offset < len(data):
+            continue
+        if offset < cursor or offset + size > len(data):
+            raise ValueError(("invalid data symbol", obj, name))
+        if cursor < offset:
+            yield at + cursor, "pad", "data_align", data[cursor:offset]
+        cursor = offset + size
+        yield address, "data", obj.removesuffix(".o") + "_" + name, data[offset:cursor]
+    if not cursor:
+        raise ValueError(("missing data symbols", obj))
+    if cursor < len(data):
+        yield at + cursor, "pad", "data_align", data[cursor:]
+
+
 @lru_cache(maxsize=1)
 def packaged_rows(elf):
     """Identify every byte after linking. No addresses from an earlier build are used."""
     raw = payload(elf)
     result = package(raw)
     rows = []
+    globals_in_flash = data_symbols(elf)
     pos = 0
     for at, section, obj, data in linked_sections(elf, ELF.with_suffix(".map")):
         if at != pos:
@@ -62,7 +96,9 @@ def packaged_rows(elf):
             rows.append((pos, "pad", "align_256", raw[pos:at]))
         kind, label = origin(obj, section)
         pos = at + len(data)
-        if at:
+        if kind == "data" and section.startswith(".data."):
+            rows.extend(initialized_globals(at, data, obj, globals_in_flash))
+        elif at:
             rows.append((at, kind, label, data))
         else:
             rows.extend(
