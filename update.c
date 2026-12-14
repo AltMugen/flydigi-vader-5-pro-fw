@@ -50,11 +50,10 @@ FN(update_request)
 u8 update_request(u8 *raw)
 {
     Message *m = (Message *)raw;
-    Block *p = m->blocks;
-    const u8 *wire = (const u8 *)p;
+    u8 *wire = (u8 *)m->blocks;
     u32 index = wire[0];
     index |= (u32)wire[1] << 8;
-    if (index == UPDATE_BEGIN && __builtin_expect(m->length == 2, 1)) {
+    if (index == UPDATE_BEGIN && m->length == 2) {
         session_tick = SYSTEM_TICK;
         vendor_active = 1;
         reset_usb_queue();
@@ -69,98 +68,69 @@ u8 update_request(u8 *raw)
         update_active = 1;
         session_tick = SYSTEM_TICK;
         vendor_active = 1;
-    } else {
-        if (update_error)
-            return update_error;
-
-        u16 length;
-        if (index == UPDATE_END) {
-            length = m->length;
-            if (length != 6)
-                goto process;
-            /* Hold the aligned first-block address across both callbacks. */
-            u8 *block = first_block.bytes;
-            __asm__("" : "+r"(block));
-            if (((u32 *)block)[2] != IMAGE_MARKER)
+    } else if (!update_error) {
+        if (index == UPDATE_END && m->length == 6) {
+            if (first_block.words[2] != IMAGE_MARKER)
                 return update_error = ERR_MARKER;
-            /* Share the two terminal error paths with the block checks below.
-             * Both labels return immediately without using loop locals. */
             if (!(update_size & (BLOCK_DATA_BYTES - 1))) {
-                u32 actual = update_size, expected = (update_index + 1) * BLOCK_DATA_BYTES;
-                __asm__("" : "+r"(actual));
-                /* Layout hint for the two shared size errors, not a measured failure rate. */
-                if (__builtin_expect(expected != actual, 1))
-                    goto invalid_size;
-            } else {
-                if ((update_size & ~(u32)(BLOCK_DATA_BYTES - 1)) != update_index * BLOCK_DATA_BYTES)
-                    goto invalid_offset;
-            }
+                if ((update_index + 1) * BLOCK_DATA_BYTES != (int)update_size)
+                    return update_error = ERR_IMAGE_SIZE;
+            } else if ((update_size & ~(u32)(BLOCK_DATA_BYTES - 1)) !=
+                       update_index * BLOCK_DATA_BYTES)
+                return update_error = ERR_IMAGE_SIZE;
             u8 check[BLOCK_DATA_BYTES];
-            flash_write_page(image_slot, BLOCK_DATA_BYTES, block);
+            flash_write_page(image_slot, BLOCK_DATA_BYTES, first_block.bytes);
             flash_read_page(image_slot, BLOCK_DATA_BYTES, check);
-            if (memcmp(check, block, BLOCK_DATA_BYTES)) {
+            if (memcmp(check, first_block.bytes, BLOCK_DATA_BYTES)) {
                 flash_erase_sector(image_slot);
                 return update_error = ERR_HEADER_READBACK;
             }
             u32 cleared_marker = 0;
-            if (__builtin_expect(check_image_crc(~0u, image_slot), 0)) {
+            if (!check_image_crc(~0u, image_slot)) {
+                flash_write_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
+                                 sizeof cleared_marker, &cleared_marker);
+                reply_and_restart(0);
+            } else {
                 flash_erase_sector(image_slot);
                 return update_error = ERR_IMAGE_CRC;
             }
-            flash_write_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
-                             sizeof cleared_marker, &cleared_marker);
-            reply_and_restart(0);
-            u8 *err = &update_error;
-            __asm__("" : "+r"(err));
-            return *err;
         } else {
-            length = m->length;
-        process:
-            if (length % BLOCK_WIRE_BYTES) {
+            const u16 length = m->length;
+            if (length % BLOCK_WIRE_BYTES)
                 return update_error = ERR_LENGTH;
-            } else {
-                u8 count = length / BLOCK_WIRE_BYTES;
 
-                for (u8 i = 0; i < count;) {
-                    if (crc16((const u8 *)p, BLOCK_CRC_OFFSET) != p->crc) {
-                        /* Keep the error value live while loading the status address. */
-                        u32 code = ERR_BLOCK_CRC;
-                        __asm__("" : : "r"(code));
-                        register u8 *err __asm__("r1") = &update_error;
-                        __asm__("" : "+r"(err));
-                        *err = code;
-                        return ERR_BLOCK_CRC;
-                    }
-                    if (!p->index) {
-                        memcpy(first_block.bytes, p->bytes, BLOCK_DATA_BYTES);
+            u8 count = length / BLOCK_WIRE_BYTES;
+
+            for (u8 i = 0; i < count; i++) {
+                Block *cur = (Block *)&wire[i * BLOCK_WIRE_BYTES];
+                if (crc16((const u8 *)cur, BLOCK_CRC_OFFSET) == cur->crc) {
+                    if (!cur->index) {
+                        memcpy(first_block.bytes, cur->bytes, BLOCK_DATA_BYTES);
                         update_index = 0;
                     } else {
-                        if (__builtin_expect(update_index + 1 != p->index, 0))
+                        if (update_index + 1 != cur->index)
                             return update_error = ERR_INDEX;
-                        update_index = p->index;
+                        update_index = cur->index;
                         if (update_index == 1) {
-                            update_size = p->bytes[8] | ((u32)p->bytes[9] << 8) |
-                                          ((u32)p->bytes[10] << 16) | ((u32)p->bytes[11] << 24);
+                            update_size = cur->bytes[8] | ((u32)cur->bytes[9] << 8) |
+                                          ((u32)cur->bytes[10] << 16) | ((u32)cur->bytes[11] << 24);
                             if (update_size > IMAGE_SLOT_SIZE) {
-                            invalid_size:
                                 return update_error = ERR_IMAGE_SIZE;
                             }
                         }
                         if (update_offset > update_size) {
-                        invalid_offset:
                             return update_error = ERR_IMAGE_SIZE;
                         }
                         if (!update_error) {
                             if (!(update_offset & (FLASH_SECTOR_SIZE - 1)))
                                 flash_erase_sector(image_slot + update_offset);
                             flash_write_page(image_slot + update_offset, BLOCK_DATA_BYTES,
-                                             p->bytes);
+                                             cur->bytes);
                         }
                     }
                     update_offset += BLOCK_DATA_BYTES;
-                    i++;
-                    p++;
-                    __asm__("" : "+r"(p));
+                } else {
+                    return update_error = ERR_BLOCK_CRC;
                 }
             }
         }
