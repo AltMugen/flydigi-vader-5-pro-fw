@@ -4,9 +4,12 @@
 #include "usb_descriptors.h"
 #include "usb_config.h"
 
-u8 hid_output_byte;
-u8 reserved_after_output[8];
+/* USB_Demo declares both custom words even when its optional register
+ * handler is disabled. Neither F5 image has a direct reference to them. */
+u8 host_keyboard_status;
 u8 host_cmd[EP_CONTROL_SIZE];
+u32 custom_read_dat;
+u32 custom_reg_cmd;
 u8 edp_toggle[8];
 
 enum {
@@ -191,7 +194,7 @@ void set_hid(int data)
                     if (data) {
                         if (setup.value == (HID_OUTPUT << 8)) {
                             if (setup.length == 1)
-                                hid_output_byte = usbhw_read_ctrl_ep_data();
+                                host_keyboard_status = usbhw_read_ctrl_ep_data();
                         } else if (setup.value == ((HID_OUTPUT << 8) | VENDOR_REPORT_ID)) {
                             u16 length = setup.length;
                             if (set_report_callback)

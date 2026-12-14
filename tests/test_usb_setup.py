@@ -1,7 +1,7 @@
 """Check endpoint setup on both B80 targets using synthetic RAM and registers."""
 
 from itertools import product
-from struct import unpack_from
+from struct import pack_into, unpack_from
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
@@ -39,6 +39,46 @@ class Setup(Routine):
         return writes, state, self.analog
 
 
+def check_set_report():
+    # SET_REPORT on EP0. Data is read one byte at a time from the same register.
+    fifo = bytes(range(0x31, 0x39))
+    ptr, data = IO + 0x100, IO + 0x101
+
+    def supply(c, mode, addr, size, value, pending):
+        assert size == 1
+        c.mem_write(data, bytes([pending.pop(0)]))
+
+    pair = [Routine(rom, ADDRESS["set_hid"]) for rom in images()]
+    pending = []
+    for vm in pair:
+        vm.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
+        vm.c.hook_add(u.UC_HOOK_MEM_READ, supply, pending, data, data)
+
+    for report, length, stage in product((0x0200, 0x0300), (1, 8), (0, 1)):
+        ram = bytearray([0x59]) * 0x4000
+        pack_into("<BBHHH", ram, offset("setup"), 0x21, 9, report, 0, length)
+        results = []
+        for vm in pair:
+            pending[:] = fifo
+            writes, state = vm.call(bytes(ram), stage)
+            results.append((writes, state, bytes(pending)))
+        assert results[0] == results[1]
+        writes, state, left = results[0]
+        expected = []
+        if stage and report == 0x0200 and length == 1:
+            expected.append((ADDRESS["host_keyboard_status"], 1, fifo[0]))
+        if stage and report == 0x0300:
+            # Both releases read all eight bytes even for a shorter request.
+            expected.append((ptr, 1, 0))
+            expected.extend((ADDRESS["host_cmd"] + i, 1, v) for i, v in enumerate(fifo))
+        assert writes == expected, (writes, expected)
+        assert left == fifo[sum(a >= RAM for a, _, _ in expected):]
+        for name in ("custom_read_dat", "custom_reg_cmd"):
+            start = offset(name)
+            assert state[start:start + 4] == ram[start:start + 4]
+    print(f"{TARGET} SET_REPORT: keyboard status, feature bytes and untouched SDK words matched")
+
+
 def check():
     stock, linked = map(Setup, images())
     for initial, mode in product((0, 0x35, 0x80, 0xFF), (0, 1, 2)):
@@ -69,3 +109,4 @@ def check():
 
 if __name__ == "__main__":
     check()
+    check_set_report()

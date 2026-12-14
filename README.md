@@ -160,6 +160,19 @@ The source organization, names and some buffer capacities are inferred.
 The `reserved_*` fields account for unidentified RAM. Even a change to a
 COMMON symbol name can change the final layout.
 
+The five USB globals in [control.c](common/control.c) follow Telink
+[USB_Demo](https://github.com/telink-semi/tc_platform_sdk/blob/348c538f726e5e8322d531a9d5f2b3400906e1a2/demo/vendor/USB_Demo/application/usbstd/usb.c).
+Its two unused 32-bit words fit between the one-byte keyboard status and
+the eight-byte host command in both images. This is a plausible layout.
+Their original names cannot be confirmed. Both releases read eight bytes
+for a feature report even when the request length is one.
+
+The [RAM check](tests/test_bss.py) compares object relocations and absolute
+pointers in the linked payload, including unaligned pointers. It finds no
+direct references to the two words or to the standalone reserved arrays
+(290 controller bytes and 242 receiver bytes). Indexed accesses are still
+possible. These BSS sizes are separate from the packaged image sizes.
+
 Both targets begin the one-second statistics reset with six halfword
 stores in the [same order](common/io_stats.h). The tests check the entire
 sequence against the linked symbols, including the width and value of each

@@ -146,6 +146,7 @@ def main():
     run("verify.py", "--strict", "--self-test")
     check_provenance()
     check_link_map()
+    run("test_bss.py")
     check_make()
     run("test_pm.py")
     run("test_routines.py")

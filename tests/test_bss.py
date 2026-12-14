@@ -1,0 +1,64 @@
+"""Check direct RAM references in the linked payload and input objects."""
+
+from collections import Counter
+from struct import unpack_from
+
+from match import BUILD, ELF, TARGET, payload, read_object, sections
+
+
+def check():
+    elf = ELF.read_bytes()
+    _, symbols, _ = read_object(elf)
+    bss = next(i for i, row in enumerate(sections(elf)) if row[0] == ".bss")
+    spans = {name: (addr, size) for name, addr, size, sec in symbols if sec == bss and size}
+
+    # Include unaligned words and pointers into the middle of an object.
+    # Absence of an absolute pointer cannot rule out indexed access.
+    raw = payload(elf)
+    words = Counter(unpack_from("<I", raw, i)[0] for i in range(len(raw) - 3))
+    references = Counter()
+    for obj in BUILD.glob("*.o"):
+        _, _, relocations = read_object(obj.read_bytes())
+        for entries in relocations.values():
+            for _, _, name in entries:
+                references[name.removeprefix(".bss.")] += 1
+
+    def expect(name, count):
+        start, size = spans[name]
+        pointers = sum(words[start + i] for i in range(size))
+        assert pointers == references[name] == count, (name, pointers, references[name], count)
+
+    reserved = [name for name in spans if name.startswith("reserved_")]
+    total = sum(spans[name][1] for name in reserved)
+    assert (len(reserved), total) == ((7, 290) if TARGET == "controller" else (9, 242))
+    for name in reserved + ["custom_read_dat", "custom_reg_cmd"]:
+        expect(name, 0)
+
+    # The five COMMON definitions in Telink USB_Demo also fit both F5 layouts.
+    for name in ("host_keyboard_status", "host_cmd", "edp_toggle"):
+        expect(name, 1)
+    base = spans["host_keyboard_status"][0]
+    assert spans["custom_reg_cmd"] == (base + 4, 4)
+    assert spans["custom_read_dat"] == (base + 8, 4)
+    assert spans["host_cmd"] == (base + 12, 8)
+    assert spans["edp_toggle"] == (base + 20, 8)
+
+    # The one-second window clears these counters. The checksum counter
+    # also has direct references outside the reset routine.
+    for name in ("usb_counter", "window_events", "input_stats"):
+        expect(name, 1)
+    if TARGET == "controller":
+        for i in range(6, 10):
+            expect(f"event_count_{i:02}", 1)
+        for i in range(11, 14):
+            expect(f"unknown_interval_value_{i}", 1)
+        expect("rx_bad_checksums", 2)
+    else:
+        expect("timeouts", 1)
+        expect("errors", 1)
+        expect("rx_bad_checksums", 3)
+    print(f"{TARGET} BSS: USB globals and counters matched, {total} reserved bytes without direct references")
+
+
+if __name__ == "__main__":
+    check()
