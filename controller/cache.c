@@ -19,7 +19,6 @@ typedef struct {
 STATIC_ASSERT(xinput_buffer_size, sizeof(LegacyXInput) == 45);
 LegacyXInput xinput_packet;
 LegacyInput controller_state;
-u8 reserved_after_input_buffer[24];
 
 /* handle_output accepts at most 32 bytes but clears all 45. */
 union {

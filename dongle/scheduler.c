@@ -13,7 +13,6 @@
 #include "test_mode.h"
 
 LegacyInput controller_state;
-u8 reserved_after_input[24];
 
 /* Select the USB OUT format after inspecting the two prefix bytes. */
 union {

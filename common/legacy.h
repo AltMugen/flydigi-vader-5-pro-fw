@@ -15,10 +15,13 @@ typedef struct {
     u8 lt, rt, extra38[2], buttons_lo, buttons_hi;
     u8 reserved42[2];
     u8 mode, reset_tail[12];
+    /* In both images the USB output buffer begins 84 bytes after the
+     * input state. No owner is known for the last 27 bytes. */
+    u8 reserved57[27];
 } LegacyInput;
-STATIC_ASSERT(legacy_layout, sizeof(LegacyInput) == 57 && offsetof(LegacyInput, mode) == 44);
+STATIC_ASSERT(legacy_layout, sizeof(LegacyInput) == 84 && offsetof(LegacyInput, mode) == 44);
 STATIC_ASSERT(state_buttons, offsetof(LegacyInput, buttons_lo) == 40);
-STATIC_ASSERT(state_tail, offsetof(LegacyInput, reset_tail) == 45 && sizeof(LegacyInput) == 57);
+STATIC_ASSERT(state_tail, offsetof(LegacyInput, reset_tail) == 45 && offsetof(LegacyInput, reserved57) == 57);
 
 static inline void reset_legacy_input(LegacyInput *s, u8 mode)
 {

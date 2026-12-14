@@ -160,6 +160,12 @@ The source organization, names and some buffer capacities are inferred.
 The `reserved_*` fields account for unidentified RAM. Even a change to a
 COMMON symbol name can change the final layout.
 
+On both targets the [legacy input state](common/legacy.h) starts 84 bytes
+before the USB output buffer. The last known write by `init_input_state`
+is at offset 56. The following 27 bytes are marked reserved. Their
+ownership in the original source is unknown. The tests check all 256
+mode values and verify that the surrounding RAM stays intact.
+
 ## How reports travel
 
 1. The controller's [UART interrupt](controller/input.c) calls

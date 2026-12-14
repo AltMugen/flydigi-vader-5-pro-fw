@@ -191,21 +191,24 @@ def handshake():
 
 
 def input_defaults():
-    routines = pair(0x5ADC)
+    routines = pair(symbols["init_input_state"])
+    slot = region("controller_state", 84)
+    output = "host_frame" if TARGET == "controller" else "host_data"
+    assert slot.stop == symbols[output] - RAM
     for mode in range(256):
         ram = bytearray(rng.randbytes(0x4000))
-        ram[0x2D6C] = mode
+        ram[symbols["default_input_mode"] - RAM] = mode
         want = ram[:]
-        state = memoryview(want)[0x3A28:0x3A61]
+        state = memoryview(want)[slot]
         state[:4] = bytes(4)
         state[8:16] = b"\x80\x00" * 4
         state[31:35] = bytes(4)
         state[36:38] = bytes(2)
         if mode < 2:
             state[44] = (0xA5, 3)[mode]
-        state[45:] = bytes(12)
+        state[45:57] = bytes(12)
         compare(routines, ram, want)
-    print("init_input_state: all 256 modes, including unchanged fields and neighboring RAM")
+    print(f"{TARGET} init_input_state: all 256 modes, including unchanged fields and neighboring RAM")
 
 
 def reports():
@@ -225,8 +228,8 @@ def reports():
 if __name__ == "__main__":
     channels()
     hop_step()
+    input_defaults()
     if TARGET == "controller":
-        input_defaults()
         reports()
         handshake()
         checksums()
