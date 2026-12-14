@@ -48,9 +48,10 @@ sys.path.insert(0,str(project))
 sys.argv=['build.py']
 allowed=(project, Path(os.environ['F5_SDK']), Path(os.environ['F5_BIN']), Path(sys.base_prefix))
 def audit(event,args):
-    if event=='subprocess.Popen' and Path(args[0]).stem.endswith('gcc'):
+    if event=='subprocess.Popen':
         argv=args[1] if isinstance(args[1],str) else ' '.join(map(str,args[1]))
-        if any(flag in argv for flag in ('-fprofile-', '-fbranch-probabilities', '-ftest-coverage', '--coverage', ' -S ')):
+        flags=('-fprofile-', '-fbranch-probabilities', '-ftest-coverage', '--coverage', ' -S ')
+        if 'tc32-elf-gcc' in argv and any(flag in argv for flag in flags):
             raise RuntimeError(('unexpected compilation pass',argv))
     if event!='open' or not isinstance(args[0],(str,bytes)):return
     path=Path(os.fsdecode(args[0])).resolve()
