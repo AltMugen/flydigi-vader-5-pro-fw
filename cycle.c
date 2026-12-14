@@ -1,5 +1,5 @@
 /* Controller-side RF main loop. Timing is in ticks of the stock 16 MHz timer.
- * Branch hints reproduce code placement, not observed radio traffic. */
+ * The notify path also handles a pending report from the previous iteration. */
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -93,7 +93,7 @@ INLINE void notify_controller(void)
         if (!start_state || !--start_state)
             system_ready = 0;
     }
-    if (__builtin_expect(config[CFG_FORGET_PEER] == 1, 0)) {
+    if (config[CFG_FORGET_PEER] == 1) {
         clear_unit();
         drop_link();
         link_state = LINK_PAIRING;
@@ -102,7 +102,8 @@ INLINE void notify_controller(void)
     } else if (config[CFG_MODE] != flags[0]) {
         flags[0] = config[CFG_MODE];
         config[CFG_NOTIFY] = 1;
-    } else if (__builtin_expect(config[CFG_MODE] == MODE_RADIO, 1)) {
+        goto notify;
+    } else if (config[CFG_MODE] == MODE_RADIO) {
         if (link_state < LINK_PAIRED) {
             if (previous_link != 2)
                 config[CFG_NOTIFY] = 1;
@@ -114,13 +115,20 @@ INLINE void notify_controller(void)
                 config[CFG_NOTIFY] = 1;
         }
     }
-    if (config[CFG_NOTIFY]) {
+    if (!config[CFG_NOTIFY])
+        return;
+
+notify:
+    {
         u8 msg[REPORT_SIZE] = {0};
         msg[0] = SYNC_FIRST;
         msg[1] = SYNC_SECOND;
         msg[2] = CMD_INPUT;
         msg[3] = INPUT_LINK_STATUS;
-        if (__builtin_expect(config[CFG_MODE] != MODE_USB, 0)) {
+        if (config[CFG_MODE] == MODE_USB) {
+            msg[4] = 1;
+            msg[5] = 2;
+        } else {
             msg[4] = 2;
             if (link_state < LINK_PAIRED) {
                 msg[5] = 2;
@@ -132,9 +140,6 @@ INLINE void notify_controller(void)
                 msg[5] = 1;
                 previous_link = 3;
             }
-        } else {
-            msg[4] = 1;
-            msg[5] = 2;
         }
         msg[6] = RF_VERSION_LO;
         msg[7] = RF_VERSION_HI;

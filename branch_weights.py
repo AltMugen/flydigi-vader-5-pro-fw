@@ -29,137 +29,6 @@ PROFILE_FLAGS = [
 ]
 
 
-def report_weights():
-    # 10,000 selector iterations. Of 2,300 EF continuations, 1,500 send data.
-    # 2,000 start a report, the remaining 5,700 consider a pending EE update.
-    # The first report uses EF in 600 of 1,000 cases with an EF available.
-    sending, resend, first, pending = 2300, 1500, 2000, 1100
-    available, ef = 1000, 600
-    return [
-        sending,
-        first,
-        10000 - sending - first,
-        first,
-        available,
-        ef,
-        first - ef,
-        first,
-        pending,
-        pending,
-        sending,
-        resend,
-        resend,
-    ]
-
-
-def link_weights():
-    # Unit ID test, continuation of ID test, known unit, paired, pairing.
-    return [10000, 9000, 3000, 2400, 7600]
-
-
-def output_weights():
-    # Command family weights. Multiple edges on a straight path share a count.
-    zero, sync, other = 300, 3400, 200
-    mode, version, passthrough = 5, 16, 99
-    return [
-        10000,
-        zero,
-        zero,
-        zero,
-        zero,
-        sync,
-        other,
-        mode,
-        mode,
-        version,
-        passthrough,
-        version,
-        passthrough,
-        passthrough,
-        other,
-        other,
-        other,
-        other,
-        zero + sync + other,
-    ]
-
-
-def cycle_weights():
-    # GCC non-tree arcs in .gcno order. Includes the ten-iteration channel
-    # loop. These counts control layout only, they are not device statistics.
-    return [
-        500,
-        500,
-        500,
-        500,
-        500,
-        378,
-        102,
-        102,
-        27,
-        27,
-        27,
-        132,
-        36,
-        36,
-        2,
-        2,
-        1,
-        1,
-        61,
-        14,
-        56,
-        13,
-        13,
-        1,
-        22,
-        22,
-        17,
-        132,
-        93,
-        3,
-        3,
-        34,
-        3,
-        3,
-        93,
-        114,
-        254,
-        78,
-        78,
-        57,
-        28,
-        28,
-        28,
-        48,
-        77,
-        60,
-        53,
-        34,
-        65,
-        65,
-        65,
-        88,
-        315,
-        12,
-        8,
-        12,
-        4,
-        3,
-        2,
-        1,
-        1,
-        41,
-        64,
-        30,
-        186,
-        321,
-        321,
-        196,
-        304,
-    ]
-
-
 def update_weights():
     # GCC non-tree arcs for begin, finish, block processing and error exits.
     # Keep both size checks on their original paths through the shared exits.
@@ -207,16 +76,10 @@ def update_weights():
 # No source locations, machine code or firmware offsets are encoded here.
 WEIGHTS = {
     "update_request": ("ceefad5003063fe8ee78", update_weights),
-    "run_cycle": ("3dd8238d7351580e7e62", cycle_weights),
-    "select_report": ("bb4a053adc90fd22d706", report_weights),
-    "init_link": ("ebb4a6571bc18d2ecc54", link_weights),
-    "handle_output": ("447486342c3af4b2cfbf", output_weights),
 }
 
 PROFILE_UNITS = {
     "update": {"update_request"},
-    "cycle": {"run_cycle"},
-    "routes": {"select_report", "init_link", "handle_output"},
 }
 
 

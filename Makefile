@@ -35,7 +35,7 @@ APP := cache calibration checksum control cycle data descriptors desktop entry \
        hid_timer host input input_path link metadata more queue radio receive \
        routes service stock storage tx update usb wakeup
 SDK := adc analog bsp clock emi flash gpio timer uart usbhw watchdog string
-PROFILE_UNITS := cycle update routes
+PROFILE_UNITS := update
 LIBOBJS := otp otp_base otp_read pm pm_32k_rc random rf_drv
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(APP) $(SDK) $(LIBOBJS)))
 vpath %.c $(DRIVERS) $(F5_SDK)/common
@@ -46,6 +46,7 @@ all: $(IMAGE).bin
 $(BUILD):
 	@mkdir -p $@
 
+$(BUILD)/routes.o: CFLAGS += -fno-tree-forwprop
 $(BUILD)/input.o: CFLAGS += -fno-tree-vrp
 # Keep the GCC estimate of loop iterations separate from the actual page size.
 $(BUILD)/checksum.o: CFLAGS += -fno-tree-ccp --param max-predicted-iterations=64
