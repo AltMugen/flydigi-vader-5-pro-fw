@@ -1,4 +1,5 @@
 /* UART input dispatch and the direct USB path, stock behavior only. */
+#include <stdbool.h>
 #include "platform.h"
 #include "b80_registers.h"
 #include "protocol.h"
@@ -87,11 +88,12 @@ int parse_input(void)
                     u8 *restrict pending = (void *)&desktop_pending;
                     stage_desktop(state, &last_sent, out, pending);
                     u8 scroll = p->extra >> 8;
+                    const bool scrolling = scroll != 0;
                     if (groups & MOUSE) {
                         /* Snapshot the packed Y bytes before changing X. Both fields
                          * cross natural alignment boundaries in the input report. */
                         u8 y[2];
-                        if (!p->dx && !scroll) {
+                        if (!p->dx && !scrolling) {
                             memcpy(y, &p->dy, sizeof y);
                             if (!(y[0] | (y[1] << 8)))
                                 goto clear;

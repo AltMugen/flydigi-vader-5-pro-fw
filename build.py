@@ -43,8 +43,8 @@ def run(prog, *args):
 
 def compile_obj(target, src, *extra):
     if src == ROOT / "input.c":
-        # Keep both halves of the packed mouse delta live through the dx store.
-        extra = (*extra, "-fno-tree-vrp", "-fno-gcse")
+        # Preserve the separate report data addresses used by the dispatcher.
+        extra = (*extra, "-fno-gcse")
     run(
         "gcc",
         *FLAGS,

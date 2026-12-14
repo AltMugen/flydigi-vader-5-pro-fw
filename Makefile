@@ -44,7 +44,7 @@ $(BUILD):
 
 # The B80 library calls even the small clock and IRQ helpers out of line.
 $(BUILD)/pm.o: CFLAGS += -fno-inline
-$(BUILD)/input.o: CFLAGS += -fno-tree-vrp -fno-gcse
+$(BUILD)/input.o: CFLAGS += -fno-gcse
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
