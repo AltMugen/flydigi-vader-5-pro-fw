@@ -4,6 +4,7 @@
 #include "scheduler.h"
 
 u16 usb_count;
+volatile u8 sent_command_slot = NO_SLOT, next_command_slot = NO_SLOT;
 
 /* The checksum only reads its input. */
 extern u8 byte_sum(const u8 *p, unsigned n) __attribute__((pure));
@@ -16,14 +17,14 @@ static inline void acknowledge(u8 seq)
             sequence = seq;
             switch (sent_kind) {
                 case REPLY_QUEUED:
-                    if (queue_size(&radio_command_queue))
-                        queue_pop(&radio_command_queue);
+                    if (queue_size(&radio_tx_queue))
+                        queue_pop(&radio_tx_queue);
                     break;
                 default:
                     break;
             }
             sent_kind = REPLY_NONE;
-            sent_slot = NO_SLOT;
+            sent_command_slot = NO_SLOT;
         }
         return;
     }
@@ -34,32 +35,32 @@ static inline void acknowledge(u8 seq)
         ++sequence;
     /* Both volatile kind reads and both token reads occur in the factory ISR. */
     if (next_kind == REPLY_TIMED && next_kind == REPLY_TIMED && sent_kind == REPLY_TIMED &&
-        next_slot == sent_slot) {
+        next_command_slot == sent_command_slot) {
         (void)next_token;
         (void)sent_token;
     }
     u8 kind = sent_kind;
     switch (kind) {
         case REPLY_QUEUED: {
-            if (!queue_size(&radio_command_queue))
+            if (!queue_size(&radio_tx_queue))
                 break;
-            Command *cmd = queue_front(&radio_command_queue);
+            Command *cmd = queue_front(&radio_tx_queue);
             if (cmd->repeats) {
                 if (--cmd->repeats) {
                     sent_sequence = sequence;
                     return;
                 }
-                queue_pop(&radio_command_queue);
+                queue_pop(&radio_tx_queue);
             }
         } break;
         case REPLY_TIMED: {
-            u8 ack_slot = sent_slot, token = sent_token;
+            u8 ack_slot = sent_command_slot, token = sent_token;
             if (ack_slot < PENDING_SLOTS && pending[ack_slot].status.active &&
                 pending[ack_slot].status.token == token)
                 pending[ack_slot].status.active = 0;
-            if (next_kind == REPLY_TIMED && ack_slot == next_slot && token == next_token) {
+            if (next_kind == REPLY_TIMED && ack_slot == next_command_slot && token == next_token) {
                 next_kind = REPLY_SHORT;
-                next_slot = NO_SLOT;
+                next_command_slot = NO_SLOT;
                 next_token = 0;
                 next_ready = 1;
                 short_reply();
@@ -67,7 +68,7 @@ static inline void acknowledge(u8 seq)
         }
     }
     sent_kind = REPLY_NONE;
-    sent_slot = NO_SLOT;
+    sent_command_slot = NO_SLOT;
 }
 
 static inline void sample_channel(void)
@@ -175,7 +176,7 @@ static inline void queue_reply(u8 *p, u8 n)
     }
     if (n > REPORT_SIZE)
         n = REPORT_SIZE;
-    queue_command(&uart_reply_queue, p, n);
+    queue_command(&usb_reply_queue, p, n);
 }
 
 _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
@@ -188,7 +189,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         sample_channel();
     if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
         if (p[2] == CMD_INPUT && p[3] == INPUT_AXIS_MODE) {
-            axis_mode = p[4];
+            axis_filter_mode = p[4];
             return;
         }
         if (p[2] != CMD_EF && !(p[2] == CMD_INPUT && p[3] == INPUT_FULL)) {

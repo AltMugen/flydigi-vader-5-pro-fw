@@ -23,7 +23,7 @@ class Setup(Routine):
         self.c.mem_write(IO + 0x740, pack("<I", tick))
         ram = bytearray([0x59]) * 0x4000
         if not CONTROLLER:
-            pack_into("<I", ram, SYMBOL["pair_id"] - RAM, 0x12345678)
+            pack_into("<I", ram, SYMBOL["pairing_access_code"] - RAM, 0x12345678)
         writes, state = self.call(bytes(ram))
         return writes, state, self.c.mem_read(IO, 0x2000)
 

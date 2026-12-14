@@ -58,6 +58,7 @@ typedef struct _attribute_aligned_(4) {
 
 STATIC_ASSERT(uart_size, sizeof(UartReport) == 132);
 extern Queue short_queue;
+extern Queue uart_reply_queue, radio_command_queue;
 extern u8 desktop_active;
 
 /* Both arrays are cleared in word-sized stores. */

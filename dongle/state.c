@@ -1,19 +1,12 @@
 #include "receiver.h"
 #include "scheduler.h"
-#include "radio.h"
 #include "test_mode.h"
 
-/* Keep the two groups in declaration order, including the explicit zeros.
- * The SDK startup copies .data and clears .bss. */
-#define RX_DATA _attribute_session_(".data.receiver")
+/* The SDK startup clears the entire state group. */
 #define RX_BSS _attribute_session_(".bss.receiver")
 
-RX_DATA DeviceInfo device_info = {.signature = 0x01020304};
-RX_DATA u8 link_code = RF_SYNC;
-RX_DATA u16 hold_ticks = 2000;
-RX_DATA u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
-RX_DATA u16 startup_delay _attribute_aligned_(4) = 60000;
-RX_DATA u32 pair_id = DEFAULT_PAIR_ID;
+u16 startup_delay = 60000;
+u32 pairing_access_code = DEFAULT_PAIR_ID;
 
 RX_BSS u16 report_count = 0;
 RX_BSS u8 saw_sync = 0;

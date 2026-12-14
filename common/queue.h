@@ -26,7 +26,6 @@ typedef struct {
 extern u8 usb_tx_pool[4][80];
 extern Command command_storage[COMMAND_SLOTS], reply_storage[COMMAND_SLOTS];
 extern Queue usb_tx_queue;
-extern Queue uart_reply_queue, radio_command_queue;
 void queue_reset(Queue *q);
 int queue_push(Queue *q, const void *src, int n);
 u8 queue_size(const Queue *q);

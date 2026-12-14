@@ -37,7 +37,7 @@ STATIC_ASSERT(receiver_settings_layout,
 
 extern ReceiverSettings settings _attribute_aligned_(4);
 extern volatile u32 access_id;
-extern u32 pair_id, last_id, peer, pair_start, pairing_time;
+extern u32 pairing_access_code, last_id, peer, pair_start, pairing_time;
 extern u8 pairing, pair_state;
 extern int (*pair_callback)(const u8 *);
 

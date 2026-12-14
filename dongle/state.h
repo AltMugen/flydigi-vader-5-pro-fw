@@ -10,6 +10,6 @@ extern int power_ctrl_state;
 extern volatile u32 tx_power_timer;
 extern u16 rx_bad_checksums;
 
-extern u8 default_input_mode, axis_mode, last_report_length;
+extern u8 default_input_mode, axis_filter_mode, last_report_length;
 
 #endif

@@ -59,9 +59,3 @@ int send_system(u16 buttons)
     u8 msg[3] = {SYSTEM_ID, buttons, (buttons >> 8) & 63};
     return send_desktop(msg, sizeof msg);
 }
-
-void reset_queues(void)
-{
-    queue_reset(&radio_command_queue);
-    queue_reset(&uart_reply_queue);
-}

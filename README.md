@@ -131,10 +131,16 @@ SDK startup and unmodified [boot.link](boot.link).
 The linker rounds the RAM code size up to 256 bytes, placing
 flash code at 0x2200 for the controller and 0x2000 for the receiver.
 
-The receiver groups its globals by module in [state.c](dongle/state.c)
-and [reports.c](dongle/reports.c). The SDK's `_attribute_session_` places
-each group in a `.data.*` or `.bss.*` input section. Explicit initializers
-preserve declaration order in TC32 GCC. The stock linker assigns all addresses.
+Initialized receiver globals use ordinary C definitions and the SDK's
+`-fdata-sections`. The [boot defaults](dongle/entry.c), [pairing code](dongle/state.c)
+and [queue descriptors](dongle/reports.c) each get per-variable sections.
+TC32 GCC can reorder these sections when symbol names or translation
+units change. The receiver sends queued replies to USB EP3. The controller
+sends them to its UART.
+
+Two groups of zero-initialized receiver globals still use the SDK's
+`_attribute_session_` in [state.c](dongle/state.c) and [reports.c](dongle/reports.c).
+The linker places both in BSS and the SDK startup clears them.
 
 Only `driver/pm.c` adds `-fno-inline`. The B80 library's `pm.o` calls
 `clock_time` and `irq_disable` as local functions, even though the SDK headers

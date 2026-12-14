@@ -1,19 +1,13 @@
 #include "receiver.h"
 #include "scheduler.h"
 
-/* Keep the two groups in declaration order, including the explicit zeros.
- * The SDK startup copies .data and clears .bss. */
-#define REPORT_DATA _attribute_session_(".data.reports")
+/* The SDK startup clears the entire state group. */
 #define REPORT_BSS _attribute_session_(".bss.reports")
 
-REPORT_DATA u8 axis_mode = 2;
-
 /* Queue descriptors point to the receiver storage defined below. */
-REPORT_DATA volatile u8 staged_slot = NO_SLOT;
-REPORT_DATA Queue radio_command_queue = QUEUE_INIT(command_storage);
-REPORT_DATA u8 default_input_mode = 1;
-REPORT_DATA Queue uart_reply_queue = QUEUE_INIT(reply_storage);
-REPORT_DATA volatile u8 sent_slot = NO_SLOT, next_slot = NO_SLOT;
+Queue radio_tx_queue = QUEUE_INIT(command_storage);
+u8 default_input_mode = 1;
+Queue usb_reply_queue = QUEUE_INIT(reply_storage);
 
 REPORT_BSS u8 last_gamepad[XINPUT_SIZE] = {0};
 REPORT_BSS u8 sequence = 0;

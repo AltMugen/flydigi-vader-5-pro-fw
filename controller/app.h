@@ -53,9 +53,9 @@ void repeat_output(void);
 
 /* endpoints.c */
 void uart_reply(u8 size, const void *data);
-void reset_queues(void);
 
 /* input.c */
+void reset_queues(void);
 int parse_input(void);
 int report_changed(const u8 *report, u8 n);
 

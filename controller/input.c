@@ -179,6 +179,12 @@ _attribute_ram_code_sec_ void uart_irq(void)
         uart_clear_parity_error();
 }
 
+void reset_queues(void)
+{
+    queue_reset(&radio_command_queue);
+    queue_reset(&uart_reply_queue);
+}
+
 int report_changed(const u8 *report, u8 n)
 {
     return update_report_cache(last_radio_report, &last_report_length, report, n);

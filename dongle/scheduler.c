@@ -16,6 +16,8 @@ LegacyInput controller_state _attribute_aligned_(4);
 u8 reserved_after_input[24];
 u8 host_data[36];
 
+u8 axis_filter_mode = 2;
+volatile u8 staged_command_slot = NO_SLOT;
 Pending pending[PENDING_SLOTS] = {{.length = 0}};
 
 _attribute_ram_code_sec_ void stage_response(void)
@@ -23,7 +25,7 @@ _attribute_ram_code_sec_ void stage_response(void)
     if (next_kind && (next_kind == REPLY_TIMED || (next_ready && sent_kind != REPLY_TIMED))) {
         staged_kind = next_kind;
         staged_sequence = sequence;
-        staged_slot = next_slot;
+        staged_command_slot = next_command_slot;
         staged_token = next_token;
         staged_ready = next_ready;
         staged = 1;
@@ -36,27 +38,27 @@ _attribute_ram_code_sec_ void commit_response(void)
         return;
     sent_kind = staged_kind;
     sent_sequence = staged_sequence;
-    sent_slot = staged_slot;
+    sent_command_slot = staged_command_slot;
     sent_token = staged_token;
     staged = 0;
     if (sent_kind == REPLY_TIMED) {
-        if (sent_slot < PENDING_SLOTS && pending[sent_slot].status.active &&
-            pending[sent_slot].status.token == sent_token) {
-            ++pending[sent_slot].status.attempts;
+        if (sent_command_slot < PENDING_SLOTS && pending[sent_command_slot].status.active &&
+            pending[sent_command_slot].status.token == sent_token) {
+            ++pending[sent_command_slot].status.attempts;
             /* The interrupt path reads the volatile slot again after the increment. */
-            (void)sent_slot;
+            (void)sent_command_slot;
         } else {
             sent_kind = REPLY_NONE;
-            sent_slot = NO_SLOT;
+            sent_command_slot = NO_SLOT;
         }
     } else if (staged_ready) {
         next_kind = REPLY_NONE;
-        next_slot = NO_SLOT;
+        next_command_slot = NO_SLOT;
         next_token = 0;
         next_ready = 0;
     }
     staged_kind = REPLY_NONE;
-    staged_slot = NO_SLOT;
+    staged_command_slot = NO_SLOT;
     staged_token = 0;
     staged_ready = 0;
 }
@@ -72,17 +74,17 @@ static void select_response(u8 kind)
 {
     if (sent_kind == REPLY_TIMED) {
         next_kind = kind;
-        next_slot = NO_SLOT;
+        next_command_slot = NO_SLOT;
         next_token = 0;
         next_ready = kind != REPLY_NONE && kind != REPLY_TIMED;
     } else {
         next_kind = REPLY_NONE;
-        next_slot = NO_SLOT;
+        next_command_slot = NO_SLOT;
         next_token = 0;
         next_ready = 0;
         sent_kind = kind;
         sent_sequence = sequence;
-        sent_slot = NO_SLOT;
+        sent_command_slot = NO_SLOT;
         sent_token = 0;
     }
 }
@@ -115,8 +117,8 @@ void stage_input(void)
 
 void init_queues(void)
 {
-    queue_reset(&radio_command_queue);
-    queue_reset(&uart_reply_queue);
+    queue_reset(&radio_tx_queue);
+    queue_reset(&usb_reply_queue);
 }
 
 void tick_input(void)
@@ -180,7 +182,7 @@ void schedule_response(void)
         break;
     }
     if (best == NO_SLOT) {
-        Command *cmd = queue_front(&radio_command_queue);
+        Command *cmd = queue_front(&radio_tx_queue);
         if (cmd) {
             select_response(REPLY_QUEUED);
             prepare_reply(cmd->data, cmd->length);
@@ -195,7 +197,7 @@ void schedule_response(void)
     } else {
         u8 token = pending[best].status.token;
         next_kind = REPLY_TIMED;
-        next_slot = best;
+        next_command_slot = best;
         next_token = token;
         next_ready = 0;
         prepare_reply(pending[best].bytes, pending[best].length);
@@ -278,8 +280,8 @@ void service_repeat(void)
                     --repeat_count;
                     break;
             }
-            if (!queue_size(&radio_command_queue))
-                queue_command(&radio_command_queue, repeat_data, repeat_length);
+            if (!queue_size(&radio_tx_queue))
+                queue_command(&radio_tx_queue, repeat_data, repeat_length);
         }
     }
 }
@@ -287,14 +289,14 @@ void service_repeat(void)
 void queue_output(u8 enabled)
 {
     if (enabled)
-        queue_command(&radio_command_queue, output_data, output_length);
+        queue_command(&radio_tx_queue, output_data, output_length);
 }
 
 /* Return one if the caller needs to enqueue the new command. */
 static inline u8 replace_queued_output(void)
 {
-    if (queue_size(&radio_command_queue)) {
-        Command *cmd = queue_front(&radio_command_queue);
+    if (queue_size(&radio_tx_queue)) {
+        Command *cmd = queue_front(&radio_tx_queue);
         switch (cmd->data[2]) {
             case CMD_OUTPUT:
                 memcpy(cmd->data, output_data, output_length);
@@ -354,8 +356,8 @@ void usb_changed(u8 status)
         repeat_data[4] = 0x30;
         memset(repeat_data + 5, 0, 5);
         repeat_count = 254;
-        if (queue_size(&radio_command_queue)) {
-            Command *cmd = queue_front(&radio_command_queue);
+        if (queue_size(&radio_tx_queue)) {
+            Command *cmd = queue_front(&radio_tx_queue);
             if (cmd->data[2] == CMD_OUTPUT) {
                 memcpy(cmd->data, repeat_data, repeat_length);
                 repeat_data[3] = 0;
@@ -391,7 +393,7 @@ void service_motion(void)
     if (motion_phase == MOTION_WAIT) {
         if (clock_time_exceed(motion_time, 1000)) {
             first_motion = motion_time;
-            set_axes(current_axes.values, axes, axis_mode, 1);
+            set_axes(current_axes.values, axes, axis_filter_mode, 1);
             put_axes(axes);
             send_xinput(input_buffer.raw, XINPUT_SIZE);
             mode_delay = MOTION_REPEAT;
@@ -399,7 +401,7 @@ void service_motion(void)
             step = 0;
         }
     } else if (clock_time_exceed(repeat_time_ms, 1000)) {
-        set_axes(current_axes.values, axes, axis_mode, step);
+        set_axes(current_axes.values, axes, axis_filter_mode, step);
         put_axes(axes);
         if (motion_phase == MOTION_REPEAT) {
             send_xinput(input_buffer.raw, XINPUT_SIZE);
@@ -431,14 +433,14 @@ void service_input(void)
         send_controller((const u8 *)&version_report, sizeof version_report);
         version_pending = 0;
     }
-    if (queue_size(&uart_reply_queue)) {
-        Command *cmd = queue_front(&uart_reply_queue);
+    if (queue_size(&usb_reply_queue)) {
+        Command *cmd = queue_front(&usb_reply_queue);
         if (cmd->length > REPORT_SIZE)
             cmd->length = REPORT_SIZE;
         u8 report[35] = {0};
         memcpy(report, cmd->data, cmd->length);
         if (send_controller(report, cmd->length) == 1)
-            queue_pop(&uart_reply_queue);
+            queue_pop(&usb_reply_queue);
     } else if (ef_pending) {
         /* A busy endpoint still consumes the pending report in this release. */
         send_controller(ef_data, REPORT_SIZE);
@@ -446,7 +448,7 @@ void service_input(void)
     }
     if (input_ready) {
         XReport *pad = (XReport *)input_buffer.xinput;
-        filter_axes(pad->axes, axis_mode);
+        filter_axes(pad->axes, axis_filter_mode);
         int ok = send_xinput(input_buffer.xinput, XINPUT_SIZE);
         if (ok == 1) {
             if (receiver_config.report_stats == REPORT_STATS_RUNNING)

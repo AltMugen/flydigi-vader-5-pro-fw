@@ -18,6 +18,7 @@ typedef struct {
 } Pending;
 STATIC_ASSERT(pending_stride, sizeof(Pending) == 51 && offsetof(Pending, status) == 40);
 
+extern Queue radio_tx_queue, usb_reply_queue;
 extern const u8 retry_limit[PENDING_SLOTS + 1];
 extern Pending pending[PENDING_SLOTS] _attribute_aligned_(4);
 extern u8 special_pending, special_length, special[40];
@@ -25,9 +26,10 @@ extern u16 sequence_errors;
 
 /* The main loop selects the next reply. The radio ISR stages it for TX.
  * Committing it advances the attempt count and identifies the expected ACK. */
-extern volatile u8 next_kind, next_slot, next_token, next_ready;
-extern volatile u8 staged_ready, staged, staged_kind, staged_slot, staged_token, staged_sequence;
-extern volatile u8 sent_kind, sent_slot, sent_token, sent_sequence;
+extern volatile u8 next_kind, next_command_slot, next_token, next_ready;
+extern volatile u8 staged_ready, staged, staged_kind, staged_command_slot;
+extern volatile u8 staged_token, staged_sequence;
+extern volatile u8 sent_kind, sent_command_slot, sent_token, sent_sequence;
 
 void init_queues(void);
 void schedule_response(void);

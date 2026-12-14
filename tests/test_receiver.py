@@ -201,7 +201,7 @@ def xinput(trace):
     for mode, magnitude in ((0, 448), (1, 256), (2, 448), (3, 496),
                             (4, 384), (5, 480), (255, 448)):
         ram = initial()
-        ram[offset("axis_mode")] = mode
+        ram[offset("axis_filter_mode")] = mode
         report = bytearray(32)
         report[:5] = b"\x5a\xa5\xee\x10\x01"
         # Buttons, extra flags, triggers, then signed axes in LX/LY/RX/RY order.
@@ -222,7 +222,7 @@ def xinput(trace):
 def motion(trace):
     # The cache holds Y before X. The EP1 payload holds X before Y.
     ram = initial()
-    ram[offset("axis_mode")] = 1
+    ram[offset("axis_filter_mode")] = 1
     ram[offset("input_ready")] = 1
     axes = (1024, -512, -1024, 2048)
     struct.pack_into("<BB4x4h", ram, offset("input_buffer"), 0, 20, *axes)

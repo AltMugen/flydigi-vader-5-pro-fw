@@ -27,6 +27,10 @@ void fill_random(int n, u8 *dst)
 }
 
 ReceiverConfig receiver_config;
+DeviceInfo device_info = {.signature = 0x01020304};
+u8 link_code = RF_SYNC;
+u16 hold_ticks = 2000;
+u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
 
 int main(void)
 {

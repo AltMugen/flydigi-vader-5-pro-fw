@@ -35,7 +35,7 @@ void setup_radio(void)
     reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;
     REG_ADDR8(0x420) = 35;
     rf_set_power_level_index(63);
-    use_access_code(pair_id, PAIR_ACCESS_TAG);
+    use_access_code(pairing_access_code, PAIR_ACCESS_TAG);
     init_settle_times();
     REG_ADDR8(0x402) = 0x42;
     init_radio_power();

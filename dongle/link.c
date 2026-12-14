@@ -34,7 +34,7 @@ void service_radio(void)
                 idle_time = 17;
                 if (alternate) {
                     alternate = 0;
-                    use_access_code(pair_id, PAIR_ACCESS_TAG);
+                    use_access_code(pairing_access_code, PAIR_ACCESS_TAG);
                 } else {
                     alternate = 1;
                     use_access_code(access_id, DATA_ACCESS_TAG);
@@ -119,9 +119,9 @@ void init_receiver(void)
     /* The receiver reads the selected code back on both paths. */
     (void)access_id;
     if (settings.pair != 0xffff) {
-        pair_id = 0;
+        pairing_access_code = 0;
         for (u8 i = 0; i < 16; ++i)
-            pair_id = (pair_id << 2) | (((settings.pair >> i) & 1) ? 1 : 2);
+            pairing_access_code = (pairing_access_code << 2) | (((settings.pair >> i) & 1) ? 1 : 2);
     }
     if (settings.threshold == FLASH_ERASED_BYTE)
         settings.threshold = 0;
