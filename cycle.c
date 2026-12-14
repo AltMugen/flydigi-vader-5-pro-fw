@@ -242,7 +242,7 @@ static void check_sleep(void)
     sleep_us(10 * 1000);
     if (!gpio_read(GPIO_PB0)) {
         usb_dp_pullup_en(0);
-        cpu_sleep_wakeup_and_longsleep(DEEPSLEEP_MODE, PM_WAKEUP_PAD, 0, 0);
+        cpu_sleep_wakeup_and_longsleep(DEEPSLEEP_MODE, PM_WAKEUP_PAD, PM_TICK_STIMER_16M, 0);
     }
 }
 

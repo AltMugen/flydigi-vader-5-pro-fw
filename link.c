@@ -146,7 +146,7 @@ void init_io(void)
     gpio_set_output_en(GPIO_PB6, 0);
     gpio_set_input_en(GPIO_PB6, 1);
     gpio_setup_up_down_resistor(GPIO_PB6, PM_PIN_PULLUP_10K);
-    cpu_set_gpio_wakeup(GPIO_PB0, 1, 1);
+    cpu_set_gpio_wakeup(GPIO_PB0, Level_High, 1);
     gpio_set_input_en(GPIO_PB0, 1);
     gpio_setup_up_down_resistor(GPIO_PB0, PM_PIN_PULLDOWN_100K);
 }

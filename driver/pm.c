@@ -115,7 +115,7 @@ _attribute_ram_code_sec_ void crystal_manual_settle(void)
 _attribute_ram_code_sec_ void start_reboot(void)
 {
     irq_disable();
-    reg_pwdn_ctrl = BIT(5);
+    reg_pwdn_ctrl = FLD_PWDN_CTRL_REBOOT;
     while (1) {
     }
 }
@@ -130,11 +130,11 @@ _attribute_ram_code_sec_ void pm_wait_xtal_ready(void)
         for (j = 0; j < 50; ++j) {
             CLOCK_DLY_1_CYC;
         }
-        if (clock_time() - t > 320)
+        if (clock_time() - t > 20 * CLOCK_16M_SYS_TIMER_CLK_1US)
             break;
     }
     if (i == g_pm_xtal_stable_loopnum) {
-        analog_write(0x3a, analog_read(0x3a) | BIT(1));
+        analog_write(DEEP_ANA_REG0, analog_read(DEEP_ANA_REG0) | BIT(1));
         start_reboot();
     }
     reg_system_ctrl &= ~FLD_SYSTEM_TIMER_MANUAL_EN;
@@ -207,7 +207,7 @@ _attribute_ram_code_sec_ void cpu_set_32k_tick(unsigned int tick)
 
 static void pwm_kick_32k_pad(unsigned int us)
 {
-    reg_clk_sel = 0x43;
+    reg_clk_sel = (unsigned char)SYS_CLK_16M_Crystal;
     reg_pwm_clk = 0xf3;
     reg_gpio_func_mux(GPIO_PC2) = 3;
     reg_gpio_pc_gpio = 0xfb;
@@ -227,7 +227,7 @@ static int pwm_kick_32k_pad_times(unsigned int count)
     analog_write(0x2d, 0x95);
     analog_write(5, 0);
     for (int i = 0; (unsigned int)i < count; i++) {
-        pwm_kick_32k_pad(10000);
+        pwm_kick_32k_pad(10 * 1000);
         unsigned int start = pm_get_32k_tick();
         sleep_us(305);
         if (pm_get_32k_tick() != start)
@@ -248,14 +248,14 @@ void cpu_set_gpio_wakeup(GPIO_PinTypeDef pin, GPIO_LevelTypeDef pol, int en)
 {
     unsigned char mask = pin;
     unsigned char group = pin >> 8;
-    unsigned char reg = group == 5 ? 0x24 : 0x20 + group;
+    unsigned char reg = group == (GPIO_GROUPF >> 8) ? 0x24 : 0x20 + group;
     unsigned char tmp = analog_read(reg);
     if (pol)
         tmp &= ~mask;
     else
         tmp |= mask;
     analog_write(reg, tmp);
-    reg = group == 5 ? 0x29 : 0x25 + group;
+    reg = group == (GPIO_GROUPF >> 8) ? 0x29 : 0x25 + group;
     tmp = analog_read(reg);
     if (en)
         tmp |= mask;
@@ -271,19 +271,19 @@ _attribute_ram_code_sec_ void cpu_wakeup_init(XTAL_TypeDef mode)
     reg_clk_sel = 6;
     if (mode & EXTERNAL_XTAL_EXTERNAL_CAP_24M)
         rf_turn_off_internal_cap();
-    if (REG_ADDR8(0x602) & 16) {
-        analog_write(5, analog_read(5) | 32);
+    if (REG_ADDR8(0x602) & BIT(4)) {
+        analog_write(5, analog_read(5) | BIT(5));
         otp_program_flag = 1;
         otp_auto_pce_enable();
     }
     g_chip_version = REG_ADDR8(0x7d);
-    analog_write(6, 200);
+    analog_write(6, 0xc8);
     crystal_manual_settle();
     analog_write(0x8c, 2);
     analog_write(0x82, 0x65);
     analog_write(0x34, 0x80);
-    analog_write(11, analog_read(11) & 128);
-    analog_write(0, analog_read(0) & 127);
+    analog_write(0x0b, analog_read(0x0b) & BIT(7));
+    analog_write(0, analog_read(0) & 0x7f);
     analog_write(2, 0x84);
     analog_write(1, 0x4d);
     analog_write(0x25, 0);
@@ -301,13 +301,13 @@ _attribute_ram_code_sec_ void cpu_wakeup_init(XTAL_TypeDef mode)
         pmParam.is_deepretn_back = 1;
     if (pmParam.is_deepretn_back) {
         pmParam.wakeup_src = analog_read(0x44);
-        if ((analog_read(0x44) & 5) == 1)
+        if ((analog_read(0x44) & (WAKEUP_STATUS_PAD | WAKEUP_STATUS_TIMER)) == WAKEUP_STATUS_PAD)
             pmParam.is_pad_wakeup = 1;
         unsigned int ticks = pm_get_32k_tick();
         reg_system_tick = pm_tim_recover(ticks);
-        reg_system_ctrl |= 10;
+        reg_system_ctrl |= FLD_SYSTEM_TIMER_MANUAL_EN | FLD_SYSTEM_32K_CAL_EN;
     } else {
-        reg_system_ctrl |= 10;
+        reg_system_ctrl |= FLD_SYSTEM_TIMER_MANUAL_EN | FLD_SYSTEM_32K_CAL_EN;
         cpu_wakeup_no_deepretn_back_init();
     }
     unsigned int value = ~0u;
@@ -319,13 +319,13 @@ _attribute_ram_code_sec_ void cpu_wakeup_init(XTAL_TypeDef mode)
     /* This F5 revision also accepts an erased OTP word. */
     if (value != 0x10000000) {
         if (value != ~0u) {
-            reg_pwdn_ctrl = BIT(5);
+            reg_pwdn_ctrl = FLD_PWDN_CTRL_REBOOT;
             while (1) {
             }
         }
     }
-    reg_system_irq_mask |= 4;
+    reg_system_irq_mask |= BIT(2);
     reg_dma_chn_en = 0;
     reg_dma_chn_irq_msk = 0;
-    reg_gpio_wakeup_irq |= 6;
+    reg_gpio_wakeup_irq |= FLD_GPIO_CORE_WAKEUP_EN | FLD_GPIO_CORE_INTERRUPT_EN;
 }

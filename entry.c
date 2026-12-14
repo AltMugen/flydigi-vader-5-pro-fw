@@ -72,7 +72,7 @@ void load_settings(void)
 int main(void)
 {
     blc_pm_select_internal_32k_crystal();
-    cpu_wakeup_init(0);
+    cpu_wakeup_init(EXTERNAL_XTAL_24M);
     wd_32k_stop();
     user_read_flash_value_calib();
     clock_init(SYS_CLK_48M_Crystal);
