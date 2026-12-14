@@ -15,7 +15,7 @@ typedef WireXReport XReport __attribute__((aligned(4)));
 typedef char check_axis_offset[__builtin_offsetof(WireXReport, axes) == 6 ? 1 : -1];
 typedef char report_size[sizeof(XReport) == XINPUT_SIZE ? 1 : -1];
 extern XReport last_xinput;
-extern u8 last_uart[REPORT_SIZE], config[], mode_word[4];
+extern u8 last_uart[REPORT_SIZE], config[], axis_mode;
 extern u8 byte_sum(const u8 *, unsigned);
 extern void stage_ef(const u8 *), stage_ee(const u8 *), stage20(const u8 *), forward_ef(void);
 extern int usb_ep1(const u8 *, u8);
@@ -49,7 +49,7 @@ int parse_input(void)
                 WireXReport *short_packet = (WireXReport *)(buffer + 5);
                 /* In the short wire report axes start at buffer+11. The original
                  * code passes this odd address straight to the halfword filter. */
-                filter_axes(short_packet->axes, mode_word[0]);
+                filter_axes(short_packet->axes, axis_mode);
                 usb_ep1((u8 *)short_packet, XINPUT_SIZE);
             } else
                 stage20(buffer + 5);
@@ -71,7 +71,7 @@ int parse_input(void)
                     report.axes[1] = p->ly;
                     report.axes[2] = p->rx;
                     report.axes[3] = p->ry;
-                    filter_axes(report.axes, mode_word[0]);
+                    filter_axes(report.axes, axis_mode);
                     if (memcmp(&last_xinput, &report, XINPUT_SIZE)) {
                         /* 0x1226..0x1234: stock updates the cache even when EP1 is busy. */
                         usb_ep1((u8 *)&report, XINPUT_SIZE);
@@ -118,7 +118,7 @@ int parse_input(void)
                 set_analog_flag(1);
         } else if (buffer[4] == INPUT_AXIS_MODE) {
             if (desktop_active == PATH_DIRECT_USB)
-                mode_word[0] = buffer[5];
+                axis_mode = buffer[5];
             else if (config[CFG_MODE] == MODE_RADIO) {
                 queue_command(&command_queue, buffer + 1, REPORT_SIZE);
             }

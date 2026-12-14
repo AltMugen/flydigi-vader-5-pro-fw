@@ -39,7 +39,7 @@ enum {
 
 enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
 
-enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3 };
+enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };
 
 enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
 
@@ -85,11 +85,7 @@ extern TxSettings tx_settings;
 
 enum { SETTING_TX_POWER = 9, SETTING_PAIR_POWER = 10, SETTING_CAP = 13 };
 
-/* Link setup stores its parameters inside the initialized defaults area. */
-typedef struct __attribute__((aligned(4))) {
-    u8 *buf;
-    u32 flags;
-} LinkParams;
-extern const LinkParams params;
+/* Link setup writes into the defaults area. */
+extern u8 *link_params;
 
 #endif

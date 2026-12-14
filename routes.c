@@ -52,7 +52,7 @@ void init_link(void)
 {
     u32 token = (tx_settings.id & ~255u) | 1;
     pairing.fields.token = token;
-    u8 *p = params.buf;
+    u8 *p = link_params;
     p[0] = 4;
     p[3] = token;
     p[4] = token >> 8;

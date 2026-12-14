@@ -44,7 +44,7 @@ lib 6864 rf_drv .retention_data
 sdk 6868 flash .data.flash_support_mid
 pm 6a98 pm .data.g_pm_r_delay_cycle .data.g_pm_early_wakeup_time_us
 lib 6aa4 otp .data.g_pce_timeout
-meta 6aa8 metadata .sdk_version
+meta 6aa8 metadata .rodata.version_strings
 c 0634 radio irq_handler
 c 07b8 radio radio_power
 c 0844 link next_channel
@@ -66,23 +66,26 @@ c 48c0 tx service_tx
 c 1498 cache stage20 stage7 stage_ee
 c 547c cache clear_extra
 c 5b8c cache forward_ef
-data 6510 data .hopping
-data 651c data .scan
-data 6590 data .masks .diff_masks
-data 6598 usb .xinput_zero .xinput_caps
-data 65b4 usb .config_usb
-data 6638 usb .language .os_string
-data 6650 usb .os_header .private_hid
-data 6684 usb .qualifier
-data 6690 usb .desktop_hid
-data 6758 usb .vendor_hid
-data 6778 usb .os_compat
-data 67bc data .crc4
-data 6878 data .defaults
-data 68c4 data .scan_data .queue0 .params .rx_wait .channels .pairing .tx .last_ef .flags .queue1 .report_buffer .mode_word
-data 6968 usb .vendor_name .device_id
-data 69d0 usb .product_name .serial_text
-data 6a78 data .enabled .reply_queue .command_queue .image_crc_state
+data 6510 data .rodata.hopping
+data 651c data .rodata.scan
+data 6590 data .rodata.masks .rodata.diff_masks
+data 6598 usb .rodata.xinput_zero .rodata.xinput_caps
+data 65b4 usb .rodata.configuration
+data 6638 usb .rodata.language .rodata.os_string
+data 6650 usb .rodata.os_header .rodata.private_hid
+data 6684 usb .rodata.qualifier
+data 6690 usb .rodata.desktop_hid
+data 6758 usb .rodata.vendor_hid
+data 6778 usb .rodata.os_compat
+data 67bc data .rodata.crc4
+data 6878 data .data.defaults
+data 68c4 data .data.scan_data .data.queue0 .data.link_params .data.band_mode
+data 68e8 data .data.rx_wait .data.channels .data.pairing .data.tx .data.last_ef .data.previous_mode .data.desktop_active
+data 6934 data .data.queue1 .data.report_buffer .data.axis_mode
+data 6968 usb .rodata.manufacturer .rodata.device
+data 69d0 usb .rodata.product .rodata.serial
+data 6a78 data .data.enabled
+data 6a7c data .data.reply_queue .data.command_queue .data.image_crc_state
 c 0744 more start_rx power_tick power_change
 c 0818 more frame_sum
 c 0858 more verify_frame
@@ -106,7 +109,7 @@ c 0ac4 receive receive_payload
 c 0dd8 receive filter_axes
 c 3710 receive queue_command
 c 58d4 receive report_changed
-data 6578 data .axis_modes
+data 6578 data .rodata.axis_modes
 c 55a0 descriptors get_os_string
 c 55a8 descriptors size_os_string
 c 55ac descriptors get_qualifier

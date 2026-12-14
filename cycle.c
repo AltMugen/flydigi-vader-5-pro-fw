@@ -11,7 +11,7 @@ extern int clear_unit(void);
 extern u8 uart_reply(u8, const void *), byte_sum(const u8 *, unsigned), analog_read(u8);
 extern void sleep_us(u32), analog_write(u8, u8), rf_emi_stop(void), single_tone(u8, signed char);
 extern void (*sleep_hook)(u32, u32, u32, u32);
-extern u8 config[], emi_state[3], flags[3], seq_changed;
+extern u8 config[], emi_state[3], previous_mode, seq_changed;
 extern u8 link_up, link_state, system_ready, start_state, previous_link;
 extern u32 system_tick, score_tick, count_start, stats_tick;
 extern volatile u16 timeout_count;
@@ -99,8 +99,8 @@ static inline void notify_controller(void)
         link_state = LINK_PAIRING;
         config[CFG_FORGET_PEER] = 0;
         config[CFG_NOTIFY] = 1;
-    } else if (config[CFG_MODE] != flags[0]) {
-        flags[0] = config[CFG_MODE];
+    } else if (config[CFG_MODE] != previous_mode) {
+        previous_mode = config[CFG_MODE];
         config[CFG_NOTIFY] = 1;
         goto notify;
     } else if (config[CFG_MODE] == MODE_RADIO) {

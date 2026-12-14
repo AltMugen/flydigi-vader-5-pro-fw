@@ -251,39 +251,39 @@ SECTIONS
         . = ALIGN(4);
         *flash.o(.rodata.C.0.*)
         . = ALIGN(4);
-        *data.o(.hopping)
+        *data.o(.rodata.hopping)
         . = ALIGN(4);
-        *data.o(.scan)
+        *data.o(.rodata.scan)
         . = ALIGN(4);
         *host.o(.rodata.track_output)
         . = ALIGN(4);
-        *data.o(.axis_modes)
+        *data.o(.rodata.axis_modes)
         . = ALIGN(4);
-        *data.o(.masks)
-        *data.o(.diff_masks)
+        *data.o(.rodata.masks)
+        *data.o(.rodata.diff_masks)
         . = ALIGN(4);
-        *usb.o(.xinput_zero)
-        *usb.o(.xinput_caps)
+        *usb.o(.rodata.xinput_zero)
+        *usb.o(.rodata.xinput_caps)
         . = ALIGN(4);
-        *usb.o(.config_usb)
+        *usb.o(.rodata.configuration)
         . = ALIGN(4);
-        *usb.o(.language)
-        *usb.o(.os_string)
+        *usb.o(.rodata.language)
+        *usb.o(.rodata.os_string)
         . = ALIGN(4);
-        *usb.o(.os_header)
-        *usb.o(.private_hid)
+        *usb.o(.rodata.os_header)
+        *usb.o(.rodata.private_hid)
         . = ALIGN(4);
-        *usb.o(.qualifier)
+        *usb.o(.rodata.qualifier)
         . = ALIGN(4);
-        *usb.o(.desktop_hid)
+        *usb.o(.rodata.desktop_hid)
         . = ALIGN(4);
-        *usb.o(.vendor_hid)
+        *usb.o(.rodata.vendor_hid)
         . = ALIGN(4);
-        *usb.o(.os_compat)
+        *usb.o(.rodata.os_compat)
         . = ALIGN(4);
         *calibration.o(.rodata.load_calibration)
         . = ALIGN(4);
-        *data.o(.crc4)
+        *data.o(.rodata.crc4)
         . = ALIGN(4);
         *rf_drv.o(.rodata.rf_chn_table)
         . = ALIGN(4);
@@ -312,31 +312,36 @@ SECTIONS
         . = ALIGN(4);
         *flash.o(.data.flash_support_mid)
         . = ALIGN(4);
-        *data.o(.defaults)
+        *data.o(.data.defaults)
         . = ALIGN(4);
-        *data.o(.scan_data)
-        *data.o(.queue0)
-        *data.o(.params)
-        *data.o(.rx_wait)
-        *data.o(.channels)
-        *data.o(.pairing)
-        *data.o(.tx)
-        *data.o(.last_ef)
-        *data.o(.flags)
-        *data.o(.queue1)
-        *data.o(.report_buffer)
-        *data.o(.mode_word)
+        *data.o(.data.scan_data)
+        *data.o(.data.queue0)
+        *data.o(.data.link_params)
+        *data.o(.data.band_mode)
         . = ALIGN(4);
-        *usb.o(.vendor_name)
-        *usb.o(.device_id)
+        *data.o(.data.rx_wait)
+        *data.o(.data.channels)
+        *data.o(.data.pairing)
+        *data.o(.data.tx)
+        *data.o(.data.last_ef)
+        *data.o(.data.previous_mode)
+        *data.o(.data.desktop_active)
         . = ALIGN(4);
-        *usb.o(.product_name)
-        *usb.o(.serial_text)
+        *data.o(.data.queue1)
+        *data.o(.data.report_buffer)
+        *data.o(.data.axis_mode)
         . = ALIGN(4);
-        *data.o(.enabled)
-        *data.o(.reply_queue)
-        *data.o(.command_queue)
-        *data.o(.image_crc_state)
+        *usb.o(.rodata.manufacturer)
+        *usb.o(.rodata.device)
+        . = ALIGN(4);
+        *usb.o(.rodata.product)
+        *usb.o(.rodata.serial)
+        . = ALIGN(4);
+        *data.o(.data.enabled)
+        . = ALIGN(4);
+        *data.o(.data.reply_queue)
+        *data.o(.data.command_queue)
+        *data.o(.data.image_crc_state)
         . = ALIGN(4);
         *pm.o(.data.g_pm_r_delay_cycle)
         *pm.o(.data.g_pm_early_wakeup_time_us)
@@ -350,7 +355,7 @@ SECTIONS
     .version (_dstored_ + SIZEOF(.data)) : AT(_dstored_ + SIZEOF(.data))
     {
         FILL(0xffffffff)
-        *metadata.o(.sdk_version)
+        *metadata.o(.rodata.version_strings)
         . = ALIGN(16);
     }
     _bin_size_ = LOADADDR(.version) + SIZEOF(.version) + 4;
