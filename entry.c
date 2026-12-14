@@ -4,6 +4,8 @@
 #include "b80_registers.h"
 #include "storage.h"
 
+static u16 watchdog_period;
+
 int load_record(u32 base, void *dst, u8 size)
 {
     u32 marker;

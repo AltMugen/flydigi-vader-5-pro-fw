@@ -7,11 +7,6 @@
 #include "desktop.h"
 #include "packet.h"
 
-typedef struct __attribute__((aligned(4))) {
-    u8 type, request;
-    u16 value, index, length;
-} Setup;
-
 typedef struct __attribute__((may_alias)) {
     u8 id, len, buttons_lo, buttons_hi, lt, rt;
     u16 axes[4];
@@ -51,19 +46,7 @@ typedef union {
     u32 words[4];
 } FirstBlock;
 
-/* USB control endpoint */
-extern u8 configured, idle_rate;
-extern UsbCallback callback_slot;
-extern u16 ep_requested;
-extern u8 interface_delay, hid_protocol;
-extern u16 ep_count;
-extern Setup setup;
-extern u16 ep_remaining;
-extern int ep_error;
-extern u16 ep_total;
-
 /* Radio link and update state */
-extern u16 watchdog_period;
 extern u32 unit_record;
 extern u8 seq_changed, previous_path;
 extern u16 total_misses[10] __attribute__((aligned(4)));
@@ -145,7 +128,6 @@ extern u8 pending20, ee_flags, ef_pending, ee_pending;
 extern u8 command_storage[12 * 39];
 extern u16 report_timer;
 extern u8 reply_storage[12 * 39];
-extern u8 pending7;
 
 /* Buffers following the SDK ADC state */
 extern u8 output_byte;

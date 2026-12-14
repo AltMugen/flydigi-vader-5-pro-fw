@@ -28,8 +28,26 @@ enum {
     CTRL_STATUS_STALL = 8
 };
 
+typedef struct __attribute__((aligned(4))) {
+    u8 type, request;
+    u16 value, index, length;
+} Setup;
+
 typedef char check_setup_size[sizeof(Setup) == EP_CONTROL_SIZE ? 1 : -1];
+
+static u8 usb_configured;
+static u8 hid_idle_rate;
+static UsbCallback set_report_callback;
+static u16 ep_requested;
+static u8 interface_delay;
+static u8 hid_protocol_mode;
+static u16 ep0_sent;
+static Setup setup;
+static u16 ep_bytes_remaining;
+static int request_error;
 static const u8 *ep_src;
+static u16 ep_total_len;
+
 extern const u8 *interface_descriptor(u8, u16 *), *report_descriptor(u8, u16 *);
 #define DECL(field)                                                                                \
     extern const u8 *get_##field(void);                                                            \
@@ -46,6 +64,7 @@ DECL(language);
 DECL(manufacturer);
 DECL(serial);
 DECL(product);
+
 static inline void receive_out(unsigned flags, int ep)
 {
     const int bit = 1 << ep;
@@ -74,20 +93,20 @@ void route_report(u8 *p, u32 len)
 
 void store_callback(UsbCallback value)
 {
-    callback_slot = value;
+    set_report_callback = value;
 }
 
 void send_control_chunk(void)
 {
     u16 n;
-    if (ep_remaining < EP_CONTROL_SIZE) {
-        n = ep_remaining;
-        ep_remaining = 0;
+    if (ep_bytes_remaining < EP_CONTROL_SIZE) {
+        n = ep_bytes_remaining;
+        ep_bytes_remaining = 0;
     } else {
         n = EP_CONTROL_SIZE;
-        ep_remaining -= EP_CONTROL_SIZE;
+        ep_bytes_remaining -= EP_CONTROL_SIZE;
     }
-    ep_count = n;
+    ep0_sent = n;
     USB_CTRL_PTR = 0;
     if (n)
         while (n--)
@@ -100,47 +119,47 @@ void get_descriptor(void)
 {
     u16 value = setup.value;
     ep_src = 0;
-    ep_remaining = 0;
+    ep_bytes_remaining = 0;
     switch (value >> 8) {
         case DESC_DEVICE:
             ep_src = get_device();
-            ep_remaining = 18;
+            ep_bytes_remaining = 18;
             USB_EP_CTRL(5) = 1;
             select_direct();
             break;
         case DESC_CONFIG:
             ep_src = get_configuration();
-            ep_remaining = size_configuration();
+            ep_bytes_remaining = size_configuration();
             break;
         case DESC_STRING:
             if ((u8)value == 0) {
                 ep_src = get_language();
-                ep_remaining = 4;
+                ep_bytes_remaining = 4;
             } else if ((u8)value == 1) {
                 ep_src = get_manufacturer();
-                ep_remaining = size_manufacturer();
+                ep_bytes_remaining = size_manufacturer();
             } else if ((u8)value == 2) {
                 ep_src = get_serial();
-                ep_remaining = size_serial();
+                ep_bytes_remaining = size_serial();
             } else if ((u8)value == 3) {
                 ep_src = get_product();
-                ep_remaining = size_product();
+                ep_bytes_remaining = size_product();
             } else if ((u8)value == STRING_OS) {
                 ep_src = get_os_string();
-                ep_remaining = size_os_string();
+                ep_bytes_remaining = size_os_string();
             } else
-                ep_error = 1;
+                request_error = 1;
             break;
         case DESC_QUALIFIER:
             ep_src = get_qualifier();
-            ep_remaining = size_qualifier();
+            ep_bytes_remaining = size_qualifier();
             break;
         default:
-            ep_error = 1;
+            request_error = 1;
     }
-    ep_total = ep_remaining;
-    if (ep_remaining > setup.length)
-        ep_remaining = setup.length;
+    ep_total_len = ep_bytes_remaining;
+    if (ep_bytes_remaining > setup.length)
+        ep_bytes_remaining = setup.length;
 }
 
 void get_hid_descriptor(void)
@@ -148,17 +167,17 @@ void get_hid_descriptor(void)
     u8 iface = setup.index;
     switch (setup.value >> 8) {
         case DESC_HID:
-            ep_src = interface_descriptor(iface, &ep_remaining);
+            ep_src = interface_descriptor(iface, &ep_bytes_remaining);
             break;
         case DESC_REPORT:
             if (iface < 5)
-                ep_src = report_descriptor(iface, &ep_remaining);
+                ep_src = report_descriptor(iface, &ep_bytes_remaining);
             else
-                ep_error = 1;
+                request_error = 1;
             break;
     }
-    if (ep_remaining > setup.length)
-        ep_remaining = setup.length;
+    if (ep_bytes_remaining > setup.length)
+        ep_bytes_remaining = setup.length;
 }
 
 void set_hid(int data)
@@ -178,8 +197,8 @@ void set_hid(int data)
                                 output_byte = USB_CTRL_DATA;
                         } else if (setup.value == 0x205) {
                             u16 length = setup.length;
-                            if (callback_slot)
-                                callback_slot(data, id, length);
+                            if (set_report_callback)
+                                set_report_callback(data, id, length);
                         }
                     }
                     break;
@@ -191,22 +210,22 @@ void set_hid(int data)
                     }
                     break;
                 default:
-                    ep_error = 1;
+                    request_error = 1;
             }
             break;
         case HID_SET_IDLE:
             if (data)
                 (void)USB_CTRL_DATA;
-            idle_rate = type;
+            hid_idle_rate = type;
             break;
         case HID_SET_PROTOCOL:
             if (data)
                 (void)USB_CTRL_DATA;
-            hid_protocol = id;
+            hid_protocol_mode = id;
             USB_EP_CTRL(2) = 0;
             break;
         default:
-            ep_error = 1;
+            request_error = 1;
     }
 }
 
@@ -229,13 +248,13 @@ void get_hid(void)
             }
             break;
         case HID_GET_IDLE:
-            USB_CTRL_DATA = idle_rate;
+            USB_CTRL_DATA = hid_idle_rate;
             break;
         case HID_GET_PROTOCOL:
-            USB_CTRL_DATA = hid_protocol;
+            USB_CTRL_DATA = hid_protocol_mode;
             break;
         default:
-            ep_error = 1;
+            request_error = 1;
     }
 }
 
@@ -248,13 +267,13 @@ void control_request(u8 data)
     switch (type) {
         case 0:
             if ((u8)setup.value)
-                configured = 1;
+                usb_configured = 1;
             break;
         case 1:
             if (code == USB_SET_INTERFACE)
                 break;
             if (code == USB_SET_FEATURE) {
-                ep_error = 1;
+                request_error = 1;
                 interface_delay = 1;
             }
             break;
@@ -286,7 +305,7 @@ void control_request(u8 data)
                 if (n != 4)
                     break;
                 if (!data) {
-                    ep_remaining = 0;
+                    ep_bytes_remaining = 0;
                     USB_MDEV &= ~8;
                 }
                 send_control_chunk();
@@ -294,13 +313,13 @@ void control_request(u8 data)
                 if (n == 16) {
                     if (!data) {
                         ep_src = get_os_header();
-                        ep_remaining = size_os_header();
+                        ep_bytes_remaining = size_os_header();
                     }
                     send_control_chunk();
                 } else if (n == 40) {
                     if (!data) {
                         ep_src = get_os_compat();
-                        ep_remaining = size_os_compat();
+                        ep_bytes_remaining = size_os_compat();
                         USB_MDEV |= 8;
                     }
                     send_control_chunk();
@@ -313,19 +332,19 @@ void control_request(u8 data)
             if (n == 20) {
                 if (!data) {
                     ep_src = get_xinput_caps();
-                    ep_remaining = size_xinput_caps();
+                    ep_bytes_remaining = size_xinput_caps();
                 }
                 send_control_chunk();
             } else if (n == 8) {
                 if (!data) {
                     ep_src = get_xinput_zero();
-                    ep_remaining = size_xinput_zero();
+                    ep_bytes_remaining = size_xinput_zero();
                 }
                 send_control_chunk();
             }
             break;
         default:
-            ep_error = 1;
+            request_error = 1;
     }
 }
 
@@ -339,9 +358,9 @@ void usb_setup(void)
     setup.index = usbhw_read_ctrl_ep_u16();
     setup.length = usbhw_read_ctrl_ep_u16();
     ep_requested = setup.length;
-    ep_error = 0;
+    request_error = 0;
     control_request(0);
-    if (ep_error)
+    if (request_error)
         USB_CTRL_STATUS = CTRL_DATA_STALL;
     else
         USB_CTRL_STATUS = CTRL_DATA_ACK;
@@ -351,12 +370,12 @@ void usb_data(void)
 {
     USB_SUSPEND_CAL = 0x38;
     USB_CTRL_PTR = 0;
-    ep_error = 0;
+    request_error = 0;
     control_request(1);
-    if (ep_error)
+    if (request_error)
         USB_CTRL_STATUS = CTRL_DATA_STALL;
     else {
-        if (!(ep_total & (EP_CONTROL_SIZE - 1)) && !ep_count && ep_requested != ep_total) {
+        if (!(ep_total_len & (EP_CONTROL_SIZE - 1)) && !ep0_sent && ep_requested != ep_total_len) {
             USB_SUSPEND_CAL = 0x18;
             USB_CTRL_STATUS = CTRL_DATA_ACK;
         } else
@@ -382,7 +401,7 @@ void poll_usb(void)
     if (flags & USB_IRQ_STATUS) {
         USB_CTRL_IRQ = USB_IRQ_STATUS;
         USB_SUSPEND_CAL = 0x38;
-        if (ep_error)
+        if (request_error)
             USB_CTRL_STATUS = CTRL_STATUS_STALL;
         else
             USB_CTRL_STATUS = CTRL_STATUS_ACK;
@@ -391,7 +410,7 @@ void poll_usb(void)
     receive_out(flags, 6);
     receive_out(flags, 5);
     if (IRQ_SOURCE & 0x20000) {
-        hid_protocol = 1;
+        hid_protocol_mode = 1;
         IRQ_SOURCE |= 0x20000;
         for (int i = 0; i < 8; i++) {
             REG8(0x800000 | (0x120 + (i & 7))) = 0;

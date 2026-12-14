@@ -2,21 +2,8 @@
 #include "compiler.h"
 #include "state.h"
 
-#define USB_STATE _attribute_session_(".bss.usb")
-
-USB_STATE u8 configured, idle_rate;
-USB_STATE UsbCallback callback_slot;
-USB_STATE u16 ep_requested;
-USB_STATE u8 interface_delay, hid_protocol;
-USB_STATE u16 ep_count;
-USB_STATE Setup setup;
-USB_STATE u16 ep_remaining;
-USB_STATE int ep_error;
-
 #define STATE _attribute_session_(".bss.state")
-STATE u16 ep_total;
 
-STATE u16 watchdog_period;
 STATE u32 unit_record;
 STATE u8 seq_changed, previous_path;
 STATE u16 total_misses[10];
@@ -97,12 +84,11 @@ STATE u8 pending20, ee_flags, ef_pending, ee_pending;
 STATE u8 command_storage[12 * 39];
 STATE u16 report_timer;
 STATE u8 reply_storage[12 * 39];
-u8 pending7 = 0;
 
 /* The last block shares RAM with SDK common symbols. The unnamed
  * intervals come from distances between observed objects, so their
  * original types and the number of live bytes there are unknown. */
-#define BUFFER _attribute_session_(".bss.buffers")
+#define BUFFER _attribute_session_(".buffers")
 BUFFER u8 output_byte;
 BUFFER u8 reserved0[8];
 BUFFER u8 feature_bytes[8], endpoint_state[8], config[16], hid_info[4];

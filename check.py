@@ -33,10 +33,15 @@ def check_provenance():
 
 def check_driver(folder):
     original = list(archive(CHIP / "drivers/lib/libdriver.a"))
+    sdk = dict(original)
+    if len(original) != len(sdk) + 1 or sum(n == "random.o" for n, _ in original) != 2:
+        raise AssertionError("unexpected B80 SDK archive inventory")
+    if any(data != sdk[name] for name, data in original):
+        raise AssertionError("the two SDK copies of random.o differ")
     rebuilt = list(archive(folder / "libdriver.a"))
-    if [n for n, _ in original] != [n for n, _ in rebuilt]:
-        raise AssertionError("SDK archive member order changed")
-    changed = [n for (n, old), (_, new) in zip(original, rebuilt) if old != new]
+    if [n for n, _ in rebuilt] != sorted(sdk):
+        raise AssertionError("expected one driver object per name in filename order")
+    changed = [n for n, data in rebuilt if data != sdk[n]]
     if changed != ["pm.o"]:
         raise AssertionError(("unexpected driver replacements", changed))
     if dict(rebuilt)["pm.o"] != (O / "pm.o").read_bytes():
@@ -64,7 +69,9 @@ def check_make():
 
     check_driver(dev)
     check_driver(exact)
-    objects = {unit + ".o" for origin, _, unit, _ in inputs() if origin in ("c", "pm")}
+    objects = {
+        unit + ".o" for origin, _, unit, _ in inputs() if origin in ("c", "pm", "data", "meta")
+    }
     if not objects:
         raise AssertionError("no application objects")
     objects.add("state.o")

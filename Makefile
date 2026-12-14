@@ -5,7 +5,7 @@ SHELL := sh
 
 F5_SDK ?= ../tc_platform_150
 F5_BIN ?= ../toolchain/tc32/bin
-CROSS ?= $(F5_BIN)/tc32-elf-
+CROSS ?= $(abspath $(F5_BIN))/tc32-elf-
 HOSTCC ?= cc
 PYTHON ?= python
 CHIP := $(F5_SDK)/chip/B80
@@ -31,7 +31,7 @@ CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN
 
 # The order of the objects determines the order of flash and RAM code.
 APP := tone irq control queue reports settings entry update radio link cycle storage \
-       host desktop usb endpoints input cache calibration checksum metadata state
+       host desktop usb endpoints input state cache calibration checksum metadata
 SDK := string adc analog bsp clock emi flash gpio timer uart usbhw watchdog
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(SDK) $(APP)))
 DRIVER_DIR ?= $(BUILD)
@@ -44,11 +44,16 @@ all dev: $(IMAGE).bin
 $(BUILD):
 	@mkdir -p $@
 
-# Rebuild the F5 power driver in a private copy of the B80 SDK archive.
+# Rebuild the driver archive from one object per source, in filename order.
+# The B80 1.5.0 archive contains two identical copies of random.o.
+DRIVER_OBJS = $(sort $(shell $(CROSS)ar t "$(SDK_LIB)"))
 driver: $(BUILD)/libdriver.a
 $(BUILD)/libdriver.a: $(SDK_LIB) $(BUILD)/pm.o
-	cp "$(abspath $<)" $@
-	$(CROSS)ar rcs $@ $(BUILD)/pm.o
+	@mkdir -p $(BUILD)/driver
+	cd $(BUILD)/driver && $(CROSS)ar x "$(abspath $<)"
+	cp $(BUILD)/pm.o $(BUILD)/driver/
+	$(CROSS)ar rcs $@.tmp $(addprefix $(BUILD)/driver/,$(DRIVER_OBJS))
+	mv $@.tmp $@
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
@@ -93,5 +98,5 @@ check: exact
 
 clean:
 	@rm -f $(foreach dir,out/make out/make-exact,\
-	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) pm.o pm.d libdriver.a image-crc.exe)) \
+	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) pm.o pm.d libdriver.a libdriver.a.tmp image-crc.exe) $(wildcard $(dir)/driver/*.o)) \
 	    $(foreach ext,elf map raw bin,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))

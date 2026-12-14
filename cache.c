@@ -4,6 +4,8 @@
 #include "app.h"
 #include "b80_registers.h"
 
+static u8 pending7;
+
 static inline void put_le16(u8 *dst, u16 value)
 {
     dst[0] = value;

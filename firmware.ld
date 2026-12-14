@@ -6,7 +6,6 @@ SECTIONS
     .ram_code 0 :
     {
         *(.vectors)
-        *(EXCLUDE_FILE (*pm.o *pm_32k_rc.o *rf_drv.o *otp.o) .ram_code)
         *(.ram_code)
         . = ALIGN(256);
     }
@@ -23,7 +22,6 @@ SECTIONS
         *adc.o(.text.*)
         *emi.o(.text.*_singletone)
         *tone.o(.text.*)
-        *(EXCLUDE_FILE (*random.o *rf_drv.o) .text.*)
         *(.text.*)
     }
 
@@ -38,7 +36,6 @@ SECTIONS
     .retention_data : AT(_rstored_)
     {
         _retention_data_start_ = .;
-        *(EXCLUDE_FILE (*random.o *rf_drv.o) .retention_data)
         *(.retention_data)
         . = ALIGN(4);
         _retention_data_end_ = .;
@@ -66,17 +63,9 @@ SECTIONS
     .bss _start_bss_ (NOLOAD) :
     {
         *(.bss)
-        *uart.o(.bss.*)
-        *(.bss.usb)
-        *control.o(.bss.*)
-        *(.bss.state)
-        *(.bss.pending7)
-        *pm.o(.bss.*)
-        *random.o(.bss.*)
-        *otp.o(.bss.*)
-        *adc.o(COMMON)
-        *(.bss.buffers)
         *(.bss.*)
+        *adc.o(COMMON)
+        *(.buffers)
         *(COMMON)
         _end_bss_ = .;
     }
