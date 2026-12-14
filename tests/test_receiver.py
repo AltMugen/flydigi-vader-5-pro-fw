@@ -140,15 +140,15 @@ def input_timers(trace):
     start = offset("secondary")
     for delay, timeout in product((0, 1, 2, 0xFFFF), repeat=2):
         ram = bytearray([0xA5]) * 0x4000
-        struct.pack_into("<H", ram, offset("report_delay"), delay)
-        struct.pack_into("<H", ram, offset("secondary_timer"), timeout)
+        struct.pack_into("<H", ram, offset("input_expiry_ticks"), delay)
+        struct.pack_into("<H", ram, offset("secondary_delay"), timeout)
         want = ram[:]
         if delay:
-            struct.pack_into("<H", want, offset("report_delay"), delay - 1)
+            struct.pack_into("<H", want, offset("input_expiry_ticks"), delay - 1)
         if delay == 1:
-            want[offset("last_report_length")] = 0
+            want[offset("last_radio_length")] = 0
         if timeout:
-            struct.pack_into("<H", want, offset("secondary_timer"), timeout - 1)
+            struct.pack_into("<H", want, offset("secondary_delay"), timeout - 1)
         if timeout == 1:
             want[start:start + 35] = bytes(35)
         trace.run("tick_input", ram)
@@ -186,7 +186,7 @@ def link_timers(trace):
         ram[phase] = monitoring
         ram[offset("receiver_config") + 6] = test
         ram[queue + 6] = 2
-        ram[offset("repeat_count")] = 17
+        ram[offset("remaining_repeats")] = 17
         timer = disconnect if monitoring else startup
         struct.pack_into("<H", ram, timer, 1)
         _, calls = trace.run("tick_link", ram)
@@ -196,7 +196,7 @@ def link_timers(trace):
         assert ram[phase] == 1 and not ram[active]
         cleared = monitoring and not test
         assert ram[queue + 6] == (0 if cleared else 2)
-        assert ram[offset("repeat_count")] == (0 if cleared else 17)
+        assert ram[offset("remaining_repeats")] == (0 if cleared else 17)
 
 
 def channel_report(trace):
@@ -221,7 +221,7 @@ def channel_report(trace):
             assert endpoint_payload(writes, 3) == (expected if send else b"")
         # A completed sample set is discarded even before the deadline or on busy EP3.
         assert ram[offset("channel_samples")] == 0
-        buf = offset("channel_report")
+        buf = offset("channel_stats_report")
         assert ram[buf:buf + 32] == bytes(32)
         ram[src + 4] = 2
         trace.run("handle_output", ram, RAM + src, 5, tick=now)
@@ -287,7 +287,7 @@ def queued_replies(trace):
         receive(trace, ram, report + b"\x01\0")
         assert usb(trace, ram) == expected
         assert not usb(trace, ram)
-        assert struct.unpack_from("<H", ram, offset("report_delay"))[0] == 900
+        assert struct.unpack_from("<H", ram, offset("input_expiry_ticks"))[0] == 900
 
 
 def special_output(trace):
@@ -302,12 +302,12 @@ def special_output(trace):
             packet = b"\x5a\xa5\x12" + bytes([value]) * (n - 3)
             ram[src:src + n] = packet
             trace.run("handle_output", ram, RAM + src, n)
-            assert ram[flag] == 1 and ram[offset("special_length")] == n + 2
+            assert ram[flag] == 1 and ram[offset("special_output_length")] == n + 2
             assert ram[saved:saved + n] == packet
         q = offset("radio_tx_queue")
         assert ram[q + 6] == 0
         if queued:
-            first = offset("command_storage")
+            first = offset("radio_tx_pool")
             ram[first:first + 7] = bytes([5, 2, 0x5A, 0xA5, 0x53, 0, 0])
             ram[q + 6] = 1
             trace.run("schedule_response", ram)
@@ -328,7 +328,7 @@ def raw_input(trace):
         # The size is updated before comparing the 20-byte report.
         assert ram[offset("raw_size")] == length
         assert ram[offset("input_ready")] == int(length == 22)
-        assert ram[offset("last_raw"):offset("last_raw") + 20] == data
+        assert ram[offset("raw_cache"):offset("raw_cache") + 20] == data
         ram[offset("input_ready")] = 0
 
 
@@ -363,7 +363,7 @@ def motion(trace):
     axes = (1024, -512, -1024, 2048)
     struct.pack_into("<BB4x4h", ram, offset("input_buffer"), 0, 20, *axes)
     assert usb(trace, ram, endpoint=1) == struct.pack("<BB4x4h6x", 0, 20, *axes)
-    cache = struct.unpack_from("<4h", ram, offset("current_axes"))
+    cache = struct.unpack_from("<4h", ram, offset("stick_positions"))
     assert cache == (axes[1], axes[0], axes[3], axes[2])
     for now, delta in ((16000, 0), (16001, -1), (32002, 1), (48003, -1)):
         writes, _ = trace.run("service_motion", ram, tick=now)
@@ -393,18 +393,18 @@ def motion_limits(trace):
             assert bool(endpoint_payload(writes, 1)) == sent
             assert ram[offset("motion_state")] == int(triggered) + int(sent)
             if sent:
-                assert struct.unpack_from("<I", ram, offset("first_motion_tick"))[0] == start
-                assert struct.unpack_from("<I", ram, offset("motion_repeat_tick"))[0] == tick
+                assert struct.unpack_from("<I", ram, offset("motion_first_tick"))[0] == start
+                assert struct.unpack_from("<I", ram, offset("motion_step_tick"))[0] == tick
 
     # Step 199 still sends a report. Busy EP1 also ends the repeat sequence.
     for busy in (0, 1):
         ram = initial()
         ram[offset("motion_state")] = 2
-        ram[offset("motion_step")] = 198
+        ram[offset("motion_step_count")] = 198
         for i, (phase, step) in enumerate(((2, 199), (0, 0), (0, 0)), 1):
             writes, _ = trace.run("service_motion", ram, tick=16001 * i, busy_ep=busy)
             assert bool(endpoint_payload(writes, 1)) == (i < 3 and not busy)
-            assert ram[offset("motion_state")] == phase and ram[offset("motion_step")] == step
+            assert ram[offset("motion_state")] == phase and ram[offset("motion_step_count")] == step
 
 
 def desktop(trace):
@@ -460,7 +460,7 @@ def feedback(trace):
         for motors in ((7, 8), (left, right)):
             ram[src:src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
             trace.run("handle_output", ram, RAM + src, 8)
-        first = offset("command_storage")
+        first = offset("radio_tx_pool")
         once = left == right and left in (0xAA, 0xBB)
         assert ram[offset("radio_tx_queue") + 6] == 1 + once
         if once:
@@ -468,7 +468,7 @@ def feedback(trace):
             first += 39
         assert ram[first:first + 7] == bytes([10, 2, 0x5A, 0xA5, 0xBA, left, right])
         repeats = 255 if left or right else 2
-        assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == repeats
+        assert struct.unpack_from("<H", ram, offset("remaining_repeats"))[0] == repeats
         cache = offset("repeat_data")
         assert ram[cache + 3:cache + 5] == bytes([7, 8] if once else [left, right])
 
@@ -477,7 +477,7 @@ def usb_feedback(trace):
     # Only a BA command at the front can be replaced during initial attachment.
     for command in (None, 0x53, 0xBA):
         ram = initial()
-        first = offset("command_storage")
+        first = offset("radio_tx_pool")
         cache = offset("repeat_data")
         if command is not None:
             ram[offset("radio_tx_queue") + 6] = 1
@@ -489,7 +489,7 @@ def usb_feedback(trace):
         assert ram[first:first + 12] == (bytes([10, 2]) + greeting if replaced else previous)
         assert ram[cache:cache + 10] == (greeting[:3] + bytes(7) if replaced else greeting)
         assert ram[offset("last_host_status")] == (0 if replaced else 1)
-        assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == 254
+        assert struct.unpack_from("<H", ram, offset("remaining_repeats"))[0] == 254
 
 
 def repeat_feedback(trace):
@@ -501,7 +501,7 @@ def repeat_feedback(trace):
         ram[src:src + 8] = bytes([0, 8, 0]) + motors + bytes(3)
         trace.run("handle_output", ram, RAM + src, 8)
         queue = ADDRESS["radio_tx_queue"]
-        first = offset("command_storage")
+        first = offset("radio_tx_pool")
         if not busy:
             trace.run("queue_reset", ram, queue)
             ram[first:first + 12] = bytes(12)
@@ -514,8 +514,8 @@ def repeat_feedback(trace):
                 tick = (step - 1) * 160001 + delta
                 trace.run("service_repeat", ram, tick=tick)
                 elapsed = step - (delta == 160000)
-                assert ram[offset("repeat_ticks")] == elapsed % 5
-                assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == (
+                assert ram[offset("rumble_counter")] == elapsed % 5
+                assert struct.unpack_from("<H", ram, offset("remaining_repeats"))[0] == (
                     count - int(not moving and elapsed == 5)
                 )
                 assert ram[queue - RAM + 6] == int(busy or elapsed == 5)
@@ -531,10 +531,10 @@ def reconnect(trace):
         for step, motors in enumerate(sequence, 1):
             ram[src:src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
             _, calls = trace.run("handle_output", ram, RAM + src, 8)
-            assert not calls and ram[offset("reconnect_step")] == step
+            assert not calls and ram[offset("reconnect_state")] == step
         ram[src + 3:src + 5] = bytes(ordinary)
         _, calls = trace.run("handle_output", ram, RAM + src, 8)
-        assert ram[offset("reconnect_step")] == 0
+        assert ram[offset("reconnect_state")] == 0
         if len(sequence) == 3:
             assert calls == [("pullup", 0x35), ("delay", 100000), ("pullup", 0xB5)]
             assert ram[offset("radio_tx_queue") + 6] == 0
@@ -581,10 +581,10 @@ def commit_timed_reply(trace):
         ram = initial()
         ram[offset("next_kind")] = 2
         ram[offset("next_command_slot")] = slot
-        ram[offset("next_token")] = 255
+        ram[offset("next_command_token")] = 255
         ram[offset("sequence")] = 37
         trace.run("stage_response", ram)
-        assert ram[offset("staged")] == 1 and ram[offset("staged_token")] == 255
+        assert ram[offset("staged")] == 1 and ram[offset("staged_slot_token")] == 255
         status = offset("pending") + 51 * slot + 40
         ram[status:status + 3] = bytes([active, 4, 255 if same_token else 0])
         trace.run("commit_response", ram)
@@ -592,7 +592,7 @@ def commit_timed_reply(trace):
         assert ram[status + 1] == 4 + accepted
         assert ram[offset("sent_kind")] == (2 if accepted else 0)
         assert ram[offset("sent_command_slot")] == (slot if accepted else 255)
-        assert ram[offset("sent_sequence")] == 37 and ram[offset("sent_token")] == 255
+        assert ram[offset("last_sent_sequence")] == 37 and ram[offset("sent_token")] == 255
         assert not ram[offset("staged")] and ram[offset("staged_command_slot")] == 255
         before = bytes(ram)
         writes, _ = trace.run("commit_response", ram)
@@ -605,9 +605,9 @@ def acknowledge(trace):
         ram[0x3900:0x3903] = bytes([0xAA, seq, 0])
         trace.run("route_input", ram, RAM + 0x3900, 3)
 
-    errors = offset("sequence_errors")
+    errors = offset("seq_error_streak")
     queue = offset("radio_tx_queue")
-    repeats = offset("command_storage") + 1
+    repeats = offset("radio_tx_pool") + 1
     for seq, remaining in product((37, 255), (0, 1, 2)):
         ram = initial()
         ram[offset("sequence")] = seq
@@ -622,7 +622,7 @@ def acknowledge(trace):
         assert ram[queue + 7] == int(remaining == 1)
         assert ram[offset("sent_kind")] == int(remaining == 2)
         if remaining == 2:
-            assert ram[offset("sent_sequence")] == (seq + 1) % 256
+            assert ram[offset("last_sent_sequence")] == (seq + 1) % 256
 
     # At the threshold the receiver adopts the peer sequence. Only a
     # queued reply consumes a queue entry, even if more repeats were due.
@@ -651,7 +651,7 @@ def acknowledge(trace):
             ram[offset(prefix + "_kind")] = 2
             ram[offset(prefix + "_command_slot")] = slot
         ram[offset("sent_token")] = 17
-        ram[offset("next_token")] = 17 if next_matches else 18
+        ram[offset("next_command_token")] = 17 if next_matches else 18
         status = offset("pending") + 51 * slot + 40
         ram[status:status + 3] = bytes([1, 2, 17 if current else 18])
         sync(ram, 0)
@@ -659,8 +659,8 @@ def acknowledge(trace):
         assert ram[offset("sent_kind")] == 0 and ram[offset("sent_command_slot")] == 255
         assert ram[offset("next_kind")] == (4 if next_matches else 2)
         assert ram[offset("next_command_slot")] == (255 if next_matches else slot)
-        assert ram[offset("next_token")] == (0 if next_matches else 18)
-        assert ram[offset("next_ready")] == next_matches
+        assert ram[offset("next_command_token")] == (0 if next_matches else 18)
+        assert ram[offset("next_available")] == next_matches
         if next_matches:
             start = offset("reply_bytes")
             assert ram[start:start + 3] == bytes([ram[offset("link_code")], 1, 0])

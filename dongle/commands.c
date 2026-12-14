@@ -13,12 +13,12 @@ const u8 retry_limit[PENDING_SLOTS + 1] = {0, MAX_ATTEMPTS, 15, 7, 4};
 
 _attribute_ram_code_sec_ void stage_response(void)
 {
-    if (next_kind && (next_kind == REPLY_TIMED || (next_ready && sent_kind != REPLY_TIMED))) {
+    if (next_kind && (next_kind == REPLY_TIMED || (next_available && sent_kind != REPLY_TIMED))) {
         staged_kind = next_kind;
-        staged_sequence = sequence;
+        stage_sequence = sequence;
         staged_command_slot = next_command_slot;
-        staged_token = next_token;
-        staged_ready = next_ready;
+        staged_slot_token = next_command_token;
+        stage_ready = next_available;
         staged = 1;
     }
 }
@@ -28,9 +28,9 @@ _attribute_ram_code_sec_ void commit_response(void)
     if (!staged)
         return;
     sent_kind = staged_kind;
-    sent_sequence = staged_sequence;
+    last_sent_sequence = stage_sequence;
     sent_command_slot = staged_command_slot;
-    sent_token = staged_token;
+    sent_token = staged_slot_token;
     staged = 0;
     if (sent_kind == REPLY_TIMED) {
         if (sent_command_slot < PENDING_SLOTS && pending[sent_command_slot].status.active &&
@@ -42,14 +42,14 @@ _attribute_ram_code_sec_ void commit_response(void)
             sent_kind = REPLY_NONE;
             sent_command_slot = NO_SLOT;
         }
-    } else if (staged_ready) {
+    } else if (stage_ready) {
         next_kind = REPLY_NONE;
         next_command_slot = NO_SLOT;
-        next_token = 0;
-        next_ready = 0;
+        next_command_token = 0;
+        next_available = 0;
     }
     staged_kind = REPLY_NONE;
     staged_command_slot = NO_SLOT;
-    staged_token = 0;
-    staged_ready = 0;
+    staged_slot_token = 0;
+    stage_ready = 0;
 }

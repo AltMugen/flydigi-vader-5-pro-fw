@@ -159,7 +159,7 @@ def repeat_clock():
     controller = TARGET == "controller"
     routines = pair(symbols["repeat_output" if controller else "service_repeat"])
     stamp = region("repeat_time" if controller else "repeat_tick", 4)
-    divider = region("repeat_counter" if controller else "repeat_ticks", 1)
+    divider = region("repeat_counter" if controller else "rumble_counter", 1)
     for vm in routines:
         vm.c.mem_map(0x800000, 0x1000)
     for start, elapsed in product((0, 0xFFFF0000), (159999, 160000, 160001, 320002)):

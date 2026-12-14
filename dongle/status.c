@@ -71,7 +71,7 @@ void check_usb(void)
 void reset_link(void)
 {
     init_queues();
-    repeat_count = 0;
+    remaining_repeats = 0;
     reset_channels();
 }
 

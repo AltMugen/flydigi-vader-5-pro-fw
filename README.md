@@ -141,16 +141,18 @@ The linker rounds the RAM code size up to 256 bytes, placing
 flash code at 0x2200 for the controller and 0x2000 for the receiver.
 
 Initialized receiver globals use ordinary C definitions and the SDK's
-`-fdata-sections`. The [boot defaults](dongle/entry.c), [pairing code](dongle/pairing.c)
-and [queue descriptors](dongle/reports.c) each get per-variable sections.
+`-fdata-sections`. This applies to the [boot defaults](dongle/entry.c),
+[pairing code](dongle/pairing.c), [radio queue](dongle/tx_queue.c) and
+[USB queue](dongle/replies.c).
 TC32 GCC can reorder these sections when symbol names or translation
 units change. The receiver sends queued replies to USB EP3. The controller
 sends them to its UART.
 
-Only the remaining report buffers and flags in [reports.c](dongle/reports.c)
-share an explicit BSS section. Startup clears these and the ordinary
-per-variable sections together. The receiver state, pairing and transfer
-variables use ordinary C declarations.
+Both applications use the compiler's per-variable BSS sections and the
+linker's COMMON allocation. The [object checks](tests/test_bss.py) verify
+that each named BSS section has one matching variable before linking.
+File boundaries and some names were chosen to reproduce the observed
+order. The original source file organization is unknown.
 
 Only `driver/pm.c` adds `-fno-inline`. The B80 library's `pm.o` calls
 `clock_time` and `irq_disable` as local functions, even though the SDK headers

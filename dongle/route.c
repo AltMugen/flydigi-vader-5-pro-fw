@@ -5,20 +5,23 @@
 
 enum { RESYNC_LIMIT = 5000, REPORT_HOLD_TICKS = 900 };
 
+u32 last_desktop_tick = 0, repeat_tick = 0;
+DiagnosticReport channel_stats_report = {{0}};
+
 u16 usb_counter;
 volatile u8 sent_command_slot = NO_SLOT, next_command_slot = NO_SLOT;
 
 static inline int same_timed_reply(void)
 {
     return next_kind == REPLY_TIMED && sent_kind == REPLY_TIMED &&
-           next_command_slot == sent_command_slot && next_token == sent_token;
+           next_command_slot == sent_command_slot && next_command_token == sent_token;
 }
 
 static inline void acknowledge(u8 seq)
 {
     if (seq != sequence) {
-        if (++sequence_errors >= RESYNC_LIMIT) {
-            sequence_errors = 0;
+        if (++seq_error_streak >= RESYNC_LIMIT) {
+            seq_error_streak = 0;
             sequence = seq;
             Queue *queue = sent_kind == REPLY_QUEUED ? &radio_tx_queue : NULL;
             if (queue && queue_size(queue))
@@ -28,7 +31,7 @@ static inline void acknowledge(u8 seq)
         }
         return;
     }
-    sequence_errors = 0;
+    seq_error_streak = 0;
     if (sequence == 255)
         sequence = 0;
     else
@@ -45,7 +48,7 @@ static inline void acknowledge(u8 seq)
             Command *cmd = queue_front(&radio_tx_queue);
             if (cmd->repeats) {
                 if (--cmd->repeats) {
-                    sent_sequence = sequence;
+                    last_sent_sequence = sequence;
                     return;
                 }
                 queue_pop(&radio_tx_queue);
@@ -56,11 +59,11 @@ static inline void acknowledge(u8 seq)
             if (ack_slot < PENDING_SLOTS && pending[ack_slot].status.active &&
                 pending[ack_slot].status.token == token)
                 pending[ack_slot].status.active = 0;
-            if (next_kind == REPLY_TIMED && ack_slot == next_command_slot && token == next_token) {
+            if (next_kind == REPLY_TIMED && ack_slot == next_command_slot && token == next_command_token) {
                 next_kind = REPLY_SHORT;
                 next_command_slot = NO_SLOT;
-                next_token = 0;
-                next_ready = 1;
+                next_command_token = 0;
+                next_available = 1;
                 short_reply();
             }
         }
@@ -74,21 +77,21 @@ static inline void sample_channel(void)
     unsigned i = channel_info(CHANNEL_INDEX);
     const size_t channel = offsetof(DiagnosticReport, samples[i].channel);
     const size_t strength = offsetof(DiagnosticReport, samples[i].rssi);
-    if (!channel_report.bytes[channel]) {
-        channel_report.bytes[channel] = channel_info(CHANNEL_NUMBER);
-        channel_report.bytes[strength] = get_rssi();
+    if (!channel_stats_report.bytes[channel]) {
+        channel_stats_report.bytes[channel] = channel_info(CHANNEL_NUMBER);
+        channel_stats_report.bytes[strength] = get_rssi();
         if (++channel_samples >= CHANNEL_COUNT) {
-            channel_report.sync[0] = SYNC_FIRST;
-            channel_report.sync[1] = SYNC_SECOND;
-            channel_report.command = CMD_CHANNEL_REPORT;
-            channel_report.type = DIAG_SAMPLE;
-            channel_report.operation = 0;
-            if (clock_time_exceed(channel_tick, 100000)) {
-                channel_tick = clock_time();
-                send_controller(channel_report.bytes, sizeof channel_report);
+            channel_stats_report.sync[0] = SYNC_FIRST;
+            channel_stats_report.sync[1] = SYNC_SECOND;
+            channel_stats_report.command = CMD_CHANNEL_REPORT;
+            channel_stats_report.type = DIAG_SAMPLE;
+            channel_stats_report.operation = 0;
+            if (clock_time_exceed(channel_report_tick, 100000)) {
+                channel_report_tick = clock_time();
+                send_controller(channel_stats_report.bytes, sizeof channel_stats_report);
             }
             channel_samples = 0;
-            memset(channel_report.bytes, 0, sizeof channel_report);
+            memset(channel_stats_report.bytes, 0, sizeof channel_stats_report);
         }
     }
 }
@@ -115,7 +118,7 @@ static inline void process_input(u8 *p, u8 n)
     enum { SYSTEM_HIGH = offsetof(Report, input.system.high) };
     u8 high = n > SYSTEM_HIGH ? p[SYSTEM_HIGH] : 0;
     if (groups & GROUP_DESKTOP) {
-        idle_reports = 0;
+        desktop_idle_frames = 0;
         last_desktop_tick = clock_time();
         merge_desktop(groups & GROUP_DESKTOP, input, high, &desktop_held);
         stage_input();
@@ -129,13 +132,13 @@ static inline void process_input(u8 *p, u8 n)
                 desktop_dirty_mask |= MOUSE;
         }
     } else if (!desktop_empty(&desktop_held)) {
-        if (++idle_reports >= 2) {
+        if (++desktop_idle_frames >= 2) {
             clear_desktop(&desktop_held);
-            idle_reports = 0;
+            desktop_idle_frames = 0;
             stage_input();
         }
     } else
-        idle_reports = 0;
+        desktop_idle_frames = 0;
 }
 
 static inline void forward_packet_counts(const DiagnosticReport *request, u8 n)
@@ -202,7 +205,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             !(report_command(p) == CMD_INPUT && report->type == INPUT_FULL)) {
             if (!report_changed(p, n - RF_TRAILER_SIZE))
                 return;
-            report_delay = REPORT_HOLD_TICKS;
+            input_expiry_ticks = REPORT_HOLD_TICKS;
         }
         if (report_command(p) == CMD_EF) {
             /* Preserve the original copy length and single shared EF buffer. */
@@ -221,9 +224,9 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
         raw_size = n;
-        if (!memcmp(last_raw, p, sizeof last_raw))
+        if (!memcmp(raw_cache, p, sizeof raw_cache))
             return;
-        memcpy(last_raw, p, sizeof last_raw);
+        memcpy(raw_cache, p, sizeof raw_cache);
         memcpy(input_buffer.raw, p, n);
         input_ready = 1;
     }

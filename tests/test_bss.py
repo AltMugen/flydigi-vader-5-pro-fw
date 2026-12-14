@@ -17,8 +17,17 @@ def check():
     raw = payload(elf)
     words = Counter(unpack_from("<I", raw, i)[0] for i in range(len(raw) - 3))
     references = Counter()
+    individual = 0
     for obj in BUILD.glob("*.o"):
-        _, _, relocations = read_object(obj.read_bytes())
+        data = obj.read_bytes()
+        _, local_symbols, relocations = read_object(data)
+        # TC32 GCC emits one .bss.<name> per initialized zero object.
+        # COMMON objects are allocated separately by the linker.
+        for i, (section, _, _, header) in enumerate(sections(data)):
+            if section.startswith(".bss.") and header[5]:
+                owners = [n for n, _, size, sec in local_symbols if size and sec == i]
+                assert len(owners) == 1 and section == ".bss." + owners[0], (obj, section, owners)
+                individual += 1
         for entries in relocations.values():
             for _, _, name in entries:
                 references[name.removeprefix(".bss.")] += 1
@@ -57,7 +66,9 @@ def check():
         expect("interval_io_slot_06", 1)
         expect("io_counter_12", 1)
         expect("rx_bad_checksums", 3)
-    print(f"{TARGET} BSS: USB globals and counters matched, {total} reserved bytes without direct references")
+    assert individual
+    print(f"{TARGET} BSS: {individual} individual sections, USB globals and counters matched, "
+          f"{total} reserved bytes without direct references")
 
 
 if __name__ == "__main__":

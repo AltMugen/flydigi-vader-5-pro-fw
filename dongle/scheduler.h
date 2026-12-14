@@ -21,14 +21,14 @@ STATIC_ASSERT(pending_stride, sizeof(Pending) == 51 && offsetof(Pending, status)
 extern Queue radio_tx_queue, usb_reply_queue;
 extern const u8 retry_limit[PENDING_SLOTS + 1];
 extern Pending pending[PENDING_SLOTS] _attribute_aligned_(4);
-extern u16 sequence_errors;
+extern u16 seq_error_streak;
 
 /* The main loop selects the next reply. The radio ISR stages it for TX.
  * Committing it advances the attempt count and identifies the expected ACK. */
-extern volatile u8 next_kind, next_command_slot, next_token, next_ready;
-extern volatile u8 staged_ready, staged, staged_kind, staged_command_slot;
-extern volatile u8 staged_token, staged_sequence;
-extern volatile u8 sent_kind, sent_command_slot, sent_token, sent_sequence;
+extern volatile u8 next_kind, next_command_slot, next_command_token, next_available;
+extern volatile u8 stage_ready, staged, staged_kind, staged_command_slot;
+extern volatile u8 staged_slot_token, stage_sequence;
+extern volatile u8 sent_kind, sent_command_slot, sent_token, last_sent_sequence;
 
 void init_queues(void);
 void schedule_response(void);
@@ -50,16 +50,16 @@ typedef union {
 
 extern InputBuffer input_buffer _attribute_aligned_(4);
 extern u8 usb_enabled, previous_usb, input_ready, ef_ready, ef_data[40];
-extern u8 last_raw[XINPUT_SIZE], raw_size;
+extern u8 raw_cache[XINPUT_SIZE], raw_size;
 extern u8 last_gamepad[XINPUT_SIZE] _attribute_aligned_(4);
 extern u8 last_radio_report[REPORT_SIZE];
-extern u8 idle_reports, dirty_groups;
-extern u16 secondary_timer, report_delay;
-extern u8 channel_samples, version_pending;
-extern DiagnosticReport channel_report _attribute_aligned_(4);
-extern VersionReply version_report _attribute_aligned_(4);
+extern u8 desktop_idle_frames, dirty_groups;
+extern u16 secondary_delay, input_expiry_ticks;
+extern u8 channel_samples, version_reply_needed;
+extern DiagnosticReport channel_stats_report _attribute_aligned_(4);
+extern VersionReply version_buffer _attribute_aligned_(4);
 extern u16 report_count, sent_total, busy_count;
-extern u32 desktop_tick, channel_tick, report_time;
+extern u32 desktop_timer_tick, channel_report_tick, report_time;
 
 void check_usb(void);
 void usb_changed(u8 status);
@@ -78,9 +78,9 @@ typedef union {
     u16 values[4];
 } StickState;
 
-extern StickState previous_axes _attribute_aligned_(4), current_axes _attribute_aligned_(4);
-extern u8 motion_state, motion_step;
-extern u32 motion_start_tick, first_motion_tick, motion_repeat_tick;
+extern StickState previous_axes _attribute_aligned_(4), stick_positions _attribute_aligned_(4);
+extern u8 motion_state, motion_step_count;
+extern u32 motion_tick, motion_first_tick, motion_step_tick;
 
 void reset_motion(void);
 void service_motion(void);
@@ -104,11 +104,11 @@ typedef union {
 } RepeatBuffer;
 
 extern OutputBuffer output_data, special_packet;
-extern u8 output_length, special_packet_ready, special_length;
-extern u8 host_length, reconnect_step, last_host_status;
+extern u8 output_frame_length, special_packet_ready, special_output_length;
+extern u8 usb_report_len, reconnect_state, last_host_status;
 extern RepeatBuffer repeat_data;
-extern u8 repeat_length, repeat_ticks;
-extern u16 repeat_count;
+extern u8 repeat_length, rumble_counter;
+extern u16 remaining_repeats;
 extern u32 repeat_tick;
 
 void queue_output(u8 enabled);

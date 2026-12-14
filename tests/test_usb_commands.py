@@ -116,10 +116,10 @@ def version(stock, linked):
             assert SYMBOL["report_version"] in linked.visited
         else:
             assert_reply(writes, b"")
-            assert state[offset("version_pending")] == 1
+            assert state[offset("version_reply_needed")] == 1
             ram[:len(state)] = state
             writes, _ = trace.run("service_input", ram, busy_ep=3 if busy else 0)
-            assert ram[offset("version_pending")] == 0
+            assert ram[offset("version_reply_needed")] == 0
         assert_reply(writes, b"" if busy else reply)
     print(f"{TARGET} E0: device, version, checksum, padding and busy EP3 matched")
 
