@@ -79,6 +79,8 @@ def check():
         state, writes, calls = receiver.invoke(ram, (), 0, busy)
         assert ADDRESS["route_input"] in receiver.visited and calls[0][0] == "rx"
         assert state[offset("receiver_config") + 5] == 2
+        # Routing sets the state to REPORTED before the frame counters advance.
+        assert unpack_from("<HH", state, offset("packet_stats")) == (0x2468, received)
         expected = header + pack("<4H", (sent + 1) & 0xFFFF, (received + 1) & 0xFFFF, 0xABCD, 0x2468)
         assert endpoint_payload(writes, 3) == (b"" if busy else expected + bytes(19))
         count += 1

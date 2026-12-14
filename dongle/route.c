@@ -142,6 +142,42 @@ static inline void process_input(u8 *p, u8 n)
         idle_reports = 0;
 }
 
+static inline void forward_packet_counts(const u8 *p, u8 n)
+{
+    if (p[3] == DIAG_CONTROL && p[4] == DIAG_RESET) {
+        if (receiver_config.packet_counts != PACKET_COUNTS_RUNNING) {
+            receiver_config.packet_counts = PACKET_COUNTS_RUNNING;
+            reset_stats();
+        }
+        return;
+    }
+    /* Include this frame in the reported total before entering REPORTED. */
+    u8 report[REPORT_SIZE] = {0};
+    const PacketStats *stats = get_stats();
+    memcpy(report, p, n);
+    report[COUNT_RECEIVER_RX] = stats->rx + 1;
+    report[COUNT_RECEIVER_RX + 1] = (stats->rx + 1) >> 8;
+    report[COUNT_RECEIVER_TX] = stats->tx;
+    report[COUNT_RECEIVER_TX + 1] = stats->tx >> 8;
+    send_controller(report, sizeof report);
+    if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
+        receiver_config.packet_counts = PACKET_COUNTS_REPORTED;
+}
+
+static inline void queue_reply(u8 *p, u8 n)
+{
+    /* The device info reply carries the high byte first. */
+    if (p[2] == CMD_DEVICE_INFO) {
+        Report *reply = (Report *)p;
+        reply->device_info.receiver_hi = RECEIVER_VERSION_HI;
+        reply->device_info.receiver_lo = RECEIVER_VERSION_LO;
+        reply->checksum = report_checksum(p);
+    }
+    if (n > REPORT_SIZE)
+        n = REPORT_SIZE;
+    queue_command(&uart_reply_queue, p, n);
+}
+
 _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
 {
     commit_response();
@@ -164,41 +200,13 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             /* Preserve the original copy length and single shared EF buffer. */
             memcpy(ef_data, p, n);
             ef_pending = 1;
-        } else if (p[2] == CMD_INPUT) {
-            if (p[3] != INPUT_FULL)
-                goto enqueue;
+        } else if (p[2] == CMD_INPUT && p[3] == INPUT_FULL) {
             process_input(p, n);
         } else if (p[2] == CMD_PACKET_COUNTS) {
-            if (p[3] == DIAG_CONTROL && p[4] == DIAG_RESET) {
-                if (receiver_config.packet_counts != PACKET_COUNTS_RUNNING) {
-                    receiver_config.packet_counts = PACKET_COUNTS_RUNNING;
-                    reset_stats();
-                }
-                return;
-            }
-            u8 report[REPORT_SIZE] = {0};
-            const PacketStats *stats = get_stats();
-            memcpy(report, p, n);
-            report[COUNT_RECEIVER_RX] = stats->rx + 1;
-            report[COUNT_RECEIVER_RX + 1] = (stats->rx + 1) >> 8;
-            report[COUNT_RECEIVER_TX] = stats->tx;
-            report[COUNT_RECEIVER_TX + 1] = stats->tx >> 8;
-            send_controller(report, sizeof report);
-            if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
-                receiver_config.packet_counts = PACKET_COUNTS_REPORTED;
+            forward_packet_counts(p, n);
             return;
         } else {
-            switch (p[2]) {
-                case 1:
-                    p[17] = RECEIVER_VERSION_HI;
-                    p[18] = RECEIVER_VERSION_LO;
-                    p[REPORT_SIZE - 1] = report_checksum(p);
-                    break;
-            }
-        enqueue:
-            if (n > REPORT_SIZE)
-                n = REPORT_SIZE;
-            queue_command(&uart_reply_queue, p, n);
+            queue_reply(p, n);
         }
     } else if (!p[0] && p[1] == XINPUT_SIZE) {
         mode_delay = MOTION_IDLE;

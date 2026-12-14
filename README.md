@@ -91,9 +91,9 @@ written to USB EP3. The cases include counter rollover and a busy endpoint.
 
 The receiver tests exercise DMA slot rotation, pairing, EF forwarding,
 XInput filtering, desktop HID reports, busy endpoints, rumble, channel
-sampling, command retries and timer wraparound. Both suites use the [same TC32 test harness](tests/tc32.py)
-with synthetic inputs and emulated registers. They do not measure peripheral
-timing or flash a device.
+sampling, command retries and timer wraparound. Both suites use the
+[same TC32 test harness](tests/tc32.py) with synthetic inputs and emulated
+registers. They do not measure peripheral timing or flash a device.
 
 ## Project layout
 
@@ -141,10 +141,13 @@ COMMON symbol name can change the final layout.
    or [data frames](dongle/parse.c). [`route_input`](dongle/route.c) splits
    full EE reports into XInput for EP1 and desktop HID groups for EP2.
    EF reports go into a single buffer for EP3 without an additional
-   application checksum check.
+   application checksum check. When forwarding a 0x01 reply, the receiver
+   writes its version into bytes 17 and 18, high byte first, and recomputes
+   the checksum. Its local 0xE0 reply sends the low byte first.
 3. [`service_input`](dongle/scheduler.c) sends the cached reports. A busy
-   EP2 leaves a desktop change pending. The EF path clears its flag even
-   on a busy EP3. These details are covered by [receiver tests](tests/test_receiver.py).
+   EP2 leaves a desktop change pending. A busy EP3 retains a queued command
+   reply. The EF path clears its pending flag even on a busy EP3. The
+   [receiver tests](tests/test_receiver.py) check these cases.
 4. In the opposite direction, `handle_output` stores timed commands (0x57)
    in four slots. Each reuse increments a token so a late acknowledgement
    can be distinguished from a reply to the current request. The scheduler

@@ -176,6 +176,26 @@ def forwarding(trace):
     assert usb(trace, ram) == prefix + packet[len(prefix):]
 
 
+def queued_replies(trace):
+    # Command 01 carries the high byte first. Other forwarded commands keep
+    # their original payload and checksum.
+    for command, subtype in ((1, 0), (0xEE, 0xF0), (0x53, 1)):
+        ram = initial()
+        report = bytes([0x5A, 0xA5, command, subtype]) + bytes(range(4, 32))
+        receive(trace, ram, report + b"\0\0")
+        assert not usb(trace, ram, busy=True)
+        expected = bytearray(report)
+        if command == 1:
+            expected[17:19] = bytes([0x04, 0x85])
+            expected[-1] = sum(expected[2:-1]) & 255
+        # A busy EP3 retains queued replies. The new sequence number does
+        # not bypass duplicate suppression on the report itself.
+        receive(trace, ram, report + b"\x01\0")
+        assert usb(trace, ram) == expected
+        assert not usb(trace, ram)
+        assert struct.unpack_from("<H", ram, offset("report_delay"))[0] == 900
+
+
 def xinput(trace):
     # Mode zero and unknown values fall back to the mode 2 axis mask.
     for mode, magnitude in ((0, 448), (1, 256), (2, 448), (3, 496),
@@ -301,6 +321,7 @@ if __name__ == "__main__":
     assert TARGET == "dongle"
     trace = Trace()
     forwarding(trace)
+    queued_replies(trace)
     channel_report(trace)
     xinput(trace)
     motion(trace)

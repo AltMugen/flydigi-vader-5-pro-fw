@@ -26,6 +26,7 @@ enum {
     USB_KEY_COUNT = 6,
     VENDOR_SIZE = 64,
     VENDOR_REPORT_ID = 5,
+    CMD_DEVICE_INFO = 0x01,
     CMD_SPECIAL = 0x12,
     CMD_OUTPUT_STATE = 0x53,
     CMD_OUTPUT_TIMED = 0x57,
@@ -141,6 +142,9 @@ typedef union {
         union {
             u8 payload[sizeof(FullInput)];
             FullInput input;
+            struct {
+                u8 prefix[14], receiver_hi, receiver_lo;
+            } device_info;
             /* The XInput motor bytes keep their offsets in a 0xBA report. */
             struct {
                 u8 low_frequency, high_frequency;
@@ -156,6 +160,7 @@ typedef union {
     };
 } Report;
 STATIC_ASSERT(radio_report_size, sizeof(Report) == REPORT_SIZE);
+STATIC_ASSERT(device_info_version, offsetof(Report, device_info.receiver_hi) == 17);
 STATIC_ASSERT(link_status_layout,
               offsetof(Report, link.transport) == 4 && offsetof(Report, link.version_hi) == 7);
 STATIC_ASSERT(rumble_layout, offsetof(Report, rumble.low_frequency) == 3 &&
