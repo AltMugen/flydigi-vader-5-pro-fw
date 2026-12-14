@@ -76,10 +76,6 @@ dev:
 $(BUILD):
 	@mkdir -p $@
 
-# The SDK archive keeps clock_time and irq_disable as local functions in pm.o.
-# Disable inlining only for sources built into the library.
-$(LOCAL_DRIVERS): CFLAGS += -fno-inline
-
 # Rebuild the driver archive from one object per source, in filename order.
 # The B80 1.5.0 archive contains two identical copies of random.o.
 DRIVER_MEMBERS = $(sort $(shell $(CROSS)ar t "$(SDK_LIB)"))

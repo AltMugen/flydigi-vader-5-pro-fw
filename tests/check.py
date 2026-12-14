@@ -147,8 +147,8 @@ def main():
     check_provenance()
     check_link_map()
     check_make()
+    run("test_pm.py")
     controller_tests = (
-        "pm",
         "selector",
         "routines",
         "input_path",

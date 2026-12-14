@@ -96,11 +96,17 @@ timing or flash a device.
   [tools/image-crc.c](tools/image-crc.c) packages the linked image on the host.
 
 Both configurations use the [B80 RF demo flags](https://github.com/telink-semi/tc_platform_sdk/blob/348c538f726e5e8322d531a9d5f2b3400906e1a2/project/tlsr_tc32/B80/.cproject#L1710-L1728),
-SDK startup and unmodified [boot.link](boot.link). The PM build adds
-`-fno-inline`. Only [state.c](dongle/state.c) and
-[reports.c](dongle/reports.c) use `-fno-toplevel-reorder` to preserve the
-declaration order of receiver globals. Both files contain data only. The linker rounds the RAM code size up to 256 bytes,
-placing flash code at 0x2200 for the controller and 0x2000 for the receiver.
+SDK startup and unmodified [boot.link](boot.link). All C files use the same
+compiler flags. The linker rounds the RAM code size up to 256 bytes, placing
+flash code at 0x2200 for the controller and 0x2000 for the receiver.
+
+The receiver groups its globals by module in [state.c](dongle/state.c)
+and [reports.c](dongle/reports.c). The SDK's `_attribute_session_` places
+each group in a `.data.*` or `.bss.*` input section. Explicit initializers
+preserve declaration order in TC32 GCC. The stock linker assigns all addresses.
+The PM driver uses the SDK's `_attribute_no_inline_` on five flash functions
+to preserve the call boundaries in the B80 library. Both test suites compare
+the common PM code and relocations against the SDK archive.
 
 The source organization, names and some buffer capacities are inferred.
 The `reserved_*` fields account for unidentified RAM. Even a change to a

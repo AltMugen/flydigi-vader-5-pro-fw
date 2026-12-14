@@ -1,6 +1,6 @@
 """Check the B80 power-management reconstruction against the untouched SDK archive."""
 
-from match import BUILD, CHIP, ELF, archive, linked_sections, read_object
+from match import BUILD, CHIP, ELF, TARGET, archive, linked_sections, read_object
 
 
 def verify_pm():
@@ -42,8 +42,10 @@ def verify_pm():
         if sec in used:
             checked[sec] = len(data)
             relocations += len(linked)
-    if sum(checked.values()) != 1252 or relocations != 55:
-        raise AssertionError("unexpected B80 PM coverage")
+    # Only the controller uses the GPIO wakeup path.
+    expected = {"controller": (1252, 55), "dongle": (1136, 51)}
+    if (sum(checked.values()), relocations) != expected[TARGET]:
+        raise AssertionError(("unexpected B80 PM coverage", sum(checked.values()), relocations))
     print(
         "B80 PM:",
         sum(checked.values()),

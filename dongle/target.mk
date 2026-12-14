@@ -7,6 +7,3 @@ CPPFLAGS += -DF5_DONGLE
 APP := irq control queue entry crc16 update state transmit channels radio_timing radio \
        defaults parse receive tick link cycle buffers xinput endpoints desktop input usb commands \
        usb_hid scheduler axes reports report_sum route calibration crc32 checksum
-
-# Only these two data files require declaration order. All functions use the SDK flags.
-$(BUILD)/state.o $(BUILD)/reports.o: CFLAGS += -fno-toplevel-reorder
