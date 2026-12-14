@@ -1,11 +1,20 @@
-"""Check the shared start of the one-second statistics reset in a TC32 trace."""
-from match import ELF
+"""Check the complete one-second statistics reset in a TC32 trace."""
+from match import ELF, TARGET
 from tc32 import symbol_addresses
 
 symbols = symbol_addresses(ELF.read_bytes())
 stats_tick = symbols.get("stats_tick")
 counters = [symbols["usb_counter"], symbols["window_events"]]
 counters.extend(symbols["input_stats"] + 2 * i for i in range(4))
+
+if TARGET == "controller":
+    tail = [f"event_count_{i:02}" for i in range(6, 10)]
+    tail.append("rx_bad_checksums")
+    tail.extend(f"unknown_interval_value_{i}" for i in range(11, 14))
+else:
+    tail = ["timeouts", "links", "rx_frames", "tx_count", "rx_count",
+            "rx_bad_checksums", "errors", "fast_ticks", "slow_ticks"]
+counters.extend(symbols[name] for name in tail)
 
 
 def check_io_stats(writes, expired):

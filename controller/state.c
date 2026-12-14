@@ -41,8 +41,8 @@ u16 ota_index = 0;
 u32 ota_offset = 0;
 FirstBlock update_first_block = {{0}};
 
-u16 stat_0x842F84 = 0;
-u16 stat_0x842FE0 = 0;
-u16 stat_0x842FE2 = 0;
-u16 stat_0x842FEA = 0;
-u16 stat_0x842FFA = 0;
+u16 unknown_interval_value_11 = 0;
+u16 unknown_interval_value_12 = 0;
+u16 unknown_interval_value_13 = 0;
+u16 event_count_06 = 0;
+u16 event_count_08 = 0;

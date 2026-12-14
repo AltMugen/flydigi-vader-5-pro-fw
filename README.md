@@ -161,11 +161,20 @@ The `reserved_*` fields account for unidentified RAM. Even a change to a
 COMMON symbol name can change the final layout.
 
 Both targets begin the one-second statistics reset with six halfword
-stores in the [same order](common/io_stats.h). The tests check their
-addresses, widths and values against the linked symbols. No increments
-of these six counters are visible in either release, so their names are
-provisional. Seven more controller counters still have address-based
-names. These names do not assign RAM addresses.
+stores in the [same order](common/io_stats.h). The tests check the entire
+sequence against the linked symbols, including the width and value of each
+write. The first six counters and seven more on the controller have no
+known increments. Their names are provisional. Numeric suffixes give the
+zero-based reset position. The choice of names also affects BSS order.
+
+| Reset position | [Controller](controller/cycle.c) | [Receiver](dongle/status.c) |
+| --- | --- | --- |
+| 0–5 | `usb_counter`, `window_events`, `input_stats[0..3]` | Same |
+| 6–9 | `event_count_06` through `09` | `timeouts`, `links`, `rx_frames`, `tx_count` |
+| 10 | `rx_bad_checksums` | `rx_count` |
+| 11 | `unknown_interval_value_11` | `rx_bad_checksums` |
+| 12–13 | `unknown_interval_value_12` and `13` | `errors`, `fast_ticks` |
+| 14 | — | `slow_ticks` |
 
 On both targets the [legacy input state](common/legacy.h) starts 84 bytes
 before the USB output buffer. The last known write by `init_input_state`

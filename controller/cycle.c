@@ -16,7 +16,7 @@ u8 transmit_state = TX_IDLE;
 u8 rf_tx_staged = 0;
 u8 ef_in_flight = 0;
 u32 rx_valid_count = 0;
-u16 stat_0x8431E8 = 0;
+u16 event_count_09 = 0;
 
 u8 reserved_after_stats[76];
 u16 window_events;
@@ -168,14 +168,14 @@ static void reset_stats(void)
         return;
     stats_tick = clock_time();
     reset_io_stats();
-    stat_0x842FEA = 0;
-    stat_0x8431DC = 0;
-    stat_0x842FFA = 0;
-    stat_0x8431E8 = 0;
+    event_count_06 = 0;
+    event_count_07 = 0;
+    event_count_08 = 0;
+    event_count_09 = 0;
     rx_bad_checksums = 0;
-    stat_0x842F84 = 0;
-    stat_0x842FE0 = 0;
-    stat_0x842FE2 = 0;
+    unknown_interval_value_11 = 0;
+    unknown_interval_value_12 = 0;
+    unknown_interval_value_13 = 0;
 }
 
 static void check_sleep(void)

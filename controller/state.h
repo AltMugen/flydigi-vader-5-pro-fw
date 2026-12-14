@@ -108,8 +108,10 @@ extern u8 last_report_length, host_payload_length;
 extern u16 report_timeout;
 extern u8 short_command_packets[8][8];
 
-/* Only the periodic reset is visible for these counters. Names give their RAM addresses. */
-extern u16 stat_0x842F84, stat_0x842FE0, stat_0x842FE2, stat_0x842FEA, stat_0x842FFA;
-extern u16 stat_0x8431DC;
+/* Suffixes count halfword stores in the one-second reset, starting at
+ * zero. The first six are shared, slot 10 clears rx_bad_checksums.
+ * No increments are known for the other seven counters. */
+extern u16 event_count_06, event_count_07, event_count_08;
+extern u16 unknown_interval_value_11, unknown_interval_value_12, unknown_interval_value_13;
 
 #endif

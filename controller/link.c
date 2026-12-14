@@ -18,7 +18,7 @@ u8 payload_seen = 0;
 u8 usb_tx_pool[4][80] = {{0}};
 u16 packet_counter[2] = {0};
 u32 stats_tick = 0;
-u16 stat_0x8431DC = 0;
+u16 event_count_07 = 0;
 
 enum {
     PAIRED_RX_WAIT = 550,
