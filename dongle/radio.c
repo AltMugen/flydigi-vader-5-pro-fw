@@ -5,7 +5,7 @@
 #include "receiver.h"
 #include "test_mode.h"
 
-u8 slots[RX_SLOT_COUNT][RX_SLOT_BYTES];
+RxSlot slots[RX_SLOT_COUNT];
 u8 reserved_after_slots[36];
 u32 last_id;
 
@@ -31,7 +31,7 @@ void setup_radio(void)
 {
     rf_mode_init();
     rf_set_pri_2M_mode();
-    rf_rx_buffer_set(slots[0], sizeof slots[0], 0);
+    rf_rx_buffer_set(slots[0].dma, sizeof slots[0], 0);
     reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;
     REG_ADDR8(0x420) = 35;
     rf_set_power_level_index(63);
@@ -60,9 +60,9 @@ static inline int finish_pairing(void)
     return 1;
 }
 
-int accept_pair(u8 *p)
+int accept_pair(const RxSlot *rx)
 {
-    u8 level = RF_NRF_ESB_PACKET_RSSI_GET(p);
+    u8 level = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
     if (!smooth_rssi)
         smooth_rssi = level;
     int delta = last_rssi - level;
@@ -70,7 +70,7 @@ int accept_pair(u8 *p)
         smooth_rssi = (smooth_rssi * 2 + level) / 3;
     last_rssi = level;
     if (smooth_rssi > (unsigned)(46 - settings.threshold)) {
-        const PairPacket *request = (const PairPacket *)p;
+        const PairPacket *request = &rx->pairing;
         if (peer && peer == request->controller_token) {
             ++confirmations;
         } else {

@@ -8,7 +8,7 @@ void receiver_cycle(void)
     poll_usb();
     service_vendor();
     if (pair_callback) {
-        pair_callback(frame);
+        pair_callback(&frame->pairing);
         pair_callback = NULL;
     }
     if (test_mode_active()) {

@@ -165,8 +165,9 @@ COMMON symbol name can change the final layout.
    calls [`select_report`](controller/reports.c) to choose an EE or EF report.
    The timer interrupt starts DMA from the same transmit buffer the main
    loop prepares. The reconstruction preserves this ownership pattern.
-2. On the dongle, [`rx_done`](dongle/receive.c) gives the other DMA slot to
-   the radio, checks the B80 length and CRC flags, then dispatches pairing
+2. The dongle alternates between two 80-byte [receive slots](dongle/receiver.h).
+   [`rx_done`](dongle/receive.c) hands the next slot to the radio, checks the
+   B80 length and CRC flags in the completed slot, then dispatches pairing
    or [data frames](dongle/parse.c). [`route_input`](dongle/route.c) splits
    full EE reports into XInput for EP1 and desktop HID groups for EP2.
    EF reports go into a single buffer for EP3 without an additional

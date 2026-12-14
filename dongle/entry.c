@@ -36,10 +36,10 @@ int main(void)
     }
 }
 
-int check_id(const u8 *request)
+int check_id(const PairPacket *request)
 {
     u8 id[16] = {0};
-    memcpy(id, request + offsetof(PairPacket, controller_token), sizeof last_id);
+    memcpy(id, &request->controller_token, sizeof last_id);
     if (!memcmp(&last_id, id, sizeof last_id))
         pair_state = 1;
     else

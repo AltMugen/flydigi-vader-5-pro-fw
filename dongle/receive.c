@@ -12,34 +12,26 @@ _attribute_ram_code_sec_ int verify_frame(const u8 *data)
     return frame_checksum_error(data);
 }
 
-/* DMA addresses on B80 are 32 bits. Each slot includes its receive metadata. */
-static inline u8 *rx_buffer(u32 index)
-{
-    u32 address = index * sizeof slots[0];
-    address += (u32)slots;
-    return (u8 *)address;
-}
-
 _attribute_ram_code_sec_ void rx_done(void)
 {
     phase = TX_RECEIVED;
     ++rx_count;
     reg_gpio_pa_out |= BIT(4);
     /* Hand the other DMA slot to the radio before parsing this frame. */
-    frame = rx_buffer(slot);
+    frame = &slots[slot];
     slot = (slot + 1) & (RX_SLOT_COUNT - 1);
-    rf_rx_buffer_set(rx_buffer(slot), sizeof slots[0], 0);
-    u8 *packet = frame;
-    if (RF_NRF_ESB_PACKET_CRC_OK(packet) && RF_NRF_ESB_PACKET_LENGTH_OK(packet)) {
-        int accepted = pairing && (packet[offsetof(Packet, kind)] & RF_KIND_MASK) == RF_KIND_PAIR
-                           ? accept_pair(packet)
-                           : parse_frame(packet);
+    rf_rx_buffer_set(slots[slot].dma, sizeof slots[0], 0);
+    RxSlot *rx = frame;
+    if (RF_NRF_ESB_PACKET_CRC_OK(rx->dma) && RF_NRF_ESB_PACKET_LENGTH_OK(rx->dma)) {
+        int accepted = pairing && (rx->packet.kind & RF_KIND_MASK) == RF_KIND_PAIR
+                           ? accept_pair(rx)
+                           : parse_frame(rx);
         if (accepted)
             idle_time = 0;
         /* Reload the shared pointer after dispatch, as in the stock ISR. */
-        packet = frame;
+        rx = frame;
     } else
         ++rx_bad_checksums;
-    packet[0] = 1;
+    rx->dma[0] = 1;
     reg_gpio_pa_out &= ~BIT(4);
 }

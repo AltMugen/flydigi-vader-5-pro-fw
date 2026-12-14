@@ -20,6 +20,16 @@ void init_io_receiver(void);
 void receiver_cycle(void);
 void irq_handler(void);
 
+/* Each DMA slot includes the received frame and B80 status bytes. */
+enum { RX_SLOT_COUNT = 2, RX_SLOT_BYTES = 80, REPLY_CAPACITY = 35 };
+
+typedef union {
+    u8 dma[RX_SLOT_BYTES];
+    Packet packet;
+    PairPacket pairing;
+} RxSlot;
+STATIC_ASSERT(rx_slot_size, sizeof(RxSlot) == RX_SLOT_BYTES);
+
 /* Flash settings and pairing. */
 typedef union {
     u8 bytes[20];
@@ -38,15 +48,13 @@ extern ReceiverSettings settings _attribute_aligned_(4);
 extern volatile u32 access_id;
 extern u32 pairing_access_code, last_id, peer, pair_start, pairing_time;
 extern u8 pairing, pair_state;
-extern int (*pair_callback)(const u8 *);
+extern int (*pair_callback)(const PairPacket *);
 
-int check_id(const u8 *p);
-int accept_pair(u8 *p);
+int check_id(const PairPacket *request);
+int accept_pair(const RxSlot *rx);
 void expire_pairing(void);
 
-/* Each DMA slot includes the received frame and B80 status bytes. */
-enum { RX_SLOT_COUNT = 2, RX_SLOT_BYTES = 80, REPLY_CAPACITY = 35 };
-
+/* Replies share a single TX buffer across pairing and data frames. */
 typedef struct {
     u32 dma_length;
     u8 length, type, payload[58];
@@ -54,15 +62,15 @@ typedef struct {
 STATIC_ASSERT(response_layout, sizeof(Response) == 64 && offsetof(Response, payload) == 6);
 
 extern u8 secondary[REPLY_CAPACITY] _attribute_aligned_(4);
-extern u8 slots[RX_SLOT_COUNT][RX_SLOT_BYTES];
+extern RxSlot slots[RX_SLOT_COUNT];
 extern u32 slot;
-extern u8 *volatile frame;
+extern RxSlot *volatile frame;
 extern Response response _attribute_aligned_(4);
 extern u8 link_code, sequence, reply_size, reply_bytes[REPLY_CAPACITY];
 
 void tx_done(void);
 void rx_done(void);
-int parse_frame(u8 *p);
+int parse_frame(RxSlot *rx);
 void route_input(u8 *data, u8 n);
 void prepare_reply(u8 *p, u8 n);
 void short_reply(void);
