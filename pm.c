@@ -224,7 +224,7 @@ static int pwm_kick_32k_pad_times(unsigned int count)
 {
     analog_write(0x2d, 0x95);
     analog_write(5, 0);
-    for (int i = 0; i < count; i++) {
+    for (int i = 0; (unsigned int)i < count; i++) {
         pwm_kick_32k_pad(10000);
         unsigned int start = pm_get_32k_tick();
         sleep_us(305);

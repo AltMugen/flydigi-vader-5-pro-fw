@@ -12,7 +12,7 @@ void queue_reset(Queue *q)
 
 int queue_push(Queue *q, const u8 *src, int n)
 {
-    if (((q->in - q->out) & 255) >= q->slots || n >= q->stride)
+    if (((q->in - q->out) & 255) >= q->slots || (u32)n >= q->stride)
         return -1;
     u8 *dst = q->base + (q->in & (q->slots - 1)) * q->stride;
     q->in++;

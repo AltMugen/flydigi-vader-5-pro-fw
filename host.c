@@ -127,7 +127,7 @@ void report_mode(const u8 *p, u8 n)
     u8 a = 0, b = 0;
     u8 ok = 0;
     int mode = p[4];
-    if (mode < 4u && p[5] < 64) {
+    if ((unsigned)mode < 4 && p[5] < 64) {
         ok = 1;
         if (__builtin_expect((u8)mode <= 2, 1))
             ok = set_test_mode(mode, p[5], p[6]);

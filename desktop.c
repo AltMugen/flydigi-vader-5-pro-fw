@@ -211,7 +211,7 @@ int send_keyboard(u8 mods, const u8 *keys)
     return send_desktop(msg, 9);
 }
 
-int send_mouse(u8 buttons, int x, int y, int wheel)
+int send_mouse(u8 buttons, int x, int y, int scroll)
 {
     u8 msg[5];
     msg[0] = 3;
@@ -223,14 +223,14 @@ int send_mouse(u8 buttons, int x, int y, int wheel)
         y = 127;
     else if (y < -127)
         y = -127;
-    if (wheel > 127)
-        wheel = 127;
-    else if (wheel < -127)
-        wheel = -127;
+    if (scroll > 127)
+        scroll = 127;
+    else if (scroll < -127)
+        scroll = -127;
     msg[1] = buttons & 31;
     msg[2] = x;
     msg[3] = y;
-    msg[4] = wheel;
+    msg[4] = scroll;
     return send_desktop(msg, 5);
 }
 

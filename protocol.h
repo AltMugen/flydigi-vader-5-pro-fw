@@ -51,6 +51,19 @@ enum { RF_VERSION_LO = 0x48, RF_VERSION_HI = 0x10 };
 
 enum { EP_CONTROL_SIZE = 8, EP_XINPUT = 1, EP_DESKTOP = 2, EP_OTHER = 3, EP_VENDOR = 4 };
 
+/* UART staging area. The wire packet occupies bytes 1 through 32. */
+typedef struct {
+    u8 prefix;
+    u8 data[REPORT_SIZE];
+    u8 tail[3];
+} InputFrame;
+typedef char check_input_frame[sizeof(InputFrame) == 36 ? 1 : -1];
+typedef union {
+    InputFrame frame;
+    u8 bytes[sizeof(InputFrame)];
+} ReportBuffer;
+extern ReportBuffer report_buffer;
+
 /* First 36 bytes shared by the UART parser and DMA path. */
 typedef struct __attribute__((aligned(4))) {
     u32 n;
