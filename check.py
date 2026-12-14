@@ -5,8 +5,8 @@ import hashlib
 import subprocess
 import sys
 
-from build import inputs
-from match import ROOT, image
+from build import CHIP, O, inputs
+from match import ROOT, archive, image
 
 
 def run(script, *args):
@@ -31,6 +31,22 @@ def check_provenance():
     print(f"{len(funcs)} direct from C, all sections byte-exact", flush=True)
 
 
+def check_driver(folder):
+    original = list(archive(CHIP / "drivers/lib/libdriver.a"))
+    rebuilt = list(archive(folder / "libdriver.a"))
+    if [n for n, _ in original] != [n for n, _ in rebuilt]:
+        raise AssertionError("SDK archive member order changed")
+    changed = [n for (n, old), (_, new) in zip(original, rebuilt) if old != new]
+    if changed != ["pm.o"]:
+        raise AssertionError(("unexpected driver replacements", changed))
+    if dict(rebuilt)["pm.o"] != (O / "pm.o").read_bytes():
+        raise AssertionError("library PM object differs from independent C build")
+    maps = list(folder.glob("F5-RF-*.map"))
+    if len(maps) != 1 or "libdriver.a(pm.o)" not in maps[0].read_text():
+        raise AssertionError("linker did not select pm.o from libdriver.a")
+    print(f"{folder.name}: verified {len(rebuilt)} archive members, only pm.o replaced")
+
+
 def check_make():
     # Compare the complete application objects, including symbols and relocations.
     dev = ROOT / "out/make"
@@ -46,6 +62,8 @@ def check_make():
     if raw[6:8] != bytes(2) or raw[:6] + raw[8:] != image()[:6] + image()[8:-4]:
         raise AssertionError("unexpected packaging changes")
 
+    check_driver(dev)
+    check_driver(exact)
     objects = {unit + ".o" for origin, _, unit, _ in inputs() if origin in ("c", "pm")}
     if not objects:
         raise AssertionError("no application objects")

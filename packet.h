@@ -17,7 +17,7 @@ typedef struct __attribute__((aligned(4))) {
     u8 body[34];
 } Packet;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     u32 dma_length;
     u8 radio_length, kind;
 

@@ -1,5 +1,6 @@
 """Read-only ELF32 LE / ar comparison for the B80 TC32 SDKs. No disassembler needed."""
 
+import struct
 from hashlib import sha256
 from pathlib import Path
 from struct import unpack_from as read
@@ -37,6 +38,29 @@ def sections(s):
 
     names = body(rows[table])
     return [(cstr(names, r[0]), r[3], body(r), r) for r in rows]
+
+
+def read_object(data):
+    rows = sections(data)
+    names = {name: body for name, _, body, _ in rows}
+    symbols = []
+    for name, _, body, hdr in rows:
+        if name == ".symtab":
+            strings = rows[hdr[6]][2]
+            for pos, addr, size, info, _, sec in struct.iter_unpack("<IIIBBH", body):
+                label = cstr(strings, pos)
+                if info & 15 == 3:  # STT_SECTION
+                    label = rows[sec][0]
+                symbols.append((label, addr, size, sec))
+    relocs = {}
+    for _, _, body, hdr in rows:
+        if hdr[1] != 9:  # SHT_REL
+            continue
+        relocs[rows[hdr[7]][0]] = [
+            (offset, info & 255, symbols[info >> 8][0])
+            for offset, info in struct.iter_unpack("<II", body)
+        ]
+    return names, symbols, relocs
 
 
 def archive(path):

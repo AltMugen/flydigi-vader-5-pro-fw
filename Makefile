@@ -1,4 +1,4 @@
-# B80 RF firmware. Plain GCC and the original Telink startup and library.
+# F5 RF firmware for the Telink B80.
 SHELL := sh
 .DELETE_ON_ERROR:
 .DEFAULT_GOAL := all
@@ -10,7 +10,7 @@ HOSTCC ?= cc
 PYTHON ?= python
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
-LIB := $(DRIVERS)/lib/libdriver.a
+SDK_LIB := $(DRIVERS)/lib/libdriver.a
 # Developer builds also work without the optional Telink packaging tool.
 ifeq ($(MAKECMDGOALS),dev)
 BUILD := out/make
@@ -30,20 +30,25 @@ CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN
             -I$(CHIP) -I$(DRIVERS) -I$(F5_SDK)/common
 
 APP := cache calibration checksum control cycle data descriptors desktop entry \
-       hid_timer host input input_path link metadata more pm queue radio receive \
-       routes service stock storage tx update usb wakeup
+       hid_timer host input input_path link metadata more queue radio receive \
+       routes service stock storage tx update usb
 SDK := adc analog bsp clock emi flash gpio timer uart usbhw watchdog string
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(APP) $(SDK)))
-vpath %.c $(DRIVERS) $(F5_SDK)/common
+DRIVER_DIR ?= $(BUILD)
+LIB := $(DRIVER_DIR)/libdriver.a
+vpath %.c driver $(DRIVERS) $(F5_SDK)/common
 
-.PHONY: all clean dev exact check
+.PHONY: all clean dev exact check driver
 all dev: $(IMAGE).bin
 
 $(BUILD):
 	@mkdir -p $@
 
-# The B80 library calls even the small clock and IRQ helpers out of line.
-$(BUILD)/pm.o: CFLAGS += -fno-inline
+# Rebuild the F5 power driver in a private copy of the B80 SDK archive.
+driver: $(BUILD)/libdriver.a
+$(BUILD)/libdriver.a: $(SDK_LIB) $(BUILD)/pm.o
+	cp "$(abspath $<)" $@
+	$(CROSS)ar rcs $@ $(BUILD)/pm.o
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
@@ -55,11 +60,11 @@ $(BUILD)/boot.o: $(CHIP)/boot/cstartup_flash.S Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) -MMD -MP -c $< -o $@
 
 ifeq ($(filter clean,$(MAKECMDGOALS)),)
--include $(OBJECTS:.o=.d)
+-include $(OBJECTS:.o=.d) $(BUILD)/pm.d
 endif
 
 $(IMAGE).elf: $(OBJECTS) $(LIB) firmware.ld symbols.ld
-	$(CROSS)gcc -nostdlib -T firmware.ld -Wl,-Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVERS)/lib -ldriver
+	$(CROSS)gcc -nostdlib -T firmware.ld -Wl,-Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
 	$(CROSS)size $@
 
 $(IMAGE).raw: $(IMAGE).elf
@@ -88,5 +93,5 @@ check: exact
 
 clean:
 	@rm -f $(foreach dir,out/make out/make-exact,\
-	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) image-crc.exe)) \
+	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) pm.o pm.d libdriver.a image-crc.exe)) \
 	    $(foreach ext,elf map raw bin,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))

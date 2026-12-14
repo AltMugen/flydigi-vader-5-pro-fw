@@ -1,11 +1,12 @@
-/* B80 power management used by this image. Reconstructed against the
- * SDK 1.5.0 driver object. The F5-specific wakeup path is in wakeup.c. */
+/* Reconstructed B80 driver for the F5. The SDK 1.5.0 pm.o contains a
+ * different cpu_wakeup_init in the same RAM section as the other routines. */
 #include "lib/include/pm.h"
 #include "analog.h"
-#include "irq.h"
-#include "timer.h"
 #include "lib/include/otp/otp_base.h"
+#include "lib/include/otp/otp_read.h"
+#include "lib/include/rf_drv.h"
 
+extern void sleep_us(unsigned long us);
 extern void start_suspend(void);
 unsigned char otp_program_flag = 0;
 unsigned char g_chip_version = 0;
@@ -77,6 +78,20 @@ void pm_set_suspend_power_cfg(pm_suspend_power_cfg_e value, unsigned char on_off
 void bls_pm_registerFuncBeforeSuspend(suspend_handler_t func)
 {
     func_before_suspend = func;
+}
+
+/* The SDK driver calls these two flash routines from its RAM code.
+ * Their inline definitions in irq.h and timer.h would extend .ram_code. */
+_attribute_no_inline_ static unsigned char irq_disable(void)
+{
+    unsigned char enabled = reg_irq_en;
+    reg_irq_en = 0;
+    return enabled;
+}
+
+_attribute_no_inline_ static unsigned long clock_time(void)
+{
+    return reg_system_tick;
 }
 
 _attribute_ram_code_sec_noinline_ void pm_wait_bbpll_done(void)
@@ -203,7 +218,7 @@ _attribute_ram_code_sec_noinline_ void cpu_set_32k_tick(unsigned int tick)
     }
 }
 
-static void pwm_kick_32k_pad(unsigned int us)
+_attribute_no_inline_ static void pwm_kick_32k_pad(unsigned int us)
 {
     reg_clk_sel = 0x43;
     reg_pwm_clk = 0xf3;
@@ -220,7 +235,7 @@ static void pwm_kick_32k_pad(unsigned int us)
     reg_pwm0_enable = 0;
 }
 
-static int pwm_kick_32k_pad_times(unsigned int count)
+_attribute_no_inline_ static int pwm_kick_32k_pad_times(unsigned int count)
 {
     analog_write(0x2d, 0x95);
     analog_write(5, 0);
@@ -260,4 +275,70 @@ void cpu_set_gpio_wakeup(GPIO_PinTypeDef pin, GPIO_LevelTypeDef pol, int en)
     else
         tmp &= ~mask;
     analog_write(reg, tmp);
+}
+
+_attribute_ram_code_sec_noinline_ void cpu_wakeup_init(XTAL_TypeDef mode)
+{
+    REG_ADDR32(0x60) = 0xff080000;
+    REG_ADDR16(0x64) = 0xf7ff;
+    reg_clk_sel = 6;
+    if (mode & EXTERNAL_XTAL_EXTERNAL_CAP_24M)
+        rf_turn_off_internal_cap();
+    if (REG_ADDR8(0x602) & 16) {
+        analog_write(5, analog_read(5) | 32);
+        otp_program_flag = 1;
+        otp_auto_pce_enable();
+    }
+    g_chip_version = REG_ADDR8(0x7d);
+    analog_write(6, 200);
+    crystal_manual_settle();
+    analog_write(0x8c, 2);
+    analog_write(0x82, 0x65);
+    analog_write(0x34, 0x80);
+    analog_write(11, analog_read(11) & 128);
+    analog_write(0, analog_read(0) & 127);
+    analog_write(2, 0x84);
+    analog_write(1, 0x4d);
+    analog_write(0x25, 0);
+    analog_write(0x26, 0);
+    analog_write(0x27, 0);
+    analog_write(0x28, 0);
+    analog_write(0x29, 0);
+    REG_ADDR32(0xc40) = 0x04040404;
+    REG_ADDR32(0xc44) = 0x04040404;
+    REG_ADDR16(0xc48) = 0x0404;
+    reg_dma9_addrhh = 4;
+    pm_wait_xtal_ready();
+    pm_wait_bbpll_done();
+    if (analog_read(0x7e) & 1)
+        pmParam.is_deepretn_back = 1;
+    if (pmParam.is_deepretn_back) {
+        pmParam.wakeup_src = analog_read(0x44);
+        if ((analog_read(0x44) & 5) == 1)
+            pmParam.is_pad_wakeup = 1;
+        unsigned int ticks = pm_get_32k_tick();
+        reg_system_tick = pm_tim_recover(ticks);
+        reg_system_ctrl |= 10;
+    } else {
+        reg_system_ctrl |= 10;
+        cpu_wakeup_no_deepretn_back_init();
+    }
+    unsigned int value = ~0u;
+    if (otp_program_flag != 1)
+        otp_set_active_mode();
+    otp_read(0x3fb4, 1, &value);
+    if (otp_program_flag != 1)
+        otp_set_deep_standby_mode();
+    /* This F5 revision also accepts an erased OTP word. */
+    if (value != 0x10000000) {
+        if (value != ~0u) {
+            reg_pwdn_ctrl = BIT(5);
+            while (1) {
+            }
+        }
+    }
+    reg_system_irq_mask |= 4;
+    reg_dma_chn_en = 0;
+    reg_dma_chn_irq_msk = 0;
+    reg_gpio_wakeup_irq |= 6;
 }

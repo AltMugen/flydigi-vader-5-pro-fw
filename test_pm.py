@@ -1,60 +1,49 @@
 """Check the B80 power-management reconstruction against the untouched SDK archive."""
 
-import struct
-
 from build import CHIP, O, inputs
-from match import archive, cstr, sections
-
-
-def read_object(data):
-    rows = sections(data)
-    names = {name: body for name, _, body, _ in rows}
-    symbols = []
-    for name, _, body, hdr in rows:
-        if name == ".symtab":
-            strings = rows[hdr[6]][2]
-            for pos, addr, size, info, _, sec in struct.iter_unpack("<IIIBBH", body):
-                label = cstr(strings, pos)
-                if info & 15 == 3:  # STT_SECTION
-                    label = rows[sec][0]
-                symbols.append((label, addr, size, sec))
-    relocs = {}
-    for _, _, body, hdr in rows:
-        if hdr[1] != 9:  # SHT_REL
-            continue
-        relocs[rows[hdr[7]][0]] = [
-            (offset, info & 255, symbols[info >> 8][0])
-            for offset, info in struct.iter_unpack("<II", body)
-        ]
-    return names, symbols, relocs
+from match import archive, read_object
 
 
 def verify_pm():
     sdk = dict(archive(CHIP / "drivers/lib/libdriver.a"))
     ref, syms, ref_rel = read_object(sdk["pm.o"])
-    actual, _, actual_rel = read_object((O / "pm.o").read_bytes())
+    actual, built_syms, actual_rel = read_object((O / "pm.o").read_bytes())
     # Compare up to the first SDK function replaced by the F5 wakeup path.
     (boundary,) = [addr & ~1 for label, addr, _, _ in syms if label == "cpu_wakeup_init"]
     if boundary != 792:
         raise AssertionError("unexpected B80 PM RAM layout")
+    ((wake_start, wake_size),) = [
+        (addr & ~1, size) for label, addr, size, _ in built_syms if label == "cpu_wakeup_init"
+    ]
+    if wake_start != boundary or (wake_start + wake_size + 3) & ~3 != len(actual[".ram_code"]):
+        raise AssertionError("expected the F5 wakeup code at the end of the B80 PM section")
     used = [k for origin, _, _, names in inputs() if origin == "pm" for k in names]
     extra = [
         ".text.pm_set_wakeup_time_param",
         ".text.pm_set_xtal_stable_timer_param",
         ".text.bls_pm_registerFuncBeforeSuspend",
     ]
+    checked = {}
+    relocations = 0
     for sec in used + extra:
         n = boundary if sec == ".ram_code" else len(ref[sec])
-        if actual[sec] != ref[sec][:n]:
+        data = actual[sec][:n] if sec == ".ram_code" else actual[sec]
+        if data != ref[sec][:n]:
             raise AssertionError(("different PM section", sec))
         expected = [r for r in ref_rel.get(sec, []) if r[0] < n]
-        if actual_rel.get(sec, []) != expected:
+        linked = actual_rel.get(sec, [])
+        if sec == ".ram_code":
+            linked = [r for r in linked if r[0] < wake_start]
+        if linked != expected:
             raise AssertionError(("different PM relocations", sec))
+        if sec in used:
+            checked[sec] = len(data)
+            relocations += len(linked)
     print(
         "B80 PM:",
-        sum(len(actual[k]) for k in used),
+        sum(checked.values()),
         "linked bytes and",
-        sum(len(actual_rel.get(k, ())) for k in used),
+        relocations,
         "relocations match SDK 1.5.0",
     )
 

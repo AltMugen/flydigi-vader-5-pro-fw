@@ -50,7 +50,6 @@ SECTIONS
         *otp_base.o(.ram_code)
         *otp_read.o(.ram_code)
         *pm.o(.ram_code)
-        *wakeup.o(.text.cpu_wakeup_init)
         *pm_32k_rc.o(.ram_code)
         *rf_drv.o(.ram_code)
         *otp.o(.ram_code)

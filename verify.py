@@ -6,7 +6,7 @@ import sys
 import zlib
 
 from build import ELF, TARGET_HASH, TARGET_SIZE, O, packaged_rows
-from match import image, read
+from match import image, read, read_object
 
 
 def blocks(data, stock):
@@ -20,7 +20,17 @@ def blocks(data, stock):
             contiguous = False
             yield pos, a, "gap", "missing", None
         crc = zlib.crc32(b, crc)
-        yield a, a + len(b), kind, title, b
+        # The F5 wakeup routine now shares pm.o's RAM section with seven
+        # SDK functions. Keep its own comparison and negative control.
+        if kind == "pm" and title == "pm_ram_code":
+            _, symbols, _ = read_object(data)
+            (start,) = [value & ~1 for name, value, _, _ in symbols if name == "cpu_wakeup_init"]
+            if not a < start < a + len(b):
+                raise ValueError("cpu_wakeup_init outside PM RAM section")
+            yield a, start, kind, title, b[: start - a]
+            yield start, a + len(b), "c", "pm_cpu_wakeup_init", b[start - a :]
+        else:
+            yield a, a + len(b), kind, title, b
         pos = a + len(b)
     if contiguous and pos == len(stock) - 4:
         yield pos, len(stock), "crc", "crc32", (crc ^ 0xFFFFFFFF).to_bytes(4, "little")

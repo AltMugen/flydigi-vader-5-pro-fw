@@ -76,7 +76,7 @@ typedef void (*UsbCallback)(u8, u32, u16);
 extern UsbCallback callback_slot;
 
 /* The RF chip reads 20 bytes from the factory settings page. */
-typedef union __attribute__((packed)) {
+typedef union {
     u8 bytes[20];
     u32 id;
 } TxSettings;

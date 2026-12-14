@@ -210,4 +210,3 @@ c 4eec storage append_record
 c 4a74 cycle run_cycle
 c 3ba4 update update_request
 c 5da8 checksum check_image_crc
-c 19f0 wakeup cpu_wakeup_init

@@ -33,13 +33,13 @@ typedef struct {
     u16 index;
     u8 bytes[BLOCK_DATA_BYTES];
     u16 crc;
-} __attribute__((packed, may_alias)) Block;
+} __attribute__((may_alias)) Block;
 
 typedef struct {
     u8 tag[2];
     u16 length;
     Block blocks[];
-} __attribute__((packed, may_alias)) Message;
+} __attribute__((may_alias)) Message;
 
 typedef char check_block_layout
     [sizeof(Block) == BLOCK_WIRE_BYTES && offsetof(Block, crc) == BLOCK_CRC_OFFSET ? 1 : -1];

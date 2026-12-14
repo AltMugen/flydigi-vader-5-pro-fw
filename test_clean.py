@@ -29,6 +29,8 @@ def clean_build():
             "symbols.ld",
         )
     ]
+    (project / "driver").mkdir()
+    files.append(ROOT / "driver" / "pm.c")
     files.extend(ROOT.glob("*.c"))
     files.extend(ROOT.glob("*.h"))
     for src in files:

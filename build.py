@@ -41,7 +41,7 @@ def run(prog, *args):
     return r.stdout
 
 
-def compile_obj(target, src, *extra):
+def compile_obj(target, src):
     run(
         "gcc",
         *FLAGS,
@@ -51,7 +51,6 @@ def compile_obj(target, src, *extra):
         CHIP / "drivers",
         "-I",
         SDK / "common",
-        *extra,
         "-c",
         src,
         "-o",
@@ -96,7 +95,7 @@ def build():
             if group == "lib":
                 (O / (obj + ".o")).write_bytes(lib[obj + ".o"])
             elif group == "pm":
-                compile_obj(obj, ROOT / "pm.c", "-fno-inline")
+                compile_obj(obj, ROOT / "driver" / "pm.c")
             elif group in ["c", "meta", "data"]:
                 compile_obj(obj, ROOT / (obj + ".c"))
             elif obj == "boot":
