@@ -44,7 +44,6 @@ $(BUILD):
 
 # The B80 library calls even the small clock and IRQ helpers out of line.
 $(BUILD)/pm.o: CFLAGS += -fno-inline
-$(BUILD)/routes.o: CFLAGS += -fno-tree-forwprop
 $(BUILD)/input.o: CFLAGS += -fno-tree-vrp -fno-gcse
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)

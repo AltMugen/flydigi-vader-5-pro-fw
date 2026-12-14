@@ -48,6 +48,13 @@ void select_report(void)
     }
 }
 
+static int valid_peer_id(u32 id)
+{
+    if (id != 0 && id != ~0u && id != 32)
+        return 1;
+    return 0;
+}
+
 void init_link(void)
 {
     u32 token = (tx_settings.id & ~255u) | 1;
@@ -58,29 +65,25 @@ void init_link(void)
     p[4] = token >> 8;
     p[5] = token >> 16;
     p[6] = token >> 24;
-    u8 pairing_active;
-    if (unit_id.raw == 0 || unit_id.raw == ~0u || __builtin_expect(unit_id.raw == 32, 1)) {
+
+    if (valid_peer_id(unit_id.raw)) {
+        known_peer = 1;
+    } else {
         known_peer = 0;
         begin_pairing();
-        pairing_active = pairing_enabled;
-        if (!__builtin_expect(!!pairing_active, 1))
-            goto paired;
-    pairing:
-        link_state = LINK_PAIRING;
-        state_tick = SYSTEM_TICK;
-    } else {
-        known_peer = 1;
-        pairing_active = pairing_enabled;
-        if (pairing_active)
-            goto pairing;
-    paired:
+    }
+
+    if (!pairing_enabled) {
         link_state = LINK_PAIRED;
         rx_wait = PAIRED_RX_WAIT;
         state_tick = SYSTEM_TICK;
-        /* The two incoming paths both have pairing_active == 0. */
-        link_timer = pairing_active;
+        link_timer = 0;
         link_tick = SYSTEM_TICK;
+    } else {
+        link_state = LINK_PAIRING;
+        state_tick = SYSTEM_TICK;
     }
+
     tx_phase = TX_IDLE;
     ready = 0;
     sending_ef = 0;
@@ -98,25 +101,21 @@ void handle_output(const u8 *src, u32 len)
     host_size = n;
     u8 *p = host_packet;
     memcpy(p, src, n);
-    if (__builtin_expect(!p[0], 0)) {
-        if (p[1] == 8) {
-            p[0] = SYNC_FIRST;
-            p[1] = SYNC_SECOND;
-            p[2] = CMD_OUTPUT;
+    if (!p[0] && p[1] == 8) {
+        p[0] = SYNC_FIRST;
+        p[1] = SYNC_SECOND;
+        p[2] = CMD_OUTPUT;
+        p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
+        remember_output(p, REPORT_SIZE);
+        uart_reply(REPORT_SIZE, p);
+    } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
+        if (p[2] == CMD_MODE) {
+            report_mode(p, n);
+        } else if (p[2] == CMD_VERSION) {
+            report_version(p, n);
+        } else {
             p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
-            remember_output(p, REPORT_SIZE);
             uart_reply(REPORT_SIZE, p);
-        }
-    } else if (__builtin_expect(p[0] == SYNC_FIRST, 1)) {
-        if (__builtin_expect(p[1] == SYNC_SECOND, 0)) {
-            u8 version_request = p[2] == CMD_VERSION;
-            if (p[2] == CMD_MODE) {
-                report_mode(p, n);
-            } else if (!version_request) {
-                p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
-                uart_reply(REPORT_SIZE, p);
-            } else
-                report_version(p, n);
         }
     } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
         send_other(p, REPORT_SIZE);

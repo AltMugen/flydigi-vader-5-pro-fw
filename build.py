@@ -42,9 +42,6 @@ def run(prog, *args):
 
 
 def compile_obj(target, src, *extra):
-    if src == ROOT / "routes.c":
-        # Preserve the local predicates through the branch prediction pass.
-        extra = (*extra, "-fno-tree-forwprop")
     if src == ROOT / "input.c":
         # Keep both halves of the packed mouse delta live through the dx store.
         extra = (*extra, "-fno-tree-vrp", "-fno-gcse")
