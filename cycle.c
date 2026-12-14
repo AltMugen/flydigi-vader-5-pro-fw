@@ -83,6 +83,19 @@ static inline void run_radio(void)
     }
 }
 
+static int is_emi(int mode)
+{
+    if (mode == MODE_EMI)
+        return 1;
+    return 0;
+}
+
+static inline void start_tone(void)
+{
+    single_tone(emi_state[2], emi_state[1]);
+    emi_state[0] = 2;
+}
+
 static inline void notify_controller(void)
 {
     if (system_ready == 1) {
@@ -115,7 +128,7 @@ static inline void notify_controller(void)
                 config[CFG_NOTIFY] = 1;
         }
     }
-    if (__builtin_expect(!config[CFG_NOTIFY], 1))
+    if (!config[CFG_NOTIFY])
         return;
 
 notify:
@@ -163,26 +176,24 @@ void run_cycle(void)
         }
     }
 
-    const u8 mode = config[CFG_MODE];
+    const int mode = config[CFG_MODE];
     if (mode == MODE_RADIO)
         run_radio();
     else if (mode == MODE_USB)
         repeat_output();
-    else if (mode == MODE_EMI) {
-        if (emi_state[0] == 1)
-            goto tone;
-        if (emi_state[0] == 3) {
+    else if (is_emi(mode)) {
+        if (emi_state[0] == 1) {
+            start_tone();
+        } else if (emi_state[0] == 3) {
             rf_emi_stop();
             sleep_us(50000);
-        tone:
-            single_tone(emi_state[2], emi_state[1]);
-            emi_state[0] = 2;
+            start_tone();
         }
     } else {
         goto notify;
     }
     /* The active mode is sampled again even when EMI was idle. */
-    if (*(volatile u8 *)&config[CFG_MODE] == MODE_EMI)
+    if (config[CFG_MODE] == MODE_EMI)
         goto stats;
 notify:
     notify_controller();
