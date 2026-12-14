@@ -66,7 +66,7 @@ $(BUILD)/div_mod.o: $(F5_SDK)/common/div_mod.S Makefile | $(BUILD)
 
 # Fill the two reserved bytes in a private copy of the SDK vectors.
 $(BUILD)/boot.S: $(CHIP)/boot/cstartup_flash.S Makefile | $(BUILD)
-	sed '/^[[:space:]]*\.org[[:space:]]*0x8[[:space:]]*$$/i\ .org 6; .short 0x025d' $< > $@
+	sed '/^[[:space:]]*\.org[[:space:]]*0x8[[:space:]]*$$/i\ .org 6; .short 0x025d' "$(abspath $<)" > $@
 	@grep -q '0x025d' $@
 
 $(BUILD)/boot.o: $(BUILD)/boot.S Makefile
@@ -109,7 +109,8 @@ exact: $(IMAGE).bin
 	@echo "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec  $<" | sha256sum -c -
 
 check: exact
-	$(PYTHON) -B check.py
+	$(MAKE) all
+	$(PYTHON) -B check.py --make
 
 clean:
 	@rm -f $(foreach dir,out/make out/make-exact,\
