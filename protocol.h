@@ -15,6 +15,8 @@ enum {
     USB_KEY_COUNT = 6,
     VENDOR_SIZE = 64,
     VENDOR_REPORT_ID = 5,
+    CMD_OUTPUT_STATE = 0x53,
+    CMD_OUTPUT_TIMED = 0x57,
     CMD_OUTPUT = 0xba,
     CMD_VERSION = 0xe0,
     CMD_INPUT = 0xee,
@@ -36,6 +38,10 @@ enum { TONE_EXIT, TONE_SET, TONE_STOP, TONE_QUERY };
 enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
 
 enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };
+
+/* Constants for the EE/F0 link report sent over UART. */
+enum { TRANSPORT_USB = 1, TRANSPORT_RADIO = 2 };
+enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
 
 enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
 enum { RF_KIND_PAIR = 1, RF_KIND_DATA = 2 };
@@ -106,7 +112,7 @@ typedef struct {
 STATIC_ASSERT(axis_offset, offsetof(XReport, axes) == 6);
 STATIC_ASSERT(xinput_report_size, sizeof(XReport) == XINPUT_SIZE);
 
-/* Both EE and EF occupy one report. EE byte 3 selects the payload format. */
+/* EE byte 3 selects the payload format. EF uses the same frame size. */
 typedef union {
     u8 bytes[REPORT_SIZE];
     struct {
@@ -114,14 +120,32 @@ typedef union {
         union {
             u8 payload[sizeof(FullInput)];
             FullInput input;
+            /* The XInput motor bytes keep their offsets in a 0xBA report. */
+            struct {
+                u8 low_frequency, high_frequency;
+            } rumble;
             struct {
                 u8 type, value;
             };
+            struct {
+                u8 type, transport, peer, version_lo, version_hi;
+            } link;
         };
         u8 checksum;
     };
 } Report;
 STATIC_ASSERT(radio_report_size, sizeof(Report) == REPORT_SIZE);
+STATIC_ASSERT(link_status_layout,
+              offsetof(Report, link.transport) == 4 && offsetof(Report, link.version_hi) == 7);
+STATIC_ASSERT(rumble_layout, offsetof(Report, rumble.low_frequency) == 3 &&
+                                 offsetof(Report, rumble.high_frequency) == 4);
+
+u8 byte_sum(const u8 *p, unsigned n);
+
+static inline u8 report_checksum(const u8 *report)
+{
+    return byte_sum(report + offsetof(Report, command), REPORT_SUM_BYTES);
+}
 
 /* A 64-byte vendor report can carry up to three update blocks. */
 enum { BLOCK_DATA_BYTES = 16, BLOCK_CRC_OFFSET = 18, BLOCK_WIRE_BYTES = 20 };

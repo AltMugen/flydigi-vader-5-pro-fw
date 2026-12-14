@@ -64,6 +64,12 @@ def convert(raw, start):
             continue
         codes[p] = ins.mnemonic + " " + ins.op_str
         mem[p : p + ins.size] = op
+        if p == 0x5050 and x == 0x469F:  # track_output dispatches through MOV PC, R3
+            table = struct.unpack_from("<I", raw, 0x50A8)[0]
+            targets = struct.unpack_from("<19I", raw, table)
+            assert all(0x5010 <= addr < 0x50A8 and addr % 2 == 0 for addr in targets)
+            todo.extend(targets)
+            continue
         if 0xD000 <= x < 0xDE00 or x >= 0xE000:
             todo.append(ins.operands[0].imm)
             if 0xE000 <= x < 0xE800:

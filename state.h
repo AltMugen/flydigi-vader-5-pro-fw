@@ -81,7 +81,7 @@ extern Report last_ef_report, ee_cache;
 extern u8 ee_group_mask, ee_cache_pending;
 extern u8 last_report_length, host_payload_length;
 extern u16 report_timeout;
-extern Command command_storage[12], reply_storage[12];
+extern Command command_storage[COMMAND_SLOTS], reply_storage[COMMAND_SLOTS];
 extern u8 short_command_packets[8][8], usb_tx_pool[4][80];
 
 /* USB endpoints */

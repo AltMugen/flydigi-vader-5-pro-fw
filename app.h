@@ -62,7 +62,7 @@ void track_output(const u8 *p, u32 len);
 void expire_output(void);
 int output_active(const u8 *p, u32 len);
 void configure_uart(void);
-void remember_output(const u8 *p, u8 n);
+void remember_output(const Report *p, u8 n);
 void repeat_output(void);
 
 /* endpoints.c */
@@ -73,7 +73,6 @@ int send_mouse(u8 buttons, int x, int y, int scroll);
 int send_consumer(u8 buttons);
 int send_system(u16 buttons);
 void uart_reply(u8 size, const void *data);
-u8 byte_sum(const u8 *p, unsigned n);
 void reset_queues(void);
 
 /* input.c */

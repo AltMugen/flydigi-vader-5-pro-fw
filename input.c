@@ -17,7 +17,6 @@ u8 host_payload_length = 0;
 
 u8 default_input_mode = 1;
 
-/* Stock uses 12 slots and index & 11, so slots 4 through 7 are skipped. */
 Queue uart_reply_queue = QUEUE_INIT(reply_storage);
 Queue radio_command_queue = QUEUE_INIT(command_storage);
 
@@ -138,7 +137,7 @@ _attribute_ram_code_sec_ int parse_input(void)
     const u8 *raw = uart_rx_frame.payload;
     const bool synced = raw[0] == SYNC_FIRST && raw[1] == SYNC_SECOND;
     if (!synced || !valid_report_length(uart_rx_frame.n) ||
-        byte_sum(raw + 2, REPORT_SUM_BYTES) != raw[REPORT_SIZE - 1])
+        report_checksum(raw) != raw[REPORT_SIZE - 1])
         return 0;
 
     memcpy(last_uart_input, raw, REPORT_SIZE);
@@ -155,7 +154,7 @@ _attribute_ram_code_sec_ void send_reply(void)
         if (first->length > REPORT_SIZE)
             first->length = REPORT_SIZE;
         memcpy(msg, first->data, first->length);
-        msg[REPORT_SIZE - 1] = byte_sum(msg + 2, REPORT_SUM_BYTES);
+        msg[REPORT_SIZE - 1] = report_checksum(msg);
         uart_reply(REPORT_SIZE, msg);
         queue_pop(&uart_reply_queue);
     } else if (uart_reply_pending == 1) {
@@ -166,19 +165,20 @@ _attribute_ram_code_sec_ void send_reply(void)
 
 int report_changed(const u8 *report, u8 n)
 {
-    int changed = 0;
     if (n != last_report_length) {
         last_report_length = n;
         for (u8 i = 0; i < n; i++)
             last_radio_report[i] = report[i];
-        changed = 1;
-    } else {
-        last_report_length = n;
-        for (u8 i = 0; i < n; i++) {
-            if (report[i] != last_radio_report[i]) {
-                last_radio_report[i] = report[i];
-                changed = 1;
-            }
+        return 1;
+    }
+
+    /* The equal-length path also stores the length before comparing bytes. */
+    last_report_length = n;
+    int changed = 0;
+    for (u8 i = 0; i < n; i++) {
+        if (report[i] != last_radio_report[i]) {
+            last_radio_report[i] = report[i];
+            changed = 1;
         }
     }
     return changed;

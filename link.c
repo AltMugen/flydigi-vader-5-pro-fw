@@ -19,6 +19,9 @@ u16 stat_0x8431DC = 0;
 
 enum {
     PAIRED_RX_WAIT = 550,
+    REPORT_CACHE_MS = 900,
+    DATA_RADIO_LENGTH = sizeof(Packet) - offsetof(Packet, kind),
+    DATA_DMA_LENGTH = DATA_RADIO_LENGTH + 1,
     PAIR_RADIO_LENGTH = sizeof(PairPacket) - sizeof(u32),
     PAIR_DMA_LENGTH = PAIR_RADIO_LENGTH + 1
 };
@@ -29,7 +32,7 @@ static PairPacket pair_packet = {.dma_length = PAIR_DMA_LENGTH,
                                  .peer = 0x0c0c0c0c,
                                  .token = 0x0c0c0c0c};
 Packet tx = {
-    .dma_length = sizeof tx.body + 2, .radio_length = sizeof tx.body + 1, .kind = RF_KIND_DATA};
+    .dma_length = DATA_DMA_LENGTH, .radio_length = DATA_RADIO_LENGTH, .kind = RF_KIND_DATA};
 u8 last_ef = 1;
 
 static int valid_peer_id(u32 id)
@@ -230,7 +233,7 @@ int stage_command(void)
         queue_pop(&radio_command_queue);
         return 0;
     }
-    tx.radio_length = sizeof tx.body + 1;
+    tx.radio_length = DATA_RADIO_LENGTH;
     memcpy(tx.body, item->data, length);
     return 1;
 }
@@ -246,7 +249,7 @@ void prepare_frame(void)
         tx.body[1] = link_rx_seq;
     } else if (!stage_command()) {
         select_report();
-        tx.radio_length = sizeof tx.body + 1;
+        tx.radio_length = DATA_RADIO_LENGTH;
     }
     const int tail = tx.radio_length - 1 - RF_TRAILER_SIZE;
     tx.body[tail] = link_rx_seq;
@@ -373,7 +376,7 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
     if (p->report.command != 0x12 && p->report.command != 0xfa && p->report.command != CMD_OUTPUT) {
         if (!report_changed(p->body, n - RF_TRAILER_SIZE))
             return;
-        report_timeout = 900;
+        report_timeout = REPORT_CACHE_MS;
         if (p->report.command == CMD_CHANNEL_STATS) {
             if (p->report.value == 1)
                 app_config.channel_stats = 1;
@@ -394,7 +397,7 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
     }
     u8 msg[REPORT_SIZE] = {0};
     memcpy(msg, p->body, (u8)(n > REPORT_SIZE ? REPORT_SIZE : n));
-    msg[REPORT_SIZE - 1] = byte_sum(msg + 2, REPORT_SUM_BYTES);
+    msg[REPORT_SIZE - 1] = report_checksum(msg);
     uart_reply(REPORT_SIZE, msg);
 }
 

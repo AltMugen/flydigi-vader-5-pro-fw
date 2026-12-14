@@ -16,7 +16,8 @@ static u32 output_start_tick = 0;
 
 u8 desktop_active = PATH_STARTUP;
 
-enum { OUTPUT_TIMED = BIT(4), REPEAT_CONTINUOUS = 0xff };
+enum { OUTPUT_TIMED = BIT(4), OUTPUT_TIMEOUT_MS = 50 };
+enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOUS = 0xff };
 
 typedef struct {
     u16 mask, limit;
@@ -101,42 +102,44 @@ void track_output(const u8 *p, u32 len)
 {
     if ((u8)len < REPORT_SIZE || !p || p[0] != SYNC_FIRST || p[1] != SYNC_SECOND)
         return;
-    if (p[2] == 0x57) {
-        if (p[3] == 27) {
+    enum { COMMAND = 2, LENGTH, OPERATION, TARGET, STATE };
+    if (p[COMMAND] == CMD_OUTPUT_TIMED) {
+        if (p[LENGTH] == 27) {
             output_flags |= OUTPUT_TIMED;
             output_start_tick = clock_time();
         }
-    } else if (p[2] == 0x53 && p[3] > 4 && p[3] < 30 && p[4] == 1) {
-        u8 mask, state;
-        switch (p[5]) {
+    } else if (p[COMMAND] == CMD_OUTPUT_STATE && p[LENGTH] > 4 && p[LENGTH] < 30 &&
+               p[OPERATION] == 1) {
+        u8 mask, active_state;
+        switch (p[TARGET]) {
             case 0:
                 mask = 1;
-                state = 3;
+                active_state = 3;
                 break;
             case 1:
                 mask = 2;
-                state = 3;
+                active_state = 3;
                 break;
             case 2:
                 mask = 3;
-                state = 3;
+                active_state = 3;
                 break;
-            case 16:
+            case 0x10:
                 mask = 4;
-                state = 2;
+                active_state = 2;
                 break;
-            case 17:
+            case 0x11:
                 mask = 8;
-                state = 2;
+                active_state = 2;
                 break;
-            case 18:
+            case 0x12:
                 mask = 12;
-                state = 2;
+                active_state = 2;
                 break;
             default:
                 return;
         }
-        if (p[6] == state)
+        if (p[STATE] == active_state)
             output_flags |= mask;
         else
             output_flags &= ~mask;
@@ -145,7 +148,9 @@ void track_output(const u8 *p, u32 len)
 
 void expire_output(void)
 {
-    if ((output_flags & OUTPUT_TIMED) && clock_time_exceed(output_start_tick, 50 * 1000))
+    /* Timing out a 0x57 command clears the 0x53 flags too. */
+    if ((output_flags & OUTPUT_TIMED) &&
+        clock_time_exceed(output_start_tick, OUTPUT_TIMEOUT_MS * 1000))
         output_flags = 0;
 }
 
@@ -173,13 +178,14 @@ void configure_uart(void)
     uart_reply_pending = 0;
 }
 
-void remember_output(const u8 *p, u8 n)
+/* When both motors stop, send two more copies of the stop report. */
+void remember_output(const Report *p, u8 n)
 {
-    if (!p[3] && !p[4])
-        app_config.output_repeats = 2;
+    if (!p->rumble.low_frequency && !p->rumble.high_frequency)
+        app_config.output_repeats = STOP_REPEATS;
     else
         app_config.output_repeats = REPEAT_CONTINUOUS;
-    memcpy(output_copy, p, n);
+    memcpy(output_copy, p->bytes, n);
 }
 
 void repeat_output(void)
@@ -188,10 +194,10 @@ void repeat_output(void)
         if (app_config.output_repeats)
             app_config.output_repeats = 0;
         repeat_counter = 0;
-    } else if (clock_time_exceed(repeat_time, 10 * 1000)) {
+    } else if (clock_time_exceed(repeat_time, REPEAT_TICK_MS * 1000)) {
         repeat_time = clock_time();
         if (app_config.output_repeats) {
-            if (++repeat_counter >= 5) {
+            if (++repeat_counter >= REPEAT_TICKS) {
                 repeat_counter = 0;
                 if (app_config.output_repeats != REPEAT_CONTINUOUS)
                     --app_config.output_repeats;

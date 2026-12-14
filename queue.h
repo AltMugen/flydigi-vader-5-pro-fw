@@ -2,7 +2,11 @@
 #define F5_QUEUE_H
 #include "platform.h"
 
-/* A radio command is retired after two peer sequence changes. */
+/* The stock mask uses slots - 1 even for the two 12-slot queues.
+ * A burst starting at zero overwrites the first four slots at indices 4..7. */
+enum { COMMAND_SLOTS = 12, COMMAND_REPEATS = 2 };
+
+/* Each peer sequence change consumes one repeat. */
 typedef struct {
     u8 length, repeats;
     u8 data[37];

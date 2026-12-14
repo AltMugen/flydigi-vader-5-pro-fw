@@ -19,32 +19,33 @@ u8 reserved_after_stats[76];
 u16 stat_0x8439A8;
 u8 reserved_after_stat_39a8[8];
 
+/* Cached states used to detect changes before sending an EE/F0 report. */
 enum { STATUS_UNSYNCED = 1, STATUS_PAIRING, STATUS_SYNCED };
 static u8 previous_mode = MODE_RADIO;
 
 static void send_link_status(void)
 {
-    u8 msg[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_INPUT, INPUT_LINK_STATUS};
+    Report msg = {{SYNC_FIRST, SYNC_SECOND, CMD_INPUT, INPUT_LINK_STATUS}};
     if (app_config.mode == MODE_USB) {
-        msg[4] = 1;
-        msg[5] = 2;
+        msg.link.transport = TRANSPORT_USB;
+        msg.link.peer = PEER_UNAVAILABLE;
     } else {
-        msg[4] = 2;
+        msg.link.transport = TRANSPORT_RADIO;
         if (radio_link_state < LINK_PAIRED) {
-            msg[5] = 2;
+            msg.link.peer = PEER_UNAVAILABLE;
             last_connection_status = STATUS_PAIRING;
         } else if (!peer_synced) {
-            msg[5] = 0;
+            msg.link.peer = PEER_UNSYNCED;
             last_connection_status = STATUS_UNSYNCED;
         } else {
-            msg[5] = 1;
+            msg.link.peer = PEER_SYNCED;
             last_connection_status = STATUS_SYNCED;
         }
     }
-    msg[6] = RF_VERSION_LO;
-    msg[7] = RF_VERSION_HI;
-    msg[REPORT_SIZE - 1] = byte_sum(msg + 2, REPORT_SUM_BYTES);
-    uart_reply(REPORT_SIZE, msg);
+    msg.link.version_lo = RF_VERSION_LO;
+    msg.link.version_hi = RF_VERSION_HI;
+    msg.checksum = report_checksum(msg.bytes);
+    uart_reply(REPORT_SIZE, msg.bytes);
     app_config.notify = 0;
 }
 
@@ -122,10 +123,13 @@ static inline void update_packet_counts(void)
         if (!clock_time_exceed(sample_start, 1000 * 1000))
             return;
         u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, 1};
-        cmd[5] = packet_counter[PACKETS_SENT] + 1;
-        cmd[6] = (packet_counter[PACKETS_SENT] + 1) >> 8;
-        cmd[9] = packet_counter[PACKETS_RECEIVED];
-        cmd[10] = packet_counter[PACKETS_RECEIVED] >> 8;
+        enum { SENT_OFFSET = 5, RECEIVED_OFFSET = 9 };
+        const int sent = packet_counter[PACKETS_SENT] + 1;
+        cmd[SENT_OFFSET] = sent;
+        cmd[SENT_OFFSET + 1] = sent >> 8;
+        const u16 received = packet_counter[PACKETS_RECEIVED];
+        cmd[RECEIVED_OFFSET] = received;
+        cmd[RECEIVED_OFFSET + 1] = received >> 8;
         if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
             sample_start = clock_time();
             app_config.packet_counts = COUNTS_SEND_RESET;
@@ -143,11 +147,13 @@ static inline void update_channel_stats(void)
     channel_stats_tick = clock_time();
     if (app_config.channel_stats == 1 && !queue_size(&radio_command_queue)) {
         u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_CHANNEL_STATS, 1};
-        cmd[5] = rx_window_timeouts;
-        cmd[6] = rx_window_timeouts >> 8;
+        enum { TIMEOUTS_OFFSET = 5, MISSES_OFFSET = 7 };
+        /* Stock samples this volatile counter once per byte. */
+        cmd[TIMEOUTS_OFFSET] = rx_window_timeouts;
+        cmd[TIMEOUTS_OFFSET + 1] = rx_window_timeouts >> 8;
         for (int i = 0; i < CHANNEL_COUNT; i++)
-            cmd[i + 7] = current_misses[i];
-        cmd[17] = 2;
+            cmd[MISSES_OFFSET + i] = current_misses[i];
+        cmd[MISSES_OFFSET + CHANNEL_COUNT] = 2;
         queue_command(&radio_command_queue, cmd, REPORT_SIZE);
     }
     score_channels();

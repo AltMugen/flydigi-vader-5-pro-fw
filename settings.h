@@ -33,7 +33,7 @@ typedef struct {
 STATIC_ASSERT(device_info_size, sizeof(DeviceInfo) == 8);
 
 enum { DEFAULT_LINK_OPTION = 8 };
-b
+
 /* F5 keeps a second copy of the pairing token. The header matches the DMA and
  * radio length convention. Only pair_packet is submitted for pairing. */
 typedef struct {

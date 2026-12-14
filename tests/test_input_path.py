@@ -115,6 +115,42 @@ def direct_paths(raw):
     print("desktop: EP2 busy retry, keyboard timeout boundary, explicit release and mouse passed")
 
 
+def radio_queue(raw):
+    """Force five UART messages to arrive before the first radio command is retired."""
+    parser = UsbCall(raw, 0xFC0)
+    stage, pop = Routine(raw, 0x47B4), Routine(raw, 0x36C0)
+    queue = 0x2D7C
+    ram = initial(raw)
+    ram[0x2C26] = 2  # USB IRQ path
+    ram[0x3866] = 1  # radio mode
+    # Five ordinary gamepad reports update the EE cache independently of the queue.
+    for buttons in range(1, 6):
+        input_message(ram, buttons)
+        sent = parser.invoke(ram, 1)
+        assert not sent and parser.result
+        assert ram[0x3465:0x3467] == struct.pack("<H", buttons)
+    assert ram[queue + 6 : queue + 8] == b"\0\0"
+
+    commands = []
+    for mode in range(1, 6):
+        commands.append(input_message(ram, kind=6, flags=mode))
+        sent = parser.invoke(ram, 1)
+        assert not sent and parser.result
+        assert ram[queue + 6] == mode
+
+    # The factory's index & 11 overwrites slot zero with the fifth command.
+    # Pop once per completed command, bypassing the two sequence changes.
+    for index in (4, 1, 2, 3, 4):
+        _, out = stage.call(bytes(ram))
+        assert stage.result and out[0x2C02:0x2C22] == commands[index]
+        ram[: len(out)] = out
+        _, out = pop.call(bytes(ram), 0x840000 + queue)
+        ram[: len(out)] = out
+    stage.call(bytes(ram))
+    assert not stage.result
+    print("radio queue: gamepad reports bypass it, five pending axis commands stage as 5 2 3 4 5")
+
+
 def compare_parsers():
     import random
 
@@ -179,5 +215,6 @@ if __name__ == "__main__":
         print(name)
         cached_release(image)
         direct_paths(image)
+        radio_queue(image)
     compare_parsers()
     score_channels()

@@ -311,6 +311,61 @@ def output():
     pair.finish("handle_output")
 
 
+def rumble():
+    """Check the XInput output conversion, periodic sends and cancellation."""
+    convert = Pair(0x5A04, {UART_REPLY})
+    repeat = Pair(0x51D0, {UART_REPLY})
+    for low, high in ((0, 0), (0x88, 0), (0, 0xCC), (0xFF, 0xFF)):
+        ram = bytearray(0x4000)
+        ram[0x600:0x608] = bytes((0, 8, 0, low, high, 0, 0, 0))
+        msg = bytearray(32)
+        msg[:5] = bytes((0x5A, 0xA5, 0xBA, low, high))
+        msg[31] = sum(msg[2:31]) & 255
+        expected = [(UART_REPLY, 32, bytes(msg))]
+        trace, out, *_ = convert.check(ram, SCRATCH, 8)
+        assert trace == expected and out[0x3238:0x3258] == msg
+        running = bool(low or high)
+        assert out[0x3869] == (255 if running else 2)
+        ram[: len(out)] = out
+        for i in range(1, 17):
+            if i == 16:
+                ram[0x32FC] = 1
+            trace, out, *_ = repeat.check(ram, io={0x740: U32(160001 * i)})
+            send = i % 5 == 0 and (running or i <= 10)
+            assert trace == (expected if send else [])
+            ram[: len(out)] = out
+        assert ram[0x3869] == ram[0x3274] == 0
+    convert.finish("XInput rumble")
+    repeat.finish("repeat_output")
+
+
+def output_flags():
+    track = Pair(0x5010, set())
+    expire = Pair(0x50B8, set())
+    flags = 0x32FC
+    for target, state, previous in product(range(20), range(4), (0, 15)):
+        ram = bytearray(0x4000)
+        ram[flags] = previous
+        ram[0x600:0x607] = bytes((0x5A, 0xA5, 0x53, 5, 1, target, state))
+        _, out, *_ = track.check(ram, SCRATCH, 32)
+        mask = {0: 1, 1: 2, 2: 3, 16: 4, 17: 8, 18: 12}.get(target, 0)
+        active = state == (3 if target < 16 else 2)
+        assert out[flags] == (previous | mask if active else previous & ~mask)
+
+    ram = bytearray(0x4000)
+    ram[flags] = 15
+    ram[0x600:0x604] = bytes.fromhex("5aa5571b")
+    start = 0xFFFF0000
+    _, out, *_ = track.check(ram, SCRATCH, 32, io={0x740: U32(start)})
+    assert out[flags] == 31
+    ram[: len(out)] = out
+    for ticks, expected in ((800000, 31), (800001, 0)):
+        _, out, *_ = expire.check(ram, io={0x740: U32((start + ticks) & 0xFFFFFFFF)})
+        assert out[flags] == expected
+    track.finish("track_output")
+    expire.finish("expire_output across timer wrap")
+
+
 def block(index, payload):
     data = U16(index) + payload
     assert len(data) == 18
@@ -363,4 +418,6 @@ if __name__ == "__main__":
     hid_reports()
     radio_reports()
     output()
+    rumble()
+    output_flags()
     requests()

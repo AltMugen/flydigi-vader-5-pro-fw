@@ -63,6 +63,23 @@ class Cycle(Routine):
             if pc == 0xF88:
                 assert args[1][:4] == bytes.fromhex("5aa5eef0")
                 assert args[1][31] == sum(args[1][2:31]) & 255
+                mode = c.mem_read(0x843866, 1)[0]
+                if mode == 0:
+                    assert args[1][4:6] == bytes((1, 2))
+                else:
+                    paired = c.mem_read(0x843090, 1)[0] >= 3
+                    synced = c.mem_read(0x842FEC, 1)[0] != 0
+                    peer = int(synced) if paired else 2
+                    assert args[1][4:6] == bytes((2, peer))
+                    assert c.mem_read(0x842F93, 1)[0] == (1, 3, 2)[peer]
+                assert args[1][6:8] == bytes.fromhex("4810")
+            elif args[1][:4] == bytes.fromhex("5aa5fb01"):
+                sent, received = struct.unpack("<HH", c.mem_read(0x843084, 4))
+                assert args[1][5:11] == struct.pack("<H2xH", (sent + 1) & 0xFFFF, received)
+            elif args[1][:4] == bytes.fromhex("5aa5f801"):
+                assert args[1][5:7] == c.mem_read(0x842FF6, 2)
+                assert args[1][7:17] == c.mem_read(0x842F70, 20)[::2]
+                assert args[1][17] == 2
         self.events.append((pc, *args))
         if pc == 0x36C0:
             self.queued = 0

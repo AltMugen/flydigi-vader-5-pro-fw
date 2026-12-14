@@ -16,7 +16,7 @@ void queue_reset(Queue *q)
 
 int queue_push(Queue *q, const void *src, int n)
 {
-    if (((q->in - q->out) & 255) >= q->slots || (u32)n >= q->stride)
+    if (((q->in - q->out) & 0xff) >= q->slots || (u32)n >= q->stride)
         return -1;
     u8 *dst = queue_slot(q, q->in);
     q->in++;
@@ -49,7 +49,7 @@ int queue_command(Queue *q, const u8 *p, int n)
     if (n > (int)sizeof msg.data)
         return 0;
     msg.length = n;
-    msg.repeats = 2;
+    msg.repeats = COMMAND_REPEATS;
     for (u8 i = 0; i < n; i++)
         msg.data[i] = p[i];
     irq_disable();
@@ -64,6 +64,7 @@ int queue_command(Queue *q, const u8 *p, int n)
         }
     } else
         send = 1;
+    /* Stock returns the comparison result even when the queue is full. */
     if (send)
         queue_push(q, &msg, n + offsetof(Command, data));
     irq_enable();

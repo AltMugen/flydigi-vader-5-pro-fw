@@ -43,6 +43,7 @@ u8 reserved_after_input_buffer[24];
 union {
     u8 bytes[45];
     ModeRequest mode;
+    Report report;
 } host_frame;
 u8 reserved_after_frame[46];
 u16 stat_0x843ADA;
@@ -54,9 +55,9 @@ static u8 pending_xinput_report;
 u8 ee_group_mask = 0;
 static u8 ef_cache_pending;
 u8 ee_cache_pending = 0;
-Command command_storage[12] = {};
+Command command_storage[COMMAND_SLOTS] = {};
 u16 report_timeout = 0;
-Command reply_storage[12] = {};
+Command reply_storage[COMMAND_SLOTS] = {};
 static u8 pending_short;
 
 static void put_le16(u8 *dst, u16 value)
@@ -249,22 +250,23 @@ void handle_output(const u8 *src, u32 len)
     if (n > REPORT_SIZE)
         return;
     host_payload_length = n;
+    Report *report = &host_frame.report;
     u8 *p = host_frame.bytes;
     memcpy(p, src, n);
     if (!p[0] && p[1] == XINPUT_OUTPUT_SIZE) {
-        p[0] = SYNC_FIRST;
-        p[1] = SYNC_SECOND;
-        p[2] = CMD_OUTPUT;
-        p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
-        remember_output(p, REPORT_SIZE);
+        report->sync[0] = SYNC_FIRST;
+        report->sync[1] = SYNC_SECOND;
+        report->command = CMD_OUTPUT;
+        report->checksum = report_checksum(p);
+        remember_output(report, REPORT_SIZE);
         uart_reply(REPORT_SIZE, p);
     } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
-        if (p[2] == CMD_MODE) {
+        if (report->command == CMD_MODE) {
             report_mode(&host_frame.mode, n);
-        } else if (p[2] == CMD_VERSION) {
+        } else if (report->command == CMD_VERSION) {
             report_version(p, n);
         } else {
-            p[REPORT_SIZE - 1] = byte_sum(p + 2, REPORT_SUM_BYTES);
+            report->checksum = report_checksum(p);
             uart_reply(REPORT_SIZE, p);
         }
     } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
