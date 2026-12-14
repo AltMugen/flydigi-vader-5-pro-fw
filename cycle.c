@@ -4,6 +4,8 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 previous_mode = MODE_RADIO;
+
 static inline void notify_controller(void)
 {
     if (system_ready == 1) {
@@ -87,10 +89,10 @@ static inline void run_radio(void)
 {
     if (seq_changed) {
         seq_changed = 0;
-        if (queue_size(&command_queue)) {
-            u8 *entry = queue_front(&command_queue);
+        if (queue_size(&radio_command_queue)) {
+            u8 *entry = queue_front(&radio_command_queue);
             if (entry[1] && !--entry[1])
-                queue_pop(&command_queue);
+                queue_pop(&radio_command_queue);
         }
     }
     if (config[CFG_PACKET_COUNTS]) {
@@ -105,7 +107,7 @@ static inline void run_radio(void)
                 cmd[6] = (packet_counter.sent + 1) >> 8;
                 cmd[9] = packet_counter.received;
                 cmd[10] = packet_counter.received >> 8;
-                if (queue_command(&command_queue, cmd, REPORT_SIZE)) {
+                if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
                     count_start = SYSTEM_TICK;
                     config[CFG_PACKET_COUNTS] = 2;
                 }
@@ -117,7 +119,7 @@ static inline void run_radio(void)
             cmd[2] = CMD_PACKET_COUNTS;
             cmd[3] = 6;
             cmd[4] = 3;
-            if (queue_command(&command_queue, cmd, REPORT_SIZE)) {
+            if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
                 config[CFG_PACKET_COUNTS] = 3;
                 packet_counter.sent = 0;
                 packet_counter.received = 0;
@@ -128,7 +130,7 @@ static inline void run_radio(void)
     service_tx();
     if (SYSTEM_TICK - score_tick > TICKS_MS(1000)) {
         score_tick = SYSTEM_TICK;
-        if (config[CFG_CHANNEL_STATS] == 1 && !queue_size(&command_queue)) {
+        if (config[CFG_CHANNEL_STATS] == 1 && !queue_size(&radio_command_queue)) {
             u8 cmd[REPORT_SIZE] = {0};
             cmd[0] = SYNC_FIRST;
             cmd[1] = SYNC_SECOND;
@@ -139,7 +141,7 @@ static inline void run_radio(void)
             for (int i = 0; i < CHANNEL_COUNT; i++)
                 cmd[i + 7] = channel_misses[i];
             cmd[17] = 2;
-            queue_command(&command_queue, cmd, REPORT_SIZE);
+            queue_command(&radio_command_queue, cmd, REPORT_SIZE);
         }
         score_channels();
         timeout_count = 0;

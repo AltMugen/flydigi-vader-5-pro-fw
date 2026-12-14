@@ -3,7 +3,7 @@
 
 #include "state.h"
 
-extern u8 band_mode, last_ef, enabled, axis_mode, previous_mode;
+extern u8 band_mode, last_ef, default_input_mode, axis_mode, previous_mode;
 extern u8 channels[12] __attribute__((aligned(4))), scan_data[16] __attribute__((aligned(4)));
 extern const u8 hopping[10] __attribute__((aligned(4))), scan[15] __attribute__((aligned(4)));
 extern u32 defaults[19];

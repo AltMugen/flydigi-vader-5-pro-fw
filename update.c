@@ -5,6 +5,8 @@
 #include "b80_registers.h"
 #include "storage.h"
 
+Queue queue0 = {80, 4, 0, 0, queue0_storage};
+
 enum { VENDOR_REPORT_ID = 5 };
 
 typedef struct {

@@ -6,6 +6,10 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 desktop_active = PATH_STARTUP;
+const AxisMode axis_modes[6] = {{0xffc0, 0x7fc0}, {0xff00, 0x7f00}, {0xffc0, 0x7fc0},
+                                {0xfff0, 0x7fd0}, {0xff80, 0x7f80}, {0xffe0, 0x7fc0}};
+
 _attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode)
 {
     if (!axis)

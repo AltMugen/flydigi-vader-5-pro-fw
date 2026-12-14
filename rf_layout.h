@@ -19,7 +19,7 @@ typedef struct __attribute__((aligned(2))) {
 } PacketCounts;
 
 extern const AxisMode axis_modes[6];
-extern Queue command_queue, reply_queue;
+extern Queue uart_reply_queue, radio_command_queue;
 extern int queue_push(Queue *, const u8 *, int);
 extern u8 queue_size(Queue *);
 extern u8 *queue_front(Queue *);

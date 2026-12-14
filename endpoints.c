@@ -110,6 +110,6 @@ int send_system(u16 buttons)
 
 void reset_queues(void)
 {
-    queue_reset(&command_queue);
-    queue_reset(&reply_queue);
+    queue_reset(&radio_command_queue);
+    queue_reset(&uart_reply_queue);
 }

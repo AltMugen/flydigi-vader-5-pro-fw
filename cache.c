@@ -158,9 +158,9 @@ void request_reboot(void)
 void init_input_state(void)
 {
     InputState *s = &input_state;
-    if (enabled == 1)
+    if (default_input_mode == 1)
         s->mode = 3;
-    else if (!enabled)
+    else if (!default_input_mode)
         s->mode = 0xa5;
     s->lx = 128;
     s->ly = 128;

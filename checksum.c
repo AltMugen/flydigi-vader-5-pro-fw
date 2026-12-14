@@ -2,6 +2,15 @@
 #include "app.h"
 #include "storage.h"
 
+u32 image_crc_state = ~0u;
+
+/* Reflected CRC-32 table for a single nibble. */
+#define STEP(x)   (((x) >> 1) ^ (((x) & 1u) ? 0xedb88320u : 0u))
+#define NIBBLE(x) STEP(STEP(STEP(STEP(x))))
+const u32 crc4[16] = {NIBBLE(0),  NIBBLE(1),  NIBBLE(2),  NIBBLE(3), NIBBLE(4),  NIBBLE(5),
+                      NIBBLE(6),  NIBBLE(7),  NIBBLE(8),  NIBBLE(9), NIBBLE(10), NIBBLE(11),
+                      NIBBLE(12), NIBBLE(13), NIBBLE(14), NIBBLE(15)};
+
 int check_image_crc(u32 initial, u32 base)
 {
     u32 size, stored;

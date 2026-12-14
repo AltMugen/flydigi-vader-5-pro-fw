@@ -30,8 +30,8 @@ CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN
             -I$(CHIP) -I$(DRIVERS) -I$(F5_SDK)/common
 
 # The order of the objects determines the order of flash and RAM code.
-APP := tone irq control queue reports entry update radio link cycle storage \
-       host desktop usb endpoints input cache calibration checksum data metadata state
+APP := tone irq control queue reports settings entry update radio link cycle storage \
+       host desktop usb endpoints input cache calibration checksum metadata state
 SDK := string adc analog bsp clock emi flash gpio timer uart usbhw watchdog
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(SDK) $(APP)))
 DRIVER_DIR ?= $(BUILD)

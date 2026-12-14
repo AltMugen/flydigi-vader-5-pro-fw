@@ -21,7 +21,7 @@ SECTIONS
         *(.text)
         *string.o(.text.*)
         *adc.o(.text.*)
-        *emi.o(.text.rf_set_power_level_index_singletone .text.rf_set_channel_singletone)
+        *emi.o(.text.*_singletone)
         *tone.o(.text.*)
         *(EXCLUDE_FILE (*random.o *rf_drv.o) .text.*)
         *(.text.*)
@@ -29,26 +29,6 @@ SECTIONS
 
     .rodata :
     {
-        *flash.o(.rodata.C.0.*)
-        *data.o(.rodata.hopping)
-        *data.o(.rodata.scan)
-        *host.o(.rodata.track_output)
-        *data.o(.rodata.axis_modes)
-        *data.o(.rodata.masks)
-        *data.o(.rodata.diff_masks)
-        *usb.o(.rodata.xinput_zero)
-        *usb.o(.rodata.xinput_caps)
-        *usb.o(.rodata.configuration)
-        *usb.o(.rodata.language)
-        *usb.o(.rodata.os_string)
-        *usb.o(.rodata.os_header)
-        *usb.o(.rodata.private_hid)
-        *usb.o(.rodata.qualifier)
-        *usb.o(.rodata.desktop_hid)
-        *usb.o(.rodata.vendor_hid)
-        *usb.o(.rodata.os_compat)
-        *calibration.o(.rodata.load_calibration)
-        *data.o(.rodata.crc4)
         *(.rodata .rodata.*)
     }
 
@@ -58,10 +38,7 @@ SECTIONS
     .retention_data : AT(_rstored_)
     {
         _retention_data_start_ = .;
-        *adc.o(.retention_data)
-        *clock.o(.retention_data)
-        *flash.o(.retention_data)
-        *pm.o(.retention_data)
+        *(EXCLUDE_FILE (*random.o *rf_drv.o) .retention_data)
         *(.retention_data)
         . = ALIGN(4);
         _retention_data_end_ = .;
@@ -70,30 +47,6 @@ SECTIONS
     .data : AT(_dstored_)
     {
         _start_data_ = .;
-        *flash.o(.data.flash_support_mid)
-        *data.o(.data.defaults)
-        *data.o(.data.scan_data)
-        *data.o(.data.queue0)
-        *data.o(.data.link_params)
-        *data.o(.data.band_mode)
-        *data.o(.data.rx_wait)
-        *data.o(.data.channels)
-        *data.o(.data.pairing)
-        *data.o(.data.tx)
-        *data.o(.data.last_ef)
-        *data.o(.data.previous_mode)
-        *data.o(.data.desktop_active)
-        *data.o(.data.queue1)
-        *data.o(.data.report_buffer)
-        *data.o(.data.axis_mode)
-        *usb.o(.data.manufacturer)
-        *usb.o(.data.device)
-        *usb.o(.data.product)
-        *usb.o(.data.serial)
-        *data.o(.data.enabled)
-        *data.o(.data.reply_queue)
-        *data.o(.data.command_queue)
-        *data.o(.data.image_crc_state)
         *(.data .data.*)
         . = ALIGN(4);
         _end_data_ = .;

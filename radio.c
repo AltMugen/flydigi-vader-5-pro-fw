@@ -4,6 +4,9 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 *link_params = (u8 *)defaults + 17;
+u8 band_mode = 0xff;
+
 static inline void timing_pair(u32 addr, u8 value)
 {
     REG8(addr) = value;

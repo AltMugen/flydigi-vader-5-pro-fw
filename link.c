@@ -6,6 +6,12 @@
 #include "b80_registers.h"
 #include "storage.h"
 
+volatile u32 rx_wait = 350;
+u8 channels[12] = {5, 28, 56, 40, 8, 32, 75, 12, 36, 68};
+PairPacket pair_packet = {.fields = {11, 10, 1, {.raw = 0x0c0c0c0c}, 0x0c0c0c0c}};
+Packet tx = {36, 35, 2, {0}};
+u8 last_ef = 1;
+
 typedef struct {
     u8 dma[4], len, kind, body[58];
 } RxPacket;
@@ -77,7 +83,7 @@ void score_channels(void)
 void init_link(void)
 {
     u32 token = (tx_settings.id & ~255u) | 1;
-    pairing.fields.token = token;
+    pair_packet.fields.token = token;
     u8 *p = link_params;
     p[0] = 4;
     p[3] = token;
@@ -207,11 +213,11 @@ void retire(void)
 
 int stage_command(void)
 {
-    if (queue_size(&command_queue)) {
-        u8 *item = queue_front(&command_queue);
+    if (queue_size(&radio_command_queue)) {
+        u8 *item = queue_front(&radio_command_queue);
         u8 length = item[0];
         if (length > 32) {
-            queue_pop(&command_queue);
+            queue_pop(&radio_command_queue);
         } else {
             tx.radio_length = 35;
             memcpy(tx.body, item + 2, length);
@@ -262,12 +268,12 @@ void service_tx(void)
             else
                 rf_set_power_level_index(tx_settings.bytes[SETTING_TX_POWER]);
             link_seen = 0;
-            pairing.fields.radio_length = 10;
-            pairing.fields.dma_length = 11;
-            pairing.fields.kind = 1;
-            pairing.fields.peer.halves[0] = unit_id.halves[0];
-            pairing.fields.peer.halves[1] = unit_id.halves[1];
-            tx_ptr = &pairing;
+            pair_packet.fields.radio_length = 10;
+            pair_packet.fields.dma_length = 11;
+            pair_packet.fields.kind = 1;
+            pair_packet.fields.peer.halves[0] = unit_id.halves[0];
+            pair_packet.fields.peer.halves[1] = unit_id.halves[1];
+            tx_ptr = &pair_packet;
             active_kind = 1;
             ready = 1;
         } else if (link_state == LINK_PAIRED) {
@@ -382,7 +388,7 @@ _attribute_ram_code_sec_ void receive_payload(u8 *frame)
                     ack[2] = CMD_PACKET_COUNTS;
                     ack[3] = 6;
                     ack[4] = 3;
-                    if (queue_command(&command_queue, ack, REPORT_SIZE)) {
+                    if (queue_command(&radio_command_queue, ack, REPORT_SIZE)) {
                         config[CFG_PACKET_COUNTS] = 1;
                         packet_counter.sent = 0;
                         packet_counter.received = 0;
@@ -432,7 +438,7 @@ _attribute_ram_code_sec_ int accept_link(u8 *buf)
 {
     const PairFields *p = (const PairFields *)buf;
     if (link_state == LINK_PAIRING) {
-        if (p->kind == 1 && p->token == pairing.fields.token) {
+        if (p->kind == 1 && p->token == pair_packet.fields.token) {
             pair_flag = 1;
             if (unit_id.raw != p->peer.raw)
                 peer_changed = 1;

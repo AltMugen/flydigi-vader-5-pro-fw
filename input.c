@@ -5,6 +5,12 @@
 #include "app.h"
 #include "b80_registers.h"
 
+u8 default_input_mode = 1;
+
+/* Both rings keep the twelve slots used by the F5. */
+Queue uart_reply_queue = {39, 12, 0, 0, reply_storage};
+Queue radio_command_queue = {39, 12, 0, 0, command_storage};
+
 static int valid_report_length(u32 n)
 {
     if (n != REPORT_SIZE)
@@ -107,7 +113,7 @@ _attribute_ram_code_sec_ int parse_input(void)
             if (desktop_active == PATH_DIRECT_USB)
                 axis_mode = report_buffer.bytes[5];
             else if (config[CFG_MODE] == MODE_RADIO) {
-                queue_command(&command_queue, frame_data(report_buffer.bytes), REPORT_SIZE);
+                queue_command(&radio_command_queue, frame_data(report_buffer.bytes), REPORT_SIZE);
             }
         }
     } else if (desktop_active == PATH_DIRECT_USB) {
@@ -115,7 +121,7 @@ _attribute_ram_code_sec_ int parse_input(void)
         memcpy(copy, msg, REPORT_SIZE);
         send_other(copy, REPORT_SIZE);
     } else if (config[CFG_MODE] == MODE_RADIO)
-        queue_command(&command_queue, msg, REPORT_SIZE);
+        queue_command(&radio_command_queue, msg, REPORT_SIZE);
 
     memset(frame_data(report_buffer.bytes), 0, REPORT_SIZE);
     return 1;
@@ -123,15 +129,15 @@ _attribute_ram_code_sec_ int parse_input(void)
 
 _attribute_ram_code_sec_ void send_reply(void)
 {
-    if (queue_size(&reply_queue)) {
+    if (queue_size(&uart_reply_queue)) {
         u8 msg[REPORT_SIZE] = {0};
-        u8 *first = queue_front(&reply_queue);
+        u8 *first = queue_front(&uart_reply_queue);
         if (first[0] > REPORT_SIZE)
             first[0] = REPORT_SIZE;
         memcpy(msg, first + 2, first[0]);
         msg[REPORT_SIZE - 1] = byte_sum(msg + 2, REPORT_SUM_BYTES);
         uart_reply(REPORT_SIZE, msg);
-        queue_pop(&reply_queue);
+        queue_pop(&uart_reply_queue);
     } else if (reply_pending == 1) {
         reply_pending = 0;
         uart_reply(REPORT_SIZE, reply_packet);

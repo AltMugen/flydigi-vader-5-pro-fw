@@ -54,21 +54,12 @@ pm 5ee4 pm clock_time irq_disable pwm_kick_32k_pad.clone.1 pm_set_suspend_power_
 lib 606c random adc_rng_result rng_init random_generator_init rand
 lib 6274 rf_drv rf_mode_init rf_set_pri_2M_mode rf_set_channel rf_set_power_level_index rf_rx_buffer_set rf_turn_off_internal_cap rf_update_internal_cap
 sdk 6500 flash .rodata.C.0.*
-data 6510 data .rodata.hopping
-data 651c data .rodata.scan
-data 652c host .rodata.track_output
-data 6578 data .rodata.axis_modes
-data 6590 data .rodata.masks .rodata.diff_masks
-data 6598 usb .rodata.xinput_zero .rodata.xinput_caps
-data 65b4 usb .rodata.configuration
-data 6638 usb .rodata.language .rodata.os_string
-data 6650 usb .rodata.os_header .rodata.private_hid
-data 6684 usb .rodata.qualifier
-data 6690 usb .rodata.desktop_hid
-data 6758 usb .rodata.vendor_hid
-data 6778 usb .rodata.os_compat
+data 6510 settings .rodata.hopping .rodata.scan
+data 652c host .rodata.track_output .rodata.axis_modes
+data 6590 desktop .rodata.masks .rodata.diff_masks
+data 6598 usb .rodata.xinput_data_short .rodata.xinput_data_full .rodata.configuration_desc .rodata.language_desc .rodata.os_string_descriptor .rodata.ms_feature_header .rodata.controller_hid .rodata.device_qualifier .rodata.desktop_hid .rodata.vendor_control_hid .rodata.ms_compatible_id_descriptor
 data 67a0 calibration .rodata.load_calibration
-data 67bc data .rodata.crc4
+data 67bc checksum .rodata.crc4
 lib 67fc rf_drv .rodata.rf_chn_table
 sdk 680c adc .retention_data
 sdk 6818 clock .retention_data
@@ -77,14 +68,17 @@ pm 6824 pm .retention_data
 lib 685c random .retention_data
 lib 6864 rf_drv .retention_data
 sdk 6868 flash .data.flash_support_mid
-data 6878 data .data.defaults
-data 68c4 data .data.scan_data .data.queue0 .data.link_params .data.band_mode
-data 68e8 data .data.rx_wait .data.channels .data.pairing .data.tx .data.last_ef .data.previous_mode .data.desktop_active
-data 6934 data .data.queue1 .data.report_buffer .data.axis_mode
-data 6968 usb .data.manufacturer .data.device
-data 69d0 usb .data.product .data.serial
-data 6a78 data .data.enabled
-data 6a7c data .data.reply_queue .data.command_queue .data.image_crc_state
+data 6878 settings .data.defaults .data.scan_data
+data 68d4 update .data.queue0
+data 68e0 radio .data.link_params .data.band_mode
+data 68e8 link .data.rx_wait .data.channels .data.pair_packet .data.tx .data.last_ef
+data 6931 cycle .data.previous_mode
+data 6932 host .data.desktop_active
+data 6934 desktop .data.queue1 .data.report_buffer .data.axis_mode
+data 6968 usb .data.manufacturer_str .data.usb_device_desc .data.product_str .data.serial_str
+data 6a78 input .data.default_input_mode
+data 6a7c input .data.uart_reply_queue .data.radio_command_queue
+data 6a94 checksum .data.image_crc_state
 pm 6a98 pm .data.g_pm_r_delay_cycle .data.g_pm_early_wakeup_time_us
 lib 6aa4 otp .data.g_pce_timeout
 meta 6aa8 metadata .sdk_version
