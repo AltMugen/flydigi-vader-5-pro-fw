@@ -54,6 +54,7 @@ help:
 	@echo "make -j4 both         Build both images and verify SHA-256"
 	@echo "make verify           Compare both images and the SDK linker script"
 	@echo "make check            Run controller regression tests"
+	@echo "make -j4 check-both   Run both regression suites"
 	@echo "make clean            Remove build products for both targets"
 	@echo "Use TARGET=controller or TARGET=dongle with exact, compare or progress."
 
@@ -137,12 +138,14 @@ progress: $(IMAGE).bin
 	@echo "$(SHA256)  $(REFERENCE)" | sha256sum -c -
 	@$(PYTHON) -c 'import pathlib,sys; a,b=(pathlib.Path(x).read_bytes() for x in sys.argv[1:]); n=sum(x==y for x,y in zip(a,b)); print(f"{n}/{len(b)} equal positions ({100*n/len(b):.2f}%), {len(b)-n} different or missing, {max(0,len(a)-len(b))} extra")' "$<" "$(REFERENCE)"
 
-check: exact compare
+check: exact compare dev
 	cmp boot.link "$(F5_SDK)/project/tlsr_tc32/B80/boot.link"
-ifeq ($(TARGET),controller)
-	$(MAKE) dev
-	REFERENCE="$(REFERENCE)" OUT="$(OUT)" $(PYTHON) -B tests/check.py
-endif
+	F5_TARGET=$(TARGET) REFERENCE="$(REFERENCE)" OUT="$(OUT)" $(PYTHON) -B tests/check.py
+
+.PHONY: check-both check-controller check-dongle
+check-both: check-controller check-dongle
+check-controller check-dongle:
+	$(MAKE) TARGET=$(@:check-%=%) check
 
 .PHONY: clean-target
 clean:

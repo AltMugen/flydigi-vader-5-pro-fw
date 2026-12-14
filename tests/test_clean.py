@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from match import BUILD, ELF, ROOT, SDK, TARGET_HASH, TARGET_SIZE, TOOL
+from match import BUILD, ELF, ROOT, SDK, TARGET, TARGET_HASH, TARGET_SIZE, TOOL
 
 
 def copy_sources(folder, names):
@@ -23,9 +23,9 @@ def clean_build():
     scratch = Path(tempfile.mkdtemp(prefix="make-proof-", dir=work))
     app = scratch / "app"
     library = scratch / "library"
-    copy_sources(library, ["Makefile", "controller/target.mk", "driver/pm.c"])
-    names = ["Makefile", "boot.link", "tools/image-crc.c", "controller/target.mk"]
-    for directory in ("common", "controller"):
+    copy_sources(library, ["Makefile", f"{TARGET}/target.mk", "driver/pm.c"])
+    names = ["Makefile", "boot.link", "tools/image-crc.c", f"{TARGET}/target.mk"]
+    for directory in ("common", TARGET):
         sources = (ROOT / directory).iterdir()
         names.extend(p.relative_to(ROOT) for p in sources if p.suffix in {".c", ".h"})
     copy_sources(app, names)
@@ -42,24 +42,26 @@ def clean_build():
         make,
         "-s",
         "-j6",
+        "TARGET=" + TARGET,
         "F5_SDK=" + SDK.as_posix(),
         "F5_BIN=" + TOOL.as_posix(),
         "FW_CHECK=",
         "PYTHON=disabled",
     ]
     subprocess.run([*cmd, "driver"], cwd=library, env=env, check=True)
-    lib = library / "out/controller"
+    lib = library / "out" / TARGET
     cmd.append("DRIVER_DIR=" + lib.as_posix())
     subprocess.run([*cmd, "exact"], cwd=app, env=env, check=True)
     subprocess.run([*cmd, "-q", "all"], cwd=app, env=env, check=True)
 
-    folder = app / "out/controller"
+    folder = app / "out" / TARGET
     files = [*folder.glob("*.o"), lib / "pm.o"]
-    if (folder / "pm.o").exists() or len(files) != 37:
+    count = {"controller": 37, "dongle": 43}[TARGET]
+    if (folder / "pm.o").exists() or len(files) != count:
         raise AssertionError("unexpected set of compiled objects")
     for obj in files:
         expected = obj.read_bytes()
-        for base in (BUILD, BUILD.parent / "controller-dev"):
+        for base in (BUILD, BUILD.with_name(TARGET + "-dev")):
             if (base / obj.name).read_bytes() != expected:
                 raise AssertionError(("different object", base, obj.name))
     print(f"{len(files)} identical objects including relocations across three builds")

@@ -57,12 +57,27 @@ specify their paths with `CONTROLLER_REFERENCE` and `DONGLE_REFERENCE`.
 
 `make -j4 verify` checks both digests and compares each output to its
 reference with `cmp`. It also compares `boot.link` to the SDK copy.
-`make TARGET=dongle check` checks just the receiver.
 
-`make -j4 check` runs the controller regression suite with its factory
-image, Python 3, Unicorn 2.1.4 and Capstone 5.0.9. It checks linked ranges,
-exercises selected routines in emulation and repeats the build in a clean
-directory. All checks run offline. No hardware testing or flashing is involved.
+### Regression tests
+
+Use Python 3, Unicorn 2.1.4 and Capstone 5.0.9 for the optional test suites.
+
+```sh
+make -j4 check                 # controller
+make -j4 TARGET=dongle check   # USB receiver
+make -j4 check-both            # both suites
+```
+
+Each suite identifies every linked range using the ELF and linker map,
+checks the header, padding and CRC, and verifies that changing one byte
+invalidates the entire affected range. It then rebuilds the selected target
+from just its sources and the shared files in a clean directory. The test
+compares complete object files, including symbols and relocations.
+
+The receiver tests exercise DMA slot rotation, pairing, EF forwarding,
+a busy USB endpoint, command retries and timer wraparound. The tests use
+synthetic inputs and emulated registers. They do not measure peripheral
+timing or flash a device.
 
 ## Project layout
 

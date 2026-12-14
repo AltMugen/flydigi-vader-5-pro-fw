@@ -13,11 +13,23 @@ BASE = ROOT.parent
 SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_150")).resolve()
 CHIP = SDK / "chip/B80"
 TOOL = Path(os.environ.get("F5_BIN", BASE / "toolchain/tc32/bin")).resolve()
-IMAGE = Path(os.environ.get("REFERENCE", BASE / "OTA_F5_8208_V1048_1130.bin")).resolve()
-BUILD = Path(os.environ.get("OUT", ROOT / "out")).resolve() / "controller"
-ELF = BUILD / "F5-RF-1048.elf"
-TARGET_SIZE = 27380
-TARGET_HASH = "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
+TARGET = os.environ.get("F5_TARGET", "controller")
+BUILD = Path(os.environ.get("OUT", ROOT / "out")).resolve() / TARGET
+
+# Independent factory fingerprints for the offline comparison.
+if TARGET == "controller":
+    ELF = BUILD / "F5-RF-1048.elf"
+    FACTORY = "OTA_F5_8208_V1048_1130.bin"
+    TARGET_SIZE = 27380
+    TARGET_HASH = "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
+elif TARGET == "dongle":
+    ELF = BUILD / "F5-Dongle-0485.elf"
+    FACTORY = "OTA_F5_Dongle_V0485_1130.bin"
+    TARGET_SIZE = 27028
+    TARGET_HASH = "3116de578957f4745b794a75a412ab9ef6d098e3da4d639889bedc4e9edd2519"
+else:
+    raise ValueError(f"unknown target {TARGET}")
+IMAGE = Path(os.environ.get("REFERENCE", BASE / FACTORY)).resolve()
 
 
 def image():

@@ -7,7 +7,7 @@ import sys
 from unittest.mock import Mock
 
 from match import (
-    BUILD, CHIP, ELF, ROOT, archive, elf_rows, image, linked_sections, package, payload, read_object,
+    BUILD, CHIP, ELF, ROOT, TARGET, archive, elf_rows, image, linked_sections, package, payload, read_object,
 )
 
 
@@ -39,8 +39,9 @@ def check_provenance():
         "calibration_user_read_flash_value_calib",
     }:
         raise AssertionError("expected the B80 flash calibration routines")
-    if len(funcs) != 155 or len({r["section"] for r in funcs}) != 155:
-        raise AssertionError("expected 155 distinct application functions")
+    expected = {"controller": 155, "dongle": 145}[TARGET]
+    if len(funcs) != expected or len({r["section"] for r in funcs}) != expected:
+        raise AssertionError(f"expected {expected} distinct application functions")
     print(f"{len(funcs)} direct from C, all sections byte-exact", flush=True)
 
 
@@ -97,7 +98,7 @@ def check_driver(folder):
         raise AssertionError(("unexpected driver replacements", changed))
     if dict(rebuilt)["pm.o"] != (folder / "pm.o").read_bytes():
         raise AssertionError("library PM object differs from its C build")
-    maps = list(folder.glob("F5-RF-*.map"))
+    maps = list(folder.glob(ELF.with_suffix(".map").name))
     if len(maps) != 1 or "libdriver.a(pm.o)" not in maps[0].read_text():
         raise AssertionError("linker did not select pm.o from libdriver.a")
     print(f"{folder.name}: verified {len(rebuilt)} archive members, only pm.o replaced")
@@ -118,15 +119,15 @@ def verify_tone(folder):
 
 def check_make():
     # Compare the complete objects, including symbols and relocations.
-    dev = BUILD.parent / "controller-dev"
+    dev = BUILD.with_name(TARGET + "-dev")
     exact = BUILD
-    if (exact / "F5-RF-1048.bin").read_bytes() != image():
+    if (exact / ELF.with_suffix(".bin").name).read_bytes() != image():
         raise AssertionError("Makefile image differs from stock")
 
-    if (dev / "F5-RF-1048.bin").read_bytes() != image():
+    if (dev / ELF.with_suffix(".bin").name).read_bytes() != image():
         raise AssertionError("portable C packer differs from stock")
-    raw = (exact / "F5-RF-1048.raw").read_bytes()
-    if raw != (dev / "F5-RF-1048.raw").read_bytes():
+    raw = (exact / ELF.with_suffix(".raw").name).read_bytes()
+    if raw != (dev / ELF.with_suffix(".raw").name).read_bytes():
         raise AssertionError("different ELF payloads before packaging")
     if raw != payload(ELF.read_bytes()):
         raise AssertionError("ELF load segments disagree with objcopy")
@@ -146,7 +147,7 @@ def main():
     check_provenance()
     check_link_map()
     check_make()
-    for suite in (
+    controller_tests = (
         "pm",
         "selector",
         "routines",
@@ -155,13 +156,14 @@ def main():
         "cycle",
         "dispatch",
         "image_crc",
-    ):
+    )
+    for suite in controller_tests if TARGET == "controller" else ("receiver",):
         run(f"test_{suite}.py")
     run("test_clean.py")
     data = ELF.with_suffix(".bin").read_bytes()
     if data != image():
         raise AssertionError("byte comparison failed")
-    print(f"PASS: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}")
+    print(f"PASS {TARGET}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":

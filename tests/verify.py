@@ -10,6 +10,7 @@ from match import (
     BUILD,
     ELF,
     ROOT,
+    TARGET,
     TARGET_HASH,
     TARGET_SIZE,
     image,
@@ -35,7 +36,7 @@ def origin(obj, section):
         kind = "pm" if unit == "pm" else "lib"
     else:
         unit = obj.removesuffix(".o")
-        if not any((ROOT / d / (unit + ".c")).is_file() for d in ("common", "controller")):
+        if not any((ROOT / d / (unit + ".c")).is_file() for d in ("common", TARGET)):
             kind = "sdk"
         elif section == ".sdk_version":
             kind = "meta"
