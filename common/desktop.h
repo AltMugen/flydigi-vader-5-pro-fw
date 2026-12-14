@@ -20,7 +20,8 @@ extern s8 wheel;
 
 extern const u8 masks[DESKTOP_SLOTS], diff_masks[DESKTOP_SLOTS];
 
-int group_equal(u8 group, const Desktop *a, const Desktop *b) __attribute__((pure));
+int group_equal(u8 group, const Desktop *a, const Desktop *b);
+u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p);
 int desktop_empty(const Desktop *s);
 void clear_desktop(Desktop *s);
 void clear_extra(FullInput *p, u8 *last);

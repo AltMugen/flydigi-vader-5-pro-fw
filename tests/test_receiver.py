@@ -72,11 +72,13 @@ class Trace:
         self.runners = {}
         self.count = 0
 
-    def run(self, name, ram, *args, tick=0, busy_ep=0):
+    def run(self, name, ram, *args, tick=0, busy_ep=0, result=None):
         if name not in self.runners:
             self.runners[name] = [Receiver(rom, name) for rom in self.roms]
         stock, built = [r.invoke(ram, args, tick, busy_ep) for r in self.runners[name]]
         assert stock == built, (name, self.count)
+        if result is not None:
+            assert all(r.result == result for r in self.runners[name]), (name, self.count, result)
         self.count += 1
         state, writes, calls = built
         ram[:len(state)] = state
@@ -259,6 +261,27 @@ def desktop(trace):
         assert usb(trace, ram, endpoint=2, tick=i * 16001) == expected
 
 
+def compare_desktop(trace):
+    # The EE packet also contains relative motion between mouse and keyboard.
+    # Motion is not part of the held state.
+    held, full = ADDRESS["desktop_held"], ADDRESS["desktop_input"]
+    fields = ((16, 2), (21, 4), (22, 4), (23, 4), (24, 4), (25, 8), (26, 16), (27, 16))
+    for bits, change in product(range(16), (None, *range(len(fields)))):
+        mask = bits << 1
+        ram = initial()
+        ram[full - RAM:full - RAM + 28] = bytes(range(1, 29))
+        for i, (pos, _) in enumerate(fields):
+            ram[held - RAM + i] = ram[full - RAM + pos]
+        expected = mask
+        if change is not None:
+            ram[held - RAM + change] ^= 1
+            expected &= ~fields[change][1]
+        writes, _ = trace.run("matched_groups", ram, mask, held, full, result=expected)
+        assert not writes
+    for a, b in ((0, full), (held, 0)):
+        trace.run("matched_groups", initial(), 0x1E, a, b, result=0)
+
+
 def feedback(trace):
     # Ordinary motor commands overwrite the front entry. The two one-shot
     # patterns queue a separate command without changing the repeat state.
@@ -326,6 +349,7 @@ if __name__ == "__main__":
     xinput(trace)
     motion(trace)
     desktop(trace)
+    compare_desktop(trace)
     feedback(trace)
     pairing(trace)
     pending_commands(trace)

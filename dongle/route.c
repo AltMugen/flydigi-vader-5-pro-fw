@@ -74,14 +74,11 @@ static inline void acknowledge(u8 seq)
 static inline void sample_channel(void)
 {
     unsigned i = channel_info(CHANNEL_INDEX);
-    enum {
-        FIRST_CHANNEL = offsetof(DiagnosticReport, samples[0].channel),
-        FIRST_RSSI = offsetof(DiagnosticReport, samples[0].rssi),
-        STRIDE = sizeof(ChannelSample)
-    };
-    if (!channel_report.bytes[FIRST_CHANNEL + STRIDE * i]) {
-        channel_report.bytes[FIRST_CHANNEL + STRIDE * i] = channel_info(CHANNEL_NUMBER);
-        channel_report.bytes[FIRST_RSSI + STRIDE * i] = get_rssi();
+    const size_t channel = offsetof(DiagnosticReport, samples[i].channel);
+    const size_t strength = offsetof(DiagnosticReport, samples[i].rssi);
+    if (!channel_report.bytes[channel]) {
+        channel_report.bytes[channel] = channel_info(CHANNEL_NUMBER);
+        channel_report.bytes[strength] = get_rssi();
         if (++channel_samples >= CHANNEL_COUNT) {
             channel_report.sync[0] = SYNC_FIRST;
             channel_report.sync[1] = SYNC_SECOND;

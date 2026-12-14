@@ -69,7 +69,6 @@ void service_input(void);
 void stage_input(void);
 void tick_input(void);
 void count_report(u8 event);
-u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p);
 
 /* The motion cache stores Y before X for each stick. */
 enum { MOTION_IDLE, MOTION_WAIT, MOTION_REPEAT };
