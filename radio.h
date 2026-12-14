@@ -6,8 +6,11 @@
 /* F5 radio accesses without a matching name in the B80 1.5.0 register header. */
 #define RF_ACCESS_CODE REG_ADDR32(0x408)
 #define RF_ACCESS_BYTE REG_ADDR8(0x40c)
-#define RF_START_TICK  REG_ADDR32(0xf18)
-#define RF_WAIT_TICKS  REG_ADDR32(0xf28)
+/* F5 adjusts only the low byte of each settle time (microseconds minus one). */
+#define RF_TX_SETTLE_LO REG_ADDR8(0xf04)
+#define RF_RX_SETTLE_LO REG_ADDR8(0xf0c)
+#define RF_START_TICK   REG_ADDR32(0xf18)
+#define RF_WAIT_TICKS   REG_ADDR32(0xf28)
 
 inline void start_rx(u32 now, u32 wait)
 {

@@ -151,6 +151,8 @@ void expire_output(void)
 
 int output_active(const u8 *p, u32 len)
 {
+    (void)p;
+    (void)len;
     return output_flags != 0;
 }
 

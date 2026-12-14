@@ -24,13 +24,21 @@ typedef struct {
     u8 tail[18];
 } XInputBuffer;
 
+typedef struct {
+    u8 sync[2], command, length;
+    u8 operation, power, channel;
+} ModeRequest;
+
 STATIC_ASSERT(xinput_buffer_size, sizeof(XInputBuffer) == 45);
 STATIC_ASSERT(state_buttons, offsetof(InputState, buttons_lo) == 40);
 
 XInputBuffer xinput_packet;
 InputState controller_state;
 u8 reserved_after_input_buffer[24];
-u8 host_frame[sizeof(XInputBuffer)];
+union {
+    u8 bytes[sizeof(XInputBuffer)];
+    ModeRequest mode;
+} host_frame;
 u8 reserved_after_frame[46];
 u16 stat_0x843ADA;
 
@@ -46,7 +54,7 @@ u16 report_timeout = 0;
 Command reply_storage[12] = {};
 static u8 pending_short;
 
-static inline void put_le16(u8 *dst, u16 value)
+static void put_le16(u8 *dst, u16 value)
 {
     dst[0] = value;
     dst[1] = value >> 8;
@@ -187,21 +195,22 @@ _attribute_ram_code_sec_ void stage_ee(const Report *packet)
 
 static int can_set_mode(u8 command)
 {
-    if (command <= TONE_STOP)
+    if (command == TONE_EXIT || command == TONE_SET || command == TONE_STOP)
         return 1;
     return 0;
 }
 
-void report_mode(const u8 *p, u8 n)
+void report_mode(const ModeRequest *request, u8 n)
 {
+    (void)n;
     u8 data[REPORT_SIZE] = {0};
     u8 power = 0, channel = 0;
     u8 ok = 0;
-    int command = p[4];
-    if ((unsigned)command <= TONE_QUERY && p[5] < 64) {
+    const int command = request->operation;
+    if (command >= TONE_EXIT && command <= TONE_QUERY && request->power < 64) {
         ok = 1;
         if (can_set_mode(command))
-            ok = set_test_mode(command, p[5], p[6]);
+            ok = set_test_mode(command, request->power, request->channel);
     }
 
     read_mode(&power, &channel);
@@ -219,6 +228,8 @@ void report_mode(const u8 *p, u8 n)
 
 void report_version(const u8 *p, u8 n)
 {
+    (void)p;
+    (void)n;
     u8 data[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_VERSION, 1};
     data[5] = 1;
     data[7] = RF_VERSION_LO;
@@ -233,7 +244,7 @@ void handle_output(const u8 *src, u32 len)
     if (n > REPORT_SIZE)
         return;
     host_payload_length = n;
-    u8 *p = host_frame;
+    u8 *p = host_frame.bytes;
     memcpy(p, src, n);
     if (!p[0] && p[1] == 8) {
         p[0] = SYNC_FIRST;
@@ -244,7 +255,7 @@ void handle_output(const u8 *src, u32 len)
         uart_reply(REPORT_SIZE, p);
     } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
         if (p[2] == CMD_MODE) {
-            report_mode(p, n);
+            report_mode(&host_frame.mode, n);
         } else if (p[2] == CMD_VERSION) {
             report_version(p, n);
         } else {

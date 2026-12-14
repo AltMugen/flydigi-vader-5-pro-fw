@@ -25,6 +25,8 @@ u8 reserved_after_receive_buffer[48];
 TxSettings tx_settings;
 u16 stat_0x843954[4];
 
+enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85 };
+
 #define DEFAULT_HOPS {5, 28, 56, 40, 8, 32, 75, 12, 36, 68}
 #define DEFAULT_SCAN {28, 56, 8, 32, 64, 12, 36, 68, 16, 44, 72, 20, 48, 24, 52}
 
@@ -38,7 +40,7 @@ volatile u32 rx_window = 350;
 LinkSettings *link_settings = &link_options.link;
 u8 target_channel_index = 0xff;
 
-static inline void timing_pair(u32 addr, u8 value)
+static void timing_pair(u32 addr, u8 value)
 {
     REG_ADDR8(addr) = value;
     REG_ADDR8(addr + 1) &= ~1;
@@ -52,15 +54,15 @@ extern _attribute_ram_code_sec_ void power_change(void);
 _attribute_ram_code_sec_ void radio_power(void)
 {
     if (power_ctrl_state > 1) {
-        REG_ADDR8(0xf04) = 70;
-        REG_ADDR8(0x1229) |= 2;
-        REG_ADDR8(0xf0c) = 54;
-        REG_ADDR8(0x1229) |= 1;
+        RF_TX_SETTLE_LO = 71 - 1;
+        REG_ADDR8(0x1229) |= BIT(1);
+        RF_RX_SETTLE_LO = 55 - 1;
+        REG_ADDR8(0x1229) |= BIT(0);
     } else {
-        REG_ADDR8(0xf04) = 112;
-        REG_ADDR8(0x1229) &= ~2;
-        REG_ADDR8(0xf0c) = 84;
-        REG_ADDR8(0x1229) &= ~1;
+        RF_TX_SETTLE_LO = TX_SETTLE_US - 1;
+        REG_ADDR8(0x1229) &= ~BIT(1);
+        RF_RX_SETTLE_LO = RX_SETTLE_US - 1;
+        REG_ADDR8(0x1229) &= ~BIT(0);
     }
 }
 
@@ -99,16 +101,16 @@ _attribute_ram_code_sec_ void radio_init(void)
     rf_mode_init();
     rf_set_pri_2M_mode();
     REG_ADDR16(0xf06) = 0;
-    REG_ADDR8(0xf0c) = 0x54;
+    RF_RX_SETTLE_LO = RX_SETTLE_US - 1;
     REG_ADDR16(0xf0e) = 0;
-    REG_ADDR8(0xf04) = 0x70;
+    RF_TX_SETTLE_LO = TX_SETTLE_US - 1;
     REG_ADDR8(0xf10) = 0;
     power_ctrl_state = 0;
     tx_power_timer = clock_time() | 1;
     configure_timing_b0();
-    REG_ADDR8(0x1229) &= ~1;
+    REG_ADDR8(0x1229) &= ~BIT(0);
     configure_timing_a4();
-    REG_ADDR8(0x1229) &= ~2;
+    REG_ADDR8(0x1229) &= ~BIT(1);
     reg_dma_chn_en |= FLD_DMA_CHN_RF_RX | FLD_DMA_CHN_RF_TX;
     rf_rx_buffer_set((u8 *)&receive_buffer, sizeof receive_buffer, 0);
     reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;

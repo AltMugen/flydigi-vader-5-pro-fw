@@ -69,12 +69,12 @@ void reset_usb_queue(void)
 STATIC_ASSERT(image_marker, offsetof(FirstBlock, marker) == IMAGE_MARKER_OFFSET);
 
 /* A block starts with its index. Its data can be unaligned. */
-static inline u32 read_le32(const u8 *p)
+static u32 read_le32(const u8 *p)
 {
     return p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
 }
 
-static inline void begin_update(void)
+static void begin_update(void)
 {
     session_tick = clock_time();
     usb_ota_running = 1;
@@ -92,14 +92,14 @@ static inline void begin_update(void)
     usb_ota_running = 1;
 }
 
-static inline u8 fail_update(u8 code)
+static u8 fail_update(u8 code)
 {
     ota_failure = code;
     return ota_failure;
 }
 
 /* Commit block zero only after all other blocks have arrived. */
-static inline int write_first_block(void)
+static int write_first_block(void)
 {
     u8 check[BLOCK_DATA_BYTES];
     flash_write_page(image_slot, BLOCK_DATA_BYTES, update_first_block.bytes);
@@ -107,7 +107,7 @@ static inline int write_first_block(void)
     return memcmp(check, update_first_block.bytes, BLOCK_DATA_BYTES);
 }
 
-static inline void store_update_block(UpdateBlock *cur)
+static void store_update_block(UpdateBlock *cur)
 {
     if (!ota_failure) {
         if (ota_offset % FLASH_SECTOR_SIZE == 0)
@@ -116,7 +116,7 @@ static inline void store_update_block(UpdateBlock *cur)
     }
 }
 
-static inline int valid_block(const UpdateBlock *cur)
+static int valid_block(const UpdateBlock *cur)
 {
     return crc16((const u8 *)cur, offsetof(UpdateBlock, crc)) == cur->crc;
 }

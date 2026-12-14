@@ -3,7 +3,7 @@
 #include "driver.h"
 #include "app.h"
 
-static inline u8 *queue_slot(const Queue *q, u8 index)
+static u8 *queue_slot(const Queue *q, u8 index)
 {
     return q->base + (index & (q->slots - 1)) * q->stride;
 }

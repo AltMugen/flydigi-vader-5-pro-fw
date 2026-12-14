@@ -75,7 +75,7 @@ int send_keyboard(u8 mods, const u8 *keys)
     return send_desktop(msg, sizeof msg);
 }
 
-static inline int clamp_delta(int x)
+static int clamp_delta(int x)
 {
     if (x > 127)
         return 127;

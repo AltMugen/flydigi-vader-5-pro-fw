@@ -16,7 +16,7 @@ void tone_set_power(u8 level)
     sub_wr(0x137c, level & 0x3f, 6, 1);
 }
 
-static inline u8 frequency_trim(u16 mhz)
+static u8 frequency_trim(u16 mhz)
 {
     if (mhz >= 2550)
         return 0;

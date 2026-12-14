@@ -24,17 +24,17 @@ static int valid_report_length(u32 n)
 }
 
 /* A short EE payload starts with the type byte followed by an XInput report. */
-static inline XReport *short_input(Report *packet)
+static XReport *short_input(Report *packet)
 {
     return (XReport *)(packet->payload + 1);
 }
 
-static inline Report *frame_report(void)
+static Report *frame_report(void)
 {
     return (Report *)(report_buffer.bytes + offsetof(InputFrame, report));
 }
 
-static inline void send_gamepad(const FullInput *p)
+static void send_gamepad(const FullInput *p)
 {
     XReport report = {.len = XINPUT_SIZE};
     u16 buttons = p->buttons;
@@ -54,7 +54,7 @@ static inline void send_gamepad(const FullInput *p)
     }
 }
 
-static inline void update_desktop(const FullInput *p, u8 groups)
+static void update_desktop(const FullInput *p, u8 groups)
 {
     /* The high system byte immediately precedes the checksum. */
     u8 high = report_buffer.frame.report.input.system.high;
@@ -83,7 +83,7 @@ static inline void dispatch_report(const u8 *raw)
 {
     InputFrame *frame = (InputFrame *)report_buffer.bytes;
     Report *packet = &frame->report;
-    memcpy(packet->bytes, raw, REPORT_SIZE);
+    memcpy(packet, raw, sizeof *packet);
     if (packet->command == CMD_EF) {
         stage_ef(packet);
         if (desktop_active == PATH_DIRECT_USB)
