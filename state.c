@@ -1,5 +1,4 @@
 /* Shared radio link, update and power state. */
-#include "compiler.h"
 #include "state.h"
 
 u8 reserved_after_link_tick[32];
@@ -8,58 +7,42 @@ u32 image_slot;
 u32 unit_id;
 u32 session_tick;
 
-#define STATE _attribute_session_(".bss.state")
+u32 flash_peer_offset = 0;
+u8 peer_id_valid = 0;
+u8 pair_save_pending = 0;
+u8 peer_synced = 0;
+u16 connect_timer = 0;
+u16 active_ticks = 0;
+u8 remote_seq_advanced = 0;
+u8 tx_packet_flag = 0;
+u8 rf_active_frame_type = 0;
 
-STATE u32 unit_record;
-STATE u8 seq_changed, previous_path;
-STATE ChannelCounters total_misses;
-STATE u32 score_tick;
-STATE ChannelCounters channel_misses;
-STATE u16 stat_2f84;
-STATE u8 known_peer, vendor_active;
-STATE u16 control_index;
-STATE int power_state;
-STATE u16 tick_window;
-STATE u8 scan_round, previous_link, update_error;
-STATE u32 update_size;
-STATE u16 link_timer;
-STATE u8 short_storage[8][8];
-STATE u16 stat_2fe0, stat_2fe2;
-STATE u8 link_flag;
-STATE u16 update_index, bad_frames, stat_2fea;
-STATE u8 link_up;
-STATE u32 update_offset;
-STATE u8 start_state;
-STATE volatile u16 timeout_count;
-STATE u8 peer_changed;
-STATE u16 stat_2ffa;
-STATE u8 hop_countdown;
-STATE u32 vendor_tick;
-STATE u8 active_kind;
-STATE VendorFrame control_data;
-STATE FirstBlock first_block;
-STATE volatile u16 unanswered;
-STATE u32 count_start;
-STATE u8 hop_state;
-STATE void *volatile tx_ptr;
-STATE u32 system_tick;
-STATE u16 update_word;
-STATE u32 response_count;
-STATE u8 previous_seq;
-STATE volatile u32 last_tick;
-STATE u8 hop_toggle, link_wait, link_seen;
-STATE u16 control_count;
-STATE u8 remote_seq, channel_idx;
-STATE u16 packet_counter[2];
-STATE u8 rx_seen;
-STATE u32 state_tick;
-STATE u8 link_state;
-STATE u32 have_reply;
-STATE u8 usb_tx_storage[4][80];
-STATE u32 stats_tick;
-STATE u16 stat_31dc;
-STATE u8 emi_state[4];
-STATE u8 tx_phase, pairing_enabled, system_ready;
-STATE u16 stat_31e8;
-STATE u8 update_active, sending_ef, ready;
-STATE u32 accepted_count;
+ChannelCounters rolling_misses = {0};
+ChannelCounters current_misses = {0};
+u32 channel_stats_tick = 0;
+u8 scan_round_count = 0;
+u8 hop_holdoff = 0;
+volatile u16 rx_window_timeouts = 0;
+u16 rx_bad_checksums = 0;
+int power_ctrl_state = 0;
+
+u8 previous_path = 0;
+u8 last_connection_status = 0;
+u8 link_status_reports = 0;
+u8 short_command_packets[8][8] = {{0}};
+
+VendorFrame ep0_report_buffer = {{0}};
+u16 vendor_offset = 0;
+u32 vendor_send_time = 0;
+u8 usb_ota_running = 0;
+u8 ota_failure = 0;
+u32 image_file_size = 0;
+u16 ota_index = 0;
+u32 ota_offset = 0;
+FirstBlock update_first_block = {{0}};
+
+u16 stat_0x842F84 = 0;
+u16 stat_0x842FE0 = 0;
+u16 stat_0x842FE2 = 0;
+u16 stat_0x842FEA = 0;
+u16 stat_0x842FFA = 0;

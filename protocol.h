@@ -29,6 +29,7 @@ enum {
     GROUP_DESKTOP = 0x1e
 };
 
+enum { TONE_EXIT, TONE_SET, TONE_STOP, TONE_QUERY };
 enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
 
 enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };

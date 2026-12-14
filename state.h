@@ -16,60 +16,45 @@ typedef union {
 /* Both arrays are cleared in word-sized stores. */
 typedef u16 ChannelCounters[CHANNEL_COUNT] _attribute_aligned_(4);
 
-/* Radio link and update state */
-extern u32 unit_record;
-extern u8 seq_changed, previous_path;
-extern ChannelCounters total_misses;
-extern u32 score_tick;
-extern ChannelCounters channel_misses;
-extern u16 stat_2f84;
-extern u8 known_peer, vendor_active;
-extern u16 control_index;
-extern int power_state;
-extern u16 tick_window;
-extern u8 scan_round, previous_link, update_error;
-extern u32 update_size;
-extern u16 link_timer;
-extern u8 short_storage[8][8];
-extern u16 stat_2fe0, stat_2fe2;
-extern u8 link_flag;
-extern u16 update_index, bad_frames, stat_2fea;
-extern u8 link_up;
-extern u32 update_offset;
-extern u8 start_state;
-extern volatile u16 timeout_count;
-extern u8 peer_changed;
-extern u16 stat_2ffa;
-extern u8 hop_countdown;
-extern u32 vendor_tick;
-extern u8 active_kind;
-extern VendorFrame control_data;
-extern FirstBlock first_block _attribute_aligned_(4);
-extern volatile u16 unanswered;
-extern u32 count_start;
-extern u8 hop_state;
-extern void *volatile tx_ptr;
-extern u32 system_tick;
-extern u16 update_word;
-extern u32 response_count;
-extern u8 previous_seq;
-extern volatile u32 last_tick;
-extern u8 hop_toggle, link_wait, link_seen;
-extern u16 control_count;
-extern u8 remote_seq, channel_idx;
-extern u16 packet_counter[2];
-extern u8 rx_seen;
-extern u32 state_tick;
-extern u8 link_state;
-extern u32 have_reply;
-extern u8 usb_tx_storage[4][80];
-extern u32 stats_tick;
-extern u16 stat_31dc;
-extern u8 emi_state[4];
-extern u8 tx_phase, pairing_enabled, system_ready;
-extern u16 stat_31e8;
-extern u8 update_active, sending_ef, ready;
-extern u32 accepted_count;
+enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART };
+typedef struct {
+    u8 state, channel, power, reserved;
+} ToneTest;
+
+/* Pairing and link status */
+extern u32 unit_id, flash_peer_offset, link_tick, link_since;
+extern u8 radio_link_state, pairing_enabled, pair_flag, peer_id_valid, pair_save_pending;
+extern u8 peer_synced, link_waiting, link_seen;
+extern u16 active_ticks, connect_timer;
+extern u8 previous_path, last_connection_status, startup_pending, link_status_reports;
+extern u32 system_notify_time;
+
+/* Channel selection and transmit power */
+extern u8 hop_state, rf_hop_position, rf_hop_phase, hop_holdoff, scan_round_count;
+extern ChannelCounters current_misses, rolling_misses;
+extern u32 channel_stats_tick;
+extern int power_ctrl_state;
+extern volatile u32 tx_power_timer;
+extern ToneTest emi;
+
+/* Radio transmit and receive */
+extern RxBuffer receive_buffer;
+extern void *volatile rf_tx_source;
+extern u8 transmit_state, rf_tx_staged, ef_in_flight, tx_packet_flag, rf_active_frame_type;
+extern u8 link_rx_seq, previous_seq, remote_seq_advanced, payload_seen;
+extern u32 got_response, reply_total, rx_valid_count;
+extern volatile u16 peer_miss_count, rx_window_timeouts;
+extern u16 rx_bad_checksums, packet_counter[2];
+extern u32 sample_start, stats_tick;
+
+/* USB control transfers and firmware updates */
+extern VendorFrame ep0_report_buffer;
+extern u16 vendor_offset, usb_rx_length;
+extern u32 vendor_send_time, session_tick;
+extern u8 usb_ota_running, update_enabled, ota_failure;
+extern u16 ota_index, ota_word;
+extern u32 image_slot, image_file_size, ota_offset;
+extern FirstBlock update_first_block _attribute_aligned_(4);
 
 /* UART and USB reports */
 extern UartReport uart_rx_frame;
@@ -90,19 +75,15 @@ extern u8 ee_group_mask, ee_cache_pending;
 extern u8 last_report_length, host_payload_length;
 extern u16 report_timeout;
 extern Command command_storage[12], reply_storage[12];
+extern u8 short_command_packets[8][8], usb_tx_pool[4][80];
+extern u8 previous_report[];
 
-/* Shared buffers and counters */
+/* USB endpoints */
 extern u8 output_byte;
 extern u8 feature_bytes[8], endpoint_state[8], hid_info[4];
-extern u32 link_tick;
-extern u8 pair_flag;
-extern u32 image_slot;
-extern u32 unit_id;
-extern u32 session_tick;
-extern RxBuffer receive_buffer;
-extern u16 stat_3954[4];
-extern u16 stat_39a8;
-extern u8 previous_report[];
-extern u16 stat_3ada;
+
+/* Only the periodic reset is visible for these counters. Names give their RAM addresses. */
+extern u16 stat_0x842F84, stat_0x842FE0, stat_0x842FE2, stat_0x842FEA, stat_0x842FFA;
+extern u16 stat_0x8431DC, stat_0x8431E8, stat_0x843954[4], stat_0x8439A8, stat_0x843ADA;
 
 #endif

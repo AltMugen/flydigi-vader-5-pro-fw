@@ -7,7 +7,7 @@ u8 next_desktop = 0;
 s8 wheel = 0;
 Desktop desktop_reported = {.mouse = 0};
 
-Queue short_queue = QUEUE_INIT(short_storage);
+Queue short_queue = QUEUE_INIT(short_command_packets);
 ReportBuffer report_buffer = {.bytes = {0, SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
 const u8 masks[4] = {2, 4, 8, 16};

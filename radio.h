@@ -20,19 +20,19 @@ inline void start_rx(u32 now, u32 wait)
 
 inline void power_tick(void)
 {
-    u32 previous = last_tick;
+    u32 previous = tx_power_timer;
     if (reg_system_tick - previous > 2 * CLOCK_16M_SYS_TIMER_CLK_1S) {
-        last_tick = reg_system_tick;
-        power_state = 1;
+        tx_power_timer = reg_system_tick;
+        power_ctrl_state = 1;
     }
 }
 
 inline void power_change(void)
 {
-    if (power_state == 1)
-        power_state = 0;
+    if (power_ctrl_state == 1)
+        power_ctrl_state = 0;
     else
-        power_state = 2;
+        power_ctrl_state = 2;
 }
 
 #endif

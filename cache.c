@@ -27,12 +27,12 @@ typedef struct {
 STATIC_ASSERT(xinput_buffer_size, sizeof(XInputBuffer) == 45);
 STATIC_ASSERT(state_buttons, offsetof(InputState, buttons_lo) == 40);
 
-XInputBuffer xinput_report;
-InputState input_state;
-u8 reserved_after_input[24];
-u8 host_payload[sizeof(XInputBuffer)];
-u8 reserved_after_host_payload[46];
-u16 stat_3ada;
+XInputBuffer xinput_packet;
+InputState controller_state;
+u8 reserved_after_input_buffer[24];
+u8 host_frame[sizeof(XInputBuffer)];
+u8 reserved_after_frame[46];
+u16 stat_0x843ADA;
 
 /* Report state shared between UART reception and radio transmission. */
 static u8 xinput_packet_data[XINPUT_SIZE];
@@ -91,8 +91,8 @@ _attribute_ram_code_sec_ void decay(void)
 
 _attribute_ram_code_sec_ void make_xinput(void)
 {
-    XInputBuffer *b = &xinput_report;
-    const InputState *v = &input_state;
+    XInputBuffer *b = &xinput_packet;
+    const InputState *v = &controller_state;
     memset(b, 0, sizeof *b);
     b->length = XINPUT_SIZE;
     b->buttons_lo = v->buttons_lo;
@@ -107,8 +107,8 @@ _attribute_ram_code_sec_ void make_xinput(void)
 
 _attribute_ram_code_sec_ void extend_xinput(void)
 {
-    XInputBuffer *b = &xinput_report;
-    const InputState *v = &input_state;
+    XInputBuffer *b = &xinput_packet;
+    const InputState *v = &controller_state;
     for (size_t i = 0; i < sizeof b->extra28; i++)
         b->extra28[i] = v->extra28[i];
     for (size_t i = 0; i < sizeof b->extra04; i++)
@@ -185,9 +185,9 @@ _attribute_ram_code_sec_ void stage_ee(const Report *packet)
     ee_cache_pending = 1;
 }
 
-static int can_set_mode(u8 mode)
+static int can_set_mode(u8 command)
 {
-    if (mode <= MODE_EMI)
+    if (command <= TONE_STOP)
         return 1;
     return 0;
 }
@@ -195,24 +195,24 @@ static int can_set_mode(u8 mode)
 void report_mode(const u8 *p, u8 n)
 {
     u8 data[REPORT_SIZE] = {0};
-    u8 a = 0, b = 0;
+    u8 power = 0, channel = 0;
     u8 ok = 0;
-    int mode = p[4];
-    if ((unsigned)mode < 4 && p[5] < 64) {
+    int command = p[4];
+    if ((unsigned)command <= TONE_QUERY && p[5] < 64) {
         ok = 1;
-        if (can_set_mode(mode))
-            ok = set_test_mode(mode, p[5], p[6]);
+        if (can_set_mode(command))
+            ok = set_test_mode(command, p[5], p[6]);
     }
 
-    read_mode(&a, &b);
+    read_mode(&power, &channel);
     data[0] = SYNC_FIRST;
     data[1] = SYNC_SECOND;
     data[2] = CMD_MODE;
     data[3] = 6;
     data[4] = ok;
     data[5] = app_config.mode == MODE_EMI;
-    data[6] = a;
-    data[7] = b;
+    data[6] = power;
+    data[7] = channel;
     data[8] = byte_sum(data + 2, 6);
     send_other(data, REPORT_SIZE);
 }
@@ -237,7 +237,7 @@ void handle_output(const u8 *src, u32 len)
     if (n > REPORT_SIZE)
         return;
     host_payload_length = n;
-    u8 *p = host_payload;
+    u8 *p = host_frame;
     memcpy(p, src, n);
     if (!p[0] && p[1] == 8) {
         p[0] = SYNC_FIRST;
@@ -258,7 +258,7 @@ void handle_output(const u8 *src, u32 len)
     } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
         send_other(p, REPORT_SIZE);
     }
-    memset(p, 0, sizeof host_payload);
+    memset(p, 0, sizeof host_frame);
 }
 
 void request_reboot(void)
@@ -268,7 +268,7 @@ void request_reboot(void)
 
 void init_input_state(void)
 {
-    InputState *s = &input_state;
+    InputState *s = &controller_state;
     if (default_input_mode == 1)
         s->mode = 3;
     else if (!default_input_mode)

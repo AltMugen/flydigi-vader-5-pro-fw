@@ -86,35 +86,35 @@ u8 update_request(VendorFrame *m)
     index |= (u32)wire[1] << 8;
     if (index == UPDATE_BEGIN && m->length == 2) {
         session_tick = clock_time();
-        vendor_active = 1;
+        usb_ota_running = 1;
         reset_usb_queue();
         wd_stop();
-        update_word = 0;
-        update_offset = 0;
-        update_index = 0;
-        update_size = 0;
-        update_error = 0;
+        ota_word = 0;
+        ota_offset = 0;
+        ota_index = 0;
+        image_file_size = 0;
+        ota_failure = 0;
         flash_erase_sector(image_slot);
         wd_stop();
-        update_active = 1;
+        update_enabled = 1;
         session_tick = clock_time();
-        vendor_active = 1;
-    } else if (!update_error) {
+        usb_ota_running = 1;
+    } else if (!ota_failure) {
         if (index == UPDATE_END && m->length == 6) {
-            if (first_block.words[2] != IMAGE_MARKER)
-                return update_error = ERR_MARKER;
-            if (!(update_size & (BLOCK_DATA_BYTES - 1))) {
-                if ((update_index + 1) * BLOCK_DATA_BYTES != (int)update_size)
-                    return update_error = ERR_IMAGE_SIZE;
-            } else if ((update_size & ~(u32)(BLOCK_DATA_BYTES - 1)) !=
-                       update_index * BLOCK_DATA_BYTES)
-                return update_error = ERR_IMAGE_SIZE;
+            if (update_first_block.words[2] != IMAGE_MARKER)
+                return ota_failure = ERR_MARKER;
+            if (!(image_file_size & (BLOCK_DATA_BYTES - 1))) {
+                if ((ota_index + 1) * BLOCK_DATA_BYTES != (int)image_file_size)
+                    return ota_failure = ERR_IMAGE_SIZE;
+            } else if ((image_file_size & ~(u32)(BLOCK_DATA_BYTES - 1)) !=
+                       ota_index * BLOCK_DATA_BYTES)
+                return ota_failure = ERR_IMAGE_SIZE;
             u8 check[BLOCK_DATA_BYTES];
-            flash_write_page(image_slot, BLOCK_DATA_BYTES, first_block.bytes);
+            flash_write_page(image_slot, BLOCK_DATA_BYTES, update_first_block.bytes);
             flash_read_page(image_slot, BLOCK_DATA_BYTES, check);
-            if (memcmp(check, first_block.bytes, BLOCK_DATA_BYTES)) {
+            if (memcmp(check, update_first_block.bytes, BLOCK_DATA_BYTES)) {
                 flash_erase_sector(image_slot);
-                return update_error = ERR_HEADER_READBACK;
+                return ota_failure = ERR_HEADER_READBACK;
             }
             u32 cleared_marker = 0;
             if (!check_image_crc(~0u, image_slot)) {
@@ -123,12 +123,12 @@ u8 update_request(VendorFrame *m)
                 reply_and_restart(0);
             } else {
                 flash_erase_sector(image_slot);
-                return update_error = ERR_IMAGE_CRC;
+                return ota_failure = ERR_IMAGE_CRC;
             }
         } else {
             const u16 length = m->length;
             if (length % BLOCK_WIRE_BYTES)
-                return update_error = ERR_LENGTH;
+                return ota_failure = ERR_LENGTH;
 
             u8 count = length / BLOCK_WIRE_BYTES;
 
@@ -136,42 +136,41 @@ u8 update_request(VendorFrame *m)
                 UpdateBlock *cur = (UpdateBlock *)wire + i;
                 if (crc16((const u8 *)cur, BLOCK_CRC_OFFSET) == cur->crc) {
                     if (!cur->index) {
-                        memcpy(first_block.bytes, cur->bytes, BLOCK_DATA_BYTES);
-                        update_index = 0;
+                        memcpy(update_first_block.bytes, cur->bytes, BLOCK_DATA_BYTES);
+                        ota_index = 0;
                     } else {
-                        if (update_index + 1 != cur->index)
-                            return update_error = ERR_INDEX;
-                        update_index = cur->index;
-                        if (update_index == 1) {
-                            update_size =
+                        if (ota_index + 1 != cur->index)
+                            return ota_failure = ERR_INDEX;
+                        ota_index = cur->index;
+                        if (ota_index == 1) {
+                            image_file_size =
                                 read_le32(cur->bytes + (IMAGE_LENGTH_OFFSET % BLOCK_DATA_BYTES));
-                            if (update_size > IMAGE_SLOT_SIZE) {
-                                return update_error = ERR_IMAGE_SIZE;
+                            if (image_file_size > IMAGE_SLOT_SIZE) {
+                                return ota_failure = ERR_IMAGE_SIZE;
                             }
                         }
-                        if (update_offset > update_size) {
-                            return update_error = ERR_IMAGE_SIZE;
+                        if (ota_offset > image_file_size) {
+                            return ota_failure = ERR_IMAGE_SIZE;
                         }
-                        if (!update_error) {
-                            if (!(update_offset & (FLASH_SECTOR_SIZE - 1)))
-                                flash_erase_sector(image_slot + update_offset);
-                            flash_write_page(image_slot + update_offset, BLOCK_DATA_BYTES,
-                                             cur->bytes);
+                        if (!ota_failure) {
+                            if (!(ota_offset & (FLASH_SECTOR_SIZE - 1)))
+                                flash_erase_sector(image_slot + ota_offset);
+                            flash_write_page(image_slot + ota_offset, BLOCK_DATA_BYTES, cur->bytes);
                         }
                     }
-                    update_offset += BLOCK_DATA_BYTES;
+                    ota_offset += BLOCK_DATA_BYTES;
                 } else {
-                    return update_error = ERR_BLOCK_CRC;
+                    return ota_failure = ERR_BLOCK_CRC;
                 }
             }
         }
     }
-    return update_error;
+    return ota_failure;
 }
 
 void handle_vendor(VendorFrame *p, u16 n)
 {
-    if (n > sizeof(control_data))
+    if (n > sizeof(ep0_report_buffer))
         return;
     /* TC32 GCC 4.5 folds the bounds to a single comparison in this order. */
     if (n < sizeof(*p) || p->id > VENDOR_REPORT_ID || p->id < VENDOR_REPORT_ID)
@@ -189,7 +188,7 @@ void handle_vendor(VendorFrame *p, u16 n)
             reply_and_restart(result);
     }
     if (!send_vendor(p->raw, sizeof(*p))) {
-        vendor_tick = clock_time() | 1;
+        vendor_send_time = clock_time() | 1;
         queue_push(&usb_tx_queue, p->raw, sizeof(*p));
     }
 }
@@ -197,38 +196,38 @@ void handle_vendor(VendorFrame *p, u16 n)
 void usb_callback(u8 active, u32 unused, u16 value)
 {
     if (!active) {
-        control_count = 0;
-        control_index = 0;
-    } else if (control_count < VENDOR_SIZE) {
-        u16 pos = control_index;
+        usb_rx_length = 0;
+        vendor_offset = 0;
+    } else if (usb_rx_length < VENDOR_SIZE) {
+        u16 pos = vendor_offset;
         for (int i = 0; i < EP_CONTROL_SIZE; i++)
-            control_data.raw[pos++] = usbhw_read_ctrl_ep_data();
-        control_index = pos;
-        control_count += EP_CONTROL_SIZE;
-        if (control_count == VENDOR_SIZE) {
-            control_index = 0;
-            control_count = 0;
-            handle_vendor(&control_data, value);
+            ep0_report_buffer.raw[pos++] = usbhw_read_ctrl_ep_data();
+        vendor_offset = pos;
+        usb_rx_length += EP_CONTROL_SIZE;
+        if (usb_rx_length == VENDOR_SIZE) {
+            vendor_offset = 0;
+            usb_rx_length = 0;
+            handle_vendor(&ep0_report_buffer, value);
         }
     }
 }
 
 void flush_vendor(void)
 {
-    if (vendor_tick && clock_time_exceed(vendor_tick, 600)) {
+    if (vendor_send_time && clock_time_exceed(vendor_send_time, 600)) {
         u8 *item = queue_front(&usb_tx_queue);
         if (!item)
-            vendor_tick = 0;
+            vendor_send_time = 0;
         else if (send_vendor(item + 2, item[0])) {
             queue_pop(&usb_tx_queue);
-            vendor_tick = 0;
+            vendor_send_time = 0;
         }
     }
 }
 
 void service_vendor(void)
 {
-    if (vendor_active == 1 && clock_time_exceed(session_tick, 120 * 1000000))
+    if (usb_ota_running == 1 && clock_time_exceed(session_tick, 120 * 1000000))
         reply_and_restart(13);
     flush_vendor();
 }
