@@ -12,7 +12,6 @@ typedef struct {
 
 STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
-extern u8 desktop_active;
 extern const u8 masks[DESKTOP_SLOTS], diff_masks[DESKTOP_SLOTS];
 
 int desktop_empty(const Desktop *s);

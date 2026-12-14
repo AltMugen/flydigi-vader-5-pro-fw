@@ -1,36 +1,87 @@
-# Flydigi Vader 5 Pro RF firmware
+# Flydigi Vader 5 Pro firmware
 
-This C reconstruction of **1.0.4.8** targets the Telink B80 radio in the controller.
-It reproduces all **27,380 bytes** of `OTA_F5_8208_V1048_1130.bin`, including the original behavior and bugs.
+Two C reconstructions target the Telink B80. The controller build covers its
+radio processor. The dongle build covers the USB receiver. Both reproduce the
+complete factory image, including the header, alignment, CRC and original bugs.
+
+| Target | Version | Command | Output | Bytes |
+| --- | --- | --- | --- | ---: |
+| [Controller radio](controller/) | 1.0.4.8 | `make -j4 controller` | `out/controller/F5-RF-1048.bin` | 27,380 |
+| [USB receiver](dongle/) | 0.4.8.5 | `make -j4 dongle` | `out/dongle/F5-Dongle-0485.bin` | 27,028 |
 
 ## Build
 
-Use GNU Make, a POSIX shell, `sha256sum` and a host C99 compiler.
-Set these paths if your tools are elsewhere.
+Use GNU Make, a POSIX shell, a host C99 compiler and `sha256sum`. The two
+targets share the SDK and compiler. Set these variables if your paths differ.
 
 | Variable | Dependency | Default |
 | --- | --- | --- |
-| `F5_SDK` | [Telink SDK 1.5.0](https://github.com/telink-semi/tc_platform_sdk/tree/348c538f726e5e8322d531a9d5f2b3400906e1a2) | `../tc_platform_150` |
-| `F5_BIN` | TC32 GCC 4.5.1-tc32-1.3 and binutils | `../toolchain/tc32/bin` |
+| `F5_SDK` | [Telink platform SDK 1.5.0](https://github.com/telink-semi/tc_platform_sdk/tree/348c538f726e5e8322d531a9d5f2b3400906e1a2) | `../tc_platform_150` |
+| `F5_BIN` | [TC32 GCC and binutils for Linux](https://doc.telink-semi.cn/tools/vsc/linux/toolchains/tc32_130_Linux.tar.xz) | `../toolchain/tc32/bin` |
 
-Set `PACKAGE_TYPE` to `FLASH_PACKAGE` in the SDK’s
-`demo/vendor/common/B80/calibration/calibration.h`.
+Set `PACKAGE_TYPE` to `FLASH_PACKAGE` in the SDK's
+`demo/vendor/common/B80/calibration/calibration.h`. Verify the Linux compiler
+archive before extracting it. The file `tc32_130_Linux.tar.xz` is 15,498,404
+bytes with SHA-256
+`2e0b68634c6eca40f660b934665506f6295b03a8fc3c0019aaca19e620de0b59`.
+The compiler in this archive reports `4.5.1.tc32-elf-1.5`.
 
-Run `make -j6 exact` or `.\make.ps1 -j6 exact` on Windows.
-The build needs neither Python nor the original firmware. It checks the SHA-256 of
-`out/make-exact/F5-RF-1048.bin` against the following value.
+Build both targets from the repository root.
 
-```text
-b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec
+```sh
+make -j4 both
 ```
 
-The Makefile uses the [B80 RF demo flags](https://github.com/telink-semi/tc_platform_sdk/blob/348c538f726e5e8322d531a9d5f2b3400906e1a2/project/tlsr_tc32/B80/.cproject#L1710-L1728)
-and the unmodified SDK `boot.link`. Only `pm.o` is rebuilt in the driver archive.
-The library build adds `-fno-inline` to reproduce the SDK's local copies of `clock_time` and `irq_disable`.
-Names and object order were inferred. Renaming a variable can change the binary layout.
+Each named target checks its SHA-256. No factory images, Python packages,
+captures or decompiler are needed to build. The Windows wrapper accepts
+the same targets, for example `.\make.ps1 -j4 both`.
+
+The original `make exact` command still builds and verifies the controller.
+Its output directory moved from `out/make-exact` to `out/controller`.
+Use `make TARGET=dongle exact` for the receiver. Use a new output root
+for a clean build after changing toolchains or SDKs.
+
+```sh
+make -j4 OUT=out/clean both
+```
 
 ## Verify
 
-`make check` also needs Python, Unicorn, Capstone and `../OTA_F5_8208_V1048_1130.bin`.
-It compares the linked image with the original, tests selected routines in emulation
-and repeats the build in a clean directory. These checks run offline and do not validate modified firmware on hardware.
+For a byte comparison, place the two factory files next to the checkout or
+specify their paths with `CONTROLLER_REFERENCE` and `DONGLE_REFERENCE`.
+
+| Reference | Expected SHA-256 |
+| --- | --- |
+| [OTA_F5_8208_V1048_1130.bin](https://api-web.cdn.flydigi.com/devicefirmwares/2026/12/02/OTA_F5_8208_V1048_1130.bin) | `b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec` |
+| [OTA_F5_Dongle_V0485_1130.bin](https://api-web.cdn.flydigi.com/devicefirmwares/2026/12/02/OTA_F5_Dongle_V0485_1130.bin) | `3116de578957f4745b794a75a412ab9ef6d098e3da4d639889bedc4e9edd2519` |
+
+`make -j4 verify` checks both digests and compares each output to its
+reference with `cmp`. It also compares `boot.link` to the SDK copy.
+`make TARGET=dongle check` checks just the receiver.
+
+`make -j4 check` runs the controller regression suite with its factory
+image, Python 3, Unicorn 2.1.4 and Capstone 5.0.9. It checks linked ranges,
+exercises selected routines in emulation and repeats the build in a clean
+directory. All checks run offline. No hardware testing or flashing is involved.
+
+## Project layout
+
+- [controller/target.mk](controller/target.mk) and [dongle/target.mk](dongle/target.mk)
+  select the application, drivers, object order and expected digest. Each build
+  has its own objects, dependencies and driver archive.
+- [common/](common/) contains the wire formats, USB control and descriptors,
+  queues, desktop reports, update handling, radio helpers and CRC code.
+  The two applications keep separate entry points, interrupt handlers,
+  radio state machines and USB output settings.
+- [driver/pm.c](driver/pm.c) replaces only `pm.o` in the SDK driver archive.
+  [tools/image-crc.c](tools/image-crc.c) packages the linked image on the host.
+
+Both configurations use the [B80 RF demo flags](https://github.com/telink-semi/tc_platform_sdk/blob/348c538f726e5e8322d531a9d5f2b3400906e1a2/project/tlsr_tc32/B80/.cproject#L1710-L1728),
+SDK startup and unmodified [boot.link](boot.link). The PM build adds
+`-fno-inline`. Five receiver data files use `-fno-toplevel-reorder` to keep
+their declaration order. The linker rounds the RAM code size up to 256 bytes,
+placing flash code at 0x2200 for the controller and 0x2000 for the receiver.
+
+The source organization, names and some buffer capacities are inferred.
+The `reserved_*` fields account for unidentified RAM. Even a change to a
+COMMON symbol name can change the final layout.

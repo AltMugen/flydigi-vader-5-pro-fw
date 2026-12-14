@@ -24,6 +24,7 @@ enum {
     CMD_EF = 0xef,
     CMD_MODE = 0xf3,
     CMD_CHANNEL_STATS = 0xf8,
+    CMD_CHANNEL_REPORT = 0xf9,
     CMD_REPORT_STATS = 0xfa,
     CMD_PACKET_COUNTS = 0xfb,
     INPUT_XINPUT = 1,
@@ -37,16 +38,24 @@ enum {
 };
 
 enum { TONE_EXIT, TONE_SET, TONE_STOP, TONE_QUERY };
-enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
+enum { RF_KIND_PAIR = 1, RF_KIND_DATA = 2, RF_TRAILER_SIZE = 2, RF_SYNC = 0xaa };
 
-enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };
+/* The receiver returns its access ID and echoes the controller token.
+ * Both sides count the radio_length byte itself for pairing frames. */
+typedef struct {
+    u32 dma_length;
+    u8 radio_length, kind;
+    u32 receiver_id;
+    u32 controller_token;
+} PairPacket;
+STATIC_ASSERT(pair_size, sizeof(PairPacket) == 14);
+STATIC_ASSERT(pair_receiver, offsetof(PairPacket, receiver_id) == 6);
+STATIC_ASSERT(pair_token, offsetof(PairPacket, controller_token) == 10);
+enum {
+    PAIR_RADIO_LENGTH = sizeof(PairPacket) - offsetof(PairPacket, radio_length),
+    PAIR_DMA_LENGTH = PAIR_RADIO_LENGTH + 1
+};
 
-/* Constants for the EE/F0 link report sent over UART. */
-enum { TRANSPORT_USB = 1, TRANSPORT_RADIO = 2 };
-enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
-
-enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
-enum { RF_KIND_PAIR = 1, RF_KIND_DATA = 2 };
 enum { DEFAULT_PAIR_ID = 0x39517695, PAIR_ACCESS_TAG = 0x71, DATA_ACCESS_TAG = 0x77 };
 
 /* Each side fills its own two little-endian counters in a 0xfb report. */
@@ -54,26 +63,9 @@ enum { COUNT_PAD_TX = 5, COUNT_RECEIVER_RX = 7, COUNT_PAD_RX = 9, COUNT_RECEIVER
 
 enum { HOP_ACK = 0xab, HOP_SYNC_BYTE = 0xf0, HOP_TOGGLE_BIT = 0x80 };
 
-/* Channel changes take effect after the receiver acknowledges the request. */
-enum {
-    HOP_IDLE = 0,
-    HOP_MONITOR = 1,
-    HOP_REQUEST = 2,
-    HOP_COOLDOWN = 3,
-    HOP_START_DELAY = 16,
-    HOP_SYNC = 17
-};
-
-enum { COUNTS_OFF = 0, COUNTS_RUNNING = 1, COUNTS_SEND_RESET = 2, COUNTS_RESTART = 3 };
-
 enum { TX_IDLE = 0, TX_SENDING = 1, TX_WAIT_REPLY = 3, TX_RECEIVED = 4, TX_TIMEOUT = 5 };
 
 enum { CHANNEL_COUNT = 10, SCAN_COUNT = 15, SCORE_ROUNDS = 2, MISS_THRESHOLD = 160 };
-
-/* Slots 0, 3 and 6 never participate in channel rotation. */
-#define IS_FIXED_HOP(i) ((i) == 0 || (i) == 3 || (i) == 6)
-
-enum { RF_VERSION_LO = 0x48, RF_VERSION_HI = 0x10 };
 
 enum {
     EP_CONTROL_SIZE = 8,
@@ -179,26 +171,6 @@ STATIC_ASSERT(block_layout, sizeof(UpdateBlock) == BLOCK_WIRE_BYTES &&
                                 offsetof(UpdateBlock, crc) == BLOCK_CRC_OFFSET);
 STATIC_ASSERT(vendor_frame_size, sizeof(VendorFrame) == VENDOR_SIZE);
 
-/* UART staging area. The wire packet occupies bytes 1 through 32. */
-typedef struct {
-    u8 prefix;
-    Report report;
-    u8 tail[3];
-} InputFrame;
-STATIC_ASSERT(input_frame, sizeof(InputFrame) == 36);
-typedef union {
-    InputFrame frame;
-    u8 bytes[sizeof(InputFrame)];
-} ReportBuffer;
-extern ReportBuffer report_buffer;
-
-/* UART DMA uses a 4-byte length followed by a 128-byte buffer. */
-typedef struct _attribute_aligned_(4) {
-    u32 n;
-    u8 payload[128];
-} UartReport;
-
-STATIC_ASSERT(uart_size, sizeof(UartReport) == 132);
 typedef void (*UsbCallback)(u8, u32, u16);
 
 #endif

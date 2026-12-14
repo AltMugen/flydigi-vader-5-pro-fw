@@ -2,6 +2,7 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
+#include "tx.h"
 #include "radio.h"
 #include "storage.h"
 

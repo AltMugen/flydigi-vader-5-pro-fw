@@ -35,7 +35,7 @@ def origin(obj, section):
         kind = "pm" if unit == "pm" else "lib"
     else:
         unit = obj.removesuffix(".o")
-        if not (ROOT / (unit + ".c")).is_file():
+        if not any((ROOT / d / (unit + ".c")).is_file() for d in ("common", "controller")):
             kind = "sdk"
         elif section == ".sdk_version":
             kind = "meta"

@@ -23,14 +23,18 @@ def clean_build():
     scratch = Path(tempfile.mkdtemp(prefix="make-proof-", dir=work))
     app = scratch / "app"
     library = scratch / "library"
-    copy_sources(library, ["Makefile", "driver/pm.c"])
-    names = ["Makefile", "boot.link", "tools/image-crc.c"]
-    names.extend(p.name for p in ROOT.iterdir() if p.suffix in {".c", ".h"})
+    copy_sources(library, ["Makefile", "controller/target.mk", "driver/pm.c"])
+    names = ["Makefile", "boot.link", "tools/image-crc.c", "controller/target.mk"]
+    for directory in ("common", "controller"):
+        sources = (ROOT / directory).iterdir()
+        names.extend(p.relative_to(ROOT) for p in sources if p.suffix in {".c", ".h"})
     copy_sources(app, names)
     print(f"Clean GNU Make build in {scratch}", flush=True)
 
     env = os.environ.copy()
-    for var in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS", "MAKEOVERRIDES", "DRIVER_DIR"):
+    for var in (
+        "MAKEFLAGS", "MAKELEVEL", "MFLAGS", "MAKEOVERRIDES", "DRIVER_DIR", "OUT", "TARGET", "SUFFIX"
+    ):
         env.pop(var, None)
     env.update(TEMP=str(scratch), TMP=str(scratch), TMPDIR=str(scratch))
     make = shutil.which("mingw32-make") or "make"
@@ -44,18 +48,18 @@ def clean_build():
         "PYTHON=disabled",
     ]
     subprocess.run([*cmd, "driver"], cwd=library, env=env, check=True)
-    lib = library / "out/make-exact"
+    lib = library / "out/controller"
     cmd.append("DRIVER_DIR=" + lib.as_posix())
     subprocess.run([*cmd, "exact"], cwd=app, env=env, check=True)
     subprocess.run([*cmd, "-q", "all"], cwd=app, env=env, check=True)
 
-    folder = app / "out/make-exact"
+    folder = app / "out/controller"
     files = [*folder.glob("*.o"), lib / "pm.o"]
     if (folder / "pm.o").exists() or len(files) != 37:
         raise AssertionError("unexpected set of compiled objects")
     for obj in files:
         expected = obj.read_bytes()
-        for base in (BUILD, ROOT / "out/make"):
+        for base in (BUILD, BUILD.parent / "controller-dev"):
             if (base / obj.name).read_bytes() != expected:
                 raise AssertionError(("different object", base, obj.name))
     print(f"{len(files)} identical objects including relocations across three builds")

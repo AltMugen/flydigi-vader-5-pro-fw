@@ -43,16 +43,21 @@ void *queue_front(const Queue *q)
 
 int queue_command(Queue *q, const u8 *p, int n)
 {
-    Command msg;
-    const u8 *bytes = (const u8 *)&msg;
+    union {
+        Command cmd;
+        u8 raw[sizeof(Command)];
+    } msg;
+    const u8 *bytes = msg.raw;
     int send = 0;
-    if (n > (int)sizeof msg.data)
+    if (n > (int)sizeof msg.cmd.data)
         return 0;
-    msg.length = n;
-    msg.repeats = COMMAND_REPEATS;
+    msg.cmd.length = n;
+    msg.cmd.repeats = COMMAND_REPEATS;
     for (u8 i = 0; i < n; i++)
-        msg.data[i] = p[i];
+        msg.cmd.data[i] = p[i];
+#ifdef F5_CONTROLLER
     irq_disable();
+#endif
     if (q->in != q->out) {
         const u8 *first = queue_slot(q, q->out);
         /* Stock compares n bytes starting at the record header. */
@@ -67,6 +72,8 @@ int queue_command(Queue *q, const u8 *p, int n)
     /* Stock returns the comparison result even when the queue is full. */
     if (send)
         queue_push(q, &msg, n + offsetof(Command, data));
+#ifdef F5_CONTROLLER
     irq_enable();
+#endif
     return send;
 }

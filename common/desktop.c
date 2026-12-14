@@ -2,6 +2,7 @@
 #include <string.h>
 #include "app.h"
 
+#ifdef F5_CONTROLLER
 Desktop desktop_held = {.mouse = 0};
 u8 next_desktop = SLOT_MOUSE;
 s8 wheel = 0;
@@ -10,6 +11,8 @@ Desktop desktop_reported = {.mouse = 0};
 Queue short_queue = QUEUE_INIT(short_command_packets);
 ReportBuffer report_buffer = {.frame.report.bytes = {SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
+#endif
+
 /* The scheduler and change detector each have a copy of the table in flash. */
 const u8 masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
 const u8 diff_masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
@@ -125,7 +128,11 @@ u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pendin
 {
     u8 changed = 0;
     for (int i = 0; i < DESKTOP_SLOTS; i++) {
+#ifdef F5_CONTROLLER
         u8 group = diff_masks[i];
+#else
+        u8 group = masks[i];
+#endif
         if (group_equal(group, s, sent))
             continue;
         changed |= group;

@@ -51,7 +51,7 @@ Invoke-GhidraJava ghidra.pcodeCPort.slgh_compile.SleighCompileLauncher $sp "$Lan
 if ($CompileOnly) {exit 0}
 $srcImage=Join-Path $BaseDir 'OTA_F5_8208_V1048_1130.bin'
 if ((Get-FileHash -LiteralPath $srcImage).Hash -ne 'b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec'){throw 'Incorrect reference image'}
-if (!(Test-Path -LiteralPath "$PSScriptRoot\out\make-exact\symbols.txt")) {throw 'Run .\make.ps1 exact first'}
+if (!(Test-Path -LiteralPath "$PSScriptRoot\out\controller\symbols.txt")) {throw 'Run .\make.ps1 exact first'}
 $startTime=[DateTime]::UtcNow
 $project='f5_'+[guid]::NewGuid().ToString("N")
 Invoke-GhidraJava ghidra.app.util.headless.AnalyzeHeadless $ProjectDir $project -import $srcImage -loader BinaryLoader -processor 'Telink_TC32:LE:16:default' -cspec default -noanalysis -scriptPath $Scripts -postScript DumpF5.java $Report -deleteProject

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
+#include "tx.h"
 #include "radio.h"
 
 ToneTest emi = {.state = TONE_IDLE};

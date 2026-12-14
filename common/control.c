@@ -2,6 +2,7 @@
 #include "driver.h"
 #include "app.h"
 #include "usb_descriptors.h"
+#include "usb_config.h"
 
 u8 hid_output_byte;
 u8 reserved_after_output[8];
@@ -52,6 +53,7 @@ static int request_error;
 static const u8 *ep_src;
 static u16 ep_total_len;
 
+#ifdef F5_CONTROLLER
 void route_report(u8 *p, u32 len)
 {
     if (len > 1 && p) {
@@ -62,19 +64,24 @@ void route_report(u8 *p, u32 len)
     }
     handle_output(p, len);
 }
+#endif
 
 static inline void receive_out(unsigned flags, int ep)
 {
     const int bit = 1 << ep;
     if (!(flags & bit))
         return;
-    u8 buf[REPORT_SIZE];
+    u8 buf[USB_OUT_BUFFER_SIZE];
     usbhw_clr_eps_irq(bit);
     u8 n = reg_usb_ep_ptr(ep);
     usbhw_reset_ep_ptr(ep);
     for (u8 i = 0; i < n; i++)
         buf[i] = usbhw_read_ep_data(ep);
+#ifdef F5_CONTROLLER
     route_report(buf, n);
+#else
+    handle_output(buf, n);
+#endif
     usbhw_data_ep_ack(ep);
 }
 
@@ -112,7 +119,9 @@ void get_descriptor(void)
             ep_src = get_device();
             ep_bytes_remaining = sizeof(struct device_id);
             usbhw_data_ep_ack(EP_XINPUT_OUT);
+#ifdef F5_CONTROLLER
             select_direct();
+#endif
             break;
         case DESC_CONFIG:
             ep_src = get_configuration();
@@ -392,8 +401,14 @@ void poll_usb(void)
             usbhw_write_ctrl_ep_ctrl(FLD_EP_STA_ACK);
     }
     flags = usbhw_get_eps_irq();
+    /* Preserve the order when both OUT endpoints have pending data. */
+#ifdef F5_CONTROLLER
     receive_out(flags, EP_CONTROLLER_OUT);
     receive_out(flags, EP_XINPUT_OUT);
+#else
+    receive_out(flags, EP_XINPUT_OUT);
+    receive_out(flags, EP_CONTROLLER_OUT);
+#endif
     if (reg_irq_src & FLD_IRQ_USB_RST_EN) {
         hid_protocol_mode = 1;
         reg_irq_src |= FLD_IRQ_USB_RST_EN;

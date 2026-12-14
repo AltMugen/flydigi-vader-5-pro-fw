@@ -28,6 +28,9 @@ int reply_and_restart(u8 status)
     r.bytes[0] = 6;
     r.bytes[1] = 255;
     r.bytes[2] = status;
+#ifdef F5_DONGLE
+    analog_write(DEEP_ANA_REG1, 10);
+#endif
     /* Only the first seven bytes of the reply are initialized. */
     u8 done = 0;
     int result = 0;
@@ -42,7 +45,9 @@ int reply_and_restart(u8 status)
                 done = 1;
         }
     }
+#ifdef F5_CONTROLLER
     analog_write(DEEP_ANA_REG1, 10);
+#endif
     start_reboot();
     return result;
 }
@@ -144,8 +149,22 @@ u8 update_request(VendorFrame *m)
             }
             u32 cleared_marker = 0;
             if (!check_image_crc(~0u, image_slot)) {
+#ifdef F5_DONGLE
+                u32 current = 0;
+                flash_read_page(image_slot + IMAGE_MARKER_OFFSET, sizeof current, (u8 *)&current);
+                if (current != IMAGE_MARKER)
+                    return fail_update(ERR_HEADER_READBACK);
+#endif
                 flash_write_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
                                  sizeof cleared_marker, (u8 *)&cleared_marker);
+#ifdef F5_DONGLE
+                u32 previous = 0;
+                flash_read_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
+                                sizeof previous, (u8 *)&previous);
+                flash_read_page(image_slot + IMAGE_MARKER_OFFSET, sizeof current, (u8 *)&current);
+                if (previous == IMAGE_MARKER || current != IMAGE_MARKER)
+                    return fail_update(ERR_HEADER_READBACK);
+#endif
                 reply_and_restart(0);
             } else {
                 flash_erase_sector(image_slot);

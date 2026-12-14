@@ -4,7 +4,6 @@
 #include "protocol.h"
 
 enum { PACKETS_SENT, PACKETS_RECEIVED };
-enum { RF_TRAILER_SIZE = 2, RF_SYNC = 0xaa };
 
 /* radio_length counts kind and the body. A data frame ends with two bytes
  * after the report, or directly after RF_SYNC during synchronization.
@@ -20,22 +19,6 @@ typedef struct {
         };
     };
 } Packet;
-
-/* The receiver returns its access ID and echoes the controller token.
- * Both sides count the radio_length byte itself for pairing frames. */
-typedef struct {
-    u32 dma_length;
-    u8 radio_length, kind;
-    u32 receiver_id;
-    u32 controller_token;
-} PairPacket;
-STATIC_ASSERT(pair_size, sizeof(PairPacket) == 14);
-STATIC_ASSERT(pair_receiver, offsetof(PairPacket, receiver_id) == 6);
-STATIC_ASSERT(pair_token, offsetof(PairPacket, controller_token) == 10);
-enum {
-    PAIR_RADIO_LENGTH = sizeof(PairPacket) - offsetof(PairPacket, radio_length),
-    PAIR_DMA_LENGTH = PAIR_RADIO_LENGTH + 1
-};
 
 /* B80 ESB places the timestamp, RSSI and CRC status at byte offsets
  * dma[0] - 4, dma[0] + 2 and dma[0] + 3 in the variable-length DMA record. */

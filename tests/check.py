@@ -118,15 +118,15 @@ def verify_tone(folder):
 
 def check_make():
     # Compare the complete objects, including symbols and relocations.
-    dev = ROOT / "out/make"
+    dev = BUILD.parent / "controller-dev"
     exact = BUILD
     if (exact / "F5-RF-1048.bin").read_bytes() != image():
         raise AssertionError("Makefile image differs from stock")
 
-    if (dev / "F5-RF-dev.bin").read_bytes() != image():
+    if (dev / "F5-RF-1048.bin").read_bytes() != image():
         raise AssertionError("portable C packer differs from stock")
     raw = (exact / "F5-RF-1048.raw").read_bytes()
-    if raw != (dev / "F5-RF-dev.raw").read_bytes():
+    if raw != (dev / "F5-RF-1048.raw").read_bytes():
         raise AssertionError("different ELF payloads before packaging")
     if raw != payload(ELF.read_bytes()):
         raise AssertionError("ELF load segments disagree with objcopy")

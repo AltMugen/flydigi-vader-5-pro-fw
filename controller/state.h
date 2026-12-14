@@ -8,6 +8,56 @@
 #include "desktop.h"
 #include "packet.h"
 
+enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
+
+enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };
+
+/* Constants for the EE/F0 link report sent over UART. */
+enum { TRANSPORT_USB = 1, TRANSPORT_RADIO = 2 };
+enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
+
+enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
+
+/* Channel changes take effect after the receiver acknowledges the request. */
+enum {
+    HOP_IDLE = 0,
+    HOP_MONITOR = 1,
+    HOP_REQUEST = 2,
+    HOP_COOLDOWN = 3,
+    HOP_START_DELAY = 16,
+    HOP_SYNC = 17
+};
+
+enum { COUNTS_OFF = 0, COUNTS_RUNNING = 1, COUNTS_SEND_RESET = 2, COUNTS_RESTART = 3 };
+
+/* Slots 0, 3 and 6 never participate in channel rotation. */
+#define IS_FIXED_HOP(i) ((i) == 0 || (i) == 3 || (i) == 6)
+
+enum { RF_VERSION_LO = 0x48, RF_VERSION_HI = 0x10 };
+
+/* UART staging area. The wire packet occupies bytes 1 through 32. */
+typedef struct {
+    u8 prefix;
+    Report report;
+    u8 tail[3];
+} InputFrame;
+STATIC_ASSERT(input_frame, sizeof(InputFrame) == 36);
+typedef union {
+    InputFrame frame;
+    u8 bytes[sizeof(InputFrame)];
+} ReportBuffer;
+extern ReportBuffer report_buffer;
+
+/* UART DMA uses a 4-byte length followed by a 128-byte buffer. */
+typedef struct _attribute_aligned_(4) {
+    u32 n;
+    u8 payload[128];
+} UartReport;
+
+STATIC_ASSERT(uart_size, sizeof(UartReport) == 132);
+extern Queue short_queue;
+extern u8 desktop_active;
+
 /* The first block contains the boot marker at byte 8. */
 typedef union {
     u8 bytes[BLOCK_DATA_BYTES];

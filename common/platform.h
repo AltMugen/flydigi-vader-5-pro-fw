@@ -3,6 +3,10 @@
 #include "compiler.h"
 #include "types.h"
 
+#if defined(F5_CONTROLLER) == defined(F5_DONGLE)
+#error "Select exactly one firmware target"
+#endif
+
 #define SYSTEM_CLOCK_HZ 48000000u
 
 /* The TC32 C99 compiler predates _Static_assert. */

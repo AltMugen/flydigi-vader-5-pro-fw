@@ -2,6 +2,7 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
+#include "tx.h"
 #include "radio.h"
 
 u8 hop_state = HOP_IDLE;
@@ -46,7 +47,7 @@ static void timing_pair(u32 addr, u8 value)
     REG_ADDR8(addr + 1) &= ~1;
 }
 
-/* Supply the out-of-line RAM definitions for the C99 inline functions in radio.h. */
+/* Supply the out-of-line RAM definitions for the C99 inline functions in radio.h and tx.h. */
 extern _attribute_ram_code_sec_ void start_rx(u32 now, u32 wait);
 extern _attribute_ram_code_sec_ void power_tick(void);
 extern _attribute_ram_code_sec_ void power_change(void);
