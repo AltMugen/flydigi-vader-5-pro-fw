@@ -123,13 +123,12 @@ static inline void update_packet_counts(void)
         if (!clock_time_exceed(sample_start, 1000 * 1000))
             return;
         u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, 1};
-        enum { SENT_OFFSET = 5, RECEIVED_OFFSET = 9 };
         const int sent = packet_counter[PACKETS_SENT] + 1;
-        cmd[SENT_OFFSET] = sent;
-        cmd[SENT_OFFSET + 1] = sent >> 8;
+        cmd[COUNT_PAD_TX] = sent;
+        cmd[COUNT_PAD_TX + 1] = sent >> 8;
         const u16 received = packet_counter[PACKETS_RECEIVED];
-        cmd[RECEIVED_OFFSET] = received;
-        cmd[RECEIVED_OFFSET + 1] = received >> 8;
+        cmd[COUNT_PAD_RX] = received;
+        cmd[COUNT_PAD_RX + 1] = received >> 8;
         if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
             sample_start = clock_time();
             app_config.packet_counts = COUNTS_SEND_RESET;

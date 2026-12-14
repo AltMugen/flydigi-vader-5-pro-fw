@@ -12,6 +12,13 @@
 #define RF_START_TICK   REG_ADDR32(0xf18)
 #define RF_WAIT_TICKS   REG_ADDR32(0xf28)
 
+/* The fifth access byte holds the low byte of the ID. */
+static inline void use_access_code(u32 id, u8 tag)
+{
+    RF_ACCESS_CODE = (id & ~0xffu) | tag;
+    RF_ACCESS_BYTE = id;
+}
+
 inline void start_rx(u32 now, u32 wait)
 {
     write_reg8(0xf00, 0x80);

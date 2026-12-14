@@ -21,16 +21,14 @@ enum {
     PAIRED_RX_WAIT = 550,
     REPORT_CACHE_MS = 900,
     DATA_RADIO_LENGTH = sizeof(Packet) - offsetof(Packet, kind),
-    DATA_DMA_LENGTH = DATA_RADIO_LENGTH + 1,
-    PAIR_RADIO_LENGTH = sizeof(PairPacket) - sizeof(u32),
-    PAIR_DMA_LENGTH = PAIR_RADIO_LENGTH + 1
+    DATA_DMA_LENGTH = DATA_RADIO_LENGTH + 1
 };
 
 static PairPacket pair_packet = {.dma_length = PAIR_DMA_LENGTH,
                                  .radio_length = PAIR_RADIO_LENGTH,
                                  .kind = RF_KIND_PAIR,
-                                 .peer = 0x0c0c0c0c,
-                                 .token = 0x0c0c0c0c};
+                                 .receiver_id = 0x0c0c0c0c,
+                                 .controller_token = 0x0c0c0c0c};
 Packet tx = {
     .dma_length = DATA_DMA_LENGTH, .radio_length = DATA_RADIO_LENGTH, .kind = RF_KIND_DATA};
 u8 last_ef = 1;
@@ -100,7 +98,7 @@ void score_channels(void)
 void init_link(void)
 {
     const u32 token = (tx_settings.id & ~0xffu) | 1;
-    pair_packet.token = token;
+    pair_packet.controller_token = token;
     LinkToken *p = link_token_copy;
     p->length = sizeof p->token;
     p->token[0] = token;
@@ -258,8 +256,7 @@ void prepare_frame(void)
     tx.dma_length = tx.radio_length + 1;
     if (tx_packet_flag == 1)
         tx.kind |= BIT(7);
-    RF_ACCESS_CODE = (unit_id & ~0xffu) | 0x77;
-    RF_ACCESS_BYTE = unit_id;
+    use_access_code(unit_id, DATA_ACCESS_TAG);
     rf_set_power_level_index(tx_settings.tx_power);
     rf_tx_staged = 1;
 }
@@ -269,8 +266,7 @@ void service_tx(void)
     power_tick();
     if (transmit_state == TX_IDLE) {
         if (radio_link_state <= LINK_PAIRING) {
-            RF_ACCESS_CODE = 0x39517671;
-            RF_ACCESS_BYTE = 0x95;
+            use_access_code(DEFAULT_PAIR_ID, PAIR_ACCESS_TAG);
             pair_flag = 0;
             if (radio_link_state == LINK_PAIRING)
                 rf_set_power_level_index(tx_settings.pair_power);
@@ -280,7 +276,7 @@ void service_tx(void)
             pair_packet.radio_length = PAIR_RADIO_LENGTH;
             pair_packet.dma_length = PAIR_DMA_LENGTH;
             pair_packet.kind = RF_KIND_PAIR;
-            pair_packet.peer = unit_id;
+            pair_packet.receiver_id = unit_id;
             rf_tx_source = &pair_packet;
             rf_active_frame_type = RF_KIND_PAIR;
             rf_tx_staged = 1;
@@ -373,7 +369,8 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
 
     if (p->report.sync[0] != SYNC_FIRST || p->report.sync[1] != SYNC_SECOND)
         return;
-    if (p->report.command != 0x12 && p->report.command != 0xfa && p->report.command != CMD_OUTPUT) {
+    if (p->report.command != CMD_SPECIAL && p->report.command != CMD_REPORT_STATS &&
+        p->report.command != CMD_OUTPUT) {
         if (!report_changed(p->body, n - RF_TRAILER_SIZE))
             return;
         report_timeout = REPORT_CACHE_MS;
@@ -426,14 +423,14 @@ _attribute_ram_code_sec_ void radio_irq(void)
 _attribute_ram_code_sec_ int accept_link(const PairPacket *p)
 {
     if (radio_link_state == LINK_PAIRING) {
-        if (p->kind == RF_KIND_PAIR && p->token == pair_packet.token) {
+        if (p->kind == RF_KIND_PAIR && p->controller_token == pair_packet.controller_token) {
             pair_flag = 1;
-            u32 peer = p->peer;
-            if (unit_id != peer)
+            u32 granted_id = p->receiver_id;
+            if (unit_id != granted_id)
                 pair_save_pending = 1;
             else
                 pair_save_pending = 0;
-            unit_id = peer;
+            unit_id = granted_id;
             return 1;
         }
     } else if (radio_link_state == LINK_PAIRED && rf_active_frame_type == RF_KIND_DATA) {

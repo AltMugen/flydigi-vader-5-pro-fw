@@ -109,7 +109,7 @@ class Boundary(Routine):
         registers = bytes(self.c.mem_read(0x800000, 4096))
         # The two builds can place scratch data at different stack depths.
         # All globals end before 0x843b00. Reserve the top 512 bytes for calls.
-        return self.trace, out[:0x3E00], registers, self.result if self.start == 0x3BA4 else None
+        return self.trace, out[:0x3E00], registers, self.result if self.start in (0x3BA4, 0xCC8) else None
 
 
 class Pair:
@@ -210,6 +210,24 @@ def init():
     pair.finish("init_link")
 
 
+def pairing_replies():
+    """The receiver returns its ID and echoes the controller token."""
+    pair = Pair(0xCC8, set())
+    granted, token = 0x12345678, 0xAABBCC01
+    for kind, echo, saved in product((1, 2), (token, token ^ 0x100), (0, granted, 0x11223344)):
+        ram = bytearray(0x4000)
+        ram[0x3090] = 2  # pairing
+        ram[0x2BF6:0x2BFA] = U32(token)
+        ram[0x389C:0x38A0] = U32(saved)
+        struct.pack_into("<IBBII", ram, 0x38D0, 11, 10, kind, granted, echo)
+        _, out, _, result = pair.check(ram, RAM + 0x38D0)
+        accepted = kind == 1 and echo == token
+        assert result == out[0x3894] == int(accepted)
+        assert out[0x2FF8] == int(accepted and saved != granted)
+        assert out[0x389C:0x38A0] == U32(granted if accepted else saved)
+    pair.finish("accept_link pairing replies")
+
+
 def hid_reports():
     """Trace the EP0 data register and the RAM used by SET_REPORT and GET_REPORT."""
     data_reg = 0x800101
@@ -291,6 +309,18 @@ def radio_reports():
         assert out[cache:next_buffer] == ram[cache:next_buffer]
         assert out[0x3448] == size and out[0x3082] == ram[body + size]
         assert len(trace) == int(case in ("new", "changed"))
+    # Three commands bypass the duplicate cache even with the same report.
+    for cmd in (0x21, 0x12, 0xFA, 0xBA):
+        ram = bytearray(0x4000)
+        data = report[:2] + bytes([cmd]) + report[3:]
+        ram[packet + 4] = 35
+        ram[body : body + 34] = data + b"\x21\x00"
+        ram[0x3448] = 32
+        ram[cache : cache + 32] = data
+        trace, out, *_ = pair.check(ram, RAM + packet)
+        reply = data[:31] + bytes([sum(data[2:31]) & 255])
+        assert trace == ([] if cmd == 0x21 else [(UART_REPLY, 32, reply)])
+        assert out[0x3082] == 0x21
     pair.finish("receive_payload report cache")
 
 
@@ -415,6 +445,7 @@ if __name__ == "__main__":
     paths()
     settings()
     init()
+    pairing_replies()
     hid_reports()
     radio_reports()
     output()

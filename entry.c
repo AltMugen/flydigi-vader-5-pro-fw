@@ -90,7 +90,7 @@ int main(void)
     random_generator_init();
     read_image_crc();
     load_settings();
-    flash_peer_offset = load_record(UNIT_RECORD_BASE, &unit_id, sizeof unit_id);
+    flash_peer_offset = load_record(RECEIVER_RECORD_BASE, &unit_id, sizeof unit_id);
     init_io();
     reset_queues();
     wd_set_interval_ms(800, SYSTEM_CLOCK_HZ / 1000);

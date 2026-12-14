@@ -15,6 +15,7 @@ enum {
     USB_KEY_COUNT = 6,
     VENDOR_SIZE = 64,
     VENDOR_REPORT_ID = 5,
+    CMD_SPECIAL = 0x12,
     CMD_OUTPUT_STATE = 0x53,
     CMD_OUTPUT_TIMED = 0x57,
     CMD_OUTPUT = 0xba,
@@ -23,6 +24,7 @@ enum {
     CMD_EF = 0xef,
     CMD_MODE = 0xf3,
     CMD_CHANNEL_STATS = 0xf8,
+    CMD_REPORT_STATS = 0xfa,
     CMD_PACKET_COUNTS = 0xfb,
     INPUT_XINPUT = 1,
     INPUT_FORGET_PEER = 4,
@@ -45,6 +47,11 @@ enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
 
 enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
 enum { RF_KIND_PAIR = 1, RF_KIND_DATA = 2 };
+enum { DEFAULT_PAIR_ID = 0x39517695, PAIR_ACCESS_TAG = 0x71, DATA_ACCESS_TAG = 0x77 };
+
+/* Each side fills its own two little-endian counters in a 0xfb report. */
+enum { COUNT_PAD_TX = 5, COUNT_RECEIVER_RX = 7, COUNT_PAD_RX = 9, COUNT_RECEIVER_TX = 11 };
+
 enum { HOP_ACK = 0xab, HOP_SYNC_BYTE = 0xf0, HOP_TOGGLE_BIT = 0x80 };
 
 /* Channel changes take effect after the receiver acknowledges the request. */
