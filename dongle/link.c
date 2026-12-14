@@ -48,9 +48,7 @@ void service_radio(void)
                     power_ctrl_state = 1;
                     radio_power();
                     tune(channel_index, 0x8000);
-                    reg_rf_ll_ctrl_0 = 0x45;
-                    REG_ADDR8(0x428) = 0x81;
-                    reg_rf_ll_ctrl_0 = 0x65;
+                    rf_set_rxmode();
                 }
             }
         }

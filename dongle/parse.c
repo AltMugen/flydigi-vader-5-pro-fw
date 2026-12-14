@@ -52,7 +52,7 @@ _attribute_ram_code_sec_ int parse_frame(u8 *p)
     tx[KIND] = RF_KIND_DATA;
     ++rx_frames;
     if (receiver_config.channel_stats == 1)
-        rssi = p[p[0] + 2];
+        rssi = RF_NRF_ESB_PACKET_RSSI_GET(p);
     route_input(rx->body, rx->radio_length - 1);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
         ++packet_stats.rx;

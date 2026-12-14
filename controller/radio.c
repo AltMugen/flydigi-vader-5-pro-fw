@@ -57,17 +57,8 @@ _attribute_ram_code_sec_ void radio_init(void)
 {
     rf_mode_init();
     rf_set_pri_2M_mode();
-    REG_ADDR16(0xf06) = 0;
-    RF_RX_SETTLE_LO = RX_SETTLE_US - 1;
-    REG_ADDR16(0xf0e) = 0;
-    RF_TX_SETTLE_LO = TX_SETTLE_US - 1;
-    REG_ADDR8(0xf10) = 0;
-    power_ctrl_state = 0;
-    tx_power_timer = clock_time() | 1;
-    configure_timing_b0();
-    REG_ADDR8(0x1229) &= ~BIT(0);
-    configure_timing_a4();
-    REG_ADDR8(0x1229) &= ~BIT(1);
+    init_settle_times();
+    init_radio_power();
     reg_dma_chn_en |= FLD_DMA_CHN_RF_RX | FLD_DMA_CHN_RF_TX;
     rf_rx_buffer_set((u8 *)&receive_buffer, sizeof receive_buffer, 0);
     reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;

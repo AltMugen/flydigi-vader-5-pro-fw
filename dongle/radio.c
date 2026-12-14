@@ -21,9 +21,7 @@ _attribute_ram_code_sec_ void listen(void)
     power_change();
     radio_power();
     tune(channel_index, 0x8000);
-    reg_rf_ll_ctrl_0 = 0x45;
-    REG_ADDR8(0x428) = 0x81;
-    reg_rf_ll_ctrl_0 = 0x65;
+    rf_set_rxmode();
     if (changed)
         reg_gpio_pb_out &= ~BIT(2);
     last_channel = channel_index;
@@ -38,21 +36,12 @@ void setup_radio(void)
     REG_ADDR8(0x420) = 35;
     rf_set_power_level_index(63);
     use_access_code(pair_id, PAIR_ACCESS_TAG);
-    REG_ADDR16(0xf06) = 0;
-    RF_RX_SETTLE_LO = RX_SETTLE_US - 1;
-    REG_ADDR16(0xf0e) = 0;
-    RF_TX_SETTLE_LO = TX_SETTLE_US - 1;
-    REG_ADDR8(0xf10) = 0;
+    init_settle_times();
     REG_ADDR8(0x402) = 0x42;
-    power_ctrl_state = 0;
-    tx_power_timer = clock_time() | 1;
-    configure_timing_b0();
-    REG_ADDR8(0x1229) &= ~BIT(0);
-    configure_timing_a4();
-    REG_ADDR8(0x1229) &= ~BIT(1);
+    init_radio_power();
     rf_set_tx_rx_off();
-    REG_ADDR8(0x407) = (REG_ADDR8(0x407) & 0xc0) | 1;
-    reg_rf_ll_ctrl_2 &= ~7;
+    rf_rx_acc_code_enable(BIT(0));
+    rf_tx_acc_code_select(0);
     irq_disable();
     CLEAR_ALL_RFIRQ_STATUS;
     reg_irq_mask |= FLD_IRQ_ZB_RT_EN;
@@ -73,7 +62,7 @@ static inline int finish_pairing(void)
 
 int accept_pair(u8 *p)
 {
-    u8 level = p[p[0] + 2];
+    u8 level = RF_NRF_ESB_PACKET_RSSI_GET(p);
     if (!smooth_rssi)
         smooth_rssi = level;
     int delta = last_rssi - level;

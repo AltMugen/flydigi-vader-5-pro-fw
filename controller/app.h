@@ -18,8 +18,6 @@ void end_pairing(void);
 void radio_power(void);
 u8 next_channel(u8 unused, u8 channel);
 void radio_init(void);
-void configure_timing_b0(void);
-void configure_timing_a4(void);
 void advance_handshake(void);
 
 /* hopping.c */

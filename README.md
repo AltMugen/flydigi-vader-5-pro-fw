@@ -82,6 +82,11 @@ independent model. Each peer moves the requested channel to the back of
 its scan list and uses the new head to replace the first matching active
 channel. The tests also cover reset, duplicate entries and missing channels.
 
+The [radio setup tests](tests/test_radio_setup.py) execute the linked B80
+drivers and check the RX buffer address and size, access code and ordered
+register writes. F5 updates only the low byte of each settle time. The
+SDK's 16-bit setters would also overwrite the high byte.
+
 Both targets run [USB setup tests](tests/test_usb_setup.py) that check the
 endpoint mask, FIFO addresses, callback, pull-up and initial report state.
 The [USB command tests](tests/test_usb_commands.py) cover F3 tone control,

@@ -10,7 +10,7 @@ void tone_set_power(u8 level)
     else
         REG_ADDR8(0x1225) &= ~BIT(6);
 
-    reg_rf_ll_ctrl_0 = 0x55;
+    rf_set_txmode();
     sleep_us(150);
     sub_wr(0x1378, 1, 6, 6);
     sub_wr(0x137c, level & 0x3f, 6, 1);
@@ -48,6 +48,6 @@ void tone_set_channel(s8 channel)
 void single_tone(u8 level, s8 channel)
 {
     tone_set_channel(channel);
-    reg_rf_ll_ctrl_0 = 0x45;
+    reg_rf_ll_ctrl_0 = RF_TRX_OFF;
     tone_set_power(level);
 }
