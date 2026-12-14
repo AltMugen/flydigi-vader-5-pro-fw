@@ -26,12 +26,6 @@ STATIC_ASSERT(tx_settings_size, sizeof(TxSettings) == 20 && offsetof(TxSettings,
                                     offsetof(TxSettings, xtal_cap) == 13 &&
                                     offsetof(TxSettings, link_option) == 15);
 
-/* The vendor info reply returns the signature first and the image CRC second. */
-typedef struct {
-    u32 image_crc, signature;
-} DeviceInfo;
-STATIC_ASSERT(device_info_size, sizeof(DeviceInfo) == 8);
-
 enum { DEFAULT_LINK_OPTION = 8 };
 
 /* F5 keeps a second copy of the pairing token. The header matches the DMA and
@@ -51,7 +45,6 @@ STATIC_ASSERT(link_frame_size, sizeof(LinkFrame) == 64 && offsetof(LinkFrame, pa
 
 extern AppConfig app_config;
 extern TxSettings tx_settings;
-extern DeviceInfo device_info;
 extern u8 radio_link_option;
 extern LinkFrame pairing_template;
 extern LinkToken *link_token_copy;

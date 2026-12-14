@@ -2,15 +2,10 @@
 #define F5_APP_H
 
 #include "state.h"
-#include "usb_hid.h"
+#include "usb_device.h"
 
 /* Radio test */
 void single_tone(u8 level, signed char channel);
-
-/* control.c */
-void store_callback(UsbCallback value);
-void poll_usb(void);
-void init_usb_fifo(void);
 
 /* reports.c */
 void select_report(void);
@@ -18,13 +13,6 @@ void select_report(void);
 /* entry.c */
 void begin_pairing(void);
 void end_pairing(void);
-u32 crc16(const u8 *p, int n);
-
-/* update.c */
-int read_image_crc(void);
-void reset_usb_queue(void);
-void usb_callback(u8 data, u32 report_id, u16 length);
-void service_vendor(void);
 
 /* radio.c */
 void radio_power(void);
@@ -32,7 +20,6 @@ u8 next_channel(u8 unused, u8 channel);
 void radio_init(void);
 void configure_timing_b0(void);
 void configure_timing_a4(void);
-void setup_usb(void);
 void drop_link(void);
 void advance_handshake(void);
 
@@ -65,7 +52,6 @@ void remember_output(const Report *p, u8 n);
 void repeat_output(void);
 
 /* endpoints.c */
-int send_controller(const u8 *src, u8 n);
 void uart_reply(u8 size, const void *data);
 void reset_queues(void);
 
@@ -74,21 +60,15 @@ int parse_input(void);
 int report_changed(const u8 *report, u8 n);
 
 /* cache.c */
-void handle_output(const u8 *src, u32 len);
 void uart_irq(void);
-int send_xinput(const u8 *src, u8 n);
 void decay(void);
 void stage_ef(const Report *p);
 void stage_xinput(const XReport *p);
 void stage_ee(const Report *packet);
 void request_reboot(void);
-void init_input_state(void);
 void clear_pending(void);
 u8 has_ef(void);
 void clear_ef(void);
 void forward_ef(void);
-
-/* crc32.c */
-u32 crc32_half_cal(u32 state, const u8 *p, const u32 *lookup, int n);
 
 #endif

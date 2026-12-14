@@ -5,6 +5,7 @@
 #include "protocol.h"
 #include "settings.h"
 #include "queue.h"
+#include "update.h"
 #include "desktop.h"
 #include "packet.h"
 
@@ -58,15 +59,6 @@ STATIC_ASSERT(uart_size, sizeof(UartReport) == 132);
 extern Queue short_queue;
 extern u8 desktop_active;
 
-/* The first block contains the boot marker at byte 8. */
-typedef union {
-    u8 bytes[BLOCK_DATA_BYTES];
-    struct {
-        u8 prefix[8];
-        u32 marker;
-    };
-} FirstBlock;
-
 /* Both arrays are cleared in word-sized stores. */
 typedef u16 ChannelCounters[CHANNEL_COUNT] _attribute_aligned_(4);
 
@@ -98,25 +90,11 @@ extern volatile u16 peer_miss_count, rx_window_timeouts;
 extern u16 rx_bad_checksums, packet_counter[2];
 extern u32 sample_start, stats_tick;
 
-/* USB control transfers and firmware updates */
-extern VendorFrame ep0_report_buffer;
-extern u16 vendor_offset, usb_rx_length;
-extern u32 vendor_send_time, session_tick;
-extern u8 usb_ota_running, update_enabled, ota_failure;
-extern u16 ota_index, ota_word;
-extern u32 image_slot, image_file_size, ota_offset;
-extern FirstBlock update_first_block _attribute_aligned_(4);
-
 /* UART and USB reports */
 extern UartReport uart_rx_frame;
 extern u8 default_input_mode, axis_mode;
 extern u8 uart_reply_pending;
 extern u8 uart_reply_buffer[128], last_uart_input[REPORT_SIZE];
-extern Desktop desktop_held, desktop_reported;
-extern FullInput desktop_input _attribute_aligned_(4);
-extern u32 last_desktop_tick;
-extern u8 desktop_dirty_mask, next_desktop;
-extern s8 wheel;
 extern u8 output_flags, repeat_counter;
 extern u32 repeat_time;
 
@@ -126,11 +104,7 @@ extern Report last_ef_report, ee_cache;
 extern u8 ee_group_mask, ee_cache_pending;
 extern u8 last_report_length, host_payload_length;
 extern u16 report_timeout;
-extern Command command_storage[COMMAND_SLOTS], reply_storage[COMMAND_SLOTS];
-extern u8 short_command_packets[8][8], usb_tx_pool[4][80];
-
-/* USB endpoints */
-extern u8 hid_info[4];
+extern u8 short_command_packets[8][8];
 
 /* Only the periodic reset is visible for these counters. Names give their RAM addresses. */
 extern u16 stat_0x842F84, stat_0x842FE0, stat_0x842FE2, stat_0x842FEA, stat_0x842FFA;

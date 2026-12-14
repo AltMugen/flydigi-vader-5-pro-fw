@@ -12,6 +12,12 @@ typedef struct {
 
 STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
+extern Desktop desktop_held, desktop_reported;
+extern FullInput desktop_input _attribute_aligned_(4);
+extern u32 last_desktop_tick;
+extern u8 desktop_dirty_mask, next_desktop;
+extern s8 wheel;
+
 extern const u8 masks[DESKTOP_SLOTS], diff_masks[DESKTOP_SLOTS];
 
 int group_equal(u8 group, const Desktop *a, const Desktop *b) __attribute__((pure));

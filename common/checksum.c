@@ -1,5 +1,5 @@
 /* Check the firmware CRC in flash one page at a time. */
-#include "app.h"
+#include "update.h"
 #include "storage.h"
 
 static u32 image_crc_state = ~0u;

@@ -1,5 +1,5 @@
 /* Reflected CRC-32. Each input byte holds one nibble. */
-#include "app.h"
+#include "update.h"
 
 u32 crc32_half_cal(u32 state, const u8 *p, const u32 *lookup, int n)
 {

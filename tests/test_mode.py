@@ -7,17 +7,14 @@ from itertools import product
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
-from match import ELF, TARGET, read_object
-from tc32 import Routine, images, u
+from match import ELF, TARGET
+from tc32 import Routine, images, symbol_addresses, u
 
 RAM = 0x840000
 IO = 0x800000
 REQUEST = RAM + 0x3E00
 EP3_DATA, EP3_CTRL = IO + 0x11B, IO + 0x123
-SYMBOL = {
-    name: addr if addr >= RAM else addr & ~1
-    for name, addr, size, _ in read_object(ELF.read_bytes())[1] if name and size
-}
+SYMBOL = symbol_addresses(ELF.read_bytes())
 TONE = SYMBOL["emi"] - RAM
 if TARGET == "controller":
     MODE, ENABLED = SYMBOL["app_config"] - RAM + 10, 2

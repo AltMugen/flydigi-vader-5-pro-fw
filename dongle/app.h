@@ -2,19 +2,7 @@
 #define F5_APP_H
 
 #include "state.h"
-#include "usb_hid.h"
-
-/* USB control transfers and firmware update requests. */
-void store_callback(UsbCallback value);
-void poll_usb(void);
-void init_usb_fifo(void);
-void setup_usb(void);
-int read_image_crc(void);
-void reset_usb_queue(void);
-void usb_callback(u8 data, u32 report_id, u16 length);
-void service_vendor(void);
-u32 crc16(const u8 *p, int n);
-u32 crc32_half_cal(u32 state, const u8 *p, const u32 *lookup, int n);
+#include "usb_device.h"
 
 /* Radio setup and test mode. */
 void radio_power(void);
@@ -24,11 +12,7 @@ void single_tone(u8 level, signed char channel);
 
 /* USB endpoints and report scheduling. */
 int send_ep2(const u8 *src, u8 n);
-int send_controller(const u8 *src, u8 n);
-int send_xinput(const u8 *src, u8 n);
 int report_changed(const u8 *report, u8 n);
 void desktop_timer(void);
-void handle_output(const u8 *src, u32 len);
-void init_input_state(void);
 
 #endif

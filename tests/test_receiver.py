@@ -7,8 +7,8 @@ DMA and radio start calls are recorded without modeling hardware or timing.
 import struct
 from itertools import product
 
-from match import ELF, TARGET, elf_rows, read_object
-from tc32 import Routine, images, u
+from match import ELF, TARGET, elf_rows
+from tc32 import Routine, images, symbol_addresses, u
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
 
 IO = 0x800000
@@ -17,11 +17,7 @@ EP_DATA = IO + 0x118
 EP_CTRL = IO + 0x120
 SLOT_BYTES = 80
 ELF_BYTES = ELF.read_bytes()
-# TC32 function symbols carry a low tag bit. Data addresses can be odd.
-ADDRESS = {
-    name: (addr & ~1 if addr < RAM else addr)
-    for name, addr, size, _ in read_object(ELF_BYTES)[1] if name and size
-}
+ADDRESS = symbol_addresses(ELF_BYTES)
 
 
 def offset(name):

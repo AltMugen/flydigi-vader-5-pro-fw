@@ -23,6 +23,8 @@ typedef struct {
 /* A row holds one slot. Derive the stride and count from the backing array. */
 #define QUEUE_INIT(buf) {sizeof((buf)[0]), sizeof(buf) / sizeof((buf)[0]), 0, 0, (u8 *)&(buf)}
 
+extern u8 usb_tx_pool[4][80];
+extern Command command_storage[COMMAND_SLOTS], reply_storage[COMMAND_SLOTS];
 extern Queue usb_tx_queue;
 extern Queue uart_reply_queue, radio_command_queue;
 void queue_reset(Queue *q);

@@ -77,9 +77,10 @@ invalidates the entire affected range. It then rebuilds the selected target
 from just its sources and the shared files in a clean directory. The test
 compares complete object files, including symbols and relocations.
 
-Both targets run [F3 command tests](tests/test_mode.py) through the USB output
-handler. These cover all four tone states, the power limit, invalid operations,
-the difference between STOP and EXIT, and an occupied EP3.
+Both targets run [USB setup tests](tests/test_usb_setup.py) that check the
+endpoint mask, FIFO addresses, callback, pull-up and initial report state.
+The [F3 tests](tests/test_mode.py) exercise the USB output handler with all
+four tone states, the power limit, invalid operations, STOP, EXIT and a busy EP3.
 
 The receiver tests exercise DMA slot rotation, pairing, EF forwarding,
 XInput filtering, desktop HID reports, busy endpoints, rumble, command
@@ -92,9 +93,9 @@ timing or flash a device.
 - [controller/target.mk](controller/target.mk) and [dongle/target.mk](dongle/target.mk)
   select the application, drivers, object order and expected digest. Each build
   has its own objects, dependencies and driver archive.
-- [common/](common/) contains the wire formats, USB control and descriptors,
-  queues, desktop reports, update handling, radio helpers, [F3 test mode](common/test_mode.c)
-  and CRC code.
+- [common/](common/) contains the wire formats, [USB setup](common/usb_device.c),
+  control transfers and descriptors, queues, desktop reports, [firmware updates](common/update.h),
+  radio helpers, [F3 test mode](common/test_mode.c) and CRC code.
   The two applications keep separate entry points, interrupt handlers,
   radio state machines and USB output settings.
 - [driver/pm.c](driver/pm.c) replaces only `pm.o` in the SDK driver archive.

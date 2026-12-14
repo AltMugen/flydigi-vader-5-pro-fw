@@ -19,11 +19,20 @@ from unicorn.arm_const import (
     UC_CPU_ARM_926,
 )
 
-from match import ELF, TARGET, image, package, payload
+from match import ELF, TARGET, image, package, payload, read_object, sections
 
 if not __debug__:
     raise RuntimeError("assertions required")
 END = 0x7800
+
+
+def symbol_addresses(elf):
+    """Clear the TC32 tag in executable sections and preserve odd data addresses."""
+    executable = {i for i, (_, _, _, hdr) in enumerate(sections(elf)) if hdr[2] & 4}  # SHF_EXECINSTR
+    return {
+        name: (value & ~1 if section in executable else value)
+        for name, value, size, section in read_object(elf)[1] if name and size
+    }
 
 
 # Only map Thumb-1 instructions. Do not translate data or TC32 system ops.

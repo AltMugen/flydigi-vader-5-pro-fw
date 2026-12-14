@@ -1,5 +1,5 @@
 /* CRC-16 for the index and payload of one vendor update block. */
-#include "app.h"
+#include "update.h"
 
 u32 crc16(const u8 *p, int n)
 {
