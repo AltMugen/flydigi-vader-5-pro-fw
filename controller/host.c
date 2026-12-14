@@ -4,6 +4,7 @@
 #include "gpio.h"
 #include "uart.h"
 #include "timer.h"
+#include "feedback.h"
 #include "app.h"
 #include "axes.h"
 
@@ -148,8 +149,7 @@ void repeat_output(void)
         if (app_config.output_repeats)
             app_config.output_repeats = 0;
         repeat_counter = 0;
-    } else if (clock_time_exceed(repeat_time, REPEAT_TICK_MS * 1000)) {
-        repeat_time = clock_time();
+    } else if (repeat_tick_elapsed(&repeat_time)) {
         if (app_config.output_repeats) {
             if (++repeat_counter >= REPEAT_TICKS) {
                 repeat_counter = 0;

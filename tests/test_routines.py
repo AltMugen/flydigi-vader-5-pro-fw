@@ -153,6 +153,31 @@ def hop_step():
     print(f"{TARGET} hop step: {cases} index, option and phase cases passed")
 
 
+def repeat_clock():
+    # Neither motor is scheduled. The controller clears a partial repeat
+    # at the next tick, while the receiver leaves its divider untouched.
+    controller = TARGET == "controller"
+    routines = pair(symbols["repeat_output" if controller else "service_repeat"])
+    stamp = region("repeat_time" if controller else "repeat_tick", 4)
+    divider = region("repeat_counter" if controller else "repeat_ticks", 1)
+    for vm in routines:
+        vm.c.mem_map(0x800000, 0x1000)
+    for start, elapsed in product((0, 0xFFFF0000), (159999, 160000, 160001, 320002)):
+        ram = bytearray(0x4000)
+        ram[stamp] = start.to_bytes(4, "little")
+        ram[divider] = bytes([3])
+        tick = ((start + elapsed) & 0xFFFFFFFF).to_bytes(4, "little")
+        for vm in routines:
+            vm.c.mem_write(0x800740, tick)
+        want = ram[:]
+        if elapsed > 160000:
+            want[stamp] = tick
+            if controller:
+                want[divider] = bytes(1)
+        compare(routines, ram, want)
+    print(f"{TARGET} idle feedback: 10 ms threshold, skipped tick and wraparound passed")
+
+
 def handshake():
     # Test the stock caller chain in addition to rotate_channel in isolation.
     ack = pair(symbols["link_ack"])
@@ -228,6 +253,7 @@ def reports():
 if __name__ == "__main__":
     channels()
     hop_step()
+    repeat_clock()
     input_defaults()
     if TARGET == "controller":
         reports()

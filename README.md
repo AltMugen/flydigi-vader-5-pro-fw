@@ -221,7 +221,9 @@ When that timer expires the controller clears all output flags.
 The [USB feedback path](dongle/scheduler.c) translates an eight-byte XInput
 output report into a ten-byte radio command. Most motor updates replace
 an existing 0xBA command at the front of the queue. AA/AA and BB/BB are
-one-shot pairs. The receiver checks for repeats every five 10 ms ticks.
+one-shot pairs. Both peers use the same [10 ms timer](common/feedback.h)
+and repeat every five ticks. On an idle tick the controller resets its
+divider and the receiver leaves its divider alone.
 A busy queue consumes a finite repeat even when nothing is enqueued.
 The receiver tests also check USB reconnect with simulated pull-up and
 delay calls.

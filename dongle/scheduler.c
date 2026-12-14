@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "timer.h"
+#include "feedback.h"
 #include "gpio.h"
 #include "receiver.h"
 #include "scheduler.h"
@@ -210,21 +211,16 @@ enum { RUMBLE_BYTES = sizeof(RumbleCommand), RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B
 
 void service_repeat(void)
 {
-    if (clock_time_exceed(repeat_tick, REPEAT_TICK_MS * 1000)) {
-        repeat_tick = clock_time();
-        if (repeat_count && ++repeat_ticks >= REPEAT_TICKS) {
-            repeat_ticks = 0;
-            switch (repeat_count) {
-                case REPEAT_CONTINUOUS:
-                    break;
-                default:
-                    --repeat_count;
-                    break;
-            }
-            if (!queue_size(&radio_tx_queue))
-                queue_command(&radio_tx_queue, repeat_data.bytes, repeat_length);
-        }
-    }
+    if (!repeat_tick_elapsed(&repeat_tick))
+        return;
+    if (!repeat_count || ++repeat_ticks < REPEAT_TICKS)
+        return;
+    repeat_ticks = 0;
+    /* Finite repeats are consumed even when the queue is busy. */
+    if (repeat_count != REPEAT_CONTINUOUS)
+        --repeat_count;
+    if (!queue_size(&radio_tx_queue))
+        queue_command(&radio_tx_queue, repeat_data.bytes, repeat_length);
 }
 
 void queue_output(u8 enabled)
