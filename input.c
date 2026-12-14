@@ -34,13 +34,19 @@ int parse_input(void)
         return 0;
 
     memcpy(last_uart, raw, REPORT_SIZE);
-    /* Preserve the base separately from the one-byte payload offset.
-     * Empty constraints here and below affect allocation only. */
-    u8 *buffer = report_buffer;
-    __asm__("" : "+r"(buffer));
-    u8 *msg = buffer + 1;
+    typedef struct {
+        u8 pad;
+        u8 data[REPORT_SIZE];
+    } Frame;
+    typedef struct {
+        u8 prefix[6];
+        u16 axes[4];
+    } Pad;
+    volatile u8 *base = report_buffer;
+    u8 *buffer = (u8 *)base;
+    Frame *f = (Frame *)base;
+    u8 *msg = (u8 *)((u32)buffer + 1);
     memcpy(msg, raw, REPORT_SIZE);
-    __asm__("" : "+r"(buffer));
     if (buffer[3] == CMD_EF) {
         stage_ef(msg);
         if (desktop_active == PATH_DIRECT_USB)
@@ -49,8 +55,7 @@ int parse_input(void)
         if (buffer[4] == INPUT_XINPUT) {
             if (desktop_active == PATH_DIRECT_USB) {
                 u8 *short_packet = buffer + 5;
-                __asm__("" : "+r"(short_packet));
-                filter_axes((u16 *)(buffer + 11), mode_word[0]);
+                filter_axes(((Pad *)short_packet)->axes, mode_word[0]);
                 usb_ep1(short_packet, XINPUT_SIZE);
             } else
                 stage20(buffer + 5);
@@ -83,26 +88,43 @@ int parse_input(void)
                 u8 high = buffer[31];
                 if (groups & GROUP_DESKTOP) {
                     last_desktop_tick = SYSTEM_TICK;
-                    merge_desktop(groups & GROUP_DESKTOP, p, high, &held);
-                    stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
+                    struct __attribute__((may_alias)) {
+                        Desktop data;
+                    } *pheld = (void *)&held;
+                    merge_desktop(groups & GROUP_DESKTOP, p, high, &pheld->data);
+                    struct __attribute__((may_alias, aligned(4))) {
+                        FullInput data;
+                    } *pdesktop_data = (void *)&desktop_data;
+                    struct __attribute__((may_alias)) {
+                        u8 mask;
+                    } *pending = (void *)&desktop_pending;
+                    stage_desktop(&pheld->data, &last_sent, &pdesktop_data->data,
+                                  (u8 *)&pending->mask);
                     u8 scroll = p->extra >> 8;
-                    if ((groups & MOUSE) && (p->dx || __builtin_expect(!!scroll, 0) || p->dy)) {
-                        /* Load both motion fields before updating desktop_data. */
+                    if (groups & MOUSE) {
                         enum { DY = __builtin_offsetof(FullInput, dy) };
-                        unsigned lo = ((u8 *)p)[DY];
-                        unsigned hi = ((u8 *)p)[DY + 1];
-                        desktop_data.dx = p->dx;
-                        desktop_data.dy = lo | (hi << 8);
+                        unsigned lo, hi;
+                        if (!p->dx && !scroll) {
+                            lo = ((const u8 *)p)[DY];
+                            hi = ((const u8 *)p)[DY + 1];
+                            if (!(lo | (hi << 8)))
+                                goto clear;
+                        } else {
+                            lo = ((const u8 *)p)[DY];
+                            hi = ((const u8 *)p)[DY + 1];
+                        }
+                        pdesktop_data->data.dx = p->dx;
+                        pdesktop_data->data.dy = lo | (hi << 8);
                         wheel = scroll;
-                        desktop_data.mouse = held.mouse;
-                        desktop_pending |= MOUSE;
+                        pdesktop_data->data.mouse = pheld->data.mouse;
+                        pending->mask = *(volatile u8 *)pending | MOUSE;
                     }
                 } else if (!desktop_empty(&held)) {
                     clear_desktop(&held);
                     stage_desktop(&held, &last_sent, &desktop_data, &desktop_pending);
                 }
             } else
-                stage_ee(buffer + 1);
+                stage_ee(f->data);
         } else if (buffer[4] == INPUT_ANALOG_FLAG) {
             if (buffer[5] == 0)
                 set_analog_flag(0);
@@ -112,7 +134,7 @@ int parse_input(void)
             if (desktop_active == PATH_DIRECT_USB)
                 mode_word[0] = buffer[5];
             else if (config[CFG_MODE] == MODE_RADIO) {
-                queue_command(&command_queue, buffer + 1, REPORT_SIZE);
+                queue_command(&command_queue, f->data, REPORT_SIZE);
             }
         }
     } else if (desktop_active == PATH_DIRECT_USB) {
@@ -121,7 +143,7 @@ int parse_input(void)
         send_other(copy, REPORT_SIZE);
     } else if (config[CFG_MODE] == MODE_RADIO)
         queue_command(&command_queue, msg, REPORT_SIZE);
-    __asm__("" : "+r"(buffer));
+clear:
     memset(buffer + 1, 0, REPORT_SIZE);
     return 1;
 }

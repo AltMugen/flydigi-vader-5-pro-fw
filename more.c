@@ -269,13 +269,13 @@ void configure_timing_a4(void)
 
 extern u8 band_mode, scan_data[16], channels[12];
 
-__attribute__((optimize("no-cse-follow-jumps,no-schedule-insns,no-schedule-insns2")))
 FN(rotate_channel)
 void rotate_channel(u8 old)
 {
     int i;
+    const volatile u8 (*table)[sizeof scan_data] = (void *)&scan_data;
     for (i = 0; i < SCAN_COUNT; i++)
-        if (scan_data[i] == old)
+        if ((*table)[i] == old)
             break;
     if (i >= SCAN_COUNT)
         return;

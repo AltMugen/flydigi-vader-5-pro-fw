@@ -49,7 +49,7 @@ def compile_obj(target, src, *extra):
         extra = (*extra, "-fno-tree-forwprop")
     if src == ROOT / "input.c":
         # Keep both halves of the packed mouse delta live through the dx store.
-        extra = (*extra, "-fno-tree-vrp")
+        extra = (*extra, "-fno-tree-vrp", "-fno-gcse")
     if src == ROOT / "checksum.c":
         # Bound GCC's estimated trip count to keep r6/r7 allocation in the
         # page and tail loops. This does not change the runtime loop bounds.
