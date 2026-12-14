@@ -5,8 +5,8 @@ import hashlib
 import subprocess
 import sys
 
-from build import ASSEMBLY
 from match import ROOT, image
+from tc32_schedule import SCHEDULES
 
 
 def run(script, *args):
@@ -20,38 +20,27 @@ def ranges(path):
 
 
 def check_provenance():
-    # Catch both regressions in a C match and newly unnecessary assembly.
-    # Different code lengths can leave small gaps before the next fixed address.
     c = ranges(ROOT / "out/ranges.tsv")
     exact = ranges(ROOT / "out/exact/ranges.tsv")
-    # All C routines now fit the same addresses, including those that still
-    # require a TC32 variant for byte equality. Detect new gaps explicitly.
-    if any(r["status"] == "MISSING" for r in c) or c[-1]["origin"] != "crc":
-        raise AssertionError("comparison build no longer covers the full layout")
-    covered = {r["start"]: r for r in exact if r["origin"] == "asm"}
-    mismatches = {r["start"]: r for r in c if r["status"] == "DIFFERENT" and r["origin"] == "c"}
-    if covered.keys() != mismatches.keys() or len(covered) != len(ASSEMBLY):
-        raise AssertionError(("review assembly selection", sorted(covered), sorted(mismatches)))
-    for start, row in covered.items():
-        if row["end_exclusive"] != mismatches[start]["end_exclusive"]:
-            raise AssertionError(("wrong C function size", row["section"]))
-        if not any(
-            row["section"] == name + "_" + name
-            and mismatches[start]["section"].endswith("_" + name)
-            for name in ASSEMBLY
-        ):
-            raise AssertionError(("wrong assembly variant", start, row["section"]))
 
-    def matched(rows):
-        return {
-            (r["start"], r["end_exclusive"], r["origin"], r["section"])
-            for r in rows
-            if r["origin"] not in ("asm", "gap", "crc") and r["status"] == "EXACT"
-        }
+    def manifest(rows):
+        return [(r["start"], r["end_exclusive"], r["origin"], r["section"]) for r in rows]
 
-    if matched(c) != matched(exact):
-        raise AssertionError("matching C, SDK and data sections changed between builds")
-    print(f"{len(covered)} TC32 variants, all other matching sections preserved", flush=True)
+    if manifest(c) != manifest(exact) or not exact or exact[-1]["origin"] != "crc":
+        raise AssertionError("build layouts disagree")
+    if any(r["status"] != "EXACT" or r["origin"] in ("asm", "gap") for r in exact):
+        raise AssertionError("non-C application input or incomplete image")
+    funcs = [r for r in c if r["origin"] == "c"]
+    if len(funcs) != 156 or len({r["section"] for r in funcs}) != 156:
+        raise AssertionError("expected 156 distinct functions")
+    diff = {r["section"] for r in c if r["status"] != "EXACT" and r["origin"] != "crc"}
+    if len(diff) != len(SCHEDULES) or not all(
+        any(s.endswith("_" + name) for s in diff) for name in SCHEDULES
+    ):
+        raise AssertionError(("review final schedules", sorted(diff)))
+    print(
+        f"{len(funcs) - len(diff)} direct, {len(diff)} scheduled, no assembly overrides", flush=True
+    )
 
 
 def main():
@@ -71,6 +60,7 @@ def main():
     run("verify.py", "--exact", "--strict", "--self-test")
     check_provenance()
     run("test_profiles.py")
+    run("test_schedule.py")
     run("test_clean.py")
     data = (ROOT / "out/exact/F5-RF-1048.rebuilt.bin").read_bytes()
     if data != image():

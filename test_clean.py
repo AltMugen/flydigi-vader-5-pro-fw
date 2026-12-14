@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from build import ASSEMBLY, SDK, TARGET_HASH, TARGET_SIZE, TOOL
+from build import SDK, TARGET_HASH, TARGET_SIZE, TOOL
 from match import ROOT
 
 
@@ -19,11 +19,12 @@ def clean_build():
     # compiler are the only external build dependencies besides Python itself.
     scratch = Path(tempfile.mkdtemp(prefix="proof-", dir=work))
     project = scratch / "rebuild"
-    (project / "tc32").mkdir(parents=True)
+    project.mkdir(parents=True)
     files = [
         ROOT / name
         for name in (
             "build.py",
+            "tc32_schedule.py",
             "match.py",
             "pm_prefix.py",
             "branch_weights.py",
@@ -33,7 +34,6 @@ def clean_build():
     ]
     files.extend(ROOT.glob("*.c"))
     files.extend(ROOT.glob("*.h"))
-    files.extend(ROOT / "tc32" / (s + ".S") for s in sorted(ASSEMBLY))
     for src in files:
         shutil.copyfile(src, project / src.relative_to(ROOT))
     print(f"{len(files)} source files in {project}", flush=True)

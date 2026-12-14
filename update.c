@@ -52,8 +52,9 @@ u8 update_request(u8 *raw)
     Message *m = (Message *)raw;
     Block *p = m->blocks;
     /* Keep the block pointer live across the header checks. */
-    __asm__("" : : "r"(p));
-    if (__builtin_expect(p->index == UPDATE_BEGIN, 0) && m->length == 2) {
+    __asm__("" : "+r"(p));
+    u16 index = raw[4] | ((u8 *)p)[1] << 8;
+    if (__builtin_expect(index == UPDATE_BEGIN, 0) && m->length == 2) {
         session_tick = SYSTEM_TICK;
         vendor_active = 1;
         reset_usb_queue();
@@ -69,18 +70,25 @@ u8 update_request(u8 *raw)
         session_tick = SYSTEM_TICK;
         vendor_active = 1;
     } else if (!update_error) {
-        if (__builtin_expect(p->index == UPDATE_END, 0) && m->length == 6) {
-            if (first_block.words[2] != IMAGE_MARKER)
+        u16 length;
+        if (__builtin_expect(index == UPDATE_END, 0)) {
+            length = m->length;
+            if (length != 6)
+                goto process;
+            /* Hold the aligned first-block address across both callbacks. */
+            register u8 *block __asm__("r4") = first_block.bytes;
+            __asm__("" : "+r"(block));
+            if (((u32 *)block)[2] != IMAGE_MARKER)
                 return update_error = ERR_MARKER;
-            if (update_size & (BLOCK_DATA_BYTES - 1)) {
+            if (__builtin_expect(!!(update_size & (BLOCK_DATA_BYTES - 1)), 0)) {
                 if ((update_size & ~(u32)(BLOCK_DATA_BYTES - 1)) != update_index * BLOCK_DATA_BYTES)
                     return update_error = ERR_IMAGE_SIZE;
             } else if (update_size != (update_index + 1) * BLOCK_DATA_BYTES)
                 return update_error = ERR_IMAGE_SIZE;
             u8 check[BLOCK_DATA_BYTES];
-            flash_write_page(image_slot, BLOCK_DATA_BYTES, first_block.bytes);
+            flash_write_page(image_slot, BLOCK_DATA_BYTES, block);
             flash_read_page(image_slot, BLOCK_DATA_BYTES, check);
-            if (memcmp(check, first_block.bytes, BLOCK_DATA_BYTES)) {
+            if (memcmp(check, block, BLOCK_DATA_BYTES)) {
                 flash_erase_sector(image_slot);
                 return update_error = ERR_HEADER_READBACK;
             }
@@ -92,35 +100,45 @@ u8 update_request(u8 *raw)
             flash_write_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
                              sizeof cleared_marker, &cleared_marker);
             reply_and_restart(0);
-        } else if (m->length % BLOCK_WIRE_BYTES) {
-            update_error = ERR_LENGTH;
         } else {
-            u8 count = m->length / BLOCK_WIRE_BYTES;
-            for (u8 i = 0; i < count; i++, p++) {
-                if (crc16((const u8 *)p, BLOCK_CRC_OFFSET) != p->crc)
-                    return update_error = ERR_BLOCK_CRC;
-                if (!p->index) {
-                    memcpy(first_block.bytes, p->bytes, BLOCK_DATA_BYTES);
-                    update_index = 0;
-                } else {
-                    if (__builtin_expect(update_index + 1 != p->index, 0))
-                        return update_error = ERR_INDEX;
-                    update_index = p->index;
-                    if (update_index == 1) {
-                        update_size = p->bytes[8] | ((u32)p->bytes[9] << 8) |
-                                      ((u32)p->bytes[10] << 16) | ((u32)p->bytes[11] << 24);
-                        if (update_size > IMAGE_SLOT_SIZE)
+            length = m->length;
+        process:
+            if (length % BLOCK_WIRE_BYTES) {
+                update_error = ERR_LENGTH;
+            } else {
+                u8 count = length / BLOCK_WIRE_BYTES;
+                /* Keep the upper bound loop-invariant. */
+                u32 max_size = IMAGE_SLOT_SIZE;
+                __asm__("" : "+r"(max_size));
+                for (u8 i = 0; i < count; i++) {
+                    if (crc16((const u8 *)p, BLOCK_CRC_OFFSET) != p->crc)
+                        return update_error = ERR_BLOCK_CRC;
+                    if (!p->index) {
+                        memcpy(first_block.bytes, p->bytes, BLOCK_DATA_BYTES);
+                        update_index = 0;
+                    } else {
+                        if (__builtin_expect(update_index + 1 != p->index, 0))
+                            return update_error = ERR_INDEX;
+                        update_index = p->index;
+                        if (update_index == 1) {
+                            update_size = p->bytes[8] | ((u32)p->bytes[9] << 8) |
+                                          ((u32)p->bytes[10] << 16) | ((u32)p->bytes[11] << 24);
+                            if (update_size > max_size)
+                                return update_error = ERR_IMAGE_SIZE;
+                        }
+                        if (update_offset > update_size)
                             return update_error = ERR_IMAGE_SIZE;
+                        if (!update_error) {
+                            if (!(update_offset & (FLASH_SECTOR_SIZE - 1)))
+                                flash_erase_sector(image_slot + update_offset);
+                            flash_write_page(image_slot + update_offset, BLOCK_DATA_BYTES,
+                                             p->bytes);
+                        }
                     }
-                    if (update_offset > update_size)
-                        return update_error = ERR_IMAGE_SIZE;
-                    if (!update_error) {
-                        if (!(update_offset & (FLASH_SECTOR_SIZE - 1)))
-                            flash_erase_sector(image_slot + update_offset);
-                        flash_write_page(image_slot + update_offset, BLOCK_DATA_BYTES, p->bytes);
-                    }
+                    update_offset += BLOCK_DATA_BYTES;
+                    p++;
+                    __asm__("" : "+r"(p));
                 }
-                update_offset += BLOCK_DATA_BYTES;
             }
         }
     }

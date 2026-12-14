@@ -1,4 +1,4 @@
-"""Rebuild from sources, using --exact for the TC32 assembly variants. Offline only."""
+"""Rebuild from sources, using --exact for the final TC32 scheduling pass. Offline only."""
 
 import hashlib
 import os
@@ -12,6 +12,7 @@ from pathlib import Path
 from branch_weights import PROFILE_FLAGS, PROFILE_UNITS, make_profile
 from match import BASE, ROOT, archive, elf_rows, sections
 from pm_prefix import pm_prefix
+from tc32_schedule import SCHEDULES, schedule
 
 SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_150")).resolve()
 CHIP = SDK / "chip/B80"
@@ -20,13 +21,13 @@ EXACT = "--exact" in sys.argv
 O = ROOT / "out" / "exact" if EXACT else ROOT / "out"
 STEM = "firmware" if EXACT else "partial"
 ELF = O / (STEM + ".elf")
-# Explicit allowlist. The comparison build always selects the C definitions.
-ASSEMBLY = frozenset(
-    [
-        "update_request",
-        "run_cycle",
-    ]
-)
+# Both modes compile all application functions from the same C.
+# For the GCC-only comparison, choose flags that keep the two unscheduled
+# functions within their original address ranges.
+SCHEDULED = {
+    "cycle": ("run_cycle", "-fno-tree-loop-optimize"),
+    "update": ("update_request", "-fira-region=one"),
+}
 FLAGS = [
     "-O2",
     "-fshort-enums",
@@ -53,6 +54,19 @@ def run(prog, *args):
 
 
 def compile_obj(target, src, *extra):
+    if target in SCHEDULED:
+        name, comparison_option = SCHEDULED[target]
+        if EXACT:
+            # Retain the two stages for inspection. Only the compiler-generated
+            # operations reach the assembler, with new layout and allocation.
+            run("gcc", *FLAGS, *extra, "-S", src, "-o", target + ".gcc.s")
+            gcc = (O / (target + ".gcc.s")).read_text()
+            result = schedule(name, gcc)
+            work = O / (target + ".scheduled.s")
+            work.write_text(result)
+            run("gcc", "-c", work.name, "-o", target + ".o")
+            return
+        extra = (*extra, comparison_option)
     if src == ROOT / "input.c":
         # Keep both halves of the packed mouse delta live through the dx store.
         extra = (*extra, "-fno-tree-vrp")
@@ -130,16 +144,11 @@ def build():
     sym = (ROOT / "symbols.ld").read_text()
     ld = [sym, "SECTIONS", "{"]
     plan = sorted(inputs(), key=lambda row: row[1])
-    overrides = {}
-    if EXACT:
-        for group, a, obj, names in plan:
-            if group == "c" and len(names) == 1 and names[0][6:] in ASSEMBLY:
-                overrides.setdefault(obj, []).append(names[0][6:])
-        if sorted(name for group in overrides.values() for name in group) != sorted(ASSEMBLY):
-            raise ValueError("assembly selection does not match layout")
+    if {name for name, opt in SCHEDULED.values()} != set(SCHEDULES):
+        raise ValueError("inconsistent schedule list")
     for i, (group, a, obj, names) in enumerate(plan):
-        if EXACT and group == "c" and names[0][6:] in ASSEMBLY:
-            group, obj = "asm", names[0][6:]
+        if group == "asm":
+            raise ValueError("application assembly not supported")
         if obj not in targets:
             targets[obj] = group
             if group == "lib":
@@ -153,21 +162,8 @@ def build():
                     )
                 else:
                     (O / (obj + ".o")).write_bytes(lib[obj + ".o"])
-            elif group == "asm":
-                compile_obj(obj, ROOT / "tc32" / (obj + ".S"))
             elif group in ["c", "meta", "data"]:
-                if obj in overrides:
-                    # Other functions in this translation unit still come from C.
-                    # The linker discards the weak bodies via the section allowlist.
-                    compile_obj(obj + "-c", ROOT / (obj + ".c"))
-                    run(
-                        "objcopy",
-                        *["--weaken-symbol=" + n for n in overrides[obj]],
-                        obj + "-c.o",
-                        obj + ".o",
-                    )
-                else:
-                    compile_obj(obj, ROOT / (obj + ".c"))
+                compile_obj(obj, ROOT / (obj + ".c"))
             elif obj == "boot":
                 compile_obj(obj, O / "boot.S")
             elif obj == "div_mod":

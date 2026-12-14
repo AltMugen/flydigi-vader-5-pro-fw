@@ -46,7 +46,7 @@ INLINE void run_radio(void)
                     config[CFG_PACKET_COUNTS] = 2;
                 }
             }
-        } else if (__builtin_expect(config[CFG_PACKET_COUNTS] == 2, 0)) {
+        } else if (config[CFG_PACKET_COUNTS] == 2) {
             u8 cmd[REPORT_SIZE] = {0};
             cmd[0] = SYNC_FIRST;
             cmd[1] = SYNC_SECOND;
@@ -163,13 +163,17 @@ void run_cycle(void)
     else if (!config[CFG_MODE])
         repeat_output();
     else if (config[CFG_MODE] == MODE_EMI) {
-        if (emi_state[0] == 1 || emi_state[0] == 3) {
-            if (emi_state[0] == 3) {
-                rf_emi_stop();
-                sleep_us(50000);
-            }
+        if (emi_state[0] == 1)
+            goto tone;
+        if (emi_state[0] == 3) {
+            rf_emi_stop();
+            sleep_us(50000);
+        tone:
             single_tone(emi_state[2], emi_state[1]);
             emi_state[0] = 2;
+        } else {
+            /* The mode is read again on the idle EMI path. */
+            __asm__("" ::: "memory");
         }
     }
     if (config[CFG_MODE] != MODE_EMI)
