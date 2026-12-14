@@ -5,9 +5,8 @@ import hashlib
 import subprocess
 import sys
 
-from branch_weights import WEIGHTS
 from build import inputs
-from match import ROOT, image, sections
+from match import ROOT, image
 
 
 def run(script, *args):
@@ -33,35 +32,20 @@ def check_provenance():
 
 
 def check_make():
-    # Compare before relocation. SDK layout can move nearly every address in
-    # the linked dev image even when most compiler output is unchanged.
+    # Compare the complete application objects, including symbols and relocations.
+    # The SDK's pm.o changes the link addresses of other functions.
     dev = ROOT / "out/make"
     exact = ROOT / "out/make-exact"
     if (exact / "F5-RF-1048.bin").read_bytes() != image():
         raise AssertionError("Makefile image differs from stock")
 
-    def code(folder, unit):
-        obj = (folder / (unit + ".o")).read_bytes()
-        return {name: data for name, _, data, _ in sections(obj)}
-
-    changed = set()
-    total = 0
-    for origin, _, unit, names in inputs():
-        if origin != "c":
-            continue
-        a, b = code(dev, unit), code(exact, unit)
-        for name in names:
-            total += 1
-            if a[name] != b[name]:
-                changed.add(name.removeprefix(".text."))
-    if changed - WEIGHTS.keys():
-        raise AssertionError(("unexpected differences in unprofiled code", sorted(changed)))
-    if WEIGHTS.keys() - changed:
-        print("Review possibly redundant profiles:", sorted(WEIGHTS.keys() - changed))
-    print(
-        f"Without profiles: {total - len(changed)}/{total} identical C sections before relocation"
-    )
-    print("Different sections:", ", ".join(sorted(changed)), flush=True)
+    objects = {unit + ".o" for origin, _, unit, _ in inputs() if origin == "c"}
+    if not objects:
+        raise AssertionError("no application objects")
+    for name in sorted(objects):
+        if (dev / name).read_bytes() != (exact / name).read_bytes():
+            raise AssertionError(("application object differs", name))
+    print(f"{len(objects)} identical application objects including relocations", flush=True)
 
 
 def main():
@@ -70,7 +54,6 @@ def main():
     check_provenance()
     if "--make" in sys.argv:
         check_make()
-    run("test_profiles.py")
     for suite in (
         "selector",
         "routines",

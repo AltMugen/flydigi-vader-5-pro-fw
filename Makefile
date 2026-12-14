@@ -12,16 +12,11 @@ PYTHON ?= python
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
 LIB := $(DRIVERS)/lib/libdriver.a
-# "exact" uses the same linker and CRC tool, with reconstructed branch weights
-# and just the required prefix of the SDK's monolithic power-management code.
+# Only the SDK power-management object differs between these targets.
 EXACT := $(filter exact check,$(MAKECMDGOALS))
 ifneq ($(EXACT),)
 BUILD := out/make-exact
 IMAGE := $(BUILD)/F5-RF-1048
-PROFILE_FLAGS := $(shell $(PYTHON) -B branch_weights.py --flags)
-ifeq ($(strip $(PROFILE_FLAGS)),)
-$(error Could not load TC32 profile flags)
-endif
 else
 BUILD := out/make
 IMAGE := $(BUILD)/F5-RF-dev
@@ -35,7 +30,6 @@ APP := cache calibration checksum control cycle data descriptors desktop entry \
        hid_timer host input input_path link metadata more queue radio receive \
        routes service stock storage tx update usb wakeup
 SDK := adc analog bsp clock emi flash gpio timer uart usbhw watchdog string
-PROFILE_UNITS := update
 LIBOBJS := otp otp_base otp_read pm pm_32k_rc random rf_drv
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(APP) $(SDK) $(LIBOBJS)))
 vpath %.c $(DRIVERS) $(F5_SDK)/common
@@ -51,13 +45,6 @@ $(BUILD)/input.o: CFLAGS += -fno-tree-vrp
 # Keep the GCC estimate of loop iterations separate from the actual page size.
 $(BUILD)/checksum.o: CFLAGS += -fno-tree-ccp --param max-predicted-iterations=64
 $(BUILD)/storage.o: CFLAGS += -fno-tree-sink
-
-ifneq ($(EXACT),)
-$(addprefix $(BUILD)/,$(addsuffix .o,$(PROFILE_UNITS))): $(BUILD)/%.o: %.c branch_weights.py Makefile | $(BUILD)
-	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -ftest-coverage -c $< -o $@
-	$(PYTHON) -B branch_weights.py $(@:.o=.gcno)
-	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) $(PROFILE_FLAGS) -MMD -MP -c $< -o $@
-endif
 
 $(BUILD)/%.o: %.c Makefile | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
@@ -115,6 +102,5 @@ check: exact
 
 clean:
 	@rm -f $(foreach dir,out/make out/make-exact,\
-	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) boot.S pm-sdk.o sdk/pm.o image-crc.exe \
-	    $(addsuffix .gcno,$(PROFILE_UNITS)) $(addsuffix .gcda,$(PROFILE_UNITS)))) \
+	    $(addprefix $(dir)/,$(notdir $(OBJECTS) $(OBJECTS:.o=.d)) boot.S pm-sdk.o sdk/pm.o image-crc.exe)) \
 	    $(foreach ext,elf map raw bin,out/make/F5-RF-dev.$(ext) out/make-exact/F5-RF-1048.$(ext))

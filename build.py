@@ -9,7 +9,6 @@ import sys
 import zlib
 from pathlib import Path
 
-from branch_weights import PROFILE_FLAGS, PROFILE_UNITS, make_profile
 from match import BASE, ROOT, elf_rows, sections
 from pm_prefix import driver_objects
 
@@ -55,16 +54,6 @@ def compile_obj(target, src, *extra):
         # Bound GCC's estimated trip count to keep r6/r7 allocation in the
         # page and tail loops. This does not change the runtime loop bounds.
         extra = (*extra, "-fno-tree-ccp", "--param", "max-predicted-iterations=64")
-    if src.stem in PROFILE_UNITS and src.suffix == ".c":
-        # Derive branch metadata from the exact same translation unit.
-        compile_pass(target, src, *extra, "-ftest-coverage")
-        notes = (O / (target + ".gcno")).read_bytes()
-        (O / (target + ".gcda")).write_bytes(make_profile(notes, PROFILE_UNITS[src.stem]))
-        extra = (*extra, *PROFILE_FLAGS)
-    compile_pass(target, src, *extra)
-
-
-def compile_pass(target, src, *extra):
     # The original append_record calculates the candidate offset before the
     # sector-boundary branch. GCC 4.5 otherwise sinks it into the fallthrough.
     if src == ROOT / "storage.c":

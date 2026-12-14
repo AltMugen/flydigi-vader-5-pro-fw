@@ -26,7 +26,6 @@ def clean_build():
             "build.py",
             "match.py",
             "pm_prefix.py",
-            "branch_weights.py",
             "layout.txt",
             "symbols.ld",
         )
@@ -49,6 +48,10 @@ sys.path.insert(0,str(project))
 sys.argv=['build.py']
 allowed=(project, Path(os.environ['F5_SDK']), Path(os.environ['F5_BIN']), Path(sys.base_prefix))
 def audit(event,args):
+    if event=='subprocess.Popen' and Path(args[0]).stem.endswith('gcc'):
+        argv=args[1] if isinstance(args[1],str) else ' '.join(map(str,args[1]))
+        if any(flag in argv for flag in ('-fprofile-', '-fbranch-probabilities', '-ftest-coverage', '--coverage', ' -S ')):
+            raise RuntimeError(('unexpected compilation pass',argv))
     if event!='open' or not isinstance(args[0],(str,bytes)):return
     path=Path(os.fsdecode(args[0])).resolve()
     if not any(path.is_relative_to(base) for base in allowed):
@@ -59,6 +62,9 @@ sys.addaudithook(audit)
 runpy.run_path('build.py',run_name='__main__')
 """
     subprocess.run([sys.executable, "-I", "-B", "-c", boot], cwd=project, env=env, check=True)
+    profiles = [p for p in project.rglob("*") if p.suffix in (".gcda", ".gcno", ".gcov")]
+    if profiles:
+        raise AssertionError(("unexpected GCC profiles", profiles))
     got = (project / "out/exact/F5-RF-1048.rebuilt.bin").read_bytes()
     digest = hashlib.sha256(got).hexdigest()
     if len(got) != TARGET_SIZE or digest != TARGET_HASH:

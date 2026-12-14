@@ -51,14 +51,12 @@ u8 update_request(u8 *raw)
 {
     Message *m = (Message *)raw;
     Block *p = m->blocks;
-    /* Keep the block pointer live across the header checks. */
-    __asm__("" : "+r"(p));
     /* Keep the byte loads in wire order. Empty asm constraints guide GCC only. */
     u8 low = raw[4];
     __asm__("" : : "r"(low) : "r3");
     register u32 index __asm__("r3") = low | ((u8 *)p)[1] << 8;
     __asm__("" : "+r"(index));
-    if (index == UPDATE_BEGIN && m->length == 2) {
+    if (index == UPDATE_BEGIN && __builtin_expect(m->length == 2, 1)) {
         session_tick = SYSTEM_TICK;
         vendor_active = 1;
         reset_usb_queue();
@@ -73,7 +71,10 @@ u8 update_request(u8 *raw)
         update_active = 1;
         session_tick = SYSTEM_TICK;
         vendor_active = 1;
-    } else if (!update_error) {
+    } else {
+        if (update_error)
+            return update_error;
+
         u16 length;
         if (index == UPDATE_END) {
             length = m->length;
@@ -86,14 +87,15 @@ u8 update_request(u8 *raw)
                 return update_error = ERR_MARKER;
             /* Share the two terminal error paths with the block checks below.
              * Both labels return immediately without using loop locals. */
-            if (update_size & (BLOCK_DATA_BYTES - 1)) {
-                if ((update_size & ~(u32)(BLOCK_DATA_BYTES - 1)) != update_index * BLOCK_DATA_BYTES)
-                    goto invalid_offset;
-            } else {
+            if (!(update_size & (BLOCK_DATA_BYTES - 1))) {
                 u32 actual = update_size, expected = (update_index + 1) * BLOCK_DATA_BYTES;
                 __asm__("" : "+r"(actual));
-                if (expected != actual)
+                /* Layout hint for the two shared size errors, not a measured failure rate. */
+                if (__builtin_expect(expected != actual, 1))
                     goto invalid_size;
+            } else {
+                if ((update_size & ~(u32)(BLOCK_DATA_BYTES - 1)) != update_index * BLOCK_DATA_BYTES)
+                    goto invalid_offset;
             }
             u8 check[BLOCK_DATA_BYTES];
             flash_write_page(image_slot, BLOCK_DATA_BYTES, block);
@@ -103,7 +105,7 @@ u8 update_request(u8 *raw)
                 return update_error = ERR_HEADER_READBACK;
             }
             u32 cleared_marker = 0;
-            if (check_image_crc(~0u, image_slot)) {
+            if (__builtin_expect(check_image_crc(~0u, image_slot), 0)) {
                 flash_erase_sector(image_slot);
                 return update_error = ERR_IMAGE_CRC;
             }
@@ -117,7 +119,7 @@ u8 update_request(u8 *raw)
             length = m->length;
         process:
             if (length % BLOCK_WIRE_BYTES) {
-                update_error = ERR_LENGTH;
+                return update_error = ERR_LENGTH;
             } else {
                 u8 count = length / BLOCK_WIRE_BYTES;
 
@@ -135,7 +137,7 @@ u8 update_request(u8 *raw)
                         memcpy(first_block.bytes, p->bytes, BLOCK_DATA_BYTES);
                         update_index = 0;
                     } else {
-                        if (update_index + 1 != p->index)
+                        if (__builtin_expect(update_index + 1 != p->index, 0))
                             return update_error = ERR_INDEX;
                         update_index = p->index;
                         if (update_index == 1) {
