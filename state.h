@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include "protocol.h"
+#include "settings.h"
 #include "rf_layout.h"
 #include "desktop.h"
 #include "packet.h"
@@ -39,21 +40,21 @@ extern u8 start_state;
 extern volatile u16 timeout_count;
 extern u8 peer_changed;
 extern u16 stat_2ffa;
-extern u8 countdown;
+extern u8 hop_countdown;
 extern u32 vendor_tick;
 extern u8 active_kind;
 extern VendorFrame control_data;
 extern FirstBlock first_block _attribute_aligned_(4);
 extern volatile u16 unanswered;
 extern u32 count_start;
-extern u8 handshake;
+extern u8 hop_state;
 extern void *volatile tx_ptr;
 extern u32 system_tick;
 extern u16 update_word;
 extern u32 response_count;
 extern u8 previous_seq;
 extern volatile u32 last_tick;
-extern u8 boost, link_wait, link_seen;
+extern u8 hop_toggle, link_wait, link_seen;
 extern u16 control_count;
 extern u8 remote_seq, channel_idx;
 extern u16 packet_counter[2];
@@ -102,14 +103,13 @@ extern u8 reply_storage[12][39];
 
 /* Shared buffers and counters */
 extern u8 output_byte;
-extern u8 feature_bytes[8], endpoint_state[8], app_config[16], hid_info[4];
+extern u8 feature_bytes[8], endpoint_state[8], hid_info[4];
 extern u32 link_tick;
 extern u8 pair_flag;
 extern u32 image_slot;
 extern u32 unit_id;
 extern u32 session_tick;
-extern u8 receive_buffer[64];
-extern TxSettings tx_settings;
+extern RxBuffer receive_buffer;
 extern u16 stat_3954[4];
 extern u16 stat_39a8;
 extern u8 previous_report[];

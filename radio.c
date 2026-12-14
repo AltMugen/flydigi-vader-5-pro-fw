@@ -2,10 +2,10 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
-#include "b80_registers.h"
+#include "radio.h"
 
 u8 reserved_after_session_tick[44];
-u8 receive_buffer[64];
+RxBuffer receive_buffer;
 u8 reserved_after_receive_buffer[48];
 TxSettings tx_settings;
 u16 stat_3954[4];
@@ -20,8 +20,8 @@ u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
 
 Queue usb_tx_queue = QUEUE_INIT(usb_tx_storage);
 volatile u32 rx_window = 350;
-u8 *link_settings = (u8 *)defaults + 17;
-u8 band_mode = 0xff;
+LinkSettings *link_settings = &link_options.link;
+u8 target_channel_index = 0xff;
 
 static inline void timing_pair(u32 addr, u8 value)
 {
@@ -29,31 +29,10 @@ static inline void timing_pair(u32 addr, u8 value)
     REG_ADDR8(addr + 1) &= ~1;
 }
 
-_attribute_ram_code_sec_ void start_rx(u32 now, u32 wait)
-{
-    REG_ADDR8(0xf00) = 0x80;
-    RF_WAIT_TICKS = wait - 1;
-    RF_START_TICK = now;
-    reg_rf_ll_ctrl_3 |= 4;
-    REG_ADDR16(0xf00) = 0x3f86;
-}
-
-_attribute_ram_code_sec_ void power_tick(void)
-{
-    u32 previous = last_tick;
-    if (clock_time_exceed(previous, 2000 * 1000)) {
-        last_tick = clock_time();
-        power_state = 1;
-    }
-}
-
-_attribute_ram_code_sec_ void power_change(void)
-{
-    if (power_state == 1)
-        power_state = 0;
-    else
-        power_state = 2;
-}
+/* Supply the out-of-line RAM definitions for the C99 inline functions in radio.h. */
+extern _attribute_ram_code_sec_ void start_rx(u32 now, u32 wait);
+extern _attribute_ram_code_sec_ void power_tick(void);
+extern _attribute_ram_code_sec_ void power_change(void);
 
 _attribute_ram_code_sec_ void radio_power(void)
 {
@@ -118,7 +97,7 @@ _attribute_ram_code_sec_ void radio_init(void)
     configure_timing_a4();
     REG_ADDR8(0x1229) &= ~2;
     reg_dma_chn_en |= 12;
-    rf_rx_buffer_set(receive_buffer, 64, 0);
+    rf_rx_buffer_set(receive_buffer.bytes, sizeof receive_buffer, 0);
     reg_rf_acc_len = (reg_rf_acc_len & ~7) | 5;
     REG_ADDR8(0x420) = 38;
     REG_ADDR8(0x402) = 68;
@@ -180,10 +159,10 @@ static inline void copy_channels(u8 *dst, const u8 *src, unsigned n)
 
 void reset_channels(void)
 {
-    handshake = 0;
-    band_mode = 0;
-    countdown = 0;
-    boost = 0;
+    hop_state = HOP_IDLE;
+    target_channel_index = 0;
+    hop_countdown = 0;
+    hop_toggle = 0;
     copy_channels(hop_channels, hopping, sizeof hopping);
     copy_channels(scan_order, scan, sizeof scan);
 }
@@ -220,17 +199,13 @@ void rotate_channel(u8 old)
 
 void advance_handshake(void)
 {
-    u8 mode = band_mode;
-    if (handshake != 2)
+    u8 index = target_channel_index;
+    if (hop_state != HOP_REQUEST)
         return;
-    if (mode == 3)
+    if (IS_FIXED_HOP(index))
         return;
-    if (mode == 0)
-        return;
-    if (mode == 6)
-        return;
-    if (mode < CHANNEL_COUNT) {
-        rotate_channel(hop_channels[mode]);
-        handshake = 3;
+    if (index < CHANNEL_COUNT) {
+        rotate_channel(hop_channels[index]);
+        hop_state = HOP_COOLDOWN;
     }
 }

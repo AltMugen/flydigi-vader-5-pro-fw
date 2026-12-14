@@ -209,7 +209,7 @@ void report_mode(const u8 *p, u8 n)
     data[2] = CMD_MODE;
     data[3] = 6;
     data[4] = ok;
-    data[5] = app_config[CFG_MODE] == MODE_EMI;
+    data[5] = app_config.mode == MODE_EMI;
     data[6] = a;
     data[7] = b;
     data[8] = byte_sum(data + 2, 6);

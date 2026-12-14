@@ -49,8 +49,8 @@ _attribute_ram_code_sec_ int parse_input(void)
             } else
                 stage_xinput(msg + offsetof(Report, xinput));
         } else if (frame->report.type == INPUT_FORGET_PEER) {
-            if (app_config[CFG_MODE] == MODE_RADIO)
-                app_config[CFG_FORGET_PEER] = 1;
+            if (app_config.mode == MODE_RADIO)
+                app_config.forget_peer = 1;
         } else if (frame->report.type == INPUT_FULL) {
             const FullInput *p = (const FullInput *)(msg + offsetof(Report, input));
             u8 groups = p->groups;
@@ -104,7 +104,7 @@ _attribute_ram_code_sec_ int parse_input(void)
         } else if (frame->report.type == INPUT_AXIS_MODE) {
             if (desktop_active == PATH_DIRECT_USB)
                 axis_mode = report_buffer.bytes[5];
-            else if (app_config[CFG_MODE] == MODE_RADIO) {
+            else if (app_config.mode == MODE_RADIO) {
                 queue_command(&radio_command_queue, frame_data(report_buffer.bytes), REPORT_SIZE);
             }
         }
@@ -112,7 +112,7 @@ _attribute_ram_code_sec_ int parse_input(void)
         u8 copy[REPORT_SIZE];
         memcpy(copy, msg, REPORT_SIZE);
         send_other(copy, REPORT_SIZE);
-    } else if (app_config[CFG_MODE] == MODE_RADIO)
+    } else if (app_config.mode == MODE_RADIO)
         queue_command(&radio_command_queue, msg, REPORT_SIZE);
 
     memset(frame_data(report_buffer.bytes), 0, REPORT_SIZE);

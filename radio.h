@@ -1,0 +1,38 @@
+#ifndef F5_RADIO_H
+#define F5_RADIO_H
+#include "driver.h"
+#include "state.h"
+
+/* F5 radio accesses without a matching name in the B80 1.5.0 register header. */
+#define RF_ACCESS_CODE REG_ADDR32(0x408)
+#define RF_ACCESS_BYTE REG_ADDR8(0x40c)
+#define RF_START_TICK  REG_ADDR32(0xf18)
+#define RF_WAIT_TICKS  REG_ADDR32(0xf28)
+
+inline void start_rx(u32 now, u32 wait)
+{
+    REG_ADDR8(0xf00) = 0x80;
+    RF_WAIT_TICKS = wait - 1;
+    RF_START_TICK = now;
+    reg_rf_ll_ctrl_3 |= 4;
+    REG_ADDR16(0xf00) = 0x3f86;
+}
+
+inline void power_tick(void)
+{
+    u32 previous = last_tick;
+    if (reg_system_tick - previous > 2 * CLOCK_16M_SYS_TIMER_CLK_1S) {
+        last_tick = reg_system_tick;
+        power_state = 1;
+    }
+}
+
+inline void power_change(void)
+{
+    if (power_state == 1)
+        power_state = 0;
+    else
+        power_state = 2;
+}
+
+#endif

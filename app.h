@@ -3,9 +3,8 @@
 
 #include "state.h"
 
-extern u8 band_mode, last_ef, default_input_mode, axis_mode, previous_mode;
+extern u8 target_channel_index, last_ef, default_input_mode, axis_mode, previous_mode;
 extern u8 hop_channels[CHANNEL_COUNT];
-extern u32 defaults[19];
 extern volatile u32 rx_window;
 extern Queue usb_tx_queue, short_queue;
 extern u32 image_crc_state;

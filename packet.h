@@ -21,6 +21,14 @@ typedef struct {
     u32 token;
 } PairPacket;
 
+/* The receive DMA writes the packet and radio status into the same buffer. */
+typedef union {
+    u8 bytes[64];
+    Packet packet;
+    PairPacket pairing;
+    volatile u8 dma_length;
+} RxBuffer;
+STATIC_ASSERT(rx_buffer_size, sizeof(RxBuffer) == 64);
 STATIC_ASSERT(packet_size, sizeof(Packet) == 40);
 STATIC_ASSERT(pair_token, offsetof(PairPacket, token) == 10);
 extern Packet tx;

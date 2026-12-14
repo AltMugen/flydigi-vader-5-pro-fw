@@ -1,6 +1,8 @@
 /* Device and USB settings. */
 #include "app.h"
 
-u8 app_config[16], hid_info[4];
+AppConfig app_config;
+u8 hid_info[4];
 
-u32 defaults[19] = {0, 0x01020304, 8, 14, 13};
+DeviceInfo device_info = {.signature = 0x01020304};
+LinkConfig link_options = {.options = {[0] = 8, [4] = 14, [8] = 13}};

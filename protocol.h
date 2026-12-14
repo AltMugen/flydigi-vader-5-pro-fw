@@ -29,24 +29,32 @@ enum {
     GROUP_DESKTOP = 0x1e
 };
 
-/* config is indexed by byte. desktop_active is a separate path selector. */
-enum {
-    CFG_MODE = 10,
-    CFG_FORGET_PEER = 11,
-    CFG_NOTIFY = 12,
-    CFG_CHANNEL_STATS = 14,
-    CFG_PACKET_COUNTS = 15
-};
-
 enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
 
 enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };
 
 enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
+enum { RF_KIND_PAIR = 1, RF_KIND_DATA = 2 };
+enum { HOP_ACK = 0xab, HOP_SYNC_BYTE = 0xf0, HOP_TOGGLE_BIT = 0x80 };
+
+/* Channel changes take effect after the receiver acknowledges the request. */
+enum {
+    HOP_IDLE = 0,
+    HOP_MONITOR = 1,
+    HOP_REQUEST = 2,
+    HOP_COOLDOWN = 3,
+    HOP_START_DELAY = 16,
+    HOP_SYNC = 17
+};
+
+enum { COUNTS_OFF = 0, COUNTS_RUNNING = 1, COUNTS_SEND_RESET = 2, COUNTS_RESTART = 3 };
 
 enum { TX_IDLE = 0, TX_SENDING = 1, TX_WAIT_REPLY = 3, TX_RECEIVED = 4, TX_TIMEOUT = 5 };
 
 enum { CHANNEL_COUNT = 10, SCAN_COUNT = 15, SCORE_ROUNDS = 2, MISS_THRESHOLD = 160 };
+
+/* Slots 0, 3 and 6 never participate in channel rotation. */
+#define IS_FIXED_HOP(i) ((i) == 0 || (i) == 3 || (i) == 6)
 
 enum { RF_VERSION_LO = 0x48, RF_VERSION_HI = 0x10 };
 
@@ -141,16 +149,5 @@ typedef struct _attribute_aligned_(4) {
 
 STATIC_ASSERT(uart_size, sizeof(UartReport) == 132);
 typedef void (*UsbCallback)(u8, u32, u16);
-
-/* The RF chip reads 20 bytes from the factory settings page. */
-typedef union {
-    u8 bytes[20];
-    u32 id;
-} TxSettings;
-
-enum { SETTING_TX_POWER = 9, SETTING_PAIR_POWER = 10, SETTING_CAP = 13 };
-
-/* Link setup writes into the defaults area. */
-extern u8 *link_settings;
 
 #endif

@@ -43,21 +43,21 @@ void load_settings(void)
 {
     flash_read_page(SETTINGS_BASE, sizeof tx_settings, tx_settings.bytes);
     if (tx_settings.id == FLASH_ERASED_WORD) {
-        fill_random(4, tx_settings.bytes);
-        flash_write_page(SETTINGS_BASE, 4, tx_settings.bytes);
+        fill_random(sizeof tx_settings.id, tx_settings.bytes);
+        flash_write_page(SETTINGS_BASE, sizeof tx_settings.id, tx_settings.bytes);
     }
-    if (tx_settings.bytes[SETTING_PAIR_POWER] == FLASH_ERASED_BYTE)
-        tx_settings.bytes[SETTING_PAIR_POWER] = 191;
-    if (tx_settings.bytes[SETTING_TX_POWER] == FLASH_ERASED_BYTE)
-        tx_settings.bytes[SETTING_TX_POWER] = 43;
-    if (tx_settings.bytes[11] == FLASH_ERASED_BYTE)
-        tx_settings.bytes[11] = 168;
-    if (tx_settings.bytes[15] == FLASH_ERASED_BYTE)
-        ((u8 *)defaults)[8] = 8;
+    if (tx_settings.pair_power == FLASH_ERASED_BYTE)
+        tx_settings.pair_power = 191;
+    if (tx_settings.tx_power == FLASH_ERASED_BYTE)
+        tx_settings.tx_power = 43;
+    if (tx_settings.option_11 == FLASH_ERASED_BYTE)
+        tx_settings.option_11 = 168;
+    if (tx_settings.link_option == FLASH_ERASED_BYTE)
+        link_options.options[0] = 8;
     else
-        ((u8 *)defaults)[8] = tx_settings.bytes[15];
-    if (tx_settings.bytes[SETTING_CAP] != FLASH_ERASED_BYTE)
-        rf_update_internal_cap(tx_settings.bytes[SETTING_CAP]);
+        link_options.options[0] = tx_settings.link_option;
+    if (tx_settings.cap != FLASH_ERASED_BYTE)
+        rf_update_internal_cap(tx_settings.cap);
 }
 
 int main(void)
@@ -68,15 +68,15 @@ int main(void)
     load_calibration();
     clock_init(SYS_CLK_48M_Crystal);
     gpio_init(1);
-    app_config[0] = 0;
-    app_config[2] = 3;
-    app_config[1] = 1;
-    app_config[9] = 0;
-    app_config[CFG_MODE] = MODE_RADIO;
-    app_config[CFG_FORGET_PEER] = 0;
-    app_config[13] = 0;
-    app_config[CFG_CHANNEL_STATS] = 0;
-    app_config[CFG_PACKET_COUNTS] = 0;
+    app_config.initial[0] = 0;
+    app_config.initial[2] = 3;
+    app_config.initial[1] = 1;
+    app_config.initial[9] = 0;
+    app_config.mode = MODE_RADIO;
+    app_config.forget_peer = 0;
+    app_config.output_repeats = 0;
+    app_config.channel_stats = 0;
+    app_config.packet_counts = 0;
     random_generator_init();
     read_image_crc();
     load_settings();

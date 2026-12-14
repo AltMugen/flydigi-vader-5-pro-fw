@@ -62,7 +62,8 @@ int read_image_crc(void)
         image_slot = IMAGE_SLOT_SIZE;
     u32 size = 0;
     flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, sizeof size, (u8 *)&size);
-    flash_read_page(size + IMAGE_SLOT_SIZE - sizeof(u32) - image_slot, sizeof(u32), (u8 *)defaults);
+    flash_read_page(size + IMAGE_SLOT_SIZE - sizeof device_info.image_crc - image_slot,
+                    sizeof device_info.image_crc, (u8 *)&device_info.image_crc);
     return 1;
 }
 
@@ -177,9 +178,10 @@ void handle_vendor(VendorFrame *p, u16 n)
         return;
     if (p->command == VENDOR_INFO) {
         if (!p->length) {
-            p->length = 8;
-            memcpy(p->bytes, defaults + 1, 4);
-            memcpy(p->bytes + 4, defaults, 4);
+            p->length = sizeof device_info;
+            memcpy(p->bytes, &device_info.signature, sizeof device_info.signature);
+            memcpy(p->bytes + sizeof device_info.signature, &device_info.image_crc,
+                   sizeof device_info.image_crc);
         }
     } else if (p->command == VENDOR_UPDATE) {
         u8 result = update_request(p);
