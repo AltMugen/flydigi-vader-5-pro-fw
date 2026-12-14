@@ -54,10 +54,6 @@ def compile_obj(target, src, *extra):
         # Bound GCC's estimated trip count to keep r6/r7 allocation in the
         # page and tail loops. This does not change the runtime loop bounds.
         extra = (*extra, "--param", "max-predicted-iterations=64")
-    # The original append_record calculates the candidate offset before the
-    # sector-boundary branch. GCC 4.5 otherwise sinks it into the fallthrough.
-    if src == ROOT / "storage.c":
-        extra = (*extra, "-fno-tree-sink")
     run(
         "gcc",
         *FLAGS,

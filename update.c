@@ -51,11 +51,9 @@ u8 update_request(u8 *raw)
 {
     Message *m = (Message *)raw;
     Block *p = m->blocks;
-    /* Keep the byte loads in wire order. Empty asm constraints guide GCC only. */
-    u8 low = raw[4];
-    __asm__("" : : "r"(low) : "r3");
-    register u32 index __asm__("r3") = low | ((u8 *)p)[1] << 8;
-    __asm__("" : "+r"(index));
+    const u8 *wire = (const u8 *)p;
+    u32 index = wire[0];
+    index |= (u32)wire[1] << 8;
     if (index == UPDATE_BEGIN && __builtin_expect(m->length == 2, 1)) {
         session_tick = SYSTEM_TICK;
         vendor_active = 1;

@@ -110,7 +110,6 @@ int read_image_crc(void)
 
 extern int memcmp(const void *, const void *, u32);
 
-__attribute__((optimize("no-tree-sink,no-tree-ter,no-schedule-insns,no-schedule-insns2")))
 FN(append_record)
 int append_record(u32 base, u32 size, void *src, u32 *last)
 {
@@ -119,10 +118,12 @@ int append_record(u32 base, u32 size, void *src, u32 *last)
         return -1;
     const u32 previous = *last;
     const u32 limit = FLASH_SECTOR_SIZE - 2 * size;
-    u32 offset = previous + size;
+    u32 offset;
     if (previous > limit) {
         flash_erase_sector(base);
         offset = 0;
+    } else {
+        offset = previous + size;
     }
     u8 tries = RECORD_ATTEMPTS;
     while (tries--) {
