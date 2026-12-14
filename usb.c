@@ -18,10 +18,10 @@ struct device_id {
     u16 vid, pid, release;
     u8 vendor, product, serial, configs;
 };
-const struct string_slot manufacturer = STRING("Flydigi");
-const struct device_id device = {18, 1, 0x0200, 0, 0, 0, 8, 0x37d7, 0x2401, 1, 0, 2, 3, 1};
-const struct string_slot product = STRING("Flydigi Vader 5 Pro");
-const struct string_slot serial = STRING("Flydigi Vader 5 Pro");
+struct string_slot manufacturer = STRING("Flydigi");
+struct device_id device = {18, 1, 0x0200, 0, 0, 0, 8, 0x37d7, 0x2401, 1, 0, 2, 3, 1};
+struct string_slot product = STRING("Flydigi Vader 5 Pro");
+struct string_slot serial = STRING("Flydigi Vader 5 Pro");
 const u8 configuration[] = {9,
                             2,
                             LOHI(131),
@@ -132,3 +132,71 @@ const u8 xinput_zero[] = {0, 8, 0, 0xff, 0xff, 0, 0, 0};
 const u8 xinput_caps[] = {
     0, 20, 0xff, 0xf7, 0xff, 0xff, LOHI(0xffc0), LOHI(0xffc0), LOHI(0xffc0), LOHI(0xffc0),
     0, 0,  0,    0,    0,    0};
+
+#define DESC(field)                                                                                \
+    const u8 *get_##field(void)                                                                    \
+    {                                                                                              \
+        return (const u8 *)&field;                                                                 \
+    }
+#define LEN(field, n)                                                                              \
+    u16 size_##field(void)                                                                         \
+    {                                                                                              \
+        return n;                                                                                  \
+    }
+DESC(os_string)
+LEN(os_string, sizeof(os_string))
+DESC(qualifier)
+LEN(qualifier, sizeof(qualifier))
+DESC(os_header)
+LEN(os_header, sizeof(os_header))
+DESC(os_compat)
+LEN(os_compat, sizeof(os_compat))
+DESC(xinput_caps)
+LEN(xinput_caps, sizeof(xinput_caps))
+DESC(xinput_zero)
+LEN(xinput_zero, sizeof(xinput_zero))
+DESC(device)
+DESC(configuration)
+LEN(configuration, sizeof(configuration))
+
+const u8 *report_descriptor(u8 iface, u16 *n)
+{
+    if (iface == 0) {
+        *n = 0;
+        return language;
+    }
+    if (iface == 1) {
+        *n = sizeof(desktop_hid);
+        return desktop_hid;
+    }
+    if (iface == 2) {
+        *n = sizeof(private_hid);
+        return private_hid;
+    }
+    *n = sizeof(vendor_hid);
+    return vendor_hid;
+}
+
+const u8 *interface_descriptor(u8 iface, u16 *n)
+{
+    if (iface == 0) {
+        *n = 31;
+        return configuration + 18;
+    } else if (iface == 1) {
+        *n = 16;
+        return configuration + 58;
+    } else if (iface == 2) {
+        *n = 23;
+        return configuration + 83;
+    } else {
+        *n = 16;
+        return configuration + 115;
+    }
+}
+DESC(language)
+DESC(manufacturer)
+LEN(manufacturer, manufacturer.length)
+DESC(serial)
+LEN(serial, serial.length)
+DESC(product)
+LEN(product, product.length)

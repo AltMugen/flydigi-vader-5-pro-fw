@@ -2,23 +2,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "rf_layout.h"
-#include "desktop.h"
 
-typedef struct __attribute__((may_alias)) {
-    u8 id, len, buttons_lo, buttons_hi, lt, rt;
-    u16 axes[4];
-    u8 tail[6];
-} WireXReport;
-typedef WireXReport XReport __attribute__((aligned(4)));
-
-typedef char check_axis_offset[offsetof(WireXReport, axes) == 6 ? 1 : -1];
-typedef char report_size[sizeof(XReport) == XINPUT_SIZE ? 1 : -1];
-extern XReport last_xinput;
-extern u8 last_uart[REPORT_SIZE], config[], axis_mode;
+extern u8 axis_mode;
 extern u8 byte_sum(const u8 *, unsigned);
 extern void stage_ef(const u8 *), stage_ee(const u8 *), stage20(const u8 *), forward_ef(void);
 extern int usb_ep1(const u8 *, u8);

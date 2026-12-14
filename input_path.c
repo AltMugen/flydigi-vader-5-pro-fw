@@ -1,12 +1,8 @@
 /* UART input dispatch and the direct USB path, stock behavior only. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "rf_layout.h"
-#include "desktop.h"
 
-extern u8 config[], reply_pending, reply_packet[REPORT_SIZE], previous_path;
 extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
 extern u8 analog_read(u8);
 extern void analog_write(u8, u8);

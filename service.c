@@ -1,27 +1,17 @@
 /* Stock timer, USB queue and pairing setup. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "rf_layout.h"
-#include "packet.h"
 
 extern int reply_and_restart(u8);
-extern u16 control_count, control_index;
-extern u8 control_data[VENDOR_SIZE];
-extern u32 vendor_tick, session_tick;
-extern u8 vendor_active;
 extern Queue queue0;
 extern int send_vendor(const u8 *, u8);
-extern u8 handshake, band_mode, boost, countdown, scan_round;
-extern u16 channel_misses[], total_misses[10] __attribute__((aligned(4)));
+extern u8 band_mode;
 extern void radio_init(void), setup_usb(void), configure_uart(void);
 extern void gpio_set_func(unsigned, unsigned), gpio_set_input_en(unsigned, unsigned);
 extern void gpio_setup_up_down_resistor(unsigned, unsigned);
 extern void timer0_set_mode(int, u32, u32), timer_start(int);
 extern void pm_set_suspend_power_cfg(int, int), cpu_set_gpio_wakeup(int, int, int);
-extern u8 system_ready, start_state;
-extern u32 system_tick;
 
 u32 crc16(const u8 *p, int n)
 {

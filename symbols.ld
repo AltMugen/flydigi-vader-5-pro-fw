@@ -1,6 +1,4 @@
-/* Addresses recovered from literals and vectors of RF 1.0.4.8.
- * These are linker inputs, never copied bytes from the stock image.
- */
+/* Reference addresses for the independent layout test only. */
 _ramcode_size_div_16_align_256_ = 0x220;
 _ramcode_size_div_256_ = 0x22;
 _ramcode_size_align_256_ = 0x2200;
@@ -115,7 +113,7 @@ known_peer = 0x842f86;
 system_ready = 0x8431e6;
 start_state = 0x842ff4;
 system_tick = 0x843068;
-sleep_hook = 0x843adc;
+cpu_sleep_wakeup_and_longsleep = 0x843adc;
 watchdog_period = 0x842f4e;
 setup = 0x842f38;
 ep_remaining = 0x842f40;
@@ -131,8 +129,6 @@ hid_info = 0x84386c;
 interface_delay = 0x842f32;
 configured = 0x842f28;
 endpoint_state = 0x843854;
-image_crc = defaults;
-settings_15 = defaults + 8;
 image_slot = 0x843898;
 score_tick = 0x842f6c;
 previous_link = 0x842f93;

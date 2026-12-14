@@ -1,24 +1,16 @@
 /* Controller-side RF main loop. Timing is in ticks of the stock 16 MHz timer.
  * The notify path also handles a pending report from the previous iteration. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "rf_layout.h"
 
 extern void expire_output(void), poll_usb(void), service_vendor(void), update_path(void);
 extern void repeat_output(void), score_channels(void), drop_link(void), service_tx(void);
 extern int clear_unit(void);
 extern u8 uart_reply(u8, const void *), byte_sum(const u8 *, unsigned), analog_read(u8);
 extern void sleep_us(u32), analog_write(u8, u8), rf_emi_stop(void), single_tone(u8, signed char);
-extern void (*sleep_hook)(u32, u32, u32, u32);
-extern u8 config[], emi_state[3], previous_mode, seq_changed;
-extern u8 link_up, link_state, system_ready, start_state, previous_link;
-extern u32 system_tick, score_tick, count_start, stats_tick;
-extern volatile u16 timeout_count;
-extern u16 channel_misses[10] __attribute__((aligned(4)));
-extern u16 bad_frames, stat_3ada, stat_39a8, stat_3954[4], stat_2fea, stat_31dc;
-extern u16 stat_2ffa, stat_31e8, stat_2f84, stat_2fe0, stat_2fe2;
+extern void (*cpu_sleep_wakeup_and_longsleep)(u32, u32, u32, u32);
+extern u8 previous_mode;
 
 static inline void run_radio(void)
 {
@@ -173,7 +165,7 @@ void run_cycle(void)
         sleep_us(10000);
         if (!(GPIO_B_IN & 1)) {
             analog_write(11, analog_read(11) & 127);
-            sleep_hook(0x30, 1, 0, 0);
+            cpu_sleep_wakeup_and_longsleep(0x30, 1, 0, 0);
         }
     }
 

@@ -3,14 +3,9 @@
  */
 #include <stddef.h>
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
 
-extern int power_state;
-extern volatile u32 last_tick;
-extern u16 bad_frames;
-extern u8 handshake, emi_state[3], receive_buffer[64];
 extern void rf_mode_init(void), rf_set_pri_2M_mode(void), rf_set_tx_rx_off(void);
 extern void rf_rx_buffer_set(u8 *, unsigned, unsigned);
 extern void configure_timing_b0(void), configure_timing_a4(void);
@@ -122,32 +117,6 @@ int usb_ep1(const u8 *src, u8 n)
     }
     return 1;
 }
-
-/* Only the fields observed in these two routines are named.
- * The offsets of the unknown extension fields refer to the input state.
- * The report begins with 20 bytes, but the allocated buffer is larger.
- */
-typedef struct {
-    u8 unknown00[4], extra04[4];
-    u16 lx, ly, rx, ry;
-    u8 extra16[4], unknown20[8], extra28[3], unknown31[2];
-    u16 unknown33;
-    u8 unknown35;
-    u8 lt, rt, extra38[2], buttons_lo, buttons_hi;
-    u8 unknown42[2], mode, tail[12];
-} InputState;
-
-typedef struct {
-    u8 id, length, buttons_lo, buttons_hi, lt, rt;
-    u8 lx[2], ly[2], rx[2], ry[2];
-    u8 extra28[3], extra04[4], extra16[4], extra38[2];
-    u8 tail[18];
-} XInputBuffer;
-
-typedef char check_report_size[sizeof(XInputBuffer) == 45 ? 1 : -1];
-typedef char check_state_buttons[offsetof(InputState, buttons_lo) == 40 ? 1 : -1];
-extern InputState input_state __attribute__((aligned(4)));
-extern XInputBuffer xinput __attribute__((aligned(4)));
 
 static inline void put_le16(u8 *dst, u16 value)
 {
@@ -295,8 +264,6 @@ void advance_handshake(void)
     }
 }
 
-extern u8 ef_pending, pending20, pending7, ee_flags, ee_pending;
-
 void clear_pending(void)
 {
     ef_pending = 0;
@@ -306,8 +273,6 @@ void clear_pending(void)
     ee_pending = 0;
 }
 
-extern u8 active_kind;
-extern u32 have_reply;
 extern int accept_link(u8 *);
 extern void receive_payload(u8 *);
 
@@ -327,7 +292,6 @@ void parse_response(void)
 }
 
 extern void rf_emi_stop(void), sleep_us(u32);
-extern u8 config[];
 
 u8 set_test_mode(u8 command, u8 a, u8 b)
 {
@@ -360,11 +324,6 @@ u8 set_test_mode(u8 command, u8 a, u8 b)
     }
     return 1;
 }
-
-#include "packet.h"
-
-extern u8 link_state, pair_flag, peer_changed;
-extern u32 response_count, accepted_count;
 
 int accept_link(u8 *buf)
 {

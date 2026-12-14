@@ -64,24 +64,20 @@ typedef union {
 } ReportBuffer;
 extern ReportBuffer report_buffer;
 
-/* First 36 bytes shared by the UART parser and DMA path. */
+/* UART DMA uses a 4-byte length followed by a 128-byte buffer. */
 typedef struct __attribute__((aligned(4))) {
     u32 n;
-    u8 payload[REPORT_SIZE];
+    u8 payload[128];
 } UartReport;
 
-typedef char check_uart_size[sizeof(UartReport) == 36 ? 1 : -1];
-extern UartReport uart_in, uart_out;
+typedef char check_uart_size[sizeof(UartReport) == 132 ? 1 : -1];
 typedef void (*UsbCallback)(u8, u32, u16);
-extern UsbCallback callback_slot;
 
 /* The RF chip reads 20 bytes from the factory settings page. */
 typedef union {
     u8 bytes[20];
     u32 id;
 } TxSettings;
-
-extern TxSettings tx_settings;
 
 enum { SETTING_TX_POWER = 9, SETTING_PAIR_POWER = 10, SETTING_CAP = 13 };
 

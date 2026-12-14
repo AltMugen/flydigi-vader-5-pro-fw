@@ -67,6 +67,7 @@ def check_make():
     objects = {unit + ".o" for origin, _, unit, _ in inputs() if origin in ("c", "pm")}
     if not objects:
         raise AssertionError("no application objects")
+    objects.add("state.o")
     for name in sorted(objects):
         if (dev / name).read_bytes() != (exact / name).read_bytes():
             raise AssertionError(("application object differs", name))

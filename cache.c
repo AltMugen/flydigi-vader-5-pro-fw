@@ -1,7 +1,6 @@
 /* The caches in the controller's RF firmware. Field names describe observed offsets. */
 #include <string.h>
-#include "platform.h"
-#include "protocol.h"
+#include "state.h"
 
 extern int send_other(const u8 *, u8);
 
@@ -23,9 +22,6 @@ typedef struct {
 } Report;
 
 typedef char check_layout[sizeof(Report) == 32 ? 1 : -1];
-extern u8 data20[20], data7[7], pending20, pending7;
-extern u8 ee_pending, ee_flags, ef_pending, ef_cache[32];
-extern u8 ee_cache[32];
 
 void stage20(const u8 *p)
 {

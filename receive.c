@@ -2,20 +2,13 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
 
 typedef struct {
     u8 dma[4], len, kind, body[58];
 } RxPacket;
 
-#include "rf_layout.h"
-
-extern u8 remote_seq, previous_seq, seq_changed, rx_seen, config[];
-extern u8 report_flag, previous_report[];
-extern u16 report_timer;
-extern u32 count_start;
 extern void link_ack(u8 *);
 extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
 

@@ -1,21 +1,12 @@
 /* Main-loop side of the stock transmitter. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "packet.h"
-#include "rf_layout.h"
 
 extern void rf_set_power_level_index(u8);
 extern void select_report(void);
 extern void parse_response(void), retire(void);
-extern u8 link_state, link_up, link_flag, ready, tx_phase, active_kind;
-extern u8 remote_seq, pair_flag, link_seen, channel_idx;
-extern u8 band_mode, handshake, countdown, boost, channels[];
-extern int power_state;
-extern u16 tick_window;
-extern volatile u32 last_tick;
-extern void *tx_ptr;
+extern u8 band_mode, channels[];
 
 u8 status_byte(void)
 {

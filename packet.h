@@ -35,7 +35,6 @@ typedef union __attribute__((aligned(4))) {
 } PairPacket;
 
 typedef char check_pair_token[offsetof(PairFields, token) == 10 ? 1 : -1];
-extern UnitId unit_id;
 extern Packet tx;
 /* Form the address from the packet base to preserve the shared TC32 relocation. */
 #define TX_BODY ((u8 *)((uintptr_t)&tx + offsetof(Packet, body)))

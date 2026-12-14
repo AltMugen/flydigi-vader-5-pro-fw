@@ -1,21 +1,15 @@
 /* Report routing and RF setup. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "packet.h"
 
-extern u8 ef_cache[REPORT_SIZE], ee_pending, last_ef, sending_ef, ready;
+extern u8 last_ef;
 extern void clear_ef(void), ee_copy(void);
 extern u8 has_ef(void);
 
 extern void begin_pairing(void);
-extern u8 pairing_enabled, link_state, known_peer, tx_phase, emi_state[3];
 extern volatile u32 rx_wait;
-extern u32 state_tick, link_tick;
-extern u16 link_timer;
 
-extern u8 host_size, host_packet[45] __attribute__((aligned(4)));
 extern u8 byte_sum(const u8 *, unsigned), uart_reply(u8, const void *);
 extern int send_other(const u8 *, u8);
 extern void remember_output(const u8 *, u8), report_mode(const u8 *, u8),

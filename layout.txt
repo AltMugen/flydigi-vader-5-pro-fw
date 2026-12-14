@@ -44,7 +44,7 @@ lib 6864 rf_drv .retention_data
 sdk 6868 flash .data.flash_support_mid
 pm 6a98 pm .data.g_pm_r_delay_cycle .data.g_pm_early_wakeup_time_us
 lib 6aa4 otp .data.g_pce_timeout
-meta 6aa8 metadata .rodata.version_strings
+meta 6aa8 metadata .sdk_version
 c 0634 radio irq_handler
 c 07b8 radio radio_power
 c 0844 link next_channel
@@ -82,8 +82,8 @@ data 6878 data .data.defaults
 data 68c4 data .data.scan_data .data.queue0 .data.link_params .data.band_mode
 data 68e8 data .data.rx_wait .data.channels .data.pairing .data.tx .data.last_ef .data.previous_mode .data.desktop_active
 data 6934 data .data.queue1 .data.report_buffer .data.axis_mode
-data 6968 usb .rodata.manufacturer .rodata.device
-data 69d0 usb .rodata.product .rodata.serial
+data 6968 usb .data.manufacturer .data.device
+data 69d0 usb .data.product .data.serial
 data 6a78 data .data.enabled
 data 6a7c data .data.reply_queue .data.command_queue .data.image_crc_state
 c 0744 more start_rx power_tick power_change
@@ -110,30 +110,30 @@ c 0dd8 receive filter_axes
 c 3710 receive queue_command
 c 58d4 receive report_changed
 data 6578 data .rodata.axis_modes
-c 55a0 descriptors get_os_string
-c 55a8 descriptors size_os_string
-c 55ac descriptors get_qualifier
-c 55b4 descriptors size_qualifier
-c 55b8 descriptors get_os_header
-c 55c0 descriptors size_os_header
-c 55c4 descriptors get_os_compat
-c 55cc descriptors size_os_compat
-c 55d0 descriptors get_xinput_caps
-c 55d8 descriptors size_xinput_caps
-c 55dc descriptors get_xinput_zero
-c 55e4 descriptors size_xinput_zero
-c 55e8 descriptors get_device
-c 55f0 descriptors get_configuration
-c 55f8 descriptors size_configuration
-c 55fc descriptors report_descriptor
-c 563c descriptors interface_descriptor
-c 5678 descriptors get_language
-c 5680 descriptors get_manufacturer
-c 5688 descriptors size_manufacturer
-c 5694 descriptors get_serial
-c 569c descriptors size_serial
-c 56a8 descriptors get_product
-c 56b0 descriptors size_product
+c 55a0 usb get_os_string
+c 55a8 usb size_os_string
+c 55ac usb get_qualifier
+c 55b4 usb size_qualifier
+c 55b8 usb get_os_header
+c 55c0 usb size_os_header
+c 55c4 usb get_os_compat
+c 55cc usb size_os_compat
+c 55d0 usb get_xinput_caps
+c 55d8 usb size_xinput_caps
+c 55dc usb get_xinput_zero
+c 55e4 usb size_xinput_zero
+c 55e8 usb get_device
+c 55f0 usb get_configuration
+c 55f8 usb size_configuration
+c 55fc usb report_descriptor
+c 563c usb interface_descriptor
+c 5678 usb get_language
+c 5680 usb get_manufacturer
+c 5688 usb size_manufacturer
+c 5694 usb get_serial
+c 569c usb size_serial
+c 56a8 usb get_product
+c 56b0 usb size_product
 c 5250 desktop group_empty
 c 52ac desktop desktop_empty
 c 52e8 desktop input_empty

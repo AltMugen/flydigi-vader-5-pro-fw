@@ -1,16 +1,14 @@
 /* Reconstructed stock flash access through SDK callbacks. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
 #include "storage.h"
 
 extern void sleep_us(u32), fill_random(int, u8 *);
 extern void rf_update_internal_cap(u8);
 extern void poll_usb(void), analog_write(u8, u8), start_reboot(void);
 extern int send_vendor(const u8 *, u8);
-extern u8 settings_15;
-extern u32 image_slot, image_crc;
+extern u32 defaults[19];
 
 int load_record(u32 base, void *dst, u8 size)
 {
@@ -48,9 +46,9 @@ void load_settings(void)
     if (tx_settings.bytes[11] == FLASH_ERASED_BYTE)
         tx_settings.bytes[11] = 168;
     if (tx_settings.bytes[15] == FLASH_ERASED_BYTE)
-        settings_15 = 8;
+        ((u8 *)defaults)[8] = 8;
     else
-        settings_15 = tx_settings.bytes[15];
+        ((u8 *)defaults)[8] = tx_settings.bytes[15];
     if (tx_settings.bytes[SETTING_CAP] != FLASH_ERASED_BYTE)
         rf_update_internal_cap(tx_settings.bytes[SETTING_CAP]);
 }
@@ -99,7 +97,7 @@ int read_image_crc(void)
         image_slot = IMAGE_SLOT_SIZE;
     u32 size = 0;
     flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, 4, (u8 *)&size);
-    flash_read_page(size + 0xfffc - image_slot, 4, (u8 *)&image_crc);
+    flash_read_page(size + 0xfffc - image_slot, 4, (u8 *)defaults);
     return 1;
 }
 

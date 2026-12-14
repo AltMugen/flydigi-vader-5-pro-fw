@@ -1,10 +1,8 @@
 /* Vader 5 Pro RF 1.0.4.8, stock code. All names inferred.
  * MMIO widths and the order of volatile accesses matter. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "rf_layout.h"
 
 extern void rf_set_tx_rx_off(void);
 extern u8 next_channel(u8, u8);
@@ -15,15 +13,9 @@ extern u8 uart_send_dma(void *data);
 extern void other_timer(void);
 extern int parse_input(void);
 
-extern u8 config[], channel_idx, tx_phase, ready, sending_ef, last_ef;
-extern u8 link_state, link_up, link_flag, link_wait, report_flag;
-extern s8 channels[];
-extern volatile u16 timeout_count;
-extern u16 tick_window, report_timer;
-extern u32 have_reply;
+extern u8 last_ef;
+extern u8 channels[];
 extern volatile u32 rx_wait;
-extern void *volatile tx_ptr;
-extern int power_state;
 
 void radio_power(void)
 {
@@ -44,7 +36,7 @@ void send_frame(void *src, u32 unused)
 {
     (void)unused;
     radio_power();
-    rf_set_channel(channels[channel_idx], 0);
+    rf_set_channel((s8)channels[channel_idx], 0);
     RF_START_TICK = SYSTEM_TICK;
     RF_LL_CTRL3 |= 4;
     REG8(0x800f00) = 0x85;

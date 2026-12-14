@@ -25,12 +25,7 @@ typedef char check_desktop_offsets[offsetof(FullInput, system) == 26 ? 1 : -1];
 typedef char check_full_input_size[sizeof(FullInput) == 28 ? 1 : -1];
 typedef char check_desktop_size[sizeof(Desktop) == 8 ? 1 : -1];
 
-extern u8 desktop_active, next_desktop, desktop_pending;
-extern s8 wheel;
-extern Desktop held, last_sent;
-/* The saved report is word-aligned even though the wire format is packed. */
-extern FullInput desktop_data __attribute__((aligned(4)));
-extern u32 last_desktop_tick;
+extern u8 desktop_active;
 extern const u8 masks[4], diff_masks[4];
 extern void merge_desktop(u8, const FullInput *, u8, Desktop *);
 extern u8 stage_desktop(const Desktop *, const Desktop *, FullInput *, u8 *);

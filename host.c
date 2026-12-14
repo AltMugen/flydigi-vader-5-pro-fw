@@ -1,12 +1,8 @@
 /* Stock routing of USB OUT reports, UART setup and reply packing. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
 
-extern u8 output_flags, config[], uart_status, reply_pending, output_tick;
-extern u32 output_since, output_time;
-extern u8 output_copy[REPORT_SIZE];
 extern void uart_recbuff_init(void *, u32), uart_gpio_set(u32, u32);
 extern void uart_init_baudrate(u32, u32, u32, u32), uart_dma_enable(int, int);
 extern void uart_mask_error_irq_enable(void);
@@ -75,7 +71,7 @@ int output_active(const u8 *p, u32 len)
 
 void configure_uart(void)
 {
-    uart_recbuff_init(&uart_in, 132);
+    uart_recbuff_init(&uart_in, sizeof(uart_in));
     uart_gpio_set(64, 128);
     REG8(0x800060) |= 4;
     REG8(0x800060) &= ~4;

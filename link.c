@@ -1,11 +1,8 @@
 /* Stock initialization and RF link state transitions. */
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
 #include "storage.h"
-#include "rf_layout.h"
-#include "packet.h"
 
 extern void queue_reset(Queue *);
 extern Queue queue0, queue1;
@@ -17,14 +14,10 @@ extern void store_callback(UsbCallback), usb_callback(u8, u32, u16), init_input_
     clear_pending(void);
 extern u8 tx_phase, channel_idx, link_state, link_seen, link_up, pair_flag, peer_changed,
     active_kind;
-extern u8 handshake, band_mode, countdown, boost, pairing_enabled;
+extern u8 band_mode;
 extern u8 channels[12] __attribute__((aligned(4))), scan_data[16] __attribute__((aligned(4)));
 extern const u8 hopping[10] __attribute__((aligned(4))), scan[15] __attribute__((aligned(4)));
-extern u16 tick_window, channel_misses[], link_timer;
-extern volatile u16 unanswered;
-extern u32 have_reply, unit_record, link_tick;
 extern volatile u32 rx_wait;
-extern int power_state;
 
 void init_usb_irq(void)
 {

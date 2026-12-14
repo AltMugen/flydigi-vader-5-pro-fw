@@ -1,9 +1,7 @@
 /* Initialized data, separated from the reconstructed functions.
  * The names of undocumented fields are descriptive only. */
-#include "platform.h"
-#include "packet.h"
-#include "rf_layout.h"
-#include "protocol.h"
+#include "state.h"
+
 #define HOPS 5, 28, 56, 40, 8, 32, 75, 12, 36, 68
 #define SCAN 28, 56, 8, 32, 64, 12, 36, 68, 16, 44, 72, 20, 48, 24, 52
 const u8 hopping[10] = {HOPS};
@@ -14,10 +12,8 @@ u8 channels[12] = {HOPS};
 u8 scan_data[16] = {SCAN};
 PairPacket pairing = {.fields = {11, 10, 1, {.raw = 0x0c0c0c0c}, 0x0c0c0c0c}};
 Packet tx = {36, 35, 2, {0}};
-extern u8 queue0_storage[], queue1_storage[], command_storage[];
 Queue queue0 = {80, 4, 0, 0, queue0_storage};
 Queue queue1 = {8, 8, 0, 0, queue1_storage};
-extern u8 reply_storage[];
 /* Preserve the stock slot count even though the index uses a bit mask. */
 Queue reply_queue = {39, 12, 0, 0, reply_storage};
 Queue command_queue = {39, 12, 0, 0, command_storage};

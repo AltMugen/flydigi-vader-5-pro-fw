@@ -1,12 +1,6 @@
 /* USB control requests and polling in the stock controller-side RF image. */
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-
-typedef struct __attribute__((aligned(4))) {
-    u8 type, request;
-    u16 value, index, length;
-} Setup;
 
 enum {
     USB_GET_DESCRIPTOR = 6,
@@ -34,12 +28,7 @@ enum {
 };
 
 typedef char check_setup_size[sizeof(Setup) == EP_CONTROL_SIZE ? 1 : -1];
-extern Setup setup;
-extern u16 ep_remaining, ep_count, ep_requested, ep_total;
-extern int ep_error;
 static const u8 *ep_src;
-extern u8 idle_rate, hid_protocol, output_byte, feature_bytes[8], hid_info[4];
-extern u8 interface_delay, configured, endpoint_state[8];
 extern void select_direct(void), sleep_us(u32), route_report(u8 *, u32);
 extern u16 usbhw_read_ctrl_ep_u16(void);
 extern const u8 *interface_descriptor(u8, u16 *), *report_descriptor(u8, u16 *);

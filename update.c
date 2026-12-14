@@ -1,9 +1,10 @@
 /* Offline stock reconstruction. This translation unit is never run on a device. */
 #include <stddef.h>
 #include <string.h>
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
 #include "storage.h"
+
 enum { BLOCK_DATA_BYTES = 16, BLOCK_CRC_OFFSET = 18, BLOCK_WIRE_BYTES = 20 };
 /* These descriptions come from the observed return paths. */
 enum {
@@ -15,15 +16,6 @@ enum {
     ERR_MARKER = 10,
     ERR_IMAGE_SIZE = 11
 };
-
-extern u32 session_tick, image_slot, update_offset, update_size;
-extern u16 update_word, update_index;
-extern u8 vendor_active, update_error, update_active;
-
-extern union {
-    u8 bytes[BLOCK_DATA_BYTES];
-    u32 words[4];
-} first_block __attribute__((aligned(4))); /* 0x843048, word access at offset 8 */
 
 extern void reset_usb_queue(void);
 extern int reply_and_restart(u8);

@@ -29,11 +29,11 @@ CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
 CPPFLAGS := -DMCU_CORE_B80=1 -DMCU_STARTUP_FLASH -DBLC_PM_DEEP_RETENTION_MODE_EN=1 \
             -I$(CHIP) -I$(DRIVERS) -I$(F5_SDK)/common
 
-APP := cache calibration checksum control cycle data descriptors desktop entry \
+APP := cache calibration checksum control cycle data desktop entry \
        hid_timer host input input_path link metadata more queue radio receive \
-       routes service stock storage tx update usb
-SDK := adc analog bsp clock emi flash gpio timer uart usbhw watchdog string
-OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(APP) $(SDK)))
+       routes service state stock storage tx update usb
+SDK := string adc analog bsp clock emi flash gpio timer uart usbhw watchdog
+OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,boot div_mod $(SDK) $(APP)))
 DRIVER_DIR ?= $(BUILD)
 LIB := $(DRIVER_DIR)/libdriver.a
 vpath %.c driver $(DRIVERS) $(F5_SDK)/common
@@ -63,8 +63,8 @@ ifeq ($(filter clean,$(MAKECMDGOALS)),)
 -include $(OBJECTS:.o=.d) $(BUILD)/pm.d
 endif
 
-$(IMAGE).elf: $(OBJECTS) $(LIB) firmware.ld symbols.ld
-	$(CROSS)gcc -nostdlib -T firmware.ld -Wl,-Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
+$(IMAGE).elf: $(OBJECTS) $(LIB) firmware.ld
+	$(CROSS)gcc -nostdlib -T firmware.ld -Wl,--gc-sections,-Map=$(IMAGE).map -o $@ $(OBJECTS) -L$(DRIVER_DIR) -ldriver
 	$(CROSS)size $@
 
 $(IMAGE).raw: $(IMAGE).elf

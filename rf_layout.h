@@ -18,7 +18,6 @@ typedef struct __attribute__((aligned(2))) {
     u16 sent, received;
 } PacketCounts;
 
-extern PacketCounts packet_counter;
 extern const AxisMode axis_modes[6];
 extern Queue command_queue, reply_queue;
 extern int queue_push(Queue *, const u8 *, int);

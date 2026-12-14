@@ -1,11 +1,8 @@
 /* Select the EE and EF reports for the shared DMA packet. */
 #include <string.h>
-#include "platform.h"
-#include "protocol.h"
-#include "packet.h"
+#include "state.h"
+
 typedef char check_size[sizeof(Packet) == 40 ? 1 : -1];
-extern u8 ef_cache[REPORT_SIZE], ee_cache[REPORT_SIZE], ee_flags;
-extern u8 ef_pending;
 
 void ee_copy(void)
 {

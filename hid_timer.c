@@ -1,8 +1,6 @@
 /* Service one pending HID report at a time and release inactive groups. */
-#include "platform.h"
+#include "state.h"
 #include "b80_registers.h"
-#include "protocol.h"
-#include "desktop.h"
 
 void other_timer(void)
 {
