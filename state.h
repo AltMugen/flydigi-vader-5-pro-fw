@@ -7,16 +7,6 @@
 #include "desktop.h"
 #include "packet.h"
 
-typedef struct __attribute__((may_alias)) {
-    u8 id, len, buttons_lo, buttons_hi, lt, rt;
-    u16 axes[4];
-    u8 tail[6];
-} WireXReport;
-typedef WireXReport XReport _attribute_aligned_(4);
-
-STATIC_ASSERT(axis_offset, offsetof(WireXReport, axes) == 6);
-STATIC_ASSERT(xinput_report_size, sizeof(XReport) == XINPUT_SIZE);
-
 typedef union {
     u8 bytes[16];
     u32 words[4];
@@ -52,7 +42,7 @@ extern u16 stat_2ffa;
 extern u8 countdown;
 extern u32 vendor_tick;
 extern u8 active_kind;
-extern u8 control_data[VENDOR_SIZE];
+extern VendorFrame control_data;
 extern FirstBlock first_block _attribute_aligned_(4);
 extern volatile u16 unanswered;
 extern u32 count_start;

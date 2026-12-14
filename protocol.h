@@ -68,21 +68,62 @@ typedef struct {
 STATIC_ASSERT(desktop_offsets, offsetof(FullInput, system) == 26);
 STATIC_ASSERT(full_input_size, sizeof(FullInput) == 28);
 
-/* Both EE and EF occupy one report. Only EE carries FullInput. */
+typedef struct {
+    u8 id, len, buttons_lo, buttons_hi, lt, rt;
+    u16 axes[4];
+    u8 tail[6];
+} WireXReport;
+typedef WireXReport XReport _attribute_aligned_(4);
+
+STATIC_ASSERT(axis_offset, offsetof(WireXReport, axes) == 6);
+STATIC_ASSERT(xinput_report_size, sizeof(XReport) == XINPUT_SIZE);
+
+/* Both EE and EF occupy one report. EE byte 3 selects the payload format. */
 typedef union {
     u8 bytes[REPORT_SIZE];
     struct {
         u8 sync[2], command;
-        FullInput input;
+        union {
+            FullInput input;
+            struct {
+                u8 type;
+                WireXReport xinput;
+            };
+        };
         u8 checksum;
     };
 } Report;
 STATIC_ASSERT(radio_report_size, sizeof(Report) == REPORT_SIZE);
 
+/* A 64-byte vendor report can carry up to three update blocks. */
+enum { BLOCK_DATA_BYTES = 16, BLOCK_CRC_OFFSET = 18, BLOCK_WIRE_BYTES = 20 };
+
+typedef struct {
+    u16 index;
+    u8 bytes[BLOCK_DATA_BYTES];
+    u16 crc;
+} UpdateBlock;
+
+typedef union {
+    u8 raw[VENDOR_SIZE];
+    struct {
+        u8 id, command;
+        u16 length;
+        union {
+            u8 bytes[VENDOR_SIZE - 4];
+            UpdateBlock blocks[(VENDOR_SIZE - 4) / BLOCK_WIRE_BYTES];
+        };
+    };
+} VendorFrame;
+
+STATIC_ASSERT(block_layout, sizeof(UpdateBlock) == BLOCK_WIRE_BYTES &&
+                                offsetof(UpdateBlock, crc) == BLOCK_CRC_OFFSET);
+STATIC_ASSERT(vendor_frame_size, sizeof(VendorFrame) == VENDOR_SIZE);
+
 /* UART staging area. The wire packet occupies bytes 1 through 32. */
 typedef struct {
     u8 prefix;
-    u8 data[REPORT_SIZE];
+    Report report;
     u8 tail[3];
 } InputFrame;
 STATIC_ASSERT(input_frame, sizeof(InputFrame) == 36);

@@ -36,7 +36,7 @@ STATE u16 stat_2ffa;
 STATE u8 countdown;
 STATE u32 vendor_tick;
 STATE u8 active_kind;
-STATE u8 control_data[VENDOR_SIZE];
+STATE VendorFrame control_data;
 STATE FirstBlock first_block;
 STATE volatile u16 unanswered;
 STATE u32 count_start;

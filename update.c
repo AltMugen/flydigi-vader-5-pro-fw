@@ -4,15 +4,14 @@
 #include "app.h"
 #include "storage.h"
 
-enum { VENDOR_REPORT_ID = 5, UPDATE_BEGIN = 0xff01, UPDATE_END = 0xff02 };
+enum {
+    VENDOR_REPORT_ID = 5,
+    VENDOR_INFO = 1,
+    VENDOR_UPDATE = 2,
+    UPDATE_BEGIN = 0xff01,
+    UPDATE_END = 0xff02
+};
 
-typedef struct {
-    u8 id, command;
-    u16 length;
-    u8 bytes[VENDOR_SIZE - 4];
-} VendorFrame;
-
-enum { BLOCK_DATA_BYTES = 16, BLOCK_CRC_OFFSET = 18, BLOCK_WIRE_BYTES = 20 };
 /* These descriptions come from the observed return paths. */
 enum {
     ERR_INDEX = 1,
@@ -24,38 +23,18 @@ enum {
     ERR_IMAGE_SIZE = 11
 };
 
-typedef struct {
-    u16 index;
-    u8 bytes[BLOCK_DATA_BYTES];
-    u16 crc;
-} __attribute__((may_alias)) Block;
-
-typedef struct {
-    u8 tag[2];
-    u16 length;
-    Block blocks[];
-} __attribute__((may_alias)) Message;
-
-STATIC_ASSERT(block_layout,
-              sizeof(Block) == BLOCK_WIRE_BYTES && offsetof(Block, crc) == BLOCK_CRC_OFFSET);
-
 int reply_and_restart(u8 status)
 {
     u32 tick = clock_time();
 
-    struct {
-        u8 id, command;
-        u16 size;
-        u8 type, marker, status, rest[57];
-    } r;
-
-    r.id = 5;
-    r.command = 2;
-    r.size = 3;
-    r.type = 6;
-    r.marker = 255;
-    r.status = status;
-    /* Stock code initializes only the header before writing all 64 bytes. */
+    VendorFrame r;
+    r.id = VENDOR_REPORT_ID;
+    r.command = VENDOR_UPDATE;
+    r.length = 3;
+    r.bytes[0] = 6;
+    r.bytes[1] = 255;
+    r.bytes[2] = status;
+    /* Stock initializes only the first seven bytes of the 64-byte reply. */
     u8 done = 0;
     int result = 0;
     for (;;) {
@@ -64,7 +43,7 @@ int reply_and_restart(u8 status)
             tick = clock_time();
             if (done)
                 break;
-            result = send_vendor((const u8 *)&r, 64);
+            result = send_vendor(r.raw, sizeof r);
             if (result)
                 done = 1;
         }
@@ -78,12 +57,12 @@ int read_image_crc(void)
 {
     irq_disable();
     u32 marker = 0;
-    flash_read_page(IMAGE_MARKER_OFFSET, 4, (u8 *)&marker);
+    flash_read_page(IMAGE_MARKER_OFFSET, sizeof marker, (u8 *)&marker);
     if (marker == IMAGE_MARKER)
         image_slot = IMAGE_SLOT_SIZE;
     u32 size = 0;
-    flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, 4, (u8 *)&size);
-    flash_read_page(size + 0xfffc - image_slot, 4, (u8 *)defaults);
+    flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, sizeof size, (u8 *)&size);
+    flash_read_page(size + IMAGE_SLOT_SIZE - sizeof(u32) - image_slot, sizeof(u32), (u8 *)defaults);
     return 1;
 }
 
@@ -92,9 +71,15 @@ void reset_usb_queue(void)
     queue_reset(&usb_tx_queue);
 }
 
-u8 update_request(u8 *raw)
+/* Block payloads start two bytes into each block. */
+static inline u32 read_le32(const u8 *p)
 {
-    Message *m = (Message *)raw;
+    return p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
+}
+
+u8 update_request(VendorFrame *m)
+{
+    /* BEGIN and END share the first two bytes with the block index. */
     u8 *wire = (u8 *)m->blocks;
     u32 index = wire[0];
     index |= (u32)wire[1] << 8;
@@ -147,7 +132,7 @@ u8 update_request(u8 *raw)
             u8 count = length / BLOCK_WIRE_BYTES;
 
             for (u8 i = 0; i < count; i++) {
-                Block *cur = (Block *)&wire[i * BLOCK_WIRE_BYTES];
+                UpdateBlock *cur = (UpdateBlock *)wire + i;
                 if (crc16((const u8 *)cur, BLOCK_CRC_OFFSET) == cur->crc) {
                     if (!cur->index) {
                         memcpy(first_block.bytes, cur->bytes, BLOCK_DATA_BYTES);
@@ -157,8 +142,8 @@ u8 update_request(u8 *raw)
                             return update_error = ERR_INDEX;
                         update_index = cur->index;
                         if (update_index == 1) {
-                            update_size = cur->bytes[8] | ((u32)cur->bytes[9] << 8) |
-                                          ((u32)cur->bytes[10] << 16) | ((u32)cur->bytes[11] << 24);
+                            update_size =
+                                read_le32(cur->bytes + (IMAGE_LENGTH_OFFSET % BLOCK_DATA_BYTES));
                             if (update_size > IMAGE_SLOT_SIZE) {
                                 return update_error = ERR_IMAGE_SIZE;
                             }
@@ -183,28 +168,27 @@ u8 update_request(u8 *raw)
     return update_error;
 }
 
-void handle_vendor(u8 *raw, u16 n)
+void handle_vendor(VendorFrame *p, u16 n)
 {
-    VendorFrame *p = (VendorFrame *)raw;
     if (n > sizeof(control_data))
         return;
     /* TC32 GCC 4.5 folds the bounds to a single comparison in this order. */
     if (n < sizeof(*p) || p->id > VENDOR_REPORT_ID || p->id < VENDOR_REPORT_ID)
         return;
-    if (p->command == 1) {
+    if (p->command == VENDOR_INFO) {
         if (!p->length) {
             p->length = 8;
             memcpy(p->bytes, defaults + 1, 4);
             memcpy(p->bytes + 4, defaults, 4);
         }
-    } else if (p->command == 2) {
-        u8 result = update_request(raw);
+    } else if (p->command == VENDOR_UPDATE) {
+        u8 result = update_request(p);
         if (result)
             reply_and_restart(result);
     }
-    if (!send_vendor(raw, sizeof(*p))) {
+    if (!send_vendor(p->raw, sizeof(*p))) {
         vendor_tick = clock_time() | 1;
-        queue_push(&usb_tx_queue, raw, sizeof(*p));
+        queue_push(&usb_tx_queue, p->raw, sizeof(*p));
     }
 }
 
@@ -213,16 +197,16 @@ void usb_callback(u8 active, u32 unused, u16 value)
     if (!active) {
         control_count = 0;
         control_index = 0;
-    } else if (control_count < 64) {
+    } else if (control_count < VENDOR_SIZE) {
         u16 pos = control_index;
-        for (int i = 0; i < 8; i++)
-            control_data[pos++] = usbhw_read_ctrl_ep_data();
+        for (int i = 0; i < EP_CONTROL_SIZE; i++)
+            control_data.raw[pos++] = usbhw_read_ctrl_ep_data();
         control_index = pos;
-        control_count += 8;
+        control_count += EP_CONTROL_SIZE;
         if (control_count == VENDOR_SIZE) {
             control_index = 0;
             control_count = 0;
-            handle_vendor(control_data, value);
+            handle_vendor(&control_data, value);
         }
     }
 }
