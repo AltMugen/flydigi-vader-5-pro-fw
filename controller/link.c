@@ -4,6 +4,7 @@
 #include "app.h"
 #include "tx.h"
 #include "radio.h"
+#include "test_mode.h"
 #include "storage.h"
 
 u8 radio_link_state = 0;

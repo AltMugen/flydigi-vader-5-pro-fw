@@ -10,6 +10,7 @@
 #include "legacy.h"
 #include "axes.h"
 #include "report_cache.h"
+#include "test_mode.h"
 
 LegacyInput controller_state _attribute_aligned_(4);
 u8 reserved_after_input[24];
@@ -336,38 +337,10 @@ repeat:
     return replace_queued_output();
 }
 
-static int can_set_mode(u8 command)
+void report_mode(const ModeRequest *request, u8 n)
 {
-    if (command == TONE_EXIT || command == TONE_SET || command == TONE_STOP)
-        return 1;
-    return 0;
-}
-
-void send_mode(u8 *p, u8 n)
-{
-    const ModeRequest *request = (const ModeRequest *)p;
     (void)n;
-    u8 data[REPORT_SIZE] = {0};
-    u8 power = 0, channel = 0;
-    u8 ok = 0;
-    const int command = request->operation;
-    if (command >= TONE_EXIT && command <= TONE_QUERY && request->power < 64) {
-        ok = 1;
-        if (can_set_mode(command))
-            ok = set_test_mode(command, request->power, request->channel);
-    }
-
-    read_mode(&power, &channel);
-    data[0] = SYNC_FIRST;
-    data[1] = SYNC_SECOND;
-    data[2] = CMD_MODE;
-    data[3] = 6;
-    data[4] = ok;
-    data[5] = receiver_config.test_enabled == 1;
-    data[6] = power;
-    data[7] = channel;
-    data[8] = byte_sum(data + 2, 6);
-    send_controller(data, REPORT_SIZE);
+    reply_test_mode(request);
 }
 
 void usb_changed(u8 status)
@@ -616,7 +589,7 @@ void handle_output(const u8 *src, u32 len)
                 receiver_config.channel_stats = 0;
             }
         } else if (cmd == CMD_MODE)
-            send_mode(host_data, n);
+            report_mode((const ModeRequest *)host_data, n);
         else if (cmd == CMD_VERSION)
             version_pending = 1;
         else {

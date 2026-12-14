@@ -70,11 +70,6 @@ typedef union {
 /* Both arrays are cleared in word-sized stores. */
 typedef u16 ChannelCounters[CHANNEL_COUNT] _attribute_aligned_(4);
 
-enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART };
-typedef struct {
-    u8 state, channel, power, reserved;
-} ToneTest;
-
 /* Pairing and link status */
 /* unit_id holds the receiver access ID. Its COMMON symbol name affects BSS order. */
 extern u32 unit_id, flash_peer_offset, link_tick;
@@ -91,7 +86,6 @@ extern ChannelCounters current_misses, rolling_misses;
 extern u32 channel_stats_tick;
 extern int power_ctrl_state;
 extern volatile u32 tx_power_timer;
-extern ToneTest emi;
 
 /* Radio transmit and receive */
 extern RxBuffer receive_buffer;

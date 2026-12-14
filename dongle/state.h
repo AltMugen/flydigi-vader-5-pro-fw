@@ -28,7 +28,6 @@ extern u8 usb_ota_running, update_enabled, ota_failure;
 extern u16 ota_index, ota_word;
 extern u32 image_slot, image_file_size, ota_offset;
 
-enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART };
 extern int power_ctrl_state;
 extern volatile u32 tx_power_timer;
 extern u16 rx_bad_checksums;

@@ -3,6 +3,7 @@
 #include "driver.h"
 #include "app.h"
 #include "legacy.h"
+#include "test_mode.h"
 
 /* setup_usb calls init_input_state. The two legacy encoders stay in the report cache
  * RAM section without known callers. The active UART path uses XReport.
@@ -149,37 +150,10 @@ _attribute_ram_code_sec_ void stage_ee(const Report *packet)
     ee_cache_pending = 1;
 }
 
-static int can_set_mode(u8 command)
-{
-    if (command == TONE_EXIT || command == TONE_SET || command == TONE_STOP)
-        return 1;
-    return 0;
-}
-
 void report_mode(const ModeRequest *request, u8 n)
 {
     (void)n;
-    u8 data[REPORT_SIZE] = {0};
-    u8 power = 0, channel = 0;
-    u8 ok = 0;
-    const int command = request->operation;
-    if (command >= TONE_EXIT && command <= TONE_QUERY && request->power < 64) {
-        ok = 1;
-        if (can_set_mode(command))
-            ok = set_test_mode(command, request->power, request->channel);
-    }
-
-    read_mode(&power, &channel);
-    data[0] = SYNC_FIRST;
-    data[1] = SYNC_SECOND;
-    data[2] = CMD_MODE;
-    data[3] = 6;
-    data[4] = ok;
-    data[5] = app_config.mode == MODE_EMI;
-    data[6] = power;
-    data[7] = channel;
-    data[8] = byte_sum(data + 2, 6);
-    send_controller(data, REPORT_SIZE);
+    reply_test_mode(request);
 }
 
 void report_version(const u8 *p, u8 n)

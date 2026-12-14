@@ -148,6 +148,7 @@ def main():
     check_link_map()
     check_make()
     run("test_pm.py")
+    run("test_mode.py")
     controller_tests = (
         "selector",
         "routines",

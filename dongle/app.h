@@ -21,8 +21,6 @@ void radio_power(void);
 void configure_timing_b0(void);
 void configure_timing_a4(void);
 void single_tone(u8 level, signed char channel);
-void read_mode(u8 *power, u8 *channel);
-u8 set_test_mode(u8 command, u8 power, u8 channel);
 
 /* USB endpoints and report scheduling. */
 int send_ep2(const u8 *src, u8 n);

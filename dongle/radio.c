@@ -3,6 +3,7 @@
 #include "driver.h"
 #include "radio.h"
 #include "receiver.h"
+#include "test_mode.h"
 
 u8 slots[RX_SLOT_COUNT][RX_SLOT_BYTES];
 u8 reserved_after_slots[36];
@@ -59,9 +60,9 @@ void setup_radio(void)
     reg_rf_irq_mask |= FLD_RF_IRQ_TX | FLD_RF_IRQ_RX;
     timer0_set_mode(TIMER_MODE_SYSCLK, 0, TIMER_COUNTS_PER_MS);
     timer_start(TIMER0);
-    test_mode.phase = TONE_IDLE;
-    test_mode.channel = 0;
-    test_mode.power = 0;
+    emi.state = TONE_IDLE;
+    emi.channel = 0;
+    emi.power = 0;
 }
 
 static inline int finish_pairing(void)

@@ -1,6 +1,7 @@
 #include "receiver.h"
 #include "scheduler.h"
 #include "radio.h"
+#include "test_mode.h"
 
 /* Keep the two groups in declaration order, including the explicit zeros.
  * The SDK startup copies .data and clears .bss. */
@@ -43,7 +44,7 @@ RX_BSS volatile u8 last_channel = 0;
 RX_BSS volatile u32 tx_power_timer = 0;
 RX_BSS int power_ctrl_state = 0;
 RX_BSS u16 ota_index = 0, timeouts = 0;
-RX_BSS TestMode test_mode = {.phase = TONE_IDLE};
+RX_BSS ToneTest emi = {.state = TONE_IDLE};
 RX_BSS u8 usb_ota_running _attribute_aligned_(4) = 0;
 RX_BSS u8 *volatile frame = 0;
 RX_BSS volatile u8 channel_index = 0;

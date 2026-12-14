@@ -4,6 +4,7 @@
 #include "app.h"
 #include "tx.h"
 #include "radio.h"
+#include "test_mode.h"
 
 ToneTest emi = {.state = TONE_IDLE};
 u8 startup_pending = 0;
@@ -91,31 +92,6 @@ static inline void notify_controller(void)
     send_link_status();
 }
 
-static inline void stop_tone(void)
-{
-    rf_emi_stop();
-    sleep_us(50 * 1000);
-}
-
-static inline void start_tone(void)
-{
-    single_tone(emi.power, emi.channel);
-    emi.state = TONE_RUNNING;
-}
-
-static void process_tone(void)
-{
-    switch (emi.state) {
-        case TONE_START:
-            start_tone();
-            break;
-        case TONE_RESTART:
-            stop_tone();
-            start_tone();
-            break;
-    }
-}
-
 static inline void update_packet_counts(void)
 {
     if (app_config.packet_counts == COUNTS_OFF)
@@ -174,42 +150,6 @@ static inline void run_radio(void)
     update_packet_counts();
     service_tx();
     update_channel_stats();
-}
-
-void read_mode(u8 *power, u8 *channel)
-{
-    *power = emi.power;
-    *channel = emi.channel;
-}
-
-u8 set_test_mode(u8 command, u8 power, u8 channel)
-{
-    switch (command) {
-        case TONE_EXIT:
-            stop_tone();
-            emi.state = TONE_IDLE;
-            emi.channel = 0;
-            emi.power = 0;
-            app_config.mode = MODE_USB;
-            break;
-        case TONE_SET:
-            if (emi.state == TONE_IDLE) {
-                emi.state = TONE_START;
-                emi.channel = channel;
-                emi.power = power;
-                app_config.mode = MODE_EMI;
-            } else if (emi.state == TONE_RUNNING) {
-                emi.state = TONE_RESTART;
-                emi.channel = channel;
-                emi.power = power;
-            }
-            break;
-        case TONE_STOP:
-            stop_tone();
-            emi.state = TONE_IDLE;
-            break;
-    }
-    return 1;
 }
 
 static inline void service_controller(void)

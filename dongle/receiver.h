@@ -12,12 +12,7 @@ typedef struct {
 } ReceiverConfig;
 STATIC_ASSERT(receiver_config_size, sizeof(ReceiverConfig) == 7);
 
-typedef struct {
-    u8 phase, channel, power;
-} TestMode;
-
 extern ReceiverConfig receiver_config;
-extern TestMode test_mode;
 
 void init_receiver(void);
 void init_io_receiver(void);

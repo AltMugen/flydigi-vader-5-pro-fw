@@ -47,8 +47,6 @@ void radio_irq(void);
 void parse_response(void);
 
 /* cycle.c */
-void read_mode(u8 *power, u8 *channel);
-u8 set_test_mode(u8 command, u8 power, u8 channel);
 void run_cycle(void);
 
 /* storage.c */
