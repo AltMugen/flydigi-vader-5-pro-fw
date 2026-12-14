@@ -179,8 +179,11 @@ for a feature report even when the request length is one.
 The [RAM check](tests/test_bss.py) compares object relocations and absolute
 pointers in the linked payload, including unaligned pointers. It finds no
 direct references to the two words or to the standalone reserved arrays
-(290 controller bytes and 242 receiver bytes). Indexed accesses are still
-possible. These BSS sizes are separate from the packaged image sizes.
+(290 controller bytes and 242 receiver bytes). The [controller dispatch
+tests](tests/test_dispatch.py) and [receiver tests](tests/test_receiver.py)
+also watch for guest reads and writes to those ranges, including indexed
+accesses. Other paths may still use the memory. BSS sizes are separate
+from the packaged image sizes.
 
 Both targets begin the one-second statistics reset with six halfword
 stores in the [same order](common/io_stats.h). The tests check the entire

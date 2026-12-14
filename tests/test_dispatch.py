@@ -8,7 +8,7 @@ import random
 import struct
 from itertools import product
 
-from tc32 import Routine, images, u
+from tc32 import Routine, images, u, watch_reserved
 
 from unicorn.arm_const import (
     UC_ARM_REG_LR,
@@ -45,6 +45,7 @@ MODULO, DIVIDE = 0x2208, 0x220C
 class Boundary(Routine):
     def __init__(self, raw, start):
         super().__init__(raw, start)
+        watch_reserved(self.c)
         self.c.mem_map(0x800000, 0x1000, u.UC_PROT_READ | u.UC_PROT_WRITE)
         self.flash = bytearray(b"\xff" * 0x20000)
         self.reject_crc = False

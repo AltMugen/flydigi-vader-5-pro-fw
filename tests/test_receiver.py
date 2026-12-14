@@ -9,7 +9,7 @@ from itertools import product
 
 from io_stats import check_io_stats
 from match import ELF, TARGET, elf_rows
-from tc32 import Routine, images, symbol_addresses, u
+from tc32 import Routine, images, symbol_addresses, u, watch_reserved
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
 IO = 0x800000
@@ -40,6 +40,7 @@ def initial():
 class Receiver(Routine):
     def __init__(self, rom, entry):
         super().__init__(rom, ADDRESS[entry])
+        watch_reserved(self.c)
         self.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
 
     def code(self, c, pc, n, arg):

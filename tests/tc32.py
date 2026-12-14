@@ -85,6 +85,27 @@ def convert(raw, start):
     return bytes(mem), codes
 
 
+@functools.lru_cache(maxsize=1)
+def reserved_spans():
+    return [(addr, addr + size, name) for name, addr, size, _ in read_object(ELF.read_bytes())[1]
+            if size and (name.startswith("reserved_") or name in ("custom_reg_cmd", "custom_read_dat"))]
+
+
+def watch_reserved(cpu):
+    """Check guest accesses in the dispatch tests, including indexed loads and stores."""
+    spans = reserved_spans()
+
+    def access(c, mode, addr, size, value, arg):
+        for start, end, name in spans:
+            if addr < end and start < addr + size:
+                raise AssertionError((name, hex(c.reg_read(UC_ARM_REG_PC)), mode, hex(addr), size))
+
+    # Include word accesses that begin up to three bytes before the first span.
+    cpu.hook_add(u.UC_HOOK_MEM_READ | u.UC_HOOK_MEM_WRITE, access,
+                 begin=min(start for start, _, _ in spans) - 3,
+                 end=max(end for _, end, _ in spans) - 1)
+
+
 class Routine:
     def __init__(self, raw, start):
         self.start = start
