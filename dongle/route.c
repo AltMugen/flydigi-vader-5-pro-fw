@@ -3,26 +3,26 @@
 #include "receiver.h"
 #include "scheduler.h"
 
+enum { RESYNC_LIMIT = 5000, REPORT_HOLD_TICKS = 900 };
+
 u16 usb_count;
 volatile u8 sent_command_slot = NO_SLOT, next_command_slot = NO_SLOT;
 
-/* The checksum only reads its input. */
-extern u8 byte_sum(const u8 *p, unsigned n) __attribute__((pure));
+static inline int same_timed_reply(void)
+{
+    return next_kind == REPLY_TIMED && sent_kind == REPLY_TIMED &&
+           next_command_slot == sent_command_slot && next_token == sent_token;
+}
 
 static inline void acknowledge(u8 seq)
 {
     if (seq != sequence) {
-        if (++sequence_errors >= 5000) {
+        if (++sequence_errors >= RESYNC_LIMIT) {
             sequence_errors = 0;
             sequence = seq;
-            switch (sent_kind) {
-                case REPLY_QUEUED:
-                    if (queue_size(&radio_tx_queue))
-                        queue_pop(&radio_tx_queue);
-                    break;
-                default:
-                    break;
-            }
+            Queue *queue = sent_kind == REPLY_QUEUED ? &radio_tx_queue : NULL;
+            if (queue && queue_size(queue))
+                queue_pop(queue);
             sent_kind = REPLY_NONE;
             sent_command_slot = NO_SLOT;
         }
@@ -33,12 +33,10 @@ static inline void acknowledge(u8 seq)
         sequence = 0;
     else
         ++sequence;
-    /* Both volatile kind reads and both token reads occur in the factory ISR. */
-    if (next_kind == REPLY_TIMED && next_kind == REPLY_TIMED && sent_kind == REPLY_TIMED &&
-        next_command_slot == sent_command_slot) {
-        (void)next_token;
-        (void)sent_token;
-    }
+    /* Preserve the extra volatile reads. Only the slot and token checks
+     * below retire an acknowledged reply. */
+    if (next_kind == REPLY_TIMED)
+        (void)same_timed_reply();
     u8 kind = sent_kind;
     switch (kind) {
         case REPLY_QUEUED: {
@@ -140,9 +138,9 @@ static inline void process_input(u8 *p, u8 n)
         idle_reports = 0;
 }
 
-static inline void forward_packet_counts(const u8 *p, u8 n)
+static inline void forward_packet_counts(const DiagnosticReport *request, u8 n)
 {
-    if (p[3] == DIAG_CONTROL && p[4] == DIAG_RESET) {
+    if (request->type == DIAG_CONTROL && request->operation == DIAG_RESET) {
         if (receiver_config.packet_counts != PACKET_COUNTS_RUNNING) {
             receiver_config.packet_counts = PACKET_COUNTS_RUNNING;
             reset_stats();
@@ -152,7 +150,7 @@ static inline void forward_packet_counts(const u8 *p, u8 n)
     /* Include this frame in the reported total before entering REPORTED. */
     u8 report[REPORT_SIZE] = {0};
     const PacketStats *stats = get_stats();
-    memcpy(report, p, n);
+    memcpy(report, request, n);
     report[COUNT_RECEIVER_RX] = stats->rx + 1;
     report[COUNT_RECEIVER_RX + 1] = (stats->rx + 1) >> 8;
     report[COUNT_RECEIVER_TX] = stats->tx;
@@ -162,11 +160,21 @@ static inline void forward_packet_counts(const u8 *p, u8 n)
         receiver_config.packet_counts = PACKET_COUNTS_REPORTED;
 }
 
+static inline u8 report_command(const u8 *p)
+{
+    return p[offsetof(Report, command)];
+}
+
+static inline Report *device_info_reply(u8 *p)
+{
+    return report_command(p) == CMD_DEVICE_INFO ? (Report *)p : NULL;
+}
+
 static inline void queue_reply(u8 *p, u8 n)
 {
     /* The device info reply carries the high byte first. */
-    if (p[2] == CMD_DEVICE_INFO) {
-        Report *reply = (Report *)p;
+    Report *reply = device_info_reply(p);
+    if (reply) {
         reply->device_info.receiver_hi = RECEIVER_VERSION_HI;
         reply->device_info.receiver_lo = RECEIVER_VERSION_LO;
         reply->checksum = report_checksum(p);
@@ -185,23 +193,25 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
     if (receiver_config.channel_stats == 1)
         sample_channel();
     if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
-        if (p[2] == CMD_INPUT && p[3] == INPUT_AXIS_MODE) {
-            axis_filter_mode = p[4];
+        const Report *report = (const Report *)p;
+        if (report_command(p) == CMD_INPUT && report->type == INPUT_AXIS_MODE) {
+            axis_filter_mode = report->value;
             return;
         }
-        if (p[2] != CMD_EF && !(p[2] == CMD_INPUT && p[3] == INPUT_FULL)) {
+        if (report_command(p) != CMD_EF &&
+            !(report_command(p) == CMD_INPUT && report->type == INPUT_FULL)) {
             if (!report_changed(p, n - RF_TRAILER_SIZE))
                 return;
-            report_delay = 900;
+            report_delay = REPORT_HOLD_TICKS;
         }
-        if (p[2] == CMD_EF) {
+        if (report_command(p) == CMD_EF) {
             /* Preserve the original copy length and single shared EF buffer. */
             memcpy(ef_data, p, n);
             ef_pending = 1;
-        } else if (p[2] == CMD_INPUT && p[3] == INPUT_FULL) {
+        } else if (report_command(p) == CMD_INPUT && report->type == INPUT_FULL) {
             process_input(p, n);
-        } else if (p[2] == CMD_PACKET_COUNTS) {
-            forward_packet_counts(p, n);
+        } else if (report_command(p) == CMD_PACKET_COUNTS) {
+            forward_packet_counts((const DiagnosticReport *)p, n);
             return;
         } else {
             queue_reply(p, n);

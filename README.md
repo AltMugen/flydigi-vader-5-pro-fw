@@ -197,6 +197,12 @@ delay calls.
 The [scheduler interface](dongle/scheduler.h) describes the handoff between
 the main loop and the radio interrupt. [commands.c](dongle/commands.c)
 stages the reply before TX and checks the slot and token on commit.
+The [receiver](dongle/route.c) processes the acknowledgement before
+dispatching the report, even for three-byte sync frames. A matching
+sequence consumes one repeat. At 5,000 consecutive mismatches the
+receiver adopts the peer sequence and discards the front command if
+the outstanding reply came from that queue.
+
 The reply selector and the USB output handler share a translation unit
 with the pending table. Moving either to another file changes how TC32
 GCC addresses the table and changes the image.

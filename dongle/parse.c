@@ -4,7 +4,7 @@
 #include "scheduler.h"
 
 u8 pairing = 1;
-Response response _attribute_aligned_(4);
+Response response;
 u32 image_slot;
 
 _attribute_ram_code_sec_ void tx_done(void)

@@ -400,6 +400,73 @@ def commit_timed_reply(trace):
         assert not writes and ram == before
 
 
+def acknowledge(trace):
+    # A sync frame is long enough to carry an ACK but has no report to route.
+    def sync(ram, seq):
+        ram[0x3900:0x3903] = bytes([0xAA, seq, 0])
+        trace.run("route_input", ram, RAM + 0x3900, 3)
+
+    errors = offset("sequence_errors")
+    queue = offset("radio_tx_queue")
+    repeats = offset("command_storage") + 1
+    for seq, remaining in product((37, 255), (0, 1, 2)):
+        ram = initial()
+        ram[offset("sequence")] = seq
+        ram[offset("sent_kind")] = 1
+        ram[queue + 6] = 1
+        ram[repeats] = remaining
+        struct.pack_into("<H", ram, errors, 4999)
+        sync(ram, seq)
+        assert ram[errors:errors + 2] == b"\0\0"
+        assert ram[offset("sequence")] == (seq + 1) % 256
+        assert ram[repeats] == max(0, remaining - 1)
+        assert ram[queue + 7] == int(remaining == 1)
+        assert ram[offset("sent_kind")] == int(remaining == 2)
+        if remaining == 2:
+            assert ram[offset("sent_sequence")] == (seq + 1) % 256
+
+    # At the threshold the receiver adopts the peer sequence. Only a
+    # queued reply consumes a queue entry, even if more repeats were due.
+    for kind, occupied in product((1, 2, 4), (0, 1)):
+        ram = initial()
+        ram[offset("sequence")] = 19
+        ram[offset("sent_kind")] = kind
+        ram[offset("sent_command_slot")] = 2
+        ram[queue + 6] = occupied
+        ram[repeats] = 2
+        struct.pack_into("<H", ram, errors, 4998)
+        sync(ram, 82)
+        assert struct.unpack_from("<H", ram, errors)[0] == 4999
+        assert ram[offset("sent_kind")] == kind and ram[offset("sequence")] == 19
+        assert not ram[queue + 7]
+        sync(ram, 82)
+        assert ram[errors:errors + 2] == b"\0\0" and ram[offset("sequence")] == 82
+        assert ram[offset("sent_kind")] == 0 and ram[offset("sent_command_slot")] == 255
+        assert ram[queue + 7] == int(kind == 1 and occupied)
+        assert ram[repeats] == 2
+
+    # The pending slot and the next scheduled reply can go stale independently.
+    for slot, current, next_matches in product(range(4), (0, 1), (0, 1)):
+        ram = initial()
+        for prefix in ("sent", "next"):
+            ram[offset(prefix + "_kind")] = 2
+            ram[offset(prefix + "_command_slot")] = slot
+        ram[offset("sent_token")] = 17
+        ram[offset("next_token")] = 17 if next_matches else 18
+        status = offset("pending") + 51 * slot + 40
+        ram[status:status + 3] = bytes([1, 2, 17 if current else 18])
+        sync(ram, 0)
+        assert ram[status] == 1 - current
+        assert ram[offset("sent_kind")] == 0 and ram[offset("sent_command_slot")] == 255
+        assert ram[offset("next_kind")] == (4 if next_matches else 2)
+        assert ram[offset("next_command_slot")] == (255 if next_matches else slot)
+        assert ram[offset("next_token")] == (0 if next_matches else 18)
+        assert ram[offset("next_ready")] == next_matches
+        if next_matches:
+            start = offset("reply_bytes")
+            assert ram[start:start + 3] == bytes([ram[offset("link_code")], 1, 0])
+
+
 def pending_commands(trace):
     # Timed output expires strictly after 30 ms. Include clock wraparound.
     for start, elapsed in product((100, 0xFFFF0000), (0, 29999, 30000, 30001)):
@@ -439,5 +506,6 @@ if __name__ == "__main__":
     reconnect(trace)
     pairing(trace)
     commit_timed_reply(trace)
+    acknowledge(trace)
     pending_commands(trace)
     print(f"Receiver: {trace.count} matching calls, DMA slots, RAM and ordered writes")
