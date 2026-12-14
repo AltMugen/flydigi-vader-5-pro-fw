@@ -43,7 +43,7 @@ void service_link(void)
         fast_ticks = 0;
         slow_ticks = 0;
     }
-    if (pairing_time && clock_time_exceed(pairing_time, settings.timeout * 1000000)) {
+    if (pairing_time && clock_time_exceed(pairing_time, settings.pair_timeout_s * 1000000)) {
         pairing_time = 0;
         pairing = 0;
         pair_state = 0;

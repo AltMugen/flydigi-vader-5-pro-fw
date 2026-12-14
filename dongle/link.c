@@ -80,6 +80,7 @@ const PacketStats *get_stats(void)
     return &packet_stats;
 }
 
+/* Reflected CRC-16 (polynomial 0x1021) over the ID in flash byte order. */
 static inline u16 address_crc(const u8 *p, int n)
 {
     u16 crc = 0xffff;
@@ -98,16 +99,17 @@ static inline u16 address_crc(const u8 *p, int n)
 
 void init_receiver(void)
 {
-    u32 address = (u32)settings.bytes;
-    flash_read_page(SETTINGS_BASE, sizeof settings, (u8 *)address);
+    u8 *record = (u8 *)&settings;
+    flash_read_page(SETTINGS_BASE, sizeof settings, record);
     if (settings.id == FLASH_ERASED_WORD) {
-        generate_device_id(settings.bytes);
-        settings.direct = 0;
+        generate_device_id(record);
+        settings.direct_id = 0;
     }
-    if (settings.direct == 1)
+    if (settings.direct_id == 1)
         access_id = settings.id;
     else {
-        u16 crc = address_crc((u8 *)address, sizeof settings.id);
+        /* Encode each pair of CRC bits followed by its complement. */
+        u16 crc = address_crc(record, sizeof settings.id);
         u32 code = 0;
         for (int i = 0; i < 16; i += 2) {
             u8 bits = (crc >> i) & 3;
@@ -117,15 +119,19 @@ void init_receiver(void)
     }
     /* The receiver reads the selected code back on both paths. */
     (void)access_id;
-    if (settings.pair != 0xffff) {
+    /* Pairing encodes one bit at a time, least significant bit first. */
+    if (settings.pair_code != 0xffff) {
         pairing_access_code = 0;
-        for (u8 i = 0; i < 16; ++i)
-            pairing_access_code = (pairing_access_code << 2) | (((settings.pair >> i) & 1) ? 1 : 2);
+        for (u8 i = 0; i < 16; ++i) {
+            u8 bit = (settings.pair_code >> i) & 1;
+            pairing_access_code = (pairing_access_code << 2) | (bit ? 1 : 2);
+        }
     }
-    if (settings.threshold == FLASH_ERASED_BYTE)
-        settings.threshold = 0;
-    if (!settings.timeout || settings.timeout == FLASH_ERASED_BYTE)
-        settings.timeout = 30;
+    if (settings.rssi_threshold == FLASH_ERASED_BYTE)
+        settings.rssi_threshold = 0;
+    if (!settings.pair_timeout_s || settings.pair_timeout_s == FLASH_ERASED_BYTE)
+        settings.pair_timeout_s = 30;
+    /* The default matches a B80 power code. No later read is visible. */
     if (!settings.power || settings.power == FLASH_ERASED_BYTE)
-        settings.power = 0xa4;
+        settings.power = RF_POWER_N0p22dBm;
 }

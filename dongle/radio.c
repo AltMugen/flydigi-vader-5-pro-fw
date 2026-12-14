@@ -69,7 +69,7 @@ int accept_pair(const RxSlot *rx)
     if ((delta < 0 ? -delta : delta) <= 16)
         smooth_rssi = (smooth_rssi * 2 + level) / 3;
     last_rssi = level;
-    if (smooth_rssi > (unsigned)(46 - settings.threshold)) {
+    if (smooth_rssi > (unsigned)(46 - settings.rssi_threshold)) {
         const PairPacket *request = &rx->pairing;
         if (peer && peer == request->controller_token) {
             ++confirmations;

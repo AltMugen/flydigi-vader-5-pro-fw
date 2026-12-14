@@ -14,9 +14,10 @@ LinkFrame pairing_template = {.dma_length = 14, .radio_length = 13};
 
 void load_settings(void)
 {
-    flash_read_page(SETTINGS_BASE, sizeof tx_settings, tx_settings.bytes);
+    u8 *record = (u8 *)&tx_settings;
+    flash_read_page(SETTINGS_BASE, sizeof tx_settings, record);
     if (tx_settings.id == FLASH_ERASED_WORD)
-        generate_device_id(tx_settings.bytes);
+        generate_device_id(record);
     if (tx_settings.pair_power == FLASH_ERASED_BYTE)
         tx_settings.pair_power = RF_POWER_P3p95dBm;
     if (tx_settings.tx_power == FLASH_ERASED_BYTE)

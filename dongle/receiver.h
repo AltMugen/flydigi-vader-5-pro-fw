@@ -30,19 +30,19 @@ typedef union {
 } RxSlot;
 STATIC_ASSERT(rx_slot_size, sizeof(RxSlot) == RX_SLOT_BYTES);
 
-/* Flash settings and pairing. */
-typedef union {
-    u8 bytes[20];
-    struct {
-        u32 id;
-        u16 reserved, pair;
-        u8 options[4], threshold, timeout, extra[2], power, direct;
-    };
+/* The first four bytes of the 20-byte settings record hold the receiver ID. */
+typedef struct {
+    u32 id;
+    u16 reserved_4, pair_code;
+    u8 reserved_8[4], rssi_threshold, pair_timeout_s;
+    u8 reserved_14[2], power, direct_id, reserved_18[2];
 } ReceiverSettings;
 STATIC_ASSERT(receiver_settings_layout,
-              sizeof(ReceiverSettings) == 20 && offsetof(ReceiverSettings, pair) == 6 &&
-                  offsetof(ReceiverSettings, threshold) == 12 &&
-                  offsetof(ReceiverSettings, power) == 16 && offsetof(ReceiverSettings, direct) == 17);
+              sizeof(ReceiverSettings) == 20 && offsetof(ReceiverSettings, id) == 0 &&
+                  offsetof(ReceiverSettings, pair_code) == 6 &&
+                  offsetof(ReceiverSettings, rssi_threshold) == 12 &&
+                  offsetof(ReceiverSettings, pair_timeout_s) == 13 &&
+                  offsetof(ReceiverSettings, power) == 16 && offsetof(ReceiverSettings, direct_id) == 17);
 
 extern ReceiverSettings settings _attribute_aligned_(4);
 extern volatile u32 access_id;
