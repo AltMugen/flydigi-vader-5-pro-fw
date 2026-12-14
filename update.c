@@ -87,7 +87,7 @@ u8 update_request(u8 *raw)
             u32 cleared_marker = 0;
             if (!check_image_crc(~0u, image_slot)) {
                 flash_write_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
-                                 sizeof cleared_marker, &cleared_marker);
+                                 sizeof cleared_marker, (u8 *)&cleared_marker);
                 reply_and_restart(0);
             } else {
                 flash_erase_sector(image_slot);

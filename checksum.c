@@ -14,7 +14,7 @@ int check_image_crc(u32 initial, u32 base)
         image_crc_state = ~0u;
     else
         image_crc_state = initial;
-    flash_read_page(base + IMAGE_LENGTH_OFFSET, 4, &size);
+    flash_read_page(base + IMAGE_LENGTH_OFFSET, 4, (u8 *)&size);
     u16 tail = size % FLASH_PAGE_SIZE;
     u16 pages = size / FLASH_PAGE_SIZE;
     for (int i = 0; i < pages; i++) {
@@ -33,6 +33,6 @@ int check_image_crc(u32 initial, u32 base)
         }
         image_crc_state = crc32_half_cal(image_crc_state, nibbles, crc4, 2 * (tail - 4));
     }
-    flash_read_page(base + size - 4, 4, &stored);
+    flash_read_page(base + size - 4, 4, (u8 *)&stored);
     return stored != image_crc_state;
 }

@@ -15,10 +15,9 @@ int load_record(u32 base, void *dst, u8 size)
 {
     u32 marker;
     int limit = FLASH_SECTOR_SIZE - size;
-    volatile u32 *probe = &marker;
     int offset;
     for (offset = 0; __builtin_expect(offset < limit, 1); offset += size) {
-        flash_read_page(base + offset, 4, (void *)probe);
+        flash_read_page(base + offset, 4, (u8 *)&marker);
         if (marker == FLASH_ERASED_WORD)
             break;
     }
@@ -95,12 +94,12 @@ int read_image_crc(void)
 {
     IRQ_ENABLE &= 0;
     u32 marker = 0;
-    flash_read_page(IMAGE_MARKER_OFFSET, 4, &marker);
+    flash_read_page(IMAGE_MARKER_OFFSET, 4, (u8 *)&marker);
     if (marker == IMAGE_MARKER)
         image_slot = IMAGE_SLOT_SIZE;
     u32 size = 0;
-    flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, 4, &size);
-    flash_read_page(size + 0xfffc - image_slot, 4, &image_crc);
+    flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, 4, (u8 *)&size);
+    flash_read_page(size + 0xfffc - image_slot, 4, (u8 *)&image_crc);
     return 1;
 }
 
