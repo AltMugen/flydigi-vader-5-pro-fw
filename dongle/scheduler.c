@@ -14,7 +14,15 @@
 
 LegacyInput controller_state _attribute_aligned_(4);
 u8 reserved_after_input[24];
-u8 host_data[36];
+
+/* Select the USB OUT format after inspecting the two prefix bytes. */
+union {
+    u8 bytes[36];
+    XOutput motors;
+    ModeRequest mode;
+    DiagnosticReport diagnostic;
+    Report report;
+} host_data;
 
 u8 axis_filter_mode = 2;
 volatile u8 staged_command_slot = NO_SLOT;
@@ -244,8 +252,7 @@ void desktop_timer(void)
 const u8 group_masks[DESKTOP_SLOTS] = DESKTOP_GROUPS;
 
 /* Host feedback and radio test mode. */
-enum { RUMBLE_BYTES = 10, RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B = 0xbb };
-enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOUS = 0xff };
+enum { RUMBLE_BYTES = sizeof(RumbleCommand), RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B = 0xbb };
 
 void service_repeat(void)
 {
@@ -261,7 +268,7 @@ void service_repeat(void)
                     break;
             }
             if (!queue_size(&radio_tx_queue))
-                queue_command(&radio_tx_queue, repeat_data, repeat_length);
+                queue_command(&radio_tx_queue, repeat_data.bytes, repeat_length);
         }
     }
 }
@@ -269,7 +276,7 @@ void service_repeat(void)
 void queue_output(u8 enabled)
 {
     if (enabled)
-        queue_command(&radio_tx_queue, output_data, output_length);
+        queue_command(&radio_tx_queue, output_data.bytes, output_length);
 }
 
 /* Return one if the caller needs to enqueue the new command. */
@@ -277,9 +284,9 @@ static inline u8 replace_queued_output(void)
 {
     if (queue_size(&radio_tx_queue)) {
         Command *cmd = queue_front(&radio_tx_queue);
-        switch (cmd->data[2]) {
+        switch (cmd->data[offsetof(Report, command)]) {
             case CMD_OUTPUT:
-                memcpy(cmd->data, output_data, output_length);
+                memcpy(cmd->data, output_data.bytes, output_length);
                 return 0;
         }
     }
@@ -288,34 +295,35 @@ static inline u8 replace_queued_output(void)
 
 u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
 {
+    RumbleCommand *cmd = &output_data.rumble;
     output_length = RUMBLE_BYTES;
-    output_data[0] = SYNC_FIRST;
-    output_data[1] = SYNC_SECOND;
-    output_data[2] = CMD_OUTPUT;
-    output_data[3] = left;
-    output_data[4] = right;
-    output_data[5] = extra0;
-    output_data[6] = extra1;
-    output_data[7] = extra2;
-    output_data[8] = 0;
-    output_data[9] = 0;
+    cmd->sync[0] = SYNC_FIRST;
+    cmd->sync[1] = SYNC_SECOND;
+    cmd->command = CMD_OUTPUT;
+    cmd->low_frequency = left;
+    cmd->high_frequency = right;
+    cmd->extra[0] = extra0;
+    cmd->extra[1] = extra1;
+    cmd->extra[2] = extra2;
+    cmd->trailer[0] = 0;
+    cmd->trailer[1] = 0;
 
     /* Send AA/AA and BB/BB once, without replacing a queued command. */
-    if (output_data[3] != RUMBLE_ONCE_A) {
-        if (output_data[4] != RUMBLE_ONCE_B || output_data[3] != RUMBLE_ONCE_B)
+    if (cmd->low_frequency != RUMBLE_ONCE_A) {
+        if (cmd->high_frequency != RUMBLE_ONCE_B || cmd->low_frequency != RUMBLE_ONCE_B)
             goto repeat;
-    } else if (output_data[4] != RUMBLE_ONCE_A) {
+    } else if (cmd->high_frequency != RUMBLE_ONCE_A) {
         goto repeat;
     }
     return 1;
 
 repeat:
-    if (!output_data[3] && !output_data[4])
+    if (!cmd->low_frequency && !cmd->high_frequency)
         repeat_count = STOP_REPEATS;
     else
         repeat_count = REPEAT_CONTINUOUS;
     repeat_length = RUMBLE_BYTES;
-    memcpy(repeat_data, output_data, RUMBLE_BYTES);
+    memcpy(repeat_data.bytes, output_data.bytes, RUMBLE_BYTES);
     return replace_queued_output();
 }
 
@@ -328,20 +336,22 @@ void report_mode(const ModeRequest *request, u8 n)
 void usb_changed(u8 status)
 {
     if (last_usb == 0 && status == USB_ACTIVE) {
+        RumbleCommand *initial = &repeat_data.rumble;
         repeat_length = RUMBLE_BYTES;
-        repeat_data[0] = SYNC_FIRST;
-        repeat_data[1] = SYNC_SECOND;
-        repeat_data[2] = CMD_OUTPUT;
-        repeat_data[3] = 0x30;
-        repeat_data[4] = 0x30;
-        memset(repeat_data + 5, 0, 5);
+        initial->sync[0] = SYNC_FIRST;
+        initial->sync[1] = SYNC_SECOND;
+        initial->command = CMD_OUTPUT;
+        initial->low_frequency = 0x30;
+        initial->high_frequency = 0x30;
+        const size_t offset = offsetof(RumbleCommand, extra);
+        memset(repeat_data.bytes + offset, 0, sizeof *initial - offset);
         repeat_count = 254;
         if (queue_size(&radio_tx_queue)) {
             Command *cmd = queue_front(&radio_tx_queue);
-            if (cmd->data[2] == CMD_OUTPUT) {
-                memcpy(cmd->data, repeat_data, repeat_length);
-                repeat_data[3] = 0;
-                repeat_data[4] = 0;
+            if (cmd->data[offsetof(Report, command)] == CMD_OUTPUT) {
+                memcpy(cmd->data, repeat_data.bytes, repeat_length);
+                initial->low_frequency = 0;
+                initial->high_frequency = 0;
                 return;
             }
         }
@@ -470,21 +480,23 @@ void handle_rumble(void)
 {
     if (!host_length)
         return;
+    const XOutput *motors = &host_data.motors;
     u8 result = 0;
-    if (!host_data[0] && host_data[1] == XINPUT_OUTPUT_SIZE) {
+    if (!motors->id && motors->length == XINPUT_OUTPUT_SIZE) {
+        /* AB BA, BA AB, AB BA arm a reconnect on the next XInput report. */
         if (!reconnect_step) {
-            if (host_data[3] == 0xab && host_data[4] == 0xba) {
+            if (motors->low_frequency == 0xab && motors->high_frequency == 0xba) {
                 reconnect_step = 1;
                 return;
             }
         } else if (reconnect_step == 1) {
-            if (host_data[3] == 0xba && host_data[4] == 0xab) {
+            if (motors->low_frequency == 0xba && motors->high_frequency == 0xab) {
                 reconnect_step = 2;
                 return;
             }
             reconnect_step = 0;
         } else if (reconnect_step == 2) {
-            if (host_data[3] == 0xab && host_data[4] == 0xba) {
+            if (motors->low_frequency == 0xab && motors->high_frequency == 0xba) {
                 reconnect_step = 3;
                 return;
             }
@@ -494,7 +506,7 @@ void handle_rumble(void)
             reconnect();
             return;
         }
-        result = rumble(host_data[3], host_data[4], 0, 0, 0);
+        result = rumble(motors->low_frequency, motors->high_frequency, 0, 0, 0);
     }
     queue_output(result);
 }
@@ -538,42 +550,42 @@ static inline void save_pending(u8 n)
     item->status.start = now;
     item->status.deadline = now + RETRY_TIMEOUT_US * CLOCK_16M_SYS_TIMER_CLK_1US;
     item->length = n;
-    memcpy(item->bytes, output_data, n);
+    memcpy(item->bytes, output_data.bytes, n);
 }
 
 void handle_output(const u8 *src, u32 len)
 {
     u8 n = len;
     host_length = n;
-    memcpy(host_data, src, n);
-    if (host_data[0] == SYNC_FIRST && host_data[1] == SYNC_SECOND) {
-        u8 cmd = host_data[2];
+    memcpy(host_data.bytes, src, n);
+    if (host_data.bytes[0] == SYNC_FIRST && host_data.bytes[1] == SYNC_SECOND) {
+        u8 cmd = host_data.report.command;
         if (cmd == CMD_CHANNEL_REPORT) {
-            if (host_data[4] == DIAG_START) {
+            if (host_data.diagnostic.operation == DIAG_START) {
                 memset(channel_report.bytes, 0, sizeof channel_report);
                 channel_samples = 0;
                 channel_tick = clock_time();
                 receiver_config.channel_stats = 1;
-            } else if (host_data[4] == DIAG_STOP) {
+            } else if (host_data.diagnostic.operation == DIAG_STOP) {
                 memset(channel_report.bytes, 0, sizeof channel_report);
                 channel_samples = 0;
                 channel_tick = 0;
                 receiver_config.channel_stats = 0;
             }
         } else if (cmd == CMD_MODE)
-            report_mode((const ModeRequest *)host_data, n);
+            report_mode(&host_data.mode, n);
         else if (cmd == CMD_VERSION)
             version_pending = 1;
         else {
             if (cmd == CMD_PACKET_COUNTS) {
-                if (host_data[4] == DIAG_STOP)
+                if (host_data.diagnostic.operation == DIAG_STOP)
                     receiver_config.packet_counts = PACKET_COUNTS_OFF;
             }
-            memcpy(output_data, host_data, n);
+            memcpy(output_data.bytes, host_data.bytes, n);
             output_length = n + RF_TRAILER_SIZE;
             if (cmd == CMD_SPECIAL) {
                 if (output_length <= MAX_OUTPUT_LENGTH) {
-                    memcpy(special, output_data, output_length);
+                    memcpy(special, output_data.bytes, output_length);
                     special_length = output_length;
                     special_pending = 1;
                 }
@@ -583,6 +595,6 @@ void handle_output(const u8 *src, u32 len)
             } else
                 queue_output(1);
         }
-    } else if (!host_data[0] && host_data[1] == XINPUT_OUTPUT_SIZE)
+    } else if (!host_data.bytes[0] && host_data.bytes[1] == XINPUT_OUTPUT_SIZE)
         handle_rumble();
 }

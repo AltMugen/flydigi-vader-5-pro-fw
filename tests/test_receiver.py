@@ -9,7 +9,7 @@ from itertools import product
 
 from match import ELF, TARGET, elf_rows
 from tc32 import Routine, images, symbol_addresses, u
-from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
 IO = 0x800000
 RAM = 0x840000
@@ -46,6 +46,15 @@ class Receiver(Routine):
             self.calls.append(("rx", *(c.reg_read(UC_ARM_REG_R0 + i) for i in range(3))))
         elif pc == ADDRESS["start_response"]:
             self.calls.append(("tx", c.reg_read(UC_ARM_REG_R0)))
+        elif pc == ADDRESS["analog_read"]:
+            assert c.reg_read(UC_ARM_REG_R0) == 0x0B
+            c.reg_write(UC_ARM_REG_R0, self.pullup)
+        elif pc == ADDRESS["analog_write"]:
+            assert c.reg_read(UC_ARM_REG_R0) == 0x0B
+            self.pullup = c.reg_read(UC_ARM_REG_R1)
+            self.calls.append(("pullup", self.pullup))
+        elif pc == ADDRESS["sleep_us"]:
+            self.calls.append(("delay", c.reg_read(UC_ARM_REG_R0)))
         elif pc == ADDRESS["__udivsi3"]:
             a, b = (c.reg_read(UC_ARM_REG_R0 + i) for i in range(2))
             c.reg_write(UC_ARM_REG_R0, a // b)
@@ -55,6 +64,7 @@ class Receiver(Routine):
 
     def invoke(self, ram, args, tick, busy_ep):
         self.calls = []
+        self.pullup = 0xB5
         self.c.mem_write(IO, bytes(0x2000))
         self.c.mem_write(IO + 0x10B, b"\x01")
         if busy_ep:
@@ -301,6 +311,56 @@ def feedback(trace):
         assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == repeats
 
 
+def repeat_feedback(trace):
+    # The 10 ms tick is strict. Finite repeats are consumed even when the queue is busy.
+    src = 0x3900
+    for busy, moving in product((False, True), repeat=2):
+        ram = initial()
+        motors = bytes([7, 8]) if moving else bytes(2)
+        ram[src:src + 8] = bytes([0, 8, 0]) + motors + bytes(3)
+        trace.run("handle_output", ram, RAM + src, 8)
+        queue = ADDRESS["radio_tx_queue"]
+        first = offset("command_storage")
+        if not busy:
+            trace.run("queue_reset", ram, queue)
+            ram[first:first + 12] = bytes(12)
+        expected = bytes([0x5A, 0xA5, 0xBA]) + motors + bytes(5)
+        start = offset("repeat_data")
+        assert ram[start:start + 10] == expected
+        count = 255 if moving else 2
+        for step in range(1, 6):
+            for delta in (160000, 160001):
+                tick = (step - 1) * 160001 + delta
+                trace.run("service_repeat", ram, tick=tick)
+                elapsed = step - (delta == 160000)
+                assert ram[offset("repeat_ticks")] == elapsed % 5
+                assert struct.unpack_from("<H", ram, offset("repeat_count"))[0] == (
+                    count - int(not moving and elapsed == 5)
+                )
+                assert ram[queue - RAM + 6] == int(busy or elapsed == 5)
+        assert ram[first:first + 12] == bytes([10, 2]) + expected
+
+
+def reconnect(trace):
+    # Three recognized motor pairs arm a pull-up cycle on the following output.
+    src = 0x3900
+    first, second, ordinary = (0xAB, 0xBA), (0xBA, 0xAB), (7, 8)
+    for sequence in ((first, second, first), (first,), (first, second)):
+        ram = initial()
+        for step, motors in enumerate(sequence, 1):
+            ram[src:src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
+            _, calls = trace.run("handle_output", ram, RAM + src, 8)
+            assert not calls and ram[offset("reconnect_step")] == step
+        ram[src + 3:src + 5] = bytes(ordinary)
+        _, calls = trace.run("handle_output", ram, RAM + src, 8)
+        assert ram[offset("reconnect_step")] == 0
+        if len(sequence) == 3:
+            assert calls == [("pullup", 0x35), ("delay", 100000), ("pullup", 0xB5)]
+            assert ram[offset("radio_tx_queue") + 6] == 0
+        else:
+            assert not calls and ram[offset("radio_tx_queue") + 6] == 1
+
+
 def pairing(trace):
     token, receiver = 0xAABBCC01, 0x12345678
     ram = initial()
@@ -351,6 +411,8 @@ if __name__ == "__main__":
     desktop(trace)
     compare_desktop(trace)
     feedback(trace)
+    repeat_feedback(trace)
+    reconnect(trace)
     pairing(trace)
     pending_commands(trace)
     print(f"Receiver: {trace.count} matching calls, DMA slots, RAM and ordered writes")

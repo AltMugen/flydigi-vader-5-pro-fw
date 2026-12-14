@@ -134,6 +134,17 @@ typedef struct {
 STATIC_ASSERT(axis_offset, offsetof(XReport, axes) == 6);
 STATIC_ASSERT(xinput_report_size, sizeof(XReport) == XINPUT_SIZE);
 
+/* XInput places the two motor strengths at the same offsets as command 0xBA. */
+typedef struct {
+    u8 id, length, reserved, low_frequency, high_frequency, extra[3];
+} XOutput;
+STATIC_ASSERT(xoutput_size, sizeof(XOutput) == XINPUT_OUTPUT_SIZE &&
+                                offsetof(XOutput, low_frequency) == 3 &&
+                                offsetof(XOutput, high_frequency) == 4);
+
+/* Repeat every 50 ms while running and twice after both motors stop. */
+enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOUS = 0xff };
+
 /* EE byte 3 selects the payload format. EF uses the same frame size. */
 typedef union {
     u8 bytes[REPORT_SIZE];
@@ -163,8 +174,9 @@ STATIC_ASSERT(radio_report_size, sizeof(Report) == REPORT_SIZE);
 STATIC_ASSERT(device_info_version, offsetof(Report, device_info.receiver_hi) == 17);
 STATIC_ASSERT(link_status_layout,
               offsetof(Report, link.transport) == 4 && offsetof(Report, link.version_hi) == 7);
-STATIC_ASSERT(rumble_layout, offsetof(Report, rumble.low_frequency) == 3 &&
-                                 offsetof(Report, rumble.high_frequency) == 4);
+STATIC_ASSERT(rumble_layout,
+              offsetof(Report, rumble.low_frequency) == offsetof(XOutput, low_frequency) &&
+                  offsetof(Report, rumble.high_frequency) == offsetof(XOutput, high_frequency));
 
 u8 byte_sum(const u8 *p, unsigned n);
 

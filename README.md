@@ -186,6 +186,14 @@ COMMON symbol name can change the final layout.
    can be distinguished from a reply to the current request. The scheduler
    favors fewer attempts and breaks ties by age. Commands expire after 30 ms.
 
+The [USB feedback path](dongle/scheduler.c) translates an eight-byte XInput
+output report into a ten-byte radio command. Most motor updates replace
+an existing 0xBA command at the front of the queue. AA/AA and BB/BB are
+one-shot pairs. The receiver checks for repeats every five 10 ms ticks.
+A busy queue consumes a finite repeat even when nothing is enqueued.
+The receiver tests also check USB reconnect with simulated pull-up and
+delay calls.
+
 The [scheduler interface](dongle/scheduler.h) describes the handoff between
 the main loop and the radio interrupt. The reply selector and the USB output
 handler share a translation unit with the pending table. Moving either to

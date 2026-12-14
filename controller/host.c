@@ -18,7 +18,6 @@ static u32 output_start_tick = 0;
 u8 desktop_active = PATH_STARTUP;
 
 enum { OUTPUT_TIMED = BIT(4), OUTPUT_TIMEOUT_MS = 50 };
-enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOUS = 0xff };
 
 extern _attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode);
 

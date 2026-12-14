@@ -88,9 +88,27 @@ void service_motion(void);
 void set_axes(u16 *src, s16 *dst, unsigned mode, unsigned sample);
 
 /* USB feedback and retransmission. */
-extern u8 output_length, output_data[40];
+typedef struct {
+    u8 sync[2], command, low_frequency, high_frequency;
+    u8 extra[3], trailer[RF_TRAILER_SIZE];
+} RumbleCommand;
+STATIC_ASSERT(rumble_size, sizeof(RumbleCommand) == XINPUT_OUTPUT_SIZE + RF_TRAILER_SIZE);
+
+typedef union {
+    u8 bytes[40];
+    RumbleCommand rumble;
+} OutputBuffer;
+
+typedef union {
+    u8 bytes[20];
+    RumbleCommand rumble;
+} RepeatBuffer;
+
+extern OutputBuffer output_data;
+extern u8 output_length;
 extern u8 host_length, reconnect_step, last_usb;
-extern u8 repeat_length, repeat_ticks, repeat_data[20];
+extern RepeatBuffer repeat_data;
+extern u8 repeat_length, repeat_ticks;
 extern u16 repeat_count;
 extern u32 repeat_tick;
 
