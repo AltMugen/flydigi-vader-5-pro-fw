@@ -3,6 +3,7 @@
 #include "driver.h"
 #include "app.h"
 #include "tx.h"
+#include "diagnostics.h"
 #include "radio.h"
 #include "test_mode.h"
 #include "storage.h"
@@ -377,19 +378,19 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
             return;
         report_timeout = REPORT_CACHE_MS;
         if (p->report.command == CMD_CHANNEL_STATS) {
-            if (p->report.value == 1)
+            if (p->report.value == DIAG_START)
                 app_config.channel_stats = 1;
-            else if (p->report.value == 2)
+            else if (p->report.value == DIAG_STOP)
                 app_config.channel_stats = 0;
             return;
         }
         if (p->report.command == CMD_PACKET_COUNTS) {
-            if (p->report.value == 1) {
+            if (p->report.value == DIAG_START) {
                 if (app_config.packet_counts == COUNTS_OFF) {
-                    u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, 6, 3};
+                    u8 cmd[REPORT_SIZE] = PACKET_COUNT_RESET;
                     reset_packet_counts(cmd, COUNTS_RUNNING);
                 }
-            } else if (p->report.value == 2)
+            } else if (p->report.value == DIAG_STOP)
                 app_config.packet_counts = COUNTS_OFF;
             return;
         }

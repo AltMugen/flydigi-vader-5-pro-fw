@@ -72,22 +72,27 @@ static inline void acknowledge(u8 seq)
 
 static inline void sample_channel(void)
 {
-    unsigned i = channel_info(1);
-    if (!channel_report[5 + 2 * i]) {
-        channel_report[5 + 2 * i] = channel_info(2);
-        channel_report[6 + 2 * i] = get_rssi();
+    unsigned i = channel_info(CHANNEL_INDEX);
+    enum {
+        FIRST_CHANNEL = offsetof(DiagnosticReport, samples[0].channel),
+        FIRST_RSSI = offsetof(DiagnosticReport, samples[0].rssi),
+        STRIDE = sizeof(ChannelSample)
+    };
+    if (!channel_report.bytes[FIRST_CHANNEL + STRIDE * i]) {
+        channel_report.bytes[FIRST_CHANNEL + STRIDE * i] = channel_info(CHANNEL_NUMBER);
+        channel_report.bytes[FIRST_RSSI + STRIDE * i] = get_rssi();
         if (++channel_samples >= CHANNEL_COUNT) {
-            channel_report[0] = SYNC_FIRST;
-            channel_report[1] = SYNC_SECOND;
-            channel_report[2] = CMD_CHANNEL_REPORT;
-            channel_report[3] = 1;
-            channel_report[4] = 0;
+            channel_report.sync[0] = SYNC_FIRST;
+            channel_report.sync[1] = SYNC_SECOND;
+            channel_report.command = CMD_CHANNEL_REPORT;
+            channel_report.type = DIAG_SAMPLE;
+            channel_report.operation = 0;
             if (clock_time_exceed(channel_tick, 100000)) {
                 channel_tick = clock_time();
-                send_controller(channel_report, sizeof channel_report);
+                send_controller(channel_report.bytes, sizeof channel_report);
             }
             channel_samples = 0;
-            memset(channel_report, 0, sizeof channel_report);
+            memset(channel_report.bytes, 0, sizeof channel_report);
         }
     }
 }
@@ -164,7 +169,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
                 goto enqueue;
             process_input(p, n);
         } else if (p[2] == CMD_PACKET_COUNTS) {
-            if (p[3] == 6 && p[4] == 3) {
+            if (p[3] == DIAG_CONTROL && p[4] == DIAG_RESET) {
                 if (receiver_config.packet_counts != PACKET_COUNTS_RUNNING) {
                     receiver_config.packet_counts = PACKET_COUNTS_RUNNING;
                     reset_stats();

@@ -3,6 +3,7 @@
 #include "driver.h"
 #include "app.h"
 #include "tx.h"
+#include "diagnostics.h"
 #include "radio.h"
 #include "test_mode.h"
 
@@ -99,19 +100,19 @@ static inline void update_packet_counts(void)
     if (app_config.packet_counts == COUNTS_RUNNING) {
         if (!clock_time_exceed(sample_start, 1000 * 1000))
             return;
-        u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, 1};
+        u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, DIAG_SAMPLE};
         const int sent = packet_counter[PACKETS_SENT] + 1;
-        cmd[COUNT_PAD_TX] = sent;
-        cmd[COUNT_PAD_TX + 1] = sent >> 8;
+        cmd[COUNT_CONTROLLER_TX] = sent;
+        cmd[COUNT_CONTROLLER_TX + 1] = sent >> 8;
         const u16 received = packet_counter[PACKETS_RECEIVED];
-        cmd[COUNT_PAD_RX] = received;
-        cmd[COUNT_PAD_RX + 1] = received >> 8;
-        if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
+        cmd[COUNT_CONTROLLER_RX] = received;
+        cmd[COUNT_CONTROLLER_RX + 1] = received >> 8;
+        if (queue_command(&radio_command_queue, cmd, sizeof cmd)) {
             sample_start = clock_time();
             app_config.packet_counts = COUNTS_SEND_RESET;
         }
     } else if (app_config.packet_counts == COUNTS_SEND_RESET) {
-        u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, 6, 3};
+        u8 cmd[REPORT_SIZE] = PACKET_COUNT_RESET;
         reset_packet_counts(cmd, COUNTS_RESTART);
     }
 }
@@ -122,15 +123,14 @@ static inline void update_channel_stats(void)
         return;
     channel_stats_tick = clock_time();
     if (app_config.channel_stats == 1 && !queue_size(&radio_command_queue)) {
-        u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_CHANNEL_STATS, 1};
-        enum { TIMEOUTS_OFFSET = 5, MISSES_OFFSET = 7 };
+        u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_CHANNEL_STATS, DIAG_SAMPLE};
         /* Stock samples this volatile counter once per byte. */
-        cmd[TIMEOUTS_OFFSET] = rx_window_timeouts;
-        cmd[TIMEOUTS_OFFSET + 1] = rx_window_timeouts >> 8;
+        cmd[offsetof(DiagnosticReport, link.timeouts.low)] = rx_window_timeouts;
+        cmd[offsetof(DiagnosticReport, link.timeouts.high)] = rx_window_timeouts >> 8;
         for (int i = 0; i < CHANNEL_COUNT; i++)
-            cmd[MISSES_OFFSET + i] = current_misses[i];
-        cmd[MISSES_OFFSET + CHANNEL_COUNT] = 2;
-        queue_command(&radio_command_queue, cmd, REPORT_SIZE);
+            cmd[offsetof(DiagnosticReport, link.misses) + i] = current_misses[i];
+        cmd[offsetof(DiagnosticReport, link.suffix)] = 2;
+        queue_command(&radio_command_queue, cmd, sizeof cmd);
     }
     score_channels();
     rx_window_timeouts = 0;

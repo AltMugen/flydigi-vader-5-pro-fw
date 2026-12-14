@@ -86,6 +86,7 @@ void tune(s8 channel, u16 flags);
 void reset_channels(void);
 void rotate_channel(u8 old);
 void update_channel(u8 *data, u8 n);
+enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 };
 u8 channel_info(u8 item);
 u8 get_rssi(void);
 void service_link(void);

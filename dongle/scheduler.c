@@ -577,13 +577,13 @@ void handle_output(const u8 *src, u32 len)
     if (host_data[0] == SYNC_FIRST && host_data[1] == SYNC_SECOND) {
         u8 cmd = host_data[2];
         if (cmd == CMD_CHANNEL_REPORT) {
-            if (host_data[4] == 1) {
-                memset(channel_report, 0, sizeof channel_report);
+            if (host_data[4] == DIAG_START) {
+                memset(channel_report.bytes, 0, sizeof channel_report);
                 channel_samples = 0;
                 channel_tick = clock_time();
                 receiver_config.channel_stats = 1;
-            } else if (host_data[4] == 2) {
-                memset(channel_report, 0, sizeof channel_report);
+            } else if (host_data[4] == DIAG_STOP) {
+                memset(channel_report.bytes, 0, sizeof channel_report);
                 channel_samples = 0;
                 channel_tick = 0;
                 receiver_config.channel_stats = 0;
@@ -594,7 +594,7 @@ void handle_output(const u8 *src, u32 len)
             version_pending = 1;
         else {
             if (cmd == CMD_PACKET_COUNTS) {
-                if (host_data[4] == 2)
+                if (host_data[4] == DIAG_STOP)
                     receiver_config.packet_counts = PACKET_COUNTS_OFF;
             }
             memcpy(output_data, host_data, n);

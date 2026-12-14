@@ -115,9 +115,9 @@ void tick_link(void)
 
 u8 channel_info(u8 item)
 {
-    if (item == 1)
+    if (item == CHANNEL_INDEX)
         return channel_index;
-    if (item == 2)
+    if (item == CHANNEL_NUMBER)
         return hop_channels[channel_index];
     return 0;
 }

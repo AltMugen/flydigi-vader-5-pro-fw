@@ -143,6 +143,7 @@ check: exact compare dev
 
 .PHONY: check-both check-controller check-dongle
 check-both: check-controller check-dongle
+	F5_TARGET=dongle OUT="$(OUT)" $(PYTHON) -B tests/test_link.py
 check-controller check-dongle:
 	$(MAKE) TARGET=$(@:check-%=%) check
 

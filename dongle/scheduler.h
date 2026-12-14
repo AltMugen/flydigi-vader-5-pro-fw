@@ -2,6 +2,7 @@
 #define F5_SCHEDULER_H
 
 #include "app.h"
+#include "diagnostics.h"
 
 /* A token distinguishes the current request from a previous occupant of a slot. */
 enum { REPLY_NONE, REPLY_QUEUED, REPLY_TIMED, REPLY_SPECIAL, REPLY_SHORT };
@@ -55,7 +56,7 @@ extern u8 last_radio_report[REPORT_SIZE];
 extern u8 idle_reports, dirty_groups;
 extern u16 secondary_timer, report_delay;
 extern u8 channel_samples, version_pending;
-extern u8 channel_report[REPORT_SIZE] _attribute_aligned_(4);
+extern DiagnosticReport channel_report _attribute_aligned_(4);
 extern u8 version_report[REPORT_SIZE] _attribute_aligned_(4);
 extern u16 report_count, sent_count, busy_count;
 extern u32 desktop_tick, channel_tick, report_time;

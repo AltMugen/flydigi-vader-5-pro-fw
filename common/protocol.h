@@ -72,9 +72,6 @@ enum {
 
 enum { DEFAULT_PAIR_ID = 0x39517695, PAIR_ACCESS_TAG = 0x71, DATA_ACCESS_TAG = 0x77 };
 
-/* Each side fills its own two little-endian counters in a 0xfb report. */
-enum { COUNT_PAD_TX = 5, COUNT_RECEIVER_RX = 7, COUNT_PAD_RX = 9, COUNT_RECEIVER_TX = 11 };
-
 enum { HOP_ACK = 0xab, HOP_SYNC_BYTE = 0xf0, HOP_TOGGLE_BIT = 0x80 };
 
 enum { TX_IDLE = 0, TX_SENDING = 1, TX_WAIT_REPLY = 3, TX_RECEIVED = 4, TX_TIMEOUT = 5 };

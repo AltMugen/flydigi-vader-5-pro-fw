@@ -82,9 +82,14 @@ endpoint mask, FIFO addresses, callback, pull-up and initial report state.
 The [F3 tests](tests/test_mode.py) exercise the USB output handler with all
 four tone states, the power limit, invalid operations, STOP, EXIT and a busy EP3.
 
+After both suites pass, `check-both` runs a [link test](tests/test_link.py).
+It takes a packet counter report (0xFB) from the controller's transmit buffer,
+passes it to the receiver with synthetic radio metadata and checks the bytes
+written to USB EP3. The cases include counter rollover and a busy endpoint.
+
 The receiver tests exercise DMA slot rotation, pairing, EF forwarding,
-XInput filtering, desktop HID reports, busy endpoints, rumble, command
-retries and timer wraparound. Both suites use the [same TC32 test harness](tests/tc32.py)
+XInput filtering, desktop HID reports, busy endpoints, rumble, channel
+sampling, command retries and timer wraparound. Both suites use the [same TC32 test harness](tests/tc32.py)
 with synthetic inputs and emulated registers. They do not measure peripheral
 timing or flash a device.
 
@@ -93,7 +98,8 @@ timing or flash a device.
 - [controller/target.mk](controller/target.mk) and [dongle/target.mk](dongle/target.mk)
   select the application, drivers, object order and expected digest. Each build
   has its own objects, dependencies and driver archive.
-- [common/](common/) contains the wire formats, [USB setup](common/usb_device.c),
+- [common/](common/) contains the wire formats, [diagnostic reports](common/diagnostics.h),
+  [USB setup](common/usb_device.c),
   control transfers and descriptors, queues, desktop reports, [firmware updates](common/update.h),
   radio helpers, [F3 test mode](common/test_mode.c) and CRC code.
   The two applications keep separate entry points, interrupt handlers,

@@ -55,7 +55,7 @@ REPORT_BSS volatile u8 sent_token = 0, staged_token = 0;
 REPORT_BSS u8 desktop_dirty_mask = 0;
 REPORT_BSS StickState current_axes = {.values = {0}};
 REPORT_BSS u32 last_desktop_tick = 0, repeat_tick = 0;
-REPORT_BSS u8 channel_report[REPORT_SIZE] = {0};
+REPORT_BSS DiagnosticReport channel_report = {{0}};
 
 InputBuffer input_buffer;
 u8 secondary[REPLY_CAPACITY];

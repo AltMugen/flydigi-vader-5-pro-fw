@@ -83,7 +83,7 @@ class Trace:
         return writes, calls
 
 
-def receive(trace, ram, body, kind=2, *, bad_crc=False, bad_length=False):
+def stage_frame(ram, body, kind=2, *, bad_crc=False, bad_length=False, rssi=90):
     """Populate a DMA slot with synthetic B80 length, RSSI and CRC metadata."""
     index = struct.unpack_from("<I", ram, offset("slot"))[0]
     assert index in (0, 1)
@@ -93,8 +93,13 @@ def receive(trace, ram, body, kind=2, *, bad_crc=False, bad_length=False):
     ram[slot : slot + SLOT_BYTES] = bytes(SLOT_BYTES)
     struct.pack_into("<IBB", ram, slot, size, length, kind)
     ram[slot + 6 : slot + 6 + len(body)] = body
-    ram[slot + size + 2] = 90
+    ram[slot + size + 2] = rssi
     ram[slot + size + 3] = int(bad_crc)
+    return slot, index
+
+
+def receive(trace, ram, body, kind=2, *, bad_crc=False, bad_length=False):
+    slot, index = stage_frame(ram, body, kind, bad_crc=bad_crc, bad_length=bad_length)
     _, calls = trace.run("rx_done", ram)
     other = index ^ 1
     assert calls[0] == ("rx", ADDRESS["slots"] + SLOT_BYTES * other, SLOT_BYTES, 0)
@@ -104,12 +109,45 @@ def receive(trace, ram, body, kind=2, *, bad_crc=False, bad_length=False):
     return calls[1:]
 
 
-def usb(trace, ram, busy=False, *, endpoint=3, tick=0):
-    writes, _ = trace.run("service_input", ram, busy_ep=endpoint if busy else 0, tick=tick)
+def endpoint_payload(writes, endpoint):
     payload = bytes(value for address, _, value in writes if address == EP_DATA + endpoint)
     ack = [value for address, _, value in writes if address == EP_CTRL + endpoint]
     assert ack == ([1] if payload else [])
     return payload
+
+
+def usb(trace, ram, busy=False, *, endpoint=3, tick=0):
+    writes, _ = trace.run("service_input", ram, busy_ep=endpoint if busy else 0, tick=tick)
+    return endpoint_payload(writes, endpoint)
+
+
+def channel_report(trace):
+    # Each channel contributes its first RSSI value, regardless of arrival order.
+    channels = bytes(range(7, 77, 7))
+    samples = bytes(x for i, ch in enumerate(channels) for x in (ch, 60 + i))
+    expected = bytes.fromhex("5aa5f90100") + samples + bytes(7)
+    src = 0x3900
+    for start, elapsed, busy in product((0, 0xFFFF0000), (1600000, 1600001), (0, 3)):
+        ram = initial()
+        ram[offset("hop_channels"):offset("hop_channels") + 10] = channels
+        ram[src:src + 5] = bytes.fromhex("5aa5f90601")
+        trace.run("handle_output", ram, RAM + src, 5, tick=start)
+        assert ram[offset("receiver_config") + 3] == 1
+        now = (start + elapsed) & 0xFFFFFFFF
+        for seq, index in enumerate((1, 0, 1, 3, 2, 4, 5, 6, 7, 8, 9)):
+            ram[offset("channel_index")] = index
+            body = bytes.fromhex("5aa5ee0602") + bytes([seq, 0])
+            stage_frame(ram, body, rssi=99 if seq == 2 else 60 + index)
+            writes, _ = trace.run("rx_done", ram, tick=now, busy_ep=busy)
+            send = index == 9 and elapsed > 1600000 and not busy
+            assert endpoint_payload(writes, 3) == (expected if send else b"")
+        # A completed sample set is discarded even before the deadline or on busy EP3.
+        assert ram[offset("channel_samples")] == 0
+        buf = offset("channel_report")
+        assert ram[buf:buf + 32] == bytes(32)
+        ram[src + 4] = 2
+        trace.run("handle_output", ram, RAM + src, 5, tick=now)
+        assert ram[offset("receiver_config") + 3] == 0
 
 
 def forwarding(trace):
@@ -247,6 +285,7 @@ if __name__ == "__main__":
     assert TARGET == "dongle"
     trace = Trace()
     forwarding(trace)
+    channel_report(trace)
     xinput(trace)
     desktop(trace)
     feedback(trace)
