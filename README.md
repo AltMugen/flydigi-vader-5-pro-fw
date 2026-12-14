@@ -195,9 +195,11 @@ The receiver tests also check USB reconnect with simulated pull-up and
 delay calls.
 
 The [scheduler interface](dongle/scheduler.h) describes the handoff between
-the main loop and the radio interrupt. The reply selector and the USB output
-handler share a translation unit with the pending table. Moving either to
-another file changes how TC32 GCC addresses the table and changes the image.
+the main loop and the radio interrupt. [commands.c](dongle/commands.c)
+stages the reply before TX and checks the slot and token on commit.
+The reply selector and the USB output handler share a translation unit
+with the pending table. Moving either to another file changes how TC32
+GCC addresses the table and changes the image.
 
 ## Working on changes
 

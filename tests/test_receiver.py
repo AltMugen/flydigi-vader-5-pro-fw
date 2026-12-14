@@ -376,6 +376,30 @@ def pairing(trace):
         assert calls == ([("tx", 10)] if state else [])
 
 
+def commit_timed_reply(trace):
+    # The queue owner can cancel or reuse a slot between selection and commit.
+    for slot, active, same_token in product(range(4), (0, 1), (0, 1)):
+        ram = initial()
+        ram[offset("next_kind")] = 2
+        ram[offset("next_command_slot")] = slot
+        ram[offset("next_token")] = 255
+        ram[offset("sequence")] = 37
+        trace.run("stage_response", ram)
+        assert ram[offset("staged")] == 1 and ram[offset("staged_token")] == 255
+        status = offset("pending") + 51 * slot + 40
+        ram[status:status + 3] = bytes([active, 4, 255 if same_token else 0])
+        trace.run("commit_response", ram)
+        accepted = active and same_token
+        assert ram[status + 1] == 4 + accepted
+        assert ram[offset("sent_kind")] == (2 if accepted else 0)
+        assert ram[offset("sent_command_slot")] == (slot if accepted else 255)
+        assert ram[offset("sent_sequence")] == 37 and ram[offset("sent_token")] == 255
+        assert not ram[offset("staged")] and ram[offset("staged_command_slot")] == 255
+        before = bytes(ram)
+        writes, _ = trace.run("commit_response", ram)
+        assert not writes and ram == before
+
+
 def pending_commands(trace):
     # Timed output expires strictly after 30 ms. Include clock wraparound.
     for start, elapsed in product((100, 0xFFFF0000), (0, 29999, 30000, 30001)):
@@ -414,5 +438,6 @@ if __name__ == "__main__":
     repeat_feedback(trace)
     reconnect(trace)
     pairing(trace)
+    commit_timed_reply(trace)
     pending_commands(trace)
     print(f"Receiver: {trace.count} matching calls, DMA slots, RAM and ordered writes")
