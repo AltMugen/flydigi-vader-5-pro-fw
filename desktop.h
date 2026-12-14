@@ -2,6 +2,9 @@
 #define F5_DESKTOP_H
 #include "protocol.h"
 
+/* The scheduler uses zero-based slots. The radio uses group bits and USB uses report IDs. */
+enum { SLOT_MOUSE, SLOT_KEYBOARD, SLOT_CONSUMER, SLOT_SYSTEM, DESKTOP_SLOTS };
+
 typedef struct {
     u8 mouse, mods, key[3], consumer;
     SystemKeys system;
@@ -10,7 +13,7 @@ typedef struct {
 STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
 extern u8 desktop_active;
-extern const u8 masks[4], diff_masks[4];
+extern const u8 masks[DESKTOP_SLOTS], diff_masks[DESKTOP_SLOTS];
 
 int desktop_empty(const Desktop *s);
 void clear_desktop(Desktop *s);

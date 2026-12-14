@@ -3,15 +3,16 @@
 #include "app.h"
 
 Desktop desktop_held = {.mouse = 0};
-u8 next_desktop = 0;
+u8 next_desktop = SLOT_MOUSE;
 s8 wheel = 0;
 Desktop desktop_reported = {.mouse = 0};
 
 Queue short_queue = QUEUE_INIT(short_command_packets);
 ReportBuffer report_buffer = {.frame.report.bytes = {SYNC_FIRST, SYNC_SECOND, CMD_INPUT}};
 u8 axis_mode = 2;
-const u8 masks[4] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
-const u8 diff_masks[4] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
+/* The scheduler and change detector each have a copy of the table in flash. */
+const u8 masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
+const u8 diff_masks[DESKTOP_SLOTS] = {MOUSE, KEYBOARD, CONSUMER, SYSTEM};
 
 int group_empty(u8 group, const Desktop *s)
 {
@@ -123,7 +124,7 @@ void clear_extra(FullInput *p, u8 *last)
 u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pending)
 {
     u8 changed = 0;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < DESKTOP_SLOTS; i++) {
         u8 group = diff_masks[i];
         if (group_equal(group, s, sent))
             continue;
@@ -155,18 +156,18 @@ u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pendin
 void record_desktop(u8 index, const FullInput *p, Desktop *s)
 {
     switch (index) {
-        case 0:
+        case SLOT_MOUSE:
             s->mouse = p->mouse;
             break;
-        case 1:
+        case SLOT_KEYBOARD:
             s->mods = p->mods;
             for (size_t i = 0; i < sizeof s->key; i++)
                 s->key[i] = p->key[i];
             break;
-        case 2:
+        case SLOT_CONSUMER:
             s->consumer = p->consumer;
             break;
-        case 3:
+        case SLOT_SYSTEM:
             s->system.bits = p->system.bits;
             break;
     }

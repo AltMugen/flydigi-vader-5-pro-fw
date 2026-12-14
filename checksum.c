@@ -13,6 +13,7 @@ static const u32 crc4[16] = {
 int check_image_crc(u32 initial, u32 base)
 {
     u32 size, stored;
+    enum { CRC_BYTES = sizeof stored };
     u8 page[FLASH_PAGE_SIZE], nibbles[2 * FLASH_PAGE_SIZE];
     if (!initial)
         image_crc_state = ~0u;
@@ -29,15 +30,15 @@ int check_image_crc(u32 initial, u32 base)
         }
         image_crc_state = crc32_half_cal(image_crc_state, nibbles, crc4, 2 * FLASH_PAGE_SIZE);
     }
-    if (tail != 4) {
-        flash_read_page(base + size - tail, tail - 4, page);
-        for (int j = 0; j < tail - 4; j++) {
+    if (tail != CRC_BYTES) {
+        flash_read_page(base + size - tail, tail - CRC_BYTES, page);
+        for (int j = 0; j < tail - CRC_BYTES; j++) {
             nibbles[j * 2] = page[j] & 15;
             nibbles[j * 2 + 1] = page[j] >> 4;
         }
-        image_crc_state = crc32_half_cal(image_crc_state, nibbles, crc4, 2 * (tail - 4));
+        image_crc_state = crc32_half_cal(image_crc_state, nibbles, crc4, 2 * (tail - CRC_BYTES));
     }
-    flash_read_page(base + size - 4, 4, (u8 *)&stored);
+    flash_read_page(base + size - CRC_BYTES, CRC_BYTES, (u8 *)&stored);
     if (stored != image_crc_state)
         return 1;
     return 0;

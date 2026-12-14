@@ -70,8 +70,8 @@ static const u8 device_qualifier[] = {10, DESC_QUALIFIER, LOHI(0x200), 0xff, 0, 
 static const u8 desktop_hid[] = {
     /* Keyboard */
     PAGE(1), USE(6), APPLICATION, ID(KEYBOARD_ID), PAGE(7), USAGES(0xe0, 0xe7), BOUNDS(0, 1),
-    BITS(1), COUNT(8), IN(2), COUNT(1), BITS(8), IN(3), COUNT(6), BITS(8), BOUNDS(0, 101), PAGE(7),
-    USAGES(0, 101), IN(0), END,
+    BITS(1), COUNT(8), IN(2), COUNT(1), BITS(8), IN(3), COUNT(USB_KEY_COUNT), BITS(8),
+    BOUNDS(0, 101), PAGE(7), USAGES(0, 101), IN(0), END,
     /* Mouse with five buttons, X, Y and wheel */
     PAGE(1), USE(2), APPLICATION, ID(MOUSE_ID), USE(1), PHYSICAL, PAGE(9), USAGES(1, 5),
     BOUNDS(0, 1), COUNT(5), BITS(1), IN(2), COUNT(1), BITS(3), IN(1), PAGE(1), USE(0x30), USE(0x31),

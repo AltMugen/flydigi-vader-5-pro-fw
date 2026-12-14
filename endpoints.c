@@ -65,7 +65,7 @@ int send_desktop(const u8 *src, u8 n)
 
 int send_keyboard(u8 mods, const u8 *keys)
 {
-    u8 msg[9] = {KEYBOARD_ID, mods};
+    u8 msg[3 + USB_KEY_COUNT] = {KEYBOARD_ID, mods};
     msg[3] = keys[0];
     msg[4] = keys[1];
     msg[5] = keys[2];
