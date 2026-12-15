@@ -17,8 +17,8 @@ u8 remote_seq_advanced = 0;
 u8 tx_packet_flag = 0;
 u8 rf_active_frame_type = 0;
 
-ChannelCounters rolling_misses = {0};
-ChannelCounters current_misses = {0};
+u16 rolling_misses[CHANNEL_COUNT] = {0};
+u16 current_misses[CHANNEL_COUNT] = {0};
 u32 channel_stats_tick = 0;
 u8 scan_round_count = 0;
 u8 hop_holdoff = 0;

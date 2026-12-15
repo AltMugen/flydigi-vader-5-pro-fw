@@ -57,14 +57,11 @@ typedef struct _attribute_aligned_(4) {
     u8 payload[128];
 } UartReport;
 
-STATIC_ASSERT(uart_size, sizeof(UartReport) == 132);
+STATIC_ASSERT(uart_dma_layout, sizeof(UartReport) == 132 && offsetof(UartReport, payload) == 4);
 extern Queue short_queue;
 extern Command command_storage[COMMAND_SLOTS], reply_storage[COMMAND_SLOTS];
 extern Queue uart_reply_queue, radio_command_queue;
 extern u8 desktop_active;
-
-/* Both arrays are cleared in word-sized stores. */
-typedef u16 ChannelCounters[CHANNEL_COUNT] _attribute_aligned_(4);
 
 /* Pairing and link status */
 extern u32 paired_receiver_id, flash_peer_offset, link_tick;
@@ -77,7 +74,9 @@ extern u32 system_notify_time;
 /* Channel selection and transmit power */
 extern u8 target_channel_index;
 extern u8 hop_state, rf_hop_position, rf_hop_phase, hop_holdoff, scan_round_count;
-extern ChannelCounters current_misses, rolling_misses;
+/* TC32 clears each array with word stores. The counters themselves are 16-bit. */
+extern u16 current_misses[CHANNEL_COUNT] _attribute_aligned_(4);
+extern u16 rolling_misses[CHANNEL_COUNT] _attribute_aligned_(4);
 extern u32 channel_stats_tick;
 extern int power_ctrl_state;
 extern volatile u32 tx_power_timer;

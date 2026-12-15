@@ -103,9 +103,10 @@ verify that each named BSS section has one matching variable.
 
 The SDK flags include `-fpack-struct`. Word alignment on selected buffers
 and tables affects how TC32 GCC reads and copies them across files.
-The tests check these base addresses in each linked ELF. The receiver's
-pending command table starts on a word boundary and still uses a 51-byte
-stride.
+The ELF checks cover base addresses and sizes, including the UART and
+radio DMA buffers. The receiver's [pending table](dongle/scheduler.h)
+starts on a word boundary. Each entry occupies 51 bytes, with timestamps
+at offsets 43 and 47. Aligning the type would change the stride.
 
 Only `driver/pm.c` adds `-fno-inline`. The B80 library's `pm.o` calls
 `clock_time` and `irq_disable` as local functions, even though the SDK headers

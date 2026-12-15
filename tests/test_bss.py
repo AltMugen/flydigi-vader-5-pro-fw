@@ -9,16 +9,23 @@ from match import BUILD, ELF, TARGET, link_order, payload, read_object, sections
 def check_alignment(symbols):
     # A word-aligned base does not imply an aligned stride. In particular
     # the pending entries have a packed 51-byte stride.
-    bases = ["axis_table", "desktop_input", "hop_channels", "update_first_block"]
+    sizes = dict(axis_table=6 * 4, desktop_input=28, hop_channels=10, update_first_block=16)
     if TARGET == "controller":
-        bases.extend(("uart_rx_frame", "uart_tx_frame", "current_misses", "rolling_misses"))
+        sizes.update(
+            uart_rx_frame=4 + 128, uart_tx_frame=4 + 128, current_misses=10 * 2, rolling_misses=10 * 2,
+            receive_buffer=64, tx=40, pair_packet=14,
+        )
     else:
-        bases.extend(("response", "tx_rx_counts", "pending", "input_buffer", "last_gamepad",
-                      "channel_stats_report", "version_buffer", "previous_axes", "stick_positions"))
-    addresses = {name: addr for name, addr, size, _ in symbols if size}
-    for name in bases:
-        assert addresses[name] % 4 == 0, (name, hex(addresses[name]))
-    print(f"{TARGET} alignment: {len(bases)} word-aligned object bases")
+        sizes.update(
+            slots=2 * 80, response=64, tx_rx_counts=4, pending=4 * 51, input_buffer=36, last_gamepad=20,
+            channel_stats_report=32, version_buffer=32, previous_axes=8, stick_positions=8,
+        )
+    objects = {name: (addr, size) for name, addr, size, _ in symbols if size}
+    for name, expected in sizes.items():
+        addr, size = objects[name]
+        assert addr % 4 == 0, (name, hex(addr))
+        assert size == expected, (name, size, expected)
+    print(f"{TARGET} alignment: {len(sizes)} word-aligned bases and object sizes matched")
 
 
 def check():

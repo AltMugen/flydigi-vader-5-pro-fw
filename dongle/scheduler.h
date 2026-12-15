@@ -16,7 +16,10 @@ typedef struct {
         u32 start, deadline;
     } status;
 } Pending;
-STATIC_ASSERT(pending_stride, sizeof(Pending) == 51 && offsetof(Pending, status) == 40);
+/* Only the base of pending[] is word-aligned. The timestamps can be unaligned. */
+STATIC_ASSERT(pending_layout, sizeof(Pending) == 51 && offsetof(Pending, status) == 40 &&
+                                  offsetof(Pending, status.start) == 43 &&
+                                  offsetof(Pending, status.deadline) == 47);
 
 extern Queue radio_tx_queue, usb_reply_queue;
 extern const u8 retry_limit[PENDING_SLOTS + 1];
@@ -77,7 +80,8 @@ typedef union {
     u16 values[4];
 } StickState;
 
-extern StickState previous_axes _attribute_aligned_(4), stick_positions _attribute_aligned_(4);
+extern StickState previous_axes _attribute_aligned_(4);
+extern StickState stick_positions _attribute_aligned_(4);
 extern u8 motion_state, motion_step_count;
 extern u32 motion_tick, motion_first_tick, motion_step_tick;
 
