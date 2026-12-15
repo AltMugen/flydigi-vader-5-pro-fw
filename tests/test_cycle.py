@@ -1,4 +1,4 @@
-"""Differential check of one stock application cycle, with calls at its boundaries
+"""Check one controller application cycle, with calls at its boundaries
 intercepted in Unicorn. No clock, device or radio access. byte_sum executes normally.
 """
 
@@ -6,7 +6,7 @@ import random
 import struct
 
 from io_stats import check_io_stats, stats_tick
-from tc32 import Routine, images, u
+from tc32 import Routine, firmware, offset, region, symbols, u
 
 from unicorn.arm_const import (
     UC_ARM_REG_LR,
@@ -19,32 +19,32 @@ from unicorn.arm_const import (
 
 # Boundary addresses with their argument counts. All other code must be decodable.
 STUB = {
-    0x50B8: 0,
-    0x3490: 0,
-    0x3FE0: 0,
-    0x45F4: 0,
-    0x5AC: 1,
-    0x230: 1,
-    0x270: 2,
-    0x1C00: 4,
-    0x36B4: 1,
-    0x36C8: 1,
-    0x36C0: 1,
-    0x3710: 3,
-    0x48C0: 0,
-    0x4310: 0,
-    0x51D0: 0,
-    0x2744: 0,
-    0x2628: 2,
-    0x4FC0: 0,
-    0x41D8: 0,
-    0xF88: 2,
+    symbols["expire_output"]: 0,
+    symbols["poll_usb"]: 0,
+    symbols["service_vendor"]: 0,
+    symbols["update_path"]: 0,
+    symbols["sleep_us"]: 1,
+    symbols["analog_read"]: 1,
+    symbols["analog_write"]: 2,
+    symbols["cpu_sleep_wakeup_32k_rc"]: 4,
+    symbols["queue_size"]: 1,
+    symbols["queue_front"]: 1,
+    symbols["queue_pop"]: 1,
+    symbols["queue_command"]: 3,
+    symbols["service_tx"]: 0,
+    symbols["score_channels"]: 0,
+    symbols["repeat_output"]: 0,
+    symbols["rf_emi_stop"]: 0,
+    symbols["single_tone"]: 2,
+    symbols["clear_receiver_id"]: 0,
+    symbols["drop_link"]: 0,
+    symbols["uart_reply"]: 2,
 }
 
 
 class Cycle(Routine):
     def __init__(self, raw):
-        super().__init__(raw, 0x4A74)
+        super().__init__(raw, symbols["run_cycle"])
         self.c.mem_map(0x800000, 0x1000, u.UC_PROT_READ | u.UC_PROT_WRITE)
         self.seen = set()
 
@@ -56,35 +56,38 @@ class Cycle(Routine):
         args = [
             c.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)
         ][: STUB[pc]]
-        if pc in (0xF88, 0x3710):
-            assert (args[0] if pc == 0xF88 else args[2]) == 32
+        if pc in (symbols["uart_reply"], symbols["queue_command"]):
+            assert (args[0] if pc == symbols["uart_reply"] else args[2]) == 32
             args[1] = bytes(c.mem_read(args[1], 32))
-            if pc == 0xF88:
+            if pc == symbols["uart_reply"]:
                 assert args[1][:4] == bytes.fromhex("5aa5eef0")
                 assert args[1][31] == sum(args[1][2:31]) & 255
-                mode = c.mem_read(0x843866, 1)[0]
+                mode = c.mem_read(symbols["app_config"] + 10, 1)[0]
                 if mode == 0:
                     assert args[1][4:6] == bytes((1, 2))
                 else:
-                    paired = c.mem_read(0x843090, 1)[0] >= 3
-                    synced = c.mem_read(0x842FEC, 1)[0] != 0
+                    paired = c.mem_read(symbols["radio_link_state"], 1)[0] >= 3
+                    synced = c.mem_read(symbols["peer_synced"], 1)[0] != 0
                     peer = int(synced) if paired else 2
                     assert args[1][4:6] == bytes((2, peer))
-                    assert c.mem_read(0x842F93, 1)[0] == (1, 3, 2)[peer]
+                    assert c.mem_read(symbols["last_connection_status"], 1)[0] == (1, 3, 2)[peer]
                 assert args[1][6:8] == bytes.fromhex("4810")
             elif args[1][:4] == bytes.fromhex("5aa5fb01"):
-                sent, received = struct.unpack("<HH", c.mem_read(0x843084, 4))
+                sent, received = struct.unpack("<HH", c.mem_read(symbols["packet_counter"], 4))
                 assert args[1][5:11] == struct.pack("<H2xH", (sent + 1) & 0xFFFF, received)
             elif args[1][:4] == bytes.fromhex("5aa5f801"):
-                assert args[1][5:7] == c.mem_read(0x842FF6, 2)
-                assert args[1][7:17] == c.mem_read(0x842F70, 20)[::2]
+                assert args[1][5:7] == c.mem_read(symbols["rx_window_timeouts"], 2)
+                assert args[1][7:17] == c.mem_read(symbols["current_misses"], 20)[::2]
                 assert args[1][17] == 2
         self.events.append((pc, *args))
-        if pc == 0x36C0:
+        if pc == symbols["queue_pop"]:
             self.queued = 0
-        result = {0x230: 0xD2, 0x36B4: self.queued, 0x36C8: 0x840400, 0x3710: self.accept}.get(
-            pc, 0
-        )
+        result = {
+            symbols["analog_read"]: 0xD2,
+            symbols["queue_size"]: self.queued,
+            symbols["queue_front"]: 0x840400,
+            symbols["queue_command"]: self.accept,
+        }.get(pc, 0)
         c.reg_write(UC_ARM_REG_R0, result)
         c.reg_write(UC_ARM_REG_PC, c.reg_read(UC_ARM_REG_LR))
 
@@ -97,46 +100,48 @@ class Cycle(Routine):
         start = struct.unpack_from("<I", ram, stats_tick - 0x840000)[0]
         writes, out = self.call(bytes(ram))
         check_io_stats(writes, ((tick - start) & 0xFFFFFFFF) > 16000000)
-        assert [e[0] for e in self.events[:4]] == [0x50B8, 0x3490, 0x3FE0, 0x45F4]
+        first = ("expire_output", "poll_usb", "service_vendor", "update_path")
+        assert [e[0] for e in self.events[:4]] == [symbols[name] for name in first]
         return self.events, out
 
 
 def check():
     rng = random.Random(0x4A74)
-    a, b = map(Cycle, images())
+    cycle = Cycle(firmware())
     for i in range(1536):
         ram = bytearray(rng.randbytes(0x4000))
-        struct.pack_into("<I", ram, 0x3ADC, 0x1C01)
+        struct.pack_into("<I", ram, offset("cpu_sleep_wakeup_and_longsleep"), symbols["cpu_sleep_wakeup_32k_rc"] | 1)
         tick = rng.getrandbits(32)
-        for off in (0x3068, 0x305C, 0x2F6C, 0x31D8):
+        for name in ("system_notify_time", "sample_start", "channel_stats_tick", "stats_tick"):
+            off = offset(name)
             delay = rng.choice([0, 8000000, 8000001, 16000000, 16000001, 0xFFFFFFFF])
             struct.pack_into("<I", ram, off, (tick - delay) & 0xFFFFFFFF)
         for off, m in (
-            (0x2C25, 3),
-            (0x3090, 5),
-            (0x2FEC, 3),
-            (0x2F93, 4),
-            (0x2F54, 2),
+            (offset("previous_mode"), 3),
+            (offset("radio_link_state"), 5),
+            (offset("peer_synced"), 3),
+            (offset("last_connection_status"), 4),
+            (offset("remote_seq_advanced"), 2),
             (0x401, 3),
-            (0x31E6, 2),
-            (0x2FF4, 7),
-            (0x31E0, 4),
+            (offset("startup_pending"), 2),
+            (offset("link_status_reports"), 7),
+            (offset("tone_test"), 4),
         ):
             ram[off] = rng.randrange(m)
-        ram[0x3866] = i % 4
-        ram[0x3867:0x386C] = bytes(rng.randrange(m) for m in (2, 2, 2, 2, 4))
+        ram[offset("app_config") + 10] = i % 4
+        ram[region("app_config", 5, 11)] = bytes(rng.randrange(m) for m in (2, 2, 2, 2, 4))
         args = (ram, tick, rng.randrange(2), rng.randrange(2), rng.randrange(2))
-        left = a.run_one(*args)
-        right = b.run_one(*args)
-        if left != right:
-            diffs = [hex(0x840000 + j) for j, (x, y) in enumerate(zip(left[1], right[1])) if x != y]
-            raise AssertionError((i, diffs[:12], left[0], right[0]))
-    assert a.seen == b.seen == set(STUB), set(STUB) - a.seen
-    print(
-        "run_cycle: 1536 states, matching call traces, messages and non-stack RAM,",
-        len(STUB),
-        "boundary calls covered",
-    )
+        events, state = cycle.run_one(*args)
+        calls = [event[0] for event in events]
+        mode = i % 4
+        assert (symbols["service_tx"] in calls) == (mode == 1)
+        assert (symbols["repeat_output"] in calls) == (mode == 0)
+        if mode == 1:
+            assert not state[offset("remote_seq_advanced")]
+        if mode == 2:
+            assert symbols["uart_reply"] not in calls
+    assert cycle.seen == set(STUB), set(STUB) - cycle.seen
+    print(f"run_cycle: 1536 states, messages and {len(STUB)} boundary calls covered")
 
 
 if __name__ == "__main__":

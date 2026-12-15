@@ -32,25 +32,8 @@ STATIC_ASSERT(tx_settings_size, sizeof(TxSettings) == 20 && offsetof(TxSettings,
 
 enum { DEFAULT_LINK_OPTION = 8 };
 
-/* F5 keeps a second copy of the pairing token. The header matches the DMA and
- * radio length convention. Only pair_packet is submitted for pairing. */
-typedef struct {
-    u8 length, reserved[2], token[4];
-} LinkToken;
-
-typedef struct {
-    u32 dma_length;
-    u8 radio_length;
-    LinkToken payload;
-    u8 reserved[52];
-} LinkFrame;
-STATIC_ASSERT(link_frame_size, sizeof(LinkFrame) == 64 && offsetof(LinkFrame, payload) == 5 &&
-                                   offsetof(LinkToken, token) == 3);
-
 extern AppConfig app_config;
 extern TxSettings tx_settings;
 extern u8 radio_link_option;
-extern LinkFrame pairing_template;
-extern LinkToken *link_token_copy;
 
 #endif

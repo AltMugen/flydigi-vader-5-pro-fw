@@ -4,6 +4,17 @@
 #include "app.h"
 #include "storage.h"
 
+/* EP4 slots contain raw vendor frames, without a Command header. */
+static u8 usb_tx_pool[4][80];
+static Queue usb_tx_queue = QUEUE_INIT(usb_tx_pool);
+static VendorFrame usb_ep0_rx_buffer;
+static u16 vendor_offset, usb_rx_length;
+static u32 vendor_send_time;
+
+static u32 session_tick, image_slot, image_file_size, ota_offset;
+static u16 update_transfer_index;
+static u8 usb_ota_running, ota_failure;
+
 STATIC_ASSERT(vendor_slot, sizeof(VendorFrame) < sizeof usb_tx_pool[0]);
 
 enum { VENDOR_RETRY_US = 600, UPDATE_TIMEOUT_US = 120 * 1000000 };
@@ -55,7 +66,7 @@ int reply_and_restart(u8 status)
     return result;
 }
 
-int read_image_crc(void)
+void read_image_crc(void)
 {
     irq_disable();
     u32 marker = 0;
@@ -66,7 +77,6 @@ int read_image_crc(void)
     flash_read_page(IMAGE_SLOT_SIZE + IMAGE_LENGTH_OFFSET - image_slot, sizeof size, (u8 *)&size);
     flash_read_page(size + IMAGE_SLOT_SIZE - sizeof device_info.image_crc - image_slot,
                     sizeof device_info.image_crc, (u8 *)&device_info.image_crc);
-    return 1;
 }
 
 void reset_usb_queue(void)
@@ -83,7 +93,7 @@ typedef union {
     };
 } FirstBlock;
 
-static FirstBlock update_first_block = {{0}};
+static FirstBlock update_first_block;
 STATIC_ASSERT(image_marker, sizeof(FirstBlock) == BLOCK_DATA_BYTES &&
                                 offsetof(FirstBlock, marker) == IMAGE_MARKER_OFFSET);
 
@@ -99,14 +109,12 @@ static void begin_update(void)
     usb_ota_running = 1;
     reset_usb_queue();
     wd_stop();
-    ota_word = 0;
     ota_offset = 0;
     update_transfer_index = 0;
     image_file_size = 0;
     ota_failure = 0;
     flash_erase_sector(image_slot);
     wd_stop();
-    update_enabled = 1;
     session_tick = clock_time();
     usb_ota_running = 1;
 }
@@ -126,98 +134,92 @@ static int write_first_block(void)
     return memcmp(check, update_first_block.bytes, BLOCK_DATA_BYTES);
 }
 
-static void store_update_block(UpdateBlock *cur)
+static u8 store_update_block(UpdateBlock *block)
 {
-    if (!ota_failure) {
+    if (crc16((const u8 *)block, offsetof(UpdateBlock, crc)) != block->crc)
+        return fail_update(ERR_BLOCK_CRC);
+
+    if (block->index == 0) {
+        /* Defer the boot marker until the transfer is complete. */
+        memcpy(update_first_block.bytes, block->bytes, BLOCK_DATA_BYTES);
+        update_transfer_index = 0;
+    } else {
+        if (block->index != update_transfer_index + 1)
+            return fail_update(ERR_INDEX);
+        update_transfer_index = block->index;
+        if (block->index == 1) {
+            image_file_size = read_le32(block->bytes + IMAGE_LENGTH_OFFSET % BLOCK_DATA_BYTES);
+            if (image_file_size > IMAGE_SLOT_SIZE)
+                return fail_update(ERR_IMAGE_SIZE);
+        }
+        if (ota_offset > image_file_size)
+            return fail_update(ERR_IMAGE_SIZE);
         if (ota_offset % FLASH_SECTOR_SIZE == 0)
             flash_erase_sector(image_slot + ota_offset);
-        flash_write_page(image_slot + ota_offset, BLOCK_DATA_BYTES, cur->bytes);
+        flash_write_page(image_slot + ota_offset, BLOCK_DATA_BYTES, block->bytes);
     }
+    ota_offset += BLOCK_DATA_BYTES;
+    return 0;
 }
 
-static int valid_block(const UpdateBlock *cur)
+static u8 finish_update(void)
 {
-    return crc16((const u8 *)cur, offsetof(UpdateBlock, crc)) == cur->crc;
+    if (update_first_block.marker != IMAGE_MARKER)
+        return fail_update(ERR_MARKER);
+    unsigned blocks = (image_file_size + BLOCK_DATA_BYTES - 1) / BLOCK_DATA_BYTES;
+    if (blocks != update_transfer_index + 1u)
+        return fail_update(ERR_IMAGE_SIZE);
+    if (write_first_block()) {
+        flash_erase_sector(image_slot);
+        return fail_update(ERR_HEADER_READBACK);
+    }
+    if (check_image_crc(~0u, image_slot)) {
+        flash_erase_sector(image_slot);
+        return fail_update(ERR_IMAGE_CRC);
+    }
+
+    /* Invalidate the running slot only after verifying the new image. */
+    const u32 old_marker = IMAGE_SLOT_SIZE - image_slot + IMAGE_MARKER_OFFSET;
+#ifdef F5_DONGLE
+    const u32 new_marker = image_slot + IMAGE_MARKER_OFFSET;
+    u32 current = 0;
+    flash_read_page(new_marker, sizeof current, (u8 *)&current);
+    if (current != IMAGE_MARKER)
+        return fail_update(ERR_HEADER_READBACK);
+#endif
+    u32 cleared = 0;
+    flash_write_page(old_marker, sizeof cleared, (u8 *)&cleared);
+#ifdef F5_DONGLE
+    u32 previous = 0;
+    flash_read_page(old_marker, sizeof previous, (u8 *)&previous);
+    flash_read_page(new_marker, sizeof current, (u8 *)&current);
+    if (previous == IMAGE_MARKER || current != IMAGE_MARKER)
+        return fail_update(ERR_HEADER_READBACK);
+#endif
+    reply_and_restart(0);
+    return 0;
 }
 
 u8 update_request(VendorFrame *m)
 {
     /* BEGIN and END use the same field as the data block index. */
-    UpdateBlock *blocks = (UpdateBlock *)m->bytes;
-    const u16 index = blocks[0].index;
-
+    u16 index = m->blocks[0].index;
     if (index == UPDATE_BEGIN && m->length == sizeof index) {
         begin_update();
-    } else if (!ota_failure) {
-        if (index == UPDATE_END && m->length == 6) {
-            if (update_first_block.marker != IMAGE_MARKER)
-                return fail_update(ERR_MARKER);
-            if (image_file_size % BLOCK_DATA_BYTES == 0) {
-                if ((update_transfer_index + 1) * BLOCK_DATA_BYTES != (int)image_file_size)
-                    return fail_update(ERR_IMAGE_SIZE);
-            } else if ((image_file_size & ~(BLOCK_DATA_BYTES - 1u)) != update_transfer_index * BLOCK_DATA_BYTES)
-                return fail_update(ERR_IMAGE_SIZE);
-            if (write_first_block() != 0) {
-                flash_erase_sector(image_slot);
-                return fail_update(ERR_HEADER_READBACK);
-            }
-            u32 cleared_marker = 0;
-            if (!check_image_crc(~0u, image_slot)) {
-#ifdef F5_DONGLE
-                u32 current = 0;
-                flash_read_page(image_slot + IMAGE_MARKER_OFFSET, sizeof current, (u8 *)&current);
-                if (current != IMAGE_MARKER)
-                    return fail_update(ERR_HEADER_READBACK);
-#endif
-                flash_write_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
-                                 sizeof cleared_marker, (u8 *)&cleared_marker);
-#ifdef F5_DONGLE
-                u32 previous = 0;
-                flash_read_page(IMAGE_SLOT_SIZE + IMAGE_MARKER_OFFSET - image_slot,
-                                sizeof previous, (u8 *)&previous);
-                flash_read_page(image_slot + IMAGE_MARKER_OFFSET, sizeof current, (u8 *)&current);
-                if (previous == IMAGE_MARKER || current != IMAGE_MARKER)
-                    return fail_update(ERR_HEADER_READBACK);
-#endif
-                reply_and_restart(0);
-            } else {
-                flash_erase_sector(image_slot);
-                return fail_update(ERR_IMAGE_CRC);
-            }
-        } else {
-            const u16 length = m->length;
-            if (length % sizeof *blocks)
-                return fail_update(ERR_LENGTH);
-
-            const u8 count = length / sizeof *blocks;
-            for (u8 i = 0; i < count; i++) {
-                UpdateBlock *cur = &blocks[i];
-                if (valid_block(cur)) {
-                    if (!cur->index) {
-                        memcpy(update_first_block.bytes, cur->bytes, BLOCK_DATA_BYTES);
-                        update_transfer_index = 0;
-                    } else {
-                        if (update_transfer_index + 1 != cur->index)
-                            return fail_update(ERR_INDEX);
-                        update_transfer_index = cur->index;
-                        if (cur->index == 1) {
-                            image_file_size =
-                                read_le32(cur->bytes + (IMAGE_LENGTH_OFFSET % BLOCK_DATA_BYTES));
-                            if (image_file_size > IMAGE_SLOT_SIZE)
-                                return fail_update(ERR_IMAGE_SIZE);
-                        }
-                        if (ota_offset > image_file_size)
-                            return fail_update(ERR_IMAGE_SIZE);
-                        store_update_block(cur);
-                    }
-                    ota_offset += BLOCK_DATA_BYTES;
-                } else {
-                    return fail_update(ERR_BLOCK_CRC);
-                }
-            }
-        }
+        return 0;
     }
-    return ota_failure;
+    if (ota_failure)
+        return ota_failure;
+    if (index == UPDATE_END && m->length == 6)
+        return finish_update();
+    if (m->length > sizeof m->blocks || m->length % sizeof(UpdateBlock))
+        return fail_update(ERR_LENGTH);
+
+    unsigned count = m->length / sizeof(UpdateBlock);
+    for (unsigned i = 0; i < count; ++i)
+        if (store_update_block(&m->blocks[i]))
+            return ota_failure;
+    return 0;
 }
 
 void handle_vendor(VendorFrame *p, u16 n)

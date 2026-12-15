@@ -5,33 +5,12 @@
 #include "radio.h"
 #include "radio_frame.h"
 
-HopState hop_state = HOP_IDLE;
-u8 rf_hop_phase = 0;
-volatile u32 tx_power_timer = 0;
-void *volatile rf_tx_source = NULL;
-u8 previous_seq = 0;
-u8 link_waiting = 0;
-u8 link_seen = 0;
-volatile u16 peer_miss_count = 0;
-u32 reply_total = 0;
-
-u32 sample_start = 0;
-u32 system_notify_time = 0;
-u16 usb_rx_length = 0;
-u16 ota_word = 0;
-
-u8 reserved_after_session_tick[44];
-RxBuffer receive_buffer;
-u8 reserved_after_receive_buffer[48];
-TxSettings tx_settings;
-u16 input_stats[4];
-
-u8 hop_channels[CHANNEL_COUNT] = DEFAULT_HOPS;
-
-Queue usb_tx_queue = QUEUE_INIT(usb_tx_pool);
+volatile u16 rx_window_timeouts;
+u16 rx_bad_checksums;
+int power_ctrl_state;
+volatile u32 tx_power_timer;
 volatile u32 rx_window = 350;
-LinkToken *link_token_copy = &pairing_template.payload;
-u8 target_channel_index = 0xff;
+RxBuffer receive_buffer _attribute_aligned_(4);
 
 _attribute_ram_code_sec_ void frame_sum(u8 *data)
 {
@@ -40,11 +19,6 @@ _attribute_ram_code_sec_ void frame_sum(u8 *data)
     for (u8 i = 0; i < end; ++i)
         sum += data[RF_KIND_OFFSET + i];
     data[RF_KIND_OFFSET + end] = sum;
-}
-
-_attribute_ram_code_sec_ u8 next_channel(u8 option, u8 index)
-{
-    return next_hop(option, index);
 }
 
 _attribute_ram_code_sec_ int verify_frame(const u8 *data)
@@ -74,13 +48,43 @@ _attribute_ram_code_sec_ void radio_init(void)
     irq_enable();
 }
 
-void advance_handshake(void)
+static _attribute_ram_code_sec_ void start_rx(u32 now, u32 wait)
 {
-    u8 index = target_channel_index;
-    if (hop_state != HOP_REQUEST || IS_FIXED_HOP(index))
+    write_reg8(0xf00, 0x80);
+    RF_WAIT_TICKS = wait - 1;
+    RF_START_TICK = now;
+    reg_rf_ll_ctrl_3 |= FLD_RF_CMD_SCHEDULE_EN;
+    REG_ADDR16(0xf00) = 0x3f86;
+}
+
+_attribute_ram_code_sec_ void radio_irq(void)
+{
+    u16 status = reg_rf_irq_status;
+    if (!status)
         return;
-    if (index < CHANNEL_COUNT) {
-        rotate_channel(hop_channels[index]);
-        hop_state = HOP_COOLDOWN;
+    if (status & FLD_RF_IRQ_TX) {
+        transmit_state = TX_WAIT_REPLY;
+        reg_rf_irq_status = FLD_RF_IRQ_TX;
+        u32 now = clock_time();
+        start_rx(now, rx_window);
     }
+    if (status & FLD_RF_IRQ_RX) {
+        transmit_state = TX_RECEIVED;
+        reg_rf_irq_status = FLD_RF_IRQ_RX;
+    }
+    if (status & FLD_RF_IRQ_FIRST_TIMEOUT) {
+        ++rx_window_timeouts;
+        transmit_state = TX_TIMEOUT;
+        reg_rf_irq_status = FLD_RF_IRQ_FIRST_TIMEOUT;
+    }
+}
+
+_attribute_ram_code_sec_ void send_frame(const void *src)
+{
+    radio_power();
+    rf_set_channel((s8)hop_channels[rf_hop_position], 0);
+    RF_START_TICK = clock_time();
+    reg_rf_ll_ctrl_3 |= FLD_RF_CMD_SCHEDULE_EN;
+    REG_ADDR8(0xf00) = 0x85;
+    reg_dma3_addr = (u16)(u32)src;
 }

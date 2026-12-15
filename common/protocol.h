@@ -3,11 +3,6 @@
 #include <stddef.h>
 #include "platform.h"
 
-static inline u16 get_le16(const u8 *p)
-{
-    return (p[1] << 8) | p[0];
-}
-
 static inline void put_le16(u8 *dst, u16 value)
 {
     dst[0] = value;
@@ -91,8 +86,9 @@ typedef enum {
 } TxPhase;
 STATIC_ASSERT(tx_phase_size, sizeof(TxPhase) == 1);
 
-enum { PACKETS_SENT, PACKETS_RECEIVED, PACKET_COUNTERS };
-typedef u16 PacketCounts[PACKET_COUNTERS];
+typedef struct {
+    u16 sent, received;
+} PacketCounts;
 STATIC_ASSERT(packet_counts_size, sizeof(PacketCounts) == 4);
 
 enum { CHANNEL_COUNT = 10, SCAN_COUNT = 15, SCORE_ROUNDS = 2, MISS_THRESHOLD = 160 };
@@ -141,6 +137,18 @@ typedef struct {
 STATIC_ASSERT(axis_offset, offsetof(XReport, axes) == 6);
 STATIC_ASSERT(xinput_report_size, sizeof(XReport) == XINPUT_SIZE);
 
+static inline XReport xinput_report(const FullInput *input)
+{
+    return (XReport){
+        .len = XINPUT_SIZE,
+        .buttons_lo = input->buttons,
+        .buttons_hi = input->buttons >> 8,
+        .lt = input->lt,
+        .rt = input->rt,
+        .axes = {input->lx, input->ly, input->rx, input->ry},
+    };
+}
+
 /* XInput places the two motor strengths at the same offsets as command 0xBA. */
 typedef struct {
     u8 id, length, reserved, low_frequency, high_frequency, extra[3];
@@ -160,6 +168,10 @@ typedef union {
         union {
             u8 payload[sizeof(FullInput)];
             FullInput input;
+            struct {
+                u8 type;
+                XReport pad;
+            } short_input;
             struct {
                 u8 prefix[14], receiver_hi, receiver_lo;
             } device_info;
@@ -183,6 +195,8 @@ typedef union {
     };
 } Report;
 STATIC_ASSERT(radio_report_size, sizeof(Report) == REPORT_SIZE);
+
+STATIC_ASSERT(short_input_offset, offsetof(Report, short_input.pad) == 4);
 STATIC_ASSERT(device_info_version, offsetof(Report, device_info.receiver_hi) == 17);
 STATIC_ASSERT(link_status_layout,
               offsetof(Report, link.transport) == 4 && offsetof(Report, link.version_hi) == 7);

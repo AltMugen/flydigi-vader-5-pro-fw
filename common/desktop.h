@@ -13,12 +13,11 @@ typedef struct {
 STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
 extern Desktop desktop_held, desktop_reported;
-extern FullInput desktop_input _attribute_aligned_(4);
+extern FullInput desktop_input;
 extern u32 last_desktop_tick;
 extern u8 desktop_dirty_mask, next_desktop;
 extern s8 wheel;
 
-/* Each consumer keeps its own slot lookup table in flash. */
 #define DESKTOP_GROUPS {MOUSE, KEYBOARD, CONSUMER, SYSTEM}
 extern const u8 group_masks[DESKTOP_SLOTS];
 
@@ -26,7 +25,7 @@ int group_equal(u8 group, const Desktop *a, const Desktop *b);
 u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p);
 int desktop_empty(const Desktop *s);
 void clear_desktop(Desktop *s);
-void clear_extra(FullInput *p, u8 *last);
+void clear_extra(FullInput *p);
 void merge_desktop(u8 groups, const FullInput *p, u8 high, Desktop *held_state);
 u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pending);
 void record_desktop(u8 index, const FullInput *p, Desktop *s);

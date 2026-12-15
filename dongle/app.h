@@ -8,7 +8,4 @@
 void radio_power(void);
 void single_tone(u8 level, signed char channel);
 
-/* USB desktop endpoint. */
-int send_ep2(const u8 *src, u8 n);
-
 #endif

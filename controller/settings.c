@@ -1,30 +1,30 @@
-/* Controller settings and the last paired receiver record. */
+/* Read the controller identity, radio power and calibration settings. */
 #include "driver.h"
 #include "app.h"
 #include "storage.h"
 
-AppConfig app_config;
-/* GET_REPORT for feature ID 5 appends these bytes after 04 55 91 01. */
-u8 hid_info[4];
+TxSettings tx_settings;
+u8 radio_link_option = DEFAULT_LINK_OPTION;
 
-int load_record(u32 base, void *dst, u8 size)
+AppConfig app_config;
+
+void load_settings(void)
 {
-    u32 marker;
-    int offset;
-    for (offset = 0; offset < FLASH_SECTOR_SIZE - size; offset += size) {
-        flash_read_page(base + offset, sizeof marker, (u8 *)&marker);
-        if (marker == FLASH_ERASED_WORD)
-            break;
-    }
-    offset -= size;
-    if (offset >= 0) {
-        flash_read_page(base + offset, size, dst);
-        if (offset > RECORD_COMPACT_AFTER) {
-            flash_erase_sector(base);
-            sleep_us(10);
-            flash_write_page(base, size, dst);
-            offset = 0;
-        }
-    }
-    return offset;
+    u8 *record = (u8 *)&tx_settings;
+    flash_read_page(SETTINGS_BASE, sizeof tx_settings, record);
+    if (tx_settings.id == FLASH_ERASED_WORD)
+        generate_device_id(record);
+    if (tx_settings.pair_power == FLASH_ERASED_BYTE)
+        tx_settings.pair_power = RF_POWER_P3p95dBm;
+    if (tx_settings.tx_power == FLASH_ERASED_BYTE)
+        tx_settings.tx_power = RF_POWER_P8p99dBm;
+    /* 0xa8 matches a B80 power code, but this build never passes byte 11 to the radio. */
+    if (tx_settings.option_11 == FLASH_ERASED_BYTE)
+        tx_settings.option_11 = 0xa8;
+    if (tx_settings.link_option == FLASH_ERASED_BYTE)
+        radio_link_option = DEFAULT_LINK_OPTION;
+    else
+        radio_link_option = tx_settings.link_option;
+    if (tx_settings.xtal_cap != FLASH_ERASED_BYTE)
+        rf_update_internal_cap(tx_settings.xtal_cap);
 }

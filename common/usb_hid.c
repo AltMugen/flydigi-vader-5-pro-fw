@@ -3,15 +3,23 @@
 #include "app.h"
 #include "usb_endpoint.h"
 #include "report_cache.h"
+#include "io_stats.h"
+#include <string.h>
 
-/* Both peers keep the last radio report for duplicate suppression.
- * The owner of the following RAM is unknown in each release. */
+/* One-second USB statistics, shared by both targets. */
+u16 usb_counter, window_events, input_stats[4], stats_slot_06;
+
 u8 last_radio_report[REPORT_SIZE];
-#ifdef F5_CONTROLLER
-u8 reserved_after_report_cache[36];
-#else
-u8 reserved_after_report[72];
-#endif
+
+_attribute_ram_code_sec_ int send_xinput(const u8 *src, u8 n)
+{
+    return write_endpoint(EP_XINPUT, src, n);
+}
+
+_attribute_ram_code_sec_ int send_controller(const u8 *src, u8 n)
+{
+    return write_endpoint(EP_CONTROLLER, src, n);
+}
 
 int send_vendor(const u8 *src, u8 n)
 {
@@ -26,12 +34,7 @@ int send_desktop(const u8 *src, u8 n)
 int send_keyboard(u8 mods, const u8 *keys)
 {
     u8 msg[3 + USB_KEY_COUNT] = {KEYBOARD_ID, mods};
-    msg[3] = keys[0];
-    msg[4] = keys[1];
-    msg[5] = keys[2];
-    msg[6] = keys[3];
-    msg[7] = keys[4];
-    msg[8] = keys[5];
+    memcpy(msg + 3, keys, USB_KEY_COUNT);
     return send_desktop(msg, sizeof msg);
 }
 

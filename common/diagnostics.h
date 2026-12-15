@@ -8,6 +8,11 @@ typedef struct {
     u8 low, high;
 } CounterBytes;
 
+static inline CounterBytes counter_bytes(u16 value)
+{
+    return (CounterBytes){value, value >> 8};
+}
+
 typedef struct {
     u8 channel, rssi;
 } ChannelSample;
@@ -43,13 +48,9 @@ STATIC_ASSERT(channel_layout, offsetof(DiagnosticReport, link.misses) == 7 &&
                                   offsetof(DiagnosticReport, samples) == 5 && sizeof(ChannelSample) == 2);
 STATIC_ASSERT(usb_counters, offsetof(DiagnosticReport, usb.received) == 7 &&
                                 offsetof(DiagnosticReport, usb.busy) == 11);
-enum {
-    COUNT_CONTROLLER_TX = offsetof(DiagnosticReport, packets.controller_tx),
-    COUNT_RECEIVER_RX = offsetof(DiagnosticReport, packets.receiver_rx),
-    COUNT_CONTROLLER_RX = offsetof(DiagnosticReport, packets.controller_rx),
-    COUNT_RECEIVER_TX = offsetof(DiagnosticReport, packets.receiver_tx)
-};
-STATIC_ASSERT(packet_counters, COUNT_CONTROLLER_TX == 5 && COUNT_RECEIVER_RX == 7 &&
-                                   COUNT_CONTROLLER_RX == 9 && COUNT_RECEIVER_TX == 11);
+STATIC_ASSERT(packet_counters, offsetof(DiagnosticReport, packets.controller_tx) == 5 &&
+                                   offsetof(DiagnosticReport, packets.receiver_rx) == 7 &&
+                                   offsetof(DiagnosticReport, packets.controller_rx) == 9 &&
+                                   offsetof(DiagnosticReport, packets.receiver_tx) == 11);
 
 #endif

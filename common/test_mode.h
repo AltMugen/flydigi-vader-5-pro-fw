@@ -76,7 +76,7 @@ static inline int can_set_mode(u8 command)
 /* A valid query returns the current settings without scheduling a tone. */
 static inline void reply_test_mode(const ModeRequest *request)
 {
-    ModeReply reply = {0};
+    ModeReply reply = {.sync = {SYNC_FIRST, SYNC_SECOND}, .command = CMD_MODE, .length = 6};
     u8 power = 0, channel = 0;
     u8 accepted = 0;
     const int command = request->operation;
@@ -87,10 +87,6 @@ static inline void reply_test_mode(const ModeRequest *request)
     }
 
     read_mode(&power, &channel);
-    reply.sync[0] = SYNC_FIRST;
-    reply.sync[1] = SYNC_SECOND;
-    reply.command = CMD_MODE;
-    reply.length = 6;
     reply.accepted = accepted;
     reply.enabled = test_mode_active();
     reply.power = power;

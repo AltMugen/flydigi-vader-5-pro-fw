@@ -1,26 +1,22 @@
-/* UART setup, axis limits and timed USB reports. */
-#include <stdlib.h>
+/* UART setup, transport selection and timed USB reports. */
 #include <string.h>
-#include "gpio.h"
-#include "uart.h"
-#include "timer.h"
+#include "driver.h"
 #include "feedback.h"
 #include "app.h"
-#include "axes.h"
 
-u8 uart_status = 0;
-u32 last_desktop_tick = 0;
-u8 last_uart_input[REPORT_SIZE] = {0};
-FullInput desktop_input = {.type = 0};
-static u8 output_copy[REPORT_SIZE] = {0};
-u8 desktop_dirty_mask = 0;
-static u32 output_start_tick = 0;
+static DesktopPath previous_path = PATH_UNSET;
+
+static u8 repeat_counter, output_flags;
+static u32 repeat_time;
+
+u8 uart_status;
+u8 last_uart_input[REPORT_SIZE];
+static u8 output_copy[REPORT_SIZE];
+static u32 output_start_tick;
 
 DesktopPath desktop_active = PATH_STARTUP;
 
 enum { OUTPUT_TIMED = BIT(4), OUTPUT_TIMEOUT_MS = 50 };
-
-extern _attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode);
 
 _attribute_ram_code_sec_ void desktop_timer(void)
 {
@@ -65,34 +61,15 @@ void track_output(const u8 *p, u32 len)
         }
     } else if (report->command == CMD_OUTPUT_STATE && report->output.length > 4 &&
                report->output.length < 30 && report->output.operation == 1) {
-        u8 mask, active_state;
-        switch (report->output.target) {
-            case 0:
-                mask = 1;
-                active_state = 3;
-                break;
-            case 1:
-                mask = 2;
-                active_state = 3;
-                break;
-            case 2:
-                mask = 3;
-                active_state = 3;
-                break;
-            case 0x10:
-                mask = 4;
-                active_state = 2;
-                break;
-            case 0x11:
-                mask = 8;
-                active_state = 2;
-                break;
-            case 0x12:
-                mask = 12;
-                active_state = 2;
-                break;
-            default:
-                return;
+        /* Each pair has three targets: first, second or both. */
+        u8 target = report->output.target;
+        if (target > 2 && (target < 0x10 || target > 0x12))
+            return;
+        u8 mask = (target & 0x0f) + 1;
+        u8 active_state = 3;
+        if (target >= 0x10) {
+            mask <<= 2;
+            active_state = 2;
         }
         if (report->output.state == active_state)
             output_flags |= mask;
@@ -109,10 +86,8 @@ void expire_output(void)
         output_flags = 0;
 }
 
-int output_active(const u8 *p, u32 len)
+int output_active(void)
 {
-    (void)p;
-    (void)len;
     return output_flags != 0;
 }
 
@@ -159,5 +134,35 @@ void repeat_output(void)
             }
         } else
             repeat_counter = 0;
+    }
+}
+
+void select_direct(void)
+{
+    desktop_active = PATH_DIRECT_USB;
+    if (app_config.mode != MODE_EMI)
+        app_config.mode = MODE_USB;
+}
+
+void update_path(void)
+{
+    if (app_config.mode == MODE_EMI)
+        return;
+    if (!gpio_read(GPIO_PB6)) {
+        if ((reg_usb_host_conn & BIT(7)) && (reg_irq_src & FLD_IRQ_USB_PWDN_EN) &&
+            (reg_usb_mdev & BIT(2))) {
+            if (desktop_active != PATH_USB_IRQ) {
+                desktop_active = PATH_USB_IRQ;
+                app_config.mode = MODE_RADIO;
+            }
+        }
+    } else if (desktop_active != PATH_GPIO) {
+        desktop_active = PATH_GPIO;
+        app_config.mode = MODE_RADIO;
+    }
+    if (previous_path != desktop_active) {
+        if (previous_path == PATH_DIRECT_USB)
+            request_reboot();
+        previous_path = desktop_active;
     }
 }

@@ -41,21 +41,7 @@ static inline void init_radio_power(void)
     REG_ADDR8(0x1229) &= ~BIT(1);
 }
 
-inline void power_tick(void)
-{
-    u32 previous = tx_power_timer;
-    if (reg_system_tick - previous > 2 * CLOCK_16M_SYS_TIMER_CLK_1S) {
-        tx_power_timer = reg_system_tick;
-        power_ctrl_state = 1;
-    }
-}
-
-inline void power_change(void)
-{
-    if (power_ctrl_state == 1)
-        power_ctrl_state = 0;
-    else
-        power_ctrl_state = 2;
-}
+void power_tick(void);
+void power_change(void);
 
 #endif

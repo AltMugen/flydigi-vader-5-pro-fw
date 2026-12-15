@@ -4,7 +4,6 @@ import os
 import re
 import struct
 import zlib
-from hashlib import sha256
 from pathlib import Path
 from struct import unpack_from as read
 
@@ -16,27 +15,8 @@ TOOL = Path(os.environ.get("F5_BIN", BASE / "toolchain/tc32/bin")).resolve()
 TARGET = os.environ.get("F5_TARGET", "controller")
 BUILD = Path(os.environ.get("OUT", ROOT / "out")).resolve() / TARGET
 
-# Independent factory fingerprints for the offline comparison.
-if TARGET == "controller":
-    ELF = BUILD / "F5-RF-1048.elf"
-    FACTORY = "OTA_F5_8208_V1048_1130.bin"
-    TARGET_SIZE = 27380
-    TARGET_HASH = "b8dae900e58b69fc6b0329bba89041042520d7aaf27860d44ca42e08a14d3eec"
-elif TARGET == "dongle":
-    ELF = BUILD / "F5-Dongle-0485.elf"
-    FACTORY = "OTA_F5_Dongle_V0485_1130.bin"
-    TARGET_SIZE = 27028
-    TARGET_HASH = "3116de578957f4745b794a75a412ab9ef6d098e3da4d639889bedc4e9edd2519"
-else:
-    raise ValueError(f"unknown target {TARGET}")
-IMAGE = Path(os.environ.get("REFERENCE", BASE / FACTORY)).resolve()
-
-
-def image():
-    data = IMAGE.read_bytes()
-    if len(data) != TARGET_SIZE or sha256(data).hexdigest() != TARGET_HASH:
-        raise ValueError("unexpected stock firmware")
-    return data
+NAMES = {"controller": "F5-RF-dev", "dongle": "F5-Dongle-dev"}
+ELF = BUILD / (NAMES[TARGET] + ".elf")
 
 
 def cstr(s, at):

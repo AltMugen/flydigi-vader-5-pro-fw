@@ -8,17 +8,32 @@
 #include "test_mode.h"
 #include "storage.h"
 
-RadioLinkState radio_link_state = LINK_INITIAL;
-u32 link_since = 0;
-u8 rf_hop_position = 0;
-static u8 link_rx_seq = 0;
-static u32 got_response = 0;
-u8 payload_seen = 0;
+u32 link_tick;
+u8 pairing_enabled, link_waiting, link_seen;
+static u8 previous_seq;
+static volatile u16 peer_miss_count;
+u32 reply_total, rx_valid_count;
+TxPhase transmit_state = TX_IDLE;
+void *volatile rf_tx_source;
+u8 ef_in_flight, rf_tx_staged;
 
-VendorTxPool usb_tx_pool = {{0}};
-PacketCounts packet_counter = {0};
-u32 stats_tick = 0;
-u16 event_count_07 = 0;
+static u8 pair_flag;
+static u8 peer_id_valid;
+static u8 pair_save_pending;
+u8 peer_synced;
+u16 connect_timer;
+u16 active_ticks;
+u8 remote_seq_advanced;
+u8 tx_packet_flag;
+static u8 rf_active_frame_type;
+
+RadioLinkState radio_link_state = LINK_INITIAL;
+u32 link_since;
+static u8 link_rx_seq;
+static u32 got_response;
+u8 payload_seen;
+
+PacketCounts packet_counter;
 
 enum {
     PAIRED_RX_WAIT = 550,
@@ -27,88 +42,25 @@ enum {
     DATA_DMA_LENGTH = DATA_RADIO_LENGTH + 1
 };
 
-static PairPacket pair_packet = {.dma_length = PAIR_DMA_LENGTH,
-                                 .radio_length = PAIR_RADIO_LENGTH,
-                                 .kind = RF_KIND_PAIR,
-                                 .receiver_id = 0x0c0c0c0c,
-                                 .controller_token = 0x0c0c0c0c};
-Packet tx = {
+static PairPacket pair_packet _attribute_aligned_(4) = {
+    .dma_length = PAIR_DMA_LENGTH,
+    .radio_length = PAIR_RADIO_LENGTH,
+    .kind = RF_KIND_PAIR,
+    .receiver_id = 0x0c0c0c0c,
+    .controller_token = 0x0c0c0c0c,
+};
+Packet tx _attribute_aligned_(4) = {
     .dma_length = DATA_DMA_LENGTH, .radio_length = DATA_RADIO_LENGTH, .kind = RF_KIND_DATA};
 u8 last_ef = 1;
 
 static int valid_peer_id(u32 id)
 {
-    if (!id || id == FLASH_ERASED_WORD || id == 32)
-        return 0;
-    return 1;
-}
-
-u8 status_byte(void)
-{
-    u8 index = target_channel_index;
-    HopState state = hop_state;
-    if (state == HOP_SYNC)
-        return HOP_SYNC_BYTE;
-    if (state != HOP_REQUEST || index >= CHANNEL_COUNT || IS_FIXED_HOP(index))
-        return 0;
-    u8 value = hop_channels[index];
-    if (rf_hop_phase == 1)
-        value |= HOP_TOGGLE_BIT;
-    return value;
-}
-
-void link_ack(const u8 *p)
-{
-    if (*p == HOP_ACK) {
-        if (hop_state == HOP_SYNC)
-            hop_state = HOP_MONITOR;
-        else if (hop_state == HOP_REQUEST)
-            advance_handshake();
-    }
-}
-
-void score_channels(void)
-{
-    if (hop_state == HOP_MONITOR) {
-        ++scan_round_count;
-        for (u8 i = 0; i < CHANNEL_COUNT; i++) {
-            if (IS_FIXED_HOP(i))
-                continue;
-            rolling_misses[i] += current_misses[i];
-            if (scan_round_count >= SCORE_ROUNDS && rolling_misses[i] >= MISS_THRESHOLD) {
-                hop_state = HOP_REQUEST;
-                target_channel_index = i;
-                hop_holdoff = 0;
-                rf_hop_phase = (rf_hop_phase + 1) & 1;
-                break;
-            }
-        }
-        if (scan_round_count >= SCORE_ROUNDS) {
-            scan_round_count = 0;
-            memset(rolling_misses, 0, sizeof rolling_misses);
-        }
-    } else if (hop_state == HOP_REQUEST) {
-        return;
-    } else if (hop_state == HOP_COOLDOWN) {
-        if (!hop_holdoff || !--hop_holdoff)
-            hop_state = HOP_MONITOR;
-    } else if (hop_state == HOP_START_DELAY) {
-        if (!hop_holdoff || !--hop_holdoff)
-            hop_state = HOP_SYNC;
-    }
+    return id && id != FLASH_ERASED_WORD && id != 32;
 }
 
 void init_link(void)
 {
-    const u32 token = (tx_settings.id & ~0xffu) | 1;
-    pair_packet.controller_token = token;
-    LinkToken *p = link_token_copy;
-    p->length = sizeof p->token;
-    p->token[0] = token;
-    p->token[1] = token >> 8;
-    p->token[2] = token >> 16;
-    p->token[3] = token >> 24;
-
+    pair_packet.controller_token = (tx_settings.id & ~0xffu) | 1;
     peer_id_valid = valid_peer_id(paired_receiver_id);
     if (!peer_id_valid)
         begin_pairing();
@@ -129,58 +81,6 @@ void init_link(void)
     ef_in_flight = 0;
     last_ef = 1;
     reset_tone();
-}
-
-void init_io(void)
-{
-    radio_init();
-    init_link();
-    timer0_set_mode(TIMER_MODE_SYSCLK, 0, SYSTEM_CLOCK_HZ / 1000);
-    timer_start(TIMER0);
-    setup_usb();
-    configure_uart();
-    pm_set_suspend_power_cfg(PM_POWER_USB, 1);
-    irq_enable();
-    startup_pending = 1;
-    system_notify_time = clock_time();
-    link_status_reports = 6;
-    gpio_set_func(GPIO_PB6, AS_GPIO);
-    gpio_set_output_en(GPIO_PB6, 0);
-    gpio_set_input_en(GPIO_PB6, 1);
-    gpio_setup_up_down_resistor(GPIO_PB6, PM_PIN_PULLUP_10K);
-    cpu_set_gpio_wakeup(GPIO_PB0, Level_High, 1);
-    gpio_set_input_en(GPIO_PB0, 1);
-    gpio_setup_up_down_resistor(GPIO_PB0, PM_PIN_PULLDOWN_100K);
-}
-
-void select_direct(void)
-{
-    desktop_active = PATH_DIRECT_USB;
-    if (app_config.mode != MODE_EMI)
-        app_config.mode = MODE_USB;
-}
-
-void update_path(void)
-{
-    if (app_config.mode == MODE_EMI)
-        return;
-    if (!gpio_read(GPIO_PB6)) {
-        if ((reg_usb_host_conn & BIT(7)) && (reg_irq_src & FLD_IRQ_USB_PWDN_EN) &&
-            (reg_usb_mdev & BIT(2))) {
-            if (desktop_active != PATH_USB_IRQ) {
-                desktop_active = PATH_USB_IRQ;
-                app_config.mode = MODE_RADIO;
-            }
-        }
-    } else if (desktop_active != PATH_GPIO) {
-        desktop_active = PATH_GPIO;
-        app_config.mode = MODE_RADIO;
-    }
-    if (previous_path != desktop_active) {
-        if (previous_path == PATH_DIRECT_USB)
-            request_reboot();
-        previous_path = desktop_active;
-    }
 }
 
 void retire(void)
@@ -215,8 +115,6 @@ void retire(void)
         if (radio_link_state == LINK_PAIRED && active_ticks)
             --active_ticks;
         ++peer_miss_count;
-        /* The receiver timeout path samples the volatile counter twice. */
-        (void)peer_miss_count;
         if (peer_miss_count > 2000 && link_seen)
             drop_link();
     }
@@ -244,8 +142,6 @@ void prepare_frame(void)
     if (!peer_synced) {
         tx.radio_length = 2 + RF_TRAILER_SIZE;
         tx.body[0] = RF_SYNC;
-        /* Sync writes the sequence here and again in the common trailer. */
-        tx.body[1] = link_rx_seq;
     } else if (!stage_command()) {
         select_report();
         tx.radio_length = DATA_RADIO_LENGTH;
@@ -301,34 +197,18 @@ void service_tx(void)
         retire();
 }
 
-_attribute_ram_code_sec_ void send_frame(void *src, u32 unused)
-{
-    (void)unused;
-    radio_power();
-    rf_set_channel((s8)hop_channels[rf_hop_position], 0);
-    RF_START_TICK = clock_time();
-    reg_rf_ll_ctrl_3 |= FLD_RF_CMD_SCHEDULE_EN;
-    REG_ADDR8(0xf00) = 0x85;
-    reg_dma3_addr = (u16)(u32)src;
-}
-
 _attribute_ram_code_sec_ void dispatch(void)
 {
     if (rf_tx_staged != 1)
         return;
-    if (app_config.packet_counts != COUNTS_OFF) {
-        if (app_config.packet_counts == COUNTS_RUNNING)
-            ++packet_counter[PACKETS_SENT];
-        else if (app_config.packet_counts == COUNTS_RESTART) {
-            app_config.packet_counts = COUNTS_RUNNING;
-            ++packet_counter[PACKETS_SENT];
-        }
-    }
+    if (app_config.packet_counts == COUNTS_RESTART)
+        app_config.packet_counts = COUNTS_RUNNING;
+    if (app_config.packet_counts == COUNTS_RUNNING)
+        ++packet_counter.sent;
     transmit_state = TX_SENDING;
     rf_set_tx_rx_off();
     got_response = 0;
-    u32 wait = rx_window;
-    send_frame(rf_tx_source, wait);
+    send_frame(rf_tx_source);
     CLEAR_ALL_RFIRQ_STATUS;
     rf_tx_staged = 0;
     if (ef_in_flight == 1) {
@@ -362,7 +242,7 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
         previous_seq = link_rx_seq;
     }
     if (app_config.packet_counts == COUNTS_RUNNING)
-        ++packet_counter[PACKETS_RECEIVED];
+        ++packet_counter.received;
     if (n <= 1 + RF_TRAILER_SIZE) {
         link_ack(p->body);
         return;
@@ -399,38 +279,13 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
     uart_reply(REPORT_SIZE, msg);
 }
 
-_attribute_ram_code_sec_ void radio_irq(void)
-{
-    u16 status = reg_rf_irq_status;
-    if (!status)
-        return;
-    if (status & FLD_RF_IRQ_TX) {
-        transmit_state = TX_WAIT_REPLY;
-        reg_rf_irq_status = FLD_RF_IRQ_TX;
-        u32 now = clock_time();
-        start_rx(now, rx_window);
-    }
-    if (status & FLD_RF_IRQ_RX) {
-        transmit_state = TX_RECEIVED;
-        reg_rf_irq_status = FLD_RF_IRQ_RX;
-    }
-    if (status & FLD_RF_IRQ_FIRST_TIMEOUT) {
-        ++rx_window_timeouts;
-        transmit_state = TX_TIMEOUT;
-        reg_rf_irq_status = FLD_RF_IRQ_FIRST_TIMEOUT;
-    }
-}
-
 _attribute_ram_code_sec_ int accept_link(const PairPacket *p)
 {
     if (radio_link_state == LINK_PAIRING) {
         if (p->kind == RF_KIND_PAIR && p->controller_token == pair_packet.controller_token) {
             pair_flag = 1;
             u32 granted_id = p->receiver_id;
-            if (paired_receiver_id != granted_id)
-                pair_save_pending = 1;
-            else
-                pair_save_pending = 0;
+            pair_save_pending = paired_receiver_id != granted_id;
             paired_receiver_id = granted_id;
             return 1;
         }

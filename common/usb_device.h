@@ -4,8 +4,6 @@
 #include "protocol.h"
 #include "usb_hid.h"
 
-extern u8 hid_info[4];
-
 void setup_usb(void);
 void init_usb_fifo(void);
 void store_callback(UsbCallback value);

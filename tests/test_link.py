@@ -10,19 +10,20 @@ from struct import pack, pack_into, unpack_from
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC
 
-from match import BUILD, TARGET, package, payload
-from tc32 import IO, RAM, Routine, initial_ram, symbol_addresses, u
+from match import BUILD, NAMES, TARGET
+from tc32 import IO, RAM, Routine, firmware, initial_ram, offset, symbol_addresses, symbols, u
 from test_receiver import (
-    ADDRESS, ELF_BYTES, Receiver, endpoint_payload, initial, offset, stage_frame,
+    Receiver, endpoint_payload, initial, stage_frame,
 )
 
-PAD_ELF = (BUILD.parent / "controller" / "F5-RF-1048.elf").read_bytes()
+PAD_IMAGE = BUILD.parent / "controller" / NAMES["controller"]
+PAD_ELF = PAD_IMAGE.with_suffix(".elf").read_bytes()
 PAD = symbol_addresses(PAD_ELF)
 
 
 class Controller(Routine):
     def __init__(self, entry):
-        super().__init__(package(payload(PAD_ELF)), PAD[entry])
+        super().__init__(PAD_IMAGE.with_suffix(".bin").read_bytes(), PAD[entry])
         self.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
         self.skip = {PAD[name] for name in (
             "expire_output", "poll_usb", "service_vendor", "update_path",
@@ -64,7 +65,7 @@ def pairing(receiver):
     init = Controller("init_link")
     tx = Controller("service_tx")
     rx = Controller("parse_response")
-    callback = Receiver(package(payload(ELF_BYTES)), "check_id")
+    callback = Receiver(firmware(), "check_id")
     access_id = 0x345678AB
     controller_id = 0x123456CD
     token = (controller_id & ~255) | 1
@@ -96,7 +97,7 @@ def pairing(receiver):
             if attempt < 2:
                 assert not pending
                 continue
-            assert pending & ~1 == ADDRESS["check_id"]
+            assert pending & ~1 == symbols["check_id"]
             dongle, _, _ = callback.invoke(dongle, (RAM + slot,), 0, 0)
             pack_into("<I", dongle, offset("pair_callback"), 0)
             assert dongle[offset("pair_state")] == int(attempt >= 3)
@@ -122,7 +123,7 @@ def channel_changes(receiver):
     """The receiver prepares its short reply before the next frame arrives."""
     tx = Controller("service_tx")
     rx = Controller("parse_response")
-    schedule = Receiver(package(payload(ELF_BYTES)), "schedule_response")
+    schedule = Receiver(firmware(), "schedule_response")
     state = PAD["hop_state"] - RAM
     packet = PAD["tx"] - RAM
     buf = PAD["receive_buffer"] - RAM
@@ -143,7 +144,7 @@ def channel_changes(receiver):
         dongle[offset("pairing")] = 0
         dongle[offset("link_established")] = 1
         original = tables(pad, PAD)
-        assert original == tables(dongle, ADDRESS)
+        assert original == tables(dongle, symbols)
         fixed = index in (0, 3, 6)
         request = 0 if fixed else original[0][index] | (phase << 7)
         for attempt in range(2):
@@ -154,7 +155,7 @@ def channel_changes(receiver):
             stage_frame(dongle, body)
             dongle, _, calls = receiver.invoke(dongle, (), 0, 0)
             assert calls[-1] == ("tx", 4)
-            assert (ADDRESS["rotate_channel"] in receiver.visited) == (not fixed and attempt == 0)
+            assert (symbols["rotate_channel"] in receiver.visited) == (not fixed and attempt == 0)
             ack = not fixed and attempt == 1
             assert dongle[response + 6] == (0xAB if ack else 0xAA)
             pad[buf + 4:buf + 9] = dongle[response + 4:response + 9]
@@ -163,7 +164,7 @@ def channel_changes(receiver):
             assert PAD["link_ack"] in rx.visited
             assert pad[state] == (3 if ack else 2)
             assert (tables(pad, PAD) != original) == ack
-        assert tables(pad, PAD) == tables(dongle, ADDRESS)
+        assert tables(pad, PAD) == tables(dongle, symbols)
     print("Channel changes: all 10 slots and both phases passed over two frames each")
 
 
@@ -179,7 +180,7 @@ def packet_counts(receiver):
         pack_into("<HH", ram, offset("tx_rx_counts"), 0x2468, received)
         stage_frame(ram, body)
         state, writes, calls = receiver.invoke(ram, (), 0, busy)
-        assert ADDRESS["route_input"] in receiver.visited and calls[0][0] == "rx"
+        assert symbols["route_input"] in receiver.visited and calls[0][0] == "rx"
         assert state[offset("receiver_config") + 5] == 2
         # Routing sets the state to REPORTED before the frame counters advance.
         assert unpack_from("<HH", state, offset("tx_rx_counts")) == (0x2468, received)
@@ -191,7 +192,7 @@ def packet_counts(receiver):
 
 if __name__ == "__main__":
     assert TARGET == "dongle"
-    receiver = Receiver(package(payload(ELF_BYTES)), "rx_done")
+    receiver = Receiver(firmware(), "rx_done")
     pairing(receiver)
     channel_changes(receiver)
     packet_counts(receiver)

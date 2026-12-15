@@ -1,25 +1,29 @@
 # Flydigi Vader 5 Pro firmware
 
-These C sources reproduce two Telink B80 factory images byte for byte, including
-known bugs. The controller build covers only the radio processor.
+Development sources for the Telink B80 controller radio and USB receiver.
+The controller build covers only the radio processor. Both builds are
+experimental and have only been tested offline.
 
-| Target | Version | Build | Output |
+The [reconstruction-v1 tag](https://github.com/savely-krasovsky/flydigi-vader-5-pro-fw/tree/reconstruction-v1)
+reproduces the original images byte for byte and includes the factory comparison
+and Ghidra tools.
+
+| Target | Based on | Build | Output |
 | --- | --- | --- | --- |
-| [Controller radio](controller/) | 1.0.4.8 | `make controller` | `out/controller/F5-RF-1048.bin` |
-| [USB receiver](dongle/) | 0.4.8.5 | `make dongle` | `out/dongle/F5-Dongle-0485.bin` |
+| [Controller radio](controller/) | 1.0.4.8 | `make controller` | `out/controller/F5-RF-dev.bin` |
+| [USB receiver](dongle/) | 0.4.8.5 | `make dongle` | `out/dongle/F5-Dongle-dev.bin` |
 
 ## Quick start on Linux x86-64
 
-With the SDK and compiler installed, run **`make -j4 both`**. Two lines ending
-in `.bin: OK` confirm that both SHA-256 hashes match the factory releases.
-The build runs without hardware, Python or factory files.
+With the SDK and compiler installed, run **`make -j4 both`**. The build
+needs a host C compiler and runs without Python, hardware or factory files.
 
 For a fresh Debian or Ubuntu setup, start in an empty directory with no spaces
 in its path. The commands install the SDK and compiler next to the checkout.
 
 ```sh
 sudo apt install build-essential git curl xz-utils
-git clone https://github.com/savely-krasovsky/flydigi-vader-5-pro-fw.git &&
+git clone -b firmware-dev https://github.com/savely-krasovsky/flydigi-vader-5-pro-fw.git &&
 cd flydigi-vader-5-pro-fw &&
 (
   set -e
@@ -40,8 +44,15 @@ For custom paths, set `F5_SDK` to the Telink SDK 1.5.0 root with `FLASH_PACKAGE`
 selected and `F5_BIN` to the directory containing `tc32-elf-gcc` 4.5.1.tc32-elf-1.5.
 On Windows with the tools installed, run `.\make.ps1 -j4 both`.
 
-## Optional checks
+## Offline checks
 
-- [`make verify`](RECONSTRUCTION.md#factory-images) compares both binaries and the SDK linker script.
-- [`make check-both`](RECONSTRUCTION.md#regression-tests) runs clean builds, emulator tests and link tests.
-- [Working on changes](RECONSTRUCTION.md#working-on-changes) covers modified builds and byte comparisons.
+`make verify` checks the image headers, CRCs, memory layout, DMA buffers and
+SDK linker script. Use Python 3.10+ and `python3-venv` for the full suite.
+
+```sh
+python3 -m venv work/venv
+work/venv/bin/python -m pip install -r tests/requirements.txt
+make -j4 PYTHON=work/venv/bin/python check-both
+```
+
+See [development notes](DEVELOPMENT.md) for the report paths, scheduler and known quirks.

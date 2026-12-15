@@ -1,17 +1,124 @@
 /* Controller identification during pairing. */
-#include <string.h>
+#include "driver.h"
 #include "receiver.h"
+#include "storage.h"
 
-u16 startup_delay = STARTUP_TICKS;
+ReceiverSettings settings;
+volatile u32 receiver_id;
 u32 pairing_access_code = DEFAULT_PAIR_ID;
+u8 pairing = 1;
+u8 pair_state;
+static u8 confirmations, recent_pair_rssi;
+u32 peer, pairing_time;
+static u32 last_id, pairing_started, smoothed_rssi;
+int (*pair_callback)(const PairPacket *);
 
 int check_id(const PairPacket *request)
 {
-    u8 id[16] = {0};
-    memcpy(id, &request->controller_token, sizeof last_id);
-    if (!memcmp(&last_id, id, sizeof last_id))
+    if (last_id == request->controller_token)
         pair_state = 1;
     else
-        memcpy(&last_id, id, sizeof last_id);
+        last_id = request->controller_token;
     return 1;
+}
+
+void expire_pairing(void)
+{
+    if (!pairing_started)
+        pairing_started = clock_time() | 1;
+    else if (pairing && clock_time_exceed(pairing_started, 100000)) {
+        pairing = 0;
+        pair_state = 0;
+    }
+}
+
+int accept_pair(const RxSlot *rx)
+{
+    u8 level = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
+    if (!smoothed_rssi)
+        smoothed_rssi = level;
+    int delta = recent_pair_rssi - level;
+    if ((delta < 0 ? -delta : delta) <= 16)
+        smoothed_rssi = (smoothed_rssi * 2 + level) / 3;
+    recent_pair_rssi = level;
+    if (smoothed_rssi > (unsigned)(46 - settings.rssi_threshold)) {
+        const PairPacket *request = &rx->pairing;
+        if (peer && peer == request->controller_token) {
+            ++confirmations;
+        } else {
+            if (!peer)
+                peer = request->controller_token;
+            confirmations = 0;
+            pair_state = 0;
+        }
+        if (confirmations >= 2) {
+            response.type = RF_KIND_PAIR;
+            u32 id = receiver_id;
+            for (int i = 0; i < 4; ++i)
+                response.payload[i] = id >> (8 * i);
+            for (int i = 0; i < 4; ++i)
+                response.payload[i + 4] = peer >> (8 * i);
+            response.length = PAIR_RADIO_LENGTH;
+            response.dma_length = PAIR_DMA_LENGTH;
+            if (pair_state)
+                start_response(PAIR_RADIO_LENGTH);
+            pair_callback = check_id;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Reflected CRC-16 (polynomial 0x1021) over the ID in flash byte order. */
+static inline u16 address_crc(const u8 *p, int n)
+{
+    u16 crc = 0xffff;
+    while (n--) {
+        unsigned v = *p++;
+        for (int j = 0; j < 8; ++j) {
+            int bit = (crc ^ v) & 1;
+            crc >>= 1;
+            if (bit)
+                crc ^= 0x8408;
+            v >>= 1;
+        }
+    }
+    return crc;
+}
+
+void init_receiver(void)
+{
+    u8 *record = (u8 *)&settings;
+    flash_read_page(SETTINGS_BASE, sizeof settings, record);
+    if (settings.id == FLASH_ERASED_WORD) {
+        generate_device_id(record);
+        settings.direct_id = 0;
+    }
+    if (settings.direct_id == 1)
+        receiver_id = settings.id;
+    else {
+        /* Encode each pair of CRC bits followed by its complement. */
+        u16 crc = address_crc(record, sizeof settings.id);
+        u32 code = 0;
+        for (int i = 0; i < 16; i += 2) {
+            u8 bits = (crc >> i) & 3;
+            code = (code << 4) | ((bits << 2) | (~bits & 3));
+        }
+        receiver_id = code;
+    }
+    /* Pairing encodes one bit at a time, least significant bit first. */
+    if (settings.pair_code != 0xffff) {
+        pairing_access_code = 0;
+        for (u8 i = 0; i < 16; ++i) {
+            u8 bit = (settings.pair_code >> i) & 1;
+            pairing_access_code = (pairing_access_code << 2) | (bit ? 1 : 2);
+        }
+    }
+    if (settings.rssi_threshold == FLASH_ERASED_BYTE)
+        settings.rssi_threshold = 0;
+    if (!settings.pair_timeout_s || settings.pair_timeout_s == FLASH_ERASED_BYTE)
+        settings.pair_timeout_s = 30;
+    /* The default matches a B80 power code. No later read is visible. */
+    if (!settings.power || settings.power == FLASH_ERASED_BYTE)
+        settings.power = RF_POWER_N0p22dBm;
 }

@@ -1,17 +1,7 @@
 /* B80 RX/TX settling and the two RF timing banks used by both products. */
 #include "driver.h"
 #include "app.h"
-#ifdef F5_CONTROLLER
-#include "tx.h"
-#endif
 #include "radio.h"
-
-/* The ISR uses RAM copies of these C99 inline functions. */
-#ifdef F5_CONTROLLER
-extern _attribute_ram_code_sec_ void start_rx(u32 now, u32 wait);
-#endif
-extern _attribute_ram_code_sec_ void power_tick(void);
-extern _attribute_ram_code_sec_ void power_change(void);
 
 _attribute_ram_code_sec_ void radio_power(void)
 {
@@ -55,4 +45,21 @@ void configure_timing_a4(void)
     timing_pair(0x12ac, 106);
     timing_pair(0x12ae, 106);
     timing_pair(0x12bc, 98);
+}
+
+_attribute_ram_code_sec_ void power_tick(void)
+{
+    u32 previous = tx_power_timer;
+    if (reg_system_tick - previous > 2 * CLOCK_16M_SYS_TIMER_CLK_1S) {
+        tx_power_timer = reg_system_tick;
+        power_ctrl_state = 1;
+    }
+}
+
+_attribute_ram_code_sec_ void power_change(void)
+{
+    if (power_ctrl_state == 1)
+        power_ctrl_state = 0;
+    else
+        power_ctrl_state = 2;
 }

@@ -1,13 +1,12 @@
-"""Rebuild the driver and application separately, without the reference or Python sources."""
+"""Check a standalone clean build without factory images or test tooling."""
 
-import hashlib
 import os
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from match import BUILD, ELF, ROOT, SDK, TARGET, TARGET_HASH, TARGET_SIZE, TOOL, link_order
+from match import BUILD, ELF, ROOT, SDK, TARGET, TOOL, link_order
 
 
 def copy_sources(folder, names):
@@ -17,26 +16,20 @@ def copy_sources(folder, names):
         shutil.copyfile(ROOT / name, dst)
 
 
-def clean_build():
-    work = ROOT / "work"
-    work.mkdir(exist_ok=True)
-    scratch = Path(tempfile.mkdtemp(prefix="make-proof-", dir=work))
-    app = scratch / "app"
-    library = scratch / "library"
-    copy_sources(library, ["Makefile", f"{TARGET}/target.mk", "driver/pm.c"])
-    names = ["Makefile", "boot.link", "tools/image-crc.c", f"{TARGET}/target.mk"]
+def clean_build(app):
+    names = ["Makefile", "boot.link", "tools/image-crc.c", "driver/pm.c", f"{TARGET}/target.mk"]
     for directory in ("common", TARGET):
         sources = (ROOT / directory).iterdir()
         names.extend(p.relative_to(ROOT) for p in sources if p.suffix in {".c", ".h"})
     copy_sources(app, names)
-    print(f"Clean GNU Make build in {scratch}", flush=True)
+    print(f"Clean GNU Make build in {app}", flush=True)
 
     env = os.environ.copy()
     for var in (
-        "MAKEFLAGS", "MAKELEVEL", "MFLAGS", "MAKEOVERRIDES", "DRIVER_DIR", "OUT", "TARGET", "SUFFIX"
+        "MAKEFLAGS", "MAKELEVEL", "MFLAGS", "MAKEOVERRIDES", "OUT", "TARGET"
     ):
         env.pop(var, None)
-    env.update(TEMP=str(scratch), TMP=str(scratch), TMPDIR=str(scratch))
+    env.update(TEMP=str(app), TMP=str(app), TMPDIR=str(app))
     make = shutil.which("mingw32-make") or "make"
     cmd = [
         make,
@@ -45,56 +38,27 @@ def clean_build():
         "TARGET=" + TARGET,
         "F5_SDK=" + SDK.as_posix(),
         "F5_BIN=" + TOOL.as_posix(),
-        "FW_CHECK=",
         "PYTHON=disabled",
     ]
-    subprocess.run([*cmd, "driver"], cwd=library, env=env, check=True)
-    lib = library / "out" / TARGET
-    cmd.append("DRIVER_DIR=" + lib.as_posix())
-    subprocess.run([*cmd, "exact"], cwd=app, env=env, check=True)
+    subprocess.run([*cmd, "all"], cwd=app, env=env, check=True)
     subprocess.run([*cmd, "-q", "all"], cwd=app, env=env, check=True)
 
     folder = app / "out" / TARGET
-    files = [*folder.glob("*.o"), lib / "pm.o"]
     order = link_order(folder)
-    names = {obj.name for obj in folder.glob("*.o")}
-    if "pm.o" in names or set(order) != names | {"libdriver.a"} or len(order) != len(names) + 1:
-        raise AssertionError(("unexpected linker inputs", order))
-    # A grouped build can hide a missing include in one of its sources.
-    separate = [
-        f"separate/{TARGET}/{source.stem}.o"
-        for source in sorted((app / TARGET).glob("*.c"))
-        if source.with_suffix(".o").name not in names
-    ]
-    if separate:
-        subprocess.run([*cmd, "OUT=separate", *separate], cwd=app, env=env, check=True)
-
-    for base in (BUILD, BUILD.with_name(TARGET + "-dev")):
-        if link_order(base) != order:
-            raise AssertionError(("different link order", base))
-    for obj in files:
-        expected = obj.read_bytes()
-        for base in (BUILD, BUILD.with_name(TARGET + "-dev")):
-            if (base / obj.name).read_bytes() != expected:
-                raise AssertionError(("different object", base, obj.name))
-    print(f"{len(files)} identical objects including relocations across three builds")
-
-    if (folder / ELF.with_suffix(".raw").name).read_bytes() != ELF.with_suffix(".raw").read_bytes():
-        raise AssertionError("clean objcopy output differs")
-    got = (folder / ELF.with_suffix(".bin").name).read_bytes()
-    digest = hashlib.sha256(got).hexdigest()
-    if (
-        len(got) != TARGET_SIZE
-        or digest != TARGET_HASH
-        or got != ELF.with_suffix(".bin").read_bytes()
-    ):
-        raise AssertionError("clean firmware differs")
-    print(
-        "Reproduced without a factory image or test scripts in the build directory:",
-        len(got),
-        digest,
-    )
+    if order != link_order(BUILD):
+        raise AssertionError("different link inputs")
+    for obj in folder.glob("*.o"):
+        if obj.read_bytes() != (BUILD / obj.name).read_bytes():
+            raise AssertionError(("different object", obj.name))
+    for suffix in (".raw", ".bin"):
+        expected = ELF.with_suffix(suffix)
+        if (folder / expected.name).read_bytes() != expected.read_bytes():
+            raise AssertionError(("clean build differs", expected.name))
+    print(f"{TARGET} clean build reproduced {len(order)} link inputs and the firmware image")
 
 
 if __name__ == "__main__":
-    clean_build()
+    scratch = ROOT / "work"
+    scratch.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix="f5-", dir=scratch) as work:
+        clean_build(Path(work))

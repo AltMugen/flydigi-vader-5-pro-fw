@@ -1,7 +1,7 @@
 """Load a synthetic 20-byte settings record using both B80 firmware builds.
 
 The flash callbacks, random word and crystal trim are simulated. Everything
-else runs in the linked and factory routines, including ID serialization.
+else runs in the linked routines, including ID serialization.
 """
 
 from itertools import product
@@ -9,36 +9,34 @@ from struct import pack, pack_into, unpack_from
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
 
-from match import ELF, TARGET
-from tc32 import RAM, Routine, images, initial_ram, symbol_addresses
+from match import TARGET
+from tc32 import RAM, Routine, firmware, initial_ram, symbols
 
 PAGE = 0x1F000
 RANDOM_WORD = 0x89ABCDEF
 ERASED = 0xFFFFFFFF
 CONTROLLER = TARGET == "controller"
-ELF_BYTES = ELF.read_bytes()
-SYMBOL = symbol_addresses(ELF_BYTES)
-RECORD = SYMBOL["tx_settings" if CONTROLLER else "settings"]
+RECORD = symbols["tx_settings" if CONTROLLER else "settings"]
 
 
 def word(state, name):
-    return unpack_from("<I", state, SYMBOL[name] - RAM)[0]
+    return unpack_from("<I", state, symbols[name] - RAM)[0]
 
 
 class Settings(Routine):
     def __init__(self, rom):
-        super().__init__(rom, SYMBOL["load_settings" if CONTROLLER else "init_receiver"])
+        super().__init__(rom, symbols["load_settings" if CONTROLLER else "init_receiver"])
 
     def code(self, c, pc, n, arg):
-        if pc == SYMBOL["rand"]:
+        if pc == symbols["rand"]:
             self.calls.append("random")
             c.reg_write(UC_ARM_REG_R0, RANDOM_WORD)
-        elif pc == SYMBOL["rf_update_internal_cap"]:
+        elif pc == symbols["rf_update_internal_cap"]:
             self.calls.append(("trim", c.reg_read(UC_ARM_REG_R0)))
-        elif pc in (SYMBOL["flash_read_data"], SYMBOL["flash_page_program"]):
+        elif pc in (symbols["flash_read_data"], symbols["flash_page_program"]):
             addr, size, ptr = [c.reg_read(UC_ARM_REG_R0 + i) for i in range(3)]
             assert addr == PAGE and ptr == RECORD
-            if pc == SYMBOL["flash_read_data"]:
+            if pc == symbols["flash_read_data"]:
                 assert size == 20
                 self.calls.append("read")
                 c.mem_write(ptr, self.record)
@@ -52,7 +50,7 @@ class Settings(Routine):
     def run(self, record):
         self.calls = []
         self.record = bytes(record)
-        ram = initial_ram(ELF_BYTES)
+        ram = initial_ram()
         writes, state = self.call(bytes(ram))
         return self.calls, writes, state
 
@@ -70,14 +68,13 @@ def access_code(data):
 
 
 def check():
-    stock, linked = map(Settings, images())
+    linked = Settings(firmware())
     count = 0
     for device, option, pairing in product((ERASED, 0, 0x12345678), (0, 1, 2, 255), (0, 0x4281, 0xFFFF)):
         record = bytearray([option]) * 20
         pack_into("<I", record, 0, device)
         pack_into("<H", record, 6, pairing)
         result = linked.run(record)
-        assert result == stock.run(record)
         calls, _, state = result
         expected = ["read"]
         if device == ERASED:
@@ -88,7 +85,7 @@ def check():
                 expected.append(("trim", option))
             else:
                 record[9:12] = bytes([43, 191, 168])
-            assert state[SYMBOL["radio_link_option"] - RAM] == (8 if option == 255 else option)
+            assert state[symbols["radio_link_option"] - RAM] == (8 if option == 255 else option)
         else:
             if device == ERASED:
                 record[17] = 0

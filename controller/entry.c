@@ -1,4 +1,4 @@
-/* Boot settings, device identity and pairing. */
+/* Controller startup and pairing mode. */
 #include "boot.h"
 #include "app.h"
 #include "storage.h"
@@ -7,30 +7,26 @@
 const char version_strings[] _attribute_session_(".sdk_version") =
     SDK_VERSION(B80_S2_V1.5.0) "app_sdk_Mouse_V3.2.0$$$";
 
-u32 link_tick;
-u8 radio_link_option = DEFAULT_LINK_OPTION;
-
-LinkFrame pairing_template = {.dma_length = 14, .radio_length = 13};
-
-void load_settings(void)
+static void init_io(void)
 {
-    u8 *record = (u8 *)&tx_settings;
-    flash_read_page(SETTINGS_BASE, sizeof tx_settings, record);
-    if (tx_settings.id == FLASH_ERASED_WORD)
-        generate_device_id(record);
-    if (tx_settings.pair_power == FLASH_ERASED_BYTE)
-        tx_settings.pair_power = RF_POWER_P3p95dBm;
-    if (tx_settings.tx_power == FLASH_ERASED_BYTE)
-        tx_settings.tx_power = RF_POWER_P8p99dBm;
-    /* 0xa8 matches a B80 power code, but this build never passes byte 11 to the radio. */
-    if (tx_settings.option_11 == FLASH_ERASED_BYTE)
-        tx_settings.option_11 = 0xa8;
-    if (tx_settings.link_option == FLASH_ERASED_BYTE)
-        radio_link_option = DEFAULT_LINK_OPTION;
-    else
-        radio_link_option = tx_settings.link_option;
-    if (tx_settings.xtal_cap != FLASH_ERASED_BYTE)
-        rf_update_internal_cap(tx_settings.xtal_cap);
+    radio_init();
+    init_link();
+    timer0_set_mode(TIMER_MODE_SYSCLK, 0, SYSTEM_CLOCK_HZ / 1000);
+    timer_start(TIMER0);
+    setup_usb();
+    configure_uart();
+    pm_set_suspend_power_cfg(PM_POWER_USB, 1);
+    irq_enable();
+    startup_pending = 1;
+    system_notify_time = clock_time();
+    link_status_reports = 6;
+    gpio_set_func(GPIO_PB6, AS_GPIO);
+    gpio_set_output_en(GPIO_PB6, 0);
+    gpio_set_input_en(GPIO_PB6, 1);
+    gpio_setup_up_down_resistor(GPIO_PB6, PM_PIN_PULLUP_10K);
+    cpu_set_gpio_wakeup(GPIO_PB0, Level_High, 1);
+    gpio_set_input_en(GPIO_PB0, 1);
+    gpio_setup_up_down_resistor(GPIO_PB0, PM_PIN_PULLDOWN_100K);
 }
 
 int main(void)

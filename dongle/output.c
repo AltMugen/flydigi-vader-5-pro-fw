@@ -3,7 +3,12 @@
 #include "gpio.h"
 #include "receiver.h"
 #include "reports.h"
-#include "pending.h"
+#include "scheduler.h"
+
+static ReconnectState reconnect_state;
+static u8 usb_report_len;
+OutputBuffer output_data, special_packet;
+u8 output_frame_length, special_packet_ready, special_output_length;
 
 /* Select the USB OUT format after inspecting the two prefix bytes. */
 typedef union {
@@ -78,7 +83,7 @@ void handle_output(const u8 *src, u32 len)
                 receiver_config.channel_stats = 0;
             }
         } else if (cmd == CMD_MODE)
-            report_mode(&host_frame.mode, n);
+            report_mode(&host_frame.mode);
         else if (cmd == CMD_VERSION)
             version_reply_needed = 1;
         else {
@@ -95,8 +100,7 @@ void handle_output(const u8 *src, u32 len)
                     special_packet_ready = 1;
                 }
             } else if (cmd == CMD_OUTPUT_TIMED) {
-                if (output_frame_length <= MAX_OUTPUT_LENGTH)
-                    save_pending(output_data.bytes, output_frame_length);
+                save_pending(output_data.bytes, output_frame_length);
             } else
                 queue_output(1);
         }

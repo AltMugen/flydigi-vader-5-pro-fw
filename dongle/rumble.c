@@ -8,6 +8,17 @@
 /* Host feedback and radio test mode. */
 enum { RUMBLE_BYTES = sizeof(RumbleCommand), RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B = 0xbb };
 
+typedef union {
+    u8 bytes[20];
+    RumbleCommand rumble;
+} RepeatBuffer;
+
+static RepeatBuffer repeat_data;
+static u8 repeat_length, rumble_counter;
+u16 remaining_repeats;
+static u32 repeat_tick;
+static UsbStatus last_host_status;
+
 void service_repeat(void)
 {
     if (!repeat_tick_elapsed(&repeat_tick))
@@ -71,24 +82,14 @@ u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
     cmd->trailer[0] = 0;
     cmd->trailer[1] = 0;
 
-    /* AA/AA and BB/BB bypass both the repeat cache and queue replacement.
-     * Keeping default first preserves TC32's branch order in the factory image. */
-    switch (cmd->low_frequency) {
-        default:
-            if (cmd->high_frequency != RUMBLE_ONCE_B || cmd->low_frequency != RUMBLE_ONCE_B)
-                break;
-            return 1;
-        case RUMBLE_ONCE_A:
-            if (cmd->high_frequency != RUMBLE_ONCE_A)
-                break;
-            return 1;
-    }
+    /* AA/AA and BB/BB bypass the repeat cache and queue replacement. */
+    if (left == right && (left == RUMBLE_ONCE_A || left == RUMBLE_ONCE_B))
+        return 1;
     return cache_rumble();
 }
 
-void report_mode(const ModeRequest *request, u8 n)
+void report_mode(const ModeRequest *request)
 {
-    (void)n;
     reply_test_mode(request);
 }
 

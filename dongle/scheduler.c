@@ -1,60 +1,39 @@
-/* Select the next radio reply and service the input timers. */
-#include <stdlib.h>
+/* USB queues commands, the main loop selects a reply and the radio ISR
+ * stages it for transmission. The next frame or timer tick commits it. */
 #include <string.h>
 #include "timer.h"
 #include "receiver.h"
 #include "reports.h"
-#include "pending.h"
-#include "axes.h"
-#include "report_cache.h"
+#include "scheduler.h"
 
-u8 secondary[REPLY_CAPACITY];
-Pending pending[PENDING_SLOTS] = {{.length = 0}};
+enum { PENDING_SLOTS = 4, NO_SLOT = 255, RETRY_TIMEOUT_US = 30000, MAX_ATTEMPTS = 30 };
+enum { RESYNC_LIMIT = 5000 };
 
-static void select_response(ReplyKind kind)
-{
-    if (sent_kind == REPLY_TIMED) {
-        next_kind = kind;
-        next_command_slot = NO_SLOT;
-        next_command_token = 0;
-        next_available = kind != REPLY_NONE && kind != REPLY_TIMED;
-    } else {
-        next_kind = REPLY_NONE;
-        next_command_slot = NO_SLOT;
-        next_command_token = 0;
-        next_available = 0;
-        sent_kind = kind;
-        last_sent_sequence = sequence;
-        sent_command_slot = NO_SLOT;
-        sent_token = 0;
-    }
-}
+typedef struct {
+    OutputBuffer data;
+    u8 length, active, attempts, token;
+    u32 start;
+} Pending;
 
-void set_axes(const u16 src[4], s16 dst[4], unsigned mode, unsigned sample)
-{
-    int index = mode;
-    if (!AXIS_MODE_VALID(mode))
-        index = AXIS_MODE_DEFAULT;
-    unsigned mask = axis_table[index].mask;
-    int limit = axis_table[index].limit;
-    for (int i = 0; i < 4; i++) {
-        s16 raw = src[i];
-        s16 value = abs(raw) & mask;
-        dst[i] = raw > 0 ? value : -value;
-        if (dst[i] >= limit)
-            dst[i] = 32767;
-        else if (dst[i] <= -limit)
-            dst[i] = -32768;
-        else
-            dst[i] += (sample & 1) == 0 ? 1 : -1;
-    }
-}
+typedef enum {
+    REPLY_NONE, REPLY_QUEUED, REPLY_TIMED, REPLY_SPECIAL, REPLY_SHORT
+} ReplyKind;
 
-void stage_input(void)
-{
-    stage_desktop(&desktop_held, &desktop_reported, &desktop_input, &desktop_dirty_mask);
-    desktop_dirty_mask &= ~matched_groups(dirty_groups, &desktop_held, &desktop_input);
-}
+/* A USB request can reuse a slot while its previous occupant awaits an ACK. */
+typedef struct {
+    ReplyKind kind;
+    u8 slot, token, sequence;
+} Reply;
+
+static Command radio_tx_pool[COMMAND_SLOTS], usb_reply_pool[COMMAND_SLOTS];
+Queue radio_tx_queue = QUEUE_INIT(radio_tx_pool);
+Queue usb_reply_queue = QUEUE_INIT(usb_reply_pool);
+static Pending pending[PENDING_SLOTS];
+static volatile Reply next_reply = {.slot = NO_SLOT};
+static volatile Reply staged_reply = {.slot = NO_SLOT};
+static volatile Reply sent_reply = {.slot = NO_SLOT};
+static u16 seq_error_streak;
+u8 sequence;
 
 void init_queues(void)
 {
@@ -62,80 +41,168 @@ void init_queues(void)
     queue_reset(&usb_reply_queue);
 }
 
-void tick_input(void)
+static void expire_pending(void)
 {
-    if (input_expiry_ticks && !--input_expiry_ticks)
-        last_radio_length = 0;
-    if (secondary_delay && !--secondary_delay) {
-        memset(secondary, 0, sizeof secondary);
-    }
+    for (int i = 0; i < PENDING_SLOTS; ++i)
+        if (pending[i].active && clock_time_exceed(pending[i].start, RETRY_TIMEOUT_US))
+            pending[i].active = 0;
 }
 
-/* Both stock timer callbacks return immediately. */
-void tick_timeout(void) {}
-void link_timeout(void) {}
+static Pending *available_slot(void)
+{
+    Pending *oldest = &pending[0];
+    u32 now = clock_time();
+    for (int i = 0; i < PENDING_SLOTS; ++i) {
+        Pending *item = &pending[i];
+        if (!item->active)
+            return item;
+        if (now - item->start > now - oldest->start)
+            oldest = item;
+    }
+    return oldest;
+}
+
+void save_pending(const u8 *data, u8 length)
+{
+    if (length > MAX_OUTPUT_LENGTH)
+        return;
+    expire_pending();
+    Pending *item = available_slot();
+    item->active = 0;
+    ++item->token;
+    item->attempts = 0;
+    item->start = clock_time();
+    item->length = length;
+    memcpy(item->data.bytes, data, length);
+    item->active = 1;
+}
+
+static u8 select_pending_slot(void)
+{
+    /* The retry budget depends on occupancy. A request over the current
+     * budget may become eligible again when another slot is released. */
+    static const u8 retry_limit[PENDING_SLOTS + 1] = {0, MAX_ATTEMPTS, 15, 7, 4};
+    expire_pending();
+    unsigned count = 0;
+    for (int i = 0; i < PENDING_SLOTS; ++i) {
+        if (pending[i].attempts >= MAX_ATTEMPTS)
+            pending[i].active = 0;
+        if (pending[i].active)
+            ++count;
+    }
+
+    u8 best = NO_SLOT;
+    u32 now = clock_time();
+    for (u8 i = 0; i < PENDING_SLOTS; ++i) {
+        const Pending *item = &pending[i];
+        if (!item->active || item->attempts >= retry_limit[count])
+            continue;
+        if (best == NO_SLOT || item->attempts < pending[best].attempts ||
+            (item->attempts == pending[best].attempts && now - item->start > now - pending[best].start))
+            best = i;
+    }
+    return best;
+}
+
+static void select_response(ReplyKind kind)
+{
+    /* Leave the timed reply identifiable until its ACK has been processed. */
+    if (sent_reply.kind == REPLY_TIMED)
+        next_reply = (Reply){kind, NO_SLOT};
+    else {
+        next_reply = (Reply){REPLY_NONE, NO_SLOT};
+        sent_reply = (Reply){kind, NO_SLOT, 0, sequence};
+    }
+}
 
 void schedule_response(void)
 {
-    u8 best = select_pending_slot();
-    if (best == NO_SLOT) {
-        Command *cmd = queue_front(&radio_tx_queue);
-        if (cmd) {
-            select_response(REPLY_QUEUED);
-            prepare_reply(cmd->data, cmd->length);
-        } else if (!special_packet_ready) {
-            select_response(REPLY_SHORT);
-            prepare_reply(NULL, 0);
-        } else {
-            select_response(REPLY_SPECIAL);
-            prepare_reply(special_packet.bytes, special_output_length);
-            special_packet_ready = 0;
-        }
+    u8 slot = select_pending_slot();
+    if (slot != NO_SLOT) {
+        Pending *item = &pending[slot];
+        next_reply = (Reply){REPLY_TIMED, slot, item->token};
+        prepare_reply(item->data.bytes, item->length);
+        return;
+    }
+
+    Command *cmd = queue_front(&radio_tx_queue);
+    if (cmd) {
+        select_response(REPLY_QUEUED);
+        prepare_reply(cmd->data, cmd->length);
+    } else if (special_packet_ready) {
+        select_response(REPLY_SPECIAL);
+        prepare_reply(special_packet.bytes, special_output_length);
+        special_packet_ready = 0;
     } else {
-        u8 token = pending[best].status.token;
-        next_kind = REPLY_TIMED;
-        next_command_slot = best;
-        next_command_token = token;
-        next_available = 0;
-        prepare_reply(pending[best].bytes, pending[best].length);
+        select_response(REPLY_SHORT);
+        short_reply();
     }
 }
 
-/* Desktop report comparison and endpoint rotation. */
-int report_changed(const u8 *report, u8 n)
+_attribute_ram_code_sec_ void stage_response(void)
 {
-    return update_report_cache(&last_radio_length, report, n);
+    Reply reply = next_reply;
+    if (reply.kind == REPLY_NONE || (reply.kind != REPLY_TIMED && sent_reply.kind == REPLY_TIMED))
+        return;
+    reply.sequence = sequence;
+    staged_reply = reply;
 }
 
-void desktop_timer(void)
+static int matches_pending(Reply reply)
 {
-    if (usb_enabled != USB_ACTIVE)
+    return reply.slot < PENDING_SLOTS && pending[reply.slot].active &&
+           pending[reply.slot].token == reply.token;
+}
+
+_attribute_ram_code_sec_ void commit_response(void)
+{
+    Reply reply = staged_reply;
+    if (reply.kind == REPLY_NONE)
         return;
-    if (!desktop_empty(&desktop_held) && last_desktop_tick &&
-        clock_time_exceed(last_desktop_tick, 200000)) {
-        clear_desktop(&desktop_held);
-        desktop_idle_frames = 0;
-        stage_input();
-    }
-    if (!desktop_dirty_mask)
-        return;
-    int pos = next_desktop;
-    for (u8 i = 0; i < DESKTOP_SLOTS; i++, pos++) {
-        u8 index = pos & (DESKTOP_SLOTS - 1);
-        u8 group = group_masks[index];
-        if (!(desktop_dirty_mask & group))
-            continue;
-        dirty_groups |= group;
-        if (!send_hid_slot(index)) {
-            dirty_groups &= ~group;
-            return;
+    staged_reply = (Reply){REPLY_NONE, NO_SLOT};
+    if (reply.kind == REPLY_TIMED) {
+        if (matches_pending(reply))
+            ++pending[reply.slot].attempts;
+        else {
+            reply.kind = REPLY_NONE;
+            reply.slot = NO_SLOT;
         }
-        record_desktop(index, &desktop_input, &desktop_reported);
-        desktop_dirty_mask &= ~group;
-        next_desktop = (index + 1) & (DESKTOP_SLOTS - 1);
-        dirty_groups &= ~group;
-        return;
-    }
+    } else
+        next_reply = (Reply){REPLY_NONE, NO_SLOT};
+    sent_reply = reply;
 }
 
-const u8 group_masks[DESKTOP_SLOTS] = DESKTOP_GROUPS;
+_attribute_ram_code_sec_ void acknowledge_response(u8 seq)
+{
+    Reply sent = sent_reply;
+    if (seq != sequence) {
+        if (++seq_error_streak < RESYNC_LIMIT)
+            return;
+        seq_error_streak = 0;
+        sequence = seq;
+        if (sent.kind == REPLY_QUEUED && queue_size(&radio_tx_queue))
+            queue_pop(&radio_tx_queue);
+    } else {
+        seq_error_streak = 0;
+        ++sequence;
+        if (sent.kind == REPLY_QUEUED) {
+            Command *cmd = queue_front(&radio_tx_queue);
+            if (cmd && cmd->repeats) {
+                if (--cmd->repeats) {
+                    sent_reply.sequence = sequence;
+                    return;
+                }
+                queue_pop(&radio_tx_queue);
+            }
+        } else if (sent.kind == REPLY_TIMED) {
+            if (matches_pending(sent))
+                pending[sent.slot].active = 0;
+            if (next_reply.kind == REPLY_TIMED && sent.slot == next_reply.slot &&
+                sent.token == next_reply.token) {
+                next_reply = (Reply){REPLY_SHORT, NO_SLOT};
+                short_reply();
+            }
+        }
+    }
+    sent_reply = (Reply){REPLY_NONE, NO_SLOT};
+}

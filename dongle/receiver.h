@@ -27,7 +27,7 @@ void receiver_cycle(void);
 void irq_handler(void);
 
 /* Each DMA slot includes the received frame and B80 status bytes. */
-enum { RX_SLOT_COUNT = 2, RX_SLOT_BYTES = 80, REPLY_CAPACITY = 35 };
+enum { RX_SLOT_COUNT = 2, RX_SLOT_BYTES = 80, REPLY_CAPACITY = 35, MAX_OUTPUT_LENGTH = 39 };
 
 typedef union {
     u8 dma[RX_SLOT_BYTES];
@@ -52,7 +52,7 @@ STATIC_ASSERT(receiver_settings_layout,
 
 extern ReceiverSettings settings;
 extern volatile u32 receiver_id;
-extern u32 pairing_access_code, last_id, peer, pairing_started, pairing_time;
+extern u32 pairing_access_code, peer, pairing_time;
 extern u8 pairing, pair_state;
 extern int (*pair_callback)(const PairPacket *);
 
@@ -69,8 +69,8 @@ STATIC_ASSERT(response_layout, sizeof(Response) == 64 && offsetof(Response, payl
 
 extern RxSlot slots[RX_SLOT_COUNT];
 extern RxSlot *volatile frame;
-extern Response response _attribute_aligned_(4);
-extern u8 link_code, sequence, reply_size, reply_bytes[REPLY_CAPACITY];
+extern Response response;
+extern u8 link_code, sequence;
 
 void tx_done(void);
 void rx_done(void);
@@ -86,20 +86,18 @@ typedef enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 } ChannelQuery;
 STATIC_ASSERT(link_phase_size, sizeof(LinkPhase) == 1);
 enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
 extern TxPhase phase;
-extern u8 link_established, link_tick_ready, received;
-extern LinkPhase link_phase;
-extern u8 link_active, alternate, data_frame_seen, response_sync_seen;
-extern u16 timer_period, startup_delay, disconnect_delay, hold_ticks;
+extern u8 link_established, received;
+extern u8 data_frame_seen, response_sync_seen;
+extern u16 timer_period, hold_ticks;
 extern volatile int idle_time_ms;
-extern u32 last_tick, active_tx_total;
-extern volatile u8 channel_index, last_channel, hop_option;
-extern u8 last_request, confirmations, last_rx_rssi, recent_pair_rssi;
-extern u32 smoothed_rssi;
+extern u32 active_tx_total;
+extern volatile u8 channel_index, hop_option;
+extern u8 last_request, last_rx_rssi;
 
 void setup_radio(void);
 void service_radio(void);
 void listen(void);
-void tune(s8 channel, u16 flags);
+void tune(u8 channel);
 void update_channel(u8 *data, u8 n);
 u8 channel_info(ChannelQuery item);
 u8 get_rssi(void);
@@ -111,13 +109,8 @@ void timer_tick(void);
 
 /* Link statistics. */
 extern PacketCounts tx_rx_counts;
-extern u16 rx_valid_total, rx_frame_irqs, tx_count, link_events, fast_slot_count, slow_ticks;
-extern u16 fast_frame_total, normal_frames;
+extern u16 rx_valid_total, rx_frame_irqs, tx_count, link_events;
 /* No use beyond the one-second reset at these zero-based positions is known. */
 extern u16 io_counter_12;
-extern u32 stats_start_tick;
-
-void reset_stats(void);
-const u16 *get_stats(void);
 
 #endif

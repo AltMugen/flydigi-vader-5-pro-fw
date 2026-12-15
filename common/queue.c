@@ -19,7 +19,7 @@ void queue_reset(Queue *q)
 
 int queue_push(Queue *q, const void *src, int n)
 {
-    if (((q->in - q->out) & 0xff) >= q->slots || (u32)n >= q->stride)
+    if (queue_size(q) >= q->slots || (u32)n >= q->stride)
         return -1;
     u8 *dst = queue_slot(q, q->in);
     q->in++;
@@ -44,36 +44,22 @@ void *queue_front(const Queue *q)
     return queue_slot(q, q->out);
 }
 
-/* The stock prefix comparison starts at the header, so the last two
- * payload bytes of a full report do not participate in deduplication. */
-static inline int differs_from_front(const Queue *q, const u8 *bytes, u8 n)
-{
-    if (q->in == q->out)
-        return 1;
-    const u8 *first = queue_slot(q, q->out);
-    for (u8 i = 0; i < n; i++)
-        if (bytes[i] != first[i])
-            return 1;
-    return 0;
-}
-
 int queue_command(Queue *q, const u8 *p, int n)
 {
-    union {
-        Command cmd;
-        u8 raw[sizeof(Command)];
-    } msg;
-    if (n > (int)sizeof msg.cmd.data)
+    Command msg;
+    if ((unsigned)n > sizeof msg.data)
         return 0;
-    msg.cmd.length = n;
-    msg.cmd.repeats = COMMAND_REPEATS;
-    for (u8 i = 0; i < n; i++)
-        msg.cmd.data[i] = p[i];
+    msg.length = n;
+    msg.repeats = COMMAND_REPEATS;
+    memcpy(msg.data, p, n);
 
 #ifdef F5_CONTROLLER
     irq_disable();
 #endif
-    int changed = differs_from_front(q, msg.raw, n);
+    /* The stock comparison includes the header in n, so it ignores
+     * the last two payload bytes of a full report. */
+    const Command *first = queue_front(q);
+    int changed = !first || memcmp(first, &msg, n) != 0;
     if (changed)
         queue_push(q, &msg, n + offsetof(Command, data));
 #ifdef F5_CONTROLLER

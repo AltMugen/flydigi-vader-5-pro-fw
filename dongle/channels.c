@@ -3,10 +3,9 @@
 #include "receiver.h"
 #include "reports.h"
 
-int (*pair_callback)(const PairPacket *) = 0;
-u16 sent_total = 0;
-u8 alternate = 0, last_rx_rssi = 0;
-u16 slow_ticks = 0, ota_word = 0;
+volatile u8 channel_index;
+volatile u8 hop_option = HOP_TOGGLE_BIT;
+u8 last_request, last_rx_rssi;
 
 void update_channel(u8 *data, u8 n)
 {
@@ -25,18 +24,7 @@ void update_channel(u8 *data, u8 n)
     }
 }
 
-void tune(s8 channel, u16 flags)
+void tune(u8 channel)
 {
-    (void)flags;
-    rf_set_channel((s8)hop_channels[(u8)channel], 0);
-}
-
-void expire_pairing(void)
-{
-    if (!pairing_started)
-        pairing_started = clock_time() | 1;
-    else if (pairing && clock_time_exceed(pairing_started, 100000)) {
-        pairing = 0;
-        pair_state = 0;
-    }
+    rf_set_channel((s8)hop_channels[channel], 0);
 }

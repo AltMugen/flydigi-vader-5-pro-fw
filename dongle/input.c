@@ -6,6 +6,35 @@
 #include "scheduler.h"
 #include "legacy.h"
 #include "axes.h"
+#include "report_cache.h"
+
+u8 default_input_mode = 1;
+u8 axis_filter_mode = 2;
+u8 input_ready, ef_ready, ef_data[40];
+u8 version_reply_needed;
+static VersionReply version_buffer;
+u8 desktop_idle_frames, dirty_groups;
+static u32 desktop_timer_tick;
+u8 secondary[REPLY_CAPACITY];
+static u8 last_radio_length;
+u16 input_expiry_ticks;
+u16 secondary_delay;
+
+/* The motion cache stores Y before X for each stick. */
+typedef union {
+    struct {
+        u16 ly, lx, ry, rx;
+    };
+    u16 values[4];
+} StickState;
+STATIC_ASSERT(stick_order, sizeof(StickState) == 8 && offsetof(StickState, lx) == 2 &&
+                              offsetof(StickState, ry) == 4 && offsetof(StickState, rx) == 6);
+
+static StickState previous_axes, stick_positions;
+MotionState motion_state;
+static u8 motion_step_count;
+u32 motion_first_tick;
+static u32 motion_tick, motion_step_tick;
 
 LegacyInput controller_state;
 InputBuffer input_buffer;
@@ -20,11 +49,11 @@ enum { MOTION_INTERVAL_US = 1000, MOTION_REPEAT_STEPS = 200, MOTION_THRESHOLD = 
 /* Keep the cache in Y/X order and the USB bytes in X/Y order. */
 static inline void put_axes(const s16 *a)
 {
-    u8 *axes = input_buffer.raw + offsetof(XReport, axes);
-    put_le16(axes, a[1]);
-    put_le16(axes + 2, a[0]);
-    put_le16(axes + 4, a[3]);
-    put_le16(axes + 6, a[2]);
+    u16 *axes = input_buffer.pad.axes;
+    axes[0] = a[1];
+    axes[1] = a[0];
+    axes[2] = a[3];
+    axes[3] = a[2];
 }
 
 void service_motion(void)
@@ -92,11 +121,11 @@ static inline void service_ep3(void)
 /* Compare unsigned coordinates, including across a sign change. */
 static inline void track_motion(void)
 {
-    const u8 *axis = input_buffer.xinput + offsetof(XReport, axes);
-    stick_positions.lx = get_le16(axis);
-    stick_positions.ly = get_le16(axis + 2);
-    stick_positions.rx = get_le16(axis + 4);
-    stick_positions.ry = get_le16(axis + 6);
+    const u16 *axis = input_buffer.pad.axes;
+    stick_positions.lx = axis[0];
+    stick_positions.ly = axis[1];
+    stick_positions.rx = axis[2];
+    stick_positions.ry = axis[3];
     motion_state = MOTION_IDLE;
     for (int i = 0; i < 4; i++) {
         if (previous_axes.values[i] != stick_positions.values[i] &&
@@ -111,9 +140,7 @@ static inline void track_motion(void)
 
 static inline void service_gamepad(void)
 {
-    /* TC32 generates different packed loads through input_buffer.pad. */
-    XReport *pad = (XReport *)input_buffer.xinput;
-    filter_axes(pad->axes, axis_filter_mode);
+    filter_axes(input_buffer.pad.axes, axis_filter_mode);
     int ok = send_xinput(input_buffer.xinput, XINPUT_SIZE);
     if (ok == 1) {
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
@@ -134,5 +161,57 @@ void service_input(void)
     if (clock_time_exceed(desktop_timer_tick, 1000)) {
         desktop_timer_tick = clock_time();
         desktop_timer();
+    }
+}
+
+void tick_input(void)
+{
+    if (input_expiry_ticks && !--input_expiry_ticks)
+        last_radio_length = 0;
+    if (secondary_delay && !--secondary_delay) {
+        memset(secondary, 0, sizeof secondary);
+    }
+}
+
+void stage_input(void)
+{
+    stage_desktop(&desktop_held, &desktop_reported, &desktop_input, &desktop_dirty_mask);
+    desktop_dirty_mask &= ~matched_groups(dirty_groups, &desktop_held, &desktop_input);
+}
+
+/* Desktop report comparison and endpoint rotation. */
+int report_changed(const u8 *report, u8 n)
+{
+    return update_report_cache(&last_radio_length, report, n);
+}
+
+void desktop_timer(void)
+{
+    if (usb_enabled != USB_ACTIVE)
+        return;
+    if (!desktop_empty(&desktop_held) && last_desktop_tick &&
+        clock_time_exceed(last_desktop_tick, 200000)) {
+        clear_desktop(&desktop_held);
+        desktop_idle_frames = 0;
+        stage_input();
+    }
+    if (!desktop_dirty_mask)
+        return;
+    int pos = next_desktop;
+    for (u8 i = 0; i < DESKTOP_SLOTS; i++, pos++) {
+        u8 index = pos & (DESKTOP_SLOTS - 1);
+        u8 group = group_masks[index];
+        if (!(desktop_dirty_mask & group))
+            continue;
+        dirty_groups |= group;
+        if (!send_hid_slot(index)) {
+            dirty_groups &= ~group;
+            return;
+        }
+        record_desktop(index, &desktop_input, &desktop_reported);
+        desktop_dirty_mask &= ~group;
+        next_desktop = (index + 1) & (DESKTOP_SLOTS - 1);
+        dirty_groups &= ~group;
+        return;
     }
 }

@@ -2,6 +2,8 @@
  * in test mode. EXIT also clears the settings and restores normal service. */
 #include "test_mode.h"
 
+ToneTest tone_test = {.state = TONE_IDLE};
+
 static void enable_test_mode(int enabled)
 {
 #ifdef F5_CONTROLLER

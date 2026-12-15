@@ -3,13 +3,6 @@
 #include "reports.h"
 #include "test_mode.h"
 
-volatile int idle_time_ms = 0;
-u32 smoothed_rssi = 0, report_time = 0;
-u8 data_frame_seen = 0;
-
-u32 image_file_size = 0;
-VendorFrame usb_ep0_rx_buffer = {{0}};
-
 void receiver_cycle(void)
 {
     poll_usb();
@@ -30,12 +23,9 @@ void receiver_cycle(void)
         service_motion();
         if (receiver_config.report_stats == REPORT_STATS_RUNNING && clock_time_exceed(report_time, 1000000)) {
             DiagnosticReport message = {{SYNC_FIRST, SYNC_SECOND, CMD_REPORT_STATS, DIAG_SAMPLE, 0, 2, 0xfe}};
-            message.usb.received.low = report_count;
-            message.usb.received.high = report_count >> 8;
-            message.usb.sent.low = sent_total;
-            message.usb.sent.high = sent_total >> 8;
-            message.usb.busy.low = busy_count;
-            message.usb.busy.high = busy_count >> 8;
+            message.usb.received = counter_bytes(report_count);
+            message.usb.sent = counter_bytes(sent_total);
+            message.usb.busy = counter_bytes(busy_count);
             send_controller(message.bytes, sizeof message);
             busy_count = sent_total = report_count = 0;
             report_time = clock_time();

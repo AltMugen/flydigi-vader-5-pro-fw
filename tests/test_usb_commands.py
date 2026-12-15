@@ -8,31 +8,28 @@ from struct import pack_into
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
-from match import ELF, TARGET
-from tc32 import Routine, images, symbol_addresses, u
+from match import TARGET
+from tc32 import IO, RAM, Routine, firmware, offset, symbols, u
 
-RAM = 0x840000
-IO = 0x800000
 REQUEST = RAM + 0x3E00
 EP2_DATA, EP2_CTRL = IO + 0x11A, IO + 0x122
 EP3_DATA, EP3_CTRL = IO + 0x11B, IO + 0x123
-SYMBOL = symbol_addresses(ELF.read_bytes())
-TONE = SYMBOL["tone_test"] - RAM
+TONE = symbols["tone_test"] - RAM
 if TARGET == "controller":
-    MODE, ENABLED = SYMBOL["app_config"] - RAM + 10, 2
+    MODE, ENABLED = symbols["app_config"] - RAM + 10, 2
 else:
-    MODE, ENABLED = SYMBOL["receiver_config"] - RAM + 6, 1
+    MODE, ENABLED = symbols["receiver_config"] - RAM + 6, 1
 
 
 class Output(Routine):
     def __init__(self, rom):
-        super().__init__(rom, SYMBOL["handle_output"])
+        super().__init__(rom, symbols["handle_output"])
         self.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
 
     def code(self, c, pc, n, arg):
-        if pc == SYMBOL["rf_emi_stop"]:
+        if pc == symbols["rf_emi_stop"]:
             self.calls.append("stop")
-        elif pc == SYMBOL["sleep_us"]:
+        elif pc == symbols["sleep_us"]:
             self.calls.append(c.reg_read(UC_ARM_REG_R0))
         else:
             return super().code(c, pc, n, arg)
@@ -56,13 +53,12 @@ def assert_reply(writes, expected):
 
 def desktop():
     """One EP2 report per tick, starting at the first pending slot after the last success."""
-    stock, linked = (Routine(rom, SYMBOL["desktop_timer"]) for rom in images())
-    for vm in (stock, linked):
-        vm.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
-    active = SYMBOL["desktop_active" if TARGET == "controller" else "usb_enabled"] - RAM
-    cursor = SYMBOL["next_desktop"] - RAM
-    pending = SYMBOL["desktop_dirty_mask"] - RAM
-    wheel = SYMBOL["wheel"] - RAM
+    linked = Routine(firmware(), symbols["desktop_timer"])
+    linked.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
+    active = symbols["desktop_active" if TARGET == "controller" else "usb_enabled"] - RAM
+    cursor = symbols["next_desktop"] - RAM
+    pending = symbols["desktop_dirty_mask"] - RAM
+    wheel = symbols["wheel"] - RAM
     reports = (
         bytes([3, 5, 127, 129, 255]),
         bytes([1, 2, 0, 4, 5, 6, 0, 0, 0]),
@@ -74,13 +70,11 @@ def desktop():
         ram = bytearray(0x4000)
         ram[active], ram[cursor], ram[pending], ram[wheel] = enabled, start, mask, 255
         # FullInput starts with 16 bytes of gamepad fields.
-        pack_into("<Bhh7B", ram, SYMBOL["desktop_input"] - RAM + 16,
+        pack_into("<Bhh7B", ram, symbols["desktop_input"] - RAM + 16,
                   0xE5, 300, -300, 2, 4, 5, 6, 0x17, 0xBA, 0xCC)
-        for vm in (stock, linked):
-            vm.c.mem_write(IO + 0x10B, b"\x01")
-            vm.c.mem_write(EP2_CTRL, bytes([busy]))
+        linked.c.mem_write(IO + 0x10B, b"\x01")
+        linked.c.mem_write(EP2_CTRL, bytes([busy]))
         writes, state = linked.call(bytes(ram))
-        assert stock.call(bytes(ram)) == (writes, state)
         expected = b""
         if enabled and mask and not busy:
             order = [(start + i) % 4 for i in range(4)]
@@ -97,9 +91,9 @@ def desktop():
     print(f"{TARGET} desktop: {count} EP2 priority, mask, wheel and busy cases passed")
 
 
-def version(stock, linked):
+def version(linked):
     if TARGET == "dongle":
-        from test_receiver import Trace, initial, offset
+        from test_receiver import Trace, initial
         trace = Trace()
         prefix = bytes.fromhex("5a a5 e0 01 00 02 00 85 04")
     else:
@@ -109,11 +103,10 @@ def version(stock, linked):
         ram = initial() if TARGET == "dongle" else bytearray(0x4000)
         ram[REQUEST - RAM:REQUEST - RAM + 3] = bytes.fromhex("5a a5 e0")
         result = linked.run(ram, busy)
-        assert stock.run(ram, busy) == result
         writes, state, calls = result
         assert not calls
         if TARGET == "controller":
-            assert SYMBOL["report_version"] in linked.visited
+            assert symbols["report_version"] in linked.visited
         else:
             assert_reply(writes, b"")
             assert state[offset("version_reply_needed")] == 1
@@ -124,7 +117,7 @@ def version(stock, linked):
     print(f"{TARGET} E0: device, version, checksum, padding and busy EP3 matched")
 
 
-def tone(stock, linked):
+def tone(linked):
     count = 0
     # Start in idle, waiting for start, running or waiting for restart.
     for phase, op, power, busy in product(range(4), (0, 1, 2, 3, 4, 255), (0, 63, 64, 255), (0, 1)):
@@ -136,8 +129,7 @@ def tone(stock, linked):
         ram[TONE:TONE + 4] = bytes([phase, channel, level, 0xA7])
         ram[REQUEST - RAM:REQUEST - RAM + 7] = bytes([0x5A, 0xA5, 0xF3, 4, op, power, 37])
         result = linked.run(ram, busy)
-        assert stock.run(ram, busy) == result, (phase, op, power, busy)
-        assert SYMBOL["report_mode"] in linked.visited
+        assert symbols["report_mode"] in linked.visited
         writes, state, calls = result
 
         accepted = op <= 3 and power < 64
@@ -162,6 +154,6 @@ def tone(stock, linked):
 
 if __name__ == "__main__":
     desktop()
-    stock, linked = map(Output, images())
-    version(stock, linked)
-    tone(stock, linked)
+    linked = Output(firmware())
+    version(linked)
+    tone(linked)

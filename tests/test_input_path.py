@@ -1,12 +1,9 @@
-"""Offline regression tests for the stock controller-side UART -> USB path.
+"""Check the controller UART to USB path with explicit MMIO input values."""
 
-Use the factory code as well as the reconstruction. MMIO is ordinary emulator RAM
-with explicit input values. No USB controller or radio simulation is implied.
-"""
-
+import random
 import struct
 
-from tc32 import Routine, images, u
+from tc32 import Routine, firmware, initial_ram, offset, region, symbols, u
 
 
 class UsbCall(Routine):
@@ -26,11 +23,10 @@ class UsbCall(Routine):
         return packet
 
 
-def initial(raw):
-    ram = bytearray(0x4000)
-    ram[0x2B00:0x2D9C] = raw[0x680C:0x6AA8]
-    ram[0x2C26] = 1  # direct USB path
-    ram[0x2C58] = 2  # stock axis mode
+def initial():
+    ram = initial_ram()
+    ram[offset("desktop_active")] = 1  # direct USB path
+    ram[offset("axis_mode")] = 2  # stock axis mode
     return ram
 
 
@@ -39,25 +35,25 @@ def input_message(ram, buttons=0, flags=1, kind=16, corrupt=False):
     b[:5] = bytes([0x5A, 0xA5, 0xEE, kind, flags])
     struct.pack_into("<H", b, 5, buttons)
     b[31] = (sum(b[2:31]) + corrupt) & 255
-    ram[0x3300:0x3324] = struct.pack("<I", 32) + b
+    ram[region("uart_rx_frame", 36)] = struct.pack("<I", 32) + b
     return b
 
 
 def cached_release(raw):
-    parser = UsbCall(raw, 0xFC0)
+    parser = UsbCall(raw, symbols["parse_input"])
     want_down = bytes([0, 20, 0, 16]) + bytes(16)
     want_up = bytes([0, 20]) + bytes(18)
     for busy in (False, True):
-        ram = initial(raw)
+        ram = initial()
         input_message(ram, 0x1000, corrupt=True)
         assert not parser.invoke(ram, 1) and not parser.result
         input_message(ram, 0x1000)
         assert parser.invoke(ram, 1) == want_down and parser.result == 1
-        assert ram[0x340C:0x3420] == want_down
+        assert ram[region("last_xinput_report", 20)] == want_down
         input_message(ram, 0)
         up = parser.invoke(ram, 1, busy=busy)
         assert up == (b"" if busy else want_up)
-        assert ram[0x340C:0x3420] == want_up
+        assert ram[region("last_xinput_report", 20)] == want_up
         for _ in range(10):
             input_message(ram, 0)
             assert not parser.invoke(ram, 1, busy=False)
@@ -70,26 +66,26 @@ def cached_release(raw):
             len(up),
             "cached neutral, no retry for 10 identical reports, next change sent",
         )
-    ram = initial(raw)
-    ram[0x2C26] = 0
+    ram = initial()
+    ram[offset("desktop_active")] = 0
     input_message(ram, 0x1000)
-    assert not parser.invoke(ram, 1) and ram[0x3483] == 1
-    assert ram[0x340C:0x3420] == bytes(20)
+    assert not parser.invoke(ram, 1) and ram[offset("ee_cache_pending")] == 1
+    assert ram[region("last_xinput_report", 20)] == bytes(20)
     print("non-direct path staged the report without using the EP1 cache")
 
 
 def direct_paths(raw):
-    parser = UsbCall(raw, 0xFC0)
-    timer = UsbCall(raw, 0xE54)
-    ram = initial(raw)
+    parser = UsbCall(raw, symbols["parse_input"])
+    timer = UsbCall(raw, symbols["desktop_timer"])
+    ram = initial()
 
     def post(flags, extra=None, tick=100):
         b = input_message(ram, flags=flags)
         if extra:
-            for offset, value in extra.items():
-                b[offset] = value
+            for pos, value in extra.items():
+                b[pos] = value
         b[31] = sum(b[2:31]) & 255
-        ram[0x3304:0x3324] = b
+        ram[region("uart_rx_frame", 32, 4)] = b
         parser.invoke(ram, 1, tick=tick)
         assert parser.result == 1
 
@@ -97,11 +93,11 @@ def direct_paths(raw):
     pressed = bytes([1, 2, 0, 4, 5, 6, 0, 0, 0])
     neutral = bytes([1]) + bytes(8)
     post(4, {24: 2, 25: 4, 26: 5, 27: 6})
-    assert ram[0x3258] == 4
+    assert ram[offset("desktop_dirty_mask")] == 4
     assert not timer.invoke(ram, 2, busy=True, tick=101)
-    assert ram[0x3258] == 4
+    assert ram[offset("desktop_dirty_mask")] == 4
     assert timer.invoke(ram, 2, tick=102) == pressed
-    assert not ram[0x3258]
+    assert not ram[offset("desktop_dirty_mask")]
     assert not timer.invoke(ram, 2, tick=3200100)
     assert timer.invoke(ram, 2, tick=3200101) == neutral
     assert not timer.invoke(ram, 2, tick=3200102)
@@ -111,24 +107,24 @@ def direct_paths(raw):
     assert timer.invoke(ram, 2, tick=103) == neutral
     post(2, {8: 0xFF, 19: 0x22, 20: 200, 21: 0, 22: 0x38, 23: 0xFF})
     assert timer.invoke(ram, 2, tick=101) == bytes([3, 2, 127, 129, 255])
-    assert ram[0x3269] == 0
+    assert ram[offset("wheel")] == 0
     print("desktop: EP2 busy retry, keyboard timeout boundary, explicit release and mouse passed")
 
 
 def radio_queue(raw):
     """Force five UART messages to arrive before the first radio command is retired."""
-    parser = UsbCall(raw, 0xFC0)
-    stage, pop = Routine(raw, 0x47B4), Routine(raw, 0x36C0)
-    queue = 0x2D7C
-    ram = initial(raw)
-    ram[0x2C26] = 2  # USB IRQ path
-    ram[0x3866] = 1  # radio mode
+    parser = UsbCall(raw, symbols["parse_input"])
+    stage, pop = Routine(raw, symbols["stage_command"]), Routine(raw, symbols["queue_pop"])
+    queue = offset("radio_command_queue")
+    ram = initial()
+    ram[offset("desktop_active")] = 2  # USB IRQ path
+    ram[offset("app_config") + 10] = 1  # radio mode
     # Five ordinary gamepad reports update the EE cache independently of the queue.
     for buttons in range(1, 6):
         input_message(ram, buttons)
         sent = parser.invoke(ram, 1)
         assert not sent and parser.result
-        assert ram[0x3465:0x3467] == struct.pack("<H", buttons)
+        assert ram[region("ee_cache", 2, 5)] == struct.pack("<H", buttons)
     assert ram[queue + 6 : queue + 8] == b"\0\0"
 
     commands = []
@@ -142,7 +138,7 @@ def radio_queue(raw):
     # Pop once per completed command, bypassing the two sequence changes.
     for index in (4, 1, 2, 3, 4):
         _, out = stage.call(bytes(ram))
-        assert stage.result and out[0x2C02:0x2C22] == commands[index]
+        assert stage.result and out[region("tx", 32, 6)] == commands[index]
         ram[: len(out)] = out
         _, out = pop.call(bytes(ram), 0x840000 + queue)
         ram[: len(out)] = out
@@ -151,16 +147,12 @@ def radio_queue(raw):
     print("radio queue: gamepad reports bypass it, five pending axis commands stage as 5 2 3 4 5")
 
 
-def compare_parsers():
-    import random
-
+def input_transitions(raw):
     rng = random.Random(0x1048)
-    a, b = images()
-    parsers = [UsbCall(raw, 0xFC0) for raw in (a, b)]
-    timers = [UsbCall(raw, 0xE54) for raw in (a, b)]
+    parser = UsbCall(raw, symbols["parse_input"])
+    timer = UsbCall(raw, symbols["desktop_timer"])
     for direct in (1, 2, 3):
-        # Give each implementation the same initialized RAM. Exercise supported UART messages.
-        states = [initial(a), initial(a)]
+        ram = initial()
         for i in range(192):
             flags = i & 31
             tick = (0xFFFF0000 + i * 61743) & 0xFFFFFFFF
@@ -168,53 +160,47 @@ def compare_parsers():
             kind = [16, 16, 16, 16, 1, 4, 6, 16][i // 32]
             msg[:5] = bytes([0x5A, 0xA5, 0xEE, kind, flags])
             msg[31] = (sum(msg[2:31]) + (1 if i % 23 == 0 else 0)) & 255
-            observations = []
-            for parser, timer, ram in zip(parsers, timers, states):
-                ram[0x2C26] = direct
-                ram[0x3300:0x3324] = struct.pack("<I", 32) + msg
-                sent = parser.invoke(ram, 1, i % 5 == 1, tick)
-                ep2 = timer.invoke(ram, 2, i % 7 == 1, tick)
-                observations.append((parser.result, sent, ep2, bytes(ram[:0x3F80])))
-            if observations[0] != observations[1]:
-                diff = [
-                    hex(0x840000 + j)
-                    for j, (x, y) in enumerate(zip(*[o[3] for o in observations]))
-                    if x != y
-                ]
-                raise AssertionError((direct, i, [o[:3] for o in observations], diff[:12]))
-    print(
-        "UART to USB: 576 transitions with matching status, EP1/EP2 bytes and final non-stack RAM"
-    )
+            ram[offset("desktop_active")] = direct
+            ram[region("uart_rx_frame", 36)] = struct.pack("<I", 32) + msg
+            previous = ram[region("last_uart_input", 32)]
+            sent = parser.invoke(ram, 1, i % 5 == 1, tick)
+            ep2 = timer.invoke(ram, 2, i % 7 == 1, tick)
+            valid = i % 23 != 0
+            assert parser.result == valid
+            assert ram[region("last_uart_input", 32)] == (msg if valid else previous)
+            if sent:
+                assert direct == 1 and valid and i % 5 != 1 and len(sent) == 20
+            if ep2:
+                assert direct == 1 and i % 7 != 1 and ep2[0] in (1, 3, 4, 5)
+    print("UART to USB: 576 transitions, checksum handling and endpoint routing passed")
 
 
 def score_channels():
-    scorers = [Routine(raw, 0x4310) for raw in images()]
+    scorer = Routine(firmware(), symbols["score_channels"])
     for index in range(10):
         for score in [0, 1, 159, 160, 161, 65535]:
             ram = bytearray(0x4000)
-            ram[0x3060] = 1
-            struct.pack_into("<H", ram, 0x2F70 + 2 * index, score // 2)
+            ram[offset("hop_state")] = 1
+            struct.pack_into("<H", ram, offset("current_misses") + 2 * index, score // 2)
             for trial in range(2):
                 if trial:
-                    struct.pack_into("<H", ram, 0x2F70 + 2 * index, score - score // 2)
-                results = [s.call(bytes(ram)) for s in scorers]
-                assert results[0] == results[1]
-                ram[:0x3FC0] = results[0][1]
+                    struct.pack_into("<H", ram, offset("current_misses") + 2 * index, score - score // 2)
+                _, state = scorer.call(bytes(ram))
+                ram[:len(state)] = state
                 change = trial and index not in (0, 3, 6) and score >= 160
-                assert ram[0x3060] == (2 if change else 1)
-                assert ram[0x2BD8] == (index if change else 0)
-                assert ram[0x307C] == int(bool(change))
-                assert ram[0x2F92] == (0 if trial else 1)
+                assert ram[offset("hop_state")] == (2 if change else 1)
+                assert ram[offset("target_channel_index")] == (index if change else 0)
+                assert ram[offset("rf_hop_phase")] == int(bool(change))
+                assert ram[offset("scan_round_count")] == (0 if trial else 1)
                 if trial:
-                    assert ram[0x2F58:0x2F6C] == bytes(20)
+                    assert ram[region("rolling_misses", 20)] == bytes(20)
     print("channel scores: 120 passes across all ten indices and six totals")
 
 
 if __name__ == "__main__":
-    for name, image in zip(("factory", "ELF"), images()):
-        print(name)
-        cached_release(image)
-        direct_paths(image)
-        radio_queue(image)
-    compare_parsers()
+    image = firmware()
+    cached_release(image)
+    direct_paths(image)
+    radio_queue(image)
+    input_transitions(image)
     score_channels()

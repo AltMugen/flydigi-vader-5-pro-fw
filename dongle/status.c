@@ -5,15 +5,20 @@
 #include "scheduler.h"
 #include "reports.h"
 
-u16 normal_frames = 0;
-UsbStatus previous_usb = USB_INITIAL;
-u8 received = 0;
-
-u8 reserved_before_reply[4];
-u8 reply_bytes[REPLY_CAPACITY];
 UsbStatus usb_enabled;
-u8 reserved_after_usb[12];
-u16 input_stats[4];
+static UsbStatus previous_usb;
+u16 report_count, sent_total, busy_count;
+u32 report_time;
+u8 received;
+static u8 link_active;
+static volatile u8 link_tick_ready;
+static LinkPhase link_phase = LINK_STARTUP;
+static u16 startup_delay = STARTUP_TICKS;
+static u16 disconnect_delay;
+u16 link_events, rx_valid_total, tx_count, rx_frame_irqs, rx_bad_checksums;
+u16 io_counter_12;
+static u16 fast_slot_count, slow_ticks;
+static u32 stats_start_tick;
 
 void init_io_receiver(void)
 {
@@ -79,18 +84,13 @@ void reset_link(void)
 static inline int refresh_link(void)
 {
     /* service_link clears the frame count once per statistics window. */
-    if (!rx_valid_total)
-        link_active = 0;
-    else
-        link_active = 1;
+    link_active = rx_valid_total != 0;
     if (!link_active)
         return 0;
 
     usb_dp_pullup_en(1);
     link_phase = LINK_MONITOR;
     disconnect_delay = DISCONNECT_TICKS;
-    /* The firmware writes link_active again after updating the timer. */
-    link_active = 1;
     return 1;
 }
 
@@ -109,14 +109,12 @@ void tick_link(void)
         }
     }
 
-    /* The stock handler reads the phase again after reset_link. */
     if (link_phase != LINK_STARTUP)
         return;
     if (!startup_delay) {
         link_phase = LINK_MONITOR;
         if (!link_active && !receiver_config.test_enabled) {
             usb_dp_pullup_en(0);
-            link_timeout();
         }
     } else
         --startup_delay;
@@ -146,4 +144,22 @@ void count_report(ReportEvent event)
         ++sent_total;
     else if (event == REPORT_BUSY)
         ++busy_count;
+}
+
+_attribute_ram_code_sec_ void timer_tick(void)
+{
+    tick_link();
+    tick_input();
+    if (!pairing) {
+        if (hold_ticks)
+            --hold_ticks;
+        if (link_established) {
+            tick_connected();
+            if (timer_period == 500)
+                ++fast_slot_count;
+            else
+                ++slow_ticks;
+            link_tick_ready = 1;
+        }
+    }
 }

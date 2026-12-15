@@ -1,8 +1,7 @@
 """Check the complete one-second statistics reset in a TC32 trace."""
-from match import ELF, TARGET
-from tc32 import symbol_addresses
+from match import TARGET
+from tc32 import symbols
 
-symbols = symbol_addresses(ELF.read_bytes())
 stats_tick = symbols.get("stats_tick")
 counters = [symbols["usb_counter"], symbols["window_events"]]
 counters.extend(symbols["input_stats"] + 2 * i for i in range(4))

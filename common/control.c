@@ -4,12 +4,11 @@
 #include "usb_descriptors.h"
 #include "usb_config.h"
 
-/* USB_Demo declares both custom words even when its optional register
- * handler is disabled. Neither F5 image has a direct reference to them. */
+/* Feature report ID 5 appends these bytes after 04 55 91 01. */
+static u8 hid_info[4];
+
 u8 host_keyboard_status;
 u8 host_cmd[EP_CONTROL_SIZE];
-u32 custom_read_dat;
-u32 custom_reg_cmd;
 u8 edp_toggle[8];
 
 enum {
@@ -62,7 +61,7 @@ void route_report(u8 *p, u32 len)
     if (len > 1 && p) {
         if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND)
             track_output(p, len);
-        else if (!p[0] && p[1] == XINPUT_OUTPUT_SIZE && output_active(p, len))
+        else if (!p[0] && p[1] == XINPUT_OUTPUT_SIZE && output_active())
             return;
     }
     handle_output(p, len);

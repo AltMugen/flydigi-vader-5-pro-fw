@@ -26,19 +26,19 @@ union {
     ModeRequest mode;
     Report report;
 } host_frame;
-u8 reserved_after_frame[46];
-u16 usb_counter;
+
+static u8 short_command_packets[8][8];
+Queue short_queue = QUEUE_INIT(short_command_packets);
+u8 axis_mode = 2;
 
 /* Report state shared between UART reception and radio transmission. */
 static XReport xinput_packet_data;
-Report ee_cache = {{0}};
+static Report last_ef_report, ee_cache;
 static u8 pending_xinput_report;
-u8 ee_group_mask = 0;
+static u8 ee_group_mask;
 static u8 ef_cache_pending;
-u8 ee_cache_pending = 0;
-Command command_storage[COMMAND_SLOTS] = {};
-u16 report_timeout = 0;
-Command reply_storage[COMMAND_SLOTS] = {};
+static u8 ee_cache_pending;
+u16 report_timeout;
 static u8 pending_short;
 
 _attribute_ram_code_sec_ void decay(void)
@@ -97,8 +97,8 @@ _attribute_ram_code_sec_ void stage_short(const u8 *p)
 
 _attribute_ram_code_sec_ void stage_ee(const Report *packet)
 {
-    const FullInput *in = (const FullInput *)packet->payload;
-    FullInput *out = (FullInput *)ee_cache.payload;
+    const FullInput *in = &packet->input;
+    FullInput *out = &ee_cache.input;
     u8 flags = in->groups;
     u8 desktop_groups = flags & GROUP_DESKTOP;
     ee_cache.sync[0] = packet->sync[0];
@@ -130,30 +130,24 @@ _attribute_ram_code_sec_ void stage_ee(const Report *packet)
         }
         if (flags & CONSUMER)
             out->consumer = in->consumer;
-        if (flags & SYSTEM) {
-            out->system.bits = in->system.bits;
-            /* The original also copies the high system byte separately. */
-            ee_cache.input.system.high = packet->input.system.high;
-        }
+        if (flags & SYSTEM)
+            out->system = in->system;
     } else {
         ee_group_mask = 0;
-        clear_extra(out, &ee_cache.input.system.high);
+        clear_extra(out);
         out->extra &= 255;
     }
     ee_cache_pending = 1;
 }
 
-void report_mode(const ModeRequest *request, u8 n)
+void report_mode(const ModeRequest *request)
 {
-    (void)n;
     reply_test_mode(request);
 }
 
-void report_version(const u8 *p, u8 n)
+void report_version(void)
 {
-    (void)p;
-    (void)n;
-    VersionReply reply = {0};
+    VersionReply reply = {.sync = {0}};
     fill_version_reply(&reply, VERSION_CONTROLLER, RF_VERSION_LO, RF_VERSION_HI);
     send_controller((const u8 *)&reply, sizeof reply);
 }
@@ -163,7 +157,6 @@ void handle_output(const u8 *src, u32 len)
     u8 n = len;
     if (n > REPORT_SIZE)
         return;
-    host_payload_length = n;
     Report *report = &host_frame.report;
     u8 *p = host_frame.bytes;
     memcpy(p, src, n);
@@ -176,9 +169,9 @@ void handle_output(const u8 *src, u32 len)
         uart_reply(REPORT_SIZE, p);
     } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
         if (report->command == CMD_MODE) {
-            report_mode(&host_frame.mode, n);
+            report_mode(&host_frame.mode);
         } else if (report->command == CMD_VERSION) {
-            report_version(p, n);
+            report_version();
         } else {
             report->checksum = report_checksum(p);
             uart_reply(REPORT_SIZE, p);
@@ -208,18 +201,27 @@ void clear_pending(void)
     ee_cache_pending = 0;
 }
 
-u8 has_ef(void)
-{
-    return ef_cache_pending;
-}
-
-void clear_ef(void)
-{
-    ef_cache_pending = 0;
-}
-
 void forward_ef(void)
 {
     send_controller(last_ef_report.bytes, REPORT_SIZE);
     ef_cache_pending = 0;
+}
+
+/* An in-flight EF may be refreshed. Otherwise alternate EF with EE,
+ * allowing a new EE to replace an already staged frame. */
+_attribute_ram_code_sec_ void select_report(void)
+{
+    if (ef_cache_pending && (ef_in_flight || (!rf_tx_staged && !last_ef))) {
+        tx.report = last_ef_report;
+        ef_cache_pending = 0;
+        if (!ef_in_flight) {
+            ef_in_flight = 1;
+            rf_tx_staged = 1;
+        }
+    } else if (!ef_in_flight && (!rf_tx_staged || ee_cache_pending)) {
+        tx.report = ee_cache;
+        tx.report.input.groups = ee_group_mask | GROUP_GAMEPAD;
+        ee_cache_pending = 0;
+        rf_tx_staged = 1;
+    }
 }

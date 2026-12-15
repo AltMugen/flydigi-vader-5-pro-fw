@@ -1,15 +1,20 @@
-/* Receiver radio setup, listening and pairing. */
-#include <string.h>
+/* Receiver radio setup and DMA interrupts. */
 #include "driver.h"
 #include "radio.h"
 #include "receiver.h"
 #include "test_mode.h"
+#include "radio_frame.h"
 
-int power_ctrl_state = 0;
+int power_ctrl_state;
+volatile u32 tx_power_timer;
+static volatile u8 last_channel;
+TxPhase phase = TX_WAIT_REPLY;
 
-RxSlot slots[RX_SLOT_COUNT];
-u8 reserved_after_slots[36];
-u32 last_id;
+/* Each RX slot and the shared TX response are addressed directly by DMA. */
+RxSlot slots[RX_SLOT_COUNT] _attribute_aligned_(4);
+Response response _attribute_aligned_(4);
+RxSlot *volatile frame;
+static u32 rx_slot_index;
 
 void setup_radio(void)
 {
@@ -36,45 +41,73 @@ void setup_radio(void)
     reset_tone();
 }
 
-static inline int finish_pairing(void)
+_attribute_ram_code_sec_ void listen(void)
 {
-    pair_callback = check_id;
-    return 1;
+    int changed = last_channel != channel_index;
+    if (changed)
+        reg_gpio_pd_out ^= BIT(3);
+    phase = TX_WAIT_REPLY;
+    if (changed)
+        reg_gpio_pb_out |= BIT(2);
+    rf_set_tx_rx_off();
+    power_change();
+    radio_power();
+    tune(channel_index);
+    rf_set_rxmode();
+    if (changed)
+        reg_gpio_pb_out &= ~BIT(2);
+    last_channel = channel_index;
 }
 
-int accept_pair(const RxSlot *rx)
+_attribute_ram_code_sec_ void start_response(int length)
 {
-    u8 level = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
-    if (!smoothed_rssi)
-        smoothed_rssi = level;
-    int delta = recent_pair_rssi - level;
-    if ((delta < 0 ? -delta : delta) <= 16)
-        smoothed_rssi = (smoothed_rssi * 2 + level) / 3;
-    recent_pair_rssi = level;
-    if (smoothed_rssi > (unsigned)(46 - settings.rssi_threshold)) {
-        const PairPacket *request = &rx->pairing;
-        if (peer && peer == request->controller_token) {
-            ++confirmations;
-        } else {
-            if (!peer)
-                peer = request->controller_token;
-            confirmations = 0;
-            pair_state = 0;
-        }
-        if (confirmations >= 2) {
-            response.type = RF_KIND_PAIR;
-            u32 id = receiver_id;
-            for (int i = 0; i < 4; ++i)
-                response.payload[i] = id >> (8 * i);
-            for (int i = 0; i < 4; ++i)
-                response.payload[i + 4] = peer >> (8 * i);
-            response.length = PAIR_RADIO_LENGTH;
-            response.dma_length = PAIR_DMA_LENGTH;
-            if (!pair_state)
-                return finish_pairing();
-            start_response(PAIR_RADIO_LENGTH);
-            return finish_pairing();
-        }
+    phase = TX_SENDING;
+    reg_gpio_pd_out |= BIT(2);
+    response.dma_length = length + 1;
+    response.length = length;
+    rf_set_tx_pipe(0);
+    rf_set_tx_rx_off();
+    rf_start_stx(&response, clock_time());
+}
+
+_attribute_ram_code_sec_ int verify_frame(const u8 *data)
+{
+    return frame_checksum_error(data);
+}
+
+_attribute_ram_code_sec_ void rx_done(void)
+{
+    phase = TX_RECEIVED;
+    ++rx_frame_irqs;
+    reg_gpio_pa_out |= BIT(4);
+    /* Hand the other DMA slot to the radio before parsing this frame. */
+    frame = &slots[rx_slot_index];
+    rx_slot_index = (rx_slot_index + 1) & (RX_SLOT_COUNT - 1);
+    rf_rx_buffer_set(slots[rx_slot_index].dma, sizeof slots[0], 0);
+    RxSlot *rx = frame;
+    if (RF_NRF_ESB_PACKET_CRC_OK(rx->dma) && RF_NRF_ESB_PACKET_LENGTH_OK(rx->dma)) {
+        int accepted = pairing && (rx->packet.kind & RF_KIND_MASK) == RF_KIND_PAIR
+                           ? accept_pair(rx)
+                           : parse_frame(rx);
+        if (accepted)
+            idle_time_ms = 0;
+        /* Reload the shared pointer after dispatch, as in the stock ISR. */
+        rx = frame;
+    } else
+        ++rx_bad_checksums;
+    rx->dma[0] = 1;
+    reg_gpio_pa_out &= ~BIT(4);
+}
+
+_attribute_ram_code_sec_ void tx_done(void)
+{
+    reg_gpio_pd_out &= ~BIT(2);
+    if (!pairing) {
+        link_established = 1;
+        ++link_events;
     }
-    return 0;
+    ++tx_count;
+    if (!hold_ticks)
+        ++active_tx_total;
+    listen();
 }

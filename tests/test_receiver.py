@@ -1,6 +1,5 @@
 """Offline receiver behavior on synthetic radio frames and USB registers.
 
-Compare the factory file and linked ELF, including the order of writes. The
 DMA and radio start calls are recorded without modeling hardware or timing.
 """
 
@@ -8,25 +7,20 @@ import struct
 from itertools import product
 
 from io_stats import check_io_stats
-from match import ELF, TARGET
-from tc32 import IO, RAM, Routine, images, initial_ram, symbol_addresses, u, watch_reserved
+from match import TARGET
+from tc32 import IO, RAM, Routine, firmware, initial_ram, offset, symbols, u
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
 EP_DATA = IO + 0x118
 EP_CTRL = IO + 0x120
 SLOT_BYTES = 80
-ELF_BYTES = ELF.read_bytes()
-ADDRESS = symbol_addresses(ELF_BYTES)
-
-
-def offset(name):
-    address = ADDRESS[name]
-    assert RAM <= address < RAM + 0x4000
-    return address - RAM
+SCRATCH = 0x1000
+PENDING = struct.Struct("<40s4BI")  # data, length, active, attempts, token, start
+KIND, SLOT, TOKEN, SEQUENCE = range(4)
 
 
 def initial():
-    state = initial_ram(ELF_BYTES)
+    state = initial_ram()
     state[offset("usb_enabled")] = 1
     state[offset("reply_size")] = 3
     return state
@@ -34,25 +28,24 @@ def initial():
 
 class Receiver(Routine):
     def __init__(self, rom, entry):
-        super().__init__(rom, ADDRESS[entry])
-        watch_reserved(self.c)
+        super().__init__(rom, symbols[entry])
         self.c.mem_map(IO, 0x2000, u.UC_PROT_READ | u.UC_PROT_WRITE)
 
     def code(self, c, pc, n, arg):
-        if pc == ADDRESS["rf_rx_buffer_set"]:
+        if pc == symbols["rf_rx_buffer_set"]:
             self.calls.append(("rx", *(c.reg_read(UC_ARM_REG_R0 + i) for i in range(3))))
-        elif pc == ADDRESS["start_response"]:
+        elif pc == symbols["start_response"]:
             self.calls.append(("tx", c.reg_read(UC_ARM_REG_R0)))
-        elif pc == ADDRESS["analog_read"]:
+        elif pc == symbols["analog_read"]:
             assert c.reg_read(UC_ARM_REG_R0) == 0x0B
             c.reg_write(UC_ARM_REG_R0, self.pullup)
-        elif pc == ADDRESS["analog_write"]:
+        elif pc == symbols["analog_write"]:
             assert c.reg_read(UC_ARM_REG_R0) == 0x0B
             self.pullup = c.reg_read(UC_ARM_REG_R1)
             self.calls.append(("pullup", self.pullup))
-        elif pc == ADDRESS["sleep_us"]:
+        elif pc == symbols["sleep_us"]:
             self.calls.append(("delay", c.reg_read(UC_ARM_REG_R0)))
-        elif pc == ADDRESS["__udivsi3"]:
+        elif pc == symbols["__udivsi3"]:
             a, b = (c.reg_read(UC_ARM_REG_R0 + i) for i in range(2))
             c.reg_write(UC_ARM_REG_R0, a // b)
         else:
@@ -73,19 +66,18 @@ class Receiver(Routine):
 
 class Trace:
     def __init__(self):
-        self.roms = images()
+        self.rom = firmware()
         self.runners = {}
         self.count = 0
 
     def run(self, name, ram, *args, tick=0, busy_ep=0, result=None):
         if name not in self.runners:
-            self.runners[name] = [Receiver(rom, name) for rom in self.roms]
-        stock, built = [r.invoke(ram, args, tick, busy_ep) for r in self.runners[name]]
-        assert stock == built, (name, self.count)
+            self.runners[name] = Receiver(self.rom, name)
+        runner = self.runners[name]
+        state, writes, calls = runner.invoke(ram, args, tick, busy_ep)
         if result is not None:
-            assert all(r.result == result for r in self.runners[name]), (name, self.count, result)
+            assert runner.result == result, (name, self.count, result)
         self.count += 1
-        state, writes, calls = built
         ram[:len(state)] = state
         return writes, calls
 
@@ -109,7 +101,7 @@ def receive(trace, ram, body, kind=2, *, bad_crc=False, bad_length=False):
     slot, index = stage_frame(ram, body, kind, bad_crc=bad_crc, bad_length=bad_length)
     _, calls = trace.run("rx_done", ram)
     other = index ^ 1
-    assert calls[0] == ("rx", ADDRESS["slots"] + SLOT_BYTES * other, SLOT_BYTES, 0)
+    assert calls[0] == ("rx", symbols["slots"] + SLOT_BYTES * other, SLOT_BYTES, 0)
     assert struct.unpack_from("<I", ram, offset("rx_slot_index"))[0] == other
     assert struct.unpack_from("<I", ram, offset("frame"))[0] == RAM + slot
     assert ram[slot] == 1
@@ -167,11 +159,10 @@ def link_timers(trace):
             present = elapsed == 16000000
             check_io_stats(writes, not present)
             assert struct.unpack_from("<H", ram, offset("rx_valid_total"))[0] == (256 if present else 0)
-            writes, calls = trace.run("tick_link", ram)
+            _, calls = trace.run("tick_link", ram)
             assert calls == ([("pullup", 0xB5)] if present else [])
             assert ram[phase] == 1 and ram[active] == present
             assert struct.unpack_from("<H", ram, disconnect)[0] == 1999 + present
-            assert [v for a, n, v in writes if a == RAM + active] == ([1, 1] if present else [0])
 
     # Both countdowns act on the tick after reaching zero. Only a lost
     # established link resets the queues and feedback repeats.
@@ -198,7 +189,7 @@ def channel_report(trace):
     channels = bytes(range(7, 77, 7))
     samples = bytes(x for i, ch in enumerate(channels) for x in (ch, 60 + i))
     expected = bytes.fromhex("5aa5f90100") + samples + bytes(7)
-    src = 0x3900
+    src = SCRATCH
     for start, elapsed, busy in product((0, 0xFFFF0000), (1600000, 1600001), (0, 3)):
         ram = initial()
         ram[offset("hop_channels"):offset("hop_channels") + 10] = channels
@@ -287,9 +278,9 @@ def queued_replies(trace):
 def special_output(trace):
     # Command 12 has a separate single slot. A newer packet replaces it
     # while queued commands continue to take precedence.
-    src, saved = 0x3900, offset("special_packet")
+    src, saved = SCRATCH, offset("special_packet")
     flag, out = offset("special_packet_ready"), offset("reply_bytes")
-    for n, queued in product((4, 8, 32), (False, True)):
+    for n, queued in product((4, 8, 32, 36), (False, True)):
         ram = initial()
         ram[offset("sequence")] = 0x72
         for value in (3, 5):
@@ -308,7 +299,7 @@ def special_output(trace):
             assert ram[flag] == 1 and ram[out + 2] == 0x53
             ram[q + 7] = 1
         trace.run("schedule_response", ram)
-        assert not ram[flag] and ram[offset("sent_kind")] == 3
+        assert not ram[flag] and ram[offset("sent_reply") + KIND] == 3
         assert ram[out:out + n + 2] == packet + bytes([0x72, 0])
         trace.run("schedule_response", ram)
         assert ram[offset("reply_size")] == 3
@@ -428,7 +419,7 @@ def desktop(trace):
 def compare_desktop(trace):
     # The EE packet also contains relative motion between mouse and keyboard.
     # Motion is not part of the held state.
-    held, full = ADDRESS["desktop_held"], ADDRESS["desktop_input"]
+    held, full = symbols["desktop_held"], symbols["desktop_input"]
     fields = ((16, 2), (21, 4), (22, 4), (23, 4), (24, 4), (25, 8), (26, 16), (27, 16))
     for bits, change in product(range(16), (None, *range(len(fields)))):
         mask = bits << 1
@@ -448,7 +439,7 @@ def compare_desktop(trace):
 
 def feedback(trace):
     # The two one-shot pairs enqueue a new command and leave prior repeats intact.
-    src = 0x3900
+    src = SCRATCH
     levels = (0, 1, 0xA9, 0xAA, 0xAB, 0xBA, 0xBB, 0xBC, 0xFF)
     for previous, left, right in product(((0, 0), (7, 8)), levels, levels):
         if (left, right) == (0xAB, 0xBA):
@@ -492,13 +483,13 @@ def usb_feedback(trace):
 
 def repeat_feedback(trace):
     # The 10 ms tick is strict. Finite repeats are consumed even when the queue is busy.
-    src = 0x3900
+    src = SCRATCH
     for busy, moving in product((False, True), repeat=2):
         ram = initial()
         motors = bytes([7, 8]) if moving else bytes(2)
         ram[src:src + 8] = bytes([0, 8, 0]) + motors + bytes(3)
         trace.run("handle_output", ram, RAM + src, 8)
-        queue = ADDRESS["radio_tx_queue"]
+        queue = symbols["radio_tx_queue"]
         first = offset("radio_tx_pool")
         if not busy:
             trace.run("queue_reset", ram, queue)
@@ -522,7 +513,7 @@ def repeat_feedback(trace):
 
 def reconnect(trace):
     # Three recognized motor pairs arm a pull-up cycle on the following output.
-    src = 0x3900
+    src = SCRATCH
     first, second, ordinary = (0xAB, 0xBA), (0xBA, 0xAB), (7, 8)
     for sequence in ((first, second, first), (first,), (first, second)):
         ram = initial()
@@ -577,21 +568,21 @@ def commit_timed_reply(trace):
     # The queue owner can cancel or reuse a slot between selection and commit.
     for slot, active, same_token in product(range(4), (0, 1), (0, 1)):
         ram = initial()
-        ram[offset("next_kind")] = 2
-        ram[offset("next_command_slot")] = slot
-        ram[offset("next_command_token")] = 255
+        ram[offset("next_reply") + KIND] = 2
+        ram[offset("next_reply") + SLOT] = slot
+        ram[offset("next_reply") + TOKEN] = 255
         ram[offset("sequence")] = 37
         trace.run("stage_response", ram)
-        assert ram[offset("staged")] == 1 and ram[offset("staged_slot_token")] == 255
-        status = offset("pending") + 51 * slot + 40
+        assert ram[offset("staged_reply") + KIND] == 2 and ram[offset("staged_reply") + TOKEN] == 255
+        status = offset("pending") + PENDING.size * slot + 41
         ram[status:status + 3] = bytes([active, 4, 255 if same_token else 0])
         trace.run("commit_response", ram)
         accepted = active and same_token
         assert ram[status + 1] == 4 + accepted
-        assert ram[offset("sent_kind")] == (2 if accepted else 0)
-        assert ram[offset("sent_command_slot")] == (slot if accepted else 255)
-        assert ram[offset("last_sent_sequence")] == 37 and ram[offset("sent_token")] == 255
-        assert not ram[offset("staged")] and ram[offset("staged_command_slot")] == 255
+        assert ram[offset("sent_reply") + KIND] == (2 if accepted else 0)
+        assert ram[offset("sent_reply") + SLOT] == (slot if accepted else 255)
+        assert ram[offset("sent_reply") + SEQUENCE] == 37 and ram[offset("sent_reply") + TOKEN] == 255
+        assert not ram[offset("staged_reply") + KIND] and ram[offset("staged_reply") + SLOT] == 255
         before = bytes(ram)
         writes, _ = trace.run("commit_response", ram)
         assert not writes and ram == before
@@ -600,8 +591,8 @@ def commit_timed_reply(trace):
 def acknowledge(trace):
     # A sync frame is long enough to carry an ACK but has no report to route.
     def sync(ram, seq):
-        ram[0x3900:0x3903] = bytes([0xAA, seq, 0])
-        trace.run("route_input", ram, RAM + 0x3900, 3)
+        ram[SCRATCH:SCRATCH + 3] = bytes([0xAA, seq, 0])
+        trace.run("route_input", ram, RAM + SCRATCH, 3)
 
     errors = offset("seq_error_streak")
     queue = offset("radio_tx_queue")
@@ -609,7 +600,7 @@ def acknowledge(trace):
     for seq, remaining in product((37, 255), (0, 1, 2)):
         ram = initial()
         ram[offset("sequence")] = seq
-        ram[offset("sent_kind")] = 1
+        ram[offset("sent_reply") + KIND] = 1
         ram[queue + 6] = 1
         ram[repeats] = remaining
         struct.pack_into("<H", ram, errors, 4999)
@@ -618,27 +609,27 @@ def acknowledge(trace):
         assert ram[offset("sequence")] == (seq + 1) % 256
         assert ram[repeats] == max(0, remaining - 1)
         assert ram[queue + 7] == int(remaining == 1)
-        assert ram[offset("sent_kind")] == int(remaining == 2)
+        assert ram[offset("sent_reply") + KIND] == int(remaining == 2)
         if remaining == 2:
-            assert ram[offset("last_sent_sequence")] == (seq + 1) % 256
+            assert ram[offset("sent_reply") + SEQUENCE] == (seq + 1) % 256
 
     # At the threshold the receiver adopts the peer sequence. Only a
     # queued reply consumes a queue entry, even if more repeats were due.
     for kind, occupied in product((1, 2, 4), (0, 1)):
         ram = initial()
         ram[offset("sequence")] = 19
-        ram[offset("sent_kind")] = kind
-        ram[offset("sent_command_slot")] = 2
+        ram[offset("sent_reply") + KIND] = kind
+        ram[offset("sent_reply") + SLOT] = 2
         ram[queue + 6] = occupied
         ram[repeats] = 2
         struct.pack_into("<H", ram, errors, 4998)
         sync(ram, 82)
         assert struct.unpack_from("<H", ram, errors)[0] == 4999
-        assert ram[offset("sent_kind")] == kind and ram[offset("sequence")] == 19
+        assert ram[offset("sent_reply") + KIND] == kind and ram[offset("sequence")] == 19
         assert not ram[queue + 7]
         sync(ram, 82)
         assert ram[errors:errors + 2] == b"\0\0" and ram[offset("sequence")] == 82
-        assert ram[offset("sent_kind")] == 0 and ram[offset("sent_command_slot")] == 255
+        assert ram[offset("sent_reply") + KIND] == 0 and ram[offset("sent_reply") + SLOT] == 255
         assert ram[queue + 7] == int(kind == 1 and occupied)
         assert ram[repeats] == 2
 
@@ -646,19 +637,18 @@ def acknowledge(trace):
     for slot, current, next_matches in product(range(4), (0, 1), (0, 1)):
         ram = initial()
         for prefix in ("sent", "next"):
-            ram[offset(prefix + "_kind")] = 2
-            ram[offset(prefix + "_command_slot")] = slot
-        ram[offset("sent_token")] = 17
-        ram[offset("next_command_token")] = 17 if next_matches else 18
-        status = offset("pending") + 51 * slot + 40
+            ram[offset(prefix + "_reply") + KIND] = 2
+            ram[offset(prefix + "_reply") + SLOT] = slot
+        ram[offset("sent_reply") + TOKEN] = 17
+        ram[offset("next_reply") + TOKEN] = 17 if next_matches else 18
+        status = offset("pending") + PENDING.size * slot + 41
         ram[status:status + 3] = bytes([1, 2, 17 if current else 18])
         sync(ram, 0)
         assert ram[status] == 1 - current
-        assert ram[offset("sent_kind")] == 0 and ram[offset("sent_command_slot")] == 255
-        assert ram[offset("next_kind")] == (4 if next_matches else 2)
-        assert ram[offset("next_command_slot")] == (255 if next_matches else slot)
-        assert ram[offset("next_command_token")] == (0 if next_matches else 18)
-        assert ram[offset("next_available")] == next_matches
+        assert ram[offset("sent_reply") + KIND] == 0 and ram[offset("sent_reply") + SLOT] == 255
+        assert ram[offset("next_reply") + KIND] == (4 if next_matches else 2)
+        assert ram[offset("next_reply") + SLOT] == (255 if next_matches else slot)
+        assert ram[offset("next_reply") + TOKEN] == (0 if next_matches else 18)
         if next_matches:
             start = offset("reply_bytes")
             assert ram[start:start + 3] == bytes([ram[offset("link_code")], 1, 0])
@@ -667,7 +657,7 @@ def acknowledge(trace):
 def pending_priority(trace):
     """Seed ages and retry counts after filling slots through the USB handler."""
     table = offset("pending")
-    src = 0x3900
+    src = SCRATCH
 
     now = 16
 
@@ -678,7 +668,7 @@ def pending_priority(trace):
 
     def set_age(ram, slot, age):
         start = (now - age) & 0xFFFFFFFF
-        struct.pack_into("<II", ram, table + 51 * slot + 43, start, (start + 480000) & 0xFFFFFFFF)
+        struct.pack_into("<I", ram, table + PENDING.size * slot + 44, start)
 
     # A per-occupancy limit skips the request. Only 30 attempts retire it.
     # Retiring one slot changes the limit for all remaining slots.
@@ -701,15 +691,15 @@ def pending_priority(trace):
             submit(ram, slot)
         for slot, (tries, age) in enumerate(zip(attempts, ages, strict=True)):
             set_age(ram, slot, age * 12)
-            ram[table + 51 * slot + 41] = tries
+            ram[table + PENDING.size * slot + 42] = tries
         trace.run("schedule_response", ram, tick=now)
         for slot, tries in enumerate(attempts):
-            assert ram[table + 51 * slot + 40] == int(tries < 30), (attempts, slot)
+            assert ram[table + PENDING.size * slot + 41] == int(tries < 30), (attempts, slot)
         if selected is None:
-            assert ram[offset("sent_kind")] == 4 and ram[offset("reply_size")] == 3
+            assert ram[offset("sent_reply") + KIND] == 4 and ram[offset("reply_size")] == 3
         else:
-            assert ram[offset("next_kind")] == 2
-            assert ram[offset("next_command_slot")] == selected
+            assert ram[offset("next_reply") + KIND] == 2
+            assert ram[offset("next_reply") + SLOT] == selected
             assert ram[offset("reply_bytes") + 4] == selected
 
     # Replacing the oldest slot wraps its token without disturbing its neighbors.
@@ -718,17 +708,17 @@ def pending_priority(trace):
         submit(ram, slot)
     for slot, age in enumerate((16, 17, 48, 8)):
         set_age(ram, slot, age)
-    ram[table + 51 * 2 + 42] = 255
-    before = ram[table:table + 4 * 51]
+    ram[table + PENDING.size * 2 + 43] = 255
+    before = ram[table:table + 4 * PENDING.size]
     submit(ram, 9)
     for slot in range(4):
-        pos = slot * 51
-        entry = ram[table + pos:table + pos + 51]
+        pos = slot * PENDING.size
+        entry = ram[table + pos:table + pos + PENDING.size]
         if slot == 2:
-            assert entry[4] == 9 and entry[39:43] == bytes([34, 1, 0, 0])
-            assert struct.unpack_from("<II", entry, 43) == (now, now + 480000)
+            assert entry[4] == 9 and entry[40:44] == bytes([34, 1, 0, 0])
+            assert PENDING.unpack(entry)[-1] == now
         else:
-            assert entry == before[pos:pos + 51]
+            assert entry == before[pos:pos + PENDING.size]
 
 
 def pending_commands(trace):
@@ -736,23 +726,23 @@ def pending_commands(trace):
     for start, elapsed in product((100, 0xFFFF0000), (0, 29999, 30000, 30001)):
         ram = initial()
         cmd = b"\x5a\xa5\x57" + bytes(range(3, 32))
-        src = 0x3900
+        src = SCRATCH
         ram[src : src + len(cmd)] = cmd
         trace.run("handle_output", ram, RAM + src, len(cmd), tick=start)
         entry = offset("pending")
         assert ram[entry : entry + 32] == cmd
-        assert ram[entry + 39 : entry + 43] == bytes([34, 1, 0, 1])
+        assert ram[entry + 40 : entry + 44] == bytes([34, 1, 0, 1])
         now = (start + elapsed * 16) & 0xFFFFFFFF
         trace.run("schedule_response", ram, tick=now)
         live = elapsed <= 30000
-        assert ram[entry + 40] == int(live)
+        assert ram[entry + 41] == int(live)
         assert ram[offset("reply_size")] == (34 if live else 3)
         if live:
             trace.run("stage_response", ram)
             trace.run("commit_response", ram)
-            assert ram[entry + 41] == 1
+            assert ram[entry + 42] == 1
             receive(trace, ram, b"\xaa\x00\x00")
-            assert ram[entry + 40] == 0
+            assert ram[entry + 41] == 0
 
 
 if __name__ == "__main__":
@@ -781,4 +771,4 @@ if __name__ == "__main__":
     acknowledge(trace)
     pending_commands(trace)
     pending_priority(trace)
-    print(f"Receiver: {trace.count} matching calls, DMA slots, RAM and ordered writes")
+    print(f"Receiver: {trace.count} calls checked with simulated DMA, RAM and register writes")

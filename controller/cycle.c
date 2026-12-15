@@ -7,16 +7,18 @@
 #include "radio.h"
 #include "test_mode.h"
 
-ToneTest tone_test = {.state = TONE_IDLE};
-u8 startup_pending = 0;
-u8 pairing_enabled = 0;
-u8 update_enabled = 0;
+u32 system_notify_time, sample_start;
+static u32 stats_tick;
+u16 event_count_07, event_count_08;
+u16 unknown_interval_value_11, unknown_interval_value_12, unknown_interval_value_13;
 
-TxPhase transmit_state = TX_IDLE;
-u8 rf_tx_staged = 0;
-u8 ef_in_flight = 0;
-u32 rx_valid_count = 0;
-u16 event_count_09 = 0;
+static u32 channel_stats_tick;
+static ConnectionStatus last_connection_status = STATUS_UNSET;
+u8 link_status_reports;
+
+u8 startup_pending;
+
+u16 event_count_09;
 
 /* A change of mode triggers an EE/F0 report. */
 static ControllerMode previous_mode = MODE_RADIO;
@@ -95,14 +97,10 @@ static inline void update_packet_counts(void)
     if (app_config.packet_counts == COUNTS_RUNNING) {
         if (!clock_time_exceed(sample_start, 1000 * 1000))
             return;
-        u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, DIAG_SAMPLE};
-        const int sent = packet_counter[PACKETS_SENT] + 1;
-        cmd[COUNT_CONTROLLER_TX] = sent;
-        cmd[COUNT_CONTROLLER_TX + 1] = sent >> 8;
-        const u16 received = packet_counter[PACKETS_RECEIVED];
-        cmd[COUNT_CONTROLLER_RX] = received;
-        cmd[COUNT_CONTROLLER_RX + 1] = received >> 8;
-        if (queue_command(&radio_command_queue, cmd, sizeof cmd)) {
+        DiagnosticReport cmd = {{SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, DIAG_SAMPLE}};
+        cmd.packets.controller_tx = counter_bytes(packet_counter.sent + 1);
+        cmd.packets.controller_rx = counter_bytes(packet_counter.received);
+        if (queue_command(&radio_command_queue, cmd.bytes, sizeof cmd)) {
             sample_start = clock_time();
             app_config.packet_counts = COUNTS_SEND_RESET;
         }
@@ -118,14 +116,12 @@ static inline void update_channel_stats(void)
         return;
     channel_stats_tick = clock_time();
     if (app_config.channel_stats == 1 && !queue_size(&radio_command_queue)) {
-        u8 cmd[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, CMD_CHANNEL_STATS, DIAG_SAMPLE};
-        /* Stock samples this volatile counter once per byte. */
-        cmd[offsetof(DiagnosticReport, link.timeouts.low)] = rx_window_timeouts;
-        cmd[offsetof(DiagnosticReport, link.timeouts.high)] = rx_window_timeouts >> 8;
+        DiagnosticReport cmd = {{SYNC_FIRST, SYNC_SECOND, CMD_CHANNEL_STATS, DIAG_SAMPLE}};
+        cmd.link.timeouts = counter_bytes(rx_window_timeouts);
         for (int i = 0; i < CHANNEL_COUNT; i++)
-            cmd[offsetof(DiagnosticReport, link.misses) + i] = current_misses[i];
-        cmd[offsetof(DiagnosticReport, link.suffix)] = 2;
-        queue_command(&radio_command_queue, cmd, sizeof cmd);
+            cmd.link.misses[i] = current_misses[i];
+        cmd.link.suffix = 2;
+        queue_command(&radio_command_queue, cmd.bytes, sizeof cmd);
     }
     score_channels();
     rx_window_timeouts = 0;

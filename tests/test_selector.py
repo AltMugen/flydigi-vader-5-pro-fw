@@ -3,17 +3,9 @@
 from itertools import product
 from random import Random
 
-from match import ELF
-from tc32 import RAM, Routine, images, symbol_addresses
+from tc32 import Routine, firmware, offset, symbols
 
-SYMBOL = symbol_addresses(ELF.read_bytes())
 FLAGS = ("ef_in_flight", "rf_tx_staged", "ef_cache_pending", "ee_cache_pending", "last_ef")
-
-
-def offset(name):
-    addr = SYMBOL[name] - RAM
-    assert 0 <= addr < 0x3FC0
-    return addr
 
 
 def expected(ram, flags):
@@ -40,7 +32,7 @@ def expected(ram, flags):
 
 
 def check():
-    stock, linked = (Routine(rom, SYMBOL["select_report"]) for rom in images())
+    linked = Routine(firmware(), symbols["select_report"])
     rng = Random(1048)
     visited = set()
     count = 0
@@ -51,12 +43,11 @@ def check():
                 ram[offset(name)] = value
             ram[offset("ee_group_mask")] = groups
             want = expected(ram, flags)
-            writes, state = stock.call(bytes(ram))
+            _, state = linked.call(bytes(ram))
             assert state == want[:len(state)], ("selector model", flags, groups)
-            assert linked.call(bytes(ram)) == (writes, state), ("selector trace", flags, groups)
             visited.update(linked.visited)
             count += 1
-    print(f"selector: {count} EE/EF decisions, group masks, RAM and ordered writes matched, "
+    print(f"selector: {count} EE/EF decisions, group masks and RAM matched, "
           f"{len(visited)}/{len(linked.ops)} translated instructions visited")
 
 

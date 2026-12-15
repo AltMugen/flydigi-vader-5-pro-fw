@@ -4,6 +4,31 @@
 #include "app.h"
 #include "storage.h"
 
+u32 paired_receiver_id;
+u32 flash_peer_offset;
+
+int load_record(u32 base, void *dst, u8 size)
+{
+    u32 marker;
+    int offset;
+    for (offset = 0; offset < FLASH_SECTOR_SIZE - size; offset += size) {
+        flash_read_page(base + offset, sizeof marker, (u8 *)&marker);
+        if (marker == FLASH_ERASED_WORD)
+            break;
+    }
+    offset -= size;
+    if (offset >= 0) {
+        flash_read_page(base + offset, size, dst);
+        if (offset > RECORD_COMPACT_AFTER) {
+            flash_erase_sector(base);
+            sleep_us(10);
+            flash_write_page(base, size, dst);
+            offset = 0;
+        }
+    }
+    return offset;
+}
+
 int append_record(u32 base, u32 size, void *src, u32 *last)
 {
     u8 data[RECORD_MAX_SIZE];
@@ -33,7 +58,7 @@ int append_record(u32 base, u32 size, void *src, u32 *last)
     return -1;
 }
 
-inline int save_receiver_id(void)
+int save_receiver_id(void)
 {
     return !append_record(RECEIVER_RECORD_BASE, sizeof paired_receiver_id, &paired_receiver_id,
                           &flash_peer_offset);
@@ -41,8 +66,6 @@ inline int save_receiver_id(void)
 
 int clear_receiver_id(void)
 {
-    u8 *p = (u8 *)&paired_receiver_id;
-    for (size_t i = 0; i < sizeof paired_receiver_id; i++)
-        p[i] = 0;
+    paired_receiver_id = 0;
     return save_receiver_id();
 }
