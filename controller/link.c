@@ -16,7 +16,7 @@ static u32 got_response = 0;
 u8 payload_seen = 0;
 
 VendorTxPool usb_tx_pool = {{0}};
-u16 packet_counter[2] = {0};
+PacketCounts packet_counter = {0};
 u32 stats_tick = 0;
 u16 event_count_07 = 0;
 

@@ -11,7 +11,7 @@ volatile u32 receiver_id = 0;
 u8 recent_pair_rssi = 0;
 u32 active_tx_total = 0;
 u8 ota_failure = 0, link_established = 0, update_enabled = 0;
-PacketStats tx_rx_counts = {.tx = 0};
+PacketCounts tx_rx_counts = {0};
 u16 io_counter_12 = 0, usb_rx_length = 0;
 
 u8 hid_info[4];

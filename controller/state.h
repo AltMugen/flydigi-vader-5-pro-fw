@@ -89,7 +89,8 @@ extern u8 transmit_state, rf_tx_staged, ef_in_flight, tx_packet_flag, rf_active_
 extern u8 previous_seq, remote_seq_advanced, last_ef;
 extern u32 reply_total, rx_valid_count;
 extern volatile u16 peer_miss_count, rx_window_timeouts;
-extern u16 rx_bad_checksums, packet_counter[2];
+extern u16 rx_bad_checksums;
+extern PacketCounts packet_counter;
 extern u32 sample_start, stats_tick;
 
 /* UART and USB reports */

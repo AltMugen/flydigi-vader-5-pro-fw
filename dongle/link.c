@@ -77,13 +77,13 @@ void prepare_reply(u8 *p, u8 n)
 
 void reset_stats(void)
 {
-    tx_rx_counts.tx = 0;
-    tx_rx_counts.rx = 0;
+    tx_rx_counts[PACKETS_SENT] = 0;
+    tx_rx_counts[PACKETS_RECEIVED] = 0;
 }
 
-const PacketStats *get_stats(void)
+const u16 *get_stats(void)
 {
-    return &tx_rx_counts;
+    return tx_rx_counts;
 }
 
 /* Reflected CRC-16 (polynomial 0x1021) over the ID in flash byte order. */

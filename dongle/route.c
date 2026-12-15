@@ -149,12 +149,17 @@ static inline void forward_packet_counts(const DiagnosticReport *request, u8 n)
     }
     /* Include this frame in the reported total before entering REPORTED. */
     u8 report[REPORT_SIZE] = {0};
-    const PacketStats *stats = get_stats();
+    const u16 *counts = get_stats();
+    const volatile u8 *rx = (const volatile u8 *)&counts[PACKETS_RECEIVED];
+    const u8 *tx = (const u8 *)&counts[PACKETS_SENT];
     memcpy(report, request, n);
-    report[COUNT_RECEIVER_RX] = stats->rx + 1;
-    report[COUNT_RECEIVER_RX + 1] = (stats->rx + 1) >> 8;
-    report[COUNT_RECEIVER_TX] = stats->tx;
-    report[COUNT_RECEIVER_TX + 1] = stats->tx >> 8;
+    /* The radio handler samples the low byte again when carrying into the high byte. */
+    report[COUNT_RECEIVER_RX] = rx[0] + 1;
+    u16 received = rx[0];
+    received |= rx[1] << 8;
+    report[COUNT_RECEIVER_RX + 1] = (received + 1) >> 8;
+    report[COUNT_RECEIVER_TX] = tx[0];
+    report[COUNT_RECEIVER_TX + 1] = tx[1];
     send_controller(report, sizeof report);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
         receiver_config.packet_counts = PACKET_COUNTS_REPORTED;

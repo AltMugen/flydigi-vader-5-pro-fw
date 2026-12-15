@@ -3,8 +3,6 @@
 #include <stddef.h>
 #include "protocol.h"
 
-enum { PACKETS_SENT, PACKETS_RECEIVED };
-
 /* B80 ESB places the timestamp, RSSI and CRC status at byte offsets
  * dma[0] - 4, dma[0] + 2 and dma[0] + 3 in the variable-length DMA record. */
 typedef union {

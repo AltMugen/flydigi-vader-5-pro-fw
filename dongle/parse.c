@@ -74,7 +74,7 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
         last_rx_rssi = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
     route_input(packet->body, packet->radio_length - 1);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
-        ++tx_rx_counts.rx;
+        ++tx_rx_counts[PACKETS_RECEIVED];
     update_channel(packet->body, packet->radio_length - 1);
     u8 size = reply_size;
     memcpy(tx + BODY, reply_bytes, size);
@@ -86,6 +86,6 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     stage_response();
     start_response(tx[LENGTH]);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
-        ++tx_rx_counts.tx;
+        ++tx_rx_counts[PACKETS_SENT];
     return 1;
 }
