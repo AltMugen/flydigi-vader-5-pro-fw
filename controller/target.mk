@@ -6,5 +6,5 @@ REFERENCE ?= $(CONTROLLER_REFERENCE)
 CPPFLAGS += -DF5_CONTROLLER
 SDK_EXTRA := uart
 APP := irq control queue reports settings identity entry crc16 update state radio_timing usb_device \
-       hopping radio link test_mode cycle storage host axes desktop usb endpoints \
+       hopping radio link test_mode cycle storage host desktop usb endpoints \
        report_sum usb_hid input xinput cache calibration crc32 checksum

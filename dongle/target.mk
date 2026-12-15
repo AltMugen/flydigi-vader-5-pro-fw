@@ -6,8 +6,8 @@ REFERENCE ?= $(DONGLE_REFERENCE)
 CPPFLAGS += -DF5_DONGLE
 APP := irq control queue identity entry state pairing crc16 update transmit hopping \
        channels radio_timing radio defaults parse link receive tick usb_device status test_mode cycle \
-       xinput endpoints desktop usb commands usb_hid scheduler axes \
-       reports report_sum route calibration crc32 checksum
+       xinput endpoints desktop usb commands usb_hid scheduler \
+       report_sum route reports calibration crc32 checksum
 
 # Keep the factory RAM layout in declaration order. Both files contain only data.
 $(BUILD)/state.o $(BUILD)/reports.o: CFLAGS += -fno-toplevel-reorder

@@ -54,7 +54,6 @@ typedef union {
 extern InputBuffer input_buffer _attribute_aligned_(4);
 extern u8 usb_enabled, previous_usb, input_ready, ef_ready, ef_data[40];
 extern u8 raw_cache[XINPUT_SIZE], raw_size;
-extern u8 last_gamepad[XINPUT_SIZE] _attribute_aligned_(4);
 extern u8 desktop_idle_frames, dirty_groups;
 extern u16 secondary_delay, input_expiry_ticks;
 extern u8 channel_samples, version_reply_needed;

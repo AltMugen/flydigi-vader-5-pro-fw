@@ -52,3 +52,8 @@ u8 last_radio_length = 0;
 volatile u8 sent_token = 0, staged_slot_token = 0;
 u8 desktop_dirty_mask = 0;
 StickState stick_positions = {.values = {0}};
+
+/* Desktop and motor timers, channel samples and command selection. */
+u32 last_desktop_tick = 0, repeat_tick = 0;
+DiagnosticReport channel_stats_report = {{0}};
+volatile u8 sent_command_slot = NO_SLOT, next_command_slot = NO_SLOT;

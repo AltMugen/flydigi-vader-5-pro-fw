@@ -5,11 +5,8 @@
 
 enum { RESYNC_LIMIT = 5000, REPORT_HOLD_TICKS = 900 };
 
-u32 last_desktop_tick = 0, repeat_tick = 0;
-DiagnosticReport channel_stats_report = {{0}};
-
+static XReport last_gamepad = {.len = 0};
 u16 usb_counter;
-volatile u8 sent_command_slot = NO_SLOT, next_command_slot = NO_SLOT;
 
 static inline int same_timed_reply(void)
 {
@@ -109,8 +106,8 @@ static inline void process_input(u8 *p, u8 n)
         /* Triggers and four stick axes are contiguous in both formats. */
         enum { ANALOG_BYTES = offsetof(XReport, tail) - offsetof(XReport, lt) };
         memcpy(&report.lt, p + offsetof(Report, input.lt), ANALOG_BYTES);
-        if (memcmp(last_gamepad, &report, sizeof report)) {
-            memcpy(last_gamepad, &report, sizeof report);
+        if (memcmp(&last_gamepad, &report, sizeof report)) {
+            last_gamepad = report;
             memcpy(input_buffer.xinput, &report, report.len);
             input_ready = 1;
         }

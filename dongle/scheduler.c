@@ -28,7 +28,6 @@ InputBuffer input_buffer;
 u8 secondary[REPLY_CAPACITY];
 
 Pending pending[PENDING_SLOTS] = {{.length = 0}};
-u8 last_gamepad[XINPUT_SIZE] = {0};
 
 static void expire_pending(void)
 {

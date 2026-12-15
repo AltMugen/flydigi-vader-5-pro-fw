@@ -7,9 +7,13 @@ typedef struct {
     u16 mask, limit;
 } AxisMode;
 
-/* Each entry quantizes signed input and saturates near full travel. */
 enum { AXIS_MODE_DEFAULT = 2, AXIS_MODE_MAX = 5 };
-extern const AxisMode axis_table[AXIS_MODE_MAX + 1] _attribute_aligned_(4);
+
+/* One mask and saturation limit per mode. Both filters use mode 2 as the fallback. */
+static const AxisMode axis_table[AXIS_MODE_MAX + 1] = {
+    {0xffc0, 0x7fc0}, {0xff00, 0x7f00}, {0xffc0, 0x7fc0},
+    {0xfff0, 0x7fd0}, {0xff80, 0x7f80}, {0xffe0, 0x7fc0}
+};
 
 /* Modes 1 through 5 are selectable. The firmware tests only the low
  * byte of mode - 1 before using the original index. */
