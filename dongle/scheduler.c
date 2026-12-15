@@ -254,6 +254,25 @@ static inline Command *front_output(void)
     return cmd->data[offsetof(Report, command)] == CMD_OUTPUT ? cmd : NULL;
 }
 
+static inline u8 cache_rumble(void)
+{
+    const RumbleCommand *cmd = &output_data.rumble;
+    if (!cmd->low_frequency && !cmd->high_frequency)
+        remaining_repeats = STOP_REPEATS;
+    else
+        remaining_repeats = REPEAT_CONTINUOUS;
+    repeat_length = RUMBLE_BYTES;
+    memcpy(repeat_data.bytes, output_data.bytes, RUMBLE_BYTES);
+
+    if (!queue_size(&radio_tx_queue))
+        return 1;
+    Command *first = front_output();
+    if (!first)
+        return 1;
+    memcpy(first->data, output_data.bytes, output_frame_length);
+    return 0;
+}
+
 /* Return one when the caller must enqueue a separate command. */
 u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
 {
@@ -270,31 +289,19 @@ u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
     cmd->trailer[0] = 0;
     cmd->trailer[1] = 0;
 
-    /* Send AA/AA and BB/BB once, without replacing a queued command. */
-    if (cmd->low_frequency != RUMBLE_ONCE_A) {
-        if (cmd->high_frequency != RUMBLE_ONCE_B || cmd->low_frequency != RUMBLE_ONCE_B)
-            goto repeat;
-    } else if (cmd->high_frequency != RUMBLE_ONCE_A) {
-        goto repeat;
+    /* AA/AA and BB/BB bypass both the repeat cache and queue replacement.
+     * Keeping default first preserves TC32's branch order in the factory image. */
+    switch (cmd->low_frequency) {
+        default:
+            if (cmd->high_frequency != RUMBLE_ONCE_B || cmd->low_frequency != RUMBLE_ONCE_B)
+                break;
+            return 1;
+        case RUMBLE_ONCE_A:
+            if (cmd->high_frequency != RUMBLE_ONCE_A)
+                break;
+            return 1;
     }
-    return 1;
-
-repeat:
-    if (!cmd->low_frequency && !cmd->high_frequency)
-        remaining_repeats = STOP_REPEATS;
-    else
-        remaining_repeats = REPEAT_CONTINUOUS;
-    repeat_length = RUMBLE_BYTES;
-    memcpy(repeat_data.bytes, output_data.bytes, RUMBLE_BYTES);
-
-    if (queue_size(&radio_tx_queue)) {
-        Command *first = front_output();
-        if (first) {
-            memcpy(first->data, output_data.bytes, output_frame_length);
-            return 0;
-        }
-    }
-    return 1;
+    return cache_rumble();
 }
 
 void report_mode(const ModeRequest *request, u8 n)
