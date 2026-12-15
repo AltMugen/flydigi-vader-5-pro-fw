@@ -3,13 +3,15 @@
 #include "driver.h"
 #include "receiver.h"
 #include "scheduler.h"
+#include "reports.h"
 
 u16 normal_frames = 0;
-u8 previous_usb = 0, received = 0;
+UsbStatus previous_usb = USB_INITIAL;
+u8 received = 0;
 
 u8 reserved_before_reply[4];
 u8 reply_bytes[REPLY_CAPACITY];
-u8 usb_enabled;
+UsbStatus usb_enabled;
 u8 reserved_after_usb[12];
 u16 input_stats[4];
 
@@ -135,7 +137,7 @@ u8 get_rssi(void)
     return last_rx_rssi;
 }
 
-void count_report(u8 event)
+void count_report(ReportEvent event)
 {
     if (event == REPORT_STATS_RESET)
         busy_count = sent_total = report_count = 0;

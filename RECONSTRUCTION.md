@@ -175,11 +175,11 @@ mode values and verify that the surrounding RAM stays intact.
    application checksum check. When forwarding a 0x01 reply, the receiver
    writes its version into bytes 17 and 18, high byte first, and recomputes
    the checksum. Its local 0xE0 reply sends the low byte first.
-3. [`service_input`](dongle/scheduler.c) sends the cached reports. A busy
+3. [`service_input`](dongle/input.c) sends the cached reports. A busy
    EP2 leaves a desktop change pending. A busy EP3 retains a queued command
    reply. The EF path clears its pending flag even on a busy EP3. The
    [receiver tests](tests/test_receiver.py) check these cases.
-4. In the opposite direction, `handle_output` stores timed commands (0x57)
+4. In the opposite direction, [`handle_output`](dongle/output.c) stores timed commands (0x57)
    in four slots. Each reuse increments a token so a late acknowledgement
    can be distinguished from a reply to the current request. The scheduler
    favors fewer attempts and breaks ties by age. With one to four active
@@ -206,7 +206,7 @@ in 0x53 reports. Each target selects one or both bits in a pair of
 output flags. A 0x57 report with length 27 starts a 50 ms timeout.
 When that timer expires the controller clears all output flags.
 
-The [USB feedback path](dongle/scheduler.c) translates an eight-byte XInput
+The [USB feedback path](dongle/rumble.c) translates an eight-byte XInput
 output report into a ten-byte radio command. Most motor updates replace
 an existing 0xBA command at the front of the queue. The receiver enqueues
 AA/AA and BB/BB separately and preserves the previous repeat state, even
@@ -231,9 +231,18 @@ sequence consumes one repeat. At 5,000 consecutive mismatches the
 receiver adopts the peer sequence and discards the front command if
 the outstanding reply came from that queue.
 
-The reply selector and the USB output handler share a translation unit
-with the pending table. Moving either to another file changes how TC32
-GCC addresses the table and changes the image.
+[scheduler.c](dongle/scheduler.c) picks the next reply and rotates the
+desktop endpoints. [pending.h](dongle/pending.h) holds the timeout, retry
+and replacement rules shared with [USB output](dongle/output.c).
+[reports.h](dongle/reports.h) describes the USB, motion and reconnect states.
+
+The [dispatch build](dongle/dispatch.c) compiles the five report handlers
+together. This keeps the functions in flash order and lets TC32 see the
+definitions of both `pending` and `input_buffer`. Compiling USB output
+separately adds a second address for `pending[0].status` and grows
+`handle_output` by eight bytes. Building the radio input path separately
+changes the word copies into `input_buffer`. The [clean build test](tests/test_clean.py)
+also compiles each source on its own to catch missing includes.
 
 ## Queue behavior in the factory images
 

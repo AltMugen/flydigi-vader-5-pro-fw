@@ -60,6 +60,15 @@ def clean_build():
     names = {obj.name for obj in folder.glob("*.o")}
     if "pm.o" in names or set(order) != names | {"libdriver.a"} or len(order) != len(names) + 1:
         raise AssertionError(("unexpected linker inputs", order))
+    # A grouped build can hide a missing include in one of its sources.
+    separate = [
+        f"separate/{TARGET}/{source.stem}.o"
+        for source in sorted((app / TARGET).glob("*.c"))
+        if source.with_suffix(".o").name not in names
+    ]
+    if separate:
+        subprocess.run([*cmd, "OUT=separate", *separate], cwd=app, env=env, check=True)
+
     for base in (BUILD, BUILD.with_name(TARGET + "-dev")):
         if link_order(base) != order:
             raise AssertionError(("different link order", base))

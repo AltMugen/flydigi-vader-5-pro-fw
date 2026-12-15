@@ -1,6 +1,7 @@
 #include "driver.h"
 #include "receiver.h"
 #include "scheduler.h"
+#include "reports.h"
 
 u8 link_phase = LINK_STARTUP;
 u8 confirmations = 0;

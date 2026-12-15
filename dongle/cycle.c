@@ -1,6 +1,6 @@
 #include "driver.h"
 #include "receiver.h"
-#include "scheduler.h"
+#include "reports.h"
 #include "test_mode.h"
 
 volatile int idle_time_ms = 0;

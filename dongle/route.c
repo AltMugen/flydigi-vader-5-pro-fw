@@ -1,12 +1,12 @@
 #include <string.h>
-#include "driver.h"
+#include "timer.h"
 #include "receiver.h"
 #include "scheduler.h"
+#include "reports.h"
 
 enum { RESYNC_LIMIT = 5000, REPORT_HOLD_TICKS = 900 };
 
 static XReport last_gamepad = {.len = 0};
-u16 usb_counter;
 
 static inline int same_timed_reply(void)
 {
@@ -37,7 +37,7 @@ static inline void acknowledge(u8 seq)
      * below retire an acknowledged reply. */
     if (next_kind == REPLY_TIMED)
         (void)same_timed_reply();
-    u8 kind = sent_kind;
+    ReplyKind kind = sent_kind;
     switch (kind) {
         case REPLY_QUEUED: {
             if (!queue_size(&radio_tx_queue))

@@ -1,6 +1,6 @@
 /* Receiver timing, pairing and transfer state in RAM order. */
 #include "receiver.h"
-#include "scheduler.h"
+#include "reports.h"
 #include "test_mode.h"
 
 u8 link_tick_ready = 0;

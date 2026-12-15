@@ -2,6 +2,7 @@
  * next data frame or on a connected timer tick, even if no ACK arrived. */
 #include "receiver.h"
 #include "scheduler.h"
+#include "reports.h"
 
 u8 axis_filter_mode = 2;
 volatile u8 staged_command_slot = NO_SLOT;

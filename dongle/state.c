@@ -1,6 +1,6 @@
 /* Shared receiver state and packet counters. */
 #include "receiver.h"
-#include "scheduler.h"
+#include "reports.h"
 
 u16 report_count = 0;
 u8 response_sync_seen = 0;

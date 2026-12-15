@@ -1,0 +1,105 @@
+#include <string.h>
+#include "timer.h"
+#include "gpio.h"
+#include "receiver.h"
+#include "reports.h"
+#include "pending.h"
+
+/* Select the USB OUT format after inspecting the two prefix bytes. */
+typedef union {
+    u8 bytes[36];
+    XOutput motors;
+    ModeRequest mode;
+    DiagnosticReport diagnostic;
+    Report report;
+} HostFrame;
+STATIC_ASSERT(host_frame_size, sizeof(HostFrame) == 36);
+HostFrame host_frame;
+
+void reconnect(void)
+{
+    usb_dp_pullup_en(0);
+    sleep_us(100000);
+    usb_dp_pullup_en(1);
+}
+
+void handle_rumble(void)
+{
+    if (!usb_report_len)
+        return;
+    const XOutput *motors = &host_frame.motors;
+    u8 result = 0;
+    if (!motors->id && motors->length == XINPUT_OUTPUT_SIZE) {
+        /* AB BA, BA AB, AB BA arm a reconnect on the next XInput report. */
+        if (reconnect_state == RECONNECT_IDLE) {
+            if (motors->low_frequency == 0xab && motors->high_frequency == 0xba) {
+                reconnect_state = RECONNECT_EXPECT_BA_AB;
+                return;
+            }
+        } else if (reconnect_state == RECONNECT_EXPECT_BA_AB) {
+            if (motors->low_frequency == 0xba && motors->high_frequency == 0xab) {
+                reconnect_state = RECONNECT_EXPECT_AB_BA;
+                return;
+            }
+            reconnect_state = RECONNECT_IDLE;
+        } else if (reconnect_state == RECONNECT_EXPECT_AB_BA) {
+            if (motors->low_frequency == 0xab && motors->high_frequency == 0xba) {
+                reconnect_state = RECONNECT_ARMED;
+                return;
+            }
+            reconnect_state = RECONNECT_IDLE;
+        } else if (reconnect_state == RECONNECT_ARMED) {
+            reconnect_state = RECONNECT_IDLE;
+            reconnect();
+            return;
+        }
+        result = rumble(motors->low_frequency, motors->high_frequency, 0, 0, 0);
+    }
+    queue_output(result);
+}
+
+void handle_output(const u8 *src, u32 len)
+{
+    u8 n = len;
+    usb_report_len = n;
+    memcpy(host_frame.bytes, src, n);
+    if (host_frame.bytes[0] == SYNC_FIRST && host_frame.bytes[1] == SYNC_SECOND) {
+        u8 cmd = host_frame.report.command;
+        if (cmd == CMD_CHANNEL_REPORT) {
+            if (host_frame.diagnostic.operation == DIAG_START) {
+                memset(channel_stats_report.bytes, 0, sizeof channel_stats_report);
+                channel_samples = 0;
+                channel_report_tick = clock_time();
+                receiver_config.channel_stats = 1;
+            } else if (host_frame.diagnostic.operation == DIAG_STOP) {
+                memset(channel_stats_report.bytes, 0, sizeof channel_stats_report);
+                channel_samples = 0;
+                channel_report_tick = 0;
+                receiver_config.channel_stats = 0;
+            }
+        } else if (cmd == CMD_MODE)
+            report_mode(&host_frame.mode, n);
+        else if (cmd == CMD_VERSION)
+            version_reply_needed = 1;
+        else {
+            if (cmd == CMD_PACKET_COUNTS) {
+                if (host_frame.diagnostic.operation == DIAG_STOP)
+                    receiver_config.packet_counts = PACKET_COUNTS_OFF;
+            }
+            memcpy(output_data.bytes, host_frame.bytes, n);
+            output_frame_length = n + RF_TRAILER_SIZE;
+            if (cmd == CMD_SPECIAL) {
+                if (output_frame_length <= MAX_OUTPUT_LENGTH) {
+                    memcpy(special_packet.bytes, output_data.bytes, output_frame_length);
+                    special_output_length = output_frame_length;
+                    special_packet_ready = 1;
+                }
+            } else if (cmd == CMD_OUTPUT_TIMED) {
+                if (output_frame_length <= MAX_OUTPUT_LENGTH)
+                    save_pending(output_data.bytes, output_frame_length);
+            } else
+                queue_output(1);
+        }
+    } else if (!host_frame.bytes[0] && host_frame.bytes[1] == XINPUT_OUTPUT_SIZE)
+        handle_rumble();
+}
