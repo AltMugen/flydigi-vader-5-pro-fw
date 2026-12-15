@@ -206,6 +206,9 @@ def payload(elf):
 
 
 def package(raw):
+    # The 64 KiB slot must hold the padded payload and a four-byte CRC.
+    if not 32 <= len(raw) <= 65520:
+        raise ValueError("invalid raw B80 image size")
     data = bytearray(raw)
     if data[6:12] != b"\0\0KNLT" or int.from_bytes(data[24:28], "little") != len(data):
         raise ValueError("unexpected B80 flash header")

@@ -4,6 +4,8 @@ import csv
 import hashlib
 import subprocess
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 from match import (
@@ -117,6 +119,29 @@ def verify_tone(folder):
     print("B80 single tone: power and channel code and relocations match the SDK")
 
 
+def check_packer(packer):
+    # Hold the boot header valid on both sides of each size limit.
+    with TemporaryDirectory() as tmp:
+        src = Path(tmp) / "input.raw"
+        for size in (31, 32, 33, 65519, 65520, 65521):
+            raw = bytearray(size)
+            raw[8:12] = b"KNLT"
+            raw[24:28] = size.to_bytes(4, "little")
+            src.write_bytes(raw)
+            dst = src.with_name(f"{size}.bin")
+            result = subprocess.run([packer, src, dst], capture_output=True)
+            if size in (31, 65521):
+                assert result.returncode == 1 and not dst.exists(), size
+                try:
+                    package(raw)
+                except ValueError:
+                    continue
+                raise AssertionError(("accepted invalid raw size", size))
+            result.check_returncode()
+            assert dst.read_bytes() == package(raw), size
+    print("C and Python packers agree at both B80 image size limits")
+
+
 def check_make():
     # Compare the complete objects, including symbols and relocations.
     dev = BUILD.with_name(TARGET + "-dev")
@@ -134,6 +159,8 @@ def check_make():
     if package(raw) != image():
         raise AssertionError("unexpected packaging changes")
     print(f"SDK packaging: {len(raw)} bytes, {-len(raw) % 16} padding, 4 CRC")
+
+    check_packer(dev / "image-crc.exe")
 
     # Two functions in the F5 tone driver are also present in the SDK.
     # Compare them separately, including all calls to other SDK routines.
