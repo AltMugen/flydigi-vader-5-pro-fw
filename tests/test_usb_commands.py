@@ -17,7 +17,7 @@ REQUEST = RAM + 0x3E00
 EP2_DATA, EP2_CTRL = IO + 0x11A, IO + 0x122
 EP3_DATA, EP3_CTRL = IO + 0x11B, IO + 0x123
 SYMBOL = symbol_addresses(ELF.read_bytes())
-TONE = SYMBOL["emi"] - RAM
+TONE = SYMBOL["tone_test"] - RAM
 if TARGET == "controller":
     MODE, ENABLED = SYMBOL["app_config"] - RAM + 10, 2
 else:

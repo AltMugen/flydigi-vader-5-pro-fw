@@ -8,4 +8,3 @@ SDK_EXTRA := uart
 APP := irq control queue reports settings identity entry crc16 state update radio_timing usb_device \
        hopping radio link test_mode cycle storage host desktop usb endpoints \
        report_sum usb_hid input xinput cache calibration crc32 checksum
-ORDERED_DATA := state

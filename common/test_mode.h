@@ -17,16 +17,16 @@ typedef struct {
 } ToneTest;
 STATIC_ASSERT(tone_layout, sizeof(ToneTest) == 4 && offsetof(ToneTest, channel) == 1);
 
-extern ToneTest emi;
+extern ToneTest tone_test;
 void read_mode(u8 *power, u8 *channel);
 u8 set_test_mode(u8 command, u8 power, u8 channel);
 
 /* Both images leave the fourth byte of the tone state untouched. */
 static inline void reset_tone(void)
 {
-    emi.state = TONE_IDLE;
-    emi.channel = 0;
-    emi.power = 0;
+    tone_test.state = TONE_IDLE;
+    tone_test.channel = 0;
+    tone_test.power = 0;
 }
 
 static inline int test_mode_active(void)
@@ -46,13 +46,13 @@ static inline void stop_tone(void)
 
 static inline void start_tone(void)
 {
-    single_tone(emi.power, emi.channel);
-    emi.state = TONE_RUNNING;
+    single_tone(tone_test.power, tone_test.channel);
+    tone_test.state = TONE_RUNNING;
 }
 
 static inline void process_tone(void)
 {
-    switch (emi.state) {
+    switch (tone_test.state) {
         case TONE_IDLE:
         case TONE_RUNNING:
             break;

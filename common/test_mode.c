@@ -13,8 +13,8 @@ static void enable_test_mode(int enabled)
 
 void read_mode(u8 *power, u8 *channel)
 {
-    *power = emi.power;
-    *channel = emi.channel;
+    *power = tone_test.power;
+    *channel = tone_test.channel;
 }
 
 u8 set_test_mode(u8 command, u8 power, u8 channel)
@@ -26,20 +26,20 @@ u8 set_test_mode(u8 command, u8 power, u8 channel)
             enable_test_mode(0);
             break;
         case TONE_SET:
-            if (emi.state == TONE_IDLE) {
-                emi.state = TONE_START;
-                emi.channel = channel;
-                emi.power = power;
+            if (tone_test.state == TONE_IDLE) {
+                tone_test.state = TONE_START;
+                tone_test.channel = channel;
+                tone_test.power = power;
                 enable_test_mode(1);
-            } else if (emi.state == TONE_RUNNING) {
-                emi.state = TONE_RESTART;
-                emi.channel = channel;
-                emi.power = power;
+            } else if (tone_test.state == TONE_RUNNING) {
+                tone_test.state = TONE_RESTART;
+                tone_test.channel = channel;
+                tone_test.power = power;
             }
             break;
         case TONE_STOP:
             stop_tone();
-            emi.state = TONE_IDLE;
+            tone_test.state = TONE_IDLE;
             break;
     }
     return 1;

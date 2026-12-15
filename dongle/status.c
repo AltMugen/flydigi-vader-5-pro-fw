@@ -35,7 +35,6 @@ void service_link(void)
     if (clock_time_exceed(stats_start_tick, 1000000)) {
         stats_start_tick = clock_time();
         reset_io_stats();
-        interval_io_slot_06 = 0;
         link_events = 0;
         rx_valid_total = 0;
         tx_count = 0;

@@ -5,27 +5,11 @@
 #include "receiver.h"
 #include "test_mode.h"
 
+int power_ctrl_state = 0;
+
 RxSlot slots[RX_SLOT_COUNT];
 u8 reserved_after_slots[36];
 u32 last_id;
-
-_attribute_ram_code_sec_ void listen(void)
-{
-    int changed = last_channel != channel_index;
-    if (changed)
-        reg_gpio_pd_out ^= BIT(3);
-    phase = TX_WAIT_REPLY;
-    if (changed)
-        reg_gpio_pb_out |= BIT(2);
-    rf_set_tx_rx_off();
-    power_change();
-    radio_power();
-    tune(channel_index, 0x8000);
-    rf_set_rxmode();
-    if (changed)
-        reg_gpio_pb_out &= ~BIT(2);
-    last_channel = channel_index;
-}
 
 void setup_radio(void)
 {

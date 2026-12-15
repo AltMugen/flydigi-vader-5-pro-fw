@@ -114,7 +114,7 @@ extern PacketCounts tx_rx_counts;
 extern u16 rx_valid_total, rx_frame_irqs, tx_count, link_events, fast_slot_count, slow_ticks;
 extern u16 fast_frame_total, normal_frames;
 /* No use beyond the one-second reset at these zero-based positions is known. */
-extern u16 interval_io_slot_06, io_counter_12;
+extern u16 io_counter_12;
 extern u32 stats_start_tick;
 
 void reset_stats(void);

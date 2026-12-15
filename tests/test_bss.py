@@ -81,16 +81,15 @@ def check():
 
     # The one-second window clears these counters. The checksum counter
     # also has direct references outside the reset routine.
-    for name in ("usb_counter", "window_events", "input_stats"):
+    for name in ("usb_counter", "window_events", "input_stats", "stats_slot_06"):
         expect(name, 1)
     if TARGET == "controller":
-        for i in range(6, 10):
+        for i in range(7, 10):
             expect(f"event_count_{i:02}", 1)
         for i in range(11, 14):
             expect(f"unknown_interval_value_{i}", 1)
         expect("rx_bad_checksums", 2)
     else:
-        expect("interval_io_slot_06", 1)
         expect("io_counter_12", 1)
         expect("rx_bad_checksums", 3)
     assert individual

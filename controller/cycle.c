@@ -7,7 +7,7 @@
 #include "radio.h"
 #include "test_mode.h"
 
-ToneTest emi = {.state = TONE_IDLE};
+ToneTest tone_test = {.state = TONE_IDLE};
 u8 startup_pending = 0;
 u8 pairing_enabled = 0;
 u8 update_enabled = 0;
@@ -163,7 +163,6 @@ static void reset_stats(void)
         return;
     stats_tick = clock_time();
     reset_io_stats();
-    event_count_06 = 0;
     event_count_07 = 0;
     event_count_08 = 0;
     event_count_09 = 0;

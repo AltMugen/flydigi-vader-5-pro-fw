@@ -4,8 +4,8 @@ SHA256 := 3116de578957f4745b794a75a412ab9ef6d098e3da4d639889bedc4e9edd2519
 DONGLE_REFERENCE ?= ../OTA_F5_Dongle_V0485_1130.bin
 REFERENCE ?= $(DONGLE_REFERENCE)
 CPPFLAGS += -DF5_DONGLE
-APP := irq control queue identity entry state pairing crc16 update transmit hopping \
-       channels radio_timing radio link_state parse link receive tick usb_device status test_mode cycle \
-       xinput endpoints desktop usb commands usb_hid report_sum dispatch \
-       reports calibration crc32 checksum
-ORDERED_DATA := state link_state reports
+APP := irq control queue identity entry state pairing crc16 update hopping link_state \
+       channels transmit radio_timing listen radio defaults parse link receive tick \
+       usb_device status test_mode cycle xinput endpoints desktop usb commands usb_hid \
+       report_sum dispatch reports tx_queue feedback replies sticks timers \
+       calibration crc32 checksum

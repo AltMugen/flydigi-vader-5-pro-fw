@@ -116,9 +116,9 @@ extern u16 report_timeout;
 extern u8 short_command_packets[8][8];
 
 /* Suffixes count halfword stores in the one-second reset, starting at
- * zero. The first six are shared, slot 10 clears rx_bad_checksums.
- * No increments are known for the other seven counters. */
-extern u16 event_count_06, event_count_07, event_count_08;
+ * zero. The first seven are shared. Slot 10 clears rx_bad_checksums.
+ * No increments are known for the other six counters. */
+extern u16 event_count_07, event_count_08;
 extern u16 unknown_interval_value_11, unknown_interval_value_12, unknown_interval_value_13;
 
 #endif

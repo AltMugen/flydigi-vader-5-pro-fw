@@ -1,6 +1,12 @@
 /* Receive the controller's channel requests and tune the receiver. */
 #include "radio.h"
 #include "receiver.h"
+#include "reports.h"
+
+int (*pair_callback)(const PairPacket *) = 0;
+u16 sent_total = 0;
+u8 alternate = 0, last_rx_rssi = 0;
+u16 slow_ticks = 0, ota_word = 0;
 
 void update_channel(u8 *data, u8 n)
 {

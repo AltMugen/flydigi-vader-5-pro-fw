@@ -90,18 +90,26 @@ SDK startup and unmodified [boot.link](boot.link).
 The linker rounds the RAM code size up to 256 bytes, placing
 flash code at 0x2200 for the controller and 0x2000 for the receiver.
 
-The [controller state](controller/state.c) and the receiver's
-[counters](dongle/state.c), [link state](dongle/link_state.c) and
-[reports](dongle/reports.c) follow RAM order within each section. Only these
-data files use `-fno-toplevel-reorder`. Otherwise TC32 GCC can move unrelated
-globals when one definition changes. The first update block is private to
-[the update handler](common/update.c) on both targets.
+All application sources use the same compiler flags. With
+`-fdata-sections`, TC32 GCC emits separate sections for initialized
+globals. Their order within an object depends on the section names,
+including the variable names. The linker then takes the objects in the
+order listed in [controller/target.mk](controller/target.mk) and
+[dongle/target.mk](dongle/target.mk).
+
+The [controller state](controller/state.c) is grouped by purpose. The
+receiver keeps the [input cache](dongle/reports.c), [radio queue](dongle/tx_queue.c),
+[feedback](dongle/feedback.c), [USB replies](dongle/replies.c),
+[stick samples](dongle/sticks.c) and [timers](dongle/timers.c) in separate
+objects. Merging those files changes the RAM addresses in the rebuilt image.
+The first update block is private to [the update handler](common/update.c)
+on both targets.
+
 The radio queue carries commands to the controller. The receiver sends
 queued USB replies to EP3 and the controller sends its replies to the UART.
 
-Both applications use the SDK's `-fdata-sections` and the linker's COMMON
-allocation. The [object checks](tests/test_bss.py) use the link map to
-verify that each named BSS section has one matching variable.
+The linker allocates COMMON symbols separately. The [object checks](tests/test_bss.py)
+use the link map to verify that each named BSS section has one matching variable.
 
 The SDK flags include `-fpack-struct`. Word alignment on selected buffers
 and tables affects how TC32 GCC reads and copies them across files.
@@ -116,7 +124,8 @@ at offsets 43 and 47. Aligning the type would change the stride.
 
 Only `driver/pm.c` adds `-fno-inline`. The B80 library's `pm.o` calls
 `clock_time` and `irq_disable` as local functions, even though the SDK headers
-define them as inline. This flag reproduces those calls using the SDK headers.
+define them as inline. With inlining enabled, `cpu_wakeup_init` starts at
+offset 0x328 in the RAM section. The SDK places it at 0x318.
 Both test suites check the shared PM code and relocations against the SDK archive.
 
 The source organization, names and some buffer capacities are inferred.
@@ -139,18 +148,18 @@ also watch for guest reads and writes to those ranges, including indexed
 accesses. Other paths may still use the memory. BSS sizes are separate
 from the packaged image sizes.
 
-Both targets begin the one-second statistics reset with six halfword
-stores in the [same order](common/io_stats.h). The tests check the entire
-sequence against the linked symbols, including the width and value of each
-write. The first six counters and seven more on the controller have no
-known increments. The same holds for receiver slots 6 and 12. Their
-names are provisional. Numeric suffixes give the zero-based reset position.
-The choice of names also affects BSS order.
+Both targets begin the one-second statistics reset with seven halfword
+stores in the [same order](common/io_stats.h). The tests check the address,
+width and value of every write. The first seven counters, controller slots
+7–9 and 11–13, and receiver slot 12 have no known increments. Numeric
+suffixes give the zero-based reset position. The name `stats_slot_06`
+identifies a shared position. The purpose of that counter is unknown.
 
 | Reset position | [Controller](controller/cycle.c) | [Receiver](dongle/status.c) |
 | --- | --- | --- |
 | 0–5 | `usb_counter`, `window_events`, `input_stats[0..3]` | Same |
-| 6–9 | `event_count_06` through `09` | `interval_io_slot_06`, `link_events`, `rx_valid_total`, `tx_count` |
+| 6 | `stats_slot_06` | Same |
+| 7–9 | `event_count_07` through `09` | `link_events`, `rx_valid_total`, `tx_count` |
 | 10 | `rx_bad_checksums` | `rx_frame_irqs` |
 | 11 | `unknown_interval_value_11` | `rx_bad_checksums` |
 | 12–13 | `unknown_interval_value_12` and `13` | `io_counter_12`, `fast_slot_count` |
