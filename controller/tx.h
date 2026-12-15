@@ -15,7 +15,7 @@ inline void start_rx(u32 now, u32 wait)
     REG_ADDR16(0xf00) = 0x3f86;
 }
 
-static inline void reset_packet_counts(const u8 *cmd, u8 state)
+static inline void reset_packet_counts(const u8 *cmd, ControllerCountState state)
 {
     if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
         app_config.packet_counts = state;

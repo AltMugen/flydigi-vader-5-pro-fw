@@ -46,7 +46,7 @@ static int valid_peer_id(u32 id)
 u8 status_byte(void)
 {
     u8 index = target_channel_index;
-    u8 state = hop_state;
+    HopState state = hop_state;
     if (state == HOP_SYNC)
         return HOP_SYNC_BYTE;
     if (state != HOP_REQUEST || index >= CHANNEL_COUNT || IS_FIXED_HOP(index))

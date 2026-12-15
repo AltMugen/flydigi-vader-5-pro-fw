@@ -7,12 +7,17 @@
 
 enum { RECEIVER_VERSION_LO = 0x85, RECEIVER_VERSION_HI = 0x04 };
 enum { TIMER_COUNTS_PER_US = SYSTEM_CLOCK_HZ / 1000000, TIMER_COUNTS_PER_MS = SYSTEM_CLOCK_HZ / 1000 };
-enum { PACKET_COUNTS_OFF, PACKET_COUNTS_RUNNING, PACKET_COUNTS_REPORTED };
+typedef enum {
+    PACKET_COUNTS_OFF, PACKET_COUNTS_RUNNING, PACKET_COUNTS_REPORTED
+} ReceiverCountState;
 
 typedef struct {
-    u8 initial[3], channel_stats, report_stats, packet_counts, test_enabled;
+    u8 initial[3], channel_stats, report_stats;
+    ReceiverCountState packet_counts;
+    u8 test_enabled;
 } ReceiverConfig;
-STATIC_ASSERT(receiver_config_size, sizeof(ReceiverConfig) == 7);
+STATIC_ASSERT(receiver_config_size, sizeof(ReceiverConfig) == 7 &&
+                                        offsetof(ReceiverConfig, packet_counts) == 5);
 
 extern ReceiverConfig receiver_config;
 
@@ -76,10 +81,13 @@ void short_reply(void);
 void start_response(int length);
 
 /* Link timing and channel selection. */
-enum { LINK_STARTUP, LINK_MONITOR };
+typedef enum { LINK_STARTUP, LINK_MONITOR } LinkPhase;
+STATIC_ASSERT(link_phase_size, sizeof(LinkPhase) == 1);
 enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
-extern u8 phase, link_established, link_tick_ready, received;
-extern u8 link_phase, link_active, alternate, data_frame_seen, response_sync_seen;
+extern TxPhase phase;
+extern u8 link_established, link_tick_ready, received;
+extern LinkPhase link_phase;
+extern u8 link_active, alternate, data_frame_seen, response_sync_seen;
 extern u16 timer_period, startup_delay, disconnect_delay, hold_ticks;
 extern volatile int idle_time_ms;
 extern u32 last_tick, active_tx_total;
@@ -92,8 +100,8 @@ void service_radio(void);
 void listen(void);
 void tune(s8 channel, u16 flags);
 void update_channel(u8 *data, u8 n);
-enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 };
-u8 channel_info(u8 item);
+typedef enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 } ChannelQuery;
+u8 channel_info(ChannelQuery item);
 u8 get_rssi(void);
 void service_link(void);
 void reset_link(void);

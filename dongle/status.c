@@ -123,7 +123,7 @@ void tick_link(void)
         --startup_delay;
 }
 
-u8 channel_info(u8 item)
+u8 channel_info(ChannelQuery item)
 {
     if (item == CHANNEL_INDEX)
         return channel_index;

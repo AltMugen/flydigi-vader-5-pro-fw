@@ -5,7 +5,7 @@
 #include "radio.h"
 #include "radio_frame.h"
 
-u8 hop_state = HOP_IDLE;
+HopState hop_state = HOP_IDLE;
 u8 rf_hop_phase = 0;
 volatile u32 tx_power_timer = 0;
 void *volatile rf_tx_source = NULL;

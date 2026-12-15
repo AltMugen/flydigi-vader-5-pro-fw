@@ -3,13 +3,19 @@
 #include <stddef.h>
 #include "platform.h"
 
+typedef enum { MODE_USB, MODE_RADIO, MODE_EMI } ControllerMode;
+typedef enum { COUNTS_OFF, COUNTS_RUNNING, COUNTS_SEND_RESET, COUNTS_RESTART } ControllerCountState;
+
 /* Startup sets bytes 0..2 to 0, 1, 3 and clears byte 9.
  * No reads of this prefix have been identified. */
 typedef struct {
     u8 initial[10];
-    u8 mode, forget_peer, notify, output_repeats, channel_stats, packet_counts;
+    ControllerMode mode;
+    u8 forget_peer, notify, output_repeats, channel_stats;
+    ControllerCountState packet_counts;
 } AppConfig;
-STATIC_ASSERT(app_config_size, sizeof(AppConfig) == 16 && offsetof(AppConfig, mode) == 10);
+STATIC_ASSERT(app_config_size, sizeof(AppConfig) == 16 && offsetof(AppConfig, mode) == 10 &&
+                                   offsetof(AppConfig, packet_counts) == 15);
 
 /* Offsets in the 20-byte flash record read at SETTINGS_BASE. */
 typedef struct {

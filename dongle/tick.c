@@ -3,7 +3,7 @@
 #include "scheduler.h"
 #include "reports.h"
 
-u8 link_phase = LINK_STARTUP;
+LinkPhase link_phase = LINK_STARTUP;
 u8 confirmations = 0;
 u16 busy_count = 0;
 u32 last_tick = 0;

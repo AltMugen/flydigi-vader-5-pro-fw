@@ -11,8 +11,6 @@
 #include "packet.h"
 #include "io_stats.h"
 
-enum { MODE_USB = 0, MODE_RADIO = 1, MODE_EMI = 2 };
-
 enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };
 
 /* Constants for the EE/F0 link report sent over UART. */
@@ -22,16 +20,15 @@ enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
 enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
 
 /* Channel changes take effect after the receiver acknowledges the request. */
-enum {
+typedef enum {
     HOP_IDLE = 0,
     HOP_MONITOR = 1,
     HOP_REQUEST = 2,
     HOP_COOLDOWN = 3,
     HOP_START_DELAY = 16,
     HOP_SYNC = 17
-};
-
-enum { COUNTS_OFF = 0, COUNTS_RUNNING = 1, COUNTS_SEND_RESET = 2, COUNTS_RESTART = 3 };
+} HopState;
+STATIC_ASSERT(hop_state_size, sizeof(HopState) == 1);
 
 /* Slots 0, 3 and 6 never participate in channel rotation. */
 #define IS_FIXED_HOP(i) ((i) == 0 || (i) == 3 || (i) == 6)
@@ -73,7 +70,8 @@ extern u32 system_notify_time;
 
 /* Channel selection and transmit power */
 extern u8 target_channel_index;
-extern u8 hop_state, rf_hop_position, rf_hop_phase, hop_holdoff, scan_round_count;
+extern HopState hop_state;
+extern u8 rf_hop_position, rf_hop_phase, hop_holdoff, scan_round_count;
 /* TC32 clears each array with word stores. The counters themselves are 16-bit. */
 extern u16 current_misses[CHANNEL_COUNT] _attribute_aligned_(4);
 extern u16 rolling_misses[CHANNEL_COUNT] _attribute_aligned_(4);
@@ -85,7 +83,8 @@ extern volatile u32 tx_power_timer;
 extern RxBuffer receive_buffer;
 extern volatile u32 rx_window;
 extern void *volatile rf_tx_source;
-extern u8 transmit_state, rf_tx_staged, ef_in_flight, tx_packet_flag, rf_active_frame_type;
+extern TxPhase transmit_state;
+extern u8 rf_tx_staged, ef_in_flight, tx_packet_flag, rf_active_frame_type;
 extern u8 previous_seq, remote_seq_advanced, last_ef;
 extern u32 reply_total, rx_valid_count;
 extern volatile u16 peer_miss_count, rx_window_timeouts;
