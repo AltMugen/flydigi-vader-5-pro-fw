@@ -8,12 +8,10 @@ import struct
 from itertools import product
 
 from io_stats import check_io_stats
-from match import ELF, TARGET, elf_rows
-from tc32 import Routine, images, symbol_addresses, u, watch_reserved
+from match import ELF, TARGET
+from tc32 import IO, RAM, Routine, images, initial_ram, symbol_addresses, u, watch_reserved
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
 
-IO = 0x800000
-RAM = 0x840000
 EP_DATA = IO + 0x118
 EP_CTRL = IO + 0x120
 SLOT_BYTES = 80
@@ -28,10 +26,7 @@ def offset(name):
 
 
 def initial():
-    state = bytearray(0x4000)
-    for _, vma, _, data in elf_rows(ELF_BYTES):
-        if RAM <= vma < RAM + len(state):
-            state[vma - RAM : vma - RAM + len(data)] = data
+    state = initial_ram(ELF_BYTES)
     state[offset("usb_enabled")] = 1
     state[offset("reply_size")] = 3
     return state
@@ -72,9 +67,7 @@ class Receiver(Routine):
         if busy_ep:
             self.c.mem_write(EP_CTRL + busy_ep, b"\x01")
         self.c.mem_write(IO + 0x740, struct.pack("<I", tick))
-        for i, value in enumerate(args[1:], 1):
-            self.c.reg_write(UC_ARM_REG_R0 + i, value)
-        writes, state = self.call(bytes(ram), args[0] if args else 0)
+        writes, state = self.call(bytes(ram), *args)
         return state, writes, self.calls
 
 
@@ -671,6 +664,73 @@ def acknowledge(trace):
             assert ram[start:start + 3] == bytes([ram[offset("link_code")], 1, 0])
 
 
+def pending_priority(trace):
+    """Seed ages and retry counts after filling slots through the USB handler."""
+    table = offset("pending")
+    src = 0x3900
+
+    now = 16
+
+    def submit(ram, tag):
+        cmd = bytes([0x5A, 0xA5, 0x57, 27, tag]) + bytes(27)
+        ram[src:src + len(cmd)] = cmd
+        trace.run("handle_output", ram, RAM + src, len(cmd), tick=now)
+
+    def set_age(ram, slot, age):
+        start = (now - age) & 0xFFFFFFFF
+        struct.pack_into("<II", ram, table + 51 * slot + 43, start, (start + 480000) & 0xFFFFFFFF)
+
+    # A per-occupancy limit skips the request. Only 30 attempts retire it.
+    # Retiring one slot changes the limit for all remaining slots.
+    for attempts, ages, selected in (
+        ((29,), (1,), 0),
+        ((30,), (1,), None),
+        ((14, 15), (1, 2), 0),
+        ((15, 15), (1, 2), None),
+        ((6, 7, 7), (1, 2, 3), 0),
+        ((7, 7, 7), (1, 2, 3), None),
+        ((3, 4, 4, 4), (1, 2, 3, 4), 0),
+        ((4, 4, 4, 4), (1, 2, 3, 4), None),
+        ((4, 5, 30, 6), (1, 2, 3, 4), 0),
+        ((1, 0, 1), (3, 1, 2), 1),
+        ((1, 1, 1), (1, 3, 2), 1),
+        ((1, 1, 1), (3, 3, 2), 0),
+    ):
+        ram = initial()
+        for slot in range(len(attempts)):
+            submit(ram, slot)
+        for slot, (tries, age) in enumerate(zip(attempts, ages, strict=True)):
+            set_age(ram, slot, age * 12)
+            ram[table + 51 * slot + 41] = tries
+        trace.run("schedule_response", ram, tick=now)
+        for slot, tries in enumerate(attempts):
+            assert ram[table + 51 * slot + 40] == int(tries < 30), (attempts, slot)
+        if selected is None:
+            assert ram[offset("sent_kind")] == 4 and ram[offset("reply_size")] == 3
+        else:
+            assert ram[offset("next_kind")] == 2
+            assert ram[offset("next_command_slot")] == selected
+            assert ram[offset("reply_bytes") + 4] == selected
+
+    # Replacing the oldest slot wraps its token without disturbing its neighbors.
+    ram = initial()
+    for slot in range(4):
+        submit(ram, slot)
+    for slot, age in enumerate((16, 17, 48, 8)):
+        set_age(ram, slot, age)
+    ram[table + 51 * 2 + 42] = 255
+    before = ram[table:table + 4 * 51]
+    submit(ram, 9)
+    for slot in range(4):
+        pos = slot * 51
+        entry = ram[table + pos:table + pos + 51]
+        if slot == 2:
+            assert entry[4] == 9 and entry[39:43] == bytes([34, 1, 0, 0])
+            assert struct.unpack_from("<II", entry, 43) == (now, now + 480000)
+        else:
+            assert entry == before[pos:pos + 51]
+
+
 def pending_commands(trace):
     # Timed output expires strictly after 30 ms. Include clock wraparound.
     for start, elapsed in product((100, 0xFFFF0000), (0, 29999, 30000, 30001)):
@@ -720,4 +780,5 @@ if __name__ == "__main__":
     commit_timed_reply(trace)
     acknowledge(trace)
     pending_commands(trace)
+    pending_priority(trace)
     print(f"Receiver: {trace.count} matching calls, DMA slots, RAM and ordered writes")

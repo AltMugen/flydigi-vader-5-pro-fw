@@ -9,10 +9,9 @@ from struct import pack, pack_into, unpack_from
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
 
-from match import ELF, TARGET, elf_rows
-from tc32 import Routine, images, symbol_addresses
+from match import ELF, TARGET
+from tc32 import RAM, Routine, images, initial_ram, symbol_addresses
 
-RAM = 0x840000
 PAGE = 0x1F000
 RANDOM_WORD = 0x89ABCDEF
 ERASED = 0xFFFFFFFF
@@ -53,10 +52,7 @@ class Settings(Routine):
     def run(self, record):
         self.calls = []
         self.record = bytes(record)
-        ram = bytearray(0x4000)
-        for _, vma, _, data in elf_rows(ELF_BYTES):
-            if RAM <= vma < RAM + len(ram):
-                ram[vma - RAM:vma - RAM + len(data)] = data
+        ram = initial_ram(ELF_BYTES)
         writes, state = self.call(bytes(ram))
         return self.calls, writes, state
 

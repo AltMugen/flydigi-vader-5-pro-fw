@@ -10,10 +10,10 @@ from struct import pack, pack_into, unpack_from
 
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC
 
-from match import BUILD, TARGET, elf_rows, package, payload
-from tc32 import Routine, symbol_addresses, u
+from match import BUILD, TARGET, package, payload
+from tc32 import IO, RAM, Routine, initial_ram, symbol_addresses, u
 from test_receiver import (
-    ADDRESS, ELF_BYTES, IO, RAM, Receiver, endpoint_payload, initial, offset, stage_frame,
+    ADDRESS, ELF_BYTES, Receiver, endpoint_payload, initial, offset, stage_frame,
 )
 
 PAD_ELF = (BUILD.parent / "controller" / "F5-RF-1048.elf").read_bytes()
@@ -35,16 +35,8 @@ class Controller(Routine):
             return
         super().code(c, pc, n, arg)
 
-    @staticmethod
-    def initial():
-        ram = bytearray(0x4000)
-        for _, vma, _, data in elf_rows(PAD_ELF):
-            if RAM <= vma < RAM + len(ram):
-                ram[vma - RAM:vma - RAM + len(data)] = data
-        return ram
-
     def transmit(self, tx, rx):
-        ram = self.initial()
+        ram = initial_ram(PAD_ELF)
         ram[PAD["radio_link_state"] - RAM] = 3
         ram[PAD["peer_synced"] - RAM] = 1
         cfg = PAD["app_config"] - RAM
@@ -78,7 +70,7 @@ def pairing(receiver):
     token = (controller_id & ~255) | 1
     paired = PAD["paired_receiver_id"] - RAM
     for previous in (0, access_id, 0x12345678):
-        pad = Controller.initial()
+        pad = initial_ram(PAD_ELF)
         # Exercise automatic pairing with no record and explicit re-pairing.
         pad[PAD["pairing_enabled"] - RAM] = int(previous != 0)
         pack_into("<I", pad, PAD["tx_settings"] - RAM, controller_id)
@@ -141,7 +133,7 @@ def channel_changes(receiver):
                      for name, size in (("hop_channels", 10), ("scan_order", 15)))
 
     for index, phase in product(range(10), (0, 1)):
-        pad = Controller.initial()
+        pad = initial_ram(PAD_ELF)
         pad[PAD["radio_link_state"] - RAM] = 3
         pad[PAD["peer_synced"] - RAM] = 1
         pad[state] = 2  # HOP_REQUEST

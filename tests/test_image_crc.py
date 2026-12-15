@@ -5,7 +5,8 @@ Only the flash read callback is intercepted. The CRC loop and table are from eac
 import struct
 import zlib
 
-from tc32 import END, Routine, images
+from match import ELF
+from tc32 import Routine, images, initial_ram, symbol_addresses
 
 from unicorn.arm_const import (
     UC_ARM_REG_LR,
@@ -13,13 +14,17 @@ from unicorn.arm_const import (
     UC_ARM_REG_R0,
     UC_ARM_REG_R1,
     UC_ARM_REG_R2,
-    UC_ARM_REG_SP,
 )
+
+
+ELF_BYTES = ELF.read_bytes()
+SYMBOL = symbol_addresses(ELF_BYTES)
+INITIAL = bytes(initial_ram(ELF_BYTES))
 
 
 class ImageCheck(Routine):
     def code(self, c, pc, n, arg):
-        if pc != 0x2760:
+        if pc != SYMBOL["flash_read_data"]:
             super().code(c, pc, n, arg)
             return
         off = c.reg_read(UC_ARM_REG_R0) - self.base
@@ -34,26 +39,16 @@ class ImageCheck(Routine):
     def check(self, data, base, seed):
         self.base = base
         self.data = data
-        self.visited = set()
-        self.stores = []
         self.reads = []
-        c = self.c
-        c.mem_write(0x840000, bytes(0x4000))
-        c.mem_write(0x842B10, struct.pack("<I", 0x2761))
-        c.reg_write(UC_ARM_REG_SP, 0x844000)
-        c.reg_write(UC_ARM_REG_LR, END | 1)
-        c.reg_write(UC_ARM_REG_R0, seed)
-        c.reg_write(UC_ARM_REG_R1, base)
-        c.emu_start(self.start | 1, END, count=2000000)
-        assert c.reg_read(UC_ARM_REG_SP) == 0x844000 and c.reg_read(UC_ARM_REG_PC) == END
-        assert 0x5D88 in self.visited
-        crc = struct.unpack("<I", c.mem_read(0x842D88, 4))[0]
-        return c.reg_read(UC_ARM_REG_R0), crc, self.reads
+        self.call(INITIAL, seed, base, limit=2000000)
+        assert SYMBOL["crc32_half_cal"] in self.visited
+        crc = struct.unpack("<I", self.c.mem_read(SYMBOL["image_crc_state"], 4))[0]
+        return self.result, crc, self.reads
 
 
 def check():
     stock, rebuilt = images()
-    a, b = [ImageCheck(raw, 0x5DA8) for raw in (stock, rebuilt)]
+    a, b = [ImageCheck(raw, SYMBOL["check_image_crc"]) for raw in (stock, rebuilt)]
 
     def compare(data, base, seed):
         x = a.check(data, base, seed)
@@ -82,7 +77,7 @@ def check():
     assert result == 0
     print(f"CRC: {n} fixtures + factory {len(stock)} bytes, {count} reads, CRC 0x{crc:08x}")
     bad = bytearray(stock)
-    bad[0x4A74] ^= 1
+    bad[len(stock) // 2] ^= 1
     assert compare(bytes(bad), 0, 0xFFFFFFFF)[0] == 1
     print("CRC: factory copy with one changed bit rejected by both emulated routines")
 

@@ -22,6 +22,11 @@ invalidates the entire affected range. It then rebuilds the selected target
 from just its sources and the shared files in a clean directory. The test
 compares complete object files, including symbols and relocations.
 
+Both peers run the [image CRC tests](tests/test_image_crc.py) against a
+virtual flash reader. The [controller selector tests](tests/test_selector.py)
+check the transmitted report and cache flags against an independent model
+for every combination of five state flags and four desktop groups.
+
 The [channel tests](tests/test_routines.py) check both builds against an
 independent model. Each peer moves the requested channel to the back of
 its scan list and uses the new head to replace the first matching active
@@ -177,7 +182,10 @@ mode values and verify that the surrounding RAM stays intact.
 4. In the opposite direction, `handle_output` stores timed commands (0x57)
    in four slots. Each reuse increments a token so a late acknowledgement
    can be distinguished from a reply to the current request. The scheduler
-   favors fewer attempts and breaks ties by age. Commands expire after 30 ms.
+   favors fewer attempts and breaks ties by age. With one to four active
+   slots, the respective attempt limits are 30, 15, 7 and 4. A command
+   that reaches a lower limit can become eligible again when another
+   slot expires. At 30 attempts or after 30 ms the command is retired.
 
 The [link timer](dongle/status.c) uses a 60,000-tick startup delay and a
 2,000-tick disconnect delay. The main loop clears the received frame count
@@ -228,6 +236,9 @@ with the pending table. Moving either to another file changes how TC32
 GCC addresses the table and changes the image.
 
 ## Queue behavior in the factory images
+
+The [queue tests](tests/test_queue_behavior.py) exercise both releases,
+including eight EP0 callbacks per vendor request and a busy EP4.
 
 Both peers store [commands](common/queue.h) in 12-slot queues. The
 [slot calculation](common/queue.c) masks the index with 11, so entries

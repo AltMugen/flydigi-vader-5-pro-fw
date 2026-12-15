@@ -154,13 +154,14 @@ def main():
     run("test_radio_setup.py")
     run("test_usb_setup.py")
     run("test_usb_commands.py")
+    run("test_queue_behavior.py")
+    run("test_image_crc.py")
     controller_tests = (
         "selector",
         "input_path",
         "storage",
         "cycle",
         "dispatch",
-        "image_crc",
     )
     for suite in controller_tests if TARGET == "controller" else ("receiver",):
         run(f"test_{suite}.py")

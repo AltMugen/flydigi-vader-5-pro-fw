@@ -19,11 +19,24 @@ from unicorn.arm_const import (
     UC_CPU_ARM_926,
 )
 
-from match import ELF, TARGET, image, package, payload, read_object, sections
+from match import ELF, TARGET, elf_rows, image, package, payload, read_object, sections
 
 if not __debug__:
     raise RuntimeError("assertions required")
 END = 0x7800
+RAM = 0x840000
+RAM_SIZE = 0x4000
+IO = 0x800000
+
+
+def initial_ram(elf):
+    """Load initialized RAM sections at their run addresses and zero the rest."""
+    ram = bytearray(RAM_SIZE)
+    for _, vma, _, data in elf_rows(elf):
+        if RAM <= vma < RAM + RAM_SIZE:
+            assert vma + len(data) <= RAM + RAM_SIZE
+            ram[vma - RAM:vma - RAM + len(data)] = data
+    return ram
 
 
 def symbol_addresses(elf):
@@ -115,7 +128,7 @@ class Routine:
         c.mem_map(0, 0x8000)
         c.mem_write(0, data)
         c.mem_protect(0, 0x8000, u.UC_PROT_READ | u.UC_PROT_EXEC)
-        c.mem_map(0x840000, 0x4000, u.UC_PROT_READ | u.UC_PROT_WRITE)
+        c.mem_map(RAM, RAM_SIZE, u.UC_PROT_READ | u.UC_PROT_WRITE)
         c.hook_add(u.UC_HOOK_CODE, self.code)
         c.hook_add(u.UC_HOOK_MEM_WRITE, self.store)
 
@@ -125,26 +138,28 @@ class Routine:
         self.visited.add(pc)
 
     def store(self, c, mode, a, n, v, arg):
-        if a < 0x843FC0:
+        if a < RAM + RAM_SIZE - 64:
             self.stores.append((a, n, v))
 
-    def call(self, ram, r0=0):
+    def call(self, ram, r0=0, *args, limit=5000):
+        assert len(args) <= 3, "only register arguments supported"
         self.visited = set()
         self.stores = []
         c = self.c
-        c.mem_write(0x840000, ram)
-        c.reg_write(UC_ARM_REG_SP, 0x844000)
+        c.mem_write(RAM, ram)
+        c.reg_write(UC_ARM_REG_SP, RAM + RAM_SIZE)
         c.reg_write(UC_ARM_REG_LR, END | 1)
         for i in range(UC_ARM_REG_R4, UC_ARM_REG_R11 + 1):
             c.reg_write(i, 0x11110000 + i)
-        c.reg_write(UC_ARM_REG_R0, r0)
-        c.emu_start(self.start | 1, END, count=5000)
-        assert c.reg_read(UC_ARM_REG_SP) == 0x844000
+        for i, value in enumerate((r0, *args)):
+            c.reg_write(UC_ARM_REG_R0 + i, value)
+        c.emu_start(self.start | 1, END, count=limit)
+        assert c.reg_read(UC_ARM_REG_SP) == RAM + RAM_SIZE
         assert c.reg_read(UC_ARM_REG_PC) == END
         for i in range(UC_ARM_REG_R4, UC_ARM_REG_R11 + 1):
             assert c.reg_read(i) == 0x11110000 + i
         self.result = c.reg_read(UC_ARM_REG_R0)
-        return self.stores, c.mem_read(0x840000, 0x3FC0)
+        return self.stores, c.mem_read(RAM, RAM_SIZE - 64)
 
 
 def images():
