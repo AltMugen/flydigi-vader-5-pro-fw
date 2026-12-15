@@ -3,15 +3,6 @@
 #include "protocol.h"
 #include "queue.h"
 
-/* The first block contains the boot marker at byte 8. */
-typedef union {
-    u8 bytes[BLOCK_DATA_BYTES];
-    struct {
-        u8 prefix[8];
-        u32 marker;
-    };
-} FirstBlock;
-
 /* The vendor info reply returns the signature first and the image CRC second. */
 typedef struct {
     u32 image_crc, signature;
@@ -25,7 +16,6 @@ extern Queue usb_tx_queue;
 
 extern DeviceInfo device_info;
 extern VendorFrame usb_ep0_rx_buffer;
-extern FirstBlock update_first_block _attribute_aligned_(4);
 extern u16 vendor_offset, usb_rx_length;
 extern u32 vendor_send_time, session_tick;
 extern u8 usb_ota_running, update_enabled, ota_failure;

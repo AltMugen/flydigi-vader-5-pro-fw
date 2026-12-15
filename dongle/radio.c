@@ -5,8 +5,6 @@
 #include "receiver.h"
 #include "test_mode.h"
 
-int power_ctrl_state = 0;
-
 RxSlot slots[RX_SLOT_COUNT];
 u8 reserved_after_slots[36];
 u32 last_id;

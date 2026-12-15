@@ -86,6 +86,9 @@ dev:
 $(BUILD):
 	@mkdir -p $@
 
+# Preserve the factory RAM order in files containing only data definitions.
+$(addprefix $(BUILD)/,$(addsuffix .o,$(ORDERED_DATA))): CFLAGS += -fno-toplevel-reorder
+
 # The SDK's pm.o calls clock_time and irq_disable as local functions.
 $(BUILD)/pm.o: CFLAGS += -fno-inline
 

@@ -5,9 +5,7 @@ DONGLE_REFERENCE ?= ../OTA_F5_Dongle_V0485_1130.bin
 REFERENCE ?= $(DONGLE_REFERENCE)
 CPPFLAGS += -DF5_DONGLE
 APP := irq control queue identity entry state pairing crc16 update transmit hopping \
-       channels radio_timing radio defaults parse link receive tick usb_device status test_mode cycle \
+       channels radio_timing radio link_state parse link receive tick usb_device status test_mode cycle \
        xinput endpoints desktop usb commands usb_hid scheduler \
        report_sum route reports calibration crc32 checksum
-
-# Keep the factory RAM layout in declaration order. Both files contain only data.
-$(BUILD)/state.o $(BUILD)/reports.o: CFLAGS += -fno-toplevel-reorder
+ORDERED_DATA := state link_state reports

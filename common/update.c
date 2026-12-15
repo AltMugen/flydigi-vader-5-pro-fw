@@ -74,6 +74,16 @@ void reset_usb_queue(void)
     queue_reset(&usb_tx_queue);
 }
 
+/* The first block contains the boot marker at byte 8. */
+typedef union {
+    u8 bytes[BLOCK_DATA_BYTES];
+    struct {
+        u8 prefix[8];
+        u32 marker;
+    };
+} FirstBlock;
+
+static FirstBlock update_first_block = {{0}};
 STATIC_ASSERT(image_marker, offsetof(FirstBlock, marker) == IMAGE_MARKER_OFFSET);
 
 /* A block starts with its index. Its data can be unaligned. */

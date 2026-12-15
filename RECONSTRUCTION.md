@@ -90,10 +90,12 @@ SDK startup and unmodified [boot.link](boot.link).
 The linker rounds the RAM code size up to 256 bytes, placing
 flash code at 0x2200 for the controller and 0x2000 for the receiver.
 
-The receiver keeps its [link counters and vendor state](dongle/state.c)
-and [reports and queues](dongle/reports.c) in two data-only files.
-They use `-fno-toplevel-reorder` to keep each section in declaration order.
-Otherwise TC32 GCC can move globals when a name or file boundary changes.
+The [controller state](controller/state.c) and the receiver's
+[counters](dongle/state.c), [link state](dongle/link_state.c) and
+[reports](dongle/reports.c) follow RAM order within each section. Only these
+data files use `-fno-toplevel-reorder`. Otherwise TC32 GCC can move unrelated
+globals when one definition changes. The first update block is private to
+[the update handler](common/update.c) on both targets.
 The radio queue carries commands to the controller. The receiver sends
 queued USB replies to EP3 and the controller sends its replies to the UART.
 
