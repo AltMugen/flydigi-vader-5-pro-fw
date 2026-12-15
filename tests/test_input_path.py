@@ -3,7 +3,7 @@
 import random
 import struct
 
-from tc32 import Routine, firmware, initial_ram, offset, region, symbols, u
+from tc32 import RAM, Routine, firmware, initial_ram, offset, region, symbols, u
 
 
 class UsbCall(Routine):
@@ -69,7 +69,7 @@ def cached_release(raw):
     ram = initial()
     ram[offset("desktop_active")] = 0
     input_message(ram, 0x1000)
-    assert not parser.invoke(ram, 1) and ram[offset("ee_cache_pending")] == 1
+    assert not parser.invoke(ram, 1) and ram[offset("ee_cache") + 32] == 1
     assert ram[region("last_xinput_report", 20)] == bytes(20)
     print("non-direct path staged the report without using the EP1 cache")
 
@@ -114,7 +114,8 @@ def direct_paths(raw):
 def radio_queue(raw):
     """Force five UART messages to arrive before the first radio command is retired."""
     parser = UsbCall(raw, symbols["parse_input"])
-    stage, pop = Routine(raw, symbols["stage_command"]), Routine(raw, symbols["queue_pop"])
+    tx = UsbCall(raw, symbols["service_tx"])
+    pop = Routine(raw, symbols["queue_pop"])
     queue = offset("radio_command_queue")
     ram = initial()
     ram[offset("desktop_active")] = 2  # USB IRQ path
@@ -136,14 +137,17 @@ def radio_queue(raw):
 
     # The factory's index & 11 overwrites slot zero with the fifth command.
     # Pop once per completed command, bypassing the two sequence changes.
+    ram[offset("radio_link_state")] = 3
+    ram[offset("peer_synced")] = 1
     for index in (4, 1, 2, 3, 4):
-        _, out = stage.call(bytes(ram))
-        assert stage.result and out[region("tx", 32, 6)] == commands[index]
+        tx.invoke(ram, 1)
+        source, = struct.unpack_from("<I", ram, offset("rf_tx_source"))
+        assert source in (symbols["tx"], symbols["tx"] + 40)
+        start = source - RAM + 6
+        assert ram[start:start + 32] == commands[index]
+        _, out = pop.call(bytes(ram), RAM + queue)
         ram[: len(out)] = out
-        _, out = pop.call(bytes(ram), 0x840000 + queue)
-        ram[: len(out)] = out
-    stage.call(bytes(ram))
-    assert not stage.result
+    assert ram[queue + 6] == ram[queue + 7]
     print("radio queue: gamepad reports bypass it, five pending axis commands stage as 5 2 3 4 5")
 
 

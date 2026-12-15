@@ -11,5 +11,4 @@ typedef union {
     PairPacket pairing;
 } RxBuffer;
 STATIC_ASSERT(rx_buffer_size, sizeof(RxBuffer) == 64);
-extern Packet tx;
 #endif

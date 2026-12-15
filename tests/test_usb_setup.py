@@ -86,10 +86,11 @@ def check():
         assert unpack_from("<4H", state, report + 8) == (128,) * 4
         assert state[report + 44] == (0xA5, 3, 0x59)[mode]
         if TARGET == "controller":
-            flags = (
-                "ef_cache_pending", "pending_xinput_report", "pending_short", "ee_group_mask", "ee_cache_pending"
-            )
-            assert all(state[offset(name)] == 0 for name in flags)
+            assert not state[offset("pending_xinput_report")]
+            assert not state[offset("pending_short")]
+            assert not state[offset("ef_cache") + 32]
+            assert not state[offset("ee_cache") + 32]
+            assert state[offset("ee_cache") + 4] == 1  # gamepad only
         else:
             assert state[offset("ef_ready")] == 0x59
     print(f"{TARGET} USB setup: FIFO order, endpoint mask, callback, pull-up and input state matched")

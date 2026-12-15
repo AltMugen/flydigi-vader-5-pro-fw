@@ -2,6 +2,7 @@
 #include <string.h>
 #include "driver.h"
 #include "app.h"
+#include "tx.h"
 #include "legacy.h"
 #include "test_mode.h"
 
@@ -33,11 +34,8 @@ u8 axis_mode = 2;
 
 /* Report state shared between UART reception and radio transmission. */
 static XReport xinput_packet_data;
-static Report last_ef_report, ee_cache;
+static ReportCache ef_cache, ee_cache;
 static u8 pending_xinput_report;
-static u8 ee_group_mask;
-static u8 ef_cache_pending;
-static u8 ee_cache_pending;
 u16 report_timeout;
 static u8 pending_short;
 
@@ -79,8 +77,8 @@ _attribute_ram_code_sec_ void extend_xinput(void)
 
 _attribute_ram_code_sec_ void stage_ef(const Report *p)
 {
-    last_ef_report = *p;
-    ef_cache_pending = 1;
+    ef_cache.report = *p;
+    ef_cache.pending = 1;
 }
 
 _attribute_ram_code_sec_ void stage_xinput(const XReport *p)
@@ -98,13 +96,15 @@ _attribute_ram_code_sec_ void stage_short(const u8 *p)
 _attribute_ram_code_sec_ void stage_ee(const Report *packet)
 {
     const FullInput *in = &packet->input;
-    FullInput *out = &ee_cache.input;
+    Report *report = &ee_cache.report;
+    FullInput *out = &report->input;
     u8 flags = in->groups;
     u8 desktop_groups = flags & GROUP_DESKTOP;
-    ee_cache.sync[0] = packet->sync[0];
-    ee_cache.sync[1] = packet->sync[1];
-    ee_cache.command = packet->command;
+    report->sync[0] = packet->sync[0];
+    report->sync[1] = packet->sync[1];
+    report->command = packet->command;
     out->type = INPUT_FULL;
+    out->groups = desktop_groups | GROUP_GAMEPAD;
     if (flags & GROUP_GAMEPAD) {
         out->buttons = in->buttons;
         out->extra = in->extra;
@@ -116,7 +116,6 @@ _attribute_ram_code_sec_ void stage_ee(const Report *packet)
         out->ry = in->ry;
     }
     if (desktop_groups) {
-        ee_group_mask = desktop_groups;
         if (flags & MOUSE) {
             out->mouse = in->mouse;
             out->dx = in->dx;
@@ -133,11 +132,10 @@ _attribute_ram_code_sec_ void stage_ee(const Report *packet)
         if (flags & SYSTEM)
             out->system = in->system;
     } else {
-        ee_group_mask = 0;
         clear_extra(out);
         out->extra &= 255;
     }
-    ee_cache_pending = 1;
+    ee_cache.pending = 1;
 }
 
 void report_mode(const ModeRequest *request)
@@ -194,34 +192,26 @@ void init_input_state(void)
 
 void clear_pending(void)
 {
-    ef_cache_pending = 0;
+    ef_cache.pending = 0;
     pending_xinput_report = 0;
     pending_short = 0;
-    ee_group_mask = 0;
-    ee_cache_pending = 0;
+    ee_cache.report.input.groups = GROUP_GAMEPAD;
+    ee_cache.pending = 0;
 }
 
 void forward_ef(void)
 {
-    send_controller(last_ef_report.bytes, REPORT_SIZE);
-    ef_cache_pending = 0;
+    send_controller(ef_cache.report.bytes, REPORT_SIZE);
+    ef_cache.pending = 0;
 }
 
-/* An in-flight EF may be refreshed. Otherwise alternate EF with EE,
- * allowing a new EE to replace an already staged frame. */
-_attribute_ram_code_sec_ void select_report(void)
+/* Refresh only the stream already queued for this tick. With an empty
+ * slot, interleave fresh EF samples with the latest gamepad state. */
+ReportCache *select_report(const Packet *staged, u8 last_ef)
 {
-    if (ef_cache_pending && (ef_in_flight || (!rf_tx_staged && !last_ef))) {
-        tx.report = last_ef_report;
-        ef_cache_pending = 0;
-        if (!ef_in_flight) {
-            ef_in_flight = 1;
-            rf_tx_staged = 1;
-        }
-    } else if (!ef_in_flight && (!rf_tx_staged || ee_cache_pending)) {
-        tx.report = ee_cache;
-        tx.report.input.groups = ee_group_mask | GROUP_GAMEPAD;
-        ee_cache_pending = 0;
-        rf_tx_staged = 1;
+    if (staged) {
+        ReportCache *cache = staged->report.command == CMD_EF ? &ef_cache : &ee_cache;
+        return cache->pending ? cache : NULL;
     }
+    return ef_cache.pending && !last_ef ? &ef_cache : &ee_cache;
 }

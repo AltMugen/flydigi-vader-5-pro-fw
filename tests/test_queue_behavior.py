@@ -40,6 +40,8 @@ class Runner:
         vm.c.mem_write(IO + 0x740, pack("<I", tick))
         writes, state = vm.call(bytes(ram), *args)
         ram[:len(state)] = state
+        if name == "queue_command" and TARGET == "controller":
+            assert vm.c.mem_read(IO + 0x643, 1) == b"\0"  # Preserve masked IRQs in the UART handler.
         data = bytes(v for a, _, v in writes if a == IO + 0x11C)
         ack = [v for a, _, v in writes if a == IO + 0x124]
         assert ack == ([1] if data else [])

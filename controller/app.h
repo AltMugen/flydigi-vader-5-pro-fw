@@ -59,7 +59,6 @@ int report_changed(const u8 *report, u8 n);
 void uart_irq(void);
 
 /* cache.c */
-void select_report(void);
 void decay(void);
 void stage_ef(const Report *p);
 void stage_xinput(const XReport *p);

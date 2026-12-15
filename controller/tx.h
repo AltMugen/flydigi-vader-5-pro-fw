@@ -6,6 +6,13 @@
 #define RF_START_TICK   REG_ADDR32(0xf18)
 #define RF_WAIT_TICKS   REG_ADDR32(0xf28)
 
+typedef struct {
+    Report report;
+    volatile u8 pending;
+} ReportCache;
+
+extern volatile u8 uart_revision;
+ReportCache *select_report(const Packet *staged, u8 last_ef);
 void send_frame(const void *src);
 
 static inline void reset_packet_counts(const u8 *cmd, ControllerCountState state)

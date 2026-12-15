@@ -8,7 +8,11 @@
 | Radio → USB | The [receiver ISR](dongle/radio.c) alternates two DMA slots. [Routing](dongle/route.c) splits EE into XInput on EP1 and desktop HID on EP2. EF goes to EP3. |
 | USB → radio | [USB output](dongle/output.c) submits timed commands to the [scheduler](dongle/scheduler.c). [Frame parsing](dongle/parse.c) stages each reply before transmission. |
 
-The scheduler keeps four timed requests. It favors fewer attempts, then the
+The controller builds each frame in the other TX slot and publishes its
+address only if the radio is still idle and UART input has not changed.
+[Interrupt tests](tests/test_tx.py) check both slot orders and first publication.
+
+The receiver scheduler keeps four timed requests. It favors fewer attempts, then the
 oldest request. The attempt budget is 30, 15, 7 or 4 with one to four active
 slots. A lower budget can rise when a slot expires. Each request expires after
 30 ms or retires at 30 attempts. A slot token distinguishes successive requests

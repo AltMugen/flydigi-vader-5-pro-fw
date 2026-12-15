@@ -71,10 +71,8 @@ extern volatile u32 tx_power_timer;
 /* Radio transmit and receive */
 extern RxBuffer receive_buffer;
 extern volatile u32 rx_window;
-extern void *volatile rf_tx_source;
-extern TxPhase transmit_state;
-extern u8 rf_tx_staged, ef_in_flight, tx_packet_flag;
-extern u8 remote_seq_advanced, last_ef;
+extern volatile TxPhase transmit_state;
+extern u8 remote_seq_advanced;
 extern u32 reply_total, rx_valid_count;
 extern volatile u16 rx_window_timeouts;
 extern u16 rx_bad_checksums;

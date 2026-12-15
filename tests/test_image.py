@@ -21,7 +21,7 @@ def check():
     free = 0x844000 - bss_end
     assert free >= 512, "less than 512 bytes left for the stack"
 
-    dma = (dict(receive_buffer=64, tx=40, pair_packet=14, uart_rx_frame=132, uart_tx_frame=132)
+    dma = (dict(receive_buffer=64, tx=2 * 40, pair_packet=14, uart_rx_frame=132, uart_tx_frame=132)
            if TARGET == "controller" else dict(slots=2 * 80, response=64))
     objects = {name: (addr, size) for name, addr, size, _ in read_object(elf)[1] if size}
     for name, length in dma.items():

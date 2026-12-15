@@ -115,6 +115,7 @@ def main():
     run("test_update.py")
     controller_tests = (
         "selector",
+        "tx",
         "input_path",
         "storage",
         "cycle",

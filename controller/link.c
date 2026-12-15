@@ -13,9 +13,9 @@ u8 pairing_enabled, link_waiting, link_seen;
 static u8 previous_seq;
 static volatile u16 peer_miss_count;
 u32 reply_total, rx_valid_count;
-TxPhase transmit_state = TX_IDLE;
-void *volatile rf_tx_source;
-u8 ef_in_flight, rf_tx_staged;
+volatile TxPhase transmit_state = TX_IDLE;
+static const void *volatile rf_tx_source;
+static volatile u8 last_ef = 1;
 
 static u8 pair_flag;
 static u8 peer_id_valid;
@@ -24,7 +24,6 @@ u8 peer_synced;
 u16 connect_timer;
 u16 active_ticks;
 u8 remote_seq_advanced;
-u8 tx_packet_flag;
 static u8 rf_active_frame_type;
 
 RadioLinkState radio_link_state = LINK_INITIAL;
@@ -38,8 +37,7 @@ PacketCounts packet_counter;
 enum {
     PAIRED_RX_WAIT = 550,
     REPORT_CACHE_MS = 900,
-    DATA_RADIO_LENGTH = sizeof(Packet) - offsetof(Packet, kind),
-    DATA_DMA_LENGTH = DATA_RADIO_LENGTH + 1
+    DATA_RADIO_LENGTH = sizeof(Packet) - offsetof(Packet, kind)
 };
 
 static PairPacket pair_packet _attribute_aligned_(4) = {
@@ -49,9 +47,11 @@ static PairPacket pair_packet _attribute_aligned_(4) = {
     .receiver_id = 0x0c0c0c0c,
     .controller_token = 0x0c0c0c0c,
 };
-Packet tx _attribute_aligned_(4) = {
-    .dma_length = DATA_DMA_LENGTH, .radio_length = DATA_RADIO_LENGTH, .kind = RF_KIND_DATA};
-u8 last_ef = 1;
+
+/* Only the foreground changes next_slot. The timer may consume the
+ * published slot at any point while the other one is being filled. */
+static Packet tx[2] _attribute_aligned_(4);
+static u8 next_slot;
 
 static int valid_peer_id(u32 id)
 {
@@ -77,13 +77,13 @@ void init_link(void)
     }
 
     transmit_state = TX_IDLE;
-    rf_tx_staged = 0;
-    ef_in_flight = 0;
+    rf_tx_source = NULL;
+    next_slot = 0;
     last_ef = 1;
     reset_tone();
 }
 
-void retire(void)
+static void retire(void)
 {
     transmit_state = TX_IDLE;
     if (got_response) {
@@ -120,68 +120,95 @@ void retire(void)
     }
 }
 
-int stage_command(void)
+static int stage_command(Packet *packet)
 {
-    if (!queue_size(&radio_command_queue))
-        return 0;
     const Command *item = queue_front(&radio_command_queue);
+    if (!item)
+        return 0;
     u8 length = item->length;
     if (length > REPORT_SIZE) {
         queue_pop(&radio_command_queue);
         return 0;
     }
-    tx.radio_length = DATA_RADIO_LENGTH;
-    memcpy(tx.body, item->data, length);
+    memcpy(packet->body, item->data, length);
+    if (length < REPORT_SIZE)
+        memset(packet->body + length, 0, REPORT_SIZE - length);
     return 1;
 }
 
-void prepare_frame(void)
+/* The SDK's IRQ helpers access a volatile register. Keep the non-volatile
+ * packet copy between the revision reads and before publishing its address. */
+static inline void compiler_barrier(void)
 {
-    if (radio_link_state != LINK_PAIRED)
-        return;
+    __asm__ volatile("" ::: "memory");
+}
+
+static void prepare_frame(void)
+{
+    Packet *packet = &tx[next_slot];
+    ReportCache *cache = NULL;
+    u8 revision = uart_revision;
+    compiler_barrier();
+
+    packet->kind = RF_KIND_DATA;
+    packet->radio_length = DATA_RADIO_LENGTH;
     if (!peer_synced) {
-        tx.radio_length = 2 + RF_TRAILER_SIZE;
-        tx.body[0] = RF_SYNC;
-    } else if (!stage_command()) {
-        select_report();
-        tx.radio_length = DATA_RADIO_LENGTH;
+        packet->radio_length = 2 + RF_TRAILER_SIZE;
+        packet->body[0] = RF_SYNC;
+    } else if (!stage_command(packet)) {
+        cache = select_report(rf_tx_source, last_ef);
+        if (!cache)
+            return;
+        packet->report = cache->report;
     }
-    const int tail = tx.radio_length - 1 - RF_TRAILER_SIZE;
-    tx.body[tail] = link_rx_seq;
-    tx.body[tail + 1] = status_byte();
-    tx.kind = RF_KIND_DATA;
-    tx.dma_length = tx.radio_length + 1;
-    if (tx_packet_flag == 1)
-        tx.kind |= RF_FAST_FRAME;
-    use_access_code(paired_receiver_id, DATA_ACCESS_TAG);
-    rf_set_power_level_index(tx_settings.tx_power);
-    rf_tx_staged = 1;
+    const int tail = packet->radio_length - 1 - RF_TRAILER_SIZE;
+    packet->body[tail] = link_rx_seq;
+    packet->body[tail + 1] = status_byte();
+    packet->dma_length = packet->radio_length + 1;
+
+    /* If the timer started DMA or UART changed the input during the copy,
+     * discard this attempt. The next cycle will retry with fresh input. */
+    compiler_barrier();
+    u8 irq = irq_disable();
+    if (transmit_state == TX_IDLE && uart_revision == revision) {
+        if (!rf_tx_source) {
+            use_access_code(paired_receiver_id, DATA_ACCESS_TAG);
+            rf_set_power_level_index(tx_settings.tx_power);
+        }
+        if (cache)
+            cache->pending = 0;
+        rf_active_frame_type = RF_KIND_DATA;
+        next_slot ^= 1;
+        rf_tx_source = packet;
+    }
+    irq_restore(irq);
+}
+
+static void prepare_pair(void)
+{
+    u8 irq = irq_disable();
+    if (transmit_state == TX_IDLE && rf_tx_source != &pair_packet) {
+        use_access_code(DEFAULT_PAIR_ID, PAIR_ACCESS_TAG);
+        u8 power = radio_link_state == LINK_PAIRING ? tx_settings.pair_power : tx_settings.tx_power;
+        rf_set_power_level_index(power);
+        pair_flag = 0;
+        link_seen = 0;
+        pair_packet.receiver_id = paired_receiver_id;
+        rf_active_frame_type = RF_KIND_PAIR;
+        compiler_barrier();
+        rf_tx_source = &pair_packet;
+    }
+    irq_restore(irq);
 }
 
 void service_tx(void)
 {
     power_tick();
     if (transmit_state == TX_IDLE) {
-        if (radio_link_state <= LINK_PAIRING) {
-            use_access_code(DEFAULT_PAIR_ID, PAIR_ACCESS_TAG);
-            pair_flag = 0;
-            if (radio_link_state == LINK_PAIRING)
-                rf_set_power_level_index(tx_settings.pair_power);
-            else
-                rf_set_power_level_index(tx_settings.tx_power);
-            link_seen = 0;
-            pair_packet.radio_length = PAIR_RADIO_LENGTH;
-            pair_packet.dma_length = PAIR_DMA_LENGTH;
-            pair_packet.kind = RF_KIND_PAIR;
-            pair_packet.receiver_id = paired_receiver_id;
-            rf_tx_source = &pair_packet;
-            rf_active_frame_type = RF_KIND_PAIR;
-            rf_tx_staged = 1;
-        } else if (radio_link_state == LINK_PAIRED) {
+        if (radio_link_state <= LINK_PAIRING)
+            prepare_pair();
+        else if (radio_link_state == LINK_PAIRED)
             prepare_frame();
-            rf_active_frame_type = RF_KIND_DATA;
-            rf_tx_source = &tx;
-        }
     } else if (transmit_state == TX_RECEIVED) {
         if (radio_link_state == LINK_PAIRED) {
             peer_synced = 1;
@@ -197,10 +224,15 @@ void service_tx(void)
         retire();
 }
 
-_attribute_ram_code_sec_ void dispatch(void)
+static _attribute_ram_code_sec_ void dispatch(void)
 {
-    if (rf_tx_staged != 1)
+    const void *source = rf_tx_source;
+    if (!source || transmit_state != TX_IDLE)
         return;
+    rf_tx_source = NULL;
+    const Packet *packet = source;
+    last_ef = source != &pair_packet && packet->radio_length == DATA_RADIO_LENGTH &&
+              packet->report.command == CMD_EF;
     if (app_config.packet_counts == COUNTS_RESTART)
         app_config.packet_counts = COUNTS_RUNNING;
     if (app_config.packet_counts == COUNTS_RUNNING)
@@ -208,19 +240,12 @@ _attribute_ram_code_sec_ void dispatch(void)
     transmit_state = TX_SENDING;
     rf_set_tx_rx_off();
     got_response = 0;
-    send_frame(rf_tx_source);
+    send_frame(source);
     CLEAR_ALL_RFIRQ_STATUS;
-    rf_tx_staged = 0;
-    if (ef_in_flight == 1) {
-        ef_in_flight = 0;
-        last_ef = 1;
-    } else
-        last_ef = 0;
 }
 
 _attribute_ram_code_sec_ void tx_timer(void)
 {
-    tx_packet_flag = 0;
     if (!peer_synced)
         link_waiting = 1;
     else if (radio_link_state == LINK_PAIRED && active_ticks)

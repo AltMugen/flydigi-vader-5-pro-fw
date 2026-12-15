@@ -2,6 +2,7 @@
 #include "timer.h"
 #include "uart.h"
 #include "app.h"
+#include "tx.h"
 #include "report_cache.h"
 #include "axes.h"
 #include <stdbool.h>
@@ -10,6 +11,8 @@
 static XReport last_xinput_report;
 u8 short_report[7];
 u8 last_report_length;
+/* A single UART interrupt can invalidate a foreground packet copy. */
+volatile u8 uart_revision;
 
 u8 default_input_mode = 1;
 
@@ -106,6 +109,7 @@ _attribute_ram_code_sec_ int parse_input(void)
     Report packet;
     memcpy(packet.bytes, raw, REPORT_SIZE);
     dispatch_report(&packet);
+    ++uart_revision;
     return 1;
 }
 

@@ -54,7 +54,7 @@ int queue_command(Queue *q, const u8 *p, int n)
     memcpy(msg.data, p, n);
 
 #ifdef F5_CONTROLLER
-    irq_disable();
+    u8 irq = irq_disable();
 #endif
     /* The stock comparison includes the header in n, so it ignores
      * the last two payload bytes of a full report. */
@@ -63,7 +63,7 @@ int queue_command(Queue *q, const u8 *p, int n)
     if (changed)
         queue_push(q, &msg, n + offsetof(Command, data));
 #ifdef F5_CONTROLLER
-    irq_enable();
+    irq_restore(irq);
 #endif
     return changed;
 }
