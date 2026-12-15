@@ -4,6 +4,9 @@
 #include "app.h"
 #include "storage.h"
 
+STATIC_ASSERT(vendor_slot, sizeof(VendorFrame) < sizeof usb_tx_pool[0]);
+
+enum { VENDOR_RETRY_US = 600, UPDATE_TIMEOUT_US = 120 * 1000000 };
 enum { VENDOR_INFO = 1, VENDOR_UPDATE = 2, UPDATE_BEGIN = 0xff01, UPDATE_END = 0xff02 };
 
 /* Status codes returned to the host. */
@@ -253,11 +256,13 @@ void usb_callback(u8 data, u32 report_id, u16 length)
 
 void flush_vendor(void)
 {
-    if (vendor_send_time && clock_time_exceed(vendor_send_time, 600)) {
-        u8 *item = queue_front(&usb_tx_queue);
-        if (!item)
+    if (vendor_send_time && clock_time_exceed(vendor_send_time, VENDOR_RETRY_US)) {
+        /* Stock retries raw frames as length-prefixed records. ID 5 sends
+         * five bytes starting at the length field, then disarms the timer. */
+        const u8 *frame = queue_front(&usb_tx_queue);
+        if (!frame)
             vendor_send_time = 0;
-        else if (send_vendor(item + 2, item[0])) {
+        else if (send_vendor(frame + offsetof(VendorFrame, length), frame[offsetof(VendorFrame, id)])) {
             queue_pop(&usb_tx_queue);
             vendor_send_time = 0;
         }
@@ -266,7 +271,7 @@ void flush_vendor(void)
 
 void service_vendor(void)
 {
-    if (usb_ota_running == 1 && clock_time_exceed(session_tick, 120 * 1000000))
+    if (usb_ota_running == 1 && clock_time_exceed(session_tick, UPDATE_TIMEOUT_US))
         reply_and_restart(ERR_TIMEOUT);
     flush_vendor();
 }

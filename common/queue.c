@@ -1,7 +1,10 @@
 /* Fixed-stride packet queues. Slot wrapping follows the original bit mask. */
 #include <string.h>
 #include "driver.h"
-#include "app.h"
+#include "queue.h"
+
+STATIC_ASSERT(queue_layout, sizeof(Queue) == 12 && offsetof(Queue, in) == 6 &&
+                                offsetof(Queue, out) == 7 && offsetof(Queue, base) == 8);
 
 static u8 *queue_slot(const Queue *q, u8 index)
 {
@@ -41,39 +44,40 @@ void *queue_front(const Queue *q)
     return queue_slot(q, q->out);
 }
 
+/* The stock prefix comparison starts at the header, so the last two
+ * payload bytes of a full report do not participate in deduplication. */
+static inline int differs_from_front(const Queue *q, const u8 *bytes, u8 n)
+{
+    if (q->in == q->out)
+        return 1;
+    const u8 *first = queue_slot(q, q->out);
+    for (u8 i = 0; i < n; i++)
+        if (bytes[i] != first[i])
+            return 1;
+    return 0;
+}
+
 int queue_command(Queue *q, const u8 *p, int n)
 {
     union {
         Command cmd;
         u8 raw[sizeof(Command)];
     } msg;
-    const u8 *bytes = msg.raw;
-    int send = 0;
     if (n > (int)sizeof msg.cmd.data)
         return 0;
     msg.cmd.length = n;
     msg.cmd.repeats = COMMAND_REPEATS;
     for (u8 i = 0; i < n; i++)
         msg.cmd.data[i] = p[i];
+
 #ifdef F5_CONTROLLER
     irq_disable();
 #endif
-    if (q->in != q->out) {
-        const u8 *first = queue_slot(q, q->out);
-        /* Stock compares n bytes starting at the record header. */
-        for (u8 i = 0; i < (u8)n; i++) {
-            if (bytes[i] != first[i]) {
-                send = 1;
-                break;
-            }
-        }
-    } else
-        send = 1;
-    /* Stock returns the comparison result even when the queue is full. */
-    if (send)
+    int changed = differs_from_front(q, msg.raw, n);
+    if (changed)
         queue_push(q, &msg, n + offsetof(Command, data));
 #ifdef F5_CONTROLLER
     irq_enable();
 #endif
-    return send;
+    return changed;
 }

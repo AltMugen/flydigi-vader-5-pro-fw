@@ -1,6 +1,7 @@
 #ifndef F5_UPDATE_H
 #define F5_UPDATE_H
 #include "protocol.h"
+#include "queue.h"
 
 /* The first block contains the boot marker at byte 8. */
 typedef union {
@@ -16,6 +17,11 @@ typedef struct {
     u32 image_crc, signature;
 } DeviceInfo;
 STATIC_ASSERT(device_info_size, sizeof(DeviceInfo) == 8);
+
+/* EP4 queues raw vendor frames, without a Command header. */
+typedef u8 VendorTxPool[4][80];
+extern VendorTxPool usb_tx_pool;
+extern Queue usb_tx_queue;
 
 extern DeviceInfo device_info;
 extern VendorFrame usb_ep0_rx_buffer;
