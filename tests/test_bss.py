@@ -3,7 +3,7 @@
 from collections import Counter
 from struct import unpack_from
 
-from match import BUILD, ELF, TARGET, payload, read_object, sections
+from match import BUILD, ELF, TARGET, link_order, payload, read_object, sections
 
 
 def check_alignment(symbols):
@@ -34,7 +34,11 @@ def check():
     words = Counter(unpack_from("<I", raw, i)[0] for i in range(len(raw) - 3))
     references = Counter()
     individual = 0
-    for obj in BUILD.glob("*.o"):
+    # An incremental build may still contain objects from removed source files.
+    for name in link_order(BUILD):
+        if not name.endswith(".o"):
+            continue
+        obj = BUILD / name
         data = obj.read_bytes()
         _, local_symbols, relocations = read_object(data)
         # TC32 GCC emits one .bss.<name> per initialized zero object.

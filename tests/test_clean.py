@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from match import BUILD, ELF, ROOT, SDK, TARGET, TARGET_HASH, TARGET_SIZE, TOOL
+from match import BUILD, ELF, ROOT, SDK, TARGET, TARGET_HASH, TARGET_SIZE, TOOL, link_order
 
 
 def copy_sources(folder, names):
@@ -15,15 +15,6 @@ def copy_sources(folder, names):
         dst = folder / name
         dst.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(ROOT / name, dst)
-
-
-def link_order(folder):
-    """Capture every direct linker input, including objects discarded by --gc-sections."""
-    path = folder / ELF.with_suffix(".map").name
-    return [
-        line[5:].strip().replace("\\", "/").rsplit("/", 1)[-1]
-        for line in path.read_text().splitlines() if line.startswith("LOAD ")
-    ]
 
 
 def clean_build():

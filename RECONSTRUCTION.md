@@ -90,19 +90,16 @@ SDK startup and unmodified [boot.link](boot.link).
 The linker rounds the RAM code size up to 256 bytes, placing
 flash code at 0x2200 for the controller and 0x2000 for the receiver.
 
-Initialized receiver globals use ordinary C definitions and the SDK's
-`-fdata-sections`. This applies to the [boot defaults](dongle/entry.c),
-[pairing code](dongle/pairing.c), [radio queue](dongle/tx_queue.c) and
-[USB queue](dongle/replies.c).
-TC32 GCC can reorder these sections when symbol names or translation
-units change. The receiver sends queued replies to USB EP3. The controller
-sends them to its UART.
+The receiver keeps its [link counters and vendor state](dongle/state.c)
+and [reports and queues](dongle/reports.c) in two data-only files.
+They use `-fno-toplevel-reorder` to keep each section in declaration order.
+Otherwise TC32 GCC can move globals when a name or file boundary changes.
+The radio queue carries commands to the controller. The receiver sends
+queued USB replies to EP3 and the controller sends its replies to the UART.
 
-Both applications use the compiler's per-variable BSS sections and the
-linker's COMMON allocation. The [object checks](tests/test_bss.py) verify
-that each named BSS section has one matching variable before linking.
-File boundaries and some names were chosen to reproduce the observed
-order. The original source file organization is unknown.
+Both applications use the SDK's `-fdata-sections` and the linker's COMMON
+allocation. The [object checks](tests/test_bss.py) use the link map to
+verify that each named BSS section has one matching variable.
 
 The SDK flags include `-fpack-struct`. Word alignment on selected buffers
 and tables affects how TC32 GCC reads and copies them across files.

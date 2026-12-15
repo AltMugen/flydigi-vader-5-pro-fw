@@ -43,6 +43,15 @@ def cstr(s, at):
     return s[at : s.index(b"\0", at)].decode("ascii", "replace")
 
 
+def link_order(folder):
+    """Capture every direct linker input, including objects discarded by --gc-sections."""
+    path = folder / ELF.with_suffix(".map").name
+    return [
+        line[5:].strip().replace("\\", "/").rsplit("/", 1)[-1]
+        for line in path.read_text().splitlines() if line.startswith("LOAD ")
+    ]
+
+
 def sections(s):
     if s[:6] != b"\x7fELF\x01\x01":
         raise ValueError("expected ELF32 LE")
