@@ -9,7 +9,7 @@ u32 session_tick;
 
 u32 flash_peer_offset = 0;
 u8 remote_seq_advanced = 0;
-u8 previous_path = 0;
+DesktopPath previous_path = PATH_UNSET;
 
 u16 rolling_misses[CHANNEL_COUNT] = {0};
 u32 channel_stats_tick = 0;
@@ -23,7 +23,7 @@ int power_ctrl_state = 0;
 u16 active_ticks = 0;
 u8 scan_round_count = 0;
 
-u8 last_connection_status = 0;
+ConnectionStatus last_connection_status = STATUS_UNSET;
 u8 ota_failure = 0;
 u32 image_file_size = 0;
 u16 connect_timer = 0;

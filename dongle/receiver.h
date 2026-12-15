@@ -82,6 +82,7 @@ void start_response(int length);
 
 /* Link timing and channel selection. */
 typedef enum { LINK_STARTUP, LINK_MONITOR } LinkPhase;
+typedef enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 } ChannelQuery;
 STATIC_ASSERT(link_phase_size, sizeof(LinkPhase) == 1);
 enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
 extern TxPhase phase;
@@ -100,7 +101,6 @@ void service_radio(void);
 void listen(void);
 void tune(s8 channel, u16 flags);
 void update_channel(u8 *data, u8 n);
-typedef enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 } ChannelQuery;
 u8 channel_info(ChannelQuery item);
 u8 get_rssi(void);
 void service_link(void);

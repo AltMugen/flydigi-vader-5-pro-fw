@@ -84,7 +84,8 @@ typedef union {
 } FirstBlock;
 
 static FirstBlock update_first_block = {{0}};
-STATIC_ASSERT(image_marker, offsetof(FirstBlock, marker) == IMAGE_MARKER_OFFSET);
+STATIC_ASSERT(image_marker, sizeof(FirstBlock) == BLOCK_DATA_BYTES &&
+                                offsetof(FirstBlock, marker) == IMAGE_MARKER_OFFSET);
 
 /* A block starts with its index. Its data can be unaligned. */
 static u32 read_le32(const u8 *p)

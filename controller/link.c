@@ -8,7 +8,7 @@
 #include "test_mode.h"
 #include "storage.h"
 
-u8 radio_link_state = 0;
+RadioLinkState radio_link_state = LINK_INITIAL;
 u32 link_since = 0;
 u8 rf_hop_position = 0;
 static u8 link_rx_seq = 0;

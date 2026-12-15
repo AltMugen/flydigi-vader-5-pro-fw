@@ -11,13 +11,18 @@
 #include "packet.h"
 #include "io_stats.h"
 
-enum { PATH_DIRECT_USB = 1, PATH_USB_IRQ = 2, PATH_GPIO = 3, PATH_STARTUP = 4 };
+typedef enum {
+    PATH_UNSET, PATH_DIRECT_USB, PATH_USB_IRQ, PATH_GPIO, PATH_STARTUP
+} DesktopPath;
 
 /* Constants for the EE/F0 link report sent over UART. */
 enum { TRANSPORT_USB = 1, TRANSPORT_RADIO = 2 };
 enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
 
-enum { LINK_PAIRING = 2, LINK_PAIRED = 3 };
+typedef enum { LINK_INITIAL = 0, LINK_PAIRING = 2, LINK_PAIRED = 3 } RadioLinkState;
+typedef enum { STATUS_UNSET, STATUS_UNSYNCED, STATUS_PAIRING, STATUS_SYNCED } ConnectionStatus;
+STATIC_ASSERT(controller_states, sizeof(DesktopPath) == 1 && sizeof(RadioLinkState) == 1 &&
+                                     sizeof(ConnectionStatus) == 1);
 
 /* Channel changes take effect after the receiver acknowledges the request. */
 typedef enum {
@@ -58,14 +63,16 @@ STATIC_ASSERT(uart_dma_layout, sizeof(UartReport) == 132 && offsetof(UartReport,
 extern Queue short_queue;
 extern Command command_storage[COMMAND_SLOTS], reply_storage[COMMAND_SLOTS];
 extern Queue uart_reply_queue, radio_command_queue;
-extern u8 desktop_active;
+extern DesktopPath desktop_active, previous_path;
 
 /* Pairing and link status */
 extern u32 paired_receiver_id, flash_peer_offset, link_tick;
-extern u8 radio_link_state, pairing_enabled, pair_flag, peer_id_valid, pair_save_pending;
+extern RadioLinkState radio_link_state;
+extern ConnectionStatus last_connection_status;
+extern u8 pairing_enabled, pair_flag, peer_id_valid, pair_save_pending;
 extern u8 peer_synced, link_waiting, link_seen;
 extern u16 active_ticks, connect_timer;
-extern u8 previous_path, last_connection_status, startup_pending, link_status_reports;
+extern u8 startup_pending, link_status_reports;
 extern u32 system_notify_time;
 
 /* Channel selection and transmit power */

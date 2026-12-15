@@ -105,8 +105,12 @@ verify that each named BSS section has one matching variable.
 
 The SDK flags include `-fpack-struct`. Word alignment on selected buffers
 and tables affects how TC32 GCC reads and copies them across files.
-The ELF checks cover base addresses and sizes, including the UART and
-radio DMA buffers. The receiver's [pending table](dongle/scheduler.h)
+For example, the controller counts misses in ten 16-bit slots per array.
+Both [score_channels](controller/link.c) and [run_cycle](controller/cycle.c)
+clear 20 bytes with five word stores. Without the alignment on the array
+declarations TC32 emits halfword stores in both functions.
+The [ELF checks](tests/test_bss.py) cover base addresses and sizes,
+including the UART and radio DMA buffers. The receiver's [pending table](dongle/scheduler.h)
 starts on a word boundary. Each entry occupies 51 bytes, with timestamps
 at offsets 43 and 47. Aligning the type would change the stride.
 

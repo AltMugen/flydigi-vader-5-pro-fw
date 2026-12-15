@@ -16,7 +16,7 @@ static u8 output_copy[REPORT_SIZE] = {0};
 u8 desktop_dirty_mask = 0;
 static u32 output_start_tick = 0;
 
-u8 desktop_active = PATH_STARTUP;
+DesktopPath desktop_active = PATH_STARTUP;
 
 enum { OUTPUT_TIMED = BIT(4), OUTPUT_TIMEOUT_MS = 50 };
 

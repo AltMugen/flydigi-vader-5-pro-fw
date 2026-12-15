@@ -86,11 +86,14 @@ enum { DEFAULT_PAIR_ID = 0x39517695, PAIR_ACCESS_TAG = 0x71, DATA_ACCESS_TAG = 0
 
 enum { HOP_ACK = 0xab, HOP_SYNC_BYTE = 0xf0, HOP_TOGGLE_BIT = 0x80 };
 
-typedef enum { TX_IDLE = 0, TX_SENDING = 1, TX_WAIT_REPLY = 3, TX_RECEIVED = 4, TX_TIMEOUT = 5 } TxPhase;
+typedef enum {
+    TX_IDLE = 0, TX_SENDING = 1, TX_WAIT_REPLY = 3, TX_RECEIVED = 4, TX_TIMEOUT = 5
+} TxPhase;
 STATIC_ASSERT(tx_phase_size, sizeof(TxPhase) == 1);
 
 enum { PACKETS_SENT, PACKETS_RECEIVED, PACKET_COUNTERS };
 typedef u16 PacketCounts[PACKET_COUNTERS];
+STATIC_ASSERT(packet_counts_size, sizeof(PacketCounts) == 4);
 
 enum { CHANNEL_COUNT = 10, SCAN_COUNT = 15, SCORE_ROUNDS = 2, MISS_THRESHOLD = 160 };
 

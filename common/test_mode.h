@@ -8,11 +8,14 @@
 #include "receiver.h"
 #endif
 
-enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART };
+typedef enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART } ToneState;
+
 typedef struct {
-    u8 state, channel, power;
+    ToneState state;
+    u8 channel, power;
     u8 reserved;
 } ToneTest;
+STATIC_ASSERT(tone_layout, sizeof(ToneTest) == 4 && offsetof(ToneTest, channel) == 1);
 
 extern ToneTest emi;
 void read_mode(u8 *power, u8 *channel);
@@ -50,6 +53,9 @@ static inline void start_tone(void)
 static inline void process_tone(void)
 {
     switch (emi.state) {
+        case TONE_IDLE:
+        case TONE_RUNNING:
+            break;
         case TONE_START:
             start_tone();
             break;
