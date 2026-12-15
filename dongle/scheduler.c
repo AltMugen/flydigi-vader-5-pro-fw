@@ -110,15 +110,40 @@ static inline u8 active_count(void)
     return count;
 }
 
-void schedule_response(void)
+static inline u8 retry_candidate(void)
+{
+    u8 best = NO_SLOT;
+    /* Prefer fewer attempts, then the oldest request at that count. */
+    u8 n = active_count();
+    if (n > PENDING_SLOTS)
+        n = PENDING_SLOTS;
+    unsigned limit = retry_limit[n];
+    u32 now = clock_time(), age = 0;
+    if (!limit)
+        return NO_SLOT;
+    for (u8 i = 0; i < PENDING_SLOTS; i++) {
+        Pending *item = &pending[i];
+        if (!item->status.active || item->status.attempts >= limit)
+            continue;
+        u32 elapsed = now - item->status.start;
+        if (best == NO_SLOT || item->status.attempts < pending[best].status.attempts ||
+            (item->status.attempts == pending[best].status.attempts && elapsed > age)) {
+            best = i;
+            age = elapsed;
+        }
+    }
+    return best;
+}
+
+static inline u8 select_pending_slot(void)
 {
     u8 best = NO_SLOT;
     for (;;) {
-        u8 changed;
+        /* Retiring an exhausted slot changes the limit for the remaining requests. */
         expire_pending();
         if (!active_count())
             break;
-        changed = 0;
+        u8 changed = 0;
         for (int i = 0; i < PENDING_SLOTS; i++) {
             if (pending[i].status.active && pending[i].status.attempts >= MAX_ATTEMPTS) {
                 pending[i].status.active = 0;
@@ -127,27 +152,15 @@ void schedule_response(void)
         }
         if (changed)
             continue;
-        /* Prefer fewer attempts, then the oldest request at that count. */
-        u8 n = active_count();
-        if (n > PENDING_SLOTS)
-            n = PENDING_SLOTS;
-        unsigned limit = retry_limit[n];
-        u32 now = clock_time(), age = 0;
-        if (limit) {
-            for (u8 i = 0; i < PENDING_SLOTS; i++) {
-                Pending *item = &pending[i];
-                if (!item->status.active || item->status.attempts >= limit)
-                    continue;
-                u32 elapsed = now - item->status.start;
-                if (best == NO_SLOT || item->status.attempts < pending[best].status.attempts ||
-                    (item->status.attempts == pending[best].status.attempts && elapsed > age)) {
-                    best = i;
-                    age = elapsed;
-                }
-            }
-        }
+        best = retry_candidate();
         break;
     }
+    return best;
+}
+
+void schedule_response(void)
+{
+    u8 best = select_pending_slot();
     if (best == NO_SLOT) {
         Command *cmd = queue_front(&radio_tx_queue);
         if (cmd) {
@@ -373,10 +386,8 @@ void reset_motion(void)
     motion_tick = 0;
 }
 
-void service_input(void)
+static inline void service_ep3(void)
 {
-    if (usb_enabled != USB_ACTIVE)
-        return;
     if (version_reply_needed) {
         memset(&version_buffer, 0, sizeof version_buffer);
         fill_version_reply(&version_buffer, VERSION_RECEIVER, RECEIVER_VERSION_LO, RECEIVER_VERSION_HI);
@@ -396,32 +407,50 @@ void service_input(void)
         send_controller(ef_data, REPORT_SIZE);
         ef_ready = 0;
     }
-    if (input_ready) {
-        XReport *pad = (XReport *)input_buffer.xinput;
-        filter_axes(pad->axes, axis_filter_mode);
-        int ok = send_xinput(input_buffer.xinput, XINPUT_SIZE);
-        if (ok == 1) {
-            if (receiver_config.report_stats == REPORT_STATS_RUNNING)
-                count_report(REPORT_SENT);
-        } else if (receiver_config.report_stats == REPORT_STATS_RUNNING)
-            count_report(REPORT_BUSY);
-        input_ready = 0;
-        const u8 *axis = input_buffer.xinput + offsetof(XReport, axes);
-        stick_positions.lx = get_le16(axis);
-        stick_positions.ly = get_le16(axis + 2);
-        stick_positions.rx = get_le16(axis + 4);
-        stick_positions.ry = get_le16(axis + 6);
-        motion_state = MOTION_IDLE;
-        for (int i = 0; i < 4; i++) {
-            if (previous_axes.values[i] != stick_positions.values[i] &&
-                abs(previous_axes.values[i] - stick_positions.values[i]) > MOTION_THRESHOLD) {
-                previous_axes = stick_positions;
-                motion_state = MOTION_WAIT;
-                motion_tick = clock_time();
-                break;
-            }
+}
+
+/* Compare unsigned coordinates, including across a sign change. */
+static inline void track_motion(void)
+{
+    const u8 *axis = input_buffer.xinput + offsetof(XReport, axes);
+    stick_positions.lx = get_le16(axis);
+    stick_positions.ly = get_le16(axis + 2);
+    stick_positions.rx = get_le16(axis + 4);
+    stick_positions.ry = get_le16(axis + 6);
+    motion_state = MOTION_IDLE;
+    for (int i = 0; i < 4; i++) {
+        if (previous_axes.values[i] != stick_positions.values[i] &&
+            abs(previous_axes.values[i] - stick_positions.values[i]) > MOTION_THRESHOLD) {
+            previous_axes = stick_positions;
+            motion_state = MOTION_WAIT;
+            motion_tick = clock_time();
+            break;
         }
     }
+}
+
+static inline void service_gamepad(void)
+{
+    /* TC32 generates different packed loads through input_buffer.pad. */
+    XReport *pad = (XReport *)input_buffer.xinput;
+    filter_axes(pad->axes, axis_filter_mode);
+    int ok = send_xinput(input_buffer.xinput, XINPUT_SIZE);
+    if (ok == 1) {
+        if (receiver_config.report_stats == REPORT_STATS_RUNNING)
+            count_report(REPORT_SENT);
+    } else if (receiver_config.report_stats == REPORT_STATS_RUNNING)
+        count_report(REPORT_BUSY);
+    input_ready = 0;
+    track_motion();
+}
+
+void service_input(void)
+{
+    if (usb_enabled != USB_ACTIVE)
+        return;
+    service_ep3();
+    if (input_ready)
+        service_gamepad();
     if (clock_time_exceed(desktop_timer_tick, 1000)) {
         desktop_timer_tick = clock_time();
         desktop_timer();
@@ -479,23 +508,29 @@ static inline int free_slot(void)
     return -1;
 }
 
+static inline u8 oldest_pending_slot(void)
+{
+    u8 best = NO_SLOT;
+    u32 now = clock_time(), oldest = 0;
+    for (u8 i = 0; i < PENDING_SLOTS; ++i) {
+        if (!pending[i].status.active)
+            continue;
+        u32 age = now - pending[i].status.start;
+        if (best == NO_SLOT || age > oldest) {
+            oldest = age;
+            best = i;
+        }
+    }
+    return best;
+}
+
 static inline void save_pending(u8 n)
 {
     expire_pending();
     int index = free_slot();
     /* Replace the oldest request if all four slots are in use. */
     if (index < 0) {
-        u8 best = NO_SLOT;
-        u32 now = clock_time(), oldest = 0;
-        for (u8 i = 0; i < PENDING_SLOTS; ++i) {
-            if (!pending[i].status.active)
-                continue;
-            u32 age = now - pending[i].status.start;
-            if (best == NO_SLOT || age > oldest) {
-                oldest = age;
-                best = i;
-            }
-        }
+        u8 best = oldest_pending_slot();
         if (best == NO_SLOT)
             return;
         index = best;
