@@ -53,9 +53,9 @@ def check_link_map():
 def check_driver(folder):
     stock = CHIP / "drivers/lib/libdriver.a"
     if hashlib.sha256(stock.read_bytes()).hexdigest() != (
-        "0b38a40d776571b3928149a4900e1960ebfc5bed59ca3d6469f7a628417fef12"
+        "c84232ce5f7f4aaff08565327955ff74deee0c6838dfe0e9132a599a8c527002"
     ):
-        raise AssertionError("expected B80 SDK 1.5.0 library")
+        raise AssertionError("expected B80 SDK 1.6.0 library")
     original = list(archive(stock))
     sdk = dict(original)
     if len(original) != len(sdk) + 1 or sum(n == "random.o" for n, _ in original) != 2:

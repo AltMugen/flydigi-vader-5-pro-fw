@@ -1,4 +1,4 @@
-/* Reconstructed B80 driver for the F5. The SDK 1.5.0 pm.o contains a
+/* Reconstructed B80 driver for the F5. The SDK's pm.o contains a
  * different cpu_wakeup_init in the same RAM section as the other routines. */
 #include "lib/include/pm.h"
 #include "analog.h"
@@ -198,10 +198,10 @@ _attribute_ram_code_sec_ void cpu_set_32k_tick(unsigned int tick)
     while (reg_system_status & FLD_SYSTEM_32K_TIMER_BUSY) {
     }
     reg_system_32k_tick_wt = tick;
-    reg_system_status = FLD_SYSTEM_32K_TIMER_SYCN_TRIG;
+    reg_system_status = FLD_SYSTEM_32K_TIMER_SYNC_TRIG;
     CLOCK_DLY_10_CYC;
     CLOCK_DLY_6_CYC;
-    while (reg_system_status & FLD_SYSTEM_32K_TIMER_SYCN_TRIG) {
+    while (reg_system_status & FLD_SYSTEM_32K_TIMER_SYNC_TRIG) {
     }
 }
 

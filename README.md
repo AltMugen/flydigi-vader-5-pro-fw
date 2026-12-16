@@ -27,20 +27,20 @@ git clone -b firmware-dev https://github.com/savely-krasovsky/flydigi-vader-5-pr
 cd flydigi-vader-5-pro-fw &&
 (
   set -e
-  rev=348c538f726e5e8322d531a9d5f2b3400906e1a2
+  rev=9ccebe4cc4fd3787c2f4c0da332e41cb8ccc85e8
   curl -fL "https://codeload.github.com/telink-semi/tc_platform_sdk/tar.gz/$rev" -o ../sdk.tar.gz
   curl -fL https://doc.telink-semi.cn/tools/vsc/linux/toolchains/tc32_130_Linux.tar.xz -o ../tc32.tar.xz
   echo "2e0b68634c6eca40f660b934665506f6295b03a8fc3c0019aaca19e620de0b59  ../tc32.tar.xz" | sha256sum -c -
-  mkdir ../tc_platform_150 ../toolchain
-  tar -xzf ../sdk.tar.gz -C ../tc_platform_150 --strip-components=1
+  mkdir ../tc_platform_160 ../toolchain
+  tar -xzf ../sdk.tar.gz -C ../tc_platform_160 --strip-components=1
   sed -i '/^#define PACKAGE_TYPE/s/OTP_PACKAGE/FLASH_PACKAGE/' \
-    ../tc_platform_150/demo/vendor/common/B80/calibration/calibration.h
+    ../tc_platform_160/demo/vendor/common/B80/calibration/calibration.h
   tar -xJf ../tc32.tar.xz -C ../toolchain
   make -j4 both
 )
 ```
 
-For custom paths, set `F5_SDK` to the Telink SDK 1.5.0 root with `FLASH_PACKAGE`
+For custom paths, set `F5_SDK` to the Telink SDK 1.6.0 root with `FLASH_PACKAGE`
 selected and `F5_BIN` to the directory containing `tc32-elf-gcc` 4.5.1.tc32-elf-1.5.
 On Windows with the tools installed, run `.\make.ps1 -j4 both`.
 

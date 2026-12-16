@@ -34,7 +34,7 @@ void expire_pairing(void)
 
 int accept_pair(const RxSlot *rx)
 {
-    u8 level = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
+    u8 level = RF_TPLL_PACKET_RSSI_GET(rx->dma);
     if (!smoothed_rssi)
         smoothed_rssi = level;
     int delta = recent_pair_rssi - level;

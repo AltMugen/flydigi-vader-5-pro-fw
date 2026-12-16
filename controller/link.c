@@ -326,8 +326,8 @@ _attribute_ram_code_sec_ int accept_link(const PairPacket *p)
 
 _attribute_ram_code_sec_ void parse_response(void)
 {
-    if (RF_NRF_ESB_PACKET_CRC_OK(receive_buffer.dma) &&
-        RF_NRF_ESB_PACKET_LENGTH_OK(receive_buffer.dma)) {
+    if (RF_TPLL_PACKET_CRC_OK(receive_buffer.dma) &&
+        RF_TPLL_PACKET_LENGTH_OK(receive_buffer.dma)) {
         if (receive_buffer.packet.kind == RF_KIND_PAIR) {
             if (accept_link(&receive_buffer.pairing))
                 got_response = 1;

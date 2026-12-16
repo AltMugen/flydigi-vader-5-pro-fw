@@ -5,7 +5,7 @@
 
 enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85 };
 
-/* F5 radio accesses without a matching name in the B80 1.5.0 register header. */
+/* F5 radio accesses without a matching name in the B80 register header. */
 #define RF_ACCESS_BYTE REG_ADDR8(0x40c)
 /* F5 adjusts only the low byte of each settle time (microseconds minus one). */
 #define RF_TX_SETTLE_LO REG_ADDR8(0xf04)

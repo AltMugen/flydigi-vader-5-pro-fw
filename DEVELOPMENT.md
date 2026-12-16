@@ -24,12 +24,12 @@ when an ACK arrives after reuse.
   `TARGET=controller` for the radio. Use a fresh `OUT` when changing toolchains.
 - The SDK ABI uses `-fpack-struct`. Only DMA buffers require explicit word
   alignment here. The [image checks](tests/test_image.py) also reserve space
-  before the pairing and settings sectors and check for 512 bytes above BSS.
+  before the pairing and settings sectors and require over 600 bytes above BSS.
   Actual stack usage still needs measurement.
 - [Power management](driver/pm.c) replaces `pm.o` in a local copy of the SDK
   archive. Only this module uses `-fno-inline`. The SDK also calls `clock_time`
   and `irq_disable` out of line. [Tests](tests/test_pm.py) check the shared
-  helpers, RAM code placement and retention defaults.
+  helpers, RAM code placement, retention defaults and cold boot with simulated OTP.
 - `make check-controller` and `make check-dongle` run clean builds and
   [emulator tests](tests/tc32.py), including [OTA on simulated flash](tests/test_update.py).
   `make check-both` also [exchanges frames](tests/test_link.py) between the two

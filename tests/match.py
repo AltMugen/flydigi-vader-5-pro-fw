@@ -9,7 +9,7 @@ from struct import unpack_from as read
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent
-SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_150")).resolve()
+SDK = Path(os.environ.get("F5_SDK", BASE / "tc_platform_160")).resolve()
 CHIP = SDK / "chip/B80"
 TOOL = Path(os.environ.get("F5_BIN", BASE / "toolchain/tc32/bin")).resolve()
 TARGET = os.environ.get("F5_TARGET", "controller")

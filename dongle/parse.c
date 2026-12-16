@@ -57,7 +57,7 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     response.type = RF_KIND_DATA;
     ++rx_valid_total;
     if (receiver_config.channel_stats == 1)
-        last_rx_rssi = RF_NRF_ESB_PACKET_RSSI_GET(rx->dma);
+        last_rx_rssi = RF_TPLL_PACKET_RSSI_GET(rx->dma);
     route_input(packet->body, packet->radio_length - 1);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
         ++tx_rx_counts.received;

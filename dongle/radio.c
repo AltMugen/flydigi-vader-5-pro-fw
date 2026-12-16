@@ -85,7 +85,7 @@ _attribute_ram_code_sec_ void rx_done(void)
     rx_slot_index = (rx_slot_index + 1) & (RX_SLOT_COUNT - 1);
     rf_rx_buffer_set(slots[rx_slot_index].dma, sizeof slots[0], 0);
     RxSlot *rx = frame;
-    if (RF_NRF_ESB_PACKET_CRC_OK(rx->dma) && RF_NRF_ESB_PACKET_LENGTH_OK(rx->dma)) {
+    if (RF_TPLL_PACKET_CRC_OK(rx->dma) && RF_TPLL_PACKET_LENGTH_OK(rx->dma)) {
         int accepted = pairing && (rx->packet.kind & RF_KIND_MASK) == RF_KIND_PAIR
                            ? accept_pair(rx)
                            : parse_frame(rx);

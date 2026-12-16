@@ -17,9 +17,11 @@ def check():
     first_record = 0x1A000 if TARGET == "controller" else 0x1F000
     assert 0x10000 + len(image) <= first_record, "image overlaps persistent data"
     rows = sections(elf)
+    version, = [data for name, _, data, _ in rows if name == ".sdk_version"]
+    assert version.startswith(b"$$$B85m_driver_sdk_B80_S2_V1.6.0$$$"), "expected B80 SDK 1.6.0"
     bss_end, = [addr + hdr[5] for name, addr, _, hdr in rows if name == ".bss"]
     free = 0x844000 - bss_end
-    assert free >= 512, "less than 512 bytes left for the stack"
+    assert free > 600, "B80 stack space below the SDK limit"
 
     dma = (dict(receive_buffer=64, tx=2 * 40, pair_packet=14, uart_rx_frame=132, uart_tx_frame=132)
            if TARGET == "controller" else dict(slots=2 * 80, response=64))

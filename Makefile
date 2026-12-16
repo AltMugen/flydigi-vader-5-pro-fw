@@ -2,7 +2,7 @@
 SHELL := sh
 .DELETE_ON_ERROR:
 
-F5_SDK ?= ../tc_platform_150
+F5_SDK ?= ../tc_platform_160
 F5_BIN ?= ../toolchain/tc32/bin
 CROSS ?= $(abspath $(F5_BIN))/tc32-elf-
 HOSTCC ?= cc
