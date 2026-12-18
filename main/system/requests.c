@@ -6,10 +6,10 @@
 #include "settings.h"
 #include "driver/delay.h"
 #include "haptics/pulse.h"
+#include "haptics/motor.h"
 #include "protocol/legacy.h"
 
 void enable_pairing_pin(void);
-void stop_effects(void);
 
 static uint8_t reboot, shut_down, sleep_changed;
 static uint8_t delayed, pairing;

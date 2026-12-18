@@ -168,6 +168,17 @@ SECTIONS
     }
     .local_remap 0x08018f94 : { KEEP(*/input/remap.o(.text*)) }
     .shortcut_modes 0x08019658 : { KEEP(*/input/mode.o(.text*)) }
+    .haptic_channels 0x080196a0 : { KEEP(*/haptics/channels.o(.text.refresh_stream_gains .text.set_channel)) }
+    .paired_effects 0x080199a0 : { KEEP(*/haptics/channels.o(.text.set_effect)) }
+    .haptic_init 0x08019ab4 : { KEEP(*/haptics/engine.o(.text.haptics_init)) }
+    .haptic_feedback 0x08019d64 : { KEEP(*/haptics/engine.o(.text.haptic_overrides .text.trigger_mode .text.grip_mode .text.trigger_threshold .text.test_grips .text.has_grip_stream .text.reset_stream_inputs .text.test_stream_gains .text.stop_test_motors .text.cancel_pulse .text.start_pulse .text.start_long_pulse .text.start_short_pulse)) }
+    .feedback_lock 0x0801a228 : { KEEP(*/haptics/engine.o(.text.pulse_locked)) }
+    .pulse 0x0801a2bc : { KEEP(*/haptics/pulse.o(.text*)) }
+    .motor_stats 0x0801a5b8 : { KEEP(*/haptics/stats.o(.text*)) }
+    .motor_stream 0x0801ac50 : { KEEP(*/haptics/stream.o(.text*)) }
+    .motors 0x0801ba4c : { KEEP(*/haptics/motor.o(.text*)) }
+    .grips 0x0801c158 : { KEEP(*/haptics/grips.o(.text.set_grip_mode .text.grip_motor_init .text.set_grip_levels)) }
+    .stop_grip_motor 0x0801c688 : { KEEP(*/haptics/grips.o(.text.silence_grips)) }
     .protocol_signals 0x0801cd98 : { KEEP(*/protocol/signals.o(.text*)) }
     .transfers 0x0801cebc : {
         KEEP(*/protocol/blob.o(.text*))
@@ -343,6 +354,7 @@ SECTIONS
     .usb_suspend_mode 0x200032d2 : AT(_sidata + 0x32d2) { KEEP(*/usb/power.o(.data*)) }
     .usb_features_table 0x200032d4 : AT(_sidata + 0x32d4) { KEEP(*/usb/features.o(.data*)) }
     .remap_defaults 0x200032f4 : AT(_sidata + 0x32f4) { KEEP(*/input/remap.o(.data*)) }
+    .stream_defaults 0x200032f9 : AT(_sidata + 0x32f9) { KEEP(*/haptics/stream.o(.data*)) }
     .transfer_id 0x20003303 : AT(_sidata + 0x3303) { KEEP(*/protocol/transfer.o(.data*)) }
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
     .rumble_first 0x2000332a : AT(_sidata + 0x332a) { KEEP(*/protocol/output.o(.data*)) }
@@ -400,6 +412,13 @@ SECTIONS
         KEEP(*/input/actions.o(.bss*))
         KEEP(*/input/remap.o(.bss*))
     }
+    .haptic_state 0x2000527c (NOLOAD) : { KEEP(*/haptics/engine.o(.bss*)) }
+    .pulse_requests 0x2000592c (NOLOAD) : {
+        KEEP(*/haptics/pulse.o(.bss*))
+        KEEP(*/haptics/stats.o(.bss*))
+        KEEP(*/haptics/stream.o(.bss*))
+    }
+    .grip_state 0x20005d88 (NOLOAD) : { KEEP(*/haptics/grips.o(.bss*)) }
     .protocol_pending 0x20005e40 (NOLOAD) : { KEEP(*/protocol/signals.o(.bss*)) }
     .transfer_ram 0x20005e4c (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.transfer)) }
     .website_state 0x2000625c (NOLOAD) : { KEEP(*/protocol/keyboard.o(.bss*)) }

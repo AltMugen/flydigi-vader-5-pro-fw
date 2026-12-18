@@ -8,8 +8,7 @@
 #include "driver/delay.h"
 #include "storage/sleep.h"
 #include "haptics/pulse.h"
-
-void stop_effects(void);
+#include "haptics/motor.h"
 
 static uint32_t timeout, remaining;
 static HoldTimer button;

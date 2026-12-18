@@ -1,0 +1,39 @@
+#ifndef MAIN_HAPTICS_MOTOR_H
+#define MAIN_HAPTICS_MOTOR_H
+
+#include <stdint.h>
+
+typedef struct {
+    uint8_t type, press, release, sustained, flags;
+    uint8_t gain, attack, decay, effect, release_effect;
+    uint16_t length;
+    uint8_t samples[800];
+} TriggerProgram;
+
+void motor_init(void);
+void motor_update(void);
+void stop_effects(void);
+void trigger_motor_init(void);
+void load_trigger_program(uint8_t side, const TriggerProgram *program);
+void trigger_reset(uint8_t side);
+void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t count);
+void set_grip_mode(uint8_t side, uint8_t mode);
+void grip_motor_init(void);
+void set_grip_levels(uint8_t left, uint8_t right);
+void write_grip_samples(const uint8_t *left, const uint8_t *right, uint32_t count);
+void silence_grips(void);
+
+void bands_init(void);
+void effects_init(void);
+void rumble_init(void);
+void ranges_init(void);
+void configure_trigger_wave(uint8_t side, uint8_t mode, uint8_t level, uint8_t threshold);
+void configure_grip_wave(uint8_t side, uint8_t mode, uint8_t level);
+int select_effect(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t press);
+void load_effect(uint8_t side, const TriggerProgram *program);
+uint8_t trigger_engaged(uint8_t side, uint8_t value);
+void reset_effect(uint8_t side);
+void tone_init(const uint32_t *timing);
+int tone_status(void);
+
+#endif

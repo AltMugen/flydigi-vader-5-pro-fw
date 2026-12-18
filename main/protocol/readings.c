@@ -1,4 +1,5 @@
 #include "system/power.h"
+#include "haptics/stats.h"
 #include "diagnostics.h"
 #include "keyboard.h"
 #include "legacy.h"
@@ -9,7 +10,6 @@
 #include "system/settings.h"
 #include <string.h>
 
-uint8_t haptics_report(uint8_t *out);
 uint8_t pairing_code(void);
 uint8_t pairing_enabled(void);
 uint8_t pairing_changes(void);
