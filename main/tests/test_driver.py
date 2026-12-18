@@ -244,7 +244,32 @@ def check_monitor(fw):
         for i in range(3):
             assert struct.unpack("<3I", fw.cpu.mem_read(addr + i * 24, 12)) == expected
         assert fw.cpu.mem_read(addr + 76, 1)[0] == (0, 1, 3, 3)[mode]
-    print("Three link monitor channels, modes and error codes passed")
+
+    start = 0xffffff00
+    fw.call(0x08013b48, 1)
+    fw.call(0x08013bac, start)
+    totals = [
+        (10, 4, 1, 10, 4, 1, 7500, 10, 10),
+        (12, 8, 2, 2, 4, 1, 7500, 10, 6),
+        (12, 8, 2, 0, 0, 0, 7500, 10, 4),
+    ]
+    for second, expected in enumerate(totals, 1):
+        for _ in range(expected[3]):
+            fw.call(0x08013c88, 1)
+        for _ in range(expected[4]):
+            fw.call(0x08013ca4, 1)
+        for _ in range(expected[5]):
+            fw.call(0x08013cc0, 1, 1)
+        now = (start + second * 1000) & 0xffffffff
+        fw.call(0x08013bac, now - 1)
+        addr = fw.call(0x08013d10)
+        assert struct.unpack("<I", fw.cpu.mem_read(addr + 72, 4))[0] == second - 1
+        fw.call(0x08013bac, now)
+        addr = fw.call(0x08013d10)
+        assert struct.unpack("<3I6H", fw.cpu.mem_read(addr + 24, 24)) == expected
+        assert struct.unpack("<I", fw.cpu.mem_read(addr + 72, 4))[0] == second
+        assert fw.cpu.mem_read(addr + 48, 24) == bytes(24)
+    print("Link monitor modes, errors, rates, peaks and timer wrap passed")
 
 
 if __name__ == "__main__":

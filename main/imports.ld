@@ -1,5 +1,4 @@
 /* Unresolved symbols in the remaining parts of the image. */
-monitor_update = 0x08013bad;
 imu_read = 0x08013e25;
 battery_bars = 0x08017819;
 shortcuts_update = 0x08018da9;

@@ -50,6 +50,58 @@ void monitor_mode(uint8_t mode)
     }
 }
 
+static uint32_t sent_count(const volatile Channel *c)
+{
+    return c->sent;
+}
+
+static uint32_t error_count(const Channel *c)
+{
+    return c->errors[0] + c->errors[1] + c->errors[2] + c->errors[3];
+}
+
+static void update_channel(Channel *c)
+{
+    uint32_t received = c->received;
+    uint32_t sent = sent_count(c);
+
+    c->sent_rate = sent - c->last_sent;
+    c->received_rate = received - c->last_received;
+    uint32_t failed = error_count(c);
+    c->error_rate = failed - c->last_errors;
+
+    if (c->sent_rate > c->peak)
+        c->peak = c->sent_rate;
+    if (monitor.seconds)
+        c->average = sent / monitor.seconds;
+    if (received) {
+        c->success_percent = (received - failed) * 100.0f / received;
+        c->error_percent = failed * 100.0f / received;
+    }
+
+    c->last_sent = sent;
+    c->last_received = received;
+    c->last_errors = failed;
+}
+
+void monitor_update(uint32_t time)
+{
+    if (monitor.enabled) {
+        if (!monitor.last_update) {
+            monitor.last_update = time;
+            monitor.started = time;
+            return;
+        }
+        if (time - monitor.last_update < 1000)
+            return;
+
+        ++monitor.seconds;
+        for (Channel *c = monitor.channels; c < monitor.channels + MONITOR_CHANNELS; ++c)
+            update_channel(c);
+        monitor.last_update = time;
+    }
+}
+
 void monitor_sent(uint8_t channel)
 {
     if (monitor.enabled && channel < MONITOR_CHANNELS)
@@ -90,7 +142,7 @@ const MonitorReport *monitor_report(void)
         const Channel *c = &monitor.channels[i];
         report.channels[i].sent = c->sent;
         report.channels[i].received = c->received;
-        report.channels[i].errors = c->errors[0] + c->errors[1] + c->errors[2] + c->errors[3];
+        report.channels[i].errors = error_count(c);
         report.channels[i].sent_rate = c->sent_rate;
         report.channels[i].received_rate = c->received_rate;
         report.channels[i].error_rate = c->error_rate;

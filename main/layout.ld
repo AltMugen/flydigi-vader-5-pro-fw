@@ -110,8 +110,7 @@ SECTIONS
         KEEP(*/driver/serial.o(.text*))
     }
     .spi 0x08013780 : { KEEP(*/driver/spi.o(.text*)) }
-    .monitor_start 0x08013b38 : { KEEP(*/driver/monitor.o(.text.monitor_init .text.monitor_mode)) }
-    .monitor_stats 0x08013c88 : { KEEP(*/driver/monitor.o(.text*)) }
+    .monitor_start 0x08013b38 : { KEEP(*/driver/monitor.o(.text*)) }
     .sensor_id 0x08013da8 : { KEEP(*/driver/imu.o(.text.imu_identify)) }
     .sensor_init 0x08013ff4 : { KEEP(*/driver/imu.o(.text*)) }
     .motor_outputs 0x08014518 : {
