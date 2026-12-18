@@ -58,6 +58,28 @@ def check_expansion(fw):
     print("Stick, trigger and tilt curve expansion and rejection of invalid points passed")
 
 
+def check_interpolation(fw):
+    def evaluate(points, samples):
+        x0, y0 = points[0]
+        xn, yn = points[-1]
+        raw = bytearray(32)
+        struct.pack_into("<4HB", raw, 0, x0, y0, xn, yn, len(points) - 2)
+        for i, point in enumerate(points[1:-1]):
+            struct.pack_into("<HH", raw, 10 + 4 * i, *point)
+        for i, ((x, y), (end, target)) in enumerate(zip(points, points[1:])):
+            slope = (target - y) * 65536 // (end - x) if x != end else 0
+            struct.pack_into("<i", raw, 20 + 4 * i, slope)
+        fw.cpu.mem_write(BUFFER, bytes(raw))
+        for value, expected in samples:
+            assert fw.call(0x20002e9c, value, BUFFER, 0) == expected
+            assert fw.call(0x20002e9c, value, BUFFER, 1) == (yn if value >= xn else expected)
+
+    evaluate([(10, 20), (100, 200)], [(0, 20), (10, 20), (11, 22), (100, 200), (65535, 65535)])
+    evaluate([(0, 100), (100, 200), (200, 100)], [(99, 199), (100, 200), (101, 199), (400, 0)])
+    evaluate([(0, 0), (100, 100), (100, 200), (100, 300)], [(99, 99), (100, 300), (101, 101)])
+    print("Fixed-point interpolation, repeated knots, clipping and extrapolation passed")
+
+
 def check_motion(fw):
     fw.stub(0x0802d6ac, lambda curve: None, 1)
     curve = bytes([0, 0, 255, 255, 0, 0, 0, 0, 0])
@@ -106,4 +128,5 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_action(Firmware(elf))
     check_expansion(Firmware(elf))
+    check_interpolation(Firmware(elf))
     check_motion(Firmware(elf))

@@ -1,6 +1,7 @@
 # Main MCU, Flydigi Vader 5 Pro 7.2.2.8
 CROSS ?= arm-none-eabi-
 CC := $(CROSS)gcc
+MH_CC ?= ../../gcc10/bin/arm-none-eabi-gcc
 PYTHON ?= python3
 OUT ?= out
 REFERENCE ?= ../../OTA_F5_MH2113_Refactor_V7228_1130.bin
@@ -9,7 +10,8 @@ ST_DIR ?= ../../STM32F10x/Libraries
 CMSIS := $(ST_DIR)/CMSIS/CM3
 SPL := $(ST_DIR)/STM32F10x_StdPeriph_Driver
 CPU := -mcpu=cortex-m3 -mthumb
-CFLAGS := $(CPU) -std=gnu11 -O2 -ffunction-sections -fdata-sections -Wall -I. --specs=nano.specs
+OPT := -O2
+CFLAGS = $(CPU) -std=gnu11 $(OPT) -ffunction-sections -fdata-sections -Wall -I. --specs=nano.specs
 CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver -I$(SPL)/inc \
           -I$(CMSIS)/CoreSupport -I$(CMSIS)/DeviceSupport/ST/STM32F10x
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
@@ -53,6 +55,10 @@ $(OUT)/easyflash/ef_env.o: $(EF_DIR)/src/ef_env.c Makefile
 	@mkdir -p $(@D)
 	sed '/EF_DEBUG("ENV start address/s/.*//' $< > $(@D)/ef_env.c
 	$(CC) $(CFLAGS) -fmacro-prefix-map=$(@D)=$(EF_SRC) -MMD -MP -c $(@D)/ef_env.c -o $@
+
+# The PLL helper in libmh2103_gnu10.a was built separately from the application.
+$(OUT)/driver/pll.o: CC := $(MH_CC)
+$(OUT)/driver/pll.o: OPT := -O1
 
 $(OUT)/%.o: %.c Makefile
 	@mkdir -p $(@D)

@@ -11,6 +11,54 @@ CFGR = RCC + 4
 ADC_DIV = (2, 4, 6, 8, 16, 32, 36, 48, 64, 72, 96, 120, 144, 168, 192, 216)
 
 
+def check_pll(fw):
+    fw.cpu.mem_map(0x40016000, 0x1000)
+    fw.cpu.mem_map(RCC, 0x2000)
+    fw.cpu.mem_map(0x42420000, 0x1000)
+    fw.cpu.mem_map(0x1fffd000, 0x3000)
+
+    def word(address):
+        return struct.unpack("<I", fw.cpu.mem_read(address, 4))[0]
+
+    def write(address, value):
+        fw.cpu.mem_write(address, struct.pack("<I", value))
+
+    calls, polls = [], []
+
+    def pll(first, second, third, fourth):
+        assert word(RCC + 0xf0) == 1
+        assert word(0x40016c18) == 0x200183ff
+        assert word(0x4002228c) == 0xa5a5a5a5
+        args = (first, second, third, fourth)
+        calls.append(args[:3] if revision == 0x1c else args)
+        if revision != 0x1c:
+            write(CFGR, word(CFGR) | first)
+
+    def ready(flag):
+        polls.append(flag)
+        return len(polls) % 2 == 0
+
+    # The ROM routine sets the multiplier on the earlier revisions.
+    write(0x1fffd00c, 0x1fffe001)
+    fw.stub(0x1fffe000, pll, 4)
+    fw.stub(0x08010e18, ready, 1)
+    for revision in (0x1a, 0x1b, 0x1c):
+        fw.cpu.mem_write(0x1ffff7eb, bytes([revision]))
+        write(CFGR, 0)
+        write(0x40016c18, 0x11223344)
+        fw.call(0x20000000)
+        assert calls == [(1, 0, 1) if revision == 0x1c else (0x10040000, 1, 0, 1)]
+        assert polls == [49, 49, 57, 57, 97, 97, 33, 33]
+        assert word(CFGR) == 0x10050402
+        assert word(0x40022000) & 0x17 == 0x12
+        assert word(0x40016c18) == 0x11223344
+        assert word(0x4002228c) == 0x5a5a5a5a
+        assert word(RCC + 0xf0) == 0
+        calls.clear()
+        polls.clear()
+    print("Clock startup from SRAM, three chip revisions and oscillator waits passed")
+
+
 def check_clocks(fw):
     fw.cpu.mem_map(RCC, 4096)
     count = 0
@@ -195,6 +243,7 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     fw = Firmware(elf)
+    check_pll(Firmware(elf))
     check_clocks(fw)
     check_inputs(fw)
     check_pwm(fw)

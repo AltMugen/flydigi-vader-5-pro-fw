@@ -5,8 +5,10 @@ Do not flash it. [imports.ld](imports.ld) names entry points still outside
 the build. The factory image is only needed for comparison.
 
 On Linux x86-64, start here with GNU Make, curl, tar and Python 3.10+.
-The setup script installs Arm GCC 12.3.1, STM32F10x StdPeriph 3.5.0 and
-EasyFlash next to the checkout. Existing directories are reused.
+The setup script installs Arm GCC, STM32F10x StdPeriph 3.5.0 and EasyFlash
+next to the checkout. GCC 12.3.1 builds the application. GCC 10.3.1 rebuilds
+the [MH21xx PLL helper](https://github.com/mcu-cn/MH2103/tree/138510267bdf956201ee6375c268cf40fd06c5b5/lib)
+from [C](driver/pll.c). Existing directories are reused.
 
 ```sh
 sh tools/setup.sh
@@ -17,7 +19,7 @@ curl -fL "https://api-web.cdn.flydigi.com/devicefirmwares/2026/12/02/$file" -o "
 make compare
 ```
 
-Override `CROSS`, `ST_DIR`, `EF_DIR` or `REFERENCE` for custom paths.
+Override `CROSS`, `MH_CC`, `ST_DIR`, `EF_DIR` or `REFERENCE` for custom paths.
 With Unicorn 2.1.4 installed, `make check` also exercises the command
 frames, factory profiles and clock tree.
 
