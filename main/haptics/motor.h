@@ -11,7 +11,7 @@ typedef struct {
 } TriggerProgram;
 
 void motor_init(void);
-void motor_update(void);
+void motor_update(uint16_t elapsed);
 void stop_effects(void);
 void trigger_motor_init(void);
 void load_trigger_program(uint8_t side, const TriggerProgram *program);

@@ -2,6 +2,7 @@
 #define MAIN_DEVICE_H
 
 #include <stdint.h>
+#include "input/inputs.h"
 
 /* Device identity record shared with the radio. Version pairs are packed BCD. */
 typedef struct {
@@ -31,5 +32,6 @@ uint8_t model_pending(void);
 
 DeviceInfo *device_info(void);
 void device_init(void);
+void device_update(Inputs *inputs);
 
 #endif

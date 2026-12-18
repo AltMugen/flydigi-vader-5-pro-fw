@@ -15,7 +15,7 @@ void report_start(void);
 void report_stop(void);
 void route_wired(void);
 void route_wireless(void);
-void reports_update(void);
+void reports_update(uint16_t elapsed);
 
 void receive_frame(const uint8_t *bytes, uint32_t size);
 int read_frame(uint8_t *frame);

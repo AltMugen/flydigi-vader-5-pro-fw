@@ -8,7 +8,7 @@ void motor_init(void)
     grip_motor_init();
 }
 
-void motor_update(void)
+void motor_update(uint16_t elapsed)
 {
 }
 

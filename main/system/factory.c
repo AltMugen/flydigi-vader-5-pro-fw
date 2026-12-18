@@ -1,3 +1,4 @@
+#include "scheduler.h"
 #include "lighting/indication.h"
 #include "factory.h"
 #include "settings.h"
@@ -43,7 +44,7 @@ uint8_t read_test_mouse(uint8_t *active, int16_t *x, int16_t *y)
 
 uint8_t test_mouse_active(void)
 {
-    return startup_stage() == 2 && mouse;
+    return startup_stage() == STAGE_FACTORY && mouse;
 }
 
 void reset_test_mouse(void)

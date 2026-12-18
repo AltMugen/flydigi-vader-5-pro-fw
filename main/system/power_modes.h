@@ -33,7 +33,6 @@ void reset_power_poll(void);
 int sequence_timed_out(void);
 int poll_sequence(void);
 
-void start_power_sequence(uint8_t stage, uint8_t mode);
 void sequence_init(void);
 void sequence_begin(uint8_t mode);
 void sequence_end(void);

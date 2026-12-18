@@ -76,6 +76,10 @@ SECTIONS
         KEEP(*/driver/delay.o(.text*))
     }
     .main : { *main.o(.text*) }
+    .boot 0x080115d0 : {
+        KEEP(*/system/boot.o(.text*))
+        KEEP(*/system/scheduler.o(.text*))
+    }
     .states 0x08011b10 : {
         KEEP(*/system/state.o(.text*))
         KEEP(*/system/status.o(.text*))
@@ -454,6 +458,10 @@ SECTIONS
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
+    .startup_state 0x200043b8 (NOLOAD) : {
+        KEEP(*/system/boot.o(.bss*))
+        KEEP(*/system/scheduler.o(.bss*))
+    }
     .state_ram 0x20004467 (NOLOAD) : {
         KEEP(*/system/state.o(.bss*))
         KEEP(*/system/status.o(.bss*))

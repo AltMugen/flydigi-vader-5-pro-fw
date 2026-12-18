@@ -29,7 +29,7 @@ int start_boot(DeviceStatus *s)
     return 1;
 }
 
-int start_idle(DeviceStatus *s)
+int start_factory(DeviceStatus *s)
 {
     route_wired();
     select_output(5);
@@ -120,27 +120,27 @@ int start_ready(DeviceStatus *s)
     return 1;
 }
 
-int prepare_usb(DeviceStatus *s)
+int prepare_companion(DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_radio(DeviceStatus *s)
+int prepare_raw(DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_idle(DeviceStatus *s)
+int prepare_factory(DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_pair(DeviceStatus *s)
+int prepare_sequence(DeviceStatus *s)
 {
     return 1;
 }
 
-int start_pair(DeviceStatus *s)
+int start_sequence(DeviceStatus *s)
 {
     return 1;
 }
@@ -159,11 +159,11 @@ void leave_sleep(DeviceStatus *s)
 {
 }
 
-void leave_pair(DeviceStatus *s)
+void leave_sequence(DeviceStatus *s)
 {
 }
 
-void leave_idle(DeviceStatus *s)
+void leave_factory(DeviceStatus *s)
 {
 }
 
@@ -180,7 +180,7 @@ void leave_io(DeviceStatus *s)
     select_output(0);
 }
 
-void finish_idle(DeviceStatus *s)
+void finish_factory(DeviceStatus *s)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});
@@ -192,7 +192,7 @@ void finish_boot(DeviceStatus *s)
     play_pulse((Pulse){.type = 1});
 }
 
-void finish_pair(DeviceStatus *s)
+void finish_sequence(DeviceStatus *s)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});

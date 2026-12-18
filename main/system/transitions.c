@@ -11,14 +11,14 @@ typedef struct {
 static const Transition transitions[STATE_COUNT] = {
     {0},
     {prepare_boot, start_boot, leave_boot, finish_boot},
-    {prepare_idle, start_idle, leave_idle, finish_idle},
-    {prepare_pair, start_pair, leave_pair, finish_pair},
+    {prepare_factory, start_factory, leave_factory, finish_factory},
+    {prepare_sequence, start_sequence, leave_sequence, finish_sequence},
     {prepare_sleep, start_sleep, leave_sleep, finish_sleep},
     {prepare_ready, start_ready, leave_ready, finish_ready},
     {prepare_run, start_run, leave_run, finish_run},
     {prepare_run, start_run, leave_run, finish_run},
-    {prepare_usb, start_io, leave_io, finish_run},
-    {prepare_radio, start_io, leave_io, finish_run},
+    {prepare_companion, start_io, leave_io, finish_run},
+    {prepare_raw, start_io, leave_io, finish_run},
 };
 
 int transition(RunState from, RunState to)

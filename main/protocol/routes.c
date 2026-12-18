@@ -41,7 +41,7 @@ static void update_radio_version(void)
     update_record(UPDATE_DEVICE, &info, sizeof(info), 0);
 }
 
-void reports_update(void)
+void reports_update(uint16_t elapsed)
 {
     update_radio_version();
     send_next_frame();

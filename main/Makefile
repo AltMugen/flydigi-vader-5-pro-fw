@@ -77,6 +77,7 @@ check: compare
 	$(PYTHON) -B tests/test_injection.py $(ELF)
 	$(PYTHON) -B tests/test_driver.py $(ELF)
 	$(PYTHON) -B tests/test_system.py $(ELF)
+	$(PYTHON) -B tests/test_scheduler.py $(ELF)
 	$(PYTHON) -B tests/test_power.py $(ELF)
 	$(PYTHON) -B tests/test_transport.py $(ELF)
 	$(PYTHON) -B tests/test_dock.py $(ELF)

@@ -8,7 +8,7 @@ from unicorn.arm_const import UC_ARM_REG_PC
 
 from test_command import Firmware
 
-BOOT, IDLE, PAIR, SLEEP, READY, RUN, RUN_ALT, USB, RADIO = range(1, 10)
+BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW = range(1, 10)
 TIMEBASE = 0x20004478
 
 
@@ -22,18 +22,18 @@ def check_entry(fw):
 
 def check_states(fw):
     # Each row gives the result of transport 0 and 1, respectively.
-    running = [(RUN, RUN_ALT), (RUN, USB), (RUN, RUN_ALT), (RUN, USB),
-               (USB, USB), (RADIO, RADIO)]
+    running = [(RUN, RUN_ALT), (RUN, COMPANION), (RUN, RUN_ALT), (RUN, COMPANION),
+               (COMPANION, COMPANION), (RAW, RAW)]
     cases = 0
     for stage, power, mode, transport in itertools.product(range(4), range(4), range(8), range(4)):
         if max(stage, power, transport) > 2 or mode not in range(1, 7):
             expected = BOOT
         elif power == 1:
-            expected = [SLEEP, PAIR, IDLE][stage]
+            expected = [SLEEP, SEQUENCE, FACTORY][stage]
         elif transport == 2:
             expected = BOOT
         elif stage:
-            expected = PAIR if stage == 1 else IDLE
+            expected = SEQUENCE if stage == 1 else FACTORY
         elif power == 2:
             expected = READY
         else:
@@ -41,8 +41,8 @@ def check_states(fw):
         assert fw.call(0x08012070, stage, power, mode, transport) == expected
         cases += 1
     for old, new in itertools.product(range(11), repeat=2):
-        valid = new >= RUN and new <= RADIO and old != new
-        assert fw.call(0x080120e0, old, new) == (valid and (old == SLEEP or RUN <= old <= RADIO))
+        valid = new >= RUN and new <= RAW and old != new
+        assert fw.call(0x080120e0, old, new) == (valid and (old == SLEEP or RUN <= old <= RAW))
         cases += 1
     print(f"{cases:,} state and resume cases passed")
 

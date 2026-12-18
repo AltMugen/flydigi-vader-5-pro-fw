@@ -1,3 +1,4 @@
+#include "scheduler.h"
 #include "power_modes.h"
 #include "power.h"
 #include "events.h"
@@ -39,7 +40,7 @@ void sequence_end(void)
 
 static inline void restart(void)
 {
-    set_startup_stage(0);
+    set_startup_stage(STAGE_NORMAL);
     clear_output();
     play_pulse((Pulse){.type = 1});
     stop_effects();
@@ -85,11 +86,11 @@ void sequence_update(Inputs *inputs)
         const PowerMode *mode = power_mode(sequence_mode());
         if (mode && mode->restart)
             restart();
-        set_startup_stage(0);
+        set_startup_stage(STAGE_NORMAL);
         break;
     }
     case SEQ_EXIT:
-        set_startup_stage(0);
+        set_startup_stage(STAGE_NORMAL);
         break;
     }
 }
@@ -98,7 +99,7 @@ int request_test(uint8_t test)
 {
     if (test >= sizeof test_modes)
         return 0;
-    start_power_sequence(1, test_modes[test]);
+    start_power_sequence(STAGE_SEQUENCE, test_modes[test]);
     return 1;
 }
 

@@ -1,3 +1,4 @@
+#include "scheduler.h"
 #include "lighting/indication.h"
 #include "protocol/output.h"
 #include "system/sleep.h"

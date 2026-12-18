@@ -1,3 +1,4 @@
+#include "system/scheduler.h"
 #include "factory.h"
 #include "command.h"
 #include "legacy.h"
@@ -48,7 +49,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
     uint8_t value = length ? data[1] : 0;
     switch (op) {
     case FACTORY_ENTER:
-        set_startup_stage(2);
+        set_startup_stage(STAGE_FACTORY);
         trace_log("mbx U FA enter");
         return test_reply(reply, op, 0);
     case FACTORY_EXIT:
@@ -58,7 +59,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
         request_calibration_cancel();
         record_event(14, 0, 0);
         reset_test_mouse();
-        set_startup_stage(0);
+        set_startup_stage(STAGE_NORMAL);
         trace_log("mbx U FA exit");
         return test_reply(reply, op, 0);
     case FACTORY_CALIBRATE:
@@ -66,7 +67,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
             return test_error(reply, 2);
         if (value != 1 && value != 2)
             return test_error(reply, 1);
-        if (startup_stage() != 2)
+        if (startup_stage() != STAGE_FACTORY)
             return test_error(reply, 5);
         queue_test(op, value);
         if (value == 2)
@@ -86,7 +87,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
     case FACTORY_MODEL:
         if (size != 2)
             return test_error(reply, 2);
-        if (startup_stage() != 2 || model_command || model_pending())
+        if (startup_stage() != STAGE_FACTORY || model_command || model_pending())
             return test_error(reply, 5);
         model_command = 0xfa;
         request_model(value);

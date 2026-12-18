@@ -1,3 +1,4 @@
+#include "scheduler.h"
 #include "status.h"
 #include <string.h>
 

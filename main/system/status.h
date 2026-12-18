@@ -36,8 +36,6 @@ void status_flags(uint8_t flags);
 void status_refresh(void);
 void status_init(void);
 
-void set_startup_stage(uint8_t stage);
-uint8_t startup_stage(void);
 uint8_t power_state(void);
 
 #endif
