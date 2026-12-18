@@ -82,6 +82,77 @@ def check_read(fw, records):
     print("Profile page boundaries, cache refresh and CRC32 digest passed")
 
 
+def check_write(fw, records):
+    writes = []
+    reject = False
+
+    def save(kind, data, size, delay):
+        assert delay == 10000
+        writes.append((kind, bytes(fw.cpu.mem_read(data, size))))
+        return int(reject)
+
+    fw.stub(SET_SNAPSHOT, save, 4)
+
+    def send(data, kind, size, crc=0, status=0, offset=0):
+        reply = exchange(fw, 0xa4, data)
+        expected = struct.pack("<4BHIH", data[0], status, kind, SLOT, size, crc, offset)
+        assert reply == expected.ljust(28, b"\0"), (data, reply, expected)
+
+    def begin(kind, data):
+        size, crc = len(data), crc32(data)
+        send(struct.pack("<BBHI", 0, kind, size, crc), kind, size, crc)
+
+    def commit(kind, data, status=0, actual=None):
+        actual = data if actual is None else actual
+        send(struct.pack("<BHI", 2, len(data), crc32(data)), kind, len(actual), crc32(actual), status)
+
+    # Out-of-order chunks, a short final chunk and per-transfer high-water mark.
+    data = bytes(range(37))
+    begin(LIGHTING, data)
+    send(b"\1\x14\0\x17" + data[20:], LIGHTING, 37)
+    send(b"\1\0\0\x14" + data[:20], LIGHTING, 37)
+    commit(LIGHTING, data)
+    assert writes == [(LIGHTING, data)]
+    begin(LIGHTING, data)
+    send(b"\1\x24\0\2XY", LIGHTING, 0, status=2)
+    assert exchange(fw, 0xa4, b"\1\0\0\1Z")[:3] == b"\0\0\2"
+    begin(MAPPING, data)
+    send(b"\3", 0, 0)
+    begin(MAPPING, b"abc")
+    send(b"\1\0\0\3abX", MAPPING, 3)
+    commit(MAPPING, b"abc", 4, b"abX")
+    assert writes == [(LIGHTING, data)]
+
+    base, changed = b"ABCDEFG", b"AB123FG"
+    records[MAPPING] = base
+
+    def delta(source, result):
+        return struct.pack("<BBHIHIxx", 16, MAPPING, len(source), crc32(source),
+                           len(result), crc32(result))
+
+    send(delta(b"ABCDEFGH", changed), MAPPING, len(base), crc32(base), 1)
+    send(delta(b"ABCXEFG", changed), MAPPING, len(base), crc32(base), 1)
+    send(delta(base, changed), MAPPING, len(base), crc32(base))
+    send(b"\x11\2\0\3\0\1X", MAPPING, 5, offset=2)
+    send(b"\x11\2\0\1\0\x05123", MAPPING, 7, offset=2)
+    commit(MAPPING, changed)
+    assert writes.pop() == (MAPPING, changed)
+    send(delta(base, changed), MAPPING, len(base), crc32(base))
+    send(b"\x11\6\0\2\0\0", MAPPING, 7, status=2)
+    # A splice may replace the last byte of a full buffer but cannot grow it.
+    full = b"F" * 4096
+    records[MAPPING] = full
+    send(delta(full, full), MAPPING, 4096, crc32(full))
+    send(struct.pack("<BHHB", 17, 4095, 1, 1) + b"F", MAPPING, 4096, offset=4095)
+    send(struct.pack("<BHHB", 17, 4096, 0, 1) + b"F", MAPPING, 4096, status=2)
+    records[MAPPING] = base
+    reject = True
+    send(delta(base, base), MAPPING, len(base), crc32(base))
+    commit(MAPPING, base, 4)
+    assert writes == [(LIGHTING, data), (MAPPING, base)]
+    print("Full and delta transfers, CRC mismatches, aborts and failed saves passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -100,3 +171,4 @@ if __name__ == "__main__":
 
     firmware.stub(GET_SNAPSHOT, get_snapshot, 3)
     check_read(firmware, profiles)
+    check_write(firmware, profiles)

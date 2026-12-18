@@ -223,11 +223,13 @@ SECTIONS
         KEEP(*/protocol/dispatch.o(.text*))
     }
     .device_commands 0x0801def8 : { KEEP(*/protocol/device.o(.text*)) }
+    .profile_ack 0x0801e144 : { KEEP(*/protocol/profile_write.o(.text.profile_ack)) }
     .profile_protocol 0x0801e1c0 : {
         KEEP(*/protocol/profiles.o(.text.profile_reset .text.profile_save .text.profile_checksums))
         KEEP(*/protocol/profiles.o(.text.profile_reply .text.profile_list))
         KEEP(*/protocol/profiles.o(.text.profile_select))
     }
+    .profile_transfer 0x0801e410 : { KEEP(*/protocol/profile_write.o(.text*)) }
     .profile_read 0x0801e8d8 : { KEEP(*/protocol/profile_read.o(.text*)) }
     .profile_commands 0x0801eb80 : { KEEP(*/protocol/profiles.o(.text*)) }
     .output_commands 0x0801ec04 : { KEEP(*/protocol/output.o(.text*)) }
@@ -459,6 +461,7 @@ SECTIONS
     .stream_defaults 0x200032f9 : AT(_sidata + 0x32f9) { KEEP(*/haptics/stream.o(.data*)) }
     .transfer_id 0x20003303 : AT(_sidata + 0x3303) { KEEP(*/protocol/transfer.o(.data*)) }
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
+    .transfer_kind 0x20003328 : AT(_sidata + 0x3328) { KEEP(*/protocol/profile_write.o(.data*)) }
     .cached_kind 0x20003329 : AT(_sidata + 0x3329) { KEEP(*/protocol/profile_read.o(.data*)) }
     .rumble_first 0x2000332a : AT(_sidata + 0x332a) { KEEP(*/protocol/output.o(.data*)) }
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
@@ -595,6 +598,7 @@ SECTIONS
     .curve_state 0x20009aa4 (NOLOAD) : { KEEP(*/mapping/curves.o(.bss*)) }
     .lib_ram 0x20009c6c (NOLOAD) : { *.a:*(.bss* COMMON) }
     .mapping_notice 0x2000a930 (NOLOAD) : { KEEP(*/protocol/profiles.o(.bss*)) }
+    .profile_update 0x2000a934 (NOLOAD) : { KEEP(*/protocol/profile_write.o(.bss*)) }
     .cached_snapshot 0x2000b940 (NOLOAD) : { KEEP(*/protocol/profile_read.o(.bss*)) }
     .upload_ram 0x2000c944 (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.uploads)) }
 }
