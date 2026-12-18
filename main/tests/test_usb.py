@@ -231,6 +231,60 @@ def check_control_in(fw):
     print("USB IN packet boundaries, descriptor offsets and zero-length termination passed")
 
 
+def check_image(fw):
+    # Keep the inactive slot and flash controller entirely in emulated memory.
+    slot, metadata, control = 0x08040000, 0x08004000, 0x40022010
+    fw.cpu.mem_map(slot, 0x40000)
+    fw.cpu.mem_protect(metadata, 0x1000)
+    fw.cpu.mem_map(0x40022000, 0x1000)
+    events = []
+    status = []
+    fw.stub(0x08010494, lambda: events.append("unlock"), 0)
+    fw.stub(0x080104b0, lambda: events.append("lock"), 0)
+    fw.stub(0x080109ac, lambda flags: events.append(flags), 1)
+
+    def erase(address):
+        events.append(address)
+        return status.pop(0)
+
+    def wait(timeout):
+        assert timeout == 0x70000000
+        events.append("program" if read(fw, control) & 1 else "ready")
+        return status.pop(0)
+
+    fw.stub(0x080104c8, erase, 1)
+    fw.stub(0x080109bc, wait, 1)
+    flags = [0x34, 0x80000034]
+    payload = bytes(range(1, 65))
+    fw.cpu.mem_write(BUFFER + 1, payload)
+    for length in (0, 1, 2, 3, 60):
+        words = (length + 1) // 2
+        for fail in range(words + 2):
+            events.clear()
+            fw.cpu.mem_write(slot, b"\xff" * 64)
+            status[:] = [4] * fail + ([5] if fail <= words else [])
+            assert fw.call(0x080172c0, 1, 2, BUFFER + 1, length) == (fail <= words)
+            count = min(fail, words)
+            assert not status and not read(fw, control) & 1
+            assert events == ["unlock", *flags, "ready"] + ["program"] * count + ["lock"]
+            assert fw.cpu.mem_read(slot, 64) == (b"\xff\xff" + payload[:2*count]).ljust(64, b"\xff")
+
+    for result in (4, 5):
+        events.clear()
+        status[:] = [result] + ([4] * 6 if result == 4 else [])
+        assert fw.call(0x08017344, 1, BUFFER + 1, 12) == (result != 4)
+        expected = ["unlock", *flags, metadata]
+        if result == 4:
+            expected += flags + ["program"] * 6
+            assert fw.cpu.mem_read(metadata, 12) == payload[:12]
+        assert events == expected + ["lock"] and not status
+    events.clear()
+    status[:] = [4, 4]
+    assert not fw.call(0x0801725c, 1, 0x800, 0x800)
+    assert events == ["unlock", *flags, slot, slot + 0x1000, "lock"]
+    print("Emulated flash halfwords, timeouts, metadata and erase boundary passed")
+
+
 def check_resume(fw):
     # Simulate a reset flag during suspend. The bus is memory-backed,
     # so separate endpoint values also detect a wrong register stride.
@@ -261,4 +315,5 @@ if __name__ == "__main__":
     check_setup(initialize(image))
     check_control(initialize(image))
     check_control_in(initialize(image))
+    check_image(initialize(image))
     check_resume(initialize(image))

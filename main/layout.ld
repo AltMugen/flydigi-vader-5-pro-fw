@@ -136,7 +136,7 @@ SECTIONS
         KEEP(*/usb/reports.o(.text*))
     }
     .usb_power 0x080170a4 : { KEEP(*/usb/power.o(.text*)) }
-    .usb_image 0x0801725c : { KEEP(*/usb/image.o(.text.image_erase)) }
+    .usb_image 0x0801725c : { KEEP(*/usb/image.o(.text*)) }
     .usb_features 0x080173d0 : { KEEP(*/usb/features.o(.text*)) }
     .input_debounce 0x080174f4 : { KEEP(*/input/debounce.o(.text*)) }
     .input_setup 0x08017550 : { KEEP(*/input/process.o(.text.input_filters_init .text.override_battery)) }
