@@ -1,12 +1,11 @@
+#include "lighting/display.h"
+#include "lighting/indication.h"
 #include "protocol/output.h"
 #include "protocol/transport.h"
 #include "actions.h"
 #include "board.h"
 #include "driver/pins.h"
 #include "haptics/pulse.h"
-
-void select_output(uint8_t output);
-void post_link_ready(void);
 
 int prepare_run(DeviceStatus *s)
 {

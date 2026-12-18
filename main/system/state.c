@@ -1,11 +1,10 @@
+#include "lighting/indication.h"
 #include "protocol/output.h"
 #include "system/sleep.h"
 #include "power.h"
 #include "protocol/signals.h"
 #include "state.h"
 #include "haptics/pulse.h"
-
-int transition_busy(void);
 
 static uint8_t active_state;
 

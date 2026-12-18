@@ -1,3 +1,4 @@
+#include "lighting/indication.h"
 #include "protocol/output.h"
 #include "system/sleep.h"
 #include "sleep_policy.h"
@@ -9,7 +10,6 @@
 #include "haptics/pulse.h"
 
 void stop_effects(void);
-void mute_output(uint8_t muted);
 
 static uint32_t timeout, remaining;
 static HoldTimer button;

@@ -5,7 +5,8 @@
 
 typedef struct {
     uint8_t type, left, right;
-    uint16_t on_ms, off_ms, repeat;
+    uint16_t on_ms, off_ms;
+    uint8_t repeat;
 } Pulse;
 
 void play_pulse(Pulse pulse);

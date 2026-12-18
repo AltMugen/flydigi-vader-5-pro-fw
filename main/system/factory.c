@@ -1,3 +1,4 @@
+#include "lighting/indication.h"
 #include "factory.h"
 #include "settings.h"
 #include "status.h"
@@ -6,8 +7,6 @@
 #include "input/calibration.h"
 #include "input/inputs.h"
 #include "protocol/factory.h"
-
-void test_color(uint8_t color);
 
 static volatile uint8_t pending;
 static uint8_t operation, argument;

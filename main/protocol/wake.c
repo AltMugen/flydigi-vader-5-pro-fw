@@ -22,7 +22,7 @@ int send_indication(uint8_t code)
     return 1;
 }
 
-int indication_available(void)
+int indication_available(const void *frame)
 {
     return 1;
 }

@@ -192,6 +192,8 @@ SECTIONS
     .power_commands 0x0801f0a4 : { KEEP(*/protocol/power.o(.text*)) }
     .factory_commands 0x0801f164 : { KEEP(*/protocol/factory.o(.text*)) }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
+    .diagnostic_input 0x0801f924 : { KEEP(*/protocol/injection.o(.text.inject_mode .text.inject_event .text.inject_pairing .text.inject_haptics)) }
+    .diagnostic_output 0x0801fc30 : { KEEP(*/protocol/injection.o(.text.inject_calibration .text.inject_stick .text.inject_patch .text.inject_power .text.inject_status)) }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
     .reports 0x0801ffd0 : {
         KEEP(*/protocol/keyboard_state.o(.text*))
@@ -239,6 +241,7 @@ SECTIONS
         KEEP(*/protocol/wake.o(.text*))
     }
     .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
+    .indications 0x0802439c : { KEEP(*/lighting/indication.o(.text*)) }
     .dock 0x08024db4 : {
         KEEP(*/protocol/feedback.o(.text*))
         KEEP(*/protocol/dock_serial.o(.text*))
@@ -426,6 +429,7 @@ SECTIONS
     }
     .lighting_cache_ram 0x200072aa (NOLOAD) : { KEEP(*/storage/lighting.o(.bss*)) }
     .mode_control_ram 0x200073ac (NOLOAD) : { KEEP(*/protocol/mode_control.o(.bss*)) }
+    .indication_state 0x200073b8 (NOLOAD) : { KEEP(*/lighting/indication.o(.bss*)) }
     .dock_ram 0x20007420 (NOLOAD) : {
         KEEP(*/protocol/feedback.o(.bss*))
         KEEP(*/protocol/dock_serial.o(.bss*))
