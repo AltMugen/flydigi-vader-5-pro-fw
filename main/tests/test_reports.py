@@ -421,6 +421,53 @@ def check_reserved(fw):
     print("Optional diagnostic groups and dry-run mode flag passed")
 
 
+def check_legacy(fw):
+    raw = bytearray(range(148))
+    controls = raw[112:124]
+    feedback = raw[124:126] + raw[107:109]
+
+    def update(flags, key=0, buttons=0, system=0, consumer=0, dx=0, dy=0):
+        raw[130:144] = struct.pack("<6BhhbBH", flags, 9, key, 0, 0, buttons,
+                                   dx, dy, 0, system, consumer)
+        fw.cpu.mem_write(BUFFER, bytes(raw))
+        fw.call(0x08020be4, BUFFER)
+        assert fw.call(0x080206f8, PACKET, 24) == 24
+        data = fw.cpu.mem_read(PACKET, 24)
+        assert data[:12] == controls and data[12:16] == feedback
+        return data[16:]
+
+    # Only the first changed button generates an event, but the whole new
+    # button mask is remembered, even for a simultaneous press and release.
+    for before in range(256):
+        update(2, buttons=before)
+        for after in (before, before ^ 0xff, before ^ 0xa0, 0, 0xff):
+            changed = before ^ after
+            mask = changed & -changed
+            result = update(2, buttons=after)
+            if mask:
+                assert result == bytes((2, int(bool(mask & after)), mask, after, 0, 0, 0, 0))
+            else:
+                assert result == bytes(8)
+            before = after
+
+    def clamp(n):
+        return max(-128, min(n, 127)) & 255
+
+    for x, y in ((-32768, 32767), (-128, 127), (128, -129), (0, 0), (0, 1)):
+        assert update(0, dx=x, dy=y) == bytes(4) + bytes((
+            clamp(x), clamp(y), int(bool(x or y)), 0))
+    for flag, kwargs, code, lo, hi in (
+        (4, dict(key=63), 1, 63, 9),
+        (8, dict(system=0x82), 3, 0x82, 0),
+        (16, dict(consumer=0x1a6), 4, 0xa6, 1),
+    ):
+        assert update(flag, **kwargs)[:4] == bytes((code, 1, lo, hi))
+        assert update(flag)[:4] == bytes((code, 0, lo, hi))
+        assert update(flag)[:4] == bytes((code, 0, 0, hi if flag == 4 else 0))
+    assert update(30, key=45, buttons=5, system=11, consumer=12)[0] == 1
+    print("Legacy reporting, first changed mouse button and key releases passed")
+
+
 def check_events(fw):
     for round_number in range(2):
         for i in range(18):
@@ -548,6 +595,6 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     for test in (check_keyboard, check_key_events, check_input_frames,
                  check_snapshots, check_polling, check_companion, check_companion_output,
-                 check_priority, check_controller, check_reserved, check_events, check_stream,
-                 check_website_shortcut, check_identity):
+                 check_priority, check_controller, check_reserved, check_legacy,
+                 check_events, check_stream, check_website_shortcut, check_identity):
         test(Firmware(elf))

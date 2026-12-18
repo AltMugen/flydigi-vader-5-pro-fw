@@ -241,13 +241,17 @@ SECTIONS
     }
     .snapshot 0x08020730 : { KEEP(*/protocol/snapshot.o(.text*)) }
     .append_trace 0x0802092c : { KEEP(*/protocol/log.o(.text.append_trace)) }
+    .legacy_update 0x080209a0 : { KEEP(*/protocol/legacy_reports.o(.text.update_legacy_reports)) }
     .logging 0x08020b2c : {
         KEEP(*/protocol/log.o(.text.trace_init .text.trace_log .text.trace_output))
         KEEP(*/protocol/legacy.o(.text.legacy_frame .text.save_inputs))
     }
     .read_trace 0x08021158 : { KEEP(*/protocol/log.o(.text*)) }
     .stream 0x080211b8 : { KEEP(*/protocol/events.o(.text*)) }
-    .legacy_access 0x080213d0 : { KEEP(*/protocol/legacy.o(.text*)) }
+    .legacy_access 0x080213d0 : {
+        KEEP(*/protocol/legacy.o(.text*))
+        KEEP(*/protocol/legacy_reports.o(.text*))
+    }
     .load_calibration 0x0802144c : { KEEP(*/storage/state.o(.text.load_calibration)) }
     .schedule_write 0x080214bc : { KEEP(*/storage/changes.o(.text.schedule_write)) }
     .current_state 0x08021598 : {
@@ -558,9 +562,11 @@ SECTIONS
         KEEP(*/protocol/readings.o(.bss*))
     }
     .subscriptions 0x200067f2 (NOLOAD) : { KEEP(*/protocol/snapshot.o(.bss*)) }
+    .prior_keys 0x20006874 (NOLOAD) : { KEEP(*/protocol/legacy_reports.o(.bss.previous*)) }
     .stream_ram 0x2000687c (NOLOAD) : { KEEP(*/protocol/events.o(.bss*)) }
     .trace_ram 0x20006a4c (NOLOAD) : {
         KEEP(*/protocol/log.o(.bss*))
+        KEEP(*/protocol/legacy_reports.o(.bss*))
         KEEP(*/protocol/legacy.o(.bss*))
     }
     .device_data 0x20006f38 (NOLOAD) : { KEEP(*/storage/state.o(.bss*)) }

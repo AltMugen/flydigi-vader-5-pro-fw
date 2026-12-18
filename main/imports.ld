@@ -4,7 +4,6 @@ remap_update = 0x08019095;
 update_loop = 0x0801b5bd;
 update_triggers = 0x0801bb11;
 update_grips = 0x0801c1d1;
-update_legacy_reports = 0x080209a1;
 handle_legacy = 0x08020c1d;
 load_settings = 0x08021855;
 update_record = 0x08021c49;

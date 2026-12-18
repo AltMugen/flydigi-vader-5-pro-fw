@@ -4,9 +4,6 @@
 #include <string.h>
 
 static Inputs latest, reported;
-uint8_t legacy_controls[12];
-uint8_t legacy_feedback[4];
-uint8_t legacy_keyboard[8];
 
 uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending)
 {
@@ -49,28 +46,4 @@ const Inputs *latest_inputs(void)
 const Inputs *reported_inputs(void)
 {
     return &reported;
-}
-
-uint8_t read_legacy_controls(uint8_t *out, uint8_t capacity)
-{
-    if (!out || capacity < sizeof legacy_controls)
-        return 0;
-    memcpy(out, legacy_controls, sizeof legacy_controls);
-    return sizeof legacy_controls;
-}
-
-uint8_t read_legacy_feedback(uint8_t *out, uint8_t capacity)
-{
-    if (!out || capacity < sizeof legacy_feedback)
-        return 0;
-    memcpy(out, legacy_feedback, sizeof legacy_feedback);
-    return sizeof legacy_feedback;
-}
-
-uint8_t read_legacy_keyboard(uint8_t *out, uint8_t capacity)
-{
-    if (!out || capacity < sizeof legacy_keyboard)
-        return 0;
-    memcpy(out, legacy_keyboard, sizeof legacy_keyboard);
-    return sizeof legacy_keyboard;
 }
