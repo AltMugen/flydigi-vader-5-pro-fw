@@ -87,7 +87,7 @@ SECTIONS
     .board 0x08012240 : {
         KEEP(*/system/board.o(.text*))
         KEEP(*/system/hardware.o(.text*))
-        KEEP(*/system/peripherals.o(.text*))
+        KEEP(*/system/peripherals.o(.text.board_*))
         KEEP(*/system/spi.o(.text*))
     }
     .timers 0x0801263c : { KEEP(*/system/timers.o(.text*)) }
@@ -105,6 +105,15 @@ SECTIONS
         KEEP(*/driver/serial.o(.text*))
     }
     .spi 0x08013780 : { KEEP(*/driver/spi.o(.text*)) }
+    .monitor_start 0x08013b38 : { KEEP(*/driver/monitor.o(.text.monitor_init .text.monitor_mode)) }
+    .monitor_stats 0x08013c88 : { KEEP(*/driver/monitor.o(.text*)) }
+    .sensor_id 0x08013da8 : { KEEP(*/driver/imu.o(.text.imu_identify)) }
+    .sensor_init 0x08013ff4 : { KEEP(*/driver/imu.o(.text*)) }
+    .motor_outputs 0x08014518 : {
+        KEEP(*/system/peripherals.o(.text.drive_grips))
+        KEEP(*/driver/motors.o(.text.drive_trigger))
+    }
+    .motor_control 0x0801462c : { KEEP(*/driver/motors.o(.text*)) }
     .easyflash 0x0801472c : {
         *easyflash.o(.text*)
         *ef_env.o(.text*)
@@ -213,6 +222,8 @@ SECTIONS
         KEEP(*/driver/serial.o(.bss*))
     }
     .spi_callback 0x20004964 (NOLOAD) : { KEEP(*/driver/spi.o(.bss*)) }
+    .monitor_ram 0x20004968 (NOLOAD) : { KEEP(*/driver/monitor.o(.bss*)) }
+    .motor_ram 0x20004aa4 (NOLOAD) : { KEEP(*/driver/motors.o(.bss*)) }
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)

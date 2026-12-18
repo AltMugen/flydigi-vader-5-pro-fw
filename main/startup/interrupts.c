@@ -1,11 +1,8 @@
+#include "driver/motors.h"
 #include <stm32f10x_dma.h>
 #include <stm32f10x_exti.h>
 
 void usb_interrupt(void);
-void motor1_half(void);
-void motor1_full(void);
-void motor2_half(void);
-void motor2_full(void);
 
 void NMI_Handler(void)
 {

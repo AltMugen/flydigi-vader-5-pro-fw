@@ -1,10 +1,9 @@
 #include "board.h"
+#include "driver/imu.h"
 #include "driver/pwm.h"
+#include "driver/motors.h"
 #include "driver/spi.h"
 #include <stm32f10x_gpio.h>
-
-int imu_configure(void);
-void imu_read(int16_t accel[3], int16_t gyro[3]);
 
 int board_imu_init(void)
 {
@@ -43,4 +42,10 @@ void board_receive(uint8_t *rx, uint16_t size, uint8_t slow)
 void board_transfer_slow(uint8_t *tx, uint8_t *rx, uint16_t size)
 {
     spi_transfer_slow(tx, size, rx, size);
+}
+
+void drive_grips(uint8_t left, uint8_t right)
+{
+    pwm_start(2, 0, left);
+    pwm_start(3, 0, right);
 }

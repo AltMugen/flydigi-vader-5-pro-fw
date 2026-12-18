@@ -114,12 +114,92 @@ def check_fault(fw):
     print("Both HardFault stack selections and all saved registers passed")
 
 
+def check_imu(fw):
+    cpu = fw.cpu
+    cpu.mem_map(0x40011000, 4096)
+    cs = 0x4001100c
+    cpu.mem_write(cs, struct.pack("<I", 1 << 13))
+    writes, reads, delays = [], [], []
+
+    def selected():
+        return not (cpu.mem_read(cs + 1, 1)[0] & 0x20)
+
+    def command(ptr, length):
+        assert selected() and length == 1
+        writes.append(cpu.mem_read(ptr, 1)[0])
+        cpu.mem_write(ptr, b"\xff")
+
+    def read(ptr, size, dest, n):
+        assert selected() and size == n == 1
+        reg = cpu.mem_read(ptr, 1)[0]
+        reads.append(reg)
+        value = {0x81: sensor_id, 0xfd: power, 0x86: 0xff, 0x85: 0x40, 0xb0: 7}[reg]
+        cpu.mem_write(dest, bytes([value]))
+
+    fw.stub(0x080114f8, delays.append, 1)
+    fw.stub(0x08013804, command, 2)
+    fw.stub(0x08013810, read, 4)
+    for sensor_id, power in ((0, 0), (0x6a, 1), (0x6a, 0)):
+        writes.clear()
+        reads.clear()
+        delays.clear()
+        assert fw.call(0x080140a4) == (sensor_id == 0x6a and not power)
+        assert not selected()
+        if sensor_id != 0x6a:
+            assert reads == [0x81]
+        elif power:
+            assert reads == [0x81, 0xfd]
+        else:
+            assert reads == [0x81, 0xfd, 0x86, 0x85, 0xb0]
+            assert bytes(writes) == bytes.fromhex(
+                "7f00 4a66 7f83 6f04 7f00 4a00 7f00 7f00 7d00 7f00 7d06 "
+                "408a 4101 42ca 4302 0550 0805 06df 0550 7f8c 3004 7f00"
+            )
+            assert delays == [1] * 6 + [10, 20, 200, 1, 10, 1, 1]
+    print("IMU identity, power check, register sequence and delays passed")
+
+
+def check_motors(fw):
+    calls = []
+    fw.stub(0x08012f7c, lambda ch, freq, duty: calls.append((ch, duty)), 3)
+    for left in range(256):
+        right = 255 - left
+        fw.call(0x0801462c, left, right)
+        assert calls == [(2, min(255, 2 * abs(left - 128))), (3, min(255, 2 * abs(right - 128)))]
+        calls.clear()
+    fw.call(0x080146ec, BUFFER)
+    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (0, 0, 0, 256, 256, 0)
+    fw.call(0x080146ec, BUFFER)
+    assert fw.cpu.mem_read(BUFFER, 24) == bytes(24)
+    print("All grip amplitudes and reset-on-read motor counters passed")
+
+
+def check_monitor(fw):
+    for mode in range(4):
+        fw.call(0x08013b48, mode)
+        for channel in range(4):
+            fw.call(0x08013c88, channel)
+            fw.call(0x08013ca4, channel)
+            for error in range(7):
+                fw.call(0x08013cc0, channel, error)
+        addr = fw.call(0x08013d10)
+        expected = (1, 1, 4) if mode else (0, 0, 0)
+        for i in range(3):
+            assert struct.unpack("<3I", fw.cpu.mem_read(addr + i * 24, 12)) == expected
+        assert fw.cpu.mem_read(addr + 76, 1)[0] == (0, 1, 3, 3)[mode]
+    print("Three link monitor channels, modes and error codes passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    fw = Firmware(Path(sys.argv[1]).read_bytes())
+    elf = Path(sys.argv[1]).read_bytes()
+    fw = Firmware(elf)
     check_clocks(fw)
     check_inputs(fw)
     check_pwm(fw)
     check_timers(fw)
     check_fault(fw)
+    check_imu(fw)
+    check_motors(Firmware(elf))
+    check_monitor(fw)
