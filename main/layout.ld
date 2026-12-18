@@ -8,6 +8,25 @@ EXTERN(printf puts snprintf vsnprintf memcmp memmove memset strncmp strncpy)
 EXTERN(strcmp memcpy strlen)
 EXTERN(easyflash_init ef_get_env_blob ef_del_env ef_set_env_blob)
 
+EXTERN(ADC_DeInit ADC_Init ADC_Cmd ADC_DMACmd ADC_ResetCalibration ADC_GetResetCalibrationStatus)
+EXTERN(ADC_StartCalibration ADC_GetCalibrationStatus ADC_SoftwareStartConvCmd)
+EXTERN(ADC_RegularChannelConfig ADC_GetConversionValue ADC_GetFlagStatus ADC_ClearFlag DMA_DeInit)
+EXTERN(DMA_Init DMA_Cmd DMA_ClearFlag DMA_GetITStatus DMA_ClearITPendingBit)
+EXTERN(EXTI_ClearITPendingBit FLASH_SetLatency FLASH_Unlock FLASH_Lock FLASH_ErasePage)
+EXTERN(FLASH_ProgramWord FLASH_ClearFlag FLASH_WaitForLastOperation GPIO_Init)
+EXTERN(GPIO_ReadInputDataBit GPIO_SetBits GPIO_ResetBits GPIO_WriteBit GPIO_PinRemapConfig)
+EXTERN(IWDG_WriteAccessCmd IWDG_SetPrescaler IWDG_SetReload IWDG_ReloadCounter IWDG_Enable)
+EXTERN(PWR_BackupAccessCmd PWR_WakeUpPinCmd PWR_EnterSTANDBYMode PWR_GetFlagStatus PWR_ClearFlag)
+EXTERN(RCC_DeInit RCC_HSEConfig RCC_HSICmd RCC_PLLCmd RCC_SYSCLKConfig RCC_HCLKConfig)
+EXTERN(RCC_PCLK1Config RCC_PCLK2Config RCC_LSICmd RCC_AHBPeriphClockCmd RCC_APB2PeriphClockCmd)
+EXTERN(RCC_APB1PeriphClockCmd RCC_APB2PeriphResetCmd RCC_GetFlagStatus RCC_ClearFlag SPI_Init)
+EXTERN(SPI_Cmd SPI_I2S_SendData SPI_I2S_ReceiveData SPI_I2S_GetFlagStatus TIM_OC3Init)
+EXTERN(TIM_TimeBaseStructInit TIM_Cmd TIM_CtrlPWMOutputs TIM_ITConfig TIM_ARRPreloadConfig)
+EXTERN(TIM_OC1PreloadConfig TIM_OC3PreloadConfig TIM_CCxCmd TIM_ClearFlag TIM_ClearITPendingBit)
+EXTERN(USART_Cmd USART_ITConfig USART_DMACmd USART_SendData USART_HalfDuplexCmd)
+EXTERN(USART_GetFlagStatus USART_ClearFlag USART_GetITStatus NVIC_PriorityGroupConfig NVIC_Init)
+EXTERN(SysTick_CLKSourceConfig)
+
 _sidata = 0x080361e0;
 _sdata = 0x20000000;
 _edata = 0x200043a8;
@@ -24,7 +43,32 @@ SECTIONS
         *reset.o(.text*)
         KEEP(*syscalls.o(.text*))
     }
-    .main 0x080115b0 : { *main.o(.text*) }
+    .drivers : {
+        */spl/stm32f10x_adc.o(.text*)
+        */spl/stm32f10x_dma.o(.text*)
+        */spl/stm32f10x_exti.o(.text*)
+        */spl/stm32f10x_flash.o(.text*)
+        */spl/stm32f10x_gpio.o(.text*)
+        */spl/stm32f10x_iwdg.o(.text*)
+        */spl/stm32f10x_pwr.o(.text*)
+        */spl/stm32f10x_rcc.o(.text.RCC_DeInit .text.RCC_HSEConfig .text.RCC_HSICmd
+                              .text.RCC_PLLCmd .text.RCC_SYSCLKConfig .text.RCC_HCLKConfig
+                              .text.RCC_PCLK1Config .text.RCC_PCLK2Config)
+        KEEP(*/driver/clock.o(.text.usb_clock_config .text.adc_clock_config))
+        */spl/stm32f10x_rcc.o(.text.RCC_LSICmd)
+        KEEP(*/driver/clock.o(.text.clock_frequencies))
+        */spl/stm32f10x_rcc.o(.text*)
+        */spl/stm32f10x_spi.o(.text*)
+        KEEP(*/driver/timer.o(.text*))
+        */spl/stm32f10x_tim.o(.text*)
+        KEEP(*/driver/aux.o(.text*))
+        KEEP(*/driver/uart.o(.text*))
+        */spl/stm32f10x_usart.o(.text*)
+        */spl/misc.o(.text*)
+        */driver/system.o(.text*)
+        KEEP(*/driver/delay.o(.text*))
+    }
+    .main : { *main.o(.text*) }
     .pins 0x08012d10 : { KEEP(*/system/pins.o(.text*)) }
     .easyflash 0x0801472c : {
         *easyflash.o(.text*)
@@ -100,9 +144,11 @@ SECTIONS
         . = ALIGN(4);
     }
     .ARM.exidx : { *(.ARM.exidx*) }
+    .prescalers 0x200031a8 : AT(_sidata + 0x31a8) { */driver/clock.o(.data*) }
     .backup 0x200031e4 : AT(_sidata + 0x31e4) { *region.o(.data*) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { *syscalls.o(.bss*) }
+    .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)

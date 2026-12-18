@@ -5,14 +5,21 @@ PYTHON ?= python3
 OUT ?= out
 REFERENCE ?= ../../OTA_F5_MH2113_Refactor_V7228_1130.bin
 EF_DIR ?= ../../EasyFlash/easyflash
+ST_DIR ?= ../../STM32F10x/Libraries
+CMSIS := $(ST_DIR)/CMSIS/CM3
+SPL := $(ST_DIR)/STM32F10x_StdPeriph_Driver
 CPU := -mcpu=cortex-m3 -mthumb
 CFLAGS := $(CPU) -std=gnu11 -O2 -ffunction-sections -fdata-sections -Wall -I. --specs=nano.specs
+CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver -I$(SPL)/inc \
+          -I$(CMSIS)/CoreSupport -I$(CMSIS)/DeviceSupport/ST/STM32F10x
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 SOURCE := $(wildcard startup/*.S startup/*.c driver/*.c system/*.c storage/*.c \
                     usb/*.c input/*.c haptics/*.c lighting/*.c protocol/*.c mapping/*.c)
 OBJECTS := $(addprefix $(OUT)/,$(addsuffix .o,$(basename $(SOURCE))))
 EF_OBJECTS := $(addprefix $(OUT)/easyflash/,easyflash.o ef_env.o ef_utils.o)
-OBJECTS += $(EF_OBJECTS)
+PERIPHERALS := adc dma exti flash gpio iwdg pwr rcc spi tim usart
+SPL_OBJECTS := $(addprefix $(OUT)/spl/stm32f10x_,$(addsuffix .o,$(PERIPHERALS))) $(OUT)/spl/misc.o
+OBJECTS += $(EF_OBJECTS) $(SPL_OBJECTS)
 ELF := $(OUT)/main.elf
 
 .PHONY: all compare
@@ -23,6 +30,16 @@ compare: $(ELF)
 
 $(ELF): $(OBJECTS) layout.ld imports.ld
 	$(CC) $(LDFLAGS) -Wl,-Map,$(@:.elf=.map) -o $@ $(OBJECTS) -lgcc -lc_nano
+
+$(OUT)/spl/%.o: $(SPL)/src/%.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+# MH2113 uses the same timeout for both flash operations.
+$(OUT)/spl/stm32f10x_flash.o: $(SPL)/src/stm32f10x_flash.c Makefile
+	@mkdir -p $(@D)
+	sed -E '/^#define (Erase|Program)Timeout/s/0x[0-9A-Fa-f]+/0x70000000/' $< > $(@:.o=.c)
+	$(CC) $(CFLAGS) -MMD -MP -c $(@:.o=.c) -o $@
 
 # The diagnostic messages include the original __FILE__ value.
 EF_SRC := D:/work/MH2103/F5_MH2113_actor_rewrite/Firmware/Driver/easyflash/src
@@ -50,3 +67,4 @@ $(OUT)/%.o: %.S Makefile
 .PHONY: check
 check: compare
 	$(PYTHON) -B tests/test_command.py $(ELF)
+	$(PYTHON) -B tests/test_driver.py $(ELF)

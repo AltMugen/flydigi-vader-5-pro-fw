@@ -1,6 +1,7 @@
 /* EasyFlash board interface. Settings occupy the last 128 KiB of bank 2. */
 #include <easyflash.h>
 #include "driver/flash.h"
+#include <stm32f10x_iwdg.h>
 
 extern const ef_env default_settings[];
 extern const size_t default_setting_count;
@@ -30,30 +31,30 @@ EfErrCode ef_port_erase(uint32_t address, size_t size)
     if (size % EF_ERASE_MIN_SIZE)
         ++pages;
 
-    flash_unlock();
-    flash_clear_flags(FLASH_BANK2_FLAGS);
+    FLASH_Unlock();
+    FLASH_ClearFlag(FLASH_BANK2_FLAGS);
     EfErrCode status = EF_NO_ERR;
     for (unsigned i = 0; i < pages; ++i) {
-        watchdog_reload();
-        if (flash_erase_page(address) != FLASH_COMPLETE) {
+        IWDG_ReloadCounter();
+        if (FLASH_ErasePage(address) != FLASH_COMPLETE) {
             status = EF_ERASE_ERR;
             break;
         }
         address += EF_ERASE_MIN_SIZE;
     }
-    flash_lock();
+    FLASH_Lock();
     return status;
 }
 
 EfErrCode ef_port_write(uint32_t address, const uint32_t *buffer, size_t size)
 {
-    flash_unlock();
-    flash_clear_flags(FLASH_BANK2_FLAGS);
+    FLASH_Unlock();
+    FLASH_ClearFlag(FLASH_BANK2_FLAGS);
     EfErrCode status = EF_NO_ERR;
     for (size_t i = 0; i < size; i += sizeof(*buffer)) {
         if (i % EF_ERASE_MIN_SIZE == 0)
-            watchdog_reload();
-        flash_program_word(address, *buffer);
+            IWDG_ReloadCounter();
+        FLASH_ProgramWord(address, *buffer);
         if (*buffer != *(uint32_t *)address) {
             status = EF_WRITE_ERR;
             break;
@@ -61,7 +62,7 @@ EfErrCode ef_port_write(uint32_t address, const uint32_t *buffer, size_t size)
         address += sizeof(*buffer);
         ++buffer;
     }
-    flash_lock();
+    FLASH_Lock();
     return status;
 }
 

@@ -1,5 +1,4 @@
 /* Thumb entry points outside the ranges reconstructed so far. */
-SystemInit = 0x080113f9;
 debug_putc = 0x080136c1;
 
 board_init = 0x080115d1;
@@ -36,13 +35,6 @@ register_settings_commands = 0x0801f5e5;
 register_profile_commands = 0x0801eb81;
 register_test_commands = 0x0801f359;
 handle_legacy = 0x08020c1d;
-
-flash_unlock = 0x08010495;
-flash_lock = 0x080104b1;
-flash_erase_page = 0x080104c9;
-flash_program_word = 0x0801064d;
-flash_clear_flags = 0x080109ad;
-watchdog_reload = 0x08010b6d;
 
 prepare_run = 0x08011d59;
 leave_boot = 0x08011d5d;
