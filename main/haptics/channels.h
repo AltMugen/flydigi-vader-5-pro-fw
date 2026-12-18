@@ -5,6 +5,14 @@
 #include "haptics/profile.h"
 #include <stdbool.h>
 
+enum TriggerMode {
+    TRIGGER_OFF,
+    TRIGGER_PROGRAM,
+    TRIGGER_WAVE,
+    TRIGGER_STREAM,
+    TRIGGER_EFFECT,
+};
+
 typedef struct {
     uint8_t mode;
     union {

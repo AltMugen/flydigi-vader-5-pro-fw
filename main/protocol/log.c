@@ -11,7 +11,7 @@ enum { TRACE_COUNT = 32, TRACE_LENGTH = 28 };
 static char messages[TRACE_COUNT][TRACE_LENGTH];
 static uint8_t lengths[TRACE_COUNT];
 static uint8_t read_index, write_index, count;
-uint16_t trace_flags;
+volatile uint16_t trace_flags;
 extern const char trace_string_format[];
 
 static void append_trace(const char *format, va_list args)
@@ -33,7 +33,9 @@ static void append_trace(const char *format, va_list args)
 
 void trace_init(void)
 {
-    memcpy(&trace_flags, &settings()->global.trace_flags, sizeof trace_flags);
+    uint16_t flags;
+    memcpy(&flags, &settings()->global.trace_flags, sizeof flags);
+    trace_flags = flags;
 }
 
 void trace_log(const char *format, ...)

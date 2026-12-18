@@ -177,8 +177,8 @@ SECTIONS
         KEEP(*/haptics/defaults.o(.text*))
     }
     .haptic_init 0x08019ab4 : { KEEP(*/haptics/engine.o(.text.haptics_init)) }
-    .haptic_feedback 0x08019d64 : { KEEP(*/haptics/engine.o(.text.haptic_overrides .text.trigger_mode .text.grip_mode .text.trigger_threshold .text.test_grips .text.has_grip_stream .text.reset_stream_inputs .text.test_stream_gains .text.stop_test_motors .text.cancel_pulse .text.start_pulse .text.start_long_pulse .text.start_short_pulse)) }
-    .feedback_lock 0x0801a228 : { KEEP(*/haptics/engine.o(.text.pulse_locked)) }
+    .haptic_feedback 0x08019d64 : { KEEP(*/haptics/engine.o(.text.haptic_overrides .text.trigger_mode .text.grip_mode .text.trigger_threshold .text.test_grips .text.has_grip_stream .text.reset_stream_inputs .text.test_stream_gains .text.stop_test_motors .text.cancel_pulse .text.start_pulse .text.start_long_pulse .text.start_short_pulse .text.haptics_update)) }
+    .feedback_lock 0x0801a228 : { KEEP(*/haptics/engine.o(.text.pulse_locked .text.reload_effects)) }
     .pulse 0x0801a2bc : { KEEP(*/haptics/pulse.o(.text*)) }
     .timed_motor 0x0801a584 : { KEEP(*/haptics/commands.o(.text*)) }
     .motor_stats 0x0801a5b8 : { KEEP(*/haptics/stats.o(.text*)) }
@@ -531,7 +531,7 @@ SECTIONS
         KEEP(*/input/actions.o(.bss*))
         KEEP(*/input/remap.o(.bss*))
     }
-    .haptic_state 0x2000527c (NOLOAD) : { KEEP(*/haptics/engine.o(.bss*)) }
+    .haptic_state 0x20005278 (NOLOAD) : { KEEP(*/haptics/engine.o(.bss*)) }
     .pulse_requests 0x2000592c (NOLOAD) : {
         KEEP(*/haptics/pulse.o(.bss*))
         KEEP(*/haptics/stats.o(.bss*))

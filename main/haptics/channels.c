@@ -5,8 +5,8 @@
 
 static void refresh_stream_gains(void)
 {
-    set_stream_gains(engine.trigger[0].mode == 3 ? engine.trigger[0].gain : 64,
-                     engine.trigger[1].mode == 3 ? engine.trigger[1].gain : 64,
+    set_stream_gains(engine.trigger[0].mode == TRIGGER_STREAM ? engine.trigger[0].gain : 64,
+                     engine.trigger[1].mode == TRIGGER_STREAM ? engine.trigger[1].gain : 64,
                      engine.grip[0].mode == 2 ? engine.grip[0].gain : 64,
                      engine.grip[1].mode == 2 ? engine.grip[1].gain : 64);
 }
@@ -49,15 +49,15 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode,
     }
     TriggerChannel *channel = &engine.trigger[side];
     switch (mode) {
-    case 0:
-        channel->mode = 0;
+    case TRIGGER_OFF:
+        channel->mode = TRIGGER_OFF;
         configure_trigger_wave(side, 0, 0, 6);
         trigger_reset(side);
         break;
-    case 1: {
+    case TRIGGER_PROGRAM: {
         if (size < 10)
             return -3;
-        channel->mode = 1;
+        channel->mode = TRIGGER_PROGRAM;
         TriggerProgram program = {0};
         program.type = data[0];
         program.press = data[1];
@@ -76,19 +76,19 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode,
         configure_trigger_wave(side, 0, 0, 6);
         break;
     }
-    case 2:
+    case TRIGGER_WAVE:
         if (size < 3)
             return -3;
-        channel->mode = 2;
+        channel->mode = TRIGGER_WAVE;
         memcpy(channel->parameters, data, 2);
         channel->threshold = data[2];
         trigger_reset(side);
         configure_trigger_wave(side, 2, data[1], data[2]);
         break;
-    case 3:
+    case TRIGGER_STREAM:
         if (size < 2)
             return -3;
-        channel->mode = 3;
+        channel->mode = TRIGGER_STREAM;
         channel->start = 6;
         channel->gain = 64;
         channel->threshold = size >= 3 ? data[2] : 0;
@@ -98,13 +98,13 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode,
         set_stream_thresholds(6, 6);
         refresh_stream_gains();
         break;
-    case 4: {
+    case TRIGGER_EFFECT: {
         if (size < 4)
             return -3;
         int result = select_effect(side, data[0], data[1], data[2], data[3]);
         if (result)
             return result;
-        channel->mode = 4;
+        channel->mode = TRIGGER_EFFECT;
         memcpy(channel->parameters, data, 4);
         configure_trigger_wave(side, 0, 0, 6);
         break;

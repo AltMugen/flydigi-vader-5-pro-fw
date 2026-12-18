@@ -242,6 +242,88 @@ def check_profiles(fw):
     print("Grip levels, trigger presets and per-side overrides passed")
 
 
+def check_reload(fw):
+    calls = []
+    profile = bytes(range(32))
+    fw.cpu.mem_write(BUFFER, profile)
+    fw.stub(0x08021c14, lambda: BUFFER, 0)
+    fw.stub(0x08019a14, lambda *args: calls.append(("trigger", *args)), 2)
+    fw.stub(0x08019940, lambda *args: calls.append(("grip", *args)), 2)
+    fw.stub(0x0801c190, lambda *args: calls.append(("preview", *args)), 2)
+    triggers = [("trigger", side, BUFFER) for side in (0, 1)]
+    grips = [("grip", side, BUFFER) for side in (0, 1)]
+    expected = {1: triggers, 2: grips + [("preview", 24, 26)], 255: triggers + grips}
+    for group in range(256):
+        fw.cpu.mem_write(0x2000590a, bytes(4))
+        fw.call(0x0801a23c, group)
+        assert calls == expected.get(group, [])
+        calls.clear()
+        preview = fw.cpu.mem_read(0x2000590a, 4)
+        assert preview == (struct.pack("<BBH", 24, 26, 50) if group == 2 else bytes(4))
+    print("All haptic reload groups and the 50 ms grip preview passed")
+
+
+def check_update(fw):
+    frames, levels, reports = [], [], []
+    engine = 0x200052a8
+    link = fw.call(0x08021ab8)
+    fw.stub(0x08011594, lambda: now, 0)
+    fw.stub(0x0801acbc, lambda: streaming, 0)
+    fw.stub(0x0801bb10, lambda: None, 0)
+    fw.stub(0x0801c1d0, lambda: None, 0)
+    fw.stub(0x0801a5b8, lambda *modes: frames.append(modes), 4)
+    fw.stub(0x0801b78c, lambda side, raw: raw + side + 1, 2)
+    fw.stub(0x0801c190, lambda *pair: levels.append(pair), 2)
+    fw.stub(0x0801c688, lambda: levels.append("stop"), 0)
+    fw.stub(0x080146ec, lambda out: reports.append(out), 1)
+
+    def update(ms):
+        frames.clear()
+        fw.call(0x08019ee4, BUFFER, ms, limit=20000)
+
+    now = 0
+    fw.cpu.mem_write(link + 3, b"\x01")
+    fw.cpu.mem_write(BUFFER + 90, bytes([31, 63]))
+    fw.cpu.mem_write(engine + 1628, bytes([1, 0, 0, 2]))
+    for streaming in (0, 1):
+        for left in range(6):
+            right = 5 - left
+            fw.cpu.mem_write(engine, bytes([left]))
+            fw.cpu.mem_write(engine + 814, bytes([right]))
+            enabled = {1, 2, 4}
+            if streaming:
+                enabled.add(3)
+            for dt in (0, 1, 7, 8, 9):
+                fw.cpu.mem_write(BUFFER + 122, b"\xff\xff")
+                update(dt)
+                modes = (left if left in enabled else 0, right if right in enabled else 0, 1, 2)
+                assert frames == [modes] * min(dt, 8)
+                assert fw.cpu.mem_read(BUFFER + 122, 2) == bytes([
+                    32 if left in (1, 4) else 255, 65 if right in (1, 4) else 255,
+                ])
+    # 300 ms have elapsed. Sampling is capped, the statistics timer uses real time.
+    update(699)
+    assert not reports
+    update(1)
+    assert len(reports) == 1
+    fw.cpu.mem_write(engine + 1662, b"\x01")
+    fw.cpu.mem_write(engine + 1664, struct.pack("<I", 0xffffff80))
+    now = 122
+    update(1)
+    assert not frames
+    now += 1
+    update(1)
+    assert len(frames) == 1
+    fw.call(0x08019e24, 2, 3, 40, 50, 2)
+    update(7)
+    # On a repeat the duration counter already ticks down on the rising edge.
+    assert levels == [(40, 50), (0, 0), (0, 0), (40, 50), (0, 0), (0, 0), (0, 0)]
+    fw.cpu.mem_write(link + 3, b"\0")
+    update(1)
+    assert not frames and levels[-1] == "stop"
+    print("Motor frame limit, trigger mapping, pulse playback and pause wraparound passed")
+
+
 def check_tone(fw):
     def configure(rate, count):
         fw.cpu.mem_write(BUFFER, struct.pack("<IHxx", rate, count))
@@ -287,3 +369,5 @@ if __name__ == "__main__":
     check_motor_test(Firmware(elf))
     check_tone(Firmware(elf))
     check_profiles(Firmware(elf))
+    check_reload(Firmware(elf))
+    check_update(Firmware(elf))
