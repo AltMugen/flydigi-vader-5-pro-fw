@@ -363,8 +363,7 @@ SECTIONS
     }
     .curve_reset 0x0802d5e4 : { KEEP(*/mapping/curve.o(.text.reset_curve_filter)) }
     .curve_expansion 0x0802d77c : { KEEP(*/mapping/curve.o(.text*)) }
-    .trigger_defaults 0x0802e144 : { KEEP(*/mapping/defaults.o(.text.init_lt_curve .text.init_rt_curve)) }
-    .curve_defaults 0x0802e1e4 : { KEEP(*/mapping/defaults.o(.text*)) }
+    .curve_defaults 0x0802e144 : { KEEP(*/mapping/defaults.o(.text*)) }
     .pll 0x0802e330 : { KEEP(*/driver/pll.o(.text*)) }
     .runtime 0x0802e42c : {
         *libgcc.a:*(.text*)

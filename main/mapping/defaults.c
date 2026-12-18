@@ -1,4 +1,5 @@
 #include "curves.h"
+#include <string.h>
 
 static inline void linear_curve(Curve8 *curve)
 {
@@ -25,6 +26,31 @@ void init_lt_curve(TriggerCurve *lt)
 void init_rt_curve(TriggerCurve *rt)
 {
     init_trigger(rt);
+}
+
+void init_motion_curve(GyroCurve *gyro)
+{
+    gyro->enabled = 1;
+    gyro->invert_x = 0;
+    gyro->invert_y = 0;
+    const MotionOptions options = {.target = 2, .axis_x = 1, .axis_y = 2, .margin = 32};
+    memcpy(&gyro->options, &options, sizeof(options));
+
+    gyro->keys[0].mode = 0;
+    gyro->keys[0].key = 18;
+    for (int i = 1; i < 4; ++i) {
+        gyro->keys[i].mode = 0;
+        gyro->keys[i].key = UINT8_MAX;
+    }
+
+    Curve8 raw;
+    raw.start.x = 2;
+    raw.start.y = 0;
+    raw.end.x = 255;
+    raw.end.y = 255;
+    raw.count = 0;
+    calc_slopes8(&raw);
+    setup_motion_curve(&raw, &gyro->curve, gyro->options.target);
 }
 
 void init_local_left(FeedbackCurves *feedback)

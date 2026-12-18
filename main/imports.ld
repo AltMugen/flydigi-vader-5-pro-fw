@@ -39,7 +39,6 @@ filter_mouse = 0x0802d545;
 calc_slopes8 = 0x0802d5e9;
 calc_slopes = 0x0802d6ad;
 index_curves = 0x0802d999;
-init_motion_curve = 0x0802e195;
 trace_string_format = 0x080350c4;
 process_calibration = 0x200001c1;
 ram_correct_radius = 0x200012c1;

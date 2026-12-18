@@ -58,6 +58,54 @@ def check_expansion(fw):
     print("Stick, trigger and tilt curve expansion and rejection of invalid points passed")
 
 
+def check_control_points(fw):
+    raw, out = BUFFER + 32, BUFFER + 64
+    for count in range(256):
+        data = bytes([4, 6, 240, 238, count, 15, 39, 101, 210])
+        fw.cpu.mem_write(BUFFER, data)
+        fw.cpu.mem_write(raw, b"?" * 24)
+        fw.call(0x0802d958, BUFFER, raw)
+        n = min(2, count)
+        expected = data[:4] + bytes([n]) + data[5:5 + 2 * n]
+        assert fw.cpu.mem_read(raw, 24) == expected.ljust(24, b"?")
+        assert fw.call(0x0802d920, raw)
+        assert fw.call(0x0802d920, BUFFER) == (count <= 2)
+
+    for x in range(256):
+        for end, first, second in ((200, x, 180), (200, 32, x), (x, 32, 180)):
+            data = bytes([32, 12, end, 0, 2, first, 255, second, 0])
+            fw.cpu.mem_write(BUFFER, data)
+            valid = 32 < end and 32 <= first <= second <= end
+            assert fw.call(0x0802d920, BUFFER) == valid
+
+    calls = []
+    fw.stub(0x0802d6ac, lambda curve: calls.append(curve), 1)
+    for count in (0, 1, 2):
+        fw.cpu.mem_write(raw, bytes([4, 6, 240, 238, count, 15, 39, 101, 210]))
+        for target in (0, 1, 2, 3, 4, 255):
+            fw.cpu.mem_write(out, b"?" * 32)
+            calls.clear()
+            fw.call(0x0802d914, raw, out, target)
+            enabled = 1 <= target <= 3
+            assert calls == ([out] if enabled else [])
+            expected = bytearray(b"?" * 32)
+            if enabled:
+                struct.pack_into("<4HB", expected, 0, 64, 768, 3840, 30464, count)
+                for i, point in enumerate([(240, 4992), (1616, 26880)][:count]):
+                    struct.pack_into("<HH", expected, 10 + 4 * i, *point)
+            assert fw.cpu.mem_read(out, 32) == expected
+    fw.stub(0x0802d5e8, lambda curve: None, 1)
+    calls.clear()
+    fw.cpu.mem_write(out, bytes(48))
+    fw.call(0x0802e194, out)
+    assert calls == [out]
+    assert struct.unpack("<4HB", fw.cpu.mem_read(out, 9)) == (32, 0, 4080, 32640, 0)
+    options = bytes([0, 0, 2, 1, 2, 32])
+    keys = bytes([0, 18]) + bytes([0, 255]) * 3
+    assert fw.cpu.mem_read(out + 32, 15) == options + keys + b"\1"
+    print("Control point bounds, ordering, gyro scaling and defaults passed")
+
+
 def check_interpolation(fw):
     def evaluate(points, samples):
         x0, y0 = points[0]
@@ -152,6 +200,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_action(Firmware(elf))
     check_expansion(Firmware(elf))
+    check_control_points(Firmware(elf))
     check_interpolation(Firmware(elf))
     check_feedback(Firmware(elf))
     check_motion(Firmware(elf))
