@@ -139,6 +139,11 @@ _Static_assert(sizeof(MappingResult) == 66, "engine output");
 _Static_assert(sizeof(MappingConfig) == 48, "engine configuration");
 _Static_assert(sizeof(MappingRuntime) == 776, "engine state");
 
+static inline uint16_t expand_trigger(uint8_t value)
+{
+    return value == UINT8_MAX ? 1023 : value << 2;
+}
+
 extern MappingRuntime runtime;
 extern MappingConfig mapping_config;
 

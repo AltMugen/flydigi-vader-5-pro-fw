@@ -1,11 +1,6 @@
 #include "runtime.h"
 #include <stdbool.h>
 
-static uint16_t expand_trigger(uint8_t value)
-{
-    return value == UINT8_MAX ? 1023 : value << 2;
-}
-
 /* Multiple mappings can hold the same key or modifier. */
 static void add_ref(uint8_t *count)
 {

@@ -470,6 +470,37 @@ def check_zone_sizes(fw):
     print("Trigger and stick zone sizes and truncated lists passed")
 
 
+def check_trigger_zones(fw):
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+    rt, out, triggers = BUFFER, BUFFER + 800, BUFFER + 960
+    bindings = 0x2000859c + 5188
+    version = 0x20009a04
+
+    def scan(left, right=0):
+        write(out + 10, struct.pack("<HH", left, right))
+        fw.call(0x0802d008, 0, rt, 0, out, 4, limit=8000)
+
+    # Move from zone 0 to 1 and back. A held zone must not press the key twice.
+    write(triggers, bytes([6, 80, 0, 7, 0, 0, 85, 255, 0, 9, 0, 0]))
+    write(bindings, struct.pack("<B3xIB", 1, triggers, 2))
+    for value, active, buttons in [(23, 0, 0), (44, 1, 128), (340, 1, 128), (1023, 2, 512),
+                                   (1023, 2, 512), (300, 1, 128), (0, 0, 0)]:
+        scan(value)
+        assert read(rt + 762, 1)[0] == active
+        assert read(rt + 216, 4) == struct.pack("<I", buttons)
+
+    # Two trigger zones can share one turbo channel starting with XMUL 10.
+    write(triggers, bytes([6, 255, 10, 7, 25, 0]))
+    write(bindings, struct.pack("<B3xIBB2xIB", 1, triggers, 1, 1, triggers, 1))
+    for v in (9, 10):
+        write(version, struct.pack("<I", v))
+        for left, right, mask in [(900, 0, 1), (900, 800, 17), (0, 900, 16), (0, 0, 0)]:
+            scan(left, right)
+            owners = mask << 24 if v == 10 else 0
+            assert read(rt + 368, 8) == struct.pack("<Q", owners)
+    print("Trigger transitions, hysteresis, shared turbo owners and releases passed")
+
+
 def check_geometry(fw):
     for maximum, margin in [(255, 5), (1023, 20)]:
         previous = 0
@@ -592,5 +623,6 @@ if __name__ == "__main__":
     check_timers(Firmware(elf))
     check_zone_sizes(Firmware(elf))
     check_geometry(Firmware(elf))
+    check_trigger_zones(Firmware(elf))
     check_layer(Firmware(elf))
     check_layer_switch(Firmware(elf))

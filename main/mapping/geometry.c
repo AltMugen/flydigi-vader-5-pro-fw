@@ -26,7 +26,7 @@ uint8_t axis_ratio(int32_t x, int32_t y)
     return radius * 255 / INT16_MAX;
 }
 
-int in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
+_Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
 {
     if (!x && !y)
         return 0;

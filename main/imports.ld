@@ -23,6 +23,7 @@ edit_curves = 0x0802a239;
 xmul_binding = 0x0802a399;
 validate_actions = 0x0802c219;
 map_gyro = 0x0802c861;
+update_stick_zones = 0x0802ccb1;
 filter_mouse = 0x0802d545;
 calc_slopes8 = 0x0802d5e9;
 calc_slopes = 0x0802d6ad;
