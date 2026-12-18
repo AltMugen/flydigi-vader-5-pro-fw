@@ -33,14 +33,6 @@ static void map_buttons(Buttons *buttons, uint32_t keys)
     buttons->rs = keys >> 9;
 }
 
-static void store_motion(uint8_t dest[6], const int16_t *x, const int16_t *y,
-                         const int16_t *z)
-{
-    memcpy(dest, x, 2);
-    memcpy(dest + 2, y, 2);
-    memcpy(dest + 4, z, 2);
-}
-
 static bool swap_faces(Buttons *buttons, uint8_t mode)
 {
     if (mode == 5) {
@@ -65,8 +57,8 @@ static void store_sticks(CompanionOutput *out, const int16_t *axes)
 static void queue_report(Inputs *inputs, CompanionOutput *out)
 {
     out->percent = link_state()->percent;
-    inputs->companion.output = *out;
-    inputs->companion.output_ready = 1;
+    inputs->output = *out;
+    inputs->output_ready = 1;
 }
 
 void companion_reports_update(Inputs *inputs)
@@ -106,8 +98,12 @@ void companion_reports_update(Inputs *inputs)
         out.buttons[3] = buttons.bytes[3];
 
         if (controls->imu_valid) {
-            store_motion(out.gyro, &controls->gyro[0], &controls->gyro[1], &controls->gyro[2]);
-            store_motion(out.accel, &controls->accel[0], &controls->accel[1], &controls->accel[2]);
+            out.gyro[0] = controls->gyro[0];
+            out.gyro[1] = controls->gyro[1];
+            out.gyro[2] = controls->gyro[2];
+            out.accel[0] = controls->accel[0];
+            out.accel[1] = controls->accel[1];
+            out.accel[2] = controls->accel[2];
         }
     } else {
         uint32_t keys = mapped->buttons;
@@ -125,9 +121,12 @@ void companion_reports_update(Inputs *inputs)
         memcpy(out.buttons, buttons.bytes, sizeof out.buttons);
 
         if (controls->imu_valid) {
-            int16_t z = -inputs->gyro[0];
-            store_motion(out.gyro, &inputs->gyro[2], &inputs->gyro[1], &z);
-            store_motion(out.accel, &inputs->accel[1], &inputs->accel[0], &inputs->accel[2]);
+            out.gyro[0] = inputs->gyro[2];
+            out.gyro[1] = inputs->gyro[1];
+            out.gyro[2] = -inputs->gyro[0];
+            out.accel[0] = inputs->accel[1];
+            out.accel[1] = inputs->accel[0];
+            out.accel[2] = inputs->accel[2];
         }
     }
     queue_report(inputs, &out);

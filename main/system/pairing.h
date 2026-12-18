@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+enum { PAIRED = 1, PAIR_REQUESTED = 2 };
+
 void init_pairing(void);
 void pairing_start(void);
 void pairing_tick(void);

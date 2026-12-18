@@ -154,7 +154,7 @@ int board_display(const BoardDisplay *display)
     return ok;
 }
 
-uint8_t board_exchange(const CompanionOutput *output, BoardReport *report, uint8_t slow)
+int board_exchange(const CompanionOutput *output, BoardReport *report, uint8_t slow)
 {
     if (!report)
         return 0;

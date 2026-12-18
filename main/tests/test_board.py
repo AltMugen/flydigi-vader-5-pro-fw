@@ -176,6 +176,128 @@ def check_poll(fw):
     print("Board polling speed, wake data, counters and failure invalidation passed")
 
 
+def check_output_modes(fw):
+    def probe(previous, version, model):
+        assert previous == PACKET + 13 and model == 10
+        if waits.count(10) != failures:
+            return 0
+        fw.cpu.mem_write(version, b"\x07\x31")
+        return 1
+
+    def select(group, action, serial, length):
+        assert serial == PACKET + 46 and length == 13
+        selections.append((group, action))
+
+    waits, selections, pins, versions = [], [], [], []
+    fw.cpu.mem_write(PACKET, bytes([10]))
+    fw.stub(0x08021ac8, lambda: PACKET, 0)
+    fw.stub(0x08021ab8, lambda: BUFFER, 0)
+    fw.stub(0x080253bc, lambda mode: pairing, 1)
+    fw.stub(0x08026dcc, probe, 3)
+    fw.stub(0x080260a0, lambda p: versions.append(bytes(fw.cpu.mem_read(p, 2))), 1)
+    fw.stub(0x08026df0, select, 4)
+    fw.stub(0x080114f8, waits.append, 1)
+    fw.stub(0x08011594, lambda: 0xfffffff0, 0)
+    fw.stub(0x08012300, lambda value: pins.append(("mode", value)), 1)
+    fw.stub(0x08012350, lambda value: pins.append(("power", value)), 1)
+    fw.stub(0x08012d10, lambda value: pins.append(("pin", value)), 1)
+    for mode, group in enumerate((2, 2, 1, 4, 5), 1):
+        for link, pairing in ((2, 2), (5, 2), (6, 2), (6, 1), (1, 2)):
+            failures = 300 if link == 1 else 2
+            fw.cpu.mem_write(BUFFER, bytes([link]))
+            fw.cpu.mem_write(0x200077b5, b"\0")
+            fw.call(0x0802669c, mode, limit=20000)
+            assert pins == [("mode", 3 if mode <= 3 else 0), ("power", 0),
+                            ("pin", int(mode != 5)), ("power", 1)]
+            assert waits == [500, 300] + [10] * failures
+            assert versions == ([] if failures == 300 else [b"\x07\x31"])
+            requested = pairing == 2 and (mode, link) in ((1, 2), (3, 5), (4, 6))
+            assert selections == [(group, 2 if requested else 1)]
+            assert fw.cpu.mem_read(0x200077d4, 1)[0] == mode
+            assert fw.cpu.mem_read(0x200077d8, 3) == bytes([0, group != 5, 0])
+            assert fw.cpu.mem_read(0x200077b5, 1)[0] == requested
+            for record in (pins, waits, versions, selections):
+                record.clear()
+
+    for mode in (7, 255):
+        fw.call(0x0802669c, mode)
+    assert not pins and not selections
+    fw.call(0x0802669c, 6)
+    assert pins == [("mode", 3), ("power", 1)]
+    assert fw.cpu.mem_read(0x2000779b, 14) == b"\x32" + b"\xf0\xff\xff\xff" * 3 + b"\1"
+    fw.call(0x0802669c, 0)
+    assert pins[-1] == ("power", 0)
+    assert not waits and not selections
+    assert not fw.cpu.mem_read(0x200077d4, 1)[0]
+    print("Output modes, pairing eligibility and 300-attempt timeout passed")
+
+
+def check_lights(fw):
+    calls = []
+    pending = bytes(range(24))
+    report = bytes(range(10, 20))
+
+    def transfer(out, rx, slow):
+        calls.append(bytes(fw.cpu.mem_read(out, 24)) if out else None)
+        assert not slow
+        fw.cpu.mem_write(rx, report)
+        return ok
+
+    fw.cpu.mem_write(BUFFER, b"\x02")
+    fw.stub(0x08021ab8, lambda: BUFFER, 0)
+    fw.stub(0x08011c34, lambda: BUFFER, 0)
+    fw.stub(0x080275f4, lambda: power, 0)
+    fw.stub(0x08026118, lambda: 1, 0)
+    fw.stub(0x080261c4, lambda force: calls.append("display"), 1)
+    fw.stub(0x08027014, transfer, 3)
+    fw.stub(0x08013c88, lambda port: calls.append("tx"), 1)
+    fw.stub(0x08013ca4, lambda port: calls.append("rx"), 1)
+    fw.stub(0x08013cc0, lambda port, err: calls.append(err), 2)
+    for mode, flags, power in ((1, 0, 0), (2, 1, 0), (3, 0, 1), (4, 0, 0)):
+        enabled = mode in (1, 2, 3)
+        feedback = report[8:] if enabled and not flags and not power else b"\0\0"
+        fw.cpu.mem_write(BUFFER + 11, bytes([flags]))
+        fw.cpu.mem_write(0x200077d4, bytes([mode]))
+        fw.cpu.mem_write(0x200077da, b"\1")
+        fw.cpu.mem_write(PACKET, b"!" * 12 + pending + b"\1")
+        for ok in (False, True):
+            calls.clear()
+            fw.call(0x080268e8, PACKET)
+            # The failed send consumes the outgoing report. The next poll only reads.
+            assert calls == ["display", "tx", None if ok else pending, "rx" if ok else 2]
+            state = report[1:8] + b"\1\1" + feedback if ok else b"!" * 8 + bytes(3)
+            assert fw.cpu.mem_read(PACKET, 37) == state + bytes([enabled]) + pending + b"\0"
+            assert not fw.cpu.mem_read(0x200077da, 1)[0]
+    calls.clear()
+    fw.call(0x080268e8, 0)
+    assert calls == ["display"]
+    print("One-shot board output, feedback gating and input validity passed")
+
+
+def check_pairing_wait(fw):
+    calls = []
+    fw.stub(0x08011594, lambda: now, 0)
+    fw.stub(0x08026ea8, lambda action: calls.append(action), 1)
+    fw.stub(0x08021ac8, lambda: BUFFER, 0)
+    fw.stub(0x08026dcc, lambda *args: calls.append("probe") or ready, 3)
+    fw.stub(0x080261c4, lambda force: calls.append("display"), 1)
+    for ready in (0, 1):
+        calls.clear()
+        now = start = 0xffffff00
+        fw.call(0x08026680)
+        fw.call(0x080268e8, 0)
+        assert calls == [2]
+        for delay in (899, 900, 909, 910, 2999, 3000, 3001):
+            calls.clear()
+            now = start + delay
+            fw.call(0x080268e8, 0)
+            if delay > (900 if ready else 3000):
+                assert calls == ["display"]
+            else:
+                assert calls == (["probe"] if delay in (900, 910, 2999) else [])
+    print("Pairing probes, timeout and tick wraparound passed")
+
+
 def check_upload(fw):
     def transfer(tx, rx, size):
         nonlocal index
@@ -294,6 +416,9 @@ if __name__ == "__main__":
     check_display(Firmware(elf))
     check_icons(Firmware(elf))
     check_poll(Firmware(elf))
+    check_output_modes(Firmware(elf))
+    check_lights(Firmware(elf))
+    check_pairing_wait(Firmware(elf))
     check_upload(Firmware(elf))
     check_startup(Firmware(elf))
     check_pairing(Firmware(elf))

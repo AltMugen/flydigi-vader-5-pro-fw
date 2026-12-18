@@ -37,7 +37,7 @@ void mapping_update(uint16_t elapsed, Inputs *inputs)
         return;
     FeedbackSources sources = {
         inputs->feedback_left, inputs->feedback_right,
-        inputs->companion.feedback_left, inputs->companion.feedback_right,
+        inputs->companion.feedback.left, inputs->companion.feedback.right,
         inputs->companion.feedback_enabled
     };
     Feedback feedback;

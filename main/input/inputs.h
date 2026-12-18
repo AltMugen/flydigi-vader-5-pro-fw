@@ -20,15 +20,19 @@ typedef union {
 /* 24-byte report sent to the companion. IMU samples are little endian. */
 typedef struct {
     uint8_t percent, axes[4], buttons[4], reserved;
-    uint8_t gyro[6], accel[6], lt, rt;
+    int16_t gyro[3], accel[3];
+    uint8_t lt, rt;
 } CompanionOutput;
+
+typedef struct {
+    uint8_t left, right;
+} CompanionFeedback;
 
 typedef struct {
     uint8_t buttons[4];
     uint8_t power, link, status, charging, valid;
-    uint8_t feedback_left, feedback_right, feedback_enabled;
-    CompanionOutput output;
-    uint8_t output_ready;
+    CompanionFeedback feedback;
+    uint8_t feedback_enabled;
 } CompanionInput;
 
 typedef struct {
@@ -69,6 +73,8 @@ typedef struct {
 
 typedef struct {
     CompanionInput companion;
+    CompanionOutput output;
+    uint8_t output_ready;
     Switches switches;
     uint8_t left_analog, right_analog;
     RawAxes axes;
@@ -84,6 +90,7 @@ typedef struct {
     uint8_t changed, sequence;
 } Inputs;
 
+_Static_assert(sizeof(CompanionOutput) == 24, "companion output report size");
 _Static_assert(sizeof(Inputs) == 148, "input snapshot size");
 
 void controls_init(void);

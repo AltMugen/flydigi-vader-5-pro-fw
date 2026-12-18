@@ -4,8 +4,6 @@
 #include "events.h"
 #include "storage/records.h"
 
-enum { PAIRED = 1, PAIR_REQUESTED = 2 };
-
 static uint8_t pairing_slot(uint8_t mode)
 {
     switch (mode) {

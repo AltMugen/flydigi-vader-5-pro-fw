@@ -26,26 +26,24 @@ static uint8_t display_mode = DISPLAY_PROFILE;
 static uint8_t display_set, forced;
 static uint32_t sequence;
 static BoardDisplay previous;
-uint8_t display_valid;
-uint8_t allow_pairing, pairing_seen, last_pairing, changes, repeats;
-uint8_t output_mode;
+static uint8_t display_valid;
+static uint8_t allow_pairing, pairing_seen, last_pairing, changes, repeats;
+static uint8_t output_mode;
 static DisplayEvent events[4];
-static uint8_t head;
-uint8_t tail;
-static uint8_t count;
-uint8_t pairing_wait, pairing_requested;
-uint32_t pairing_start_ms, last_probe;
-uint8_t shutdown_stage;
-uint32_t shutdown_start, last_off, last_version;
-uint8_t shutdown_retries;
-uint8_t animation_pending;
-uint16_t animation_size;
-uint8_t animation_data[500];
-uint8_t colors_pending;
-uint16_t colors_size;
-uint8_t colors[100];
+static uint8_t head, tail, count;
+static uint8_t pairing_wait, pairing_requested;
+static uint32_t pairing_start_ms, last_probe;
+static uint8_t shutdown_stage;
+static uint32_t shutdown_start, last_off, last_version;
+static uint8_t shutdown_retries;
+static uint8_t animation_pending;
+static uint16_t animation_size;
+static uint8_t animation_data[500];
+static uint8_t colors_pending;
+static uint16_t colors_size;
+static uint8_t colors[100];
 
-void handle_pairing_code(uint8_t code)
+static void handle_pairing_code(uint8_t code)
 {
     uint8_t kind = code >> 4, state = code & 15;
     if (state > 3 || (kind != 1 && kind != 3))
@@ -68,7 +66,7 @@ void handle_pairing_code(uint8_t code)
     request_pairing(kind == 1 ? 0 : 1, state);
 }
 
-void save_board_version(const uint8_t version[2])
+static void save_board_version(const uint8_t version[2])
 {
     DeviceInfo info = *device_info();
     if (info.versions[0][0] != version[0] || info.versions[0][1] != version[1]) {
@@ -144,7 +142,7 @@ static uint8_t battery_icon(void)
     return power << 4 | level;
 }
 
-void update_display(uint8_t force)
+static void update_display(uint8_t force)
 {
     BoardDisplay state;
     state.transport = transport_icon();
@@ -172,11 +170,11 @@ static uint8_t slow_receive(void)
     return 1;
 }
 
-uint8_t poll_board(WakeReport *wake)
+static int poll_board(WakeReport *wake)
 {
     BoardReport report;
     monitor_sent(0);
-    uint8_t ok = board_exchange(NULL, &report, slow_receive());
+    int ok = board_exchange(NULL, &report, slow_receive());
     if (!ok) {
         monitor_error(0, 2);
         display_valid = 0;
@@ -280,7 +278,7 @@ int display_ready(uint8_t mode, uint32_t before)
            && sequence != before;
 }
 
-static inline int probe(uint8_t *version)
+static int probe(uint8_t *version)
 {
     const DeviceInfo *info = device_info();
     return board_version(info->main_version, version, info->model);
@@ -329,6 +327,131 @@ void request_pairing_display(void)
         pairing_requested = 1;
 }
 
+static int select_board(uint8_t mode, uint8_t action)
+{
+    const DeviceInfo *info = device_info();
+    return board_select(mode, action, &info->serial, sizeof info->serial);
+}
+
+static int read_board_version(void)
+{
+    uint8_t version[2];
+    int ok = probe(version);
+    if (ok)
+        save_board_version(version);
+    return ok;
+}
+
+static bool wants_pairing(const LinkState *s, uint8_t mode)
+{
+    return s->mode == mode && mode_pairing(s->mode) == PAIR_REQUESTED;
+}
+
+static bool match_pairing(void)
+{
+    const LinkState *s = link_state();
+    switch (output_mode) {
+    case 1: return wants_pairing(s, 2);
+    case 3: return wants_pairing(s, 5);
+    case 4: return wants_pairing(s, 6);
+    default: return false;
+    }
+}
+
+static void wait_for_pairing(void)
+{
+    uint32_t now = ticks();
+    pairing_wait = 1;
+    pairing_start_ms = now;
+    last_probe = now;
+}
+
+static inline void finish_output(uint8_t mode, uint8_t group)
+{
+    output_mode = mode;
+    allow_pairing = group != 5;
+    pairing_seen = 0;
+    display_valid = 0;
+    if (match_pairing()) {
+        select_board(group, 2);
+        wait_for_pairing();
+    } else {
+        select_board(group, 1);
+    }
+}
+
+static void probe_output(uint8_t mode, uint8_t group, uint16_t attempts)
+{
+    for (uint16_t i = 0; i < attempts; ++i) {
+        if (read_board_version()) {
+            finish_output(mode, group);
+            return;
+        }
+        delay_ms(10);
+    }
+    /* A version timeout does not cancel the mode change. */
+    finish_output(mode, group);
+}
+
+static void reset_display(uint8_t mode)
+{
+    uint8_t group, pin;
+    if (mode == 4) {
+        set_power_mode(0);
+        group = 4;
+        pin = 1;
+    } else if (mode == 5) {
+        set_power_mode(0);
+        group = 5;
+        pin = 0;
+    } else {
+        uint8_t index = mode - 1;
+        group = strip_leds[index];
+        set_power_mode(3);
+        pin = 1;
+    }
+
+    if (mode == 6) {
+        set_board_power(1);
+        output_mode = mode;
+        uint32_t now = ticks();
+        shutdown_retries = 50;
+        shutdown_start = now;
+        last_off = now;
+        last_version = now;
+        shutdown_stage = 1;
+        return;
+    }
+
+    set_board_power(0);
+    delay_ms(500);
+    set_pin_mode(pin);
+    set_board_power(1);
+    delay_ms(300);
+    probe_output(mode, group, 300);
+}
+
+void select_output(uint8_t mode)
+{
+    if (mode > 6)
+        return;
+    if (!mode) {
+        pairing_requested = 0;
+        pairing_wait = 0;
+        allow_pairing = 0;
+        pairing_seen = 0;
+        head = 0;
+        tail = 0;
+        count = 0;
+        output_mode = 0;
+        set_board_power(0);
+        display_valid = 0;
+        return;
+    }
+
+    reset_display(mode);
+}
+
 int send_animation(const void *data, uint16_t length)
 {
     if (!data || !length || length > sizeof animation_data)
@@ -347,4 +470,172 @@ int send_colors(const void *data, uint16_t length)
     colors_size = length;
     colors_pending = 1;
     return 1;
+}
+
+static bool take_output(Inputs *inputs, CompanionOutput *output)
+{
+    bool ready = inputs->output_ready;
+    if (ready) {
+        memcpy(output, &inputs->output, sizeof inputs->output);
+        inputs->output_ready = 0;
+    }
+    return ready;
+}
+
+static bool tick_pairing(void)
+{
+    uint32_t now = ticks();
+    uint32_t elapsed = now - pairing_start_ms;
+    uint8_t version[2];
+    if (elapsed >= 3000)
+        return true;
+    if (elapsed >= 900 && now - last_probe >= 10) {
+        last_probe = now;
+        return probe(version) != 0;
+    }
+    return false;
+}
+
+static void poll_shutdown(void)
+{
+    if (!shutdown_stage)
+        return;
+    if (shutdown_stage == 1) {
+        if (ticks() - shutdown_start < 4000)
+            return;
+        shutdown_stage = 2;
+    }
+    if (shutdown_stage == 2) {
+        uint32_t now = ticks();
+        if (now - last_off < 100)
+            return;
+        last_off = now;
+        if (shutdown_retries && !select_board(3, 0))
+            --shutdown_retries;
+        else
+            shutdown_stage = 3;
+    } else {
+        uint32_t now = ticks();
+        if (now - last_version < 100)
+            return;
+        last_version = now;
+        uint8_t version[2];
+        if (probe(version)) {
+            shutdown_stage = 0;
+            if (count < 4) {
+                unsigned pos = tail;
+                events[pos].type = 2;
+                events[pos].length = 0;
+                tail = (tail + 1) % 4;
+                ++count;
+            }
+        }
+    }
+}
+
+static void finish_upload(int ok)
+{
+    if (!ok) {
+        monitor_error(0, 2);
+    } else {
+        monitor_sent(0);
+        monitor_received(0);
+    }
+}
+
+static inline void update_feedback(CompanionInput *input, CompanionFeedback feedback)
+{
+    if (!input)
+        return;
+    uint8_t enabled = 0;
+    if (output_mode >= 1 && output_mode <= 3) {
+        enabled = 1;
+        if (device_status()->flags || power_state() == 1)
+            feedback = (CompanionFeedback){0};
+    } else {
+        feedback = (CompanionFeedback){0};
+    }
+    input->feedback_enabled = enabled;
+    input->feedback = feedback;
+}
+
+static uint8_t exchange_input(Inputs *inputs)
+{
+    CompanionInput *input = &inputs->companion;
+    CompanionOutput packet;
+    const CompanionOutput *out = take_output(inputs, &packet) ? &packet : NULL;
+    BoardReport report;
+    monitor_sent(0);
+    if (board_exchange(out, &report, slow_receive())) {
+        monitor_received(0);
+        handle_pairing_code(report.pairing);
+        memcpy(input->buttons, report.buttons, sizeof input->buttons);
+        input->power = report.power;
+        input->link = report.link;
+        input->status = report.status;
+        input->charging = board_indicator();
+        update_feedback(input, report.feedback);
+        return 1;
+    } else {
+        monitor_error(0, 2);
+        display_valid = 0;
+        return 0;
+    }
+}
+
+static bool wait_active(void)
+{
+    if (pairing_wait == 1)
+        return true;
+    return false;
+}
+
+static bool service_pairing(void)
+{
+    if (pairing_requested) {
+        pairing_requested = 0;
+        display_valid = 0;
+        board_pair(2);
+        wait_for_pairing();
+        return true;
+    }
+    if (wait_active()) {
+        if (tick_pairing())
+            pairing_wait = 0;
+        return true;
+    }
+    return false;
+}
+
+static bool process_uploads(void)
+{
+    poll_shutdown();
+    if (animation_pending) {
+        animation_pending = 0;
+        finish_upload(upload_animation(animation_data, animation_size));
+        return true;
+    } else if (colors_pending) {
+        colors_pending = 0;
+        finish_upload(upload_colors(colors, colors_size));
+        return true;
+    }
+    return false;
+}
+
+void lights_update(Inputs *inputs)
+{
+    CompanionInput *input = inputs ? &inputs->companion : NULL;
+    update_feedback(input, (CompanionFeedback){0});
+
+    if (service_pairing() || process_uploads()) {
+        if (input)
+            input->valid = 0;
+        return;
+    }
+    if (input)
+        input->valid = 0;
+    update_display(0);
+    if (!input)
+        return;
+    input->valid = exchange_input(inputs);
 }
