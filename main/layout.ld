@@ -338,8 +338,24 @@ SECTIONS
         KEEP(*/mapping/turbo_owners.o(.text*))
     }
     .layer_switch 0x0802be58 : { KEEP(*/mapping/layers.o(.text*)) }
+    .action_validation 0x0802c04c : {
+        KEEP(*/mapping/validate.o(.text*))
+        KEEP(*/mapping/motion_curve.o(.text*))
+    }
+    .motion_mapping 0x0802c560 : {
+        KEEP(*/mapping/motion.o(.text*))
+        KEEP(*/mapping/mask.o(.text*))
+    }
     .analog_zones 0x0802cfe8 : { KEEP(*/mapping/zones.o(.text*)) }
     .zone_geometry 0x0802d104 : { KEEP(*/mapping/geometry.o(.text*)) }
+    .curve_engine 0x0802d2d8 : {
+        KEEP(*/mapping/curves.o(.text*))
+        KEEP(*/mapping/curve_state.o(.text*))
+    }
+    .curve_reset 0x0802d5e4 : { KEEP(*/mapping/curve.o(.text.reset_curve_filter)) }
+    .curve_expansion 0x0802d77c : { KEEP(*/mapping/curve.o(.text*)) }
+    .trigger_defaults 0x0802e144 : { KEEP(*/mapping/defaults.o(.text.init_lt_curve .text.init_rt_curve)) }
+    .curve_defaults 0x0802e1e4 : { KEEP(*/mapping/defaults.o(.text*)) }
     .runtime 0x0802e42c : {
         *libgcc.a:*(.text*)
         *libc_nano.a:*(.text*)
@@ -552,6 +568,8 @@ SECTIONS
     .trigger_zones 0x20007b50 (NOLOAD) : { KEEP(*/mapping/config.o(.bss.trigger_zones .bss.next_trigger)) }
     .active_config 0x2000859c (NOLOAD) : { KEEP(*/mapping/config.o(.bss*)) }
     .trigger_states 0x20009a30 (NOLOAD) : { KEEP(*/mapping/buttons.o(.bss*)) }
+    .motion_state 0x20009a34 (NOLOAD) : { KEEP(*/mapping/motion.o(.bss*)) }
+    .curve_state 0x20009aa4 (NOLOAD) : { KEEP(*/mapping/curves.o(.bss*)) }
     .lib_ram 0x20009c6c (NOLOAD) : { *.a:*(.bss* COMMON) }
     .upload_ram 0x2000c944 (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.uploads)) }
 }

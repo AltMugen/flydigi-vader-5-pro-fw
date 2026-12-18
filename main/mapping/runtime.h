@@ -118,17 +118,17 @@ _Static_assert(sizeof(MappingRuntime) == 776, "engine state");
 extern MappingRuntime runtime;
 extern MappingConfig mapping_config;
 
-int engine_step(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed);
 void clear_layer(void);
 int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size);
-void curves_init(void);
+int curves_init(void);
 int gyro_mapped(void);
 void profile_begin(uint8_t stage);
 void profile_end(uint8_t stage);
 void sample_keys(const MappingInput *input);
 void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
-void process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
-void process_actions(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+int process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void process_actions(const MappingInput *input, MappingResult *out, uint16_t elapsed);
 void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 
 uint8_t button_down(const MappingInput *input, uint8_t key);

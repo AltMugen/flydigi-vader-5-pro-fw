@@ -25,6 +25,9 @@ bridge queue_push, ram_queue_push
 bridge configure_clocks, ram_clock_init
 bridge queue_pop, ram_queue_pop
 bridge queue_peek, ram_queue_peek
+bridge transform_axes, ram_transform_axes
+bridge merge_actions, ram_merge_actions
+bridge eval_curve, ram_eval_curve
 
 .section .to_flash_flash_divide, "ax", %progbits
 .balign 4

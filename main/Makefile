@@ -80,6 +80,7 @@ check: compare
 	$(PYTHON) -B tests/test_usb.py $(ELF)
 	$(PYTHON) -B tests/test_input.py $(ELF)
 	$(PYTHON) -B tests/test_mapping.py $(ELF)
+	$(PYTHON) -B tests/test_curves.py $(ELF)
 	$(PYTHON) -B tests/test_shortcuts.py $(ELF)
 	$(PYTHON) -B tests/test_haptics.py $(ELF)
 	$(PYTHON) -B tests/test_board.py $(ELF)

@@ -29,7 +29,7 @@ static inline uint8_t reduce_trigger(uint16_t value)
     return value >= 1023 ? 255 : value >> 2;
 }
 
-int apply_mapping(Controls *controls, uint32_t elapsed)
+int apply_mapping(Controls *controls, uint16_t elapsed)
 {
     if (!controls)
         return 2;

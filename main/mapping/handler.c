@@ -30,7 +30,7 @@ void mapping_reload(const MappingRequest *request)
     loaded = 1;
 }
 
-void mapping_update(uint32_t elapsed, Inputs *inputs)
+void mapping_update(uint16_t elapsed, Inputs *inputs)
 {
     mapping_drain();
     if (!loaded || !inputs)

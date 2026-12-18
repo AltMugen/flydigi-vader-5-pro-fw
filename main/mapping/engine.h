@@ -36,6 +36,6 @@ _Static_assert(sizeof(MappingFrame) == 72, "mapping engine frame");
 const MappingVersion *engine_version(void);
 int engine_init(void);
 int engine_load(const uint8_t *data, uint32_t size);
-int engine_process(MappingFrame *frame, uint32_t elapsed);
+int engine_process(MappingFrame *frame, uint16_t elapsed);
 
 #endif

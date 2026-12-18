@@ -1,0 +1,109 @@
+"""Exercise profile actions and analog response on the Cortex-M3."""
+import struct
+import sys
+from pathlib import Path
+
+from test_command import BUFFER, Firmware
+
+MOTION = 0x20009a50
+AXES = 0x20009aac
+CURVES = 0x20009b10
+LAYER = 0x2000859c
+
+
+def check_action(fw):
+    used = BUFFER + 8
+
+    def valid(kind, code, value=0, zone=False):
+        fw.cpu.mem_write(BUFFER, struct.pack("<BBH", kind, code, value))
+        return fw.call(0x0802c04c, BUFFER, used, 3, int(zone))
+
+    for code in range(256):
+        assert valid(0, code) == (code < 14)
+        assert valid(1, code) == (code != 255)
+        assert valid(1, code, 1)
+        assert valid(2, code) == (code < 8)
+        assert valid(3, code)
+        for action in (20, 21):
+            assert valid(action, code) == (code < 3)
+            assert not valid(action, code, zone=True)
+        assert valid(30, code)
+        assert fw.cpu.mem_read(used + code // 8, 1)[0] == (2 << (code % 8)) - 1
+    assert fw.cpu.mem_read(used, 32) == b"\xff" * 32
+    for interval in (0, 1, 6553, 6554, 65535):
+        assert valid(10, 13, interval) == (0 < interval <= 6553)
+        assert not valid(10, 14, interval)
+    for action in range(31, 256):
+        assert valid(action, 0) == (40 <= action <= 46)
+    print("Action types, timer range, layer limits and macro references passed")
+
+
+def check_expansion(fw):
+    calls = []
+    fw.stub(0x0802d6ac, lambda curve: calls.append(curve), 1)
+    out = BUFFER + 32
+    raw = bytes([0, 8, 255, 255, 2, 16, 128, 255, 255])
+    fw.cpu.mem_write(BUFFER, raw)
+    for address, expected in [
+            (0x0802d77c, (0, 1024, 32767, 32767, 2, 2048, 16384, 32767, 32640)),
+            (0x0802d804, (0, 32, 1023, 1023, 2, 64, 512, 1023, 1023)),
+            (0x0802c104, (0, 2048, 32767, 65280, 2, 2048, 32768, 32767, 65280))]:
+        fw.call(address, BUFFER, out)
+        assert struct.unpack("<4HBx4H", fw.cpu.mem_read(out, 18)) == expected
+    assert calls == [out] * 4
+    for index, value in [(2, 0), (4, 3), (7, 15)]:
+        fw.cpu.mem_write(BUFFER, raw[:index] + bytes([value]) + raw[index + 1:])
+        assert not fw.call(0x0802c104, BUFFER, out)
+    assert calls == [out] * 4
+    print("Stick, trigger and tilt curve expansion and rejection of invalid points passed")
+
+
+def check_motion(fw):
+    fw.stub(0x0802d6ac, lambda curve: None, 1)
+    curve = bytes([0, 0, 255, 255, 0, 0, 0, 0, 0])
+    tilt = bytes([33, 18, 0, 1, 1, 3]) + curve + bytes([2, 0, 2, 1, 23])
+    mouse = bytes([34, 11, 1, 1]) + curve
+    mask = bytes([35, 3, 0, 15, 7])
+    end = b"\xff\x00"
+
+    def load(data, version=10):
+        fw.cpu.mem_write(BUFFER, data)
+        return fw.call(0x0802c560, BUFFER, 0, len(data), version, 2)
+
+    assert load(tilt + mouse + mask + end)
+    assert fw.call(0x0802c72c)
+    config = fw.cpu.mem_read(MOTION, 84)
+    assert config[:18] == bytes([1, 0, 1, 1, 3, 1, 1, 1, 1, 2, 0, 1, 2, 23, 7, 0, 0, 0])
+    for item in (tilt, mouse, mask):
+        assert not load(item + item + end)
+        for size in range(len(item) + 1):
+            assert not load(item[:size])
+    for data in [end + end, tilt + end + b"\0", bytes([35, 3, 2, 7, 7]) + end,
+                 bytes([35, 3, 0, 4, 7]) + end, tilt[:-1] + b"\x18" + end]:
+        assert not load(data)
+        assert fw.cpu.mem_read(MOTION, 84) == config
+
+    # Indicate two trigger zones, a left stick zone and exclusive right-stick mouse.
+    fw.cpu.mem_write(LAYER + 5188, struct.pack("<BxxxIBBxxIBBxxIBxxxI",
+                                               1, BUFFER, 1, 1, BUFFER, 1, 1, BUFFER, 0, 0))
+    fw.cpu.mem_write(BUFFER, b"\0\1")
+    output = BUFFER + 32
+    fw.cpu.mem_write(output, struct.pack("<4hHHH", 1, 2, 3, 4, 5, 6, 7))
+    fw.cpu.mem_write(CURVES + 238, b"\1")
+    fw.cpu.mem_write(CURVES + 226, b"\1")
+    fw.cpu.mem_write(AXES + 30, struct.pack("<hh", -11, 12))
+    fw.call(0x0802c770, output)
+    assert struct.unpack("<4hHHH", fw.cpu.mem_read(output, 14)) == (-11, 12, 0, 0, 5, 0, 0)
+    assert load(end, version=9)
+    assert not fw.call(0x0802c72c)
+    assert fw.cpu.mem_read(MOTION, 84) == bytes(84)
+    print("Motion records, duplicate and truncated tags, layer masks and legacy reset passed")
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("assertions required")
+    elf = Path(sys.argv[1]).read_bytes()
+    check_action(Firmware(elf))
+    check_expansion(Firmware(elf))
+    check_motion(Firmware(elf))
