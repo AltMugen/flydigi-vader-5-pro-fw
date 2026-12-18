@@ -74,3 +74,4 @@ check: compare
 	$(PYTHON) -B tests/test_usb.py $(ELF)
 	$(PYTHON) -B tests/test_input.py $(ELF)
 	$(PYTHON) -B tests/test_mapping.py $(ELF)
+	$(PYTHON) -B tests/test_shortcuts.py $(ELF)

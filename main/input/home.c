@@ -1,9 +1,9 @@
+#include "shortcuts.h"
 #include "protocol/log.h"
 #include "system/events.h"
 #include "system/status.h"
 
 void request_sleep(void);
-int can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link);
 void signal_menu_home(void);
 
 void reserved_shortcut(void)

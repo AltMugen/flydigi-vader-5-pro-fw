@@ -1,13 +1,4 @@
-#include <stdint.h>
-#include "buttons.h"
-
-typedef struct {
-    uint8_t buttons[3];
-    uint8_t count;
-    uint32_t min_ms, max_ms;
-    enum { SHORT_PRESS = 1, LONG_PRESS } trigger;
-    void (*action)(void);
-} Shortcut;
+#include "shortcuts.h"
 
 #define TAP 2, 400, SHORT_PRESS
 #define HOLD(ms) ms, UINT32_MAX, LONG_PRESS

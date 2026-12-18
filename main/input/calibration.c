@@ -2,10 +2,10 @@
 #include "haptics/pulse.h"
 #include "protocol/log.h"
 #include "system/events.h"
+#include "system/settings.h"
 #include <string.h>
 
 void indicate_calibration(uint8_t active);
-void update_record(uint8_t id, const void *data, uint16_t size, uint16_t source);
 
 extern const char log_right_max[];
 extern const char log_right_min[];

@@ -160,7 +160,14 @@ SECTIONS
         KEEP(*/mapping/requests.o(.text*))
         KEEP(*/mapping/frame.o(.text*))
     }
-    .home 0x08018904 : { KEEP(*/input/home.o(.text*)) }
+    .shortcuts 0x08018904 : {
+        KEEP(*/input/home.o(.text*))
+        KEEP(*/input/turbo.o(.text*))
+        KEEP(*/input/actions.o(.text*))
+        KEEP(*/input/combo.o(.text*))
+    }
+    .local_remap 0x08018f94 : { KEEP(*/input/remap.o(.text*)) }
+    .shortcut_modes 0x08019658 : { KEEP(*/input/mode.o(.text*)) }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .protocol 0x0801dd64 : {
@@ -189,6 +196,7 @@ SECTIONS
     .rodata 0x08030240 : {
         KEEP(*/system/pins.o(.rodata*))
         KEEP(*/input/calibration.o(.rodata*))
+        KEEP(*/input/actions.o(.rodata))
         KEEP(*/haptics/pulses.o(.rodata*))
         KEEP(*/mapping/lengths.o(.rodata*))
         KEEP(*/system/transitions.o(.rodata*))
@@ -255,6 +263,7 @@ SECTIONS
     .usb_descriptors 0x2000323c : AT(_sidata + 0x323c) { KEEP(*/usb/descriptors.o(.data*)) }
     .usb_suspend_mode 0x200032d2 : AT(_sidata + 0x32d2) { KEEP(*/usb/power.o(.data*)) }
     .usb_features_table 0x200032d4 : AT(_sidata + 0x32d4) { KEEP(*/usb/features.o(.data*)) }
+    .remap_defaults 0x200032f4 : AT(_sidata + 0x32f4) { KEEP(*/input/remap.o(.data*)) }
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
@@ -304,6 +313,11 @@ SECTIONS
     .mapping_ram 0x20005044 (NOLOAD) : {
         KEEP(*/mapping/handler.o(.bss*))
         KEEP(*/mapping/requests.o(.bss*))
+    }
+    .combo_ram 0x2000507c (NOLOAD) : {
+        KEEP(*/input/combo.o(.bss*))
+        KEEP(*/input/actions.o(.bss*))
+        KEEP(*/input/remap.o(.bss*))
     }
     .transport_ram 0x2000629c (NOLOAD) : {
         KEEP(*/protocol/transport.o(.bss*))
