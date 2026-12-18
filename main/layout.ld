@@ -111,8 +111,7 @@ SECTIONS
     }
     .spi 0x08013780 : { KEEP(*/driver/spi.o(.text*)) }
     .monitor_start 0x08013b38 : { KEEP(*/driver/monitor.o(.text*)) }
-    .sensor_id 0x08013da8 : { KEEP(*/driver/imu.o(.text.imu_identify)) }
-    .sensor_init 0x08013ff4 : { KEEP(*/driver/imu.o(.text*)) }
+    .sensor 0x08013da8 : { KEEP(*/driver/imu.o(.text*)) }
     .motor_outputs 0x08014518 : {
         KEEP(*/system/peripherals.o(.text.drive_grips))
         KEEP(*/driver/motors.o(.text*))
@@ -493,6 +492,7 @@ SECTIONS
     }
     .spi_callback 0x20004964 (NOLOAD) : { KEEP(*/driver/spi.o(.bss*)) }
     .monitor_ram 0x20004968 (NOLOAD) : { KEEP(*/driver/monitor.o(.bss*)) }
+    .sensor_ram 0x20004a88 (NOLOAD) : { KEEP(*/driver/imu.o(.bss*)) }
     .motor_ram 0x20004aa4 (NOLOAD) : { KEEP(*/driver/motors.o(.bss*)) }
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)

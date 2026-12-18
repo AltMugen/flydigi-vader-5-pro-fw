@@ -2,6 +2,7 @@
 #include "delay.h"
 #include "spi.h"
 #include <stm32f10x_gpio.h>
+#include <string.h>
 
 enum {
     REG_ID = 0x01,
@@ -50,6 +51,109 @@ uint8_t imu_identify(void)
     delay_ms(10);
     read_reg(REG_ID, &id);
     return id == 0x6a;
+}
+
+typedef struct {
+    uint8_t missed;
+    uint8_t decaying;
+    int16_t gyro[3];
+} Recovery;
+
+static int16_t last_accel[3];
+static int16_t last_gyro[3];
+static uint8_t initialized;
+static Recovery recovery;
+
+static inline int16_t sample(const uint8_t *p)
+{
+    return (int16_t)((p[0] << 8) | p[1]);
+}
+
+static inline void save_motion(const int16_t *accel, const int16_t *gyro)
+{
+    recovery.missed = 0;
+    recovery.decaying = 0;
+    memcpy(last_accel, accel, sizeof last_accel);
+    memcpy(last_gyro, gyro, sizeof last_gyro);
+}
+
+/* After six missed samples the gyro ramps toward zero, while the
+ * accelerometer continues to report the last accepted reading. */
+static inline void hold_motion(int16_t *accel, int16_t *gyro)
+{
+    if (recovery.missed < 6) {
+        ++recovery.missed;
+        memcpy(accel, last_accel, sizeof last_accel);
+        memcpy(gyro, last_gyro, sizeof last_gyro);
+    } else {
+        if (!recovery.decaying) {
+            recovery.decaying = 1;
+            memcpy(recovery.gyro, last_gyro, sizeof last_gyro);
+        }
+        for (uint8_t i = 0; i < 3; ++i) {
+            int16_t value = recovery.gyro[i];
+            if (value > 0)
+                recovery.gyro[i] -= value > 300 ? 300 : value;
+            else if (value < 0)
+                recovery.gyro[i] += value < -300 ? 300 : -value;
+        }
+        memcpy(accel, last_accel, sizeof last_accel);
+        memcpy(gyro, recovery.gyro, sizeof last_gyro);
+        memcpy(last_gyro, recovery.gyro, sizeof last_gyro);
+    }
+}
+
+static inline void decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
+{
+    enum { VALID, NOT_READY, GYRO_SPIKE, ACCEL_SPIKE };
+    uint8_t error = VALID;
+
+    /* Both branch hints reproduce GCC's block order in 7.2.2.8. */
+    if (__builtin_expect_with_probability((raw[0] & 3) == 3, 1, 0.36)) {
+        accel[0] = sample(raw + 1) / 2;
+        accel[1] = sample(raw + 3) / 2;
+        accel[2] = sample(raw + 5) / 2;
+        gyro[0] = sample(raw + 7) / 4;
+        gyro[1] = sample(raw + 9) / 4;
+        gyro[2] = sample(raw + 11) / 4;
+    } else {
+        error = NOT_READY;
+    }
+
+    if (error == VALID && initialized) {
+        for (uint8_t i = 0; i < 3; ++i) {
+            int delta = gyro[i] - last_gyro[i];
+            if (delta > 1200 || delta < -1200) {
+                error = GYRO_SPIKE;
+                break;
+            }
+        }
+        for (uint8_t i = 0; i < 3; ++i) {
+            int delta = accel[i] - last_accel[i];
+            if (delta > 6000 || delta < -6000) {
+                error = ACCEL_SPIKE;
+                break;
+            }
+        }
+    } else {
+        initialized = 1;
+    }
+
+    if (__builtin_expect_with_probability(error == VALID, 1, 0.42))
+        save_motion(accel, gyro);
+    else
+        hold_motion(accel, gyro);
+}
+
+void imu_read(int16_t accel[3], int16_t gyro[3])
+{
+    uint8_t command = REG_STATUS | READ;
+    uint8_t raw[13];
+    select_imu();
+    spi_read_register(&command, 1, raw, sizeof raw);
+    release_imu();
+
+    decode_motion(raw, accel, gyro);
 }
 
 uint8_t imu_power_down(void)

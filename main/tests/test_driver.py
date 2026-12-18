@@ -178,8 +178,13 @@ def check_imu(fw):
         cpu.mem_write(ptr, b"\xff")
 
     def read(ptr, size, dest, n):
-        assert selected() and size == n == 1
+        assert selected() and size == 1
         reg = cpu.mem_read(ptr, 1)[0]
+        if reg == 0x8b:
+            assert n == len(frame) == 13
+            cpu.mem_write(dest, frame)
+            return
+        assert n == 1
         reads.append(reg)
         value = {0x81: sensor_id, 0xfd: power, 0x86: 0xff, 0x85: 0x40, 0xb0: 7}[reg]
         cpu.mem_write(dest, bytes([value]))
@@ -205,6 +210,28 @@ def check_imu(fw):
             )
             assert delays == [1] * 6 + [10, 20, 200, 1, 10, 1, 1]
     print("IMU identity, power check, register sequence and delays passed")
+
+    def sample(status, axes):
+        nonlocal frame
+        frame = struct.pack(">B6h", status, *axes)
+        fw.call(0x08013e24, BUFFER, BUFFER + 6)
+        assert not selected()
+        return struct.unpack("<6h", cpu.mem_read(BUFFER, 12))
+
+    frame = b""
+    axes = (-12001, 12001, 13, 4803, -4803, -101)
+    held = (-6000, 6000, 6, 1200, -1200, -25)
+    assert sample(0, axes) == (0,) * 6
+    assert sample(3, axes) == held
+    assert sample(3, (1, -2, 0, -4, 0, 0)) == held
+    assert sample(3, (2, -2, 0, 0, 0, 0)) == held
+    for status in (0, 1, 2, 0):
+        assert sample(status, axes) == held
+    for speed in (900, 600, 300, 0, 0):
+        assert sample(0, axes) == held[:3] + (speed, -speed, 0)
+    assert sample(0x83, axes) == held
+    assert sample(0, axes) == held
+    print("IMU scaling, spike rejection, hold, gyro decay and recovery passed")
 
 
 def check_motors(fw):
