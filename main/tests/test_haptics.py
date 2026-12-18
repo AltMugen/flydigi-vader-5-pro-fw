@@ -242,6 +242,56 @@ def check_profiles(fw):
     print("Grip levels, trigger presets and per-side overrides passed")
 
 
+def check_motor_commands(fw):
+    entry = 0x0801a394
+    profile = bytes(range(32))
+    payload = bytes(range(100, 112))
+    calls = []
+    fw.cpu.mem_write(BUFFER, profile)
+    fw.cpu.mem_write(BUFFER + 65, b"\x03")
+    fw.stub(0x08021c14, lambda: BUFFER, 0)
+    fw.stub(0x08021ac0, lambda: BUFFER + 64, 0)
+    fw.stub(0x08019b7c, lambda *args: calls.append(args), 4)
+    fw.stub(0x0801a2bc, lambda group: calls.append(group), 1)
+
+    def save(key, address, size, delay):
+        calls.append((key, bytes(fw.cpu.mem_read(address, size)), delay))
+
+    fw.stub(0x08021c48, save, 4)
+
+    def send(area, channel, mode, size):
+        fw.cpu.mem_write(BUFFER + 128, bytes((area, channel, mode)) + payload)
+        return fw.call(entry, BUFFER + 128, 3 + size)
+
+    assert fw.call(entry, 0, 3) == fw.call(entry, BUFFER, 2) == 0xffffffff
+    for group, sizes in ((0, (0, 10, 3, 2, 4)), (16, (0, 1, 2))):
+        assert send(0, group, len(sizes), 12) == 0xfffffffe
+        for mode, size in enumerate(sizes):
+            if size:
+                assert send(0, group, mode, size - 1) == 0xfffffffd
+            assert send(2, group, mode, size) == 0xfffffffc
+            assert not calls
+            send(1, group, mode, size)
+            assert calls.pop() == (group, mode, BUFFER + 131 if size else 0, size)
+            if mode >= (2 if group else 3):
+                assert send(0, group, mode, size) == 0xfffffffb and not calls
+                continue
+            for side in (0, 1, 2, 15):
+                for length in (size, len(payload)):
+                    assert send(0, group + side, mode, length) == 0
+                    expected = bytearray(profile)
+                    expected[0], expected[-1] = 2, 0
+                    for i in ([side] if side < 2 else [0, 1]):
+                        pos = 23 + i * 2 if group else 1 + i * 11
+                        width = 1 if group else 10
+                        expected[pos] = mode
+                        params = payload[:min(length, width)]
+                        expected[pos + 1:pos + 1 + width] = params.ljust(width, b"\0")
+                    assert calls == [(25, expected, 30000), 2 if group else 1]
+                    calls.clear()
+    print("Motor command lengths, temporary overrides and persisted effects passed")
+
+
 def check_overrides(fw):
     flags, overrides = 0x20005280, 0x20005288
     calls = []
@@ -418,6 +468,7 @@ if __name__ == "__main__":
     check_motor_test(Firmware(elf))
     check_tone(Firmware(elf))
     check_profiles(Firmware(elf))
+    check_motor_commands(Firmware(elf))
     check_overrides(Firmware(elf))
     check_reload(Firmware(elf))
     check_update(Firmware(elf))
