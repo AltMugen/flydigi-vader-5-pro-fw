@@ -313,7 +313,7 @@ SECTIONS
         KEEP(*/system/requests.o(.text*))
         KEEP(*/system/power.o(.text*))
     }
-    .companion_power 0x08027c90 : { KEEP(*/system/companion_power.o(.text*)) }
+    .companion_power 0x08027b78 : { KEEP(*/system/companion_power.o(.text*)) }
     .sleep 0x08027d5c : {
         KEEP(*/system/sleep.o(.text*))
         KEEP(*/system/wake.o(.text*))

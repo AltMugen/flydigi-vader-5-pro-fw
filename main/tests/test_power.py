@@ -146,6 +146,50 @@ def check_mode_switch(fw, ready):
     assert events[4:] == [("store", 2), "clear", "pulse", "stop", "reset"]
 
 
+def check_companion_power(fw):
+    link = fw.call(0x08021ab8)
+    status = fw.call(0x08011c34)
+    saved, requests = [], []
+
+    def update(kind, data, size, delay):
+        assert (kind, size, delay) == (0x80, 11, 0)
+        saved.append(fw.cpu.mem_read(data, size))
+
+    fw.stub(0x08021c48, update, 4)
+    fw.stub(0x08022da8, lambda radio, state: requests.append((radio, state)), 2)
+    for mode, transport, before, after in itertools.product(
+            range(6), range(3), (255, 0, 1, 2, 3), range(4)):
+        raw = bytes([mode, transport]) + bytes(range(2, 11))
+        fw.cpu.mem_write(link, raw)
+        fw.call(0x08027b78, 0, 0, before)
+        requests.clear()
+        saved.clear()
+
+        power = 0xf0 | after
+        fw.call(0x08027b78, mode, power, after)
+        expected = bytearray(raw)
+        expected[3], expected[5] = bool(mode), bool(after)
+        assert saved == [expected]
+        assert fw.cpu.mem_read(status + 5, 2) == bytes((bool(mode), bool(after)))
+        assert fw.call(0x08027c90) == after
+        assert fw.call(0x08027c9c) == (after in (1, 2))
+        assert fw.call(0x08027cb0) == after
+
+        pairing = []
+        if mode in (2, 4):
+            if transport == 1 and before in (0, 255) and after == 2:
+                pairing.append((0, 1))
+            if transport == 0 and before not in (0, 255) and after == 0:
+                pairing.append((1, 0))
+        if mode in (1, 3):
+            if transport == 1 and after == 2:
+                pairing.append((0, 1))
+            if transport == 0 and before == 2 and after != 2:
+                pairing.append((1, 0))
+        assert requests == pairing
+    print("Companion power flags and 360 pairing transitions passed")
+
+
 def check_battery(fw):
     events = []
     sleeps = []
@@ -172,7 +216,8 @@ def check_battery(fw):
     assert sleeps == [2]
 
     sleeps.clear()
-    fw.cpu.mem_write(0x20007822, bytes([2]))
+    fw.stub(0x08021c48, lambda *args: None, 4)
+    fw.call(0x08027b78, 1, 0xf2, 0)
     assert second(0) == 3
     assert second(3) == 2
     assert events[-2:] == [(12, 1), (12, 0)]
@@ -247,7 +292,8 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
-    for check in (check_policy, check_boot, check_requests, check_battery, check_low_warning, check_polling):
+    for check in (check_policy, check_boot, check_requests, check_companion_power,
+                  check_battery, check_low_warning, check_polling):
         check(Firmware(image))
     for ack in (False, True):
         check_mode_switch(Firmware(image), ack)

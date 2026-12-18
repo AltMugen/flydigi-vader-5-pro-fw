@@ -24,7 +24,6 @@ poll_board = 0x08026379;
 select_output = 0x0802669d;
 lights_update = 0x080268e9;
 upload_chunks = 0x08026bd9;
-companion_status = 0x08027b79;
 engine_process = 0x080283ed;
 rebuild_layer = 0x08028f61;
 load_mapping = 0x08029861;
