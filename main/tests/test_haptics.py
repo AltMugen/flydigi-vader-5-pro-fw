@@ -190,6 +190,58 @@ def check_motor_test(fw):
     print("Factory motor selection, sweep cancellation and gain scaling passed")
 
 
+def check_profiles(fw):
+    load_grip, load_trigger = 0x08019940, 0x08019a14
+    custom_grip, custom_trigger, overrides = 0x20005280, 0x20005284, 0x20005288
+    calls = []
+
+    def grip(side, is_grip, mode, data):
+        assert is_grip == 1
+        calls.append((side, mode, fw.cpu.mem_read(data, 1)[0]))
+        return status
+
+    def trigger(side, mode, data, size):
+        calls.append((side, mode, bytes(fw.cpu.mem_read(data, size))))
+        return 0
+
+    fw.stub(0x080196e0, grip, 4)
+    fw.stub(0x080196a0, lambda: calls.append("refresh"), 0)
+    fw.stub(0x080199a0, trigger, 4)
+    profile = bytes(range(32))
+    custom = bytes(range(32, 64))
+    fw.cpu.mem_write(BUFFER, profile)
+    fw.cpu.mem_write(overrides, custom)
+    for entry in (load_grip, load_trigger):
+        fw.call(entry, 0, 0)
+        fw.call(entry, 2, BUFFER)
+        assert not calls
+    presets = {
+        1: (2, bytes([0, 64, 1])),
+        2: (4, bytes([1, 180, 0, 50])),
+        3: (2, bytes([0, 64, 1])),
+        4: (4, bytes([0, 180, 20, 1])),
+    }
+    for side in (0, 1):
+        for enabled, record in enumerate((profile, custom)):
+            fw.cpu.mem_write(custom_grip + side, bytes([enabled]))
+            fw.cpu.mem_write(custom_trigger + side, bytes([enabled]))
+            index = 23 + 2 * side
+            for status in (0, -1):
+                fw.call(load_grip, side, BUFFER)
+                assert calls.pop(0) == (side, record[index], record[index + 1])
+                assert calls == (["refresh"] if status == 0 else [])
+                calls.clear()
+            index = 1 + 11 * side
+            effect = record[index], record[index + 1:index + 11]
+            for preset in range(6):
+                fw.cpu.mem_write(BUFFER + 27 + side * 2, bytes([preset]))
+                fw.call(load_trigger, side, BUFFER)
+                expected = effect if enabled else presets.get(preset, effect)
+                assert calls == [(side, *expected)]
+                calls.clear()
+    print("Grip levels, trigger presets and per-side overrides passed")
+
+
 def check_tone(fw):
     def configure(rate, count):
         fw.cpu.mem_write(BUFFER, struct.pack("<IHxx", rate, count))
@@ -234,3 +286,4 @@ if __name__ == "__main__":
     check_grip_stream(Firmware(elf))
     check_motor_test(Firmware(elf))
     check_tone(Firmware(elf))
+    check_profiles(Firmware(elf))

@@ -172,8 +172,10 @@ SECTIONS
     }
     .local_remap 0x08018f94 : { KEEP(*/input/remap.o(.text*)) }
     .shortcut_modes 0x08019658 : { KEEP(*/input/mode.o(.text*)) }
-    .haptic_channels 0x080196a0 : { KEEP(*/haptics/channels.o(.text.refresh_stream_gains .text.set_channel)) }
-    .paired_effects 0x080199a0 : { KEEP(*/haptics/channels.o(.text.set_effect)) }
+    .haptic_channels 0x080196a0 : {
+        KEEP(*/haptics/channels.o(.text*))
+        KEEP(*/haptics/defaults.o(.text*))
+    }
     .haptic_init 0x08019ab4 : { KEEP(*/haptics/engine.o(.text.haptics_init)) }
     .haptic_feedback 0x08019d64 : { KEEP(*/haptics/engine.o(.text.haptic_overrides .text.trigger_mode .text.grip_mode .text.trigger_threshold .text.test_grips .text.has_grip_stream .text.reset_stream_inputs .text.test_stream_gains .text.stop_test_motors .text.cancel_pulse .text.start_pulse .text.start_long_pulse .text.start_short_pulse)) }
     .feedback_lock 0x0801a228 : { KEEP(*/haptics/engine.o(.text.pulse_locked)) }

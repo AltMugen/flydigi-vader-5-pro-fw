@@ -116,7 +116,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode,
     return 0;
 }
 
-int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size)
+static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size)
 {
     uint8_t grip = (channel & 0xf0) == HAPTIC_GRIP;
     uint8_t side = channel & 0xf;
@@ -137,8 +137,35 @@ int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t
     } else {
         return -1;
     }
-    if (result)
-        return result;
-    refresh_stream_gains();
-    return 0;
+    if (!result)
+        refresh_stream_gains();
+    return result;
+}
+
+static inline int apply_grip(uint8_t side, const HapticProfile *profile)
+{
+    if (side > HAPTIC_RIGHT || !profile)
+        return -1;
+
+    uint8_t target = side ? HAPTIC_GRIP | HAPTIC_RIGHT : HAPTIC_GRIP | HAPTIC_LEFT;
+    uint8_t mode;
+    const uint8_t *level;
+    if (custom_grip[side]) {
+        mode = overrides.grips[side].mode;
+        level = &overrides.grips[side].level;
+    } else {
+        mode = profile->grips[side].mode;
+        level = &profile->grips[side].level;
+    }
+    return apply_effect(target, mode, level, 1);
+}
+
+void load_grip(uint8_t side, const HapticProfile *profile)
+{
+    apply_grip(side, profile);
+}
+
+int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size)
+{
+    return apply_effect(channel, mode, parameters, size);
 }
