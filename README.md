@@ -1,8 +1,8 @@
 # Flydigi Vader 5 Pro firmware
 
 Development sources for the two Telink B80 chips of the Vader 5 Pro: the radio
-processor inside the controller and the USB receiver. The main processor of the
-controller is not part of this project.
+processor inside the controller and the USB receiver. The [main MCU](main/)
+reconstruction has its own ARM build.
 
 | Target | Based on | Build | Output |
 | --- | --- | --- | --- |
