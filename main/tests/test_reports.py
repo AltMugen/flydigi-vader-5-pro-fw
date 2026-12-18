@@ -66,6 +66,83 @@ def check_key_events(fw):
     print("Key event subscription, button ordering and trigger hysteresis passed")
 
 
+def check_input_frames(fw):
+    config = BUFFER + 160
+    fw.stub(0x08021ac0, lambda: config, 0)
+    fw.stub(0x0801f378, lambda: raw, 0)
+    data = bytearray(148)
+    sticks = (-32768, -1, 0, 32767)
+    data[40:48] = struct.pack("<4H", 0, 1, 2048, 4095)
+    data[54:66] = struct.pack("<6h", -32768, 32767, 27, -23, -4, 0)
+    data[82:90] = struct.pack("<4h", *sticks)
+    data[114:124] = struct.pack("<4hBB", *sticks[::-1], 0x55, 0xaa)
+    data[128] = 1
+
+    def check(entry, expected):
+        fw.cpu.mem_write(BUFFER, bytes(data))
+        fw.cpu.mem_write(PACKET, b"!" * 33)
+        assert fw.call(entry, PACKET, BUFFER) == 1
+        expected[31] = sum(expected[2:31]) & 255
+        assert fw.cpu.mem_read(PACKET, 33) == expected + b"!"
+        assert fw.cpu.mem_read(BUFFER, len(data)) == data
+
+    for raw in (0, 1, 255):
+        for level in range(256):
+            data[38:40] = bytes([level & 1, level & 2])
+            data[76:80] = bytes([level, 0x41, 0xc3, 0x18])
+            data[90:92] = bytes([level, 255 - level])
+            out = bytearray(32)
+            out[:3] = b"\x5a\xa5\xef"
+            out[3:11] = data[40:48] if raw else data[82:90]
+            out[11:15] = data[76:80]
+            out[12] |= (level > 64) << 4 | (255 - level > 64) << 5
+            out[15:17] = data[90:92]
+            out[17:29] = data[54:66]
+            out[30] = bool(raw) | (not data[39]) << 1 | (not data[38]) << 2
+            check(0x0801dbe8, out)
+
+    for home in (0, 1, 2):
+        fw.cpu.mem_write(config + 54, bytes([home]))
+        for flags in range(32):
+            for bit in range(16):
+                data[76:80] = bytes([0, 0, flags * 7, 8 | (bit & 3)])
+                data[112:114] = struct.pack("<H", 1 << bit)
+                dx = -32768 if bit & 2 else 0
+                dy = 32767 if bit & 4 else 0
+                data[130:144] = struct.pack("<6BhhbBH", flags, 7, 9, 11, 12, bit & 1, dx, dy, -3, 5, 0x1234)
+                keys = 1 << (12, 13, 14, 15, 8, 9, 5, 4, 6, 7, 0, 1, 2, 3, 16, 16)[bit]
+                if home == 1 and not bit & 1:
+                    keys |= 1 << 10
+                out = bytearray(32)
+                out[:4] = b"\x5a\xa5\xee\x10"
+                out[4] = 1 | (flags & 0x1e)
+                out[5:7] = struct.pack("<H", keys & 0xffff)
+                out[7] = data[78] >> 2 | (data[79] & 3) << 6
+                out[9:11] = data[122:124]
+                out[11:19] = data[114:122]
+                if flags & 2:
+                    out[8] = data[140]
+                    out[19:24] = data[135:140]
+                    if data[135] and not (dx or dy):
+                        out[11:19] = bytes(8)
+                if flags & 4:
+                    out[24:28] = data[131:135]
+                if flags & 8:
+                    out[28] = data[141]
+                if flags & 16:
+                    out[29:31] = data[142:144]
+                check(0x0801da74, out)
+
+    fw.cpu.mem_write(BUFFER + 128, b"\0")
+    fw.cpu.mem_write(PACKET, b"!" * 32)
+    assert fw.call(0x0801da74, PACKET, BUFFER) == 0
+    for entry in (0x0801da74, 0x0801dbe8):
+        assert fw.call(entry, 0, BUFFER) == 0
+        assert fw.call(entry, PACKET, 0) == 0
+    assert fw.cpu.mem_read(PACKET, 32) == b"!" * 32
+    print("2,304 XInput and DInput frames and invalid input handling passed")
+
+
 def check_snapshots(fw):
     data = bytearray(range(148))
     data[128] = 0  # Do not update the legacy report.
@@ -279,7 +356,8 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
-    for test in (check_keyboard, check_key_events, check_snapshots, check_priority,
+    for test in (check_keyboard, check_key_events, check_input_frames,
+                 check_snapshots, check_priority,
                  check_reserved, check_events, check_stream,
                  check_website_shortcut, check_identity):
         test(Firmware(elf))

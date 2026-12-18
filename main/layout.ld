@@ -216,6 +216,7 @@ SECTIONS
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .companion 0x0801d7ac : { KEEP(*/protocol/companion.o(.text*)) }
+    .input_reports 0x0801d99c : { KEEP(*/protocol/reports.o(.text*)) }
     .protocol 0x0801dd64 : {
         KEEP(*/protocol/init.o(.text*))
         KEEP(*/protocol/frame.o(.text*))
