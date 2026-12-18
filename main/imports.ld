@@ -33,7 +33,6 @@ reset_config = 0x08021ebd;
 device_update = 0x08022109;
 convert_mapping = 0x08023721;
 save_record = 0x08023c79;
-output_command = 0x08023f35;
 indication_update = 0x080245dd;
 motor_test_update = 0x0802597d;
 companion_reports_update = 0x08025d11;

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from unicorn.arm_const import UC_ARM_REG_PC
 
-from test_command import Firmware
+from test_command import BUFFER, PACKET, Firmware
 
 BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW = range(1, 10)
 TIMEBASE = 0x20004478
@@ -69,11 +69,74 @@ def check_modes(fw):
     print("Mode normalization and all 1,792 change decisions passed")
 
 
+def check_commands(fw):
+    actions = []
+    hooks = (0x080219c8, 0x080219f8, 0x08022ddc, 0x08021e78, 0x0801cd98, 0x080254a0,
+             0x08027b5c, 0x08023e04)
+    for pc, n in zip(hooks, (2, 1, 1, 2, 0, 0, 0, 3)):
+        fw.stub(pc, lambda *a, pc=pc: actions.append((pc, a)), n)
+    fw.stub(0x08021ac0, lambda: BUFFER + 128, 0)
+    fw.stub(0x08021ab8, lambda: BUFFER + 256, 0)
+    fw.stub(0x08022d78, lambda addr: actions.append(('edit', bytes(fw.cpu.mem_read(addr, 3)))), 1)
+    fw.stub(0x08021c48, lambda key, data, size, delay: actions.append(
+        (key, bytes(fw.cpu.mem_read(data, size)), delay)), 4)
+
+    def run(cmd, *data):
+        actions.clear()
+        fw.cpu.mem_write(PACKET, bytes(data))
+        fw.call(0x08023f34, cmd, PACKET, len(data))
+        return actions[:]
+
+    run(0, 1, 0x12, 0x34)
+    run(0, 2, 0xff, 0xff)
+    assert fw.cpu.mem_read(0x200073b4, 2) == b"\x12\x34"
+    modes = {raw: raw for raw in range(1, 7)}
+    modes.update({17: 1, 19: 5, 33: 1, 34: 3, 49: 2, 50: 4, 51: 5, 52: 6})
+    for cmd in (0x31, 0x32, 0x33, 0x34, 0x35, 0x3f):
+        assert not run(cmd)
+    for raw in range(1, 256):
+        expected = [(hooks[2], (modes[raw],))] if raw in modes else []
+        assert run(0x31, raw) == expected
+    for mode, transport in itertools.product(range(7), range(3)):
+        fw.cpu.mem_write(BUFFER + 256, bytes([mode, transport]))
+        if mode in (1, 3) or not transport:
+            assert run(0x31, 0) == [(hooks[4], ())]
+        else:
+            assert run(0x31, 0) == [(hooks[5], ()), (hooks[6], ())]
+    fw.cpu.mem_write(BUFFER + 256, bytes(2))
+    for left, right in itertools.product(range(7), repeat=2):
+        events = [(hooks[3], (0, left)), (hooks[3], (1, right)), (hooks[7], (15, 0, 0))]
+        assert run(0x35, left, right) == (events if left < 6 and right < 6 else [])
+    for value in range(256):
+        assert run(0x34, value) == [('edit', bytes((3, 0, min(100, value))))]
+    assert run(0x3f, 1) == [(hooks[1], (254,))]
+    assert run(0x3f, 2) == [(hooks[1], (255,))]
+    for i in range(49):
+        assert not run(4, 5)
+    assert run(4, 5) == [(128, bytes(9) + b"\1\0", 0)]
+    for i in range(50):
+        assert not run(4, 5)
+    fw.call(0x08023e60, 1)
+    assert fw.call(0x08023e64) == 1
+    for cmd in (0x31, 0x3f):
+        assert run(cmd, 1) == [(hooks[7], (8, 0, 0))]
+        assert not run(cmd, 1)
+        assert run(cmd, 2) == [(hooks[7], (8, 0, 0))]
+    assert not run(0x35, 2, 3)
+    # Dry-run applies to mode, reset and trigger commands only.
+    assert run(0x32, 2) == [(hooks[0], (0, 2))]
+    assert run(0x33, 10) == [(31, bytes(3) + b"\x0a" + bytes(76), 10000)]
+    assert run(0x34, 29) == [("edit", bytes((3, 0, 29)))]
+    print("Trigger types, vibration clamping, link changes and dry-run suppression passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    elf = Path(sys.argv[1]).read_bytes()
+    firmware = Firmware(elf)
     check_entry(firmware)
     check_states(firmware)
     check_timer(firmware)
     check_modes(firmware)
+    check_commands(Firmware(elf))

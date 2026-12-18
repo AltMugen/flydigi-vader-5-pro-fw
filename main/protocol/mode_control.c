@@ -1,22 +1,41 @@
 #include "modes.h"
 #include "log.h"
+#include "signals.h"
+#include "haptics/profile.h"
+#include "storage/records.h"
+#include "system/events.h"
+#include "system/pairing.h"
+#include "system/power.h"
 #include "system/settings.h"
 #include "system/status.h"
+#include <stdbool.h>
 
-extern const char trace_dry_run[];
+extern const char trace_dry_run[], trace_config_slot[], trace_sleep[], trace_mode_raw[];
+extern const char trace_mode_factory[], trace_mode_invalid[], trace_mode_length[];
+extern const char trace_trigger_type[], trace_trigger_bad_type[], trace_trigger_length[];
+extern const char trace_vibration_level[], trace_vibration_length[];
+extern const char trace_pair_active[], trace_pair_dry[];
 
-uint16_t output_version;
-uint8_t last_flags;
+typedef struct {
+    uint8_t bytes[2];
+} OutputVersion;
+
+typedef struct {
+    uint8_t kind;
+    OutputVersion version;
+} VersionReport;
+
+OutputVersion output_version;
+static uint8_t last_flags;
 static uint8_t dry;
-uint8_t last_mode, last_factory;
-uint8_t mode_valid, factory_valid;
-uint8_t output_divider;
+static uint8_t last_mode, last_factory, mode_valid, factory_valid;
+static uint8_t output_divider;
 
 void update_link_flags(uint8_t flags)
 {
     LinkState link = *link_state();
     link.flags = flags != 0;
-    update_record(0x80, &link, sizeof link, 0);
+    update_record(UPDATE_LINK, &link, sizeof link, 0);
     status_flags(link.flags);
 }
 
@@ -31,4 +50,157 @@ void set_dry_run(uint8_t enabled)
 uint8_t dry_run(void)
 {
     return dry;
+}
+
+static bool valid_mode(uint8_t index)
+{
+    if (index >= sizeof mode_lookup)
+        return false;
+    return mode_lookup[index] != 0;
+}
+
+static void set_mode(const uint8_t *data, uint8_t size)
+{
+    if (!size) {
+        trace_log(trace_mode_length, size);
+        return;
+    }
+    uint8_t raw = data[0];
+    if (!raw) {
+        if (dry) {
+            if (mode_valid && last_mode == raw)
+                return;
+            mode_valid = 1;
+            last_mode = raw;
+            trace_log(trace_pair_dry);
+            record_event(8, 0, 0);
+        } else {
+            trace_log(trace_pair_active);
+            if (link_state()->mode == 1 || link_state()->mode == 3 ||
+                !link_state()->transport) {
+                signal_pairing();
+            } else {
+                reset_current_pairing();
+                restart_pairing();
+            }
+        }
+        return;
+    }
+    uint8_t index = raw - 1;
+    if (!valid_mode(index)) {
+        trace_log(trace_mode_invalid, raw);
+        return;
+    }
+    uint8_t mode = mode_lookup[index];
+    if (dry) {
+        if (mode_valid && last_mode == raw)
+            return;
+        mode_valid = 1;
+        last_mode = raw;
+        trace_log(trace_mode_raw, raw, mode);
+        record_event(8, 0, 0);
+    } else {
+        trace_log(trace_mode_raw, raw, mode);
+        request_mode(mode);
+    }
+}
+
+static void factory(const uint8_t *data, uint8_t size)
+{
+    if (!size)
+        return;
+    uint8_t kind = data[0];
+    if (dry) {
+        if (factory_valid && last_factory == kind)
+            return;
+        last_factory = kind;
+        factory_valid = 1;
+        record_event(8, 0, 0);
+    }
+    trace_log(trace_mode_factory, kind, dry);
+    if (dry)
+        return;
+    if (kind == 2)
+        request_reset(0xff);
+    else if (kind == 1)
+        request_reset(0xfe);
+}
+
+void output_command(uint8_t command, const uint8_t *data, uint8_t size)
+{
+    switch (command) {
+    case 0: {
+        const VersionReport *report = (const VersionReport *)data;
+        if (report->kind == 1)
+            output_version = report->version;
+        return;
+    }
+    case 4: {
+        if (++output_divider < 50)
+            return;
+        uint8_t old = last_flags;
+        last_flags = data[0];
+        output_divider = 0;
+        if (old != last_flags)
+            update_link_flags(last_flags);
+        return;
+    }
+    case 0x31:
+        set_mode(data, size);
+        return;
+    case 0x32: {
+        if (!size)
+            return;
+        uint8_t slot = data[0], current = settings()->slot;
+        trace_log(trace_config_slot, slot, current);
+        if (slot < 4 && slot != current)
+            request_slot(0, slot);
+        return;
+    }
+    case 0x33: {
+        if (!size)
+            return;
+        trace_log(trace_sleep, data[0]);
+        Settings copy = *settings();
+        copy.global.sleep_minutes = data[0];
+        update_record(KEY_GLOBAL, &copy.global, sizeof copy.global, 10000);
+        return;
+    }
+    case 0x34: {
+        if (!size) {
+            trace_log(trace_vibration_length);
+            return;
+        }
+        uint8_t level = data[0] > 100 ? 100 : data[0];
+        /* Level edits only carry a slot and source. */
+        LocalEdit edit;
+        edit.operation = 3;
+        edit.slot = settings()->slot;
+        edit.source = level;
+        trace_log(trace_vibration_level, level, level, edit.slot);
+        request_edit(&edit);
+        return;
+    }
+    case 0x35: {
+        if (size < 2) {
+            trace_log(trace_trigger_length, size);
+            return;
+        }
+        uint8_t left = data[0], right = data[1];
+        if (left > 5 || right > 5) {
+            trace_log(trace_trigger_bad_type, left, right);
+            return;
+        }
+        trace_log(trace_trigger_type, left, right, dry);
+        if (!dry) {
+            set_trigger_type(0, left);
+            set_trigger_type(1, right);
+            record_event(15, 0, 0);
+        }
+        return;
+    }
+    case 0x3f:
+        factory(data, size);
+        return;
+    }
 }
