@@ -193,6 +193,23 @@ SECTIONS
     .read_trace 0x08021158 : { KEEP(*/protocol/log.o(.text*)) }
     .stream 0x080211b8 : { KEEP(*/protocol/events.o(.text*)) }
     .legacy_access 0x080213d0 : { KEEP(*/protocol/legacy.o(.text*)) }
+    .load_calibration 0x0802144c : { KEEP(*/storage/state.o(.text.load_calibration)) }
+    .schedule_write 0x080214bc : { KEEP(*/storage/changes.o(.text.schedule_write)) }
+    .current_state 0x08021598 : {
+        KEEP(*/storage/state.o(.text.read_current))
+        KEEP(*/storage/current.o(.text.read_default))
+    }
+    .enqueue_change 0x08021808 : { KEEP(*/storage/queue.o(.text*)) }
+    .change_requests 0x080219c8 : { KEEP(*/storage/changes.o(.text.request_slot .text.request_reset)) }
+    .device_state 0x08021a24 : {
+        KEEP(*/storage/current.o(.text*))
+        KEEP(*/storage/state.o(.text*))
+    }
+    .trigger_type 0x08021e78 : { KEEP(*/storage/changes.o(.text.set_trigger_type)) }
+    .flush_config 0x080220b8 : { KEEP(*/storage/changes.o(.text.flush_changes)) }
+    .config_requests 0x08022d24 : { KEEP(*/storage/changes.o(.text.request_save .text.request_config_reset .text.settings_busy .text.request_edit .text.request_pairing .text.request_mode .text.queue_mode_switch .text.process_config_requests)) }
+    .lighting_cache 0x08022e9c : { KEEP(*/storage/lighting.o(.text*)) }
+    .sleep_flags 0x08022fac : { KEEP(*/storage/sleep.o(.text*)) }
     .storage_keys 0x0802312c : { KEEP(*/storage/keys.o(.text*)) }
     .cache 0x08023140 : { KEEP(*/storage/cache.o(.text*)) }
     .blobs 0x08023b14 : { KEEP(*/storage/blobs.o(.text*)) }
@@ -359,6 +376,12 @@ SECTIONS
         KEEP(*/protocol/log.o(.bss*))
         KEEP(*/protocol/legacy.o(.bss*))
     }
+    .device_data 0x20006f38 (NOLOAD) : { KEEP(*/storage/state.o(.bss*)) }
+    .configuration_ram 0x2000705c (NOLOAD) : {
+        KEEP(*/storage/queue.o(.bss*))
+        KEEP(*/storage/changes.o(.bss*))
+    }
+    .lighting_cache_ram 0x200072aa (NOLOAD) : { KEEP(*/storage/lighting.o(.bss*)) }
     .mode_control_ram 0x200073ac (NOLOAD) : { KEEP(*/protocol/mode_control.o(.bss*)) }
     .lib_ram 0x20009c6c (NOLOAD) : { *(.bss* COMMON) }
 }

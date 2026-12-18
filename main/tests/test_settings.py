@@ -1,0 +1,137 @@
+"""Exercise settings, calibration and backup-register handling without flash hardware."""
+from pathlib import Path
+import struct
+import sys
+
+from test_command import BUFFER, Firmware
+
+GET, SET = 0x080159bc, 0x08015a5c
+MODEL, STICKS, FACTORY, IMU = 0x08034f20, 0x08034ed4, 0x08034ee4, 0x08034efc
+SLEEP_KEY = 0x0803520c
+LOAD_SLEEP, SAVE_SLEEP, WAKE, CLEAR = 0x08022fac, 0x08023020, 0x08023098, 0x080230f0
+QUEUE, WRITES = 0x2000705c, 0x20007220
+SCHEDULE, FLUSH, SAVE = 0x080214bc, 0x080220b8, 0x08023c78
+
+
+def mock_storage(fw):
+    values = {}
+
+    def get(key, out, capacity, actual):
+        assert not actual
+        payload = values.get(key, b"")[:capacity]
+        if payload:
+            fw.cpu.mem_write(out, payload)
+        return len(payload)
+
+    def put(key, data, size):
+        values[key] = bytes(fw.cpu.mem_read(data, size))
+        return 0
+
+    fw.stub(GET, get, 4)
+    fw.stub(SET, put, 3)
+    return values
+
+
+def check_device(fw, values):
+    uid = bytes(range(12))
+    events = []
+    fw.stub(0x08012434, lambda: 3, 0)
+    fw.stub(0x080124a8, lambda out: fw.cpu.mem_write(out, uid), 1)
+    fw.stub(0x080124c4, lambda: 5, 0)
+    fw.stub(0x08023e04, lambda *args: events.append(args), 3)
+    config = fw.call(0x08021ac0)
+    for model, slot in ((b"", 0), (b"\0", 3), (b"\xff", 4), (b"\x90", 255)):
+        values[MODEL] = model
+        fw.cpu.mem_write(config + 1, bytes([slot]))
+        fw.call(0x08021b48)
+        identity = fw.cpu.mem_read(fw.call(0x08021ac8), 59)
+        assert identity[0] == (0x90 if model == b"\x90" else 0x82)
+        assert identity[1:13] == uid
+        assert identity[13:21] == b"\x28\x72" + bytes(6)
+        assert identity[21:26] == bytes([3, 5, 4, 1, 0x27])
+        assert identity[26:46] == b"F5".ljust(20, b"\0")
+        assert identity[46:] == bytes([20, 32]) + uid[1:]
+        assert fw.cpu.mem_read(config + 1, 1)[0] == (slot if slot < 4 else 0)
+    assert events == [(6, 0, 0)] * 4
+    print("Device identity, firmware version, slot and wake reporting passed")
+
+
+def check_calibration(fw, values):
+    user, factory, imu = bytes(range(60)), b"F" * 60, b"I" * 16
+    for stored, fallback, gyro, expected in (
+        (user, factory, imu, user),
+        (user[:59], factory, imu[:15], factory),
+        (b"", factory[:59], b"", bytes(60)),
+    ):
+        values.update({STICKS: stored, FACTORY: fallback, IMU: gyro})
+        fw.call(0x0802144c)
+        gyro = gyro if len(gyro) == 16 else bytes(16)
+        assert fw.cpu.mem_read(fw.call(0x08021c1c), 60) == expected
+        assert fw.cpu.mem_read(fw.call(0x08021c24), 16) == gyro
+        for kind, record in ((3, expected), (7, gyro)):
+            fw.cpu.mem_write(BUFFER, b"!" * 61)
+            assert fw.call(0x08021598, kind, BUFFER, len(record) - 1) == 0
+            assert fw.cpu.mem_read(BUFFER, 61) == b"!" * 61
+            assert fw.call(0x08021598, kind, BUFFER, len(record)) == len(record)
+            assert fw.cpu.mem_read(BUFFER, len(record) + 1) == record + b"!"
+    print("Stick and gyro calibration including truncated and missing records passed")
+
+
+def check_sleep(fw, values):
+    backup = 0x40006cb8
+    fw.cpu.mem_map(0x40006000, 4096)
+    fw.stub(0x08010de8, lambda clock, enabled: None, 2)
+    fw.stub(0x08010b8c, lambda enabled: None, 1)
+    assert not fw.call(LOAD_SLEEP, 0)
+    assert not fw.call(LOAD_SLEEP, BUFFER)
+    for state in range(6):
+        assert fw.call(SAVE_SLEEP, state) == 1
+        assert fw.cpu.mem_read(backup, 8) == struct.pack("<II", 0xf5a5 if state else 0, state)
+        assert values[SLEEP_KEY] == struct.pack("<I", 0 if state == 2 else state)
+        assert fw.call(LOAD_SLEEP, BUFFER) == 1
+        assert fw.cpu.mem_read(BUFFER, 1)[0] == state
+        assert fw.call(WAKE) == (state == 2)
+        assert fw.call(WAKE) == 0
+        fw.call(CLEAR)
+        assert fw.cpu.mem_read(backup, 8) == bytes(8) and values[SLEEP_KEY] == bytes(4)
+    for state in (1, 2, 5, 6, 0xffffffff):
+        values[SLEEP_KEY] = struct.pack("<I", state)
+        assert fw.call(LOAD_SLEEP, BUFFER)
+        assert fw.cpu.mem_read(BUFFER, 1)[0] == (state if state in (1, 5) else 0)
+    print("Backup signature, one-shot wake and flash fallback passed")
+
+
+def check_changes(fw):
+    for i in range(16):
+        fw.call(0x080219c8, i, i % 4)
+    queued = fw.cpu.mem_read(QUEUE, 451)
+    for i in range(16):
+        assert queued[28*i] == 1 and queued[28*i + 20:28*i + 22] == bytes([i, i % 4])
+    assert queued[448:] == bytes([0, 0, 16])
+    fw.call(0x080219f8, 255)
+    assert fw.cpu.mem_read(QUEUE, 451) == queued
+
+    saves = []
+    fw.stub(SAVE, lambda key, data, size: saves.append((key, data, size)), 3)
+    for key in range(22, 30):
+        fw.call(SCHEDULE, key, BUFFER, 8, 100)
+    fw.call(SCHEDULE, 31, BUFFER, 1, 0)
+    fw.call(SCHEDULE, 24, BUFFER, 1, 25)
+    for i in range(8):
+        record = fw.cpu.mem_read(WRITES + i * 16, 16)
+        assert struct.unpack("<B3xIHHB3x", record) == (22 + i, 0x20006f98, 32, 25 if i == 2 else 100, 1)
+    fw.call(FLUSH)
+    fw.call(FLUSH)
+    assert saves == [(i, 0x20006f98, 32) for i in range(22, 30)]
+    print("Settings queue overflow, delayed save coalescing and flushing passed")
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("assertions required")
+    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    storage = mock_storage(firmware)
+    check_device(firmware, storage)
+    check_calibration(firmware, storage)
+    check_sleep(firmware, storage)
+    check_changes(firmware)

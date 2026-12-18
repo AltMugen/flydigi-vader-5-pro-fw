@@ -14,6 +14,10 @@ typedef struct {
     uint8_t battery_level, flags;
 } DeviceStatus;
 
+void set_link_mode(uint8_t mode);
+void set_transport(uint8_t transport);
+void set_link(uint8_t state);
+void set_resume_flag(uint8_t startup);
 LinkState *link_state(void);
 DeviceStatus *device_status(void);
 

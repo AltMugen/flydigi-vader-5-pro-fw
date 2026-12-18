@@ -19,6 +19,7 @@ typedef struct {
 
 extern const char stick_key[], imu_key[], factory_stick_key[];
 extern const char mode_key[], global_key[];
+extern const char device_id_key[];
 
 const StorageKey *storage_key(uint8_t index);
 

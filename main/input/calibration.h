@@ -43,6 +43,7 @@ extern volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_canc
 
 const StickRecord *stick_record(void);
 const GyroRecord *gyro_record(void);
+void publish_gyro(const GyroRecord *record);
 int valid_stick_record(const StickRecord *record);
 void calibration_begin(void);
 void calibration_cancel(void);

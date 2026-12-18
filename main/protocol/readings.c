@@ -5,6 +5,7 @@
 #include "wake.h"
 #include "driver/monitor.h"
 #include "system/status.h"
+#include "system/settings.h"
 #include <string.h>
 
 uint8_t haptics_report(uint8_t *out);
@@ -13,7 +14,6 @@ uint8_t pairing_enabled(void);
 uint8_t pairing_changes(void);
 uint8_t pairing_repeats(void);
 uint8_t reboot_pending(void);
-uint8_t settings_busy(void);
 
 static uint16_t imu_sequence;
 static uint8_t processed_sequence;
