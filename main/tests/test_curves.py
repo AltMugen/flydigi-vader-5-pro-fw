@@ -182,6 +182,27 @@ def check_interpolation(fw):
     print("Fixed-point interpolation, repeated knots, clipping and extrapolation passed")
 
 
+def check_mouse_filter(fw):
+    # Fractional pixels use eight bits and truncate toward zero in both directions.
+    def move(delta, margin=0, carry=0, position=0, center=0):
+        fw.cpu.mem_write(BUFFER, struct.pack("<iii", carry, position, center))
+        pixels = fw.call(0x0802d544, delta, BUFFER, BUFFER + 4, BUFFER + 8, margin)
+        return (pixels & 255, *struct.unpack("<iii", fw.cpu.mem_read(BUFFER, 12)))
+
+    for sign in (-1, 1):
+        assert move(sign * 75, carry=sign * 200) == (sign & 255, sign * 19, sign * 75, sign * 75)
+        for margin in (1, 47, 48, 96, 192):
+            step = max(1, margin // 48)
+            assert move(sign * margin, margin) == (0, 0, sign * (margin - step), 0)
+            assert move(sign * step, margin, position=90, center=90) == (0, 0, 90, 90)
+            assert move(sign * (margin + 17), margin) == (0, sign * 17, sign * (margin + 17), sign * 17)
+
+    for delta, pixels, carry in [(32767, 127, 255), (32769, 127, 0),
+                                 (-33023, -128, -255), (-33025, -128, 0)]:
+        assert move(delta) == (pixels & 255, carry, delta, delta)
+    print("Mouse window, recentering, signed fractional pixels and saturation passed")
+
+
 def check_feedback(fw):
     for points, slopes in (
         ([(4, 16), (244, 136)], [32768]),
@@ -257,5 +278,6 @@ if __name__ == "__main__":
     check_control_points(Firmware(elf))
     check_gyro_keys(Firmware(elf))
     check_interpolation(Firmware(elf))
+    check_mouse_filter(Firmware(elf))
     check_feedback(Firmware(elf))
     check_motion(Firmware(elf))

@@ -54,3 +54,45 @@ void select_curve_input(KeyReader read, const MappingInput *input)
     }
     state->active = active;
 }
+
+int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position,
+                    int32_t *center, uint32_t margin)
+{
+    int32_t current = *position + delta;
+    *position = current;
+    int32_t anchor = *center;
+    int32_t low = anchor - (int32_t)margin;
+    int32_t high = anchor + (int32_t)margin;
+    int32_t movement = 0;
+
+    if (current < low || current > high) {
+        /* Only the part outside the window moves both it and the cursor. */
+        int32_t edge = current < low ? low : high;
+        movement = current - edge;
+        *center += movement;
+    } else {
+        int32_t step = margin / 48;
+        step = step > 1 ? step : 1;
+        int32_t drift = current - anchor;
+        int32_t negative = -step;
+        if (drift > step)
+            *position = current - step;
+        else if (drift < negative)
+            *position = current + step;
+        else
+            *position = anchor;
+    }
+
+    /* Keep 1/256 pixel units between reports. Discard the carry on saturation. */
+    int32_t sum = *fraction + movement;
+    int32_t pixels = sum < 0 ? -((-sum) >> 8) : sum >> 8;
+    *fraction = sum - pixels * 256;
+    if (__builtin_expect_with_probability(pixels < INT8_MIN, 1, 0.60)) {
+        pixels = INT8_MIN;
+        *fraction = 0;
+    } else if (pixels > INT8_MAX) {
+        pixels = INT8_MAX;
+        *fraction = 0;
+    }
+    return pixels;
+}
