@@ -32,6 +32,45 @@ def check_queue(fw):
     print("Queue capacity, length limit and counter wraparound passed")
 
 
+def check_receive(fw):
+    receive, read, take = 0x0801d4bc, 0x0801d58c, 0x0801d5e8
+    fw.call(0x0801d724)
+
+    def report(prefix):
+        frame = prefix.ljust(31, b"\xff")
+        return frame + bytes([sum(frame[2:]) & 255])
+
+    def send(frame):
+        fw.cpu.mem_write(PACKET, frame)
+        fw.call(receive, PACKET, len(frame))
+
+    event = report(b"\x5a\xa5\xee\xf0\x00\x00\x12\x34")
+    fw.call(receive, 0, 32)
+    send(event[:-1])
+    send(event[:-1] + bytes([event[-1] ^ 1]))
+    assert not fw.call(read, BUFFER)
+    assert not fw.call(take, BUFFER)
+
+    frames = [report(bytes([0x5a, 0xa5, 0xee, i])) for i in range(4)]
+    for frame in frames:
+        send(frame)
+    assert not fw.call(take, BUFFER)
+    # Link events are latched before the queue capacity check.
+    send(event)
+    assert not fw.call(take, 0)
+    assert fw.call(take, BUFFER) == 1
+    assert fw.cpu.mem_read(BUFFER, 2) == b"\x12\x34"
+    assert not fw.call(take, BUFFER)
+    for frame in frames:
+        assert fw.call(read, BUFFER) == 1
+        assert fw.cpu.mem_read(BUFFER, 32) == frame
+        fw.call(0x0801d618)
+    assert not fw.call(read, BUFFER)
+    fw.call(0x0801d73c, BUFFER)
+    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (8, 4, 1, 2, 1, 4)
+    print("Receive errors, counters and link events with a full queue passed")
+
+
 def check_transmit(fw):
     sent = []
 
@@ -242,6 +281,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     firmware = Firmware(elf)
     check_queue(firmware)
+    check_receive(Firmware(elf))
     check_transmit(firmware)
     check_uart(firmware)
     check_spi(firmware)

@@ -1,4 +1,5 @@
 #include "dock_internal.h"
+#include "checksum.h"
 #include "driver/serial.h"
 #include "system/board.h"
 #include <string.h>
@@ -7,14 +8,6 @@ static uint8_t frame[64];
 static uint8_t size;
 static volatile uint8_t pending;
 static DockStats stats;
-
-static uint8_t checksum(const uint8_t *bytes, uint8_t length)
-{
-    uint8_t sum = 0;
-    for (uint8_t i = 0; i < length; ++i)
-        sum += bytes[i];
-    return sum;
-}
 
 static void receive_dock_frame(const uint8_t *data, uint32_t length)
 {
@@ -32,7 +25,7 @@ static void receive_dock_frame(const uint8_t *data, uint32_t length)
         ++stats.bad_length;
         return;
     }
-    uint8_t sum = checksum(data + 2, data[3]);
+    uint8_t sum = sum_bytes(data + 2, data[3]);
     uint8_t received[64];
     memcpy(received, data, length);
     if (received[length - 1] != sum) {
@@ -63,7 +56,7 @@ void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t length)
     message[3] = length + 2;
     if (length && data)
         memcpy(message + 4, data, length);
-    message[length + 4] = checksum(message + 2, length + 2);
+    message[length + 4] = sum_bytes(message + 2, length + 2);
     ++stats.sent;
     stats.last_sent = command;
     serial_write_half_duplex(message, (uint16_t)(length + 5), 0);

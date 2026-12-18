@@ -1,5 +1,6 @@
 #include "transport.h"
 #include "system/board.h"
+#include "checksum.h"
 #include "command.h"
 #include "queue.h"
 #include <string.h>
@@ -7,6 +8,36 @@
 static volatile uint8_t event_ready;
 static volatile uint8_t link_event[2];
 static TransportStats stats;
+
+static void update_link(const uint8_t *frame)
+{
+    if (frame[0] != 0x5a || frame[1] != 0xa5 || frame[2] != 0xee || frame[3] != 0xf0)
+        return;
+    link_event[0] = frame[6];
+    link_event[1] = frame[7];
+    event_ready = 1;
+}
+
+void receive_frame(const uint8_t *bytes, uint32_t size)
+{
+    ++stats.received;
+    if (!bytes || size != REPORT_SIZE) {
+        ++stats.bad_size;
+        return;
+    }
+    uint8_t frame[REPORT_SIZE];
+    memcpy(frame, bytes, sizeof(frame));
+    if (sum_bytes(frame + 2, size - 3) != frame[size - 1]) {
+        ++stats.bad_checksum;
+        return;
+    }
+
+    update_link(frame);
+    if (queue_push(&rx_queue, frame, sizeof(frame)) == 0)
+        ++stats.accepted;
+    else
+        ++stats.full;
+}
 
 int read_frame(uint8_t *frame)
 {

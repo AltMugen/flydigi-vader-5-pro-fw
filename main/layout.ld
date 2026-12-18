@@ -208,7 +208,7 @@ SECTIONS
     }
     .post_frame 0x0801d36c : { KEEP(*/protocol/legacy.o(.text.post_frame)) }
     .link 0x0801d38c : { KEEP(*/protocol/link.o(.text*)) }
-    .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
+    .transport 0x0801d4bc : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .companion 0x0801d7ac : { KEEP(*/protocol/companion.o(.text*)) }
     .input_reports 0x0801d99c : { KEEP(*/protocol/reports.o(.text*)) }
