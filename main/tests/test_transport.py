@@ -58,9 +58,81 @@ def check_transmit(fw):
     print("Transmission priority, backpressure and statistics passed")
 
 
+def check_uart(fw):
+    cpu = fw.cpu
+    cpu.mem_map(0x40013000, 4096)  # USART1
+    cpu.mem_map(0x40004000, 4096)  # USART3
+    cpu.mem_map(0x40020000, 4096)  # DMA1
+    received = []
+
+    def receive(ptr, length):
+        received.append(bytes(cpu.mem_read(ptr, length)))
+
+    callback = 0x08000600
+    fw.stub(callback, receive, 2)
+    fw.call(0x08013494, callback | 1)
+    fw.call(0x080136fc, callback | 1)
+
+    cpu.mem_write(0x40013800, struct.pack("<4I", 16, 0, 0, 16))
+    for length, available in ((6, 6), (6, 5), (100, 100), (101, 101), (6, 3)):
+        frame = bytes([0x5a, 0xa5, 0x24, length - 3]) + bytes(range(length - 4))
+        data = b"noise" + frame[:available]
+        cpu.mem_write(0x200047cc, data)
+        cpu.mem_write(0x4002005c, struct.pack("<I", 200 - len(data)))
+        fw.call(0x080134a0)
+        assert received == ([frame] if length <= 100 and available >= length else [])
+        assert cpu.mem_read(0x4002005c, 4) == struct.pack("<I", 200)
+        received.clear()
+
+    cpu.mem_write(0x40004800, struct.pack("<I", 16))
+    frame = b"\x5a\xa5" + bytes(range(30))
+    for offset in (0, 1, 67, 68):
+        cpu.mem_write(0x20004900, bytes(offset) + frame)
+        fw.call(0x08013708)
+        # The last possible start at 100 - 32 is skipped in this version.
+        assert received == ([frame] if offset < 68 else [])
+        assert cpu.mem_read(0x20004900, 100) == bytes(100)
+        assert cpu.mem_read(0x40020034, 4) == struct.pack("<I", 100)
+        received.clear()
+
+    for size in (1, 32, 100):
+        fw.call(0x080136c4, PACKET, size, 0)
+        assert cpu.mem_read(0x40020020, 4) == struct.pack("<I", 32)
+        assert cpu.mem_read(0x40020028, 4) == struct.pack("<I", PACKET)
+    print("USART1 length checks and USART3 fixed-size DMA transfers passed")
+
+
+def check_spi(fw):
+    cpu = fw.cpu
+    cpu.mem_map(0x40010000, 4096)
+    cpu.mem_map(0x40003000, 4096)
+    cpu.mem_write(0x40003c08, b"\x03\x00")
+    sent = []
+
+    def send(port, byte):
+        assert port == 0x40003c00
+        sent.append(byte)
+
+    fw.stub(0x08010ecc, send, 2)
+    fw.stub(0x08010ed0, lambda port: sent[-1] ^ 255, 1)
+    tx = bytes(range(48))
+    for size in (0, 1, 32, 48):
+        sent.clear()
+        cpu.mem_write(PACKET, tx)
+        cpu.mem_write(BUFFER, bytes(48))
+        fw.call(0x08012600, PACKET, BUFFER, size, limit=50000)
+        n = min(size, 32)
+        assert bytes(sent) == tx[:n] + bytes(n)
+        assert cpu.mem_read(PACKET, 48) == bytes(x ^ 255 for x in tx[:n]) + tx[n:]
+        assert cpu.mem_read(BUFFER, 48) == b"\xff" * n + bytes(48 - n)
+    print("Companion SPI directions, in-place exchange and transfer limit passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     firmware = Firmware(Path(sys.argv[1]).read_bytes())
     check_queue(firmware)
     check_transmit(firmware)
+    check_uart(firmware)
+    check_spi(firmware)

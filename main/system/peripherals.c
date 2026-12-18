@@ -30,17 +30,17 @@ void board_pwm_init(void)
     GPIO_WriteBit(GPIOC, GPIO_Pin_15, Bit_SET);
 }
 
-void board_transfer(uint8_t *tx, uint8_t *rx, uint32_t size)
+void board_transfer(uint8_t *tx, uint8_t *rx, uint16_t size)
 {
     spi_transfer(tx, size, rx, size);
 }
 
-void board_receive(uint8_t *rx, uint32_t size, uint8_t slow)
+void board_receive(uint8_t *rx, uint16_t size, uint8_t slow)
 {
     spi_receive(rx, size, slow);
 }
 
-void board_transfer_slow(uint8_t *tx, uint8_t *rx, uint32_t size)
+void board_transfer_slow(uint8_t *tx, uint8_t *rx, uint16_t size)
 {
     spi_transfer_slow(tx, size, rx, size);
 }

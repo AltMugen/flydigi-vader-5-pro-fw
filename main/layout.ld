@@ -100,6 +100,11 @@ SECTIONS
     .pins 0x08012d10 : { KEEP(*/system/pins.o(.text*)) }
     .pulse_width 0x08012d38 : { KEEP(*/driver/pwm.o(.text*)) }
     .intervals 0x08013044 : { KEEP(*/driver/interval.o(.text*)) }
+    .usart 0x080132fc : {
+        KEEP(*/driver/half_duplex.o(.text*))
+        KEEP(*/driver/serial.o(.text*))
+    }
+    .spi 0x08013780 : { KEEP(*/driver/spi.o(.text*)) }
     .easyflash 0x0801472c : {
         *easyflash.o(.text*)
         *ef_env.o(.text*)
@@ -203,6 +208,11 @@ SECTIONS
     }
     .pwm_ram 0x200047a4 (NOLOAD) : { KEEP(*/driver/pwm.o(.bss*)) }
     .timer_callbacks 0x200047b8 (NOLOAD) : { KEEP(*/driver/interval.o(.bss*)) }
+    .serial_ram 0x200047cc (NOLOAD) : {
+        KEEP(*/driver/half_duplex.o(.bss*))
+        KEEP(*/driver/serial.o(.bss*))
+    }
+    .spi_callback 0x20004964 (NOLOAD) : { KEEP(*/driver/spi.o(.bss*)) }
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)

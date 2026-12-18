@@ -41,9 +41,9 @@ int board_imu_init(void);
 int board_imu_sample(int16_t accel[3], int16_t gyro[3]);
 void board_pwm_init(void);
 
-void board_transfer(uint8_t *tx, uint8_t *rx, uint32_t size);
-void board_receive(uint8_t *rx, uint32_t size, uint8_t slow);
-void board_transfer_slow(uint8_t *tx, uint8_t *rx, uint32_t size);
+void board_transfer(uint8_t *tx, uint8_t *rx, uint16_t size);
+void board_receive(uint8_t *rx, uint16_t size, uint8_t slow);
+void board_transfer_slow(uint8_t *tx, uint8_t *rx, uint16_t size);
 void board_spi_init(void);
 void serial_write(uint8_t port, const uint8_t *bytes, uint32_t size, uint8_t flags);
 void serial_write_half_duplex(const uint8_t *bytes, uint32_t size);
