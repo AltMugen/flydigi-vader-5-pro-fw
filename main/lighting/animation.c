@@ -1,9 +1,5 @@
 #include <stdint.h>
 
-const uint8_t indicator_leds[4] = {
-    3, 2, 5, 1,
-};
-
 const uint8_t strip_leds[6] = {
     2, 2, 1, 4, 5, 3,
 };

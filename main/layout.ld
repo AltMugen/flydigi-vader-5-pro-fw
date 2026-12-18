@@ -288,10 +288,21 @@ SECTIONS
     .display_upload 0x08026878 : { KEEP(*/lighting/display.o(.text.send_animation .text.send_colors)) }
     .board_protocol 0x08026cf4 : { KEEP(*/protocol/board.o(.text.identify_board .text.board_version .text.board_select .text.board_pair)) }
     .board_upload 0x080270dc : { KEEP(*/protocol/board.o(.text.upload_animation .text.upload_colors)) }
+    .power_sequence 0x080270ec : { KEEP(*/system/sequence.o(.text*)) }
+    .mode_handlers 0x080272e0 : {
+        KEEP(*/system/power_poll.o(.text.enter_suspend .text.select_low_power .text.select_wake .text.select_off))
+        KEEP(*/system/power_poll.o(.text*))
+    }
+    .mode_state 0x08027540 : { KEEP(*/system/power_modes.o(.text*)) }
+    .controller_power 0x080275a4 : {
+        KEEP(*/system/power.o(.text.stop_controller))
+        KEEP(*/system/power_state.o(.text*))
+    }
     .power_requests 0x080279cc : {
         KEEP(*/system/requests.o(.text*))
         KEEP(*/system/power.o(.text*))
     }
+    .companion_power 0x08027c90 : { KEEP(*/system/companion_power.o(.text*)) }
     .sleep 0x08027d5c : {
         KEEP(*/system/sleep.o(.text*))
         KEEP(*/system/wake.o(.text*))
@@ -359,6 +370,7 @@ SECTIONS
         KEEP(*/lighting/palette.o(.rodata*))
         KEEP(*/system/pairing.o(.rodata*))
         KEEP(*/lighting/animation.o(.rodata*))
+        KEEP(*/system/sequence.o(.rodata*))
         KEEP(*/system/power_modes.o(.rodata*))
         KEEP(*/mapping/version.o(.rodata*))
         KEEP(*/mapping/errors.o(.rodata*))
@@ -388,6 +400,7 @@ SECTIONS
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
     .sweep_gain 0x2000433c : AT(_sidata + 0x433c) { KEEP(*/haptics/test.o(.data*)) }
     .display_defaults 0x2000433d : AT(_sidata + 0x433d) { KEEP(*/lighting/display.o(.data*)) }
+    .companion_defaults 0x20004340 : AT(_sidata + 0x4340) { KEEP(*/system/companion_power.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
@@ -492,7 +505,14 @@ SECTIONS
     .factory_ram 0x20007510 (NOLOAD) : { KEEP(*/system/factory.o(.bss*)) }
     .motor_test_state 0x20007520 (NOLOAD) : { KEEP(*/haptics/test.o(.bss*)) }
     .display_state 0x2000753c (NOLOAD) : { KEEP(*/lighting/display.o(.bss*)) }
+    .sequence_state 0x200077ea (NOLOAD) : {
+        KEEP(*/system/sequence.o(.bss*))
+        KEEP(*/system/power_poll.o(.bss*))
+        KEEP(*/system/power_modes.o(.bss*))
+    }
+    .power_state 0x20007802 (NOLOAD) : { KEEP(*/system/power_state.o(.bss*)) }
     .power_pending 0x20007818 (NOLOAD) : { KEEP(*/system/requests.o(.bss*)) }
+    .companion_state 0x20007821 (NOLOAD) : { KEEP(*/system/companion_power.o(.bss*)) }
     .wake_flags 0x20007823 (NOLOAD) : { KEEP(*/system/wake.o(.bss*)) }
     .sleep_timers 0x20007828 (NOLOAD) : {
         KEEP(*/system/sleep.o(.bss*))

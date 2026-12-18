@@ -1,10 +1,10 @@
 #include "wake.h"
 #include <string.h>
 
-uint8_t wake_checksum(const uint8_t *data, uint8_t size)
+uint8_t wake_checksum(const uint8_t *data, uint16_t size)
 {
     uint8_t sum = 0;
-    for (uint8_t i = 0; i < size; ++i)
+    for (uint16_t i = 0; i < size; ++i)
         sum += data[i];
     return sum;
 }
