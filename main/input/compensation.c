@@ -14,6 +14,19 @@ static inline int shift_axis(uint8_t travel, int scale, int offset)
     return shift / 255 + offset;
 }
 
+void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
+{
+    if (!x || !y)
+        return;
+
+    int dx = shift_axis(travel, 128, -2);
+    int dy = shift_axis(travel, -294, 16);
+    /* The horizontal correction is never negative. */
+    int sx = *x - dx;
+    *x = sx < INT16_MIN ? INT16_MIN : sx;
+    *y = clamp_axis(*y - dy);
+}
+
 void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
 {
     if (!x || !y)

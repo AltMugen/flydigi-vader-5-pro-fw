@@ -1,21 +1,6 @@
 #include "stick.h"
 #include <string.h>
 
-static inline void reset_axis(CenterWindow *axis, uint16_t window)
-{
-    axis->sum = 0;
-    axis->minimum = 0;
-    axis->maximum = 0;
-    axis->remaining = window;
-    axis->started = 0;
-}
-
-static inline void reset_windows(StickCalibration *cal)
-{
-    for (unsigned i = 0; i < 4; ++i)
-        reset_axis(&cal->axis[i], cal->window);
-}
-
 static inline int32_t magnitude_between(int32_t a, int32_t b)
 {
     int32_t distance = a - b;
@@ -68,7 +53,7 @@ void stick_init(StickCalibration *cal)
     cal->rt_min = 7090;
     cal->rt_max = 21812;
     rebound_init(&cal->rebound);
-    cal->previous_state = -1;
+    cal->previous_state = UINT32_MAX;
 }
 
 void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *maximum,
@@ -76,7 +61,7 @@ void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *ma
 {
     if (!cal || !minimum || !maximum || !center)
         return;
-    for (uint8_t i = 0; i < 4; ++i) {
+    for (int i = 0; i < 4; ++i) {
         if (mask & (uint8_t)(1 << i)) {
             cal->minimum[i] = minimum[i];
             cal->maximum[i] = maximum[i];
@@ -85,7 +70,7 @@ void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *ma
     }
     reset_windows(cal);
     rebound_init(&cal->rebound);
-    cal->elapsed[0] = cal->elapsed[1] = 0;
+    memset(cal->previous, 0, sizeof cal->previous);
 }
 
 void stick_begin(StickCalibration *cal)
@@ -121,7 +106,7 @@ void stick_finish(StickCalibration *cal)
     }
     cal->calibrating = 0;
     reset_windows(cal);
-    cal->elapsed[0] = cal->elapsed[1] = 0;
+    memset(cal->previous, 0, sizeof cal->previous);
 }
 
 void stick_cancel(StickCalibration *cal)

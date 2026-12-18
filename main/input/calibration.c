@@ -59,7 +59,7 @@ void calibration_begin(void)
     calibration.lt_min = calibration.rt_min = UINT16_MAX;
     calibration.lt_max = calibration.rt_max = 0;
     calibration.coverage = 0;
-    memset(calibration.extrema, 0, 4);
+    memset(calibration.center_logged, 0, sizeof calibration.center_logged);
     gyro_offsets(&calibration.gyro, calibration.bias, calibration.accel);
     calibration.active = 1;
     calibration.remaining_ms = 60000;
@@ -123,9 +123,9 @@ void calibration_init(void)
     trigger_guard_init(&calibration.guard);
     trigger_stops_init(&calibration.stops);
     gyro_reset(&calibration.gyro);
-    calibration.initialized = 0;
+    calibration.gyro_saved = 0;
     calibration.rt_min = calibration.lt_min = UINT16_MAX;
-    calibration.reported = 0;
+    calibration.buttons_seen = 0;
 
     const StickRecord *stick = stick_record();
     if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {

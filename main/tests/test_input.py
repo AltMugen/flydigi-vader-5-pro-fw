@@ -220,15 +220,22 @@ def check_trigger_compensation(fw):
     def clamp(x):
         return min(32767, max(-32768, x))
 
-    for travel in range(256):
-        dx = 1 - (28 * travel + 127) // 255 if travel > 2 else 0
-        dy = -1 - (27 * travel + 127) // 255 if travel > 2 else 0
-        for x, y in ((0, 0), (32767, 32767), (-32768, -32768)):
-            fw.cpu.mem_write(BUFFER, struct.pack("<hh", x, y))
-            fw.call(0x20002064, travel, BUFFER, BUFFER + 2)
-            actual = struct.unpack("<hh", fw.cpu.mem_read(BUFFER, 4))
-            assert actual == (clamp(x - dx), clamp(y - dy))
-    print("Right stick compensation at every trigger position passed")
+    def correction(travel, slope, offset):
+        if travel <= 2:
+            return 0
+        distance = (abs(slope) * travel + 127) // 255
+        return offset + (distance if slope > 0 else -distance)
+
+    for entry, kx, bx, ky, by in ((0x20001fe8, 128, -2, -294, 16), (0x20002064, -28, 1, -27, -1)):
+        for travel in range(256):
+            dx = correction(travel, kx, bx)
+            dy = correction(travel, ky, by)
+            for x, y in ((0, 0), (32767, 32767), (-32768, -32768)):
+                fw.cpu.mem_write(BUFFER, struct.pack("<hh", x, y))
+                fw.call(entry, travel, BUFFER, BUFFER + 2)
+                actual = struct.unpack("<hh", fw.cpu.mem_read(BUFFER, 4))
+                assert actual == (clamp(x - dx), clamp(y - dy))
+    print("Both sticks compensated at every trigger position")
 
 
 def check_trigger_stops(fw):

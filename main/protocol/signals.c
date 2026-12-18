@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 static uint8_t pairing, connected, menu_home, factory;
-static uint8_t result, calibration_active, coverage, left, right;
+static uint8_t result, calibration_error, coverage, centered, gyro_calibrated;
 
 void signal_pairing(void)
 {
@@ -22,14 +22,14 @@ void signal_menu_home(void)
     menu_home = 1;
 }
 
-void signal_factory_result(uint8_t status, uint8_t active, uint8_t covered,
-                           uint8_t left_result, uint8_t right_result)
+void signal_factory_result(uint8_t status, uint8_t error, uint8_t covered,
+                           uint8_t centered_axes, uint8_t gyro_ready)
 {
     result = status;
-    calibration_active = active;
+    calibration_error = error;
     coverage = covered;
-    left = left_result;
-    right = right_result;
+    centered = centered_axes;
+    gyro_calibrated = gyro_ready;
     factory = 1;
 }
 
@@ -53,7 +53,7 @@ void process_signals(void)
     }
     if (factory) {
         uint8_t frame[REPORT_SIZE];
-        uint8_t data[] = {2, 2, calibration_active, 1, coverage, left, right};
+        uint8_t data[] = {2, 2, calibration_error, 1, coverage, centered, gyro_calibrated};
         factory = 0;
         build_reply(0xfa, result, result ? NULL : data, result ? 0 : sizeof(data), frame);
         post_frame(0, frame, 1);

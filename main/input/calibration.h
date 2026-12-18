@@ -28,11 +28,12 @@ typedef struct {
     int16_t bias[3], accel[3];
     uint8_t coverage, factory, had_bias;
     int16_t saved_bias[3], saved_accel[3];
-    uint8_t extrema[8];
-    uint8_t reported;
+    uint8_t center_logged[4];
+    uint32_t previous_buttons;
+    uint8_t buttons_seen;
     TriggerGuard guard;
     TriggerStops stops;
-    uint8_t initialized;
+    uint8_t gyro_saved;
 } Calibration;
 
 _Static_assert(sizeof(StickRecord) == 60 && sizeof(GyroRecord) == 16, "calibration records");

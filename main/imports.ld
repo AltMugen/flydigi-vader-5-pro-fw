@@ -71,5 +71,6 @@ init_motion_curve = 0x0802e195;
 trace_string_format = 0x080350c4;
 process_calibration = 0x200001c1;
 ram_correct_radius = 0x200012c1;
+rebound_filter = 0x20001561;
 ram_merge_actions = 0x20002261;
 ram_transform_axes = 0x200025e9;

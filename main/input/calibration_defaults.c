@@ -1,5 +1,5 @@
 #include <stdint.h>
 
-const uint8_t quadrant_mask[4] = {1, 2, 4, 8};
+const uint8_t axis_mask[4] = {1, 2, 4, 8};
 
-const uint16_t empty_extrema[4] = {0};
+const int16_t zero_bias[3] = {0};
