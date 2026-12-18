@@ -3,9 +3,6 @@ import struct
 import sys
 from pathlib import Path
 
-import unicorn as uc
-from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
-
 from test_command import BUFFER, PACKET, Firmware
 
 RX_QUEUE = 0x20003304
@@ -38,13 +35,11 @@ def check_queue(fw):
 def check_transmit(fw):
     sent = []
 
-    def serial_write(cpu, address, size, data):
-        port, source, length, flags = (cpu.reg_read(UC_ARM_REG_R0 + i) for i in range(4))
+    def serial_write(port, source, length, flags):
         assert (port, length, flags) == (0, 32, 0)
-        sent.append(bytes(cpu.mem_read(source, length)))
-        cpu.reg_write(UC_ARM_REG_PC, cpu.reg_read(UC_ARM_REG_LR))
+        sent.append(bytes(fw.cpu.mem_read(source, length)))
 
-    hook = fw.cpu.hook_add(uc.UC_HOOK_CODE, serial_write, begin=SERIAL_WRITE, end=SERIAL_WRITE)
+    hook = fw.stub(SERIAL_WRITE, serial_write, 4)
     fw.call(0x0801d724)
     for i in range(6):
         fw.cpu.mem_write(PACKET, bytes([i]) * 32)

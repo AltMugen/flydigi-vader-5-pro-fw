@@ -113,6 +113,7 @@ read_counters = 0x080206d9;
 read_trace = 0x080206f9;
 handle_legacy = 0x08020c1d;
 link_state = 0x08021ab9;
+convert_mapping = 0x08023721;
 post_link_ready = 0x08024469;
 transition_busy = 0x08024505;
 select_output = 0x0802669d;

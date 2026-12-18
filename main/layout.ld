@@ -103,6 +103,8 @@ SECTIONS
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
     .snapshot 0x08020730 : { KEEP(*/protocol/snapshot.o(.text*)) }
     .storage_keys 0x0802312c : { KEEP(*/storage/keys.o(.text*)) }
+    .cache 0x08023140 : { KEEP(*/storage/cache.o(.text*)) }
+    .blobs 0x08023b14 : { KEEP(*/storage/blobs.o(.text*)) }
     .presets 0x08023d1c : {
         KEEP(*/storage/profile.o(.text*))
         KEEP(*/lighting/presets.o(.text*))
@@ -172,6 +174,7 @@ SECTIONS
     .timer_map 0x200031cc : AT(_sidata + 0x31cc) { KEEP(*/system/timers.o(.data*)) }
     .backup 0x200031e4 : AT(_sidata + 0x31e4) { */storage/region.o(.data*) }
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
+    .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }

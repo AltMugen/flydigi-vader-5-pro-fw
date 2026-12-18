@@ -24,7 +24,17 @@ class Firmware:
         for _, address, data in sections(elf):
             cpu.mem_write(address, data)
 
-    def call(self, entry, *args):
+    def stub(self, entry, function, nargs):
+        def handler(cpu, address, size, data):
+            args = [cpu.reg_read(UC_ARM_REG_R0 + i) for i in range(nargs)]
+            result = function(*args)
+            if result is not None:
+                cpu.reg_write(UC_ARM_REG_R0, result & 0xffffffff)
+            cpu.reg_write(UC_ARM_REG_PC, cpu.reg_read(UC_ARM_REG_LR))
+
+        return self.cpu.hook_add(uc.UC_HOOK_CODE, handler, begin=entry, end=entry)
+
+    def call(self, entry, *args, limit=3000):
         cpu = self.cpu
         for i, value in enumerate(args[:4]):
             cpu.reg_write(UC_ARM_REG_R0 + i, value)
@@ -32,7 +42,7 @@ class Firmware:
             cpu.mem_write(STACK + 4 * i, struct.pack("<I", value))
         cpu.reg_write(UC_ARM_REG_SP, STACK)
         cpu.reg_write(UC_ARM_REG_LR, END | 1)
-        cpu.emu_start(entry | 1, END, count=3000)
+        cpu.emu_start(entry | 1, END, count=limit)
         assert cpu.reg_read(UC_ARM_REG_PC) == END
         assert cpu.reg_read(UC_ARM_REG_SP) == STACK
         return cpu.reg_read(UC_ARM_REG_R0)
