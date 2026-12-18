@@ -139,11 +139,8 @@ SECTIONS
     .usb_image 0x0801725c : { KEEP(*/usb/image.o(.text*)) }
     .usb_features 0x080173d0 : { KEEP(*/usb/features.o(.text*)) }
     .input_debounce 0x080174f4 : { KEEP(*/input/debounce.o(.text*)) }
-    .input_setup 0x08017550 : { KEEP(*/input/process.o(.text.input_filters_init .text.override_battery)) }
-    .input_readback 0x080177c8 : {
-        KEEP(*/input/process.o(.text*))
-        KEEP(*/input/gauge.o(.text.battery_gauge_init .text.battery_set_voltage .text.battery_voltage))
-    }
+    .input_setup 0x08017550 : { KEEP(*/input/process.o(.text*)) }
+    .input_gauge 0x080177e0 : { KEEP(*/input/gauge.o(.text.battery_gauge_init .text.battery_set_voltage .text.battery_voltage)) }
     .button_init 0x080178d8 : { KEEP(*/input/gauge.o(.text*)) }
     .input_filter_init 0x080178e4 : { KEEP(*/input/filter.o(.text.axis_filter_init)) }
     .input_scan 0x080178f8 : {

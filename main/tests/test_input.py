@@ -72,6 +72,41 @@ def check_input_defaults(fw):
     print("Initial switch state and battery voltage override passed")
 
 
+def check_mode_switch(fw):
+    events = []
+    fw.stub(0x08011594, lambda: 0, 0)
+    fw.stub(0x08021ab8, lambda: BUFFER, 0)
+    fw.stub(0x08027634, lambda target, old, new: events.append((target, old, new)), 3)
+    fw.call(0x08017550)
+
+    def sample(mode, count):
+        fw.cpu.mem_write(INPUTS + 37, bytes([mode << 1 | 1]))
+        for _ in range(count):
+            fw.call(0x080175a8, INPUTS)
+
+    sample(1, 7)
+    sample(3, 1)
+    sample(1, 7)
+    assert fw.call(0x080177c8) == 255
+    sample(1, 1)
+    assert fw.call(0x080177c8) == 1 and not events
+    previous = 1
+    for link_mode in (6, 0, 2, 5):
+        fw.cpu.mem_write(BUFFER, bytes([link_mode]))
+        for mode in (2, 3, 4, 5, 6, 7, 1):
+            sample(mode, 7)
+            sample(0, 2)  # A missing sample preserves the pending count.
+            assert fw.call(0x080177c8) == previous
+            total = len(events)
+            sample(mode, 5)
+            assert fw.call(0x080177c8) == mode
+            target = {1: 1, 2: 6 if link_mode == 6 else 2, 3: 5}.get(mode, link_mode)
+            assert events[total:] == [(target, previous, mode)]
+            assert fw.call(0x080177d4) == len(events)
+            previous = mode
+    print("Mode switch debounce, gaps, initial selection and link notifications passed")
+
+
 def check_motion(fw):
     def sample(accel, gyro):
         fw.cpu.mem_write(accel, struct.pack("<3h", 12, -24, 3000))
@@ -260,6 +295,7 @@ if __name__ == "__main__":
     check_debounce(Firmware(elf))
     check_scan(Firmware(elf))
     check_input_defaults(Firmware(elf))
+    check_mode_switch(Firmware(elf))
     check_motion(Firmware(elf))
     check_filter(Firmware(elf))
     check_stick_calibration(Firmware(elf))
