@@ -63,10 +63,10 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode,
         program.press = data[1];
         program.release = data[2];
         program.sustained = data[3];
-        program.flags = data[4];
+        program.gap = data[4];
         program.gain = data[5];
-        program.attack = data[6];
-        program.decay = data[7];
+        program.start_gain = data[6];
+        program.end_gain = data[7];
         program.effect = data[8];
         program.release_effect = data[9];
         if (!program.sustained && program.release >= program.press)

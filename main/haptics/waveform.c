@@ -1,7 +1,7 @@
 /* Signed Q15 carrier samples and quarter-wave sine lookup. */
-#include <stdint.h>
+#include "waveform.h"
 
-const int16_t quarter_sine[257] = {
+static const int16_t quarter_sine[257] = {
     0, 201, 402, 603, 804, 1005, 1206, 1407, 1608, 1809,
     2009, 2210, 2410, 2611, 2811, 3012, 3212, 3412, 3612, 3811,
     4011, 4210, 4410, 4609, 4808, 5007, 5205, 5404, 5602, 5800,
@@ -30,7 +30,7 @@ const int16_t quarter_sine[257] = {
     32745, 32752, 32757, 32761, 32765, 32766, 32767,
 };
 
-const int16_t carrier_66[66] = {
+static const int16_t carrier_66[66] = {
     0, 10808, 20281, 27253, 30863, 30662, 26678, 19404, 9735, -1136,
     -11867, -21134, -27792, -31020, -30421, -26071, -18500, -8648, 2271, 12911,
     21956, 28292, 31138, 30144, 25425, 17571, 22432, 28575, 31188, 29955,
@@ -40,7 +40,7 @@ const int16_t carrier_66[66] = {
     -31051, -30362, -25923, -18287, -8395, 0,
 };
 
-const int16_t carrier_120[120] = {
+static const int16_t carrier_120[120] = {
     -231, -10340, -19419, -26568, -31074, -32490, -30674, -25807, -18374, -9113,
     1053, 11116, 20072, 27032, 31304, 32463, 30393, 25299, 17690, 8321,
     -1875, -11885, -20712, -27480, -31515, -32415, -30092, -24775, -16995, -7524,
@@ -55,7 +55,7 @@ const int16_t carrier_120[120] = {
     6320, 12894, 18186, 21670, 22998, 22038, 18887, 13858, 7450, 301,
 };
 
-const int16_t carrier_192[192] = {
+static const int16_t carrier_192[192] = {
     12209, 17194, 21563, 25159, 27854, 29551, 30190, 29746, 28237, 25716,
     22273, 18033, 13147, 7789, 2152, -3561, -9147, -14406, -19148, -23204,
     -26429, -28707, -29956, -30132, -29228, -27278, -24349, -20549, -16012, -10901,
@@ -78,23 +78,112 @@ const int16_t carrier_192[192] = {
     11992, 0,
 };
 
-const int16_t square_wave[32] = {
+static const int16_t square_wave[32] = {
     -32767, -32767, -32767, -32767, 32767, 32767, 32767, 32767, -32767, -32767,
     -32767, -32767, 32767, 32767, 32767, 32767, -32767, -32767, -32767, -32767,
     32767, 32767, 32767, 32767, -32767, -32767, -32767, -32767, 32767, 32767,
     32767, 32767,
 };
 
-const int16_t stepped_ramp[32] = {
+static const int16_t stepped_ramp[32] = {
     -32767, -30000, -24000, -16000, -8000, -2000, 0, 2000, 8000, 16000,
     24000, 30000, 32767, 30000, 24000, 16000, 8000, 2000, 0, -2000,
     -8000, -16000, -24000, -30000, -32767, -30000, -24000, -16000, -8000, -2000,
     0, 2000,
 };
 
-const int16_t four_phase[32] = {
+static const int16_t four_phase[32] = {
     0, 32767, 0, -32767, 0, 32767, 0, -32767, 0, 32767,
     0, -32767, 0, 32767, 0, -32767, 0, 32767, 0, -32767,
     0, 32767, 0, -32767, 0, 32767, 0, -32767, 0, 32767,
     0, -32767,
 };
+
+/* Mirror one quadrant of the sine table and interpolate its six fractional bits. */
+static int16_t sine(uint32_t phase)
+{
+    unsigned quadrant = phase >> 30;
+    unsigned index = (phase >> 22) & 255;
+    int fraction = (phase >> 14) & 252;
+    int16_t a, b;
+    switch (quadrant) {
+    case 0:
+        a = quarter_sine[index];
+        b = quarter_sine[index + 1];
+        break;
+    case 1:
+        a = quarter_sine[256 - index];
+        b = quarter_sine[255 - index];
+        break;
+    case 2:
+        a = -quarter_sine[index];
+        b = -quarter_sine[index + 1];
+        break;
+    default:
+        a = -quarter_sine[256 - index];
+        b = -quarter_sine[255 - index];
+        break;
+    }
+    return a + (((b - a) * fraction) >> 8);
+}
+
+static int16_t carrier(const int16_t *table, unsigned length, uint32_t phase)
+{
+    uint32_t position = phase * length;
+    unsigned index = position >> 16;
+    int fraction = position & 0xffff;
+    unsigned next = index + 1;
+    if (next >= length)
+        next = 0;
+    int16_t a = table[index], b = table[next];
+    return a + (((b - a) * fraction) >> 16);
+}
+
+int16_t wave_sample(uint8_t shape, uint32_t phase)
+{
+    uint32_t cycle = phase << 16;
+    switch (shape) {
+    case 0: return sine(cycle);
+    case 1: return cycle & 0x80000000 ? -32767 : 32767;
+    case 2: return (uint16_t)phase - 32768;
+    case 3: {
+        uint32_t ramp = phase & 65535;
+        if (ramp & 0x8000)
+            ramp = 65535 - ramp;
+        return (ramp - 16384) * 2;
+    }
+    default:
+        break;
+    }
+    uint16_t pos = cycle >> 16;
+    unsigned index = cycle >> 27;
+    switch (shape) {
+    case 4: return carrier(carrier_66, 66, pos);
+    case 5: return carrier(carrier_120, 120, pos);
+    /* This carrier wraps before the last entry. */
+    case 6: return carrier(carrier_192, 191, pos);
+    case 7: return square_wave[index];
+    case 8: return stepped_ramp[index];
+    case 9: return four_phase[index];
+    default: return 0;
+    }
+}
+
+int16_t render_wave(uint8_t shape, float hz, float gain, uint32_t rate, uint32_t *phase)
+{
+    if (!phase || !rate || hz <= 0)
+        return 0;
+    if (hz < 1)
+        hz = 1;
+    if (hz > 255)
+        hz = 255;
+    if (gain < 0)
+        gain = 0;
+    if (gain > 1)
+        gain = 1;
+    int amplitude = gain * 32767;
+    int sample = wave_sample(shape, *phase);
+    uint32_t increment = hz * 65536 / rate;
+    *phase += increment ? increment : 1;
+    return (sample * amplitude) >> 15;
+}

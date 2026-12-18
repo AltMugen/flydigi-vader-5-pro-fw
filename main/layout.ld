@@ -176,8 +176,26 @@ SECTIONS
     .pulse 0x0801a2bc : { KEEP(*/haptics/pulse.o(.text*)) }
     .motor_stats 0x0801a5b8 : { KEEP(*/haptics/stats.o(.text*)) }
     .motor_stream 0x0801ac50 : { KEEP(*/haptics/stream.o(.text*)) }
+    .bands 0x0801acf0 : { KEEP(*/haptics/bands.o(.text.reset_bands .text.bands_init)) }
+    .oscillators 0x0801aef8 : {
+        KEEP(*/haptics/bands.o(.text.render_band))
+        KEEP(*/haptics/waveform.o(.text*))
+        KEEP(*/haptics/rumble.o(.text*))
+    }
+    .duty 0x0801b418 : {
+        KEEP(*/haptics/duty.o(.text*))
+        KEEP(*/haptics/playback.o(.text.update_edges .text.next_sample))
+    }
+    .playback 0x0801b6c8 : {
+        KEEP(*/haptics/playback.o(.text*))
+        KEEP(*/haptics/selection.o(.text*))
+    }
     .motors 0x0801ba4c : { KEEP(*/haptics/motor.o(.text*)) }
-    .grips 0x0801c158 : { KEEP(*/haptics/grips.o(.text.set_grip_mode .text.grip_motor_init .text.set_grip_levels)) }
+    .trigger_control 0x0801ba74 : { KEEP(*/haptics/triggers.o(.text.drive_triggers .text.trigger_motor_init .text.load_trigger_program .text.trigger_reset)) }
+    .grip_control 0x0801c0b4 : {
+        KEEP(*/haptics/triggers.o(.text.write_trigger_samples))
+        KEEP(*/haptics/grips.o(.text.grip_level .text.set_grip_mode .text.grip_motor_init .text.set_grip_levels))
+    }
     .stop_grip_motor 0x0801c688 : { KEEP(*/haptics/grips.o(.text.silence_grips)) }
     .protocol_signals 0x0801cd98 : { KEEP(*/protocol/signals.o(.text*)) }
     .transfers 0x0801cebc : {
@@ -305,8 +323,8 @@ SECTIONS
         KEEP(*/input/remap_messages.o(.rodata*))
         KEEP(*/input/shortcut_map.o(.rodata*))
         KEEP(*/input/trigger_defaults.o(.rodata*))
-        KEEP(*/haptics/curves.o(.rodata*))
-        KEEP(*/haptics/samples.o(.rodata*))
+        KEEP(*/haptics/bands.o(.rodata*))
+        KEEP(*/haptics/waveform.o(.rodata*))
         KEEP(*/haptics/effects.o(.rodata*))
         KEEP(*/haptics/selection.o(.rodata*))
         KEEP(*/haptics/levels.o(.rodata*))
@@ -417,6 +435,12 @@ SECTIONS
         KEEP(*/haptics/pulse.o(.bss*))
         KEEP(*/haptics/stats.o(.bss*))
         KEEP(*/haptics/stream.o(.bss*))
+    }
+    .rumble_state 0x2000595c (NOLOAD) : {
+        KEEP(*/haptics/bands.o(.bss*))
+        KEEP(*/haptics/rumble.o(.bss*))
+        KEEP(*/haptics/duty.o(.bss*))
+        KEEP(*/haptics/playback.o(.bss*))
     }
     .grip_state 0x20005d88 (NOLOAD) : { KEEP(*/haptics/grips.o(.bss*)) }
     .protocol_pending 0x20005e40 (NOLOAD) : { KEEP(*/protocol/signals.o(.bss*)) }

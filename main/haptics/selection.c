@@ -1,5 +1,6 @@
 /* Select the sample and gain for each pair of input ranges. */
 #include "waveform.h"
+#include "motor.h"
 
 const EffectRange sustained_effects[21] = {
     {  1,  50,   1,   7, 8, 150}, {  1,  50,   8,  13, 7, 180},
@@ -20,3 +21,7 @@ const EffectRange short_effects[6] = {
     { 91, 150,   1, 100, 1, 210}, { 91, 150, 101, 255, 6, 220},
     {151, 255,   1, 100, 1, 230}, {151, 255, 101, 255, 6, 255},
 };
+
+void ranges_init(void)
+{
+}

@@ -1,0 +1,222 @@
+#include "motor.h"
+#include "waveform.h"
+#include <string.h>
+
+enum { IDLE, PLAYING, GAP };
+
+typedef struct {
+    uint8_t press, release, sustained, gap;
+    uint8_t gain, start_gain, end_gain;
+    const Effect *down, *up, *active;
+    uint8_t state;
+    uint16_t index, remaining;
+    uint8_t previous, pressed, level, engaged;
+} Playback;
+
+static Playback players[2];
+static volatile uint8_t started;
+
+static uint8_t scale(uint8_t level, uint8_t gain)
+{
+    int value = (uint32_t)level * gain;
+    return value >= (256u << 6) ? 255 : (uint8_t)(value >> 6);
+}
+
+static uint8_t clamp(int value)
+{
+    if (value > 255)
+        value = 255;
+    else if (value < 0)
+        value = 0;
+    return (uint8_t)value;
+}
+
+static uint8_t gain_at(const Playback *p, uint8_t position)
+{
+    if (p->release <= p->press)
+        return p->start_gain;
+    uint16_t offset = position - p->press;
+    uint16_t span = p->release - p->press;
+    int level = p->start_gain + (p->end_gain - p->start_gain) * offset / span;
+    if (level < 0)
+        level = 0;
+    if (level > 255)
+        level = 255;
+    return (uint8_t)level;
+}
+
+static void begin(Playback *p, const Effect *effect, uint8_t level)
+{
+    if (!effect || !effect->length)
+        return;
+    p->active = effect;
+    p->state = PLAYING;
+    p->index = 0;
+    p->level = level;
+}
+
+/* One-shot programs play a separate sample at each threshold crossing. */
+static void update_edges(Playback *p, uint8_t position)
+{
+    if (p->previous == 255) {
+        p->previous = position;
+        return;
+    }
+    uint8_t previous = p->previous;
+    p->previous = position;
+    if (!p->pressed) {
+        if (previous < p->press && position >= p->press) {
+            p->pressed = 1;
+            uint8_t value = scale(p->gain, p->start_gain);
+            started = 1;
+            begin(p, p->down, value);
+            return;
+        }
+    } else {
+        if (previous > p->release && position <= p->release) {
+            p->pressed = 0;
+            uint8_t value = scale(p->gain, p->end_gain);
+            started = 1;
+            begin(p, p->up, value);
+            return;
+        }
+    }
+    if (p->state == PLAYING && p->active && p->index >= p->active->length) {
+        p->state = IDLE;
+        p->active = NULL;
+    }
+}
+
+static uint8_t next_sample(Playback *p)
+{
+    if (p->state != PLAYING || !p->active)
+        return 128;
+    if (p->index >= p->active->length) {
+        if (!p->sustained) {
+            p->state = IDLE;
+            p->active = NULL;
+            return 128;
+        }
+        if (p->gap) {
+            p->state = GAP;
+            p->remaining = p->gap;
+            return 128;
+        }
+        p->index = 0;
+    }
+    int value = 128 + (p->active->samples[p->index] - 128) * p->level / 64;
+    ++p->index;
+    return clamp(value);
+}
+
+/* Sustained programs use press and release as the ends of a travel range. */
+void update_loop(Playback *p, uint8_t position);
+
+void effects_init(void)
+{
+    Playback player;
+    memset(&player, 0, sizeof player);
+    player.previous = 255;
+    players[0] = player;
+    players[1] = player;
+}
+
+void load_effect(uint8_t side, const TriggerProgram *program)
+{
+    if (side > 1 || !program)
+        return;
+    Playback *p = &players[side];
+    p->press = program->press;
+    p->release = program->release;
+    p->sustained = program->sustained;
+    p->gap = program->gap;
+    p->gain = program->gain;
+    p->start_gain = program->start_gain;
+    p->end_gain = program->end_gain;
+    p->down = program->effect < 10 ? effects[program->effect] : NULL;
+    p->up = program->release_effect < 10 ? effects[program->release_effect] : NULL;
+    p->active = NULL;
+    p->state = IDLE;
+    p->index = 0;
+    p->remaining = 0;
+    p->previous = 255;
+    p->pressed = 0;
+    p->level = 64;
+}
+
+uint8_t trigger_engaged(uint8_t side, uint8_t value)
+{
+    if (side > 1)
+        return value;
+    Playback *p = &players[side];
+    if (!p->press && !p->release)
+        return value;
+    if (!p->engaged) {
+        if (value < p->press)
+            return 0;
+        p->engaged = 1;
+        return 255;
+    } else {
+        uint8_t release = p->release;
+        if (!release || release >= p->press) {
+            if (p->press <= 10)
+                return 255;
+            release = p->press - 10;
+        }
+        if (value >= release)
+            return 255;
+        p->engaged = 0;
+        return 0;
+    }
+}
+
+void reset_effect(uint8_t side)
+{
+    if (side > 1)
+        return;
+    Playback *p = &players[side];
+    p->state = IDLE;
+    p->active = NULL;
+    p->index = 0;
+    p->remaining = 0;
+    p->previous = 255;
+    p->pressed = 0;
+    p->engaged = 0;
+}
+
+static inline void update_player(Playback *p, uint8_t position)
+{
+    if (p->sustained) {
+        update_loop(p, position);
+        p->level = scale(gain_at(p, position), p->gain);
+    } else {
+        update_edges(p, position);
+    }
+}
+
+static void stop(Playback *p)
+{
+    p->state = IDLE;
+    p->active = NULL;
+    p->index = 0;
+}
+
+uint8_t render_effect(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out,
+                      uint8_t *left_out, uint8_t *right_out)
+{
+    if (lt <= 5)
+        stop(&players[0]);
+    if (rt <= 5)
+        stop(&players[1]);
+    update_player(&players[0], lt);
+    update_player(&players[1], rt);
+    for (unsigned i = 0; i < 2; ++i) {
+        lt_out[i] = next_sample(&players[0]);
+        rt_out[i] = next_sample(&players[1]);
+        left_out[i] = 128;
+        right_out[i] = 128;
+    }
+    uint8_t result = started;
+    started = 0;
+    return result;
+}

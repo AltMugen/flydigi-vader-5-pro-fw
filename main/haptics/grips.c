@@ -1,10 +1,28 @@
 #include "motor.h"
+#include "waveform.h"
 #include "driver/motors.h"
 #include "driver/pins.h"
 
 uint8_t left_level, right_level;
 uint32_t left_phase, right_phase;
 uint8_t grip_modes[2];
+
+uint8_t grip_level(uint8_t side, uint8_t level)
+{
+    const LevelPoint *curve = side == 0 ? weak_levels : strong_levels;
+    if (!level)
+        return curve[0].output;
+    for (unsigned i = 1; i < 13; ++i) {
+        if (level <= curve[i].input) {
+            const LevelPoint *a = &curve[i - 1], *b = &curve[i];
+            uint16_t span = b->input - a->input;
+            uint16_t rise = b->output - a->output;
+            uint16_t offset = level - a->input;
+            return a->output + (offset * rise + span / 2) / span;
+        }
+    }
+    return curve[12].output;
+}
 
 void set_grip_mode(uint8_t side, uint8_t mode)
 {

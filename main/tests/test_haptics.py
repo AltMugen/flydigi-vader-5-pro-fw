@@ -59,7 +59,83 @@ def check_pulses(fw):
     print("Profile refresh, pulse order, replacement, lock and cancellation passed")
 
 
+def check_waveforms(fw):
+    def samples(address, count):
+        return struct.unpack(f"<{count}h", fw.cpu.mem_read(address, 2 * count))
+
+    quarter = samples(0x08032668, 257)
+    carriers = (samples(0x080325e4, 66), samples(0x080324f4, 120), samples(0x08032374, 191))
+    steps = (samples(0x08032334, 32), samples(0x080322f4, 32), samples(0x080322b4, 32))
+    for phase in list(range(0, 65536, 257)) + [1, 63, 64, 16384, 32767, 32768, 49152, 65534]:
+        i, fraction = divmod(phase & 16383, 64)
+        a, b = (quarter[256 - i], quarter[255 - i]) if phase & 16384 else (quarter[i], quarter[i + 1])
+        if phase & 32768:
+            a, b = -a, -b
+        expected = [
+            a + ((b - a) * fraction >> 6),
+            32767 if phase < 32768 else -32767,
+            phase - 32768,
+            2 * min(phase, 65535 - phase) - 32768,
+        ]
+        for table in carriers:
+            i, fraction = divmod(phase * len(table), 65536)
+            a, b = table[i], table[(i + 1) % len(table)]
+            expected.append(a + ((b - a) * fraction >> 16))
+        expected.extend(table[phase >> 11] for table in steps)
+        expected.append(0)
+        for shape, sample in enumerate(expected):
+            assert fw.call(0x0801af24, shape, phase + 65536) == sample & 0xffffffff
+    print("Ten waveforms, quadrant boundaries and carrier wraparound passed")
+
+
+def check_triggers(fw):
+    for press, release in ((0, 0), (1, 0), (10, 0), (11, 0), (99, 82), (150, 150), (220, 255)):
+        fw.call(0x0801b6c8)
+        fw.cpu.mem_write(BUFFER, bytes((0, press, release, 0, 0, 64, 64, 64, 9, 9)))
+        fw.call(0x0801b70c, 0, BUFFER)
+        threshold = release if 0 < release < press else max(press - 10, 0)
+        for position in range(256):
+            expected = position if not press else 255 * (position >= press)
+            assert fw.call(0x0801b78c, 0, position) == expected
+        for position in range(255, -1, -1):
+            expected = position if not press else 255 * (position >= threshold)
+            assert fw.call(0x0801b78c, 0, position) == expected
+        # With a zero release threshold the latch only clears on reset.
+        fw.call(0x0801b7dc, 0)
+        assert fw.call(0x0801b78c, 0, 0) == 0
+        assert fw.call(0x0801b78c, 1, 127) == 127
+
+    fw.cpu.mem_write(BUFFER, bytes((0, 220, 210, 0, 0, 64, 64, 64, 9, 9)))
+    fw.call(0x0801b70c, 0, BUFFER)
+
+    def render(position):
+        changed = fw.call(0x0801b808, position, 0, BUFFER, BUFFER + 2, BUFFER + 4, BUFFER + 6)
+        assert fw.cpu.mem_read(BUFFER + 2, 6) == b"\x80" * 6
+        return changed, list(fw.cpu.mem_read(BUFFER, 2))
+
+    assert render(0) == (0, [128, 128])
+    assert render(220) == (1, [128, 168])
+    assert render(230) == (0, [218, 248])
+    assert render(10) == (1, [128, 168])
+    assert render(0) == (0, [128, 128])
+    print("Trigger hysteresis, low thresholds, independent sides and one-shot effects passed")
+
+
+def check_duty(fw):
+    for side in (0, 1):
+        for level in range(256):
+            expected = 0 if level < 5 else (20 + level * 110 // 255) * 90 // 100
+            assert fw.call(0x0801b418, side, level, 0, 6, 6) == expected
+            assert fw.call(0x0801b418, side, 0, level, 5, 6) == 0
+        sequence = [fw.call(0x0801b468, side, x) for x in (160, 90, 90, 90, 0, 50)]
+        assert sequence == [255, 190, 190, 90, 0, 150]
+    print("Duty curves, trigger gating and three-step startup boost passed")
+
+
 if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_counters(Firmware(elf))
     check_pulses(Firmware(elf))
+    check_waveforms(Firmware(elf))
+    check_triggers(Firmware(elf))
+    check_duty(Firmware(elf))
