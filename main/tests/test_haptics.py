@@ -59,6 +59,38 @@ def check_pulses(fw):
     print("Profile refresh, pulse order, replacement, lock and cancellation passed")
 
 
+def check_bands(fw):
+    lookup = 0x0801adb0
+    assert fw.call(lookup, 0, 0, BUFFER) == 0xffffffff
+    assert fw.call(0x0801ad60, limit=20000) == 0
+    assert fw.call(lookup, 0, 0, 0) == 0xffffffff
+    assert fw.call(lookup, 4, 0, BUFFER) == 0xfffffffe
+    for channel, address in enumerate((0x20005c30, 0x20005b40, 0x20005a50, 0x20005960)):
+        count = 0x2000595f - channel
+        assert fw.cpu.mem_read(count, 1) == b"\x0a"
+        bands = struct.iter_unpack("<BB2x4fBB2x", fw.cpu.mem_read(address, 240))
+        level = 0
+        for start, end, f0, f1, g0, g1, flags, shape in bands:
+            assert start == level and end >= start
+            while level <= end:
+                assert fw.call(lookup, channel, level, BUFFER) == 0
+                hz, gain, a, b = struct.unpack("<ffBB", fw.cpu.mem_read(BUFFER, 10))
+                t = (level - start) / max(1, end - start)
+                assert abs(hz - max(5, f0 + t * (f1 - f0))) < 1e-5
+                assert abs(gain - (g0 + t * (g1 - g0))) < 1e-6
+                assert (a, b) == (flags, shape)
+                level += 1
+        assert level == 256
+        fw.cpu.mem_write(count, b"\0")
+        assert fw.call(lookup, channel, 1, BUFFER) == 0xfffffffd
+        fw.cpu.mem_write(count, b"\1")
+        fw.cpu.mem_write(address, struct.pack("<BB2x4fBB", 7, 7, 2500, 0, -1, 0, 0, 6))
+        assert fw.call(lookup, channel, 8, BUFFER) == 0xfffffffc
+        assert fw.call(lookup, channel, 7, BUFFER) == 0
+        assert struct.unpack("<ff", fw.cpu.mem_read(BUFFER, 8)) == (2000, 0)
+    print("1,024 rumble levels, single-level bands and missing ranges passed")
+
+
 def check_waveforms(fw):
     def samples(address, count):
         return struct.unpack(f"<{count}h", fw.cpu.mem_read(address, 2 * count))
@@ -461,6 +493,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_counters(Firmware(elf))
     check_pulses(Firmware(elf))
+    check_bands(Firmware(elf))
     check_waveforms(Firmware(elf))
     check_triggers(Firmware(elf))
     check_duty(Firmware(elf))

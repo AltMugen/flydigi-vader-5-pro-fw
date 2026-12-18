@@ -175,7 +175,7 @@ SECTIONS
     .motor_commands 0x0801a394 : { KEEP(*/haptics/commands.o(.text*)) }
     .motor_stats 0x0801a5b8 : { KEEP(*/haptics/stats.o(.text*)) }
     .motor_stream 0x0801ac50 : { KEEP(*/haptics/stream.o(.text*)) }
-    .bands 0x0801acf0 : { KEEP(*/haptics/bands.o(.text.reset_bands .text.bands_init)) }
+    .bands 0x0801acf0 : { KEEP(*/haptics/bands.o(.text.reset_bands .text.bands_init .text.lookup_band)) }
     .oscillators 0x0801aef8 : {
         KEEP(*/haptics/bands.o(.text.render_band))
         KEEP(*/haptics/waveform.o(.text*))

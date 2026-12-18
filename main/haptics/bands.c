@@ -1,5 +1,6 @@
 /* Convert 8-bit rumble levels into frequency and amplitude ranges. */
 #include "waveform.h"
+
 #include <string.h>
 
 #define TRIGGER_CURVE { \
@@ -44,9 +45,9 @@ static const RumbleBand low_band[10] = {
     {225, 255, 48.0f, 55.0f, 0.58f, 0.58f, 0, 4},
 };
 
-int bands_ready;
-RumbleBand lt_bands[10], rt_bands[10], left_bands[10], right_bands[10];
-uint8_t lt_count, rt_count, left_count, right_count;
+static int bands_ready;
+static RumbleBand lt_bands[10], rt_bands[10], left_bands[10], right_bands[10];
+static uint8_t lt_count, rt_count, left_count, right_count;
 
 void reset_bands(void)
 {
@@ -69,6 +70,70 @@ int bands_init(void)
     reset_bands();
     bands_ready = 1;
     return 0;
+}
+
+static int get_bands(uint8_t channel, const RumbleBand **bands, const uint8_t **count)
+{
+    if (channel > 3)
+        return -1;
+    switch (channel) {
+    case 0:
+        *bands = lt_bands;
+        *count = &lt_count;
+        break;
+    case 1:
+        *bands = rt_bands;
+        *count = &rt_count;
+        break;
+    case 2:
+        *bands = left_bands;
+        *count = &left_count;
+        break;
+    case 3:
+        *bands = right_bands;
+        *count = &right_count;
+        break;
+    }
+    return 0;
+}
+
+static int interpolate_band(const RumbleBand *bands, uint8_t count, uint8_t level, Wave *out)
+{
+    if (!count)
+        return -3;
+    for (uint8_t i = 0; i < count; ++i) {
+        const RumbleBand *band = &bands[i];
+        if (level >= band->first && level <= band->last) {
+            float t = 0;
+            if (band->last > band->first)
+                t = (float)(level - band->first) / (band->last - band->first);
+            out->hz = band->min_hz + t * (band->max_hz - band->min_hz);
+            out->gain = band->min_gain + t * (band->max_gain - band->min_gain);
+            out->flags = band->flags;
+            out->shape = band->shape;
+            if (out->hz < 5.0f)
+                out->hz = 5.0f;
+            if (out->hz > 2000.0f)
+                out->hz = 2000.0f;
+            if (out->gain < 0)
+                out->gain = 0;
+            if (out->gain > 1)
+                out->gain = 1;
+            return 0;
+        }
+    }
+    return -4;
+}
+
+int lookup_band(uint8_t channel, uint8_t level, Wave *out)
+{
+    if (!bands_ready || !out)
+        return -1;
+    const RumbleBand *bands;
+    const uint8_t *count;
+    if (get_bands(channel, &bands, &count))
+        return -2;
+    return interpolate_band(bands, *count, level, out);
 }
 
 int16_t render_band(uint8_t channel, uint8_t level, uint32_t rate, uint32_t *phase)
