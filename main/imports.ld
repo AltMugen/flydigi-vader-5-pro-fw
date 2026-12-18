@@ -3,7 +3,6 @@ battery_bars = 0x08017819;
 remap_update = 0x08019095;
 stream_motor_packet = 0x0801a819;
 update_loop = 0x0801b5bd;
-select_effect = 0x0801b94d;
 update_triggers = 0x0801bb11;
 update_grips = 0x0801c1d1;
 protocol_init = 0x0801c951;

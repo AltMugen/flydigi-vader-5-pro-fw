@@ -120,6 +120,31 @@ def check_waveforms(fw):
     print("Ten waveforms, quadrant boundaries and carrier wraparound passed")
 
 
+def check_effect_selection(fw):
+    calls = []
+    entry = 0x0801b94c
+    fw.stub(0x0801b70c, lambda side, p: calls.append((side, bytes(fw.cpu.mem_read(p, 10)))), 2)
+    assert fw.call(entry, 3, 0, 1, 1, 0) == 0xffffffff
+    assert fw.call(entry, 0, 2, 1, 1, 0) == 0xfffffffe
+    assert fw.call(entry, 0, 0, 0, 1, 0) == 0xfffffffd
+    assert fw.call(entry, 0, 1, 0, 1, 0) == 0xfffffffd
+    assert not calls
+    for kind, address, count in ((0, 0x08034820, 21), (1, 0x080347fc, 6)):
+        ranges = struct.iter_unpack("6B", fw.cpu.mem_read(address, count * 6))
+        for x0, x1, y0, y1, effect, gain in ranges:
+            for x, y in ((x0, y0), (x1, y1)):
+                for side in (0, 1, 2):
+                    press = y if kind else 11
+                    release = max(0, press - 10) if kind else 255
+                    expected = bytes((0, press, release, 1 - kind, 0, gain // 4, 64, 64, effect, 255))
+                    assert fw.call(entry, side, kind, x, 0 if kind else y, press) == 0
+                    assert calls == [(i, expected) for i in ([side] if side < 2 else [0, 1])]
+                    calls.clear()
+    assert fw.call(entry, 1, 1, 1, 255, 0) == 0
+    assert calls == [(1, bytes((0, 0, 0, 0, 0, 47, 64, 64, 1, 255)))]
+    print("Both boundaries of 27 trigger ranges, per-side programs and zero press passed")
+
+
 def check_triggers(fw):
     for press, release in ((0, 0), (1, 0), (10, 0), (11, 0), (99, 82), (150, 150), (220, 255)):
         fw.call(0x0801b6c8)
@@ -495,6 +520,7 @@ if __name__ == "__main__":
     check_pulses(Firmware(elf))
     check_bands(Firmware(elf))
     check_waveforms(Firmware(elf))
+    check_effect_selection(Firmware(elf))
     check_triggers(Firmware(elf))
     check_duty(Firmware(elf))
     check_grip_stream(Firmware(elf))

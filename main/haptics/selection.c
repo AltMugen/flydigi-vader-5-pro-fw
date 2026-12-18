@@ -1,6 +1,8 @@
 /* Select the sample and gain for each pair of input ranges. */
 #include "waveform.h"
 #include "motor.h"
+#include <stdbool.h>
+#include <stddef.h>
 
 const EffectRange sustained_effects[21] = {
     {  1,  50,   1,   7, 8, 150}, {  1,  50,   8,  13, 7, 180},
@@ -24,4 +26,70 @@ const EffectRange short_effects[6] = {
 
 void ranges_init(void)
 {
+}
+
+static const EffectRange *find_range(const EffectRange *ranges, unsigned count, uint8_t x, uint8_t y)
+{
+    for (unsigned i = 0; i < count; ++i) {
+        const EffectRange *range = &ranges[i];
+        if (x >= range->min_x && x <= range->max_x &&
+            y >= range->min_y && y <= range->max_y)
+            return range;
+    }
+    return NULL;
+}
+
+static bool select_sustained(const EffectRange *range, uint8_t *effect, uint8_t *gain, int *release)
+{
+    if (!range)
+        return false;
+    *effect = range->effect;
+    *gain = range->gain;
+    *release = UINT8_MAX;
+    return true;
+}
+
+int select_effect(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t press)
+{
+    if (side > 2)
+        return -1;
+    if (type > 1)
+        return -2;
+
+    uint8_t effect, gain, sustained;
+    int release;
+    if (type == 0) {
+        const EffectRange *range = find_range(sustained_effects, 21, x, y);
+        if (!select_sustained(range, &effect, &gain, &release))
+            return -3;
+        sustained = 1;
+    } else {
+        const EffectRange *range = find_range(short_effects, 6, x, press ? press : 1);
+        if (!range)
+            return -3;
+        effect = range->effect;
+        gain = range->gain;
+        release = press > 10 ? press - 10 : 0;
+        sustained = 0;
+    }
+
+    TriggerProgram program;
+    program.type = 0;
+    program.press = press;
+    program.release = release;
+    program.sustained = sustained;
+    program.gap = 0;
+    program.gain = gain / 4;
+    program.start_gain = 64;
+    program.end_gain = 64;
+    program.effect = effect;
+    program.release_effect = UINT8_MAX;
+
+    if (side != 2) {
+        load_effect(side, &program);
+        return 0;
+    }
+    load_effect(0, &program);
+    load_effect(1, &program);
+    return 0;
 }
