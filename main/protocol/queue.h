@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-enum { PACKET_CAPACITY = 38 };
+enum { PACKET_CAPACITY = 38, QUEUE_SIZE = 4 };
 
 typedef struct {
     uint8_t size;

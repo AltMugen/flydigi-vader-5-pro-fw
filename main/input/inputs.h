@@ -28,7 +28,11 @@ typedef struct {
     uint8_t flags, modifiers, keys[3], mouse_buttons;
     int16_t dx, dy;
     int8_t wheel;
-    uint8_t extra[3];
+    uint8_t system_key;
+    union {
+        uint16_t consumer_key;
+        uint8_t consumer[2];
+    };
 } KeyboardMouse;
 
 typedef struct {

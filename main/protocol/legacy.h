@@ -2,8 +2,16 @@
 #define MAIN_LEGACY_H
 
 #include "input/inputs.h"
+#include "transport.h"
 
 uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending);
+void query_companion(void);
+void set_companion_resolution(void);
+int peek_frame(uint8_t *out);
+int poll_frame(uint8_t *out);
+int send_depth(uint8_t priority);
+int send_capacity(uint8_t priority);
+void link_stats(TransportStats *stats);
 void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t size);
 void update_legacy_reports(const Inputs *inputs);
 const Inputs *latest_inputs(void);

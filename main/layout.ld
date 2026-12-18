@@ -169,8 +169,10 @@ SECTIONS
     .local_remap 0x08018f94 : { KEEP(*/input/remap.o(.text*)) }
     .shortcut_modes 0x08019658 : { KEEP(*/input/mode.o(.text*)) }
     .post_frame 0x0801d36c : { KEEP(*/protocol/legacy.o(.text.post_frame)) }
+    .link 0x0801d38c : { KEEP(*/protocol/link.o(.text*)) }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
+    .companion 0x0801d7ac : { KEEP(*/protocol/companion.o(.text*)) }
     .protocol 0x0801dd64 : {
         KEEP(*/protocol/init.o(.text*))
         KEEP(*/protocol/frame.o(.text*))
@@ -178,6 +180,10 @@ SECTIONS
     }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
+    .reports 0x0801ffd0 : {
+        KEEP(*/protocol/keyboard_state.o(.text*))
+        KEEP(*/protocol/readings.o(.text*))
+    }
     .snapshot 0x08020730 : { KEEP(*/protocol/snapshot.o(.text*)) }
     .append_trace 0x0802092c : { KEEP(*/protocol/log.o(.text.append_trace)) }
     .logging 0x08020b2c : {
@@ -328,12 +334,18 @@ SECTIONS
         KEEP(*/input/actions.o(.bss*))
         KEEP(*/input/remap.o(.bss*))
     }
+    .link_ram 0x20006278 (NOLOAD) : { KEEP(*/protocol/link.o(.bss*)) }
     .transport_ram 0x2000629c (NOLOAD) : {
         KEEP(*/protocol/transport.o(.bss*))
         KEEP(*/protocol/buffers.o(.bss*))
     }
     .commands 0x200064b0 (NOLOAD) : { */protocol/dispatch.o(.bss*) }
     .notices_ram 0x200066d8 (NOLOAD) : { KEEP(*/protocol/notices.o(.bss*)) }
+    .reports_ram 0x200067bd (NOLOAD) : {
+        KEEP(*/protocol/keyboard_state.o(.bss*))
+        KEEP(*/protocol/readings.o(.bss*))
+    }
+    .subscriptions 0x200067f4 (NOLOAD) : { KEEP(*/protocol/snapshot.o(.bss*)) }
     .trace_ram 0x20006a4c (NOLOAD) : {
         KEEP(*/protocol/log.o(.bss*))
         KEEP(*/protocol/legacy.o(.bss*))
