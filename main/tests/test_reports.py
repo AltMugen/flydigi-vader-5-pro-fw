@@ -340,6 +340,73 @@ def check_priority(fw):
     print("Companion acknowledgments, repeated responses and ordinary delivery passed")
 
 
+def check_controller(fw):
+    cpu = fw.cpu
+    state = BUFFER + 160
+    cpu.mem_write(state + 3, b"\1")
+    fw.stub(0x08021ab8, lambda: state, 0)
+    fw.stub(0x080275f4, lambda: power, 0)
+    fw.stub(0x08011594, lambda: now, 0)
+    for address in (0x0801efd0, 0x0801f394, 0x0801d394, 0x0801ce00, 0x0801d148):
+        fw.stub(address, lambda: 0, 0)
+    fw.stub(0x0801d06c, lambda: transfer, 0)
+    fw.stub(0x080212b0, lambda: stream, 0)
+    fw.stub(0x0801d43c, lambda priority: slots, 1)
+    fw.stub(0x0801d430, lambda priority: 1, 1)
+    fw.stub(0x08021ac0, lambda: state + 16, 0)
+    polled, sent, notices = [], [], []
+
+    def poll(name, frame):
+        polled.append(name)
+        cpu.mem_write(frame, name.encode() * 32)
+        return 32 if name in available else 0
+
+    def post(priority, frame, pending):
+        assert (priority, pending) == (0, 1)
+        sent.append(bytes(cpu.mem_read(frame, 32)))
+        return 1
+
+    fw.stub(0x0801d080, lambda p: poll("T", p), 1)
+    fw.stub(0x080211b8, lambda p: poll("S", p), 1)
+    fw.stub(0x08021358, lambda p: poll("E", p), 1)
+    fw.stub(0x0801f020, lambda p: bool(poll("C", p)), 1)
+    fw.stub(0x08021158, lambda discard, p: poll("L", p), 2)
+    fw.stub(0x0801d36c, post, 3)
+    for address in (0x0801f640, 0x0801ebdc, 0x0801f7a8):
+        fw.stub(address, lambda a=address: notices.append(a), 0)
+
+    power, now = 0, 1499
+    for transfer, stream, order in ((1, 1, "T"), (1, 0, "T"), (0, 1, "TS"), (0, 0, "TSECL")):
+        for available in ("TSECL", "SE", "CL", "L", ""):
+            for slots in range(6):
+                polled.clear()
+                sent.clear()
+                notices.clear()
+                fw.call(0x0801c9e0, BUFFER)
+                expected = [name for name in order if name in available][:slots]
+                assert sent == [name.encode() * 32 for name in expected]
+                end = order.index(expected[-1]) + 1 if slots and len(expected) == slots else len(order)
+                assert "".join(polled) == (order[:end] if slots else "")
+                assert notices == ([] if transfer or stream else [0x0801f640, 0x0801ebdc, 0x0801f7a8])
+
+    slots = 0
+    fw.call(0x0801c968, 5, 6)
+    assert cpu.mem_read(BUFFER + 67, 2) == bytes(2)
+    now = 1500
+    fw.call(0x0801c968, 5, 6)
+    for _ in range(99):
+        fw.call(0x0801c9e0, BUFFER)
+        assert cpu.mem_read(BUFFER + 67, 2) == bytes((5, 6))
+    fw.call(0x0801c9e0, BUFFER)
+    assert cpu.mem_read(BUFFER + 67, 2) == bytes(2)
+    for charging, power in ((0, 0), (1, 1)):
+        cpu.mem_write(state + 3, bytes([charging]))
+        fw.call(0x0801c968, 5, 6)
+        fw.call(0x0801c9e0, BUFFER)
+        assert cpu.mem_read(BUFFER + 67, 2) == bytes(2)
+    print("Frame priority, queue limits, idle notices and feedback timeout passed")
+
+
 def check_reserved(fw):
     for entry in (0x08023e08, 0x08023e34):
         for op, capacity, result in ((0, 8, 0xfe), (16, 7, 0xff), (16, 8, 0)):
@@ -481,7 +548,6 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     for test in (check_keyboard, check_key_events, check_input_frames,
                  check_snapshots, check_polling, check_companion, check_companion_output,
-                 check_priority,
-                 check_reserved, check_events, check_stream,
+                 check_priority, check_controller, check_reserved, check_events, check_stream,
                  check_website_shortcut, check_identity):
         test(Firmware(elf))

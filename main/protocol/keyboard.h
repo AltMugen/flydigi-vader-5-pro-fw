@@ -18,7 +18,7 @@ static inline int8_t mouse_delta(int16_t value)
 }
 
 void start_website_shortcut(void);
-uint8_t website_shortcut(KeyboardMouse *out);
+int website_shortcut(KeyboardMouse *out);
 void save_keyboard(const KeyboardMouse *state);
 void inject_keyboard(const KeyboardMouse *state);
 uint8_t take_keyboard(KeyboardMouse *state);

@@ -68,7 +68,7 @@ static void set_key(KeyboardMouse *out, uint8_t modifiers, uint8_t usage)
     out->keys[0] = usage;
 }
 
-uint8_t website_shortcut(KeyboardMouse *out)
+int website_shortcut(KeyboardMouse *out)
 {
     if (!out || !shortcut.active)
         return 0;

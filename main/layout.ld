@@ -197,6 +197,7 @@ SECTIONS
     }
     .grip_stream 0x0801c614 : { KEEP(*/haptics/grips.o(.text.write_grip_samples .text.silence_grips)) }
     .tone 0x0801c6cc : { KEEP(*/haptics/tone.o(.text*)) }
+    .controller 0x0801c950 : { KEEP(*/protocol/controller.o(.text*)) }
     .protocol_signals 0x0801cd98 : { KEEP(*/protocol/signals.o(.text*)) }
     .transfers 0x0801cebc : {
         KEEP(*/protocol/blob.o(.text*))
@@ -538,6 +539,7 @@ SECTIONS
     }
     .grip_state 0x20005d88 (NOLOAD) : { KEEP(*/haptics/grips.o(.bss*)) }
     .tones 0x20005d98 (NOLOAD) : { KEEP(*/haptics/tone.o(.bss*)) }
+    .controller_state 0x20005e38 (NOLOAD) : { KEEP(*/protocol/controller.o(.bss*)) }
     .protocol_pending 0x20005e40 (NOLOAD) : { KEEP(*/protocol/signals.o(.bss*)) }
     .transfer_ram 0x20005e4c (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.transfer)) }
     .website_state 0x2000625c (NOLOAD) : { KEEP(*/protocol/keyboard.o(.bss*)) }
