@@ -25,6 +25,67 @@ uint16_t battery_voltage(uint16_t measured)
     return forced.enabled ? forced.mv : measured;
 }
 
+static inline uint8_t bars(uint8_t step)
+{
+    if (!step)
+        return 0;
+    if (step <= 2)
+        return 1;
+    if (step <= 4)
+        return 2;
+    if (step <= 6)
+        return 3;
+    if (step <= 8)
+        return 4;
+    return 5;
+}
+
+static uint8_t pick_step(const BatteryGauge *gauge, uint16_t average, uint8_t charging)
+{
+    const uint16_t *curve = charging ? charging_mv : discharging_mv;
+    uint8_t previous = gauge->step;
+    uint8_t step = 10;
+
+    /* Allow 5 mV above each threshold before moving up a step.
+       The branch hints preserve the layout of the two loop exits. */
+    for (uint8_t i = 0; i <= 10; ++i) {
+        uint16_t threshold = curve[i];
+        if (i > previous) {
+            threshold += 5;
+        } else if (i == previous) {
+            if (__builtin_expect_with_probability(average > threshold, 1, 0.5))
+                threshold += 5;
+            else {
+                step = previous;
+                break;
+            }
+        }
+        if (__builtin_expect_with_probability(average <= threshold, 1, 0.01)) {
+            step = i;
+            break;
+        }
+    }
+    return step;
+}
+
+uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, uint8_t charging)
+{
+    gauge->samples[gauge->cursor] = mv;
+    gauge->cursor = (gauge->cursor + 1) % 5;
+    if (gauge->count < 5)
+        ++gauge->count;
+
+    uint32_t sum = 0;
+    const uint16_t *p = gauge->samples;
+    do {
+        sum += *p++;
+    } while (p != gauge->samples + gauge->count);
+    uint16_t average = sum / gauge->count;
+
+    gauge->step = pick_step(gauge, average, charging);
+    return bars(gauge->step);
+}
+
 void battery_debounce_init(Debounce *button)
 {
     if (button) {

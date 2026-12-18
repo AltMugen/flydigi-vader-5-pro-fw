@@ -72,6 +72,35 @@ def check_input_defaults(fw):
     print("Initial switch state and battery voltage override passed")
 
 
+def check_battery(fw):
+    for charging, table in enumerate((0x08030de0, 0x08030dc8)):
+        curve = struct.unpack("<11H", fw.cpu.mem_read(table, 22))
+        for old in range(11):
+            for i, boundary in enumerate(curve):
+                limit = boundary + 5 * (i >= old)
+                for mv in (limit, limit + 1):
+                    fw.call(0x080177e0, BUFFER)
+                    fw.cpu.mem_write(BUFFER + 12, bytes([old]))
+                    bars = fw.call(0x08017818, BUFFER, mv, charging)
+                    step = min(i + (mv > limit), 10)
+                    assert fw.cpu.mem_read(BUFFER + 12, 1)[0] == step
+                    assert bars == (step + 1) // 2
+
+        fw.call(0x080177e0, BUFFER)
+        samples = [0] * 5
+        step = 5
+        for n, mv in enumerate((*curve, *reversed(curve))):
+            samples[n % 5] = mv
+            count = min(n + 1, 5)
+            mean = sum(samples) // count
+            step = next((i for i, value in enumerate(curve)
+                         if mean <= value + 5 * (i >= step)), 10)
+            assert fw.call(0x08017818, BUFFER, mv, charging) == (step + 1) // 2
+            expected = struct.pack("<5H3B", *samples, (n + 1) % 5, count, step)
+            assert fw.cpu.mem_read(BUFFER, 13) == expected
+    print("Battery curves, five-sample window and 5 mV hysteresis passed")
+
+
 def check_mode_switch(fw):
     events = []
     fw.stub(0x08011594, lambda: 0, 0)
@@ -321,6 +350,7 @@ if __name__ == "__main__":
     check_debounce(Firmware(elf))
     check_scan(Firmware(elf))
     check_input_defaults(Firmware(elf))
+    check_battery(Firmware(elf))
     check_mode_switch(Firmware(elf))
     check_motion(Firmware(elf))
     check_filter(Firmware(elf))

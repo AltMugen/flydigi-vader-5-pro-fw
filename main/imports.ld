@@ -1,5 +1,4 @@
 /* Unresolved symbols in the remaining parts of the image. */
-battery_bars = 0x08017819;
 remap_update = 0x08019095;
 update_loop = 0x0801b5bd;
 update_triggers = 0x0801bb11;
