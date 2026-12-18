@@ -1,3 +1,4 @@
+#include "system/power.h"
 #include "protocol/signals.h"
 #include "system/pairing.h"
 #include "shortcuts.h"
@@ -7,8 +8,6 @@
 #include "system/settings.h"
 #include "system/status.h"
 
-int request_test(uint8_t test);
-void restart_pairing(void);
 void show_pairing(void);
 
 uint8_t mode_switch;

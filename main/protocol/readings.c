@@ -1,3 +1,4 @@
+#include "system/power.h"
 #include "diagnostics.h"
 #include "keyboard.h"
 #include "legacy.h"
@@ -13,7 +14,6 @@ uint8_t pairing_code(void);
 uint8_t pairing_enabled(void);
 uint8_t pairing_changes(void);
 uint8_t pairing_repeats(void);
-uint8_t reboot_pending(void);
 
 static uint16_t imu_sequence;
 static uint8_t processed_sequence;

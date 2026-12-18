@@ -1,0 +1,86 @@
+#include "power.h"
+#include "system/sleep.h"
+#include "sleep_policy.h"
+#include "board.h"
+#include "settings.h"
+#include "driver/delay.h"
+#include "haptics/pulse.h"
+#include "protocol/legacy.h"
+
+void enable_pairing_pin(void);
+void clear_output(void);
+void stop_effects(void);
+
+static uint8_t reboot, shut_down, sleep_changed;
+static uint8_t delayed, pairing;
+static uint32_t deadline;
+
+void request_reboot(void)
+{
+    reboot = 1;
+    delayed = 0;
+    pairing = 0;
+}
+
+void request_reboot_after(uint32_t ms)
+{
+    reboot = 1;
+    delayed = ms != 0;
+    pairing = 0;
+    deadline = ticks() + ms;
+}
+
+void request_pairing_reboot(uint32_t ms)
+{
+    reboot = 1;
+    delayed = ms != 0;
+    pairing = 1;
+    ms += ticks();
+    deadline = ms;
+}
+
+uint8_t reboot_pending(void)
+{
+    return reboot;
+}
+
+void request_power_off(void)
+{
+    shut_down = 1;
+}
+
+void request_sleep_update(void)
+{
+    sleep_changed = 1;
+}
+
+void process_power_requests(void)
+{
+    if (sleep_changed) {
+        sleep_changed = 0;
+        reset_sleep_timer();
+    }
+    if (reboot) {
+        if (delayed) {
+            if ((int32_t)(ticks() - deadline) < 0)
+                return;
+            delayed = 0;
+        }
+        if (pairing) {
+            pairing = 0;
+            enable_pairing_pin();
+        }
+        if (!settings_busy()) {
+            if (resume_pending())
+                remember_resume();
+            clear_output();
+            play_pulse((Pulse){.type = 1});
+            stop_effects();
+            board_reset();
+        }
+    }
+    if (shut_down && !send_depth(0)) {
+        shut_down = 0;
+        begin_sleep(SLEEP_USER);
+    }
+}

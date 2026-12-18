@@ -188,6 +188,7 @@ SECTIONS
         KEEP(*/protocol/dispatch.o(.text*))
     }
     .device_commands 0x0801def8 : { KEEP(*/protocol/device.o(.text*)) }
+    .power_commands 0x0801f0a4 : { KEEP(*/protocol/power.o(.text*)) }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
     .reports 0x0801ffd0 : {
@@ -237,6 +238,15 @@ SECTIONS
     }
     .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
     .pairing 0x08025350 : { KEEP(*/system/pairing.o(.text*)) }
+    .power_requests 0x080279cc : {
+        KEEP(*/system/requests.o(.text*))
+        KEEP(*/system/power.o(.text*))
+    }
+    .sleep 0x08027d5c : {
+        KEEP(*/system/sleep.o(.text*))
+        KEEP(*/system/wake.o(.text*))
+        KEEP(*/system/sleep_policy.o(.text*))
+    }
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
     .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
     .runtime 0x0802e42c : {
@@ -250,6 +260,7 @@ SECTIONS
         KEEP(*/input/calibration.o(.rodata*))
         KEEP(*/input/actions.o(.rodata))
         KEEP(*/haptics/pulses.o(.rodata*))
+        KEEP(*/system/sleep.o(.rodata))
         KEEP(*/mapping/lengths.o(.rodata*))
         KEEP(*/system/transitions.o(.rodata*))
         *easyflash.o(.rodata*)
@@ -400,6 +411,12 @@ SECTIONS
     }
     .lighting_cache_ram 0x200072aa (NOLOAD) : { KEEP(*/storage/lighting.o(.bss*)) }
     .mode_control_ram 0x200073ac (NOLOAD) : { KEEP(*/protocol/mode_control.o(.bss*)) }
+    .power_pending 0x20007818 (NOLOAD) : { KEEP(*/system/requests.o(.bss*)) }
+    .wake_flags 0x20007823 (NOLOAD) : { KEEP(*/system/wake.o(.bss*)) }
+    .sleep_timers 0x20007828 (NOLOAD) : {
+        KEEP(*/system/sleep.o(.bss*))
+        KEEP(*/system/sleep_policy.o(.bss*))
+    }
     .lib_ram 0x20009c6c (NOLOAD) : { *.a:*(.bss* COMMON) }
     .upload_ram 0x2000c944 (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.uploads)) }
 }
