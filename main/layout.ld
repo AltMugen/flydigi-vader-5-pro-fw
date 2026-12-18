@@ -296,6 +296,7 @@ SECTIONS
     .sweep_command 0x08025bec : { KEEP(*/haptics/test.o(.text.motor_test_command)) }
     .companion_reports 0x08025d08 : { KEEP(*/protocol/board_report.o(.text*)) }
     .board_info 0x08026010 : { KEEP(*/lighting/display.o(.text.handle_pairing_code .text.save_board_version)) }
+    .display_status 0x08026118 : { KEEP(*/lighting/display.o(.text.board_indicator .text.update_display .text.poll_board)) }
     .display 0x08026424 : { KEEP(*/lighting/display.o(.text.display_event_pending .text.take_display_event .text.pairing_code .text.pairing_enabled .text.pairing_changes .text.pairing_repeats .text.check_wake_input .text.set_display .text.force_display .text.start_display .text.display_ready .text.startup_indicator .text.request_pairing_display)) }
     .display_upload 0x08026878 : { KEEP(*/lighting/display.o(.text.send_animation .text.send_colors)) }
     .board_protocol 0x08026bd8 : { KEEP(*/protocol/board.o(.text*)) }

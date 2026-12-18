@@ -1,11 +1,18 @@
 #include "display.h"
 #include "driver/delay.h"
+#include "driver/monitor.h"
+#include "driver/pins.h"
 #include "protocol/board.h"
 #include "protocol/companion.h"
 #include "system/device.h"
 #include "system/pairing.h"
+#include "system/power.h"
 #include "system/settings.h"
+#include "system/status.h"
+#include <stdbool.h>
 #include <string.h>
+
+extern const uint8_t strip_leds[6], button_leds[4];
 
 typedef struct {
     uint8_t status, charging, power, link, buttons[4];
@@ -15,10 +22,10 @@ typedef struct {
     uint8_t type, data[4], length;
 } DisplayEvent;
 
-uint8_t display_mode = DISPLAY_PROFILE;
-uint8_t display_set, forced;
-uint32_t sequence;
-BoardDisplay previous;
+static uint8_t display_mode = DISPLAY_PROFILE;
+static uint8_t display_set, forced;
+static uint32_t sequence;
+static BoardDisplay previous;
 uint8_t display_valid;
 uint8_t allow_pairing, pairing_seen, last_pairing, changes, repeats;
 uint8_t output_mode;
@@ -71,8 +78,120 @@ void save_board_version(const uint8_t version[2])
     }
 }
 
-void update_display(uint8_t force);
-uint8_t poll_board(WakeReport *wake);
+static bool direct_mode(const LinkState *s)
+{
+    return s->mode == 1 || s->mode == 3;
+}
+
+static uint8_t display_transport(const LinkState *s)
+{
+    if (direct_mode(s) && (!s->transport || companion_mode() == 2))
+        return 0;
+    return s->transport;
+}
+
+static uint8_t transport_icon(void)
+{
+    const LinkState *s = link_state();
+    uint8_t transport = display_transport(s);
+    uint8_t group = 0x10;
+    if (transport)
+        group = direct_mode(s) ? 0x20 : 0x30;
+    uint8_t index = s->mode - 3;
+    return group | (index < 4 ? button_leds[index] : 1);
+}
+
+static uint8_t link_icon(const LinkState *s)
+{
+    uint8_t transport = display_transport(s);
+    if (!transport && (s->mode == 1 || s->mode == 3))
+        return 1;
+    return s->link;
+}
+
+static uint8_t board_indicator(void)
+{
+    const LinkState *s = link_state();
+    if (power_interlock() || s->startup == 1)
+        return 0;
+    if (!s->charging && (s->battery_low || s->cable))
+        return 0;
+    if (display_set && forced && display_mode == DISPLAY_TRANSITION)
+        return 1;
+    if (link_icon(s) == 1 || (direct_mode(s) && companion_mode() == 2))
+        return 1;
+    if (!s->transport)
+        return 1;
+    /* The remote path samples the power flags again after querying the board. */
+    if (!s->charging && (s->battery_low || s->cable))
+        return 0;
+    return 1;
+}
+
+static uint8_t battery_icon(void)
+{
+    const LinkState *s = link_state();
+    uint8_t power = s->battery_low;
+    uint8_t remote = companion_power();
+    uint8_t level = s->percent & 15;
+    if (!power_interlock() && s->startup != 1 && s->charging && s->transport != 2)
+        power = 0;
+    else if (remote == 1 || remote == 2)
+        power = remote;
+    power &= 15;
+    if (!device_status()->battery_level && power == 0)
+        level = 2;
+    return power << 4 | level;
+}
+
+void update_display(uint8_t force)
+{
+    BoardDisplay state;
+    state.transport = transport_icon();
+    state.link = link_icon(link_state());
+    state.enabled = board_indicator();
+    state.battery = battery_icon();
+    state.mode = display_set ? display_mode : DISPLAY_PROFILE;
+    if (!force && display_valid && memcmp(&state, &previous, sizeof state) == 0)
+        return;
+    if (board_display(&state)) {
+        previous = state;
+        display_valid = 1;
+        ++sequence;
+    }
+}
+
+static uint8_t slow_receive(void)
+{
+    const LinkState *s = link_state();
+    if (s->mode == 1 || s->mode == 2) {
+        uint8_t transport = display_transport(s);
+        if (!transport)
+            return 0;
+    }
+    return 1;
+}
+
+uint8_t poll_board(WakeReport *wake)
+{
+    BoardReport report;
+    monitor_sent(0);
+    uint8_t ok = board_exchange(NULL, &report, slow_receive());
+    if (!ok) {
+        monitor_error(0, 2);
+        display_valid = 0;
+        return 0;
+    }
+    monitor_received(0);
+    handle_pairing_code(report.pairing);
+    wake->status = report.status;
+    wake->charging = board_indicator();
+    wake->power = report.power;
+    wake->link = report.link;
+    for (unsigned i = 0; i < 4; ++i)
+        wake->buttons[i] = report.buttons[i];
+    return ok;
+}
 
 int display_event_pending(void)
 {

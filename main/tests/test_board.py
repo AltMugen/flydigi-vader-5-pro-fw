@@ -88,6 +88,94 @@ def check_display(fw):
     print("Display settings, output frames and polling passed")
 
 
+def check_icons(fw):
+    displays = []
+
+    def display(state):
+        displays.append(bytes(fw.cpu.mem_read(state, 5)))
+        return accepted
+
+    fw.stub(0x08021ab8, lambda: PACKET, 0)
+    fw.stub(0x08011c34, lambda: BUFFER, 0)
+    fw.stub(0x08027cb0, lambda: companion, 0)
+    fw.stub(0x08027c90, lambda: remote_power, 0)
+    fw.stub(0x08027600, lambda: interlock, 0)
+    fw.stub(0x08026f54, display, 1)
+    accepted = True
+    remote_power = interlock = 0
+    fw.cpu.mem_write(BUFFER + 10, b"\x01")
+    for mode, icon in enumerate((1, 1, 1, 2, 2, 3, 4, 1)):
+        for companion in (0, 2):
+            for transport in (0, 1, 2):
+                state = bytes([mode, transport, 3, 0, 0, 0, 0, 0x26])
+                fw.cpu.mem_write(PACKET, state)
+                fw.call(0x080261c4, 1)
+                direct = mode in (1, 3)
+                local = not transport or (direct and companion == 2)
+                group = 0x10 if local else 0x20 if direct else 0x30
+                link = 1 if direct and local else 3
+                assert displays[-1] == bytes([group | icon, link, 1, 6, 2])
+
+    # A failed transmission must be retried even when the display is unchanged.
+    displays.clear()
+    fw.call(0x080261c4, 0)
+    assert not displays
+    fw.cpu.mem_write(BUFFER + 10, b"\0")
+    accepted = False
+    fw.call(0x080261c4, 0)
+    accepted = True
+    fw.call(0x080261c4, 0)
+    fw.call(0x080261c4, 0)
+    assert len(displays) == 2 and displays[0] == displays[1]
+    assert displays[0][3] == 2
+    assert fw.cpu.mem_read(0x200077e4, 4) == (49).to_bytes(4, "little")
+
+    fw.cpu.mem_write(0x2000433d, b"\x01")
+    fw.cpu.mem_write(0x200077e8, b"\x01\x01")
+    remote_power = 2
+    for interlock, startup, charging, low, cable, transport, enabled, battery in (
+            (0, 0, 0, 0, 0, 1, 1, 0x26),
+            (1, 0, 1, 0, 0, 1, 0, 0x26),
+            (0, 1, 1, 0, 0, 1, 0, 0x26),
+            (0, 0, 0, 1, 0, 1, 0, 0x26),
+            (0, 0, 0, 0, 1, 1, 0, 0x26),
+            (0, 0, 1, 1, 1, 1, 1, 0x02),
+            (0, 0, 1, 1, 1, 2, 1, 0x26)):
+        fw.cpu.mem_write(PACKET, bytes([2, transport, 3, charging, startup, low, cable, 6]))
+        fw.call(0x080261c4, 1)
+        assert displays[-1][2:] == bytes([enabled, battery, 1])
+    print("Transport, link and battery icons, power interlock and display retries passed")
+
+
+def check_poll(fw):
+    def transfer(out, report, wait):
+        assert not out and wait == slow
+        fw.cpu.mem_write(report, bytes(range(10)))
+        return ok
+
+    events = []
+    fw.stub(0x08021ab8, lambda: PACKET, 0)
+    fw.stub(0x08027cb0, lambda: companion, 0)
+    fw.stub(0x08027600, lambda: 0, 0)
+    fw.stub(0x08027014, transfer, 3)
+    fw.stub(0x08013c88, lambda port: events.append(("tx", port)), 1)
+    fw.stub(0x08013ca4, lambda port: events.append(("rx", port)), 1)
+    fw.stub(0x08013cc0, lambda port, err: events.append((err, port)), 2)
+    for mode, transport, companion, slow in ((1, 1, 2, 0), (1, 1, 1, 1), (2, 0, 1, 0),
+                                             (2, 1, 2, 1), (3, 0, 2, 1)):
+        fw.cpu.mem_write(PACKET, bytes([mode, transport, 1, 0, 0, 0, 0]))
+        for ok in (0, 1):
+            events.clear()
+            fw.cpu.mem_write(0x200077da, b"\1")
+            fw.cpu.mem_write(BUFFER, b"!" * 8)
+            assert fw.call(0x08026378, BUFFER) == ok
+            assert events == [("tx", 0), ("rx" if ok else 2, 0)]
+            assert fw.cpu.mem_read(0x200077da, 1)[0] == ok
+            wake = bytes([7, 1, 5, 6, 1, 2, 3, 4]) if ok else b"!" * 8
+            assert fw.cpu.mem_read(BUFFER, 8) == wake
+    print("Board polling speed, wake data, counters and failure invalidation passed")
+
+
 def check_upload(fw):
     def transfer(tx, rx, size):
         nonlocal index
@@ -204,6 +292,8 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_identity(Firmware(elf))
     check_display(Firmware(elf))
+    check_icons(Firmware(elf))
+    check_poll(Firmware(elf))
     check_upload(Firmware(elf))
     check_startup(Firmware(elf))
     check_pairing(Firmware(elf))
