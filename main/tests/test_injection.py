@@ -62,6 +62,32 @@ def check_commands(fw):
     print("Service event ranges, dry-run commands and pulse layout passed")
 
 
+def check_mapping(fw):
+    fw.stub(0x08020b40, lambda: None, 0)
+    fw.stub(0x08021a24, lambda: 0, 0)
+    assert inject(fw, 4, 1, capacity=3) == (0xff, b"")
+    assert inject(fw, 4, 0)[0] == UNKNOWN
+
+    def version(out):
+        fw.cpu.mem_write(out, struct.pack("<BBxxI", 3, 7, BUFFER))
+
+    fw.stub(0x08018624, version, 1)
+    for size in range(12):
+        expected = b"\3\7build"[:size] if size >= 2 else b""
+        assert inject(fw, 4, 2, b"build\0", size) == (0, expected)
+
+    frame = bytes([0xff, 2, 4, 5, 6, 1, 0x80, 127, 3, 0x34, 0x12])
+    assert inject(fw, 4, 3, frame[:-1])[0] == INVALID
+    assert not fw.call(0x08020028, BUFFER)
+    for wheel in (b"", b"\xf8"):
+        assert inject(fw, 4, 3, frame + wheel, 1) == (0, b"\x1e")
+        assert fw.call(0x08020028, BUFFER) == 1
+        state = struct.unpack("<6BhhbBH", fw.cpu.mem_read(BUFFER, 14))
+        assert state == (30, 2, 4, 5, 6, 1, -128, 127, -8 if wheel else 0, 3, 0x1234)
+        assert not fw.call(0x08020028, BUFFER)
+    print("Mapping version bounds and one-shot keyboard and mouse reports passed")
+
+
 def check_lighting(fw):
     now = 0xffffff00
     forced = []
@@ -91,5 +117,5 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
-    for check in (check_commands, check_lighting):
+    for check in (check_commands, check_mapping, check_lighting):
         check(Firmware(image))

@@ -233,9 +233,7 @@ SECTIONS
     .settings_commands 0x0801f41c : { KEEP(*/protocol/settings.o(.text*)) }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
     .key_events 0x0801f6d4 : { KEEP(*/protocol/key_events.o(.text*)) }
-    .diagnostic_input 0x0801f924 : { KEEP(*/protocol/injection.o(.text.inject_mode .text.inject_event .text.inject_pairing .text.inject_haptics)) }
-    .diagnostic_output 0x0801fc30 : { KEEP(*/protocol/injection.o(.text.inject_calibration .text.inject_stick .text.inject_patch .text.inject_power .text.inject_status)) }
-    .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
+    .injection 0x0801f924 : { KEEP(*/protocol/injection.o(.text*)) }
     .reports 0x0801ffd0 : {
         KEEP(*/protocol/keyboard_state.o(.text*))
         KEEP(*/protocol/readings.o(.text*))
@@ -415,7 +413,6 @@ SECTIONS
         KEEP(*/protocol/factory.o(.rodata*))
         KEEP(*/protocol/device_messages.o(.rodata*))
         KEEP(*/input/buttons.o(.rodata*))
-        KEEP(*/protocol/event_messages.o(.rodata*))
         KEEP(*/protocol/injection.o(.rodata*))
         KEEP(*/protocol/snapshot.o(.rodata*))
         KEEP(*/storage/profile_messages.o(.rodata*))

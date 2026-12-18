@@ -1,27 +1,27 @@
 #include "lighting/display.h"
 #include "lighting/indication.h"
 #include "diagnostics.h"
+#include "keyboard.h"
 #include "log.h"
 #include "modes.h"
 #include "signals.h"
 #include "haptics/profile.h"
 #include "haptics/pulse.h"
 #include "input/calibration.h"
-#include "input/inputs.h"
+#include "mapping/mapping.h"
+#include "storage/current.h"
 #include "system/events.h"
 #include "system/power.h"
 #include "system/settings.h"
 #include "system/status.h"
-#include <stddef.h>
-
-extern const char trace_power_inject[], trace_dry_reject[];
+#include <string.h>
 
 typedef struct {
     uint8_t id;
     Injection *run;
 } InjectionGroup;
 
-enum { INVALID = 0xfd, UNKNOWN = 0xfe };
+enum { INVALID = 0xfd, UNKNOWN = 0xfe, NOT_READY = 0xff };
 
 static uint8_t inject_mode(uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
                            uint8_t capacity, uint8_t *written)
@@ -63,7 +63,7 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
             return INVALID;
         uint8_t cmd = data[0];
         if ((cmd == 0x31 || cmd == 0x3f) && !test_mode()) {
-            trace_log(trace_dry_reject, cmd);
+            trace_log("mbx L RxReject c%02X dry0", cmd);
             return INVALID;
         }
         return test_command(cmd, data + 2, length);
@@ -148,6 +148,72 @@ static uint8_t inject_haptics(uint8_t op, const uint8_t *data, uint8_t size, uin
     default:
         return UNKNOWN;
     }
+}
+
+static uint8_t inject_mapping(uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
+                              uint8_t capacity, uint8_t *written)
+{
+    *written = 0;
+    if (op == 3) {
+        if (!data || size < 11)
+            return INVALID;
+        KeyboardMouse state;
+        memset(&state, 0, sizeof state);
+        state.flags = data[0] & KEYBOARD_MOUSE_MASK;
+        state.modifiers = data[1];
+        state.keys[0] = data[2];
+        state.keys[1] = data[3];
+        state.keys[2] = data[4];
+        state.mouse_buttons = data[5];
+        state.dx = (int8_t)data[6];
+        state.dy = (int8_t)data[7];
+        if (size >= 12)
+            state.wheel = data[11];
+        state.system_key = data[8];
+        state.consumer[0] = data[9];
+        state.consumer[1] = data[10];
+        inject_keyboard(&state);
+        if (capacity) {
+            out[0] = state.flags;
+            *written = 1;
+        }
+        trace_log("mbx Mp ExtInj flags=%02X", state.flags);
+        return 0;
+    }
+    if (op == 2) {
+        MappingInfo info;
+        mapping_info(&info);
+        if (capacity >= 2) {
+            out[0] = info.major;
+            out[1] = info.minor;
+            *written = 2;
+            unsigned n = 2;
+            while ((uint8_t)n < capacity && info.build[n - 2]) {
+                out[n] = info.build[n - 2];
+                n = (uint8_t)(n + 1);
+            }
+            *written = n;
+        }
+        trace_log("mbx Mp LibVer %u.%u", info.major, info.minor);
+        return 0;
+    }
+    if (op != 1)
+        return UNKNOWN;
+    if (!mapping_active()) {
+        trace_log("mbx Mp RldFail noRAM");
+        return NOT_READY;
+    }
+    uint8_t slot = mapping_slot();
+    uint16_t length = mapping_size();
+    mapping_enqueue(slot, mapping_data(), length);
+    trace_log("mbx Mp RldPost sl%u n%u", slot, length);
+    if (capacity >= 3) {
+        out[0] = slot;
+        out[1] = length;
+        out[2] = length >> 8;
+        *written = 3;
+    }
+    return 0;
 }
 
 static uint8_t inject_calibration(uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
@@ -248,7 +314,7 @@ static uint8_t inject_power(uint8_t op, const uint8_t *data, uint8_t size, uint8
     *written = 0;
     switch (op) {
     case 1:
-        trace_log(trace_power_inject);
+        trace_log("PWR reset inject");
         request_reboot();
         return 0;
     case 2: {
@@ -327,8 +393,6 @@ static uint8_t inject_status(uint8_t op, const uint8_t *data, uint8_t size, uint
     }
     return 0;
 }
-
-Injection inject_mapping;
 
 static const InjectionGroup injections[] = {
     {0x01, inject_patch},
