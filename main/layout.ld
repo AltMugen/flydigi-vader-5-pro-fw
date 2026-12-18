@@ -126,9 +126,8 @@ SECTIONS
         */storage/port.o(.text*)
         *ef_utils.o(.text*)
     }
-    .usb_queries 0x08015f18 : { KEEP(*/usb/standard.o(.text.usb_get_configuration .text.usb_get_interface)) }
-    .usb_standard 0x080160a0 : { KEEP(*/usb/standard.o(.text*)) }
-    .usb_control 0x08016824 : { KEEP(*/usb/control.o(.text*)) }
+    .usb_standard 0x08015f18 : { KEEP(*/usb/standard.o(.text*)) }
+    .usb_control 0x08016628 : { KEEP(*/usb/control.o(.text*)) }
     .usb_transfer 0x080168a4 : { KEEP(*/usb/transfer.o(.text*)) }
     .usb_io 0x08016a7c : { KEEP(*/usb/io.o(.text*)) }
     .usb_hardware 0x08016cb4 : { KEEP(*/usb/hardware.o(.text*)) }
@@ -505,6 +504,7 @@ SECTIONS
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)
     }
+    .usb_control_state 0x20004bbc (NOLOAD) : { KEEP(*/usb/standard.o(.bss*)) }
     .usb_context 0x20004bc4 (NOLOAD) : {
         KEEP(*/usb/control.o(.bss*))
         KEEP(*/usb/transfer.o(.bss*))

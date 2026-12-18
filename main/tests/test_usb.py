@@ -83,6 +83,101 @@ def check_descriptors(fw):
     print("USB serial, reset, string indices and split HID descriptor passed")
 
 
+def check_status(fw):
+    def status(recipient):
+        write(fw, DEVICE, 0x80 | recipient, 1)
+        return fw.call(0x08015f68, 2)
+
+    assert fw.call(0x08015f68, 0) == 0
+    assert read(fw, DEVICE + 16, 2) == 2
+    for flags in range(256):
+        write(fw, DEVICE + 9, flags, 1)
+        expected = ((flags & 0x20) >> 4) | ((flags & 0x40) >> 6)
+        assert read(fw, status(0), 2) == expected
+    assert read(fw, status(1), 2) == 0
+    assert not status(3)
+    for ep in range(8):
+        for rx in range(4):
+            for tx in range(4):
+                write(fw, USB + ep * 4, ep | rx << 12 | tx << 4)
+                for direction, bits in ((0, rx), (0x80, tx)):
+                    write(fw, DEVICE + 5, direction | ep, 1)
+                    assert read(fw, status(2), 2) == (bits == 1)
+    print("USB GET_STATUS device flags, interfaces and both endpoint directions passed")
+
+
+def check_control(fw):
+    state, transfer = DEVICE + 8, DEVICE + 16
+    ep0_tx, ep0_rx = 0x20004bf2, 0x20004bf4
+    fw.call(0x08016f7c)
+    for count in (0, 1, 8):
+        write(fw, 0x200032d0, count, 1)
+        for ep in range(8):
+            write(fw, USB + ep * 4, 0xaf70)
+        for address in (1, 7, 127):
+            fw.cpu.mem_write(DEVICE, bytes([0, 5, 0, address]))
+            write(fw, state, 6, 1)
+            assert not fw.call(0x08016628)
+            assert read(fw, USB + 0x4c) == 0x80 | address
+            assert read(fw, 0x20004ca4) == 4
+            for ep in range(8):
+                expected = 0x8f80 | ep if ep < count else 0xaf70
+                assert read(fw, USB + 4 * ep) == expected
+
+    payload = bytes(range(64))
+    fw.cpu.mem_write(BUFFER, payload)
+    fw.call(0x08016a7c, BUFFER, 96, 64)
+    for length in (0, 1, 2, 62, 63, 64, 65, 127, 128):
+        fw.cpu.mem_write(REPORT, b"\xcc" * 64)
+        write(fw, state, 3 if length >= 64 else 5, 1)
+        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 4, 64, 0x08017075))
+        assert not fw.call(0x08016704)
+        size = min(length, 64)
+        assert read(fw, transfer, 2) == length - size
+        assert read(fw, transfer + 2, 2) == 4 + size
+        assert read(fw, state, 1) == (6 if length <= 64 else 5 if length < 128 else 3)
+        padded = (size + 1) & ~1
+        assert fw.cpu.mem_read(REPORT, 64) == payload[:padded].ljust(64, b"\xcc")
+        assert read(fw, ep0_tx, 2) == 0x30
+        assert read(fw, PMA + 4) == 0
+    for initial in (0, 1, 2, 4, 7, 8, 9):
+        write(fw, state, initial, 1)
+        assert not fw.call(0x08016704)
+        assert read(fw, state, 1) == (7 if initial == 7 else 8)
+        assert read(fw, ep0_rx, 2) == (0x2000 if initial == 7 else 0x1000)
+        assert read(fw, ep0_tx, 2) == 0x10
+    print("USB address acknowledgement, OUT packet sizes and control stalls passed")
+
+
+def check_control_in(fw):
+    state, transfer = DEVICE + 8, DEVICE + 16
+    need_zero, ep0_tx = 0x20004bbc, 0x20004bf2
+    fw.call(0x08016f7c)
+    for length in (1, 63, 64, 65, 103):
+        write(fw, state, 2, 1)
+        write(fw, need_zero, int(length == 64), 1)
+        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 0, 64, 0x08017025))
+        offset = 0
+        while offset < length:
+            assert not fw.call(0x08016628)
+            size = min(64, length - offset)
+            assert read(fw, PMA + 4) == size
+            assert read(fw, ep0_tx, 2) == 0x30
+            fw.call(0x08016a9c, BUFFER, 32, size)
+            assert fw.cpu.mem_read(BUFFER, size) == fw.cpu.mem_read(0x08030d08 + offset, size)
+            offset += size
+            assert read(fw, transfer, 2) == length - offset
+            assert read(fw, transfer + 2, 2) == offset
+            assert read(fw, state, 1) == (4 if offset == length else 2)
+        if length == 64:
+            assert not fw.call(0x08016628)
+            assert read(fw, state, 1) == 4 and not read(fw, need_zero, 1)
+            assert read(fw, PMA + 4) == 0 and read(fw, ep0_tx, 2) == 0x30
+        assert not fw.call(0x08016628)
+        assert read(fw, state, 1) == 7 and read(fw, ep0_tx, 2) == 0x10
+    print("USB IN packet boundaries, descriptor offsets and zero-length termination passed")
+
+
 def check_resume(fw):
     # Simulate a reset flag during suspend. The bus is memory-backed,
     # so separate endpoint values also detect a wrong register stride.
@@ -109,4 +204,7 @@ if __name__ == "__main__":
     image = Path(sys.argv[1]).read_bytes()
     check_packets(initialize(image))
     check_descriptors(initialize(image))
+    check_status(initialize(image))
+    check_control(initialize(image))
+    check_control_in(initialize(image))
     check_resume(initialize(image))
