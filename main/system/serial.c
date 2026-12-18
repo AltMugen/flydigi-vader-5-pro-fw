@@ -1,8 +1,7 @@
 #include "board.h"
 #include "driver/serial.h"
 #include "protocol/transport.h"
-
-void usb_hardware_init(void);
+#include "usb/hardware.h"
 
 void serial_write(uint8_t port, const uint8_t *bytes, uint32_t size, uint8_t flags)
 {

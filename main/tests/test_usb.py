@@ -1,0 +1,112 @@
+"""Run the offline downloader with memory-backed USB registers and no physical device."""
+import struct
+import sys
+from pathlib import Path
+
+from test_command import BUFFER, Firmware
+
+USB = 0x40005c00
+PMA = 0x40006000
+UID = 0x1ffff7e8
+SERIAL = 0x200031e8
+DEVICE = 0x20004bc8
+REPORT = 0x20004bfc
+
+
+def read(fw, address, size=4):
+    return int.from_bytes(fw.cpu.mem_read(address, size), "little")
+
+
+def write(fw, address, value, size=4):
+    fw.cpu.mem_write(address, value.to_bytes(size, "little"))
+
+
+def initialize(elf):
+    fw = Firmware(elf)
+    fw.cpu.mem_map(0x40005000, 0x2000)
+    fw.cpu.mem_map(0x1ffff000, 0x1000)
+    fw.call(0x0801686c)
+    assert read(fw, 0x20004bec) == DEVICE
+    assert read(fw, USB + 0x40) == 0xbf00
+    return fw
+
+
+def check_packets(fw):
+    # One word in packet memory is a 16-bit value in a 32-bit bus slot.
+    source = bytes(range(128))
+    for size in range(65):
+        padded = size + (size & 1)
+        fw.cpu.mem_write(BUFFER, source)
+        fw.cpu.mem_write(PMA + 64, b"\xca" * 144)
+        fw.call(0x08016a7c, BUFFER, 32, size)
+        expected = b"".join(source[i:i+2] + b"\xca\xca" for i in range(0, padded, 2))
+        assert fw.cpu.mem_read(PMA + 64, 144) == expected.ljust(144, b"\xca")
+        fw.cpu.mem_write(BUFFER, b"\xed" * 66)
+        fw.call(0x08016a9c, BUFFER, 32, size)
+        assert fw.cpu.mem_read(BUFFER, 66) == source[:padded].ljust(66, b"\xed")
+    for size in range(1025):
+        fw.call(0x08016c68, 1, size)
+        if size <= 62:
+            encoded = ((size + 1) // 2) << 10
+        else:
+            encoded = 0x8000 | (((size - 1) // 32) << 10)
+        assert read(fw, PMA + 28) == encoded
+    print("65 packet lengths and 1,025 USB receive buffer sizes passed")
+
+
+def check_descriptors(fw):
+    assert fw.cpu.mem_read(SERIAL, 26)[2:].decode("utf-16-le").rstrip("\0") == "MH   "
+    fw.cpu.mem_write(UID, struct.pack("<III", 0xfedcba98, 0x98765432, 0x11223344))
+    fw.call(0x08016cd4)
+    assert fw.cpu.mem_read(SERIAL + 2, 24).decode("utf-16-le") == "0FFEEDDC9876"
+
+    fw.call(0x08016f7c)
+    assert read(fw, DEVICE + 9, 1) == 0xc0
+    assert read(fw, USB + 0x4c) == 0x80
+    assert read(fw, PMA) == 32 and read(fw, PMA + 8) == 96
+    assert read(fw, PMA + 12) == 0x8400
+    for i, length in enumerate((4, 18, 44, 26, 9)):
+        write(fw, DEVICE + 3, i, 1)
+        assert fw.call(0x08017004, 0) == 0
+        assert read(fw, DEVICE + 16, 2) == length
+        descriptor = fw.call(0x08017004, length)
+        kind = 3 if i < 4 else 0x21
+        assert fw.cpu.mem_read(descriptor, 2) == bytes((length, kind))
+        if i == 2:
+            assert fw.cpu.mem_read(descriptor + 2, length - 2).decode("utf-16-le") == "MH Offline Downloader"
+    write(fw, DEVICE + 3, 5, 1)
+    assert fw.call(0x08017004, 1) == 0
+    write(fw, DEVICE + 18, 64, 2)
+    assert fw.call(0x08017024, 0) == 0
+    assert read(fw, DEVICE + 16, 2) == 39
+    assert fw.call(0x08017024, 39) == 0x08030d08 + 64
+    print("USB serial, reset, string indices and split HID descriptor passed")
+
+
+def check_resume(fw):
+    # Simulate a reset flag during suspend. The bus is memory-backed,
+    # so separate endpoint values also detect a wrong register stride.
+    for ep in range(8):
+        write(fw, USB + ep * 4, 0xa5a50080 + ep)
+    write(fw, USB + 0x44, 0x400)
+    fw.call(0x080170d8)
+    assert [read(fw, USB + i * 4) for i in range(8)] == list(range(128, 136))
+    assert read(fw, USB + 0x40) == 0xbf0c
+    fw.call(0x0801716c, 0)
+    assert read(fw, USB + 0x40) == 0xbf00
+    for event, start in ((1, 1), (2, 3)):
+        fw.call(0x0801716c, event)
+        for tick in range(1, start + 12):
+            write(fw, USB + 0x44, 0x100)
+            fw.call(0x08016db0)
+            assert bool(read(fw, USB + 0x40) & 0x10) == (start <= tick < start + 10)
+    print("USB suspend, endpoint restoration and both timed resume paths passed")
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("assertions required")
+    image = Path(sys.argv[1]).read_bytes()
+    check_packets(initialize(image))
+    check_descriptors(initialize(image))
+    check_resume(initialize(image))

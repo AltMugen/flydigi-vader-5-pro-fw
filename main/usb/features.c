@@ -1,0 +1,89 @@
+#include "hid.h"
+#include "image.h"
+#include <stm32f10x.h>
+#include <string.h>
+
+enum { BACKUP_SLOT = 1, CHUNK = 60, METADATA_SIZE = 12 };
+static struct {
+    uint32_t offset;
+    uint8_t busy;
+    uint8_t reserved[3];
+} transfer;
+
+uint8_t reset_device(uint8_t *data)
+{
+    __DSB();
+    NVIC_SystemReset();
+    return 0;
+}
+
+uint8_t read_position(uint8_t *data)
+{
+    memcpy(data, &transfer, sizeof transfer);
+    return 0;
+}
+
+uint8_t set_position(uint8_t *data)
+{
+    memcpy(&transfer, data, sizeof transfer);
+    return 0;
+}
+
+uint8_t read_image(uint8_t *data)
+{
+    uint32_t offset = transfer.offset;
+    const uint8_t *address = (const uint8_t *)(regions[0].start + offset);
+    uint16_t count = CHUNK;
+    memcpy(data, &count, sizeof count);
+    memcpy(data + 2, address, CHUNK);
+    transfer.offset = offset + CHUNK;
+    return 0;
+}
+
+uint8_t read_metadata(uint8_t *data)
+{
+    memcpy(data, (const void *)regions[0].metadata, METADATA_SIZE);
+    return 0;
+}
+
+static inline uint16_t chunk_size(const uint8_t *data)
+{
+    uint16_t size;
+    memcpy(&size, data, sizeof size);
+    return size;
+}
+
+uint8_t write_image(uint8_t *data)
+{
+    transfer.busy = 1;
+    int error = image_write(BACKUP_SLOT, transfer.offset, data + 2, chunk_size(data));
+    if (!error)
+        transfer.offset += chunk_size(data);
+    transfer.busy = 0;
+    return error;
+}
+
+uint8_t write_metadata(uint8_t *data)
+{
+    transfer.busy = 1;
+    int error = image_metadata(BACKUP_SLOT, data, METADATA_SIZE);
+    transfer.busy = 0;
+    return error;
+}
+
+uint8_t erase_image(uint8_t *data)
+{
+    transfer.busy = 1;
+    uint32_t size;
+    memcpy(&size, data, sizeof size);
+    int error = image_erase(BACKUP_SLOT, transfer.offset, size);
+    transfer.busy = 0;
+    return error;
+}
+
+HidFeature hid_features[] = {
+    set_position, read_position,
+    write_image, read_image,
+    write_metadata, read_metadata,
+    erase_image, reset_device,
+};

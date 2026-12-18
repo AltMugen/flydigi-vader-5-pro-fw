@@ -1,0 +1,100 @@
+#include "hardware.h"
+#include "hid.h"
+#include "io.h"
+#include "driver/mh2113.h"
+#include <stm32f10x_gpio.h>
+#include <misc.h>
+
+uint8_t usb_serial[26] = {26, 3, 'M', 0, 'H', 0, ' ', 0, ' ', 0, ' ', 0};
+volatile uint16_t usb_irq;
+volatile uint8_t usb_frames;
+
+void usb_enable_interrupts(void)
+{
+    USB_STATUS = 0;
+    usb_interrupt_mask = USB_IRQ_MASK;
+    USB_CONTROL = usb_interrupt_mask;
+}
+
+static void hex_string(uint32_t value, uint8_t *dest, uint8_t digits)
+{
+    for (uint8_t i = 0; i < digits; ++i) {
+        uint8_t digit = value >> 28;
+        dest[2 * i] = digit < 10 ? '0' + digit : 'A' + digit - 10;
+        dest[2 * i + 1] = 0;
+        value <<= 4;
+    }
+}
+
+void usb_read_serial(void)
+{
+    const uint32_t *uid = (const uint32_t *)0x1ffff7e8u;
+    uint32_t middle = uid[1];
+    uint32_t id = uid[0] + uid[2];
+    if (id) {
+        hex_string(id, usb_serial + 2, 8);
+        hex_string(middle, usb_serial + 18, 4);
+    }
+}
+
+void usb_hardware_init(void)
+{
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
+    {
+        GPIO_InitTypeDef pins;
+        pins.GPIO_Pin = GPIO_Pin_11 | GPIO_Pin_12;
+        pins.GPIO_Speed = GPIO_Speed_50MHz;
+        pins.GPIO_Mode = GPIO_Mode_AF_PP;
+        GPIO_Init(GPIOA, &pins);
+    }
+
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
+    NVIC_InitTypeDef irq;
+    irq.NVIC_IRQChannel = USB_LP_CAN1_RX0_IRQn;
+    irq.NVIC_IRQChannelPreemptionPriority = 2;
+    irq.NVIC_IRQChannelSubPriority = 0;
+    irq.NVIC_IRQChannelCmd = ENABLE;
+    NVIC_Init(&irq);
+    irq.NVIC_IRQChannel = USBWakeUp_IRQn;
+    irq.NVIC_IRQChannelPreemptionPriority = 0;
+    NVIC_Init(&irq);
+
+    usb_clock_config(0x80400000);
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_USB, ENABLE);
+    usb_init();
+    USB_CONNECT = 1;
+}
+
+
+void usb_interrupt(void)
+{
+    usb_irq = USB_STATUS;
+    if (usb_irq & USB_TRANSFER & usb_interrupt_mask) {
+        usb_transfer_irq();
+    }
+    if (usb_irq & USB_RESET & usb_interrupt_mask) {
+        USB_STATUS = (uint16_t)~USB_RESET;
+        hid_properties.reset();
+    }
+    if (usb_irq & USB_ERROR & usb_interrupt_mask)
+        USB_STATUS = (uint16_t)~USB_ERROR;
+    if (usb_irq & USB_WAKEUP & usb_interrupt_mask) {
+        USB_STATUS = (uint16_t)~USB_WAKEUP;
+        usb_resume(RESUME_EXTERNAL);
+    }
+    if (usb_irq & USB_SUSPEND & usb_interrupt_mask) {
+        if (usb_allow_suspend)
+            usb_suspend();
+        else
+            usb_resume(RESUME_DELAYED);
+        USB_STATUS = (uint16_t)~USB_SUSPEND;
+    }
+    if (usb_irq & USB_SOF & usb_interrupt_mask) {
+        USB_STATUS = (uint16_t)~USB_SOF;
+        ++usb_frames;
+    }
+    if (usb_irq & USB_ESOF & usb_interrupt_mask) {
+        USB_STATUS = (uint16_t)~USB_ESOF;
+        usb_resume(RESUME_TICK);
+    }
+}

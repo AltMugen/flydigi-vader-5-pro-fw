@@ -121,6 +121,19 @@ SECTIONS
         */storage/port.o(.text*)
         *ef_utils.o(.text*)
     }
+    .usb_queries 0x08015f18 : { KEEP(*/usb/standard.o(.text.usb_get_configuration .text.usb_get_interface)) }
+    .usb_standard 0x080160a0 : { KEEP(*/usb/standard.o(.text*)) }
+    .usb_control 0x08016824 : { KEEP(*/usb/control.o(.text*)) }
+    .usb_transfer 0x080168a4 : { KEEP(*/usb/transfer.o(.text*)) }
+    .usb_io 0x08016a7c : { KEEP(*/usb/io.o(.text*)) }
+    .usb_hardware 0x08016cb4 : { KEEP(*/usb/hardware.o(.text*)) }
+    .usb_hid 0x08016e94 : {
+        KEEP(*/usb/hid.o(.text*))
+        KEEP(*/usb/reports.o(.text*))
+    }
+    .usb_power 0x080170a4 : { KEEP(*/usb/power.o(.text*)) }
+    .usb_image 0x0801725c : { KEEP(*/usb/image.o(.text.image_erase)) }
+    .usb_features 0x080173d0 : { KEEP(*/usb/features.o(.text*)) }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .protocol 0x0801dd64 : {
@@ -200,6 +213,11 @@ SECTIONS
     .state_data 0x200031c8 : AT(_sidata + 0x31c8) { KEEP(*/system/state.o(.data*)) }
     .timer_map 0x200031cc : AT(_sidata + 0x31cc) { KEEP(*/system/timers.o(.data*)) }
     .backup 0x200031e4 : AT(_sidata + 0x31e4) { */storage/region.o(.data*) }
+    .usb_serial 0x200031e8 : AT(_sidata + 0x31e8) { KEEP(*/usb/hardware.o(.data*)) }
+    .usb_handlers 0x20003204 : AT(_sidata + 0x3204) { KEEP(*/usb/transfer.o(.data*)) }
+    .usb_descriptors 0x2000323c : AT(_sidata + 0x323c) { KEEP(*/usb/descriptors.o(.data*)) }
+    .usb_suspend_mode 0x200032d2 : AT(_sidata + 0x32d2) { KEEP(*/usb/power.o(.data*)) }
+    .usb_features_table 0x200032d4 : AT(_sidata + 0x32d4) { KEEP(*/usb/features.o(.data*)) }
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
@@ -227,6 +245,17 @@ SECTIONS
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)
+    }
+    .usb_context 0x20004bc4 (NOLOAD) : {
+        KEEP(*/usb/control.o(.bss*))
+        KEEP(*/usb/transfer.o(.bss*))
+        KEEP(*/usb/hardware.o(.bss*))
+    }
+    .hid_buffers 0x20004bfa (NOLOAD) : { KEEP(*/usb/reports.o(.bss*)) }
+    .usb_resume_state 0x20004c7c (NOLOAD) : { KEEP(*/usb/power.o(.bss*)) }
+    .hid_state 0x20004ca4 (NOLOAD) : {
+        KEEP(*/usb/hid.o(.bss*))
+        KEEP(*/usb/features.o(.bss*))
     }
     .transport_ram 0x2000629c (NOLOAD) : {
         KEEP(*/protocol/transport.o(.bss*))

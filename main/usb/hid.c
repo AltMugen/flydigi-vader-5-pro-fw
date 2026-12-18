@@ -1,0 +1,94 @@
+#include "hid.h"
+#include "hardware.h"
+#include "io.h"
+#include <stddef.h>
+
+enum { DETACHED = 0, ATTACHED = 1, ADDRESSED = 4, CONFIGURED = 5 };
+
+volatile uint32_t usb_state;
+
+void hid_set_configuration(void)
+{
+    if (usb_device->configuration)
+        usb_state = CONFIGURED;
+}
+
+void hid_set_address(void)
+{
+    usb_state = ADDRESSED;
+}
+
+void hid_status_out(void)
+{
+}
+
+UsbResult hid_data_setup(uint8_t request)
+{
+    UsbCopy copy = NULL;
+    uint8_t recipient = usb_device->request_type & 0x7f;
+    if (request == USB_GET_DESCRIPTOR && recipient == USB_INTERFACE) {
+        if (usb_device->value.high == REPORT_DESCRIPTOR)
+            copy = hid_get_report_descriptor;
+        else if (usb_device->value.high == HID_DESCRIPTOR)
+            copy = hid_get_descriptor;
+    } else if (recipient == (USB_CLASS | USB_INTERFACE)) {
+        switch (request) {
+        case GET_REPORT: {
+            uint8_t id = usb_device->value.low;
+            if (id >= 1 && id <= 3) {
+                uint8_t index = 2 * id - 1;
+                hid_features[index](hid_report_buffer + 1);
+                copy = hid_get_report;
+            }
+            break;
+        }
+        case SET_REPORT:
+            hid_pending_request = SET_REPORT;
+            copy = hid_set_report;
+            break;
+        }
+    }
+    if (!copy)
+        return USB_UNSUPPORTED;
+    usb_device->transfer.copy = copy;
+    usb_device->transfer.offset = 0;
+    copy(0);
+    return USB_OK;
+}
+
+UsbResult hid_no_data_setup(uint8_t request)
+{
+    return USB_UNSUPPORTED;
+}
+
+UsbResult hid_check_interface(uint8_t interface, uint8_t alternate)
+{
+    if (alternate)
+        return USB_UNSUPPORTED;
+    return interface ? USB_UNSUPPORTED : USB_OK;
+}
+
+void hid_init(void)
+{
+    usb_read_serial();
+    usb_device->configuration = 0;
+    usb_power_on();
+    usb_enable_interrupts();
+    usb_state = DETACHED;
+}
+
+void hid_reset(void)
+{
+    usb_device->configuration = 0;
+    usb_device->features = config_descriptor[7];
+    usb_set_table(0);
+    usb_set_type(0, EP_CONTROL);
+    usb_tx_status(0, EP_TX_NAK);
+    usb_set_rx_address(0, 96);
+    usb_rx_count(0, hid_properties.packet_size);
+    usb_set_tx_address(0, 32);
+    usb_clear_kind(0);
+    usb_rx_valid(0);
+    usb_address(0);
+    usb_state = ATTACHED;
+}

@@ -1,8 +1,7 @@
 #include "driver/motors.h"
+#include "usb/hardware.h"
 #include <stm32f10x_dma.h>
 #include <stm32f10x_exti.h>
-
-void usb_interrupt(void);
 
 void NMI_Handler(void)
 {

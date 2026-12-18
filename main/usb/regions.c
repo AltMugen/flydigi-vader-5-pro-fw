@@ -1,12 +1,6 @@
-#include <stdint.h>
+#include "image.h"
 
-typedef struct {
-    uint32_t start;
-    uint32_t last;
-    uint32_t limit;
-} FlashRegion;
-
-static const FlashRegion regions[] = {
+const FlashRegion regions[] = {
     {0x08040000, 0x0807ffff, 0x08004000},
     {0x08005000, 0x0803ffff, 0x08003000},
 };
