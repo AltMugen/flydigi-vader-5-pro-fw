@@ -59,6 +59,42 @@ def check_pulses(fw):
     print("Profile refresh, pulse order, replacement, lock and cancellation passed")
 
 
+def check_rumble(fw):
+    outputs = [BUFFER + 4 * i for i in range(4)]
+    phases = [0x20005d30, 0x20005d2c, 0x20005d28, 0x20005d24]
+    calls = []
+
+    def sample(channel, level, rate, phase):
+        assert phase == phases[channel] and rate == 2000
+        calls.append((channel, level))
+        return (-32768, -1, 0, 32767)[channel]
+
+    fw.stub(0x0801aef8, sample, 4)
+    fw.call(0x0801b17c)
+    for side in (0, 1):
+        fw.call(0x0801b1c0, side, 2, 0, 50)
+        fw.call(0x0801b1f4, side, 1, 0)
+
+    for mask in range(4):
+        for lt, rt in ((49, 50), (50, 49), (100, 100)):
+            for left, right in ((80, 50), (0, 10), (25, 0)):
+                fw.cpu.mem_write(BUFFER, b"!" * 16)
+                fw.cpu.mem_write(phases[-1], b"*" * 16)
+                fw.call(0x0801b218, mask, left, right, lt, rt, *outputs)
+                active = (mask & 1 and lt >= 50, mask & 1 and rt >= 50, mask & 2, mask & 2)
+                expected = []
+                for i, level in enumerate((left, right, left, right)):
+                    if active[i] and level:
+                        expected.append((i, level))
+                    value = (0, 127, 128, 255)[i] if active[i] and level else 128
+                    assert fw.cpu.mem_read(outputs[i], 4) == bytes([value, value]) + b"!!"
+                    reset = active[i] and not level
+                    assert fw.cpu.mem_read(phases[i], 4) == (bytes(4) if reset else b"****")
+                assert calls == expected * 2
+                calls.clear()
+    print("Trigger and grip masks, phase resets and signed sample conversion passed")
+
+
 def check_bands(fw):
     lookup = 0x0801adb0
     assert fw.call(lookup, 0, 0, BUFFER) == 0xffffffff
@@ -518,6 +554,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_counters(Firmware(elf))
     check_pulses(Firmware(elf))
+    check_rumble(Firmware(elf))
     check_bands(Firmware(elf))
     check_waveforms(Firmware(elf))
     check_effect_selection(Firmware(elf))
