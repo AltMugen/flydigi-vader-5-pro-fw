@@ -7,6 +7,50 @@ void trigger_guard_init(TriggerGuard *guard)
         memset(guard, 0, sizeof *guard);
 }
 
+/* Allow automatic centering again after a second at rest. */
+enum { TRIGGER_HELD = -1, TRIGGER_IDLE = 1 };
+
+static int center_status(TriggerGuard *guard, unsigned i, uint8_t value,
+                         uint8_t analog, uint16_t elapsed)
+{
+    if (!analog) {
+        guard->held[i] = 0;
+        guard->timeout[i] = 0;
+        return TRIGGER_IDLE;
+    }
+
+    if (value > 25) {
+        guard->held[i] = 1;
+        guard->timeout[i] = 1000;
+        return TRIGGER_HELD;
+    }
+    if (guard->held[i]) {
+        if (value) {
+            guard->timeout[i] = 1000;
+            return TRIGGER_HELD;
+        }
+        if (guard->timeout[i] <= elapsed) {
+            guard->timeout[i] = 0;
+            guard->held[i] = 0;
+        } else {
+            guard->timeout[i] -= elapsed;
+            return TRIGGER_HELD;
+        }
+    }
+    return guard->held[i] ? TRIGGER_HELD : TRIGGER_IDLE;
+}
+
+void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
+                          uint8_t left_analog, uint8_t right_analog, uint16_t ms, uint8_t *idle)
+{
+    if (!guard || !idle)
+        return;
+    if (!ms)
+        ms = 1;
+    idle[0] = center_status(guard, 0, lt, left_analog, ms) == TRIGGER_IDLE;
+    idle[1] = center_status(guard, 1, rt, right_analog, ms) == TRIGGER_IDLE;
+}
+
 void trigger_stops_init(TriggerStops *stops)
 {
     memset(stops, 0, sizeof *stops);

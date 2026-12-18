@@ -273,6 +273,26 @@ def check_trigger_compensation(fw):
     print("Both sticks compensated at every trigger position")
 
 
+def check_trigger_guard(fw):
+    idle = BUFFER + 8
+    fw.call(0x080184cc, BUFFER)
+
+    def sample(lt, rt, elapsed, analog=(1, 1)):
+        fw.call(0x080184d8, BUFFER, 0, lt, rt, *analog, elapsed, idle)
+        left, right, delay_l, delay_r = struct.unpack("<BBHH", fw.cpu.mem_read(BUFFER, 6))
+        assert fw.cpu.mem_read(idle, 2) == bytes((not left, not right))
+        return delay_l, delay_r
+
+    assert sample(25, 26, 10) == (0, 1000)
+    assert sample(26, 0, 0) == (1000, 999)
+    assert sample(1, 0, 998) == (1000, 1)
+    assert sample(0, 0, 1) == (999, 0)
+    assert sample(25, 255, 1) == (1000, 1000)
+    assert sample(255, 0, 1, (0, 1)) == (0, 999)
+    assert sample(0, 0, 65535) == (0, 0)
+    print("Trigger centering threshold, idle timeouts and digital override passed")
+
+
 def check_trigger_stops(fw):
     fw.call(0x08018578, BUFFER)
     steps = [
@@ -303,4 +323,5 @@ if __name__ == "__main__":
     check_gyro_bias(Firmware(elf))
     check_gyro_filter(Firmware(elf))
     check_trigger_compensation(Firmware(elf))
+    check_trigger_guard(Firmware(elf))
     check_trigger_stops(Firmware(elf))

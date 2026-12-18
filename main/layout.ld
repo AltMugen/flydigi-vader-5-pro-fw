@@ -152,9 +152,8 @@ SECTIONS
         KEEP(*/input/gyro.o(.text*))
         KEEP(*/input/stick.o(.text*))
         KEEP(*/input/rebound.o(.text*))
-        KEEP(*/input/triggers.o(.text.trigger_guard_init))
+        KEEP(*/input/triggers.o(.text*))
     }
-    .trigger_stops_init 0x08018578 : { KEEP(*/input/triggers.o(.text*)) }
     .mapping 0x08018614 : {
         KEEP(*/mapping/handler.o(.text*))
         KEEP(*/mapping/requests.o(.text*))
