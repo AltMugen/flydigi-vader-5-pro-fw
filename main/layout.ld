@@ -309,6 +309,9 @@ SECTIONS
         KEEP(*/system/sleep_policy.o(.text*))
     }
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
+    .mapping_engine 0x08028208 : { KEEP(*/mapping/engine.o(.text.engine_init)) }
+    .mapping_load 0x080283b8 : { KEEP(*/mapping/engine.o(.text.engine_load)) }
+    .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
     .xmul_zones 0x08029cac : { KEEP(*/mapping/zones.o(.text.skip_zones)) }
     .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
     .mapping_keys 0x0802a680 : {
@@ -318,6 +321,19 @@ SECTIONS
     }
     .mapping_events 0x0802aa38 : { KEEP(*/mapping/events.o(.text*)) }
     .held_buttons 0x0802aca8 : { KEEP(*/mapping/holds.o(.text*)) }
+    .macro_actions 0x0802b0f8 : { KEEP(*/mapping/activation.o(.text.press_macro_action .text.release_macro_action)) }
+    .action_release 0x0802b288 : {
+        KEEP(*/mapping/activation.o(.text.deactivate_action))
+        KEEP(*/mapping/result.o(.text*))
+    }
+    .edge_actions 0x0802b314 : { KEEP(*/mapping/bindings.o(.text.handle_edge)) }
+    .held_actions 0x0802b4dc : { KEEP(*/mapping/bindings.o(.text*)) }
+    .macro_reset 0x0802b8a4 : { KEEP(*/mapping/macros.o(.text.reset_macros)) }
+    .macro_owners 0x0802bb5c : {
+        KEEP(*/mapping/macros.o(.text.remove_macro_owner))
+        KEEP(*/mapping/turbo.o(.text*))
+        KEEP(*/mapping/turbo_owners.o(.text*))
+    }
     .analog_zones 0x0802cfe8 : { KEEP(*/mapping/zones.o(.text*)) }
     .runtime 0x0802e42c : {
         *libgcc.a:*(.text*)
@@ -527,6 +543,7 @@ SECTIONS
         KEEP(*/system/sleep.o(.bss*))
         KEEP(*/system/sleep_policy.o(.bss*))
     }
+    .mapping_runtime 0x2000783d (NOLOAD) : { KEEP(*/mapping/engine.o(.bss*)) }
     .trigger_states 0x20009a30 (NOLOAD) : { KEEP(*/mapping/buttons.o(.bss*)) }
     .lib_ram 0x20009c6c (NOLOAD) : { *.a:*(.bss* COMMON) }
     .upload_ram 0x2000c944 (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.uploads)) }

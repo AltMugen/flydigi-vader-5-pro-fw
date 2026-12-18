@@ -29,10 +29,10 @@ typedef struct {
     int8_t move_x, move_y, scroll;
     int8_t left_stick[2], right_stick[2];
     uint16_t left_trigger, right_trigger;
-    uint16_t motion;
+    uint8_t motion[2];
     uint8_t left, right, local_left, local_right;
     uint8_t keyboard, mouse, system, analog, reserved;
-    uint8_t force_lx, force_rx, force_lt, force_rt;
+    uint8_t force_left, force_right, force_lt, force_rt;
 } MappingResult;
 
 typedef struct {
@@ -55,7 +55,8 @@ typedef struct {
 typedef struct {
     uint8_t id, active;
     uint16_t elapsed;
-    uint8_t stopping, source;
+    _Bool stopping;
+    uint8_t source;
     uint32_t held;
     uint64_t owners;
     uint8_t next;
@@ -69,8 +70,19 @@ typedef struct {
 } Turbo;
 
 typedef struct {
+    uint8_t type, code, value, extra;
+} Action;
+
+enum {
+    EVENT_PRESS = 1, EVENT_RELEASE = 2, EVENT_END_ACTION = 3,
+    EVENT_START_MACRO = 10, EVENT_STOP_MACRO = 11,
+    EVENT_SHIFT = 20, EVENT_LAYER = 21
+};
+
+typedef struct {
     uint8_t type, code, source;
-    uint16_t delay, detail;
+    uint16_t delay;
+    uint8_t action, value;
 } ActionEvent;
 
 typedef struct {
@@ -106,6 +118,19 @@ _Static_assert(sizeof(MappingRuntime) == 776, "engine state");
 extern MappingRuntime runtime;
 extern MappingConfig mapping_config;
 
+int engine_step(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void clear_layer(void);
+int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size);
+void curves_init(void);
+int gyro_mapped(void);
+void profile_begin(uint8_t stage);
+void profile_end(uint8_t stage);
+void sample_keys(const MappingInput *input);
+void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void process_actions(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+
 uint8_t button_down(const MappingInput *input, uint8_t key);
 uint32_t button_mask(const MappingInput *input);
 void runtime_init(MappingRuntime *rt);
@@ -125,6 +150,27 @@ int append_event(ActionQueue *queue, const ActionEvent *event);
 void clear_events(ActionQueue *queue);
 int schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source, uint16_t delay);
 void clear_layer_events(ActionQueue *queue);
+void execute_mappings(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
+                      ActionQueue *queue, uint16_t elapsed);
+void run_events(ActionQueue *queue, MappingRuntime *rt, MappingResult *out, uint32_t elapsed);
+int press_action(MappingRuntime *rt, const Action *action);
+int release_action(MappingRuntime *rt, const Action *action);
+int press_macro_action(MappingRuntime *rt, const Action *action);
+int release_macro_action(MappingRuntime *rt, const Action *action);
+void activate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
+                     ActionQueue *queue, uint8_t source, uint8_t pulse, uint16_t elapsed);
+void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
+                       ActionQueue *queue, uint8_t source);
+void start_turbo(uint8_t key, uint16_t interval, MappingRuntime *rt);
+void clear_turbo(MappingRuntime *rt);
+void run_turbo(MappingRuntime *rt, uint32_t elapsed);
+void add_turbo_owner(uint8_t key, uint16_t interval, MappingRuntime *rt, uint8_t source);
+void remove_turbo_owner(uint8_t key, MappingRuntime *rt, uint8_t source);
+void reset_macros(const MappingConfig *config, MappingRuntime *rt);
+void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *out, uint32_t elapsed);
+void stop_macro(const MappingConfig *config, MappingRuntime *rt, uint8_t id);
+void start_macro(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source);
+void remove_macro_owner(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source);
 void init_zones(ZoneState *zones);
 void reset_zones(ZoneState *zones);
 void reset_gyro_mapping(void);

@@ -19,9 +19,20 @@ enum {
 
 enum {
     ACTION_BUTTON = 0,
+    ACTION_KEY = 1,
+    ACTION_MOUSE = 2,
+    ACTION_MEDIA = 3,
     ACTION_TURBO = 10,
+    ACTION_SHIFT = 20,
+    ACTION_LAYER = 21,
+    ACTION_MACRO = 30,
+    ACTION_MOVE = 40,
+    ACTION_SCROLL = 41,
     ACTION_LEFT_STICK = 42,
-    ACTION_RIGHT_STICK = 43
+    ACTION_RIGHT_STICK = 43,
+    ACTION_LEFT_TRIGGER = 44,
+    ACTION_RIGHT_TRIGGER = 45,
+    ACTION_MOTION = 46
 };
 
 static inline uint16_t read_u16(const uint8_t *src)

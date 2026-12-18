@@ -142,6 +142,59 @@ def check_actions(fw):
     print("Event queue bounds, order, layer changes and shared button holds passed")
 
 
+def check_engine(fw):
+    runtime, config = 0x20007840, 0x20009a00
+    calls = []
+    fw.stub(0x0802c740, lambda: None, 0)
+    fw.stub(0x08028eec, lambda: calls.append("clear"), 0)
+    fw.stub(0x0802d2d8, lambda: calls.append("curves"), 0)
+    fw.stub(0x08029860, lambda cfg, data, size: int(size == 24 and cfg == config), 3)
+    assert fw.call(0x080283b8, BUFFER, 24) == 1
+    for _ in range(2):
+        assert fw.call(0x08028208, limit=8000) == 0
+    assert calls == ["clear", "curves"]
+    assert struct.unpack_from("<IB3xHH4xB", fw.cpu.mem_read(config, 48), 4) == (5, 1, 300, 200, 1)
+    for data, size, expected in [(0, 20, 2), (BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
+        assert fw.call(0x080283b8, data, size) == expected
+    for keys in [0x123, 0x45000, 0x45001, 0]:
+        fw.cpu.mem_write(BUFFER + 8, struct.pack("<I", keys))
+        fw.call(0x080288a4, BUFFER)
+        assert fw.cpu.mem_read(runtime + 6, 24 * 8)[::8] == bytes((keys >> i) & 1 for i in range(24))
+
+    fw.cpu.mem_write(BUFFER, b"\xcc" * 66)
+    fw.call(0x0802b2d4, BUFFER)
+    result = bytes(fw.cpu.mem_read(BUFFER, 66))
+    assert result[:14] == b"\xcc" * 14
+    assert result[14:] == bytes(23) + b"\xff" + bytes(7) + b"\xcc" + bytes(19) + b"\xcc"
+    print("Mapping initialization, load status, input sampling and output reset passed")
+
+
+def check_timers(fw):
+    queue = BUFFER + 408
+    held = BUFFER + 216
+    for kind, delay in [(1, 10), (2, 30), (20, 0), (21, 0)]:
+        assert fw.call(0x0802ab04, queue, kind, 5, 1, delay)
+    for delta, down, pending in [(9, 0, 4), (1, 1, 3), (0, 1, 3), (25, 0, 2)]:
+        fw.call(0x0802ab94, queue, BUFFER, 0, delta)
+        assert fw.cpu.mem_read(held, 4) == struct.pack("<I", down << 5)
+        assert fw.cpu.mem_read(queue + 256, 1)[0] == pending
+    assert fw.cpu.mem_read(queue, 16)[::8] == bytes([20, 21])
+
+    fw.cpu.mem_write(0x20009a04, struct.pack("<I", 10))
+    for source in [0, 63, 31, 0]:
+        fw.call(0x0802bcd4, 3, 0, BUFFER, source)
+    owners, = struct.unpack("<Q", fw.cpu.mem_read(BUFFER + 368, 8))
+    assert owners == (1 << 63) | (1 << 31) | 1
+    fw.call(0x0802bcd4, 5, 2, BUFFER, 4)
+    fw.call(0x0802bcd4, 7, 2, BUFFER, 2)
+    for delta, mask in [(0, 40), (9, 40), (1, 32), (10, 8), (10, 0), (10, 40)]:
+        fw.call(0x0802bc10, BUFFER, delta)
+        assert fw.cpu.mem_read(held, 4) == struct.pack("<I", mask)
+    fw.call(0x0802bc8c, BUFFER)
+    assert fw.cpu.mem_read(held, 4) == bytes(4)
+    print("Timed releases, layer events, shared turbo owners and both auto-fire timers passed")
+
+
 def check_zone_sizes(fw):
     cursor = BUFFER + 256
     for version in (7, 8, 10):
@@ -169,4 +222,6 @@ if __name__ == "__main__":
     check_feedback(Firmware(elf))
     check_buttons(Firmware(elf))
     check_actions(Firmware(elf))
+    check_engine(Firmware(elf))
+    check_timers(Firmware(elf))
     check_zone_sizes(Firmware(elf))

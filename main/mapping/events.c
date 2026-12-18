@@ -59,7 +59,8 @@ int schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t sour
     event->code = code;
     event->source = source;
     event->delay = delay;
-    event->detail = 0;
+    event->action = 0;
+    event->value = 0;
     ++queue->count;
     return 1;
 }
@@ -70,11 +71,68 @@ void clear_layer_events(ActionQueue *queue)
         return;
     uint8_t used = 0;
     for (uint8_t i = 0; i < queue->count; ++i) {
-        if (queue->items[i].type == 20 || queue->items[i].type == 21)
+        if (queue->items[i].type == EVENT_SHIFT || queue->items[i].type == EVENT_LAYER)
             continue;
         if (used != i)
             queue->items[used] = queue->items[i];
         ++used;
     }
     queue->count = used;
+}
+
+void run_events(ActionQueue *queue, MappingRuntime *rt, MappingResult *out, uint32_t elapsed)
+{
+    if (!queue || !rt)
+        return;
+    for (uint8_t i = 0; i < queue->count; ++i) {
+        ActionEvent *event = &queue->items[i];
+        if (event->delay == UINT16_MAX)
+            continue;
+        if (event->delay) {
+            if (event->delay > elapsed) {
+                event->delay -= elapsed;
+                continue;
+            }
+            event->delay = 0;
+        }
+        switch (event->type) {
+        case EVENT_PRESS:
+            if (event->code < KEY_COUNT)
+                hold_button(rt, event->code);
+            break;
+        case EVENT_RELEASE:
+            if (event->code < KEY_COUNT)
+                release_button(rt, event->code);
+            break;
+        case EVENT_END_ACTION: {
+            Action action = {0};
+            action.type = event->action;
+            switch (action.type) {
+            case ACTION_KEY:
+                action.code = event->code;
+                action.value = event->value;
+                break;
+            case ACTION_MOUSE:
+                action.code = event->code;
+                break;
+            case ACTION_MEDIA:
+                action.code = event->code;
+                break;
+            }
+            release_macro_action(rt, &action);
+            break;
+        }
+        case EVENT_START_MACRO:
+            start_macro(&mapping_config, rt, event->code, event->source);
+            break;
+        case EVENT_STOP_MACRO:
+            remove_macro_owner(&mapping_config, rt, event->code, event->source);
+            break;
+        case EVENT_SHIFT:
+        case EVENT_LAYER:
+            continue;
+        }
+        event->delay = UINT16_MAX;
+    }
+    compact_events(queue);
 }
