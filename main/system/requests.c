@@ -1,3 +1,4 @@
+#include "protocol/output.h"
 #include "power.h"
 #include "system/sleep.h"
 #include "sleep_policy.h"
@@ -8,7 +9,6 @@
 #include "protocol/legacy.h"
 
 void enable_pairing_pin(void);
-void clear_output(void);
 void stop_effects(void);
 
 static uint8_t reboot, shut_down, sleep_changed;

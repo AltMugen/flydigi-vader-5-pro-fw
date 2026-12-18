@@ -67,6 +67,7 @@ $(OUT)/%.o: %.S Makefile
 .PHONY: check
 check: compare
 	$(PYTHON) -B tests/test_command.py $(ELF)
+	$(PYTHON) -B tests/test_factory.py $(ELF)
 	$(PYTHON) -B tests/test_driver.py $(ELF)
 	$(PYTHON) -B tests/test_system.py $(ELF)
 	$(PYTHON) -B tests/test_power.py $(ELF)

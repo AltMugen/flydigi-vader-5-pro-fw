@@ -188,7 +188,9 @@ SECTIONS
         KEEP(*/protocol/dispatch.o(.text*))
     }
     .device_commands 0x0801def8 : { KEEP(*/protocol/device.o(.text*)) }
+    .output_commands 0x0801ec04 : { KEEP(*/protocol/output.o(.text*)) }
     .power_commands 0x0801f0a4 : { KEEP(*/protocol/power.o(.text*)) }
+    .factory_commands 0x0801f164 : { KEEP(*/protocol/factory.o(.text*)) }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
     .reports 0x0801ffd0 : {
@@ -238,6 +240,7 @@ SECTIONS
     }
     .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
     .pairing 0x08025350 : { KEEP(*/system/pairing.o(.text*)) }
+    .factory 0x08025508 : { KEEP(*/system/factory.o(.text*)) }
     .power_requests 0x080279cc : {
         KEEP(*/system/requests.o(.text*))
         KEEP(*/system/power.o(.text*))
@@ -290,6 +293,9 @@ SECTIONS
         KEEP(*/protocol/transfer_messages.o(.rodata*))
         KEEP(*/protocol/keyboard.o(.rodata*))
         KEEP(*/protocol/identity.o(.rodata*))
+        KEEP(*/protocol/device_messages.o(.rodata.log_version_warning .rodata.log_reset_post .rodata.log_slot_save .rodata.log_switch* .rodata.log_full_transfer .rodata.log_delta_transfer))
+        KEEP(*/protocol/output.o(.rodata*))
+        KEEP(*/protocol/factory.o(.rodata*))
         KEEP(*/protocol/device_messages.o(.rodata*))
         KEEP(*/input/buttons.o(.rodata*))
         KEEP(*/protocol/event_messages.o(.rodata*))
@@ -330,6 +336,7 @@ SECTIONS
     .remap_defaults 0x200032f4 : AT(_sidata + 0x32f4) { KEEP(*/input/remap.o(.data*)) }
     .transfer_id 0x20003303 : AT(_sidata + 0x3303) { KEEP(*/protocol/transfer.o(.data*)) }
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
+    .rumble_first 0x2000332a : AT(_sidata + 0x332a) { KEEP(*/protocol/output.o(.data*)) }
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
@@ -393,6 +400,8 @@ SECTIONS
         KEEP(*/protocol/buffers.o(.bss*))
     }
     .commands 0x200064b0 (NOLOAD) : { */protocol/dispatch.o(.bss*) }
+    .control_ram 0x200066b4 (NOLOAD) : { KEEP(*/protocol/output.o(.bss*)) }
+    .pending_model 0x200066d6 (NOLOAD) : { KEEP(*/protocol/factory.o(.bss*)) }
     .notices_ram 0x200066d8 (NOLOAD) : { KEEP(*/protocol/notices.o(.bss*)) }
     .reports_ram 0x200067bd (NOLOAD) : {
         KEEP(*/protocol/keyboard_state.o(.bss*))
@@ -411,6 +420,7 @@ SECTIONS
     }
     .lighting_cache_ram 0x200072aa (NOLOAD) : { KEEP(*/storage/lighting.o(.bss*)) }
     .mode_control_ram 0x200073ac (NOLOAD) : { KEEP(*/protocol/mode_control.o(.bss*)) }
+    .factory_ram 0x20007510 (NOLOAD) : { KEEP(*/system/factory.o(.bss*)) }
     .power_pending 0x20007818 (NOLOAD) : { KEEP(*/system/requests.o(.bss*)) }
     .wake_flags 0x20007823 (NOLOAD) : { KEEP(*/system/wake.o(.bss*)) }
     .sleep_timers 0x20007828 (NOLOAD) : {

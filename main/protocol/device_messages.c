@@ -17,24 +17,6 @@ const char log_key_on[] = "E0 ENABLE ok";
 
 const char enable_key_event[] = "ENABLE_KEY_EVENT";
 
-const char log_diagnostic_exit[] = "mbx U FA exit";
-
-const char log_diagnostic_enter[] = "mbx U FA enter";
-
-const char log_third_party_timeout[] = "3P timeout";
-
-const char log_third_party_revoke[] = "3P revoke";
-
-const char unknown_control[] = "UNKNOWN";
-
-const char log_motor_values[] = "M12 %u,%u,%u,%u";
-
-const char log_motor_control[] = "MOT53 area=%u target=%02X mode=%u rc=%d";
-
-const char log_dinput[] = "0x11 dinput=%u";
-
-const char log_timed_motor[] = "M57 d=%u";
-
 const char log_delta_transfer[] = "mbx U A4delta r%u %u>%u";
 
 const char log_full_transfer[] = "mbx U A4full r%u len=%u";

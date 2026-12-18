@@ -1,3 +1,4 @@
+#include "protocol/output.h"
 #include "protocol/transport.h"
 #include "actions.h"
 #include "board.h"
@@ -6,7 +7,6 @@
 
 void select_output(uint8_t output);
 void post_link_ready(void);
-void clear_output(void);
 
 int prepare_run(DeviceStatus *s)
 {

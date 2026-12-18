@@ -1,3 +1,4 @@
+#include "protocol/output.h"
 #include "system/sleep.h"
 #include "sleep_policy.h"
 #include "power.h"
@@ -7,7 +8,6 @@
 #include "storage/sleep.h"
 #include "haptics/pulse.h"
 
-void clear_output(void);
 void stop_effects(void);
 void mute_output(uint8_t muted);
 
