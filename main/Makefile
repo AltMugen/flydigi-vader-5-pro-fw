@@ -72,3 +72,4 @@ check: compare
 	$(PYTHON) -B tests/test_transport.py $(ELF)
 	$(PYTHON) -B tests/test_storage.py $(ELF)
 	$(PYTHON) -B tests/test_usb.py $(ELF)
+	$(PYTHON) -B tests/test_input.py $(ELF)

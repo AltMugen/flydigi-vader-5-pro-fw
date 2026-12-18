@@ -16,6 +16,7 @@
 .section .to_ram_queue_count, "ax", %progbits
 .balign 4
 bridge queue_count, ram_queue_count
+bridge filter_axes, ram_filter_axes
 
 .section .to_ram_queue_push, "ax", %progbits
 .balign 4
@@ -24,6 +25,10 @@ bridge configure_clocks, ram_clock_init
 bridge queue_pop, ram_queue_pop
 bridge queue_peek, ram_queue_peek
 
-.section .to_flash, "ax", %progbits
+.section .to_flash_flash_divide, "ax", %progbits
+.balign 4
+bridge flash_divide, __aeabi_ldivmod
+
+.section .to_flash_flash_memcpy, "ax", %progbits
 .balign 4
 bridge flash_memcpy, memcpy

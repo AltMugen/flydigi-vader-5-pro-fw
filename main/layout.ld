@@ -134,6 +134,18 @@ SECTIONS
     .usb_power 0x080170a4 : { KEEP(*/usb/power.o(.text*)) }
     .usb_image 0x0801725c : { KEEP(*/usb/image.o(.text.image_erase)) }
     .usb_features 0x080173d0 : { KEEP(*/usb/features.o(.text*)) }
+    .input_debounce 0x080174f4 : { KEEP(*/input/debounce.o(.text*)) }
+    .input_setup 0x08017550 : { KEEP(*/input/process.o(.text.input_filters_init .text.override_battery)) }
+    .input_readback 0x080177c8 : {
+        KEEP(*/input/process.o(.text*))
+        KEEP(*/input/gauge.o(.text.battery_gauge_init .text.battery_set_voltage .text.battery_voltage))
+    }
+    .button_init 0x080178d8 : { KEEP(*/input/gauge.o(.text*)) }
+    .input_filter_init 0x080178e4 : { KEEP(*/input/filter.o(.text.axis_filter_init)) }
+    .input_scan 0x080178f8 : {
+        KEEP(*/input/motion.o(.text*))
+        KEEP(*/input/controls.o(.text*))
+    }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .protocol 0x0801dd64 : {
@@ -207,8 +219,10 @@ SECTIONS
         . = ALIGN(4);
     }
     .ARM.exidx : { *(.ARM.exidx*) }
-    .queue 0x200021dc : AT(_sidata + 0x21dc) { KEEP(*/protocol/queue.o(.text*)) } :ram_code
-    .to_flash 0x20003170 : AT(_sidata + 0x3170) { KEEP(*/startup/bridges.o(.to_flash)) }
+    .input_filter 0x20000090 : AT(_sidata + 0x90) { KEEP(*/input/filter.o(.text.ram_filter_axes)) } :ram_code
+    .queue 0x200021dc : AT(_sidata + 0x21dc) { KEEP(*/protocol/queue.o(.text*)) }
+    .to_flash_flash_divide 0x20003048 : AT(_sidata + 0x3048) { KEEP(*/startup/bridges.o(.to_flash_flash_divide)) }
+    .to_flash_flash_memcpy 0x20003170 : AT(_sidata + 0x3170) { KEEP(*/startup/bridges.o(.to_flash_flash_memcpy)) }
     .prescalers 0x200031a8 : AT(_sidata + 0x31a8) { */driver/clock.o(.data*) } :ram_data
     .state_data 0x200031c8 : AT(_sidata + 0x31c8) { KEEP(*/system/state.o(.data*)) }
     .timer_map 0x200031cc : AT(_sidata + 0x31cc) { KEEP(*/system/timers.o(.data*)) }
@@ -257,6 +271,11 @@ SECTIONS
         KEEP(*/usb/hid.o(.bss*))
         KEEP(*/usb/features.o(.bss*))
     }
+    .input_filters 0x20004cb0 (NOLOAD) : {
+        KEEP(*/input/process.o(.bss*))
+        KEEP(*/input/gauge.o(.bss*))
+    }
+    .input_scan_ram 0x20004cf8 (NOLOAD) : { KEEP(*/input/controls.o(.bss*)) }
     .transport_ram 0x2000629c (NOLOAD) : {
         KEEP(*/protocol/transport.o(.bss*))
         KEEP(*/protocol/buffers.o(.bss*))

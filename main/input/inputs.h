@@ -1,0 +1,65 @@
+#ifndef MAIN_INPUTS_H
+#define MAIN_INPUTS_H
+
+#include "system/board.h"
+
+typedef union {
+    uint32_t mask;
+    uint8_t bytes[4];
+    struct {
+        uint32_t : 27;
+        uint32_t home : 1;
+    };
+} Buttons;
+
+typedef struct {
+    uint8_t buttons[4];
+    uint8_t power, link, reserved, charging, valid;
+    uint8_t data[28];
+} CompanionInput;
+
+typedef struct {
+    uint8_t present : 1;
+    uint8_t mode : 3;
+} Switches;
+
+typedef struct {
+    CompanionInput companion;
+    Switches switches;
+    uint16_t reserved;
+    RawAxes axes;
+    uint8_t axes_valid;
+    int16_t gyro[3];
+    int16_t accel[3];
+    uint8_t imu_valid;
+    uint8_t sensor_status[3];
+    uint8_t battery_level, battery_valid;
+    uint16_t battery_mv;
+    uint8_t battery_step;
+    Buttons buttons;
+    uint8_t buttons_valid;
+    uint8_t processed[63];
+    uint8_t changed, sequence;
+} Inputs;
+
+_Static_assert(sizeof(Inputs) == 148, "input snapshot size");
+
+void controls_init(void);
+void controls_sample(Inputs *inputs);
+void clear_overrides(void);
+void override_controls(uint8_t flags, const uint8_t *values, uint8_t size);
+void input_filters_init(void);
+void process_inputs(Inputs *inputs);
+void override_battery(uint16_t mv, uint8_t enabled);
+uint8_t stable_mode(void);
+uint8_t mode_changes(void);
+int imu_init(void);
+void imu_sample(Inputs *inputs);
+
+void calibration_update(uint32_t elapsed, Inputs *inputs);
+void shortcuts_update(uint32_t elapsed, Inputs *inputs);
+void mapping_update(uint32_t elapsed, Inputs *inputs);
+void test_update(uint32_t elapsed, Inputs *inputs);
+void save_inputs(const Inputs *inputs);
+
+#endif
