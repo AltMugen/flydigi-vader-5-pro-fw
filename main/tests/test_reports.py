@@ -212,6 +212,50 @@ def check_polling(fw):
     print("Snapshot periods, round-robin selection and duplicate suppression passed")
 
 
+def check_companion_output(fw):
+    link = fw.call(0x08021ab8)
+    settings = fw.call(0x08021ac0)
+    events = []
+    fw.stub(0x08026424, lambda: int(len(events) < 2), 0)
+    fw.stub(0x08026434, lambda t, d, size, n: events.append(size) or 1, 4)
+
+    def report(mode, keys=0, raw=0, lt=0, rt=0, flags=0, home=1, valid=True):
+        events.clear()
+        fw.cpu.mem_write(link, bytes([mode, 0, 0, 0, 0, 0, 0, 67, 0, flags]))
+        fw.cpu.mem_write(settings + 54, bytes([home]))
+        state = bytearray(148)
+        struct.pack_into("<6h", state, 54, -234, 123, -456, 1, 2, 3)
+        struct.pack_into("<IBx4hBBB", state, 76, raw, valid, -32768, 0, 32767, -1, lt, rt, valid)
+        struct.pack_into("<6hB", state, 94, 4, 5, 6, 7, 8, 9, 1)
+        struct.pack_into("<H4hBB4xB", state, 112, keys, 0, -32768, -1, 32767, lt, rt, valid)
+        fw.cpu.mem_write(BUFFER, bytes(state))
+        fw.call(0x08025d10, BUFFER)
+        assert events == ([4, 4] if valid and not flags else [])
+        expected = fw.cpu.mem_read(BUFFER + 12, 25)
+        assert expected[24] == valid
+        return expected[:24]
+
+    for mode in (2, 5, 6):
+        assert report(mode, valid=False) == bytes(24)
+        assert report(mode, flags=1) == bytes([67, 127, 127, 127, 127]) + bytes(19)
+        for lt, rt in ((0, 1), (127, 128), (255, 0)):
+            packet = report(mode, lt=lt, rt=rt)
+            axes = [0, 127, 255, 128] if mode == 6 else [128, 255, 127, 0]
+            threshold = 1 if mode == 6 else 128
+            assert packet[:5] == bytes([67, *axes])
+            assert packet[6] == 16 * (lt >= threshold) + 32 * (rt >= threshold)
+            assert packet[22:] == bytes([lt, rt])
+            motion = (4, 5, 6, 7, 8, 9) if mode == 6 else (-456, 123, 234, 2, 1, 3)
+            assert struct.unpack_from("<6h", packet, 10) == motion
+    for key, bit in enumerate((4, 5, 7, 8, 10, 11, 6, 9, 14, 15, 0, 2, 3, 1)):
+        assert int.from_bytes(report(2, 1 << key)[5:9], "little") == 1 << bit
+    assert report(5, 5)[5:7] == b"\x20\x01"
+    assert report(2, raw=1 << 27)[8] == 8
+    assert report(2, raw=1 << 27, home=0)[8] == 0
+    assert report(2, raw=9 << 24)[8] == 1
+    print("Raw and mapped companion buttons, axes, trigger thresholds and IMU passed")
+
+
 def check_companion(fw):
     records, requests = [], []
     device = fw.call(0x08021ac8)
@@ -436,7 +480,8 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     for test in (check_keyboard, check_key_events, check_input_frames,
-                 check_snapshots, check_polling, check_companion, check_priority,
+                 check_snapshots, check_polling, check_companion, check_companion_output,
+                 check_priority,
                  check_reserved, check_events, check_stream,
                  check_website_shortcut, check_identity):
         test(Firmware(elf))

@@ -18,7 +18,6 @@ convert_mapping = 0x08023721;
 save_record = 0x08023c79;
 indication_update = 0x080245dd;
 motor_test_update = 0x0802597d;
-companion_reports_update = 0x08025d11;
 update_display = 0x080261c5;
 poll_board = 0x08026379;
 select_output = 0x0802669d;

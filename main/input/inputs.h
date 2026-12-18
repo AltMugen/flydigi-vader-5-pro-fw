@@ -7,8 +7,13 @@ typedef union {
     uint32_t mask;
     uint8_t bytes[4];
     struct {
-        uint32_t : 27;
-        uint32_t home : 1;
+        uint32_t up : 1, right : 1, down : 1, left : 1;
+        uint32_t a : 1, b : 1, select : 1, x : 1;
+        uint32_t y : 1, start : 1, lb : 1, rb : 1;
+        uint32_t lt : 1, rt : 1, ls : 1, rs : 1;
+        uint32_t c : 1, z : 1, m1 : 1, m2 : 1, m3 : 1, m4 : 1, m5 : 1, m6 : 1;
+        uint32_t menu : 1, mode : 1, back : 1, home : 1;
+        uint32_t key_w : 1, key_a : 1, key_s : 1, key_d : 1;
     };
 } Buttons;
 
