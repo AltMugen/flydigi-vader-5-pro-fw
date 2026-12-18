@@ -331,7 +331,7 @@ SECTIONS
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
     .mapping_engine 0x08028208 : { KEEP(*/mapping/engine.o(.text*)) }
     .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
-    .mapping_header 0x08028ca8 : { KEEP(*/mapping/config.o(.text.check_config .text.index_triggers)) }
+    .mapping_header 0x08028c08 : { KEEP(*/mapping/config.o(.text.index_modifiers .text.check_config .text.index_triggers)) }
     .layer_init 0x08028eec : { KEEP(*/mapping/config.o(.text.clear_layer)) }
     .layer_selection 0x08029c74 : { KEEP(*/mapping/config.o(.text.select_layer)) }
     .xmul_zones 0x08029cac : { KEEP(*/mapping/zones.o(.text.skip_zones)) }

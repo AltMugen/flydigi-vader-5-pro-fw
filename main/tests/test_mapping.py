@@ -616,6 +616,27 @@ def check_layer_switch(fw):
     print("Held and toggled layers, failed selection, queue and button reset passed")
 
 
+def check_modifiers(fw):
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+    layer = 0x2000859c
+    keys = layer + 5164
+
+    # A pure shift, layer change or motion modifier must leave the source visible.
+    inputs = [(1, [20]), (2, [21, 46]), (5, [20, 0]), (6, []), (23, [10]), (24, [1]), (5, [46])]
+    write(keys, bytes([255]) * 24)
+    for i, (source, actions) in enumerate(inputs):
+        entry = layer + 44 + 27 * i
+        write(entry, bytes([source, len(actions)]))
+        for j, kind in enumerate(actions):
+            write(entry + 3 + 5 * j, bytes([kind]))
+    for count, used in [(len(inputs), {5, 23}), (3, {5}), (0, set())]:
+        write(layer + 2, struct.pack("<H", count))
+        fw.call(0x08028c08)
+        assert read(layer + 12, 4) == struct.pack("<I", sum(1 << n for n in used))
+        assert read(keys, 24) == bytes(255 if n in used else 191 for n in range(24))
+    print("Modifier passthrough, consumed buttons and reindexing passed")
+
+
 def check_layer(fw):
     layer = 0x2000859c
     fw.cpu.mem_write(layer, b"\xff" * 5220)
@@ -665,5 +686,6 @@ if __name__ == "__main__":
     check_geometry(Firmware(elf))
     check_trigger_zones(Firmware(elf))
     check_stick_zones(Firmware(elf))
+    check_modifiers(Firmware(elf))
     check_layer(Firmware(elf))
     check_layer_switch(Firmware(elf))

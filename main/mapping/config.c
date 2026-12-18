@@ -1,9 +1,40 @@
 #include "layer.h"
 #include "errors.h"
+#include <stdbool.h>
 #include <stdio.h>
 
 MappingConfig mapping_config;
 MappingLayer layer;
+
+static inline bool consumes_key(const Activator *key)
+{
+    /* A modifier alone leaves the physical button visible to the game. */
+    for (uint8_t j = 0; j < key->count; ++j) {
+        uint8_t type = key->bindings[j].action.type;
+        if (type != ACTION_SHIFT && type != ACTION_LAYER && type != ACTION_MOTION)
+            return true;
+    }
+    return false;
+}
+
+void index_modifiers(void)
+{
+    layer.consumed = 0;
+    for (int i = 0; i < KEY_COUNT; ++i)
+        layer.keys[i].consumed = 0;
+
+    for (unsigned i = 0; i < layer.activator_count; ++i) {
+        const Activator *key = &layer.activators[i];
+        if (consumes_key(key) && key->source < KEY_COUNT) {
+            layer.keys[key->source].consumed = 1;
+            /* Keep the mask update alongside the per-key flag in each iteration. */
+            uint32_t current;
+            memcpy(&current, &layer.consumed, sizeof current);
+            uint32_t bit = 1u << key->source;
+            layer.consumed = bit | current;
+        }
+    }
+}
 
 int check_config(const uint8_t *data, uint32_t size)
 {
