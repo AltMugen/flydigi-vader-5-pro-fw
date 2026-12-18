@@ -47,8 +47,8 @@ typedef struct {
     uint8_t media;
     AnalogResult analog;
     FeedbackResult feedback;
-    uint8_t has_keyboard, has_mouse, has_media, has_analog, has_feedback;
-    uint8_t force_left, force_right, force_lt, force_rt;
+    _Bool has_keyboard, has_mouse, has_media, has_analog, has_feedback;
+    _Bool force_left, force_right, force_lt, force_rt;
 } MappingResult;
 
 typedef struct {

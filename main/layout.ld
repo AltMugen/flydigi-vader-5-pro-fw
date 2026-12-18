@@ -329,8 +329,7 @@ SECTIONS
         KEEP(*/system/sleep_policy.o(.text*))
     }
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
-    .mapping_engine 0x08028208 : { KEEP(*/mapping/engine.o(.text.engine_init)) }
-    .mapping_load 0x080283b8 : { KEEP(*/mapping/engine.o(.text.engine_load)) }
+    .mapping_engine 0x08028208 : { KEEP(*/mapping/engine.o(.text*)) }
     .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
     .mapping_header 0x08028ca8 : { KEEP(*/mapping/config.o(.text.check_config .text.index_triggers)) }
     .layer_init 0x08028eec : { KEEP(*/mapping/config.o(.text.clear_layer)) }

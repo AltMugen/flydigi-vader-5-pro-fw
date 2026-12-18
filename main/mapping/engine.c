@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "runtime.h"
+#include <stdbool.h>
 
 MappingRuntime runtime;
 static uint8_t ready;
@@ -20,6 +21,69 @@ int engine_init(void)
     ready = 1;
     reset_buttons(&mapping_config, &runtime);
     curves_init();
+    return 0;
+}
+
+static bool controls_idle(const MappingInput *input)
+{
+    if (input->sticks[0] || input->sticks[1] ||
+        input->sticks[2] || input->sticks[3] || input->lt || input->rt ||
+        input->gyro[0] || input->gyro[1] || input->gyro[2] ||
+        input->left || input->right || input->local_left || input->local_right ||
+        runtime.events.count)
+        return false;
+
+    for (int i = 0; i < KEY_COUNT; ++i) {
+        const ButtonState *key = &runtime.keys[i];
+        if (key->gesture || key->edge || key->down || key->latched || runtime.holds[i])
+            return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (runtime.players[i].active || runtime.players[i].stopping)
+            return false;
+    }
+    if (runtime.turbo[0].phase || runtime.turbo[1].phase)
+        return false;
+
+    const MappingResult *out = &runtime.result;
+    return !(out->has_keyboard || out->has_mouse || out->has_media ||
+             out->has_analog || out->has_feedback ||
+             out->force_left || out->force_right || out->force_lt || out->force_rt);
+}
+
+/* An apparently neutral frame may still advance a macro or release a key. */
+static bool can_skip_frame(const MappingInput *input)
+{
+    if (gyro_mapped())
+        return false;
+    if (!input->buttons)
+        return controls_idle(input);
+    return false;
+}
+
+int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed)
+{
+    if (!ready)
+        return 1;
+    if (!input || !out)
+        return 2;
+    if (!elapsed)
+        return 3;
+
+    clear_result(out);
+    runtime.time += elapsed;
+    if (can_skip_frame(input)) {
+        memset(out, 0, sizeof *out);
+        return 0;
+    }
+    profile_begin(0);
+    sample_keys(input);
+    profile_end(0);
+    profile_begin(18);
+    apply_curves(input, out, elapsed);
+    profile_end(18);
+    process_actions(input, out, elapsed);
+    map_gyro(input, out, elapsed);
     return 0;
 }
 

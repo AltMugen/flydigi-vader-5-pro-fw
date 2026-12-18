@@ -197,6 +197,53 @@ def check_engine(fw):
     print("Mapping initialization, load status, input sampling and output reset passed")
 
 
+def check_engine_step(fw):
+    step, ready, runtime = 0x08028264, 0x2000783d, 0x20007840
+    frame, result = BUFFER, BUFFER + 64
+    assert fw.call(step, frame, result, 1) == 1
+    fw.cpu.mem_write(ready, b"\1")
+    assert fw.call(step, 0, result, 1) == fw.call(step, frame, 0, 1) == 2
+    assert fw.call(step, frame, result, 0) == 3
+
+    calls = []
+    mapped = 0
+    fw.stub(0x0802c72c, lambda: mapped, 0)
+    fw.stub(0x080288a4, lambda data: calls.append(("keys", data)), 1)
+    for address, stage in [(0x080288e4, "curves"), (0x080288e8, "actions"), (0x0802c860, "gyro")]:
+        fw.stub(address, lambda *args, stage=stage: calls.append((stage, *args)), 3)
+
+    def tick(address, active):
+        calls.clear()
+        fw.cpu.mem_write(address, b"\1")
+        fw.cpu.mem_write(result, b"\xcc" * 66)
+        assert fw.call(step, frame, result, 17) == 0
+        fw.cpu.mem_write(address, b"\0")
+        if active:
+            assert calls == [("keys", frame)] + [
+                (stage, frame, result, 17) for stage in ("curves", "actions", "gyro")
+            ]
+        else:
+            assert not calls and fw.cpu.mem_read(result, 66) == bytes(66)
+
+    # Accelerometer samples alone do not wake the engine.
+    fw.cpu.mem_write(runtime + 768, struct.pack("<I", 0xfffffff8))
+    for byte in range(32):
+        tick(frame + byte, byte not in range(22, 28))
+    assert struct.unpack("<I", fw.cpu.mem_read(runtime + 768, 4))[0] == 32 * 17 - 8
+    for key in range(24):
+        for field in range(4, 8):
+            tick(runtime + key * 8 + field, True)
+        tick(runtime + 192 + key, True)
+    for slot in range(4):
+        tick(runtime + 233 + slot * 32, True)
+        tick(runtime + 236 + slot * 32, True)
+    for offset in (361, 385, 664, *range(722, 731)):
+        tick(runtime + offset, True)
+    mapped = 1
+    tick(frame + 22, True)
+    print("Mapping idle frames, held keys, macros, pending output and clock wrap passed")
+
+
 def check_timers(fw):
     queue = BUFFER + 408
     held = BUFFER + 216
@@ -326,6 +373,7 @@ if __name__ == "__main__":
     check_gesture_bindings(Firmware(elf))
     check_actions(Firmware(elf))
     check_engine(Firmware(elf))
+    check_engine_step(Firmware(elf))
     check_timers(Firmware(elf))
     check_zone_sizes(Firmware(elf))
     check_geometry(Firmware(elf))
