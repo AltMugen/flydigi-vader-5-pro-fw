@@ -312,6 +312,9 @@ SECTIONS
     .mapping_engine 0x08028208 : { KEEP(*/mapping/engine.o(.text.engine_init)) }
     .mapping_load 0x080283b8 : { KEEP(*/mapping/engine.o(.text.engine_load)) }
     .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
+    .mapping_header 0x08028ca8 : { KEEP(*/mapping/config.o(.text.check_config .text.index_triggers)) }
+    .layer_init 0x08028eec : { KEEP(*/mapping/config.o(.text.clear_layer)) }
+    .layer_selection 0x08029c74 : { KEEP(*/mapping/config.o(.text.select_layer)) }
     .xmul_zones 0x08029cac : { KEEP(*/mapping/zones.o(.text.skip_zones)) }
     .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
     .mapping_keys 0x0802a680 : {
@@ -334,7 +337,9 @@ SECTIONS
         KEEP(*/mapping/turbo.o(.text*))
         KEEP(*/mapping/turbo_owners.o(.text*))
     }
+    .layer_switch 0x0802be58 : { KEEP(*/mapping/layers.o(.text*)) }
     .analog_zones 0x0802cfe8 : { KEEP(*/mapping/zones.o(.text*)) }
+    .zone_geometry 0x0802d104 : { KEEP(*/mapping/geometry.o(.text*)) }
     .runtime 0x0802e42c : {
         *libgcc.a:*(.text*)
         *libc_nano.a:*(.text*)
@@ -544,6 +549,8 @@ SECTIONS
         KEEP(*/system/sleep_policy.o(.bss*))
     }
     .mapping_runtime 0x2000783d (NOLOAD) : { KEEP(*/mapping/engine.o(.bss*)) }
+    .trigger_zones 0x20007b50 (NOLOAD) : { KEEP(*/mapping/config.o(.bss.trigger_zones .bss.next_trigger)) }
+    .active_config 0x2000859c (NOLOAD) : { KEEP(*/mapping/config.o(.bss*)) }
     .trigger_states 0x20009a30 (NOLOAD) : { KEEP(*/mapping/buttons.o(.bss*)) }
     .lib_ram 0x20009c6c (NOLOAD) : { *.a:*(.bss* COMMON) }
     .upload_ram 0x2000c944 (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.uploads)) }

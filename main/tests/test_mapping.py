@@ -213,6 +213,69 @@ def check_zone_sizes(fw):
     print("Trigger and stick zone sizes and truncated lists passed")
 
 
+def check_geometry(fw):
+    for maximum, margin in [(255, 5), (1023, 20)]:
+        previous = 0
+        for value in [0, margin, margin + 1, maximum, maximum - 1, maximum - 2 * margin, 0]:
+            expected = min(max(previous, value - margin), value + margin)
+            previous = fw.call(0x0802d104, value, previous, margin, maximum)
+            assert previous == expected
+
+    # Each bit represents one direction, starting with up, down, left and right.
+    # At the boundary both adjacent directions can be active.
+    vectors = [
+        (0, 0, 0, 0, 0),
+        (0, 32767, 1, 1, 1),
+        (-32768, 0, 4, 4, 4),
+        (0, -32768, 2, 2, 2),
+        (1000, 403, 8, 8, 8),
+        (1000, 404, 8, 8 | 32, 8 | 1),
+        (1000, 405, 8, 32, 8 | 1),
+        (-1000, 1000, 4 | 1, 16, 4 | 1),
+        (-1000, -1001, 2, 64, 4 | 2),
+        (1000, -2355, 2, 128, 8 | 2),
+        (1000, -2356, 2, 128 | 2, 8 | 2),
+        (1000, -2357, 2, 2, 2),
+    ]
+    for x, y, *masks in vectors:
+        small, large = sorted([abs(x), abs(y)])
+        radius = min(32767, large + small // 2)
+        axes = x & 0xffffffff, y & 0xffffffff
+        assert fw.call(0x0802d138, *axes) == radius * 255 // 32767
+        for mode, expected in enumerate(masks + [0]):
+            actual = sum(fw.call(0x0802d174, *axes, mode, i) << i for i in range(9))
+            assert actual == expected
+    print("Stick magnitude, sector boundaries and analog hysteresis passed")
+
+
+def check_layer(fw):
+    layer = 0x2000859c
+    fw.cpu.mem_write(layer, b"\xff" * 5220)
+    fw.call(0x08028eec, limit=80000)
+    assert fw.cpu.mem_read(layer, 5220) == bytes(6) + b"\x18" + bytes(5213)
+    assert fw.call(0x0802bec0, BUFFER, BUFFER + 64) == layer
+    assert not fw.call(0x0802bec0, 0, BUFFER + 64)
+
+    fw.cpu.mem_write(BUFFER, b"XMUL" + bytes(12))
+    for version in range(5, 10):
+        fw.cpu.mem_write(BUFFER + 4, bytes([version]))
+        assert fw.call(0x08028ca8, BUFFER, 16)
+    fw.cpu.mem_write(BUFFER + 4, bytes([10, 0, 1]))
+    assert not fw.call(0x08028ca8, BUFFER, 16)
+
+    for count in (0, 5):
+        assert not fw.call(0x08028d28, BUFFER, count, 4)
+    base = 0x20007b50
+    for i in range(34):
+        width = 3 if i < 32 else 4
+        raw = bytes(range(1, 3 + width))
+        fw.cpu.mem_write(BUFFER, raw * 3)
+        entry = fw.call(0x08028d28, BUFFER, 3, width)
+        assert entry == base + (i % 32) * 24
+        assert fw.cpu.mem_read(entry, 24) == raw.ljust(6, b"\0") * 3 + bytes(6)
+    print("Layer defaults, XMUL header and three- and four-byte trigger actions passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -225,3 +288,5 @@ if __name__ == "__main__":
     check_engine(Firmware(elf))
     check_timers(Firmware(elf))
     check_zone_sizes(Firmware(elf))
+    check_geometry(Firmware(elf))
+    check_layer(Firmware(elf))

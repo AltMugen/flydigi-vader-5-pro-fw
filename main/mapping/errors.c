@@ -1,4 +1,5 @@
-#include <stdint.h>
+#include "errors.h"
+
 /* Strings in the order emitted by this component. */
 
 const char error_layer_index[] = "Error: Failed to rebuild layer index for layer %u\n";
