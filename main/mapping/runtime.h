@@ -86,8 +86,16 @@ typedef struct {
 } Turbo;
 
 typedef struct {
-    uint8_t type, code, value, extra;
+    uint8_t type;
+    union {
+        struct { uint8_t code, value, extra; };
+        struct { uint8_t keycode, modifiers; };
+        struct { int8_t x, y; };
+        uint8_t target;
+    };
 } Action;
+
+_Static_assert(sizeof(Action) == 4, "mapping action");
 
 enum {
     EVENT_PRESS = 1, EVENT_RELEASE = 2, EVENT_END_ACTION = 3,
@@ -174,7 +182,7 @@ int release_action(MappingRuntime *rt, const Action *action);
 int press_macro_action(MappingRuntime *rt, const Action *action);
 int release_macro_action(MappingRuntime *rt, const Action *action);
 void activate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
-                     ActionQueue *queue, uint8_t source, uint8_t pulse, uint16_t elapsed);
+                     ActionQueue *queue, uint8_t source, _Bool pulse, uint16_t elapsed);
 void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
                        ActionQueue *queue, uint8_t source);
 void start_turbo(uint8_t key, uint16_t interval, MappingRuntime *rt);

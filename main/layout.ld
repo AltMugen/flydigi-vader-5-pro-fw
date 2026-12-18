@@ -346,9 +346,8 @@ SECTIONS
         KEEP(*/mapping/holds.o(.text*))
         KEEP(*/mapping/actions.o(.text*))
     }
-    .macro_actions 0x0802b0f8 : { KEEP(*/mapping/activation.o(.text.press_macro_action .text.release_macro_action)) }
-    .action_release 0x0802b288 : {
-        KEEP(*/mapping/activation.o(.text.deactivate_action))
+    .macro_actions 0x0802b0f8 : {
+        KEEP(*/mapping/activation.o(.text*))
         KEEP(*/mapping/result.o(.text*))
     }
     .mapping_bindings 0x0802b314 : { KEEP(*/mapping/bindings.o(.text*)) }

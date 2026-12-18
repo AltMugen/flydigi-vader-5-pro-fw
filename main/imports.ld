@@ -21,7 +21,6 @@ load_mapping = 0x08029861;
 edit_binding = 0x08029d59;
 edit_curves = 0x0802a239;
 xmul_binding = 0x0802a399;
-activate_action = 0x0802b111;
 start_macro = 0x0802b8dd;
 stop_macro = 0x0802b9b9;
 validate_actions = 0x0802c219;

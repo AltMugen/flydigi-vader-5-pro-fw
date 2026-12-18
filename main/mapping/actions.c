@@ -32,8 +32,8 @@ static int find_key(const KeyboardResult *keyboard, uint8_t code)
 static void press_key(MappingRuntime *rt, const Action *action)
 {
     MappingResult *out = &rt->result;
-    uint8_t code = action->code;
-    uint8_t modifiers = action->value;
+    uint8_t code = action->keycode;
+    uint8_t modifiers = action->modifiers;
 
     for (int i = 0; i < 8; ++i) {
         uint8_t bit = 1u << i;
@@ -67,8 +67,8 @@ static void shift_keys(MappingRuntime *rt, int index, int last)
 static void release_key(MappingRuntime *rt, const Action *action)
 {
     MappingResult *out = &rt->result;
-    uint8_t code = action->code;
-    uint8_t modifiers = action->value;
+    uint8_t code = action->keycode;
+    uint8_t modifiers = action->modifiers;
 
     for (int i = 0; i < 8; ++i) {
         uint8_t bit = 1u << i;
@@ -114,23 +114,23 @@ int press_action(MappingRuntime *rt, const Action *action)
         out->has_media = true;
         break;
     case ACTION_MOVE:
-        out->analog.move_x = action->code;
-        out->analog.move_y = action->value;
+        out->analog.move_x = action->x;
+        out->analog.move_y = action->y;
         out->has_analog = true;
         break;
     case ACTION_SCROLL:
-        out->analog.scroll = action->code;
+        out->analog.scroll = action->x;
         out->has_analog = true;
         break;
     case ACTION_LEFT_STICK:
-        out->analog.left_stick[0] = action->code;
-        out->analog.left_stick[1] = action->value;
+        out->analog.left_stick[0] = action->x;
+        out->analog.left_stick[1] = action->y;
         out->has_analog = true;
         out->force_left = true;
         break;
     case ACTION_RIGHT_STICK:
-        out->analog.right_stick[0] = action->code;
-        out->analog.right_stick[1] = action->value;
+        out->analog.right_stick[0] = action->x;
+        out->analog.right_stick[1] = action->y;
         out->has_analog = true;
         out->force_right = true;
         break;
@@ -145,8 +145,8 @@ int press_action(MappingRuntime *rt, const Action *action)
         out->force_rt = true;
         break;
     case ACTION_MOTION:
-        out->analog.motion[0] = action->code;
-        out->analog.motion[1] = action->value;
+        out->analog.motion[0] = action->x;
+        out->analog.motion[1] = action->y;
         out->has_analog = true;
         break;
     default:

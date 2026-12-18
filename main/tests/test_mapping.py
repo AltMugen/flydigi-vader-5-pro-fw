@@ -219,6 +219,30 @@ def check_mapped_actions(fw):
     print("Shared keys, modifier counts, keyboard capacity, mouse and mapped triggers passed")
 
 
+def check_activation(fw):
+    runtime, action, queue = BUFFER + 16, BUFFER + 800, BUFFER + 832
+
+    def activate(kind, code, value=0, pulse=True):
+        fw.cpu.mem_write(action, bytes((kind, code, value, 0)))
+        fw.cpu.mem_write(queue, bytes(258))
+        fw.call(0x0802b110, BUFFER, runtime, action, queue, 7, pulse, 1)
+        count = fw.cpu.mem_read(queue + 256, 1)[0]
+        return list(struct.iter_unpack("<BBBxHBB", fw.cpu.mem_read(queue, count * 8)))
+
+    assert activate(0, 4) == [(2, 4, 7, 20, 0, 0)]
+    assert activate(1, 5, 3) == [(3, 5, 7, 20, 1, 3)]
+    assert activate(2, 2) == [(3, 2, 7, 20, 2, 0)]
+    assert activate(3, 104) == [(3, 104, 7, 20, 3, 0)]
+    assert activate(40, 32, 16) == [(3, 0, 7, 20, 40, 0)]
+    assert not activate(1, 6, pulse=False)
+    assert activate(20, 3) == [(20, 3, 7, 0, 0, 0)]
+    assert activate(21, 2) == [(21, 2, 7, 0, 0, 0)]
+    start = (10, 2, 7, 0, 0, 0)
+    assert activate(30, 2, pulse=False) == [start]
+    assert activate(30, 2) == [start, (11, 2, 7, 20, 0, 0)]
+    print("Pulse durations, key modifiers, layer events and macro start/stop passed")
+
+
 def check_engine(fw):
     runtime, config = 0x20007840, 0x20009a00
     calls = []
@@ -422,6 +446,7 @@ if __name__ == "__main__":
     check_gesture_bindings(Firmware(elf))
     check_actions(Firmware(elf))
     check_mapped_actions(Firmware(elf))
+    check_activation(Firmware(elf))
     check_engine(Firmware(elf))
     check_engine_step(Firmware(elf))
     check_timers(Firmware(elf))
