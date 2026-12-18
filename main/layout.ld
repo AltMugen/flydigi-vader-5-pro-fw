@@ -297,8 +297,7 @@ SECTIONS
     .board_info 0x08026010 : { KEEP(*/lighting/display.o(.text.handle_pairing_code .text.save_board_version)) }
     .display 0x08026424 : { KEEP(*/lighting/display.o(.text.display_event_pending .text.take_display_event .text.pairing_code .text.pairing_enabled .text.pairing_changes .text.pairing_repeats .text.check_wake_input .text.set_display .text.force_display .text.start_display .text.display_ready .text.startup_indicator .text.request_pairing_display)) }
     .display_upload 0x08026878 : { KEEP(*/lighting/display.o(.text.send_animation .text.send_colors)) }
-    .board_protocol 0x08026cf4 : { KEEP(*/protocol/board.o(.text.identify_board .text.board_version .text.board_select .text.board_pair)) }
-    .board_upload 0x080270dc : { KEEP(*/protocol/board.o(.text.upload_animation .text.upload_colors)) }
+    .board_protocol 0x08026bd8 : { KEEP(*/protocol/board.o(.text*)) }
     .power_sequence 0x080270ec : { KEEP(*/system/sequence.o(.text*)) }
     .mode_handlers 0x080272e0 : {
         KEEP(*/system/power_poll.o(.text.enter_suspend .text.select_low_power .text.select_wake .text.select_off))

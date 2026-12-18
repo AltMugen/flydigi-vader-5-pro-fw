@@ -51,6 +51,72 @@ def check_identity(fw):
     print("Board version, serial, checksum and pairing frames passed")
 
 
+def check_display(fw):
+    def transfer(tx, rx, size):
+        assert size == 32 and fw.cpu.mem_read(tx, size) == expected
+        fw.cpu.mem_write(rx, bytes(reply))
+
+    def receive(rx, size, mode):
+        assert size == 32 and mode == slow
+        fw.cpu.mem_write(rx, bytes(reply))
+
+    fw.stub(0x08012600, transfer, 3)
+    fw.stub(0x0801260c, receive, 3)
+    assert not fw.call(0x08026f54, 0)
+    for enabled in (0, 1, 2, 255):
+        display = bytes([3, 4, enabled, 76, 5])
+        fw.cpu.mem_write(PACKET, display)
+        expected = frame(0x32, display) if enabled < 2 else None
+        for ack in (0, 1, 2):
+            reply = frame(0x32, bytes([ack]))
+            assert fw.call(0x08026f54, PACKET) == (enabled < 2 and ack == 1)
+
+    output = bytes(range(24))
+    report = bytes(range(10, 20))
+    fw.cpu.mem_write(PACKET, output)
+    assert not fw.call(0x08027014, PACKET, 0, 1)
+    for send, slow in ((True, 0), (False, 0), (False, 1)):
+        expected = frame(0x24, output) if send else None
+        for fault in (None, "command", "checksum"):
+            reply = frame(0x20 if fault == "command" else 0x24, report)
+            if fault == "checksum":
+                reply[31] ^= 1
+            fw.cpu.mem_write(BUFFER, b"\xcc" * 11)
+            assert fw.call(0x08027014, PACKET if send else 0, BUFFER, slow) == (fault is None)
+            wanted = report if fault is None else b"\xcc" * 10
+            assert fw.cpu.mem_read(BUFFER, 11) == wanted + b"\xcc"
+    print("Display settings, output frames and polling passed")
+
+
+def check_upload(fw):
+    def transfer(tx, rx, size):
+        nonlocal index
+        assert size == 32
+        chunk = data[24 * index:24 * (index + 1)]
+        header = bytes([index, count, len(chunk)])
+        assert fw.cpu.mem_read(tx, size) == frame(command, header + chunk)
+        # Acknowledgements are matched by index alone after validating the frame.
+        reply = frame(0x00, bytes([index + (index == 1 and fault == "index")]))
+        if index == 1 and fault == "checksum":
+            reply[31] ^= 1
+        fw.cpu.mem_write(rx, bytes(reply))
+        index += 1
+
+    fw.stub(0x08012610, transfer, 3)
+    for entry, command in ((0x080270dc, 0x31), (0x080270e4, 0x33)):
+        assert not fw.call(entry, 0, 4)
+        for length in (0, 1, 23, 24, 25, 73, 24 * 255, 24 * 256, 24 * 256 + 1):
+            data = bytes(i & 255 for i in range(length))
+            fw.cpu.mem_write(PACKET, data)
+            count = ((length + 23) // 24) & 255
+            for fault in ([None, "checksum", "index"] if length == 73 else [None]):
+                index = 0
+                ok = fw.call(entry, PACKET, length, limit=160000)
+                assert ok == (0 < length <= 24 * 255 and fault is None)
+                assert index == (2 if fault else (count if length <= 24 * 256 else 256))
+    print("Animation and color uploads, partial chunks and index overflow passed")
+
+
 def check_startup(fw):
     waits, updates, versions = [], [], []
 
@@ -137,5 +203,7 @@ def check_pairing(fw):
 if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_identity(Firmware(elf))
+    check_display(Firmware(elf))
+    check_upload(Firmware(elf))
     check_startup(Firmware(elf))
     check_pairing(Firmware(elf))
