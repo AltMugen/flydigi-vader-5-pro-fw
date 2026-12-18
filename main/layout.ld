@@ -371,9 +371,8 @@ SECTIONS
     .curve_engine 0x0802d2d8 : {
         KEEP(*/mapping/curves.o(.text*))
         KEEP(*/mapping/curve_state.o(.text*))
+        KEEP(*/mapping/curve.o(.text*))
     }
-    .curve_reset 0x0802d5e4 : { KEEP(*/mapping/curve.o(.text.reset_curve_filter)) }
-    .curve_expansion 0x0802d77c : { KEEP(*/mapping/curve.o(.text*)) }
     .curve_defaults 0x0802e144 : { KEEP(*/mapping/defaults.o(.text*)) }
     .pll 0x0802e330 : { KEEP(*/driver/pll.o(.text*)) }
     .runtime 0x0802e42c : {

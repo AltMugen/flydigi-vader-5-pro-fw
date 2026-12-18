@@ -38,6 +38,35 @@ def check_action(fw):
     print("Action types, timer range, layer limits and macro references passed")
 
 
+def check_slopes(fw):
+    for entry, fmt, offset, maximum in ((0x0802d5e8, "B", 12, 255),
+                                        (0x0802d6ac, "H", 20, 65535)):
+        fw.call(entry, 0)
+        middle = maximum // 2
+        for count in range(3):
+            for low, high in ((0, maximum), (200, 50), (9, 9), (1, middle)):
+                for first in (0, 1, 8, middle, maximum):
+                    for second in (low, first, maximum):
+                        controls = [(first, maximum), (second, 0)][:count]
+                        points = [(low, 0), *controls, (high, maximum)]
+                        expected = [0, 0, 0]
+                        for i, ((x, y), (x2, y2)) in enumerate(zip(points, points[1:])):
+                            dx, dy = x2 - x, y2 - y
+                            if dx:
+                                slope = (abs(dy) << 16) // abs(dx)
+                                expected[i] = (-slope if dx * dy < 0 else slope) & 0xffffffff
+                        data = bytearray(b"?" * (offset + 13))
+                        struct.pack_into("<4" + fmt + "B", data, 0, low, 0, high, maximum, count)
+                        for i, point in enumerate(controls):
+                            pos = (5 + i * 2) * struct.calcsize(fmt)
+                            struct.pack_into("<2" + fmt, data, pos, *point)
+                        fw.cpu.mem_write(BUFFER, bytes(data))
+                        fw.call(entry, BUFFER)
+                        struct.pack_into("<3I", data, offset, *expected)
+                        assert fw.cpu.mem_read(BUFFER, len(data)) == data
+    print("Signed Q16 slopes, repeated points and unused segments passed")
+
+
 def check_expansion(fw):
     calls = []
     fw.stub(0x0802d6ac, lambda curve: calls.append(curve), 1)
@@ -274,6 +303,7 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     check_action(Firmware(elf))
+    check_slopes(Firmware(elf))
     check_expansion(Firmware(elf))
     check_control_points(Firmware(elf))
     check_gyro_keys(Firmware(elf))

@@ -4,6 +4,76 @@ void reset_curve_filter(void)
 {
 }
 
+/* Each intermediate point adds one segment. Repeated x values have zero
+ * slope. Expanded coordinates need a 64-bit numerator for the Q16 ratio. */
+void calc_slopes8(Curve8 *curve)
+{
+    if (!curve)
+        return;
+
+    uint8_t count = curve->count + 2;
+    uint8_t x[4] = {curve->start.x, 0, 0, 0};
+    uint8_t y[4] = {curve->start.y, 0, 0, 0};
+    if (curve->count) {
+        x[1] = curve->points[0].x;
+        y[1] = curve->points[0].y;
+        if (curve->count > 1) {
+            x[2] = curve->points[1].x;
+            y[2] = curve->points[1].y;
+            x[3] = curve->end.x;
+            y[3] = curve->end.y;
+        } else {
+            x[2] = curve->end.x;
+            y[2] = curve->end.y;
+        }
+    } else {
+        x[1] = curve->end.x;
+        y[1] = curve->end.y;
+    }
+
+    for (uint8_t i = 0; i < (uint8_t)(count - 1); ++i) {
+        int32_t dx = x[i + 1] - x[i];
+        int32_t dy = y[i + 1] - y[i];
+        curve->slope[i] = dx ? dy * 65536 / dx : 0;
+    }
+    for (uint8_t i = (uint8_t)(count - 1); i < 3; ++i)
+        curve->slope[i] = 0;
+}
+
+void calc_slopes(Curve *curve)
+{
+    if (!curve)
+        return;
+
+    uint8_t count = curve->count + 2;
+    uint16_t x[4] = {curve->start.x, 0, 0, 0};
+    uint16_t y[4] = {curve->start.y, 0, 0, 0};
+    if (curve->count) {
+        x[1] = curve->points[0].x;
+        y[1] = curve->points[0].y;
+        if (curve->count > 1) {
+            x[2] = curve->points[1].x;
+            y[2] = curve->points[1].y;
+            x[3] = curve->end.x;
+            y[3] = curve->end.y;
+        } else {
+            x[2] = curve->end.x;
+            y[2] = curve->end.y;
+        }
+    } else {
+        x[1] = curve->end.x;
+        y[1] = curve->end.y;
+    }
+
+    for (uint8_t i = 0; i < (uint8_t)(count - 1); ++i) {
+        int32_t dx = x[i + 1] - x[i];
+        int32_t dy = y[i + 1] - y[i];
+        curve->slope[i] = dx ? (int64_t)dy * 65536 / dx : 0;
+    }
+    for (uint8_t i = (uint8_t)(count - 1); i < 3; ++i)
+        curve->slope[i] = 0;
+}
+
 static inline uint16_t stick_level(uint8_t value)
 {
     return value == UINT8_MAX ? INT16_MAX : value << 7;
