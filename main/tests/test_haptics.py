@@ -225,6 +225,68 @@ def check_duty(fw):
     print("Duty curves, trigger gating and three-step startup boost passed")
 
 
+def check_stream_packets(fw):
+    writes = []
+    now = 0xfffffff0
+    gains = (96, 240, 80, 32)
+    payload = bytes((i * 73 + 5) & 255 for i in range(24))
+    previous = [128] * 4
+    inputs = (11, 12, 240, 241, 254, 255), (25, 24, 255, 254, 241, 240)
+
+    def capture(pair):
+        def write(left, right, count):
+            assert count in (0, 8, 16)
+            samples = [bytes(fw.cpu.mem_read(p, count)) if p else None for p in (left, right)]
+            writes.append((pair, count, samples))
+        return write
+
+    def scale(sample, gain, divisor):
+        return max(0, min(255, 128 + int((sample - 128) * gain / divisor)))
+
+    fw.stub(0x08011594, lambda: now, 0)
+    fw.stub(0x0801c0b4, capture("triggers"), 3)
+    fw.stub(0x0801c614, capture("grips"), 3)
+    fw.call(0x0801ac64, 12, 25)
+    fw.call(0x0801ac78, *gains)
+    for flags in range(256):
+        sides = flags & 3
+        positions = [row[flags % len(row)] for row in inputs]
+        fw.call(0x0801ac50, *positions)
+        fw.call(0x0801aca0, 0, flags & 32)
+        fw.call(0x0801aca0, 1, flags & 64)
+        enabled = (flags & 4 and flags & 32 and sides in (0, 2),
+                   flags & 4 and flags & 64 and sides in (1, 2), flags & 8, flags & 16)
+        count = 16 if flags & 128 else 8
+        expected = []
+        for i, gain in enumerate(gains):
+            samples = []
+            for value in payload[max(i - 1, 0)::3]:
+                level = scale(value, gain, 64)
+                if i < 2:
+                    if not enabled[i] or positions[i] < (12, 25)[i]:
+                        level = 128
+                    level = scale(level, 100 - 2 * max(0, positions[i] - 240), 100)
+                if count == 16:
+                    samples.append((previous[i] + level) // 2)
+                samples.append(level)
+                previous[i] = level
+            expected.append(bytes(samples) if enabled[i] else None)
+        fw.cpu.mem_write(BUFFER, bytes([flags]) + payload)
+        fw.call(0x0801a818, BUFFER)
+        assert writes == [("triggers", count if any(enabled[:2]) else 0, expected[:2]),
+                          ("grips", count if any(enabled[2:]) else 0, expected[2:])]
+        writes.clear()
+        now += 49
+        fw.call(0x0801acc8)
+        assert fw.call(0x0801acbc) == 1
+        if flags % 23 == 0:
+            now += 1
+            fw.call(0x0801acc8)
+            assert fw.call(0x0801acbc) == 0
+            previous = [128] * 4
+    print("All 256 motor stream flags, interpolation, end stops and 50 ms timeout passed")
+
+
 def check_grip_stream(fw):
     events = []
     fw.stub(0x08012a68, lambda: pwm, 0)
@@ -560,6 +622,7 @@ if __name__ == "__main__":
     check_effect_selection(Firmware(elf))
     check_triggers(Firmware(elf))
     check_duty(Firmware(elf))
+    check_stream_packets(Firmware(elf))
     check_grip_stream(Firmware(elf))
     check_motor_test(Firmware(elf))
     check_tone(Firmware(elf))
