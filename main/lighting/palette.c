@@ -1,8 +1,4 @@
-#include <stdint.h>
-
-typedef struct {
-    uint8_t red, green, blue;
-} Color;
+#include "animation.h"
 
 const Color secondary_palette[5] = {
     {255, 160, 0}, {192, 255, 0}, {64, 255, 96}, {0, 255, 224}, {0, 255, 0},

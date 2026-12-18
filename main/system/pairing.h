@@ -11,6 +11,6 @@ void mark_paired(void);
 void reset_mode_pairing(uint8_t mode);
 void reset_current_pairing(void);
 void apply_pairing(uint8_t transport, uint8_t state);
-uint8_t battery_status(void);
+uint32_t battery_status(void);
 
 #endif

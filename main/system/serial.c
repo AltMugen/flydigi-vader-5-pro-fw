@@ -8,7 +8,7 @@ void serial_write(uint8_t port, const uint8_t *bytes, uint32_t size, uint8_t fla
     uart3_write(bytes, size, 0);
 }
 
-void serial_write_half_duplex(const uint8_t *bytes, uint32_t size)
+void serial_write_half_duplex(const uint8_t *bytes, uint32_t size, uint8_t flags)
 {
     uart1_write(bytes, size);
 }

@@ -99,8 +99,8 @@ void apply_pairing(uint8_t transport, uint8_t state)
     record_event(8, 0, 0);
 }
 
-uint8_t battery_status(void)
+uint32_t battery_status(void)
 {
     const LinkState *s = link_state();
-    return (s->percent & 15) | (s->battery_low << 4);
+    return (uint8_t)((s->percent & 15) | (s->battery_low << 4));
 }

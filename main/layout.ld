@@ -239,6 +239,12 @@ SECTIONS
         KEEP(*/protocol/wake.o(.text*))
     }
     .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
+    .dock 0x08024db4 : {
+        KEEP(*/protocol/feedback.o(.text*))
+        KEEP(*/protocol/dock_serial.o(.text*))
+        KEEP(*/protocol/dock.o(.text*))
+        KEEP(*/protocol/dock_commands.o(.text*))
+    }
     .pairing 0x08025350 : { KEEP(*/system/pairing.o(.text*)) }
     .factory 0x08025508 : { KEEP(*/system/factory.o(.text*)) }
     .power_requests 0x080279cc : {
@@ -420,6 +426,11 @@ SECTIONS
     }
     .lighting_cache_ram 0x200072aa (NOLOAD) : { KEEP(*/storage/lighting.o(.bss*)) }
     .mode_control_ram 0x200073ac (NOLOAD) : { KEEP(*/protocol/mode_control.o(.bss*)) }
+    .dock_ram 0x20007420 (NOLOAD) : {
+        KEEP(*/protocol/feedback.o(.bss*))
+        KEEP(*/protocol/dock_serial.o(.bss*))
+        KEEP(*/protocol/dock.o(.bss*))
+    }
     .factory_ram 0x20007510 (NOLOAD) : { KEEP(*/system/factory.o(.bss*)) }
     .power_pending 0x20007818 (NOLOAD) : { KEEP(*/system/requests.o(.bss*)) }
     .wake_flags 0x20007823 (NOLOAD) : { KEEP(*/system/wake.o(.bss*)) }
