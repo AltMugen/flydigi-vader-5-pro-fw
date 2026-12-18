@@ -501,6 +501,46 @@ def check_trigger_zones(fw):
     print("Trigger transitions, hysteresis, shared turbo owners and releases passed")
 
 
+def check_stick_zones(fw):
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+    rt, out, sticks = BUFFER, BUFFER + 800, BUFFER + 960
+    bindings = 0x2000859c + 5188
+
+    def scan(x, y, right=0):
+        write(out, struct.pack("<4h", x, y, 0, right))
+        fw.call(0x0802d008, 0, rt, 0, out, 4, limit=8000)
+
+    # At 45 degrees, movement in the up and right sectors adds and saturates.
+    write(sticks, bytes([0, 2, 1, 255, 0, 40, 90, 166, 0, 1, 255, 3, 40, 70, 176, 0]))
+    write(bindings + 17, struct.pack("<B2xI", 1, sticks))
+    for x, y, mask, dx, dy in [(20000, 0, 2, 70, -80), (20000, 20000, 3, 127, -128),
+                               (0, 20000, 1, 90, -90), (0, 0, 0, 0, 0)]:
+        scan(x, y)
+        assert read(rt + 764, 2) == struct.pack("<H", mask)
+        assert read(rt + 704, 2) == struct.pack("<bb", dx, dy)
+        assert read(rt + 725, 1)[0] == bool(mask)
+
+    # Releasing movement clears fractional pixels but preserves other analog actions.
+    for flag in (706, 716, 717, 727, 728, 729, 730):
+        scan(20000, 0)
+        write(rt + 750, struct.pack("<hh", 10, -20))
+        write(rt + flag, b"\x01")
+        scan(0, 0)
+        assert read(rt + 750, 4) == bytes(4)
+        assert read(rt + 704, 2) == bytes(2)
+        assert read(rt + 725, 1) == b"\x01"
+        write(rt + flag, b"\x00")
+
+    # Left and right sticks use separate slots even when sharing one turbo action.
+    write(0x20009a04, struct.pack("<I", 10))
+    write(sticks, bytes([0, 1, 1, 255, 0, 10, 7, 25, 0]))
+    write(bindings + 24, struct.pack("<B3xI", 1, sticks))
+    for left, right, mask in [(20000, 0, 1), (20000, 20000, 257), (0, 20000, 256), (0, 0, 0)]:
+        scan(0, left, right)
+        assert read(rt + 368, 8) == struct.pack("<Q", mask << 32)
+    print("Stick zone overlap, movement saturation, release and turbo ownership passed")
+
+
 def check_geometry(fw):
     for maximum, margin in [(255, 5), (1023, 20)]:
         previous = 0
@@ -624,5 +664,6 @@ if __name__ == "__main__":
     check_zone_sizes(Firmware(elf))
     check_geometry(Firmware(elf))
     check_trigger_zones(Firmware(elf))
+    check_stick_zones(Firmware(elf))
     check_layer(Firmware(elf))
     check_layer_switch(Firmware(elf))
