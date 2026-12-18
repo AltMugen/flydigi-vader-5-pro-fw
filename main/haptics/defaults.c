@@ -1,6 +1,6 @@
-#include <stdint.h>
+#include "motor.h"
 
-const uint32_t trigger_timing[2] = {1000, 160};
+const ToneConfig tone_config = {1000, 160};
 
 const uint8_t trigger_filter[4] = {
     0, 64, 1, 0,

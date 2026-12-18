@@ -6,8 +6,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-extern const uint32_t trigger_timing[2];
-
 HapticEngine engine;
 HapticProfile overrides;
 uint8_t custom_trigger[2], custom_grip[2];
@@ -26,7 +24,7 @@ void haptics_init(void)
     device_info();
     grip_stream = 0;
     bands_init();
-    tone_init(trigger_timing);
+    tone_init(&tone_config);
     tone_status();
     effects_init();
     rumble_init();
@@ -54,21 +52,21 @@ const HapticProfile *haptic_overrides(void)
     return &overrides;
 }
 
-uint8_t trigger_mode(uint8_t side)
+uint32_t trigger_mode(uint8_t side)
 {
     if (side > 1)
         return 0;
     return engine.trigger[side].mode;
 }
 
-uint8_t grip_mode(uint8_t side)
+uint32_t grip_mode(uint8_t side)
 {
     if (side > 1)
         return 0;
     return engine.grip[side].mode;
 }
 
-uint8_t trigger_threshold(uint8_t side)
+uint32_t trigger_threshold(uint8_t side)
 {
     if (side > 1)
         return 1;

@@ -10,9 +10,9 @@ void haptics_init(void);
 void haptics_update(Inputs *inputs, uint32_t elapsed);
 int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
 int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
-uint8_t trigger_mode(uint8_t side);
-uint8_t grip_mode(uint8_t side);
-uint8_t trigger_threshold(uint8_t side);
+uint32_t trigger_mode(uint8_t side);
+uint32_t grip_mode(uint8_t side);
+uint32_t trigger_threshold(uint8_t side);
 
 void test_grips(uint8_t left, uint8_t right);
 uint8_t has_grip_stream(void);

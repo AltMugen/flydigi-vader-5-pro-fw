@@ -174,6 +174,7 @@ SECTIONS
     .haptic_feedback 0x08019d64 : { KEEP(*/haptics/engine.o(.text.haptic_overrides .text.trigger_mode .text.grip_mode .text.trigger_threshold .text.test_grips .text.has_grip_stream .text.reset_stream_inputs .text.test_stream_gains .text.stop_test_motors .text.cancel_pulse .text.start_pulse .text.start_long_pulse .text.start_short_pulse)) }
     .feedback_lock 0x0801a228 : { KEEP(*/haptics/engine.o(.text.pulse_locked)) }
     .pulse 0x0801a2bc : { KEEP(*/haptics/pulse.o(.text*)) }
+    .timed_motor 0x0801a584 : { KEEP(*/haptics/commands.o(.text*)) }
     .motor_stats 0x0801a5b8 : { KEEP(*/haptics/stats.o(.text*)) }
     .motor_stream 0x0801ac50 : { KEEP(*/haptics/stream.o(.text*)) }
     .bands 0x0801acf0 : { KEEP(*/haptics/bands.o(.text.reset_bands .text.bands_init)) }
@@ -196,7 +197,7 @@ SECTIONS
         KEEP(*/haptics/triggers.o(.text.write_trigger_samples))
         KEEP(*/haptics/grips.o(.text.grip_level .text.set_grip_mode .text.grip_motor_init .text.set_grip_levels))
     }
-    .stop_grip_motor 0x0801c688 : { KEEP(*/haptics/grips.o(.text.silence_grips)) }
+    .grip_stream 0x0801c614 : { KEEP(*/haptics/grips.o(.text.write_grip_samples .text.silence_grips)) }
     .protocol_signals 0x0801cd98 : { KEEP(*/protocol/signals.o(.text*)) }
     .transfers 0x0801cebc : {
         KEEP(*/protocol/blob.o(.text*))
@@ -279,6 +280,8 @@ SECTIONS
     }
     .pairing 0x08025350 : { KEEP(*/system/pairing.o(.text*)) }
     .factory 0x08025508 : { KEEP(*/system/factory.o(.text*)) }
+    .motor_tests 0x080257d8 : { KEEP(*/haptics/test.o(.text.stop_sweep .text.set_test_motors .text.motor_test_active .text.motor_test_init)) }
+    .sweep_command 0x08025bec : { KEEP(*/haptics/test.o(.text.motor_test_command)) }
     .power_requests 0x080279cc : {
         KEEP(*/system/requests.o(.text*))
         KEEP(*/system/power.o(.text*))
@@ -322,7 +325,7 @@ SECTIONS
         KEEP(*/input/shortcuts.o(.rodata*))
         KEEP(*/input/remap_messages.o(.rodata*))
         KEEP(*/input/shortcut_map.o(.rodata*))
-        KEEP(*/input/trigger_defaults.o(.rodata*))
+        KEEP(*/haptics/defaults.o(.rodata*))
         KEEP(*/haptics/bands.o(.rodata*))
         KEEP(*/haptics/waveform.o(.rodata*))
         KEEP(*/haptics/effects.o(.rodata*))
@@ -377,6 +380,7 @@ SECTIONS
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
     .rumble_first 0x2000332a : AT(_sidata + 0x332a) { KEEP(*/protocol/output.o(.data*)) }
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
+    .sweep_gain 0x2000433c : AT(_sidata + 0x433c) { KEEP(*/haptics/test.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
@@ -479,6 +483,7 @@ SECTIONS
         KEEP(*/protocol/dock.o(.bss*))
     }
     .factory_ram 0x20007510 (NOLOAD) : { KEEP(*/system/factory.o(.bss*)) }
+    .motor_test_state 0x20007520 (NOLOAD) : { KEEP(*/haptics/test.o(.bss*)) }
     .power_pending 0x20007818 (NOLOAD) : { KEEP(*/system/requests.o(.bss*)) }
     .wake_flags 0x20007823 (NOLOAD) : { KEEP(*/system/wake.o(.bss*)) }
     .sleep_timers 0x20007828 (NOLOAD) : {

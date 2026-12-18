@@ -132,6 +132,64 @@ def check_duty(fw):
     print("Duty curves, trigger gating and three-step startup boost passed")
 
 
+def check_grip_stream(fw):
+    events = []
+    fw.stub(0x08012a68, lambda: pwm, 0)
+    fw.stub(0x0801462c, lambda l, r: events.append((l, r)), 2)
+    fw.stub(0x080146d4, lambda: events.append("stop"), 0)
+    fw.stub(0x08014698, lambda: events.append("clear"), 0)
+    left = bytes([0, 127, 128, 255])
+    right = left[::-1]
+    fw.cpu.mem_write(BUFFER, left + right)
+    for pwm in (0, 1):
+        for modes in range(4):
+            for side in range(2):
+                fw.call(0x0801c158, side, 2 if modes & (1 << side) else 1)
+            for mask in range(4):
+                for count in (0, 4):
+                    events.clear()
+                    fw.call(0x0801c614, BUFFER if mask & 1 else 0,
+                            BUFFER + 4 if mask & 2 else 0, count)
+                    if not pwm or not modes:
+                        assert not events
+                    elif not count or not (mask & modes):
+                        assert events == ["stop", "clear"]
+                    else:
+                        assert events == [(left[i] if mask & modes & 1 else 128,
+                                           right[i] if mask & modes & 2 else 128)
+                                          for i in range(count)]
+    print("Grip streams, neutral fill and empty-buffer handling passed")
+
+
+def check_motor_test(fw):
+    def command(op, level=255):
+        fw.cpu.mem_write(BUFFER, b"\xcc")
+        fw.call(0x08025bec, op, level, BUFFER)
+        return fw.cpu.mem_read(BUFFER, 1)[0]
+
+    effects, gains, grips = [], [], []
+    fw.stub(0x080199a0, lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
+    fw.stub(0x08019de0, lambda: None, 0)
+    fw.stub(0x08019df8, lambda *args: gains.append(args), 4)
+    fw.stub(0x08019dd4, lambda: 0, 0)
+    fw.stub(0x08019dc4, lambda l, r: grips.append((l, r)), 2)
+    fw.stub(0x08019dfc, lambda: None, 0)
+    fw.call(0x08025918)
+    assert not fw.call(0x08025908)
+    assert command(1) == 1 and command(16) == 1 and command(20) == 255
+    assert command(0) == 0 and fw.call(0x08025908)
+    assert effects == [(2, 3, bytes([0, 5, 64, 0])), (18, 2, bytes([64, 0]))]
+    for channel in range(16, 20):
+        assert command(channel, 170) == 0
+        assert gains[-1] == (64, 64, 64, 64)
+        assert command(2) == 0
+        assert fw.call(0x08025908) and grips[-1] == (0, 0)
+    fw.call(0x08025860, 127, 255, 1, 128)
+    assert gains[-1] == (0, 32, 31, 64) and grips[-1] == (127, 255)
+    assert command(1) == 0 and not fw.call(0x08025908)
+    print("Factory motor selection, sweep cancellation and gain scaling passed")
+
+
 if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_counters(Firmware(elf))
@@ -139,3 +197,5 @@ if __name__ == "__main__":
     check_waveforms(Firmware(elf))
     check_triggers(Firmware(elf))
     check_duty(Firmware(elf))
+    check_grip_stream(Firmware(elf))
+    check_motor_test(Firmware(elf))

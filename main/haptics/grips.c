@@ -2,6 +2,8 @@
 #include "waveform.h"
 #include "driver/motors.h"
 #include "driver/pins.h"
+#include <stdbool.h>
+#include <stddef.h>
 
 uint8_t left_level, right_level;
 uint32_t left_phase, right_phase;
@@ -48,6 +50,27 @@ void set_grip_levels(uint8_t left, uint8_t right)
     right_level = right;
     if (pin_status() != 1)
         drive_grips(left, right);
+}
+
+void write_grip_samples(const uint8_t *left, const uint8_t *right, uint32_t count)
+{
+    uint8_t lt = grip_modes[0], rt = grip_modes[1];
+    bool enabled = lt == 2 || rt == 2;
+    if (pin_status() != 1)
+        return;
+    if (!enabled)
+        return;
+    if (lt != 2)
+        left = NULL;
+    if (rt != 2)
+        right = NULL;
+    if ((!left && !right) || !count) {
+        stop_grips();
+        clear_grips();
+        return;
+    }
+    for (uint32_t i = 0; i < count; ++i)
+        grip_sample(left ? left[i] : 128, right ? right[i] : 128);
 }
 
 void silence_grips(void)
