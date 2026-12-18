@@ -286,6 +286,61 @@ def check_activation(fw):
     print("Pulse durations, key modifiers, layer events and macro start/stop passed")
 
 
+def check_macros(fw):
+    config, runtime, macro = BUFFER, BUFFER + 64, BUFFER + 1024
+    player, out, layer = runtime + 232, runtime + 666, 0x2000859c
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+    write(config + 4, struct.pack("<I", 10))
+    write(layer + 4, struct.pack("<H", 1))
+    write(layer + 0x13ec, struct.pack("<I", macro))
+
+    def start(mode, steps, source=17):
+        write(macro, struct.pack("<BBHBB", 7, mode, 20, len(steps), 0))
+        for i, (time, event, kind, code) in enumerate(steps):
+            write(macro + 6 + i * 8, struct.pack("<BBB3xH", event, kind, code, time))
+        fw.call(0x0802b8dc, config, runtime, 7, source)
+        assert read(player, 2) == bytes([7, 1])
+
+    def tick(elapsed, state, held, keys=0):
+        fw.call(0x0802ba44, config, runtime, out, elapsed)
+        assert read(player + 1, 1)[0] == state
+        assert struct.unpack("<I", read(player + 8, 4))[0] == held
+        assert read(out + 24, 1)[0] == keys
+
+    # A zero-duration button press remains visible for exactly one frame.
+    start(0, [(0, 0, 0, 5)])
+    tick(8, 2, 32)
+    tick(1, 0, 0)
+
+    # The first frame starts at zero. A second owner must not restart the sequence.
+    steps = [(0, 0, 0, 2), (5, 0, 1, 4), (8, 1, 0, 2), (10, 1, 1, 4)]
+    start(1, steps)
+    tick(8, 2, 4)
+    tick(5, 2, 4, 1)
+    fw.call(0x0802b8dc, config, runtime, 7, 42)
+    assert struct.unpack("<Q", read(player + 16, 8))[0] == (1 << 42) | (1 << 17)
+    fw.call(0x0802bb5c, config, runtime, 7, 17)
+    tick(3, 2, 0, 1)
+    tick(2, 3, 0)
+    tick(19, 3, 0)
+    tick(1, 2, 4)
+    fw.call(0x0802bb5c, config, runtime, 7, 42)
+    tick(1, 0, 0)
+
+    start(2, steps)
+    tick(1, 2, 4)
+    fw.call(0x0802b9b8, config, runtime, 7)
+    tick(5, 2, 4, 1)
+    tick(5, 0, 0)
+
+    start(3, [(0, 0, 1, 9)])
+    tick(1, 2, 0, 1)
+    tick(100, 2, 0, 1)
+    fw.call(0x0802b9b8, config, runtime, 7)
+    tick(1, 0, 0)
+    print("Macro ownership, timed steps, repeat delay, hold and cancellation passed")
+
+
 def check_engine(fw):
     runtime, config = 0x20007840, 0x20009a00
     calls = []
@@ -491,6 +546,7 @@ if __name__ == "__main__":
     check_actions(Firmware(elf))
     check_mapped_actions(Firmware(elf))
     check_activation(Firmware(elf))
+    check_macros(Firmware(elf))
     check_engine(Firmware(elf))
     check_engine_step(Firmware(elf))
     check_timers(Firmware(elf))

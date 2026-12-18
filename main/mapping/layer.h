@@ -41,7 +41,7 @@ typedef struct {
     uint16_t time;
 } MacroStep;
 
-typedef struct {
+typedef struct __attribute__((packed)) {
     uint8_t id, mode;
     uint16_t interval;
     uint8_t count, flags;
@@ -85,6 +85,7 @@ typedef struct {
 } MappingLayer;
 
 _Static_assert(sizeof(Activator) == 27, "activator");
+_Static_assert(sizeof(MacroStep) == 8, "macro step");
 _Static_assert(sizeof(Macro) == 262, "macro sequence");
 _Static_assert(sizeof(MappingLayer) == 5220, "active layer");
 

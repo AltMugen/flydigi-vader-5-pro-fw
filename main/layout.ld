@@ -351,9 +351,8 @@ SECTIONS
         KEEP(*/mapping/result.o(.text*))
     }
     .mapping_bindings 0x0802b314 : { KEEP(*/mapping/bindings.o(.text*)) }
-    .macro_reset 0x0802b8a4 : { KEEP(*/mapping/macros.o(.text.reset_macros)) }
-    .macro_owners 0x0802bb5c : {
-        KEEP(*/mapping/macros.o(.text.remove_macro_owner))
+    .macros 0x0802b748 : {
+        KEEP(*/mapping/macros.o(.text*))
         KEEP(*/mapping/turbo.o(.text*))
         KEEP(*/mapping/turbo_owners.o(.text*))
     }
