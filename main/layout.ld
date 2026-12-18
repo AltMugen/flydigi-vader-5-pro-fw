@@ -287,6 +287,7 @@ SECTIONS
     }
     .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
     .indications 0x0802439c : { KEEP(*/lighting/indication.o(.text*)) }
+    .decode_lighting 0x080248b8 : { KEEP(*/lighting/palette.o(.text*)) }
     .dock 0x08024db4 : {
         KEEP(*/protocol/feedback.o(.text*))
         KEEP(*/protocol/dock_serial.o(.text*))
@@ -428,7 +429,7 @@ SECTIONS
         KEEP(*/lighting/presets.o(.rodata*))
         KEEP(*/protocol/mode_messages.o(.rodata*))
         KEEP(*/protocol/modes.o(.rodata*))
-        KEEP(*/lighting/palette.o(.rodata*))
+        */lighting/palette.o(.rodata*)
         KEEP(*/system/pairing.o(.rodata*))
         KEEP(*/lighting/animation.o(.rodata*))
         KEEP(*/system/sequence.o(.rodata*))

@@ -3,16 +3,20 @@
 
 #include <stdint.h>
 
+enum { FRAME_COUNT = 10, LED_COUNT = 10 };
+
 typedef struct {
     uint8_t red, green, blue;
 } Color;
 
 typedef struct {
-    uint8_t header[20];
-    Color colors[100];
+    uint8_t reserved, format, reserved2[2];
+    uint8_t last_frame, interval, brightness, led_count;
+    uint8_t gradient, reserved9;
+    uint8_t mask[LED_COUNT];
+    Color frames[FRAME_COUNT][LED_COUNT];
 } Animation;
 
-extern const Color primary_palette[5], secondary_palette[5], gradient[100];
 int decode_lighting(const uint8_t *data, uint16_t size, Animation *out);
 
 #endif
