@@ -176,7 +176,7 @@ SECTIONS
         KEEP(*/haptics/channels.o(.text*))
         KEEP(*/haptics/defaults.o(.text*))
     }
-    .haptic_init 0x08019ab4 : { KEEP(*/haptics/engine.o(.text.haptics_init)) }
+    .haptic_init 0x08019ab4 : { KEEP(*/haptics/engine.o(.text.haptics_init .text.override_effect)) }
     .haptic_feedback 0x08019d64 : { KEEP(*/haptics/engine.o(.text.haptic_overrides .text.trigger_mode .text.grip_mode .text.trigger_threshold .text.test_grips .text.has_grip_stream .text.reset_stream_inputs .text.test_stream_gains .text.stop_test_motors .text.cancel_pulse .text.start_pulse .text.start_long_pulse .text.start_short_pulse .text.haptics_update)) }
     .feedback_lock 0x0801a228 : { KEEP(*/haptics/engine.o(.text.pulse_locked .text.reload_effects)) }
     .pulse 0x0801a2bc : { KEEP(*/haptics/pulse.o(.text*)) }

@@ -43,12 +43,103 @@ void haptics_init(void)
         engine.trigger[i].start = 0;
         engine.trigger[i].gain = 64;
         engine.trigger[i].threshold = 1;
-        engine.grip[i].mode = 1;
+        engine.grip[i].mode = GRIP_WAVE;
         engine.grip[i].gain = 64;
         configure_trigger_wave(i, 2, 64, 1);
         configure_grip_wave(i, 1, 64);
     }
     load_profile(haptic_profile());
+}
+
+static bool select_sides(uint8_t which, uint8_t *sides, uint8_t *count)
+{
+    if (which == HAPTIC_LEFT) {
+        sides[0] = HAPTIC_LEFT;
+        *count = 1;
+    } else if (which == HAPTIC_RIGHT) {
+        sides[0] = HAPTIC_RIGHT;
+        *count = 1;
+    } else if (which == HAPTIC_BOTH) {
+        sides[0] = HAPTIC_LEFT;
+        sides[1] = HAPTIC_RIGHT;
+        *count = 2;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size)
+{
+    const HapticProfile *profile = haptic_profile();
+    uint8_t group = channel & 0xf0;
+    uint8_t which = channel & 0x0f;
+    uint8_t sides[2], count;
+
+    if (group == HAPTIC_GRIP && select_sides(which, sides, &count)) {
+        if (!mode) {
+            for (uint8_t i = 0; i < count; ++i) {
+                uint8_t side = sides[i];
+                custom_grip[side] = 0;
+                overrides.grips[side].mode = GRIP_OFF;
+                overrides.grips[side].level = 0;
+                load_grip(side, profile);
+            }
+            return 0;
+        }
+        if (mode != GRIP_STREAM)
+            return -2;
+        if (!parameters || size < 2)
+            return -3;
+
+        int result = set_effect(channel, mode, parameters, size);
+        if (result)
+            return result;
+
+        for (uint8_t i = 0; i < count; ++i) {
+            uint8_t side = sides[i];
+            custom_grip[side] = 1;
+            overrides.grips[side].mode = mode;
+            overrides.grips[side].level = parameters[0];
+        }
+        return 0;
+    }
+
+    if (channel >= HAPTIC_GRIP || !select_sides(which, sides, &count))
+        return -1;
+
+    if (!mode) {
+        for (uint8_t i = 0; i < count; ++i) {
+            uint8_t side = sides[i];
+            custom_trigger[side] = 0;
+            TriggerEffect *effect = &overrides.triggers[side];
+            effect->mode = TRIGGER_OFF;
+            memset(effect->parameters, 0, sizeof effect->parameters);
+            load_trigger(side, profile);
+        }
+        return 0;
+    }
+    if (mode != TRIGGER_STREAM && mode != TRIGGER_EFFECT)
+        return -2;
+    if (mode == TRIGGER_STREAM && (!parameters || size < 2))
+        return -3;
+    if (mode == TRIGGER_EFFECT && (!parameters || size < 4))
+        return -3;
+
+    int result = set_effect(channel, mode, parameters, size);
+    if (result)
+        return result;
+
+    for (uint8_t i = 0; i < count; ++i) {
+        uint8_t side = sides[i];
+        custom_trigger[side] = 1;
+        TriggerEffect *effect = &overrides.triggers[side];
+        effect->mode = mode;
+        memset(effect->parameters, 0, sizeof effect->parameters);
+        size_t length = size < sizeof effect->parameters ? size : sizeof effect->parameters;
+        memcpy(effect->parameters, parameters, length);
+    }
+    return 0;
 }
 
 const HapticProfile *haptic_overrides(void)
@@ -177,11 +268,11 @@ static uint8_t active_trigger(int mode)
 
 static uint8_t active_grip(uint8_t mode)
 {
-    if (mode == 1)
-        return 1;
-    if (mode == 2)
-        return 2;
-    return 0;
+    if (mode == GRIP_WAVE)
+        return GRIP_WAVE;
+    if (mode == GRIP_STREAM)
+        return GRIP_STREAM;
+    return GRIP_OFF;
 }
 
 static void pulse(uint8_t left, uint8_t right, uint16_t duration)

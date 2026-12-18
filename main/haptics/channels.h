@@ -5,6 +5,8 @@
 #include "haptics/profile.h"
 #include <stdbool.h>
 
+enum GripMode { GRIP_OFF, GRIP_WAVE, GRIP_STREAM };
+
 enum TriggerMode {
     TRIGGER_OFF,
     TRIGGER_PROGRAM,

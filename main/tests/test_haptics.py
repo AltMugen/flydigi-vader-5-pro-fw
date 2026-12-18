@@ -242,6 +242,55 @@ def check_profiles(fw):
     print("Grip levels, trigger presets and per-side overrides passed")
 
 
+def check_overrides(fw):
+    flags, overrides = 0x20005280, 0x20005288
+    calls = []
+    fw.stub(0x08021c14, lambda: BUFFER, 0)
+    fw.stub(0x08019940, lambda side, profile: calls.append(("grip", side, profile)), 2)
+    fw.stub(0x08019a14, lambda side, profile: calls.append(("trigger", side, profile)), 2)
+    fw.stub(0x080199a0, lambda: result, 0)
+    data = bytes(range(1, 14))
+    fw.cpu.mem_write(BUFFER + 32, data)
+
+    def apply(channel, mode, size, address=BUFFER + 32):
+        return fw.call(0x08019b7c, channel, mode, address, size)
+
+    for channel in range(256):
+        if channel not in (0, 1, 2, 16, 17, 18):
+            assert apply(channel, 0, 0) == 0xffffffff
+    for group, mode, minimum in ((0, 3, 2), (0, 4, 4), (16, 2, 2)):
+        for which, sides in enumerate(((0,), (1,), (0, 1))):
+            channel = group | which
+            original = b"\xcc" * 32
+            fw.cpu.mem_write(overrides, original)
+            fw.cpu.mem_write(flags, bytes(8))
+            result = -4
+            assert apply(channel, 1, minimum) == 0xfffffffe
+            assert apply(channel, mode, minimum - 1) == 0xfffffffd
+            assert apply(channel, mode, minimum, 0) == 0xfffffffd
+            assert apply(channel, mode, minimum) == 0xfffffffc
+            assert fw.cpu.mem_read(overrides, 32) == original
+            assert fw.cpu.mem_read(flags, 8) == bytes(8)
+
+            result = 0
+            expected = bytearray(original)
+            for size in (minimum, 13, 0):
+                assert apply(channel, mode if size else 0, size) == 0
+                enabled = bytearray(8)
+                for side in sides:
+                    enabled[side + (0 if group else 4)] = int(size != 0)
+                    start = 23 + 2 * side if group else 1 + 11 * side
+                    length = 2 if group else 11
+                    record = bytes([mode]) + data[:size] if size else b""
+                    expected[start:start + length] = record[:length].ljust(length, b"\0")
+                assert fw.cpu.mem_read(overrides, 32) == expected
+                assert fw.cpu.mem_read(flags, 8) == enabled
+                restored = [("grip" if group else "trigger", side, BUFFER) for side in sides]
+                assert calls == ([] if size else restored)
+                calls.clear()
+    print("Override validation, truncation and restoring selected motor channels passed")
+
+
 def check_reload(fw):
     calls = []
     profile = bytes(range(32))
@@ -369,5 +418,6 @@ if __name__ == "__main__":
     check_motor_test(Firmware(elf))
     check_tone(Firmware(elf))
     check_profiles(Firmware(elf))
+    check_overrides(Firmware(elf))
     check_reload(Firmware(elf))
     check_update(Firmware(elf))

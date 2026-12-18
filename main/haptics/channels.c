@@ -7,8 +7,8 @@ static void refresh_stream_gains(void)
 {
     set_stream_gains(engine.trigger[0].mode == TRIGGER_STREAM ? engine.trigger[0].gain : 64,
                      engine.trigger[1].mode == TRIGGER_STREAM ? engine.trigger[1].gain : 64,
-                     engine.grip[0].mode == 2 ? engine.grip[0].gain : 64,
-                     engine.grip[1].mode == 2 ? engine.grip[1].gain : 64);
+                     engine.grip[0].mode == GRIP_STREAM ? engine.grip[0].gain : 64,
+                     engine.grip[1].mode == GRIP_STREAM ? engine.grip[1].gain : 64);
 }
 
 static int set_channel(uint8_t side, bool grip, uint8_t mode,
@@ -19,23 +19,23 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode,
     if (grip) {
         GripChannel *channel = &engine.grip[side];
         switch (mode) {
-        case 0:
-            channel->mode = 0;
+        case GRIP_OFF:
+            channel->mode = GRIP_OFF;
             configure_grip_wave(side, 0, 0);
             break;
-        case 1:
+        case GRIP_WAVE:
             if (size < 1)
                 return -3;
-            channel->mode = 1;
+            channel->mode = GRIP_WAVE;
             channel->gain = data[0];
             configure_grip_wave(side, 1, data[0]);
             break;
-        case 2:
+        case GRIP_STREAM:
             if (!grip_stream)
                 return -4;
             if (size < 2)
                 return -3;
-            channel->mode = 2;
+            channel->mode = GRIP_STREAM;
             channel->gain = 64;
             channel->flags = data[1];
             configure_grip_wave(side, 0, 0);
@@ -112,7 +112,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode,
     default:
         return -2;
     }
-    enable_trigger_stream(side, mode == 3);
+    enable_trigger_stream(side, mode == TRIGGER_STREAM);
     return 0;
 }
 
