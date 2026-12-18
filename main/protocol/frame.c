@@ -1,20 +1,12 @@
 #include "command.h"
 #include <string.h>
 
-static uint8_t checksum(const uint8_t *frame)
-{
-    uint8_t sum = 0;
-    for (unsigned i = 2; i < REPORT_SIZE - 1; i++)
-        sum += frame[i];
-    return sum;
-}
-
 int parse_request(const uint8_t *frame, uint8_t *command, const uint8_t **payload,
                   uint8_t *payload_size)
 {
     if (frame[0] != 0x5a || frame[1] != 0xa5)
         return -1;
-    if (checksum(frame) != frame[REPORT_SIZE - 1])
+    if (frame_checksum(frame) != frame[REPORT_SIZE - 1])
         return -1;
 
     /* Wire length includes the command and length fields. */
@@ -41,5 +33,5 @@ void build_reply(uint8_t command, uint8_t status, const void *payload, uint8_t s
     } else {
         reply[5] = status;
     }
-    reply[REPORT_SIZE - 1] = checksum(reply);
+    reply[REPORT_SIZE - 1] = frame_checksum(reply);
 }

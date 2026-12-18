@@ -168,6 +168,7 @@ SECTIONS
     }
     .local_remap 0x08018f94 : { KEEP(*/input/remap.o(.text*)) }
     .shortcut_modes 0x08019658 : { KEEP(*/input/mode.o(.text*)) }
+    .post_frame 0x0801d36c : { KEEP(*/protocol/legacy.o(.text.post_frame)) }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .protocol 0x0801dd64 : {
@@ -175,8 +176,16 @@ SECTIONS
         KEEP(*/protocol/frame.o(.text*))
         KEEP(*/protocol/dispatch.o(.text*))
     }
+    .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
     .snapshot 0x08020730 : { KEEP(*/protocol/snapshot.o(.text*)) }
+    .append_trace 0x0802092c : { KEEP(*/protocol/log.o(.text.append_trace)) }
+    .logging 0x08020b2c : {
+        KEEP(*/protocol/log.o(.text.trace_init .text.trace_log .text.trace_output))
+        KEEP(*/protocol/legacy.o(.text.legacy_frame .text.save_inputs))
+    }
+    .read_trace 0x08021158 : { KEEP(*/protocol/log.o(.text*)) }
+    .legacy_access 0x080213d0 : { KEEP(*/protocol/legacy.o(.text*)) }
     .storage_keys 0x0802312c : { KEEP(*/storage/keys.o(.text*)) }
     .cache 0x08023140 : { KEEP(*/storage/cache.o(.text*)) }
     .blobs 0x08023b14 : { KEEP(*/storage/blobs.o(.text*)) }
@@ -324,5 +333,10 @@ SECTIONS
         KEEP(*/protocol/buffers.o(.bss*))
     }
     .commands 0x200064b0 (NOLOAD) : { */protocol/dispatch.o(.bss*) }
+    .notices_ram 0x200066d8 (NOLOAD) : { KEEP(*/protocol/notices.o(.bss*)) }
+    .trace_ram 0x20006a4c (NOLOAD) : {
+        KEEP(*/protocol/log.o(.bss*))
+        KEEP(*/protocol/legacy.o(.bss*))
+    }
     .lib_ram 0x20009c6c (NOLOAD) : { *(.bss* COMMON) }
 }

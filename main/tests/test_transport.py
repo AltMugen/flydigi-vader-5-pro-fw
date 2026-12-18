@@ -128,11 +128,69 @@ def check_spi(fw):
     print("Companion SPI directions, in-place exchange and transfer limit passed")
 
 
+def check_notices(fw):
+    frames = []
+    fw.stub(0x0801d36c, lambda priority, frame, allow: frames.append(
+        (priority, bytes(fw.cpu.mem_read(frame, 32)), allow)), 3)
+    fw.cpu.mem_write(BUFFER, b"slot %u\0")
+    for cycle in range(2):
+        for i in range(10):
+            fw.call(0x0801f5f0, BUFFER, cycle * 10 + i, limit=20000)
+        for _ in range(10):
+            fw.call(0x0801f640)
+    assert len(frames) == 16
+    for i, (priority, frame, allow) in enumerate(frames):
+        assert (priority, allow) == (0, 1)
+        assert frame[:5] == b"\x5a\xa5\x21\x01\x00"
+        assert frame[5:31].rstrip(b"\0") == f"slot {i + (i // 8) * 2}".encode()
+        assert frame[31] == sum(frame[2:31]) & 255
+    print("Eight-slot notice FIFO, overflow, wraparound and checksum passed")
+
+
+def check_trace(fw):
+    fw.stub(0x08021ac0, lambda: BUFFER + 128, 0)
+    fw.cpu.mem_write(BUFFER, b"test %u\0")
+    read = 0x08021158
+    fw.call(0x08020b40, BUFFER, 99)
+    assert fw.call(read, 0, PACKET, 32) == 0
+    fw.cpu.mem_write(BUFFER + 128 + 47, b"\x01\x00")
+    fw.call(0x08020b2c)
+    for i in range(35):
+        fw.call(0x08020b40, BUFFER, i, limit=20000)
+    assert fw.call(read, 0, 0, 32) == 0
+    assert fw.call(read, 0, PACKET, 31) == 0
+    assert fw.call(read, 1, PACKET, 32) == 0
+    for i in range(4, 35):
+        assert fw.call(read, 0, PACKET, 32) == 1
+        frame = fw.cpu.mem_read(PACKET, 32)
+        text = f"test {i}".encode()
+        assert frame[:4] == b"\x5a\xa5\x31" + bytes((len(text),))
+        assert frame[4:31].rstrip(b"\0") == text
+        assert frame[31] == sum(frame[2:31]) & 255
+    assert fw.call(read, 0, PACKET, 32) == 0
+    for length in (0, 1, 26, 27, 28, 50):
+        fw.cpu.mem_write(BUFFER, b"x" * length + b"\0")
+        fw.call(0x08020b74, BUFFER, limit=20000)
+        assert fw.call(read, 0, PACKET, 32) == 1
+        frame = fw.cpu.mem_read(PACKET, 32)
+        assert frame[3] == (min(length, 27) if length else 27)
+        if length:
+            assert frame[4:31].rstrip(b"\0") == b"x" * min(length, 27)
+        else:
+            # The release counts an empty line as 27 bytes. The terminator
+            # replaces only the first byte of the previous text in this slot.
+            assert frame[4:10] == b"\0est 3"
+    print("Trace mask, oldest-entry eviction, discard and line length boundaries passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    elf = Path(sys.argv[1]).read_bytes()
+    firmware = Firmware(elf)
     check_queue(firmware)
     check_transmit(firmware)
     check_uart(firmware)
     check_spi(firmware)
+    check_notices(Firmware(elf))
+    check_trace(Firmware(elf))

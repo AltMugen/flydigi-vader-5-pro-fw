@@ -14,7 +14,8 @@ typedef struct __attribute__((packed)) {
     uint8_t local_mapping;
     uint16_t report_hz;
     uint8_t stick_bits;
-    uint8_t input_options[3];
+    uint8_t suppress_trace;
+    uint16_t trace_flags;
     uint8_t third_party;
     uint8_t vibration[4];
     uint8_t xinput_home;
