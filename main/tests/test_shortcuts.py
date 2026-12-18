@@ -6,6 +6,8 @@ from pathlib import Path
 from test_command import BUFFER, Firmware
 
 TABLE = 0x08031bc4
+HOME = 1 << 27
+MENU = 1 << 24
 
 
 def check_masks(fw):
@@ -24,6 +26,67 @@ def check_masks(fw):
         else:
             assert result == 0xffffffff
     print("41 shortcut masks and 256 combinations of extra buttons passed")
+
+
+def check_shortcuts(fw):
+    events = []
+    masks = []
+    fw.stub(0x08020b40, lambda fmt, index: None, 2)
+    remapping = False
+    fw.stub(0x08019094, lambda: remapping, 0)
+    for i in range(41):
+        row = fw.cpu.mem_read(TABLE + 20 * i, 20)
+        masks.append(sum(1 << key for key in row[:row[3]]))
+        address, = struct.unpack_from("<I", row, 16)
+        fw.stub(address & ~1, lambda index=i: events.append(index), 0)
+    fw.call(0x08018d5c, limit=10000)
+
+    def step(mask, elapsed):
+        fw.cpu.mem_write(BUFFER + 76, struct.pack("<IB", mask, 1))
+        fw.call(0x08018da8, elapsed, BUFFER, limit=20000)
+
+    def sequence(steps, expected):
+        events.clear()
+        fw.call(0x08018da8, 1, 0, limit=10000)
+        for mask, elapsed in steps:
+            step(mask, elapsed)
+        step(0, 1)
+        assert events == expected, (steps, events, expected)
+
+    # Short presses trigger on release even at 1 ms, despite the 2 ms table entry.
+    for duration in (1, 2, 399, 400):
+        sequence([(HOME, duration)], [37] if duration < 400 else [])
+    sequence([(HOME, 1999), (HOME, 1), (HOME, 2999), (HOME, 1), (HOME, 1000)], [38, 39])
+    sequence([(HOME, 1), (HOME | MENU, 1), (HOME, 1)], [40])
+    sequence([(HOME | MENU, 3000), (HOME, 1)], [1])
+
+    for index, mask in enumerate(masks):
+        row = fw.cpu.mem_read(TABLE + 20 * index, 20)
+        minimum, maximum, kind = struct.unpack_from("<IIB", row, 4)
+        duration = maximum - 1 if kind == 1 else minimum
+        if index == 39:
+            sequence([(mask, duration)], [38, 39])
+        else:
+            sequence([(mask, duration)], [index])
+
+    events.clear()
+    step(HOME, 10)
+    remapping = True
+    step(HOME, 10)
+    remapping = False
+    step(0, 1)
+    assert not events
+
+    resets = []
+    fw.stub(0x080219f8, resets.append, 1)
+    fw.cpu.mem_write(0x2000526c, struct.pack("<HB", 100, 1))
+    fw.call(0x08018da8, 99, 0)
+    assert not resets
+    fw.call(0x08018da8, 1, 0)
+    fw.call(0x08018da8, 100, 0)
+    assert resets == [0xfd]
+    assert fw.cpu.mem_read(0x2000526c, 3) == bytes(3)
+    print("41 shortcuts, tap and hold thresholds, overlapping buttons and delayed reset passed")
 
 
 def check_turbo(fw):
@@ -66,5 +129,6 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     check_masks(Firmware(elf))
+    check_shortcuts(Firmware(elf))
     check_turbo(Firmware(elf))
     check_slots(Firmware(elf))
