@@ -212,9 +212,58 @@ def check_polling(fw):
     print("Snapshot periods, round-robin selection and duplicate suppression passed")
 
 
+def check_companion(fw):
+    records, requests = [], []
+    device = fw.call(0x08021ac8)
+    settings = fw.call(0x08021ac0)
+    link = fw.call(0x08021ab8)
+    original = bytes(range(59))
+    fw.cpu.mem_write(device, original)
+
+    def save(key, data, size, delay):
+        assert key == 0x82 and size == 59 and delay == 0
+        records.append(bytes(fw.cpu.mem_read(data, size)))
+
+    fw.stub(0x08021c48, save, 4)
+    fw.stub(0x08022da8, lambda radio, state: requests.append((radio, state)), 2)
+    fw.stub(0x08027cb0, lambda: companion_mode, 0)
+
+    def handle(op, source, state=0, accepted=True):
+        frame = bytes([0x5a, 0xa5, 0xee, op, source, state, 0x12, 0x34]).ljust(32, b"!")
+        fw.cpu.mem_write(PACKET, frame)
+        assert fw.call(0x0801d868, PACKET) == accepted
+        result = fw.cpu.mem_read(PACKET, 32)
+        if accepted:
+            assert result[-1] == sum(result[2:31]) & 255
+        else:
+            assert result == frame
+        return result
+
+    handle(3, 1, accepted=False)
+    assert handle(4, 1)[4:31] == bytes(27)
+    for bits in range(16):
+        fw.cpu.mem_write(settings + 45, bytes([bits]))
+        code = {8: 1, 9: 4, 10: 2, 11: 5, 12: 3}.get(bits, bits if 1 <= bits <= 5 else 2)
+        assert handle(6, 1)[4] == code
+
+    for mode in range(5):
+        fw.cpu.mem_write(link, bytes([mode]))
+        for companion_mode in (1, 2):
+            for source in range(4):
+                for state in range(4):
+                    valid = source == 1 or (source == 2 and state < 3)
+                    accepted = valid and (source == 1 or (companion_mode != 2 and mode in (1, 3)))
+                    handle(0xf0, source, state, accepted)
+                    if valid:
+                        assert records.pop() == original[:19] + b"\x12\x34" + original[21:]
+                    if accepted:
+                        assert requests.pop() == (source - 1, 1 if source == 1 else state)
+                    assert not records and not requests
+    print("Companion stick resolution, version updates and pairing states passed")
+
+
 def check_priority(fw):
     fw.call(0x0801d724)
-    fw.stub(0x0801d868, lambda frame: 1, 1)
     sent = []
 
     def serial_write(port, ptr, n, flags):
@@ -230,8 +279,8 @@ def check_priority(fw):
         fw.cpu.mem_write(PACKET, b"!" * 32)
         return fw.call(0x0801d398, PACKET)
 
-    priority = b"\x5a\xa5\xee" + bytes(29)
-    other = priority[:3] + b"x" + bytes(28)
+    priority = b"\x5a\xa5\xee\x04" + bytes(27) + b"\xf2"
+    other = b"\x5a\xa5\xee\x06" + bytes(27) + b"\xf4"
     assert poll(priority) == poll(priority) == 0
     assert poll(b"\x5a\xa5\xef" + bytes(29)) == 0
     assert fw.cpu.mem_read(PACKET, 32) == b"!" * 32
@@ -387,7 +436,7 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     for test in (check_keyboard, check_key_events, check_input_frames,
-                 check_snapshots, check_polling, check_priority,
+                 check_snapshots, check_polling, check_companion, check_priority,
                  check_reserved, check_events, check_stream,
                  check_website_shortcut, check_identity):
         test(Firmware(elf))
