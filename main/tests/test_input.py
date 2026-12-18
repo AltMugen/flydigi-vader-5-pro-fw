@@ -261,15 +261,21 @@ def check_trigger_compensation(fw):
         distance = (abs(slope) * travel + 127) // 255
         return offset + (distance if slope > 0 else -distance)
 
-    for entry, kx, bx, ky, by in ((0x20001fe8, 128, -2, -294, 16), (0x20002064, -28, 1, -27, -1)):
-        for travel in range(256):
-            dx = correction(travel, kx, bx)
-            dy = correction(travel, ky, by)
-            for x, y in ((0, 0), (32767, 32767), (-32768, -32768)):
-                fw.cpu.mem_write(BUFFER, struct.pack("<hh", x, y))
-                fw.call(entry, travel, BUFFER, BUFFER + 2)
-                actual = struct.unpack("<hh", fw.cpu.mem_read(BUFFER, 4))
-                assert actual == (clamp(x - dx), clamp(y - dy))
+    fw.call(0x200020ec, 255, 255, 0)
+    for left in range(256):
+        right = 255 - left
+        offsets = (correction(left, 128, -2), correction(left, -294, 16),
+                   correction(right, -28, 1), correction(right, -27, -1))
+        for axes in ((0, 0, 0, 0), (32767,) * 4, (-32768,) * 4, (2301, -905, -15700, 612)):
+            expected = tuple(clamp(v - d) for v, d in zip(axes, offsets))
+            data = struct.pack("<4h", *axes)
+            fw.cpu.mem_write(BUFFER, data)
+            fw.call(0x20001fe8, left, BUFFER, BUFFER + 2)
+            fw.call(0x20002064, right, BUFFER + 4, BUFFER + 6)
+            assert struct.unpack("<4h", fw.cpu.mem_read(BUFFER, 8)) == expected
+            fw.cpu.mem_write(BUFFER, data)
+            fw.call(0x200020ec, left, right, BUFFER)
+            assert struct.unpack("<4h", fw.cpu.mem_read(BUFFER, 8)) == expected
     print("Both sticks compensated at every trigger position")
 
 

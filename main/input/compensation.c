@@ -11,10 +11,12 @@ static inline int shift_axis(uint8_t travel, int scale, int offset)
         shift -= 127;
     else
         shift += 127;
-    return shift / 255 + offset;
+    shift /= 255;
+    shift += offset;
+    return shift;
 }
 
-void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
+inline void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
 {
     if (!x || !y)
         return;
@@ -27,7 +29,7 @@ void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
     *y = clamp_axis(*y - dy);
 }
 
-void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
+inline void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
 {
     if (!x || !y)
         return;
@@ -36,4 +38,12 @@ void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
     int dy = shift_axis(travel, -27, -1);
     *x = clamp_axis(*x - dx);
     *y = clamp_axis(*y - dy);
+}
+
+void compensate_sticks(uint8_t left, uint8_t right, int16_t *axes)
+{
+    if (!axes)
+        return;
+    compensate_left(left, axes, axes + 1);
+    compensate_right(right, axes + 2, axes + 3);
 }
