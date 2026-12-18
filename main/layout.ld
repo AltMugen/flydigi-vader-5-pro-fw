@@ -339,8 +339,7 @@ SECTIONS
         KEEP(*/mapping/activation.o(.text.deactivate_action))
         KEEP(*/mapping/result.o(.text*))
     }
-    .edge_actions 0x0802b314 : { KEEP(*/mapping/bindings.o(.text.handle_edge)) }
-    .held_actions 0x0802b4dc : { KEEP(*/mapping/bindings.o(.text*)) }
+    .mapping_bindings 0x0802b314 : { KEEP(*/mapping/bindings.o(.text*)) }
     .macro_reset 0x0802b8a4 : { KEEP(*/mapping/macros.o(.text.reset_macros)) }
     .macro_owners 0x0802bb5c : {
         KEEP(*/mapping/macros.o(.text.remove_macro_owner))

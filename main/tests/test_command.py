@@ -26,7 +26,10 @@ class Firmware:
 
     def stub(self, entry, function, nargs):
         def handler(cpu, address, size, data):
-            args = [cpu.reg_read(UC_ARM_REG_R0 + i) for i in range(nargs)]
+            args = [cpu.reg_read(UC_ARM_REG_R0 + i) for i in range(min(4, nargs))]
+            if nargs > 4:
+                sp = cpu.reg_read(UC_ARM_REG_SP)
+                args.extend(struct.unpack(f"<{nargs - 4}I", cpu.mem_read(sp, 4 * (nargs - 4))))
             result = function(*args)
             if result is not None:
                 cpu.reg_write(UC_ARM_REG_R0, result & 0xffffffff)

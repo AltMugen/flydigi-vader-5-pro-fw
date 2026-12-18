@@ -113,6 +113,34 @@ def check_buttons(fw):
     print("Digital keys, independent trigger thresholds and press edges passed")
 
 
+def check_gesture_bindings(fw):
+    actions = []
+    fw.stub(0x0802b110, lambda *args: actions.append(("press", *args)), 7)
+    fw.stub(0x0802b288, lambda *args: actions.append(("release", *args)), 5)
+    key, state, queue = BUFFER + 64, BUFFER + 96, BUFFER + 128
+    config, runtime = BUFFER, BUFFER + 256
+    # An unrelated binding comes first. Duplicate gestures take the first match.
+    codes = [5, 3, 1, 2, 3]
+    bindings = b"".join(bytes([when, 1, i, 0, 0]) for i, when in enumerate(codes))
+    for count in range(6):
+        fw.cpu.mem_write(key, bytes([17, count]) + bindings)
+        for gesture in range(12):
+            actions.clear()
+            fw.cpu.mem_write(state + 4, bytes([gesture]))
+            fw.call(0x0802b3b8, config, runtime, key, state, queue, 273)
+            when = {3: 2, 6: 1, 7: 3, 9: 2, 10: 3}.get(gesture)
+            if when not in codes[:count]:
+                assert not actions
+                continue
+            action = key + 3 + codes.index(when) * 5
+            args = (config, runtime, action, queue, 17)
+            if gesture in (9, 10):
+                assert actions == [("release", *args)]
+            else:
+                assert actions == [("press", *args, int(gesture == 6), 273)]
+    print("Tap, long press and double press bindings and releases passed")
+
+
 def check_actions(fw):
     fw.call(0x0802aa88, BUFFER)
     for i in range(32):
@@ -190,6 +218,17 @@ def check_timers(fw):
     for delta, mask in [(0, 40), (9, 40), (1, 32), (10, 8), (10, 0), (10, 40)]:
         fw.call(0x0802bc10, BUFFER, delta)
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", mask)
+    for source, remaining in [(31, (1 << 63) | 1), (63, 1), (63, 1), (0, 0)]:
+        fw.call(0x0802bda4, 3, BUFFER, source)
+        assert fw.cpu.mem_read(BUFFER + 368, 8) == struct.pack("<Q", remaining)
+        assert fw.cpu.mem_read(held, 4) == struct.pack("<I", 40 if remaining else 32)
+    fw.call(0x0802bda4, 5, BUFFER, 64)
+    assert fw.cpu.mem_read(held, 4) == bytes(4)
+    fw.cpu.mem_write(0x20009a04, struct.pack("<I", 9))
+    fw.call(0x0802bcd4, 3, 1, BUFFER, 2)
+    fw.call(0x0802bda4, 3, BUFFER, 5)
+    assert fw.cpu.mem_read(held, 4) == bytes(4)
+    fw.call(0x0802bcd4, 5, 1, BUFFER, 2)
     fw.call(0x0802bc8c, BUFFER)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
     print("Timed releases, layer events, shared turbo owners and both auto-fire timers passed")
@@ -284,6 +323,7 @@ if __name__ == "__main__":
     check_frames(Firmware(elf))
     check_feedback(Firmware(elf))
     check_buttons(Firmware(elf))
+    check_gesture_bindings(Firmware(elf))
     check_actions(Firmware(elf))
     check_engine(Firmware(elf))
     check_timers(Firmware(elf))

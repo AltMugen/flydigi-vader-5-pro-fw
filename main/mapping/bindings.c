@@ -19,8 +19,52 @@ void handle_edge(const MappingConfig *config, MappingRuntime *rt, const Activato
     }
 }
 
+static const Action *find_binding(const Activator *key, uint8_t when)
+{
+    for (int i = 0; i < key->count; ++i) {
+        if (key->bindings[i].when == when)
+            return &key->bindings[i].action;
+    }
+    return NULL;
+}
+
+static void release_binding(const MappingConfig *config, MappingRuntime *rt,
+                            const Activator *key, ActionQueue *queue, int when)
+{
+    const Action *action = find_binding(key, when);
+    if (action)
+        deactivate_action(config, rt, action, queue, key->source);
+}
+
 void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                    ButtonState *state, ActionQueue *queue, uint16_t elapsed);
+                    ButtonState *state, ActionQueue *queue, uint16_t elapsed)
+{
+    const Action *action;
+    uint8_t source = key->source;
+    switch (state->gesture) {
+    case SINGLE_TAP:
+        action = find_binding(key, ON_TAP);
+        if (action)
+            activate_action(config, rt, action, queue, source, 1, elapsed);
+        break;
+    case LONG_PRESS:
+        action = find_binding(key, ON_LONG_PRESS);
+        if (action)
+            activate_action(config, rt, action, queue, source, 0, elapsed);
+        break;
+    case LONG_RELEASE:
+        release_binding(config, rt, key, queue, ON_LONG_PRESS);
+        break;
+    case DOUBLE_PRESS:
+        action = find_binding(key, ON_DOUBLE_PRESS);
+        if (action)
+            activate_action(config, rt, action, queue, source, 0, elapsed);
+        break;
+    case DOUBLE_RELEASE:
+        release_binding(config, rt, key, queue, ON_DOUBLE_PRESS);
+        break;
+    }
+}
 
 void handle_toggle(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
                    ButtonState *state, ActionQueue *queue, uint16_t elapsed)
