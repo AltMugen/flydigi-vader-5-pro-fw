@@ -113,6 +113,49 @@ def check_buttons(fw):
     print("Digital keys, independent trigger thresholds and press edges passed")
 
 
+def check_gestures(fw):
+    config, runtime, layer = BUFFER, BUFFER + 64, 0x2000859c
+    key = 17
+    state = runtime + 8 * key
+    bit = 1 << key
+    fw.cpu.mem_write(config + 12, struct.pack("<HH", 600, 150))
+    fw.cpu.mem_write(layer + 8, struct.pack("<I", bit))
+    fw.cpu.mem_write(layer + 0x142c + key, b"\x34")  # Gestures, long and double press
+
+    def sample(time, down, gesture, changed=1, pending=True):
+        fw.cpu.mem_write(runtime + 220, struct.pack("<I", bit if down else 0))
+        fw.cpu.mem_write(state + 6, bytes([down]))
+        assert fw.call(0x0802a928, config, runtime, time & 0xffffffff) == changed
+        assert fw.cpu.mem_read(state + 4, 1)[0] == gesture
+        assert fw.cpu.mem_read(runtime + 228, 4) == struct.pack("<I", bit if pending else 0)
+
+    # The tap timeout counts from the first press, including across timer wrap.
+    start = 0xffffffc0
+    sample(start, 1, 1)
+    sample(start + 75, 0, 5)
+    sample(start + 76, 0, 5)
+    sample(start + 149, 0, 5, 0)
+    sample(start + 150, 0, 6)
+    sample(start + 151, 0, 0, pending=False)
+
+    sample(200, 1, 1)
+    sample(201, 1, 2)
+    sample(220, 0, 5)
+    sample(280, 1, 7)
+    sample(281, 1, 8)
+    sample(290, 0, 10)
+    sample(291, 0, 0, pending=False)
+
+    sample(320, 1, 1)
+    sample(321, 1, 2)
+    sample(619, 1, 2, 0)
+    sample(620, 1, 3)
+    sample(621, 1, 4)
+    sample(750, 0, 9)
+    sample(751, 0, 0, pending=False)
+    print("Pending gestures, double-press timeout, timer wrap and fixed hold threshold passed")
+
+
 def check_gesture_bindings(fw):
     actions = []
     fw.stub(0x0802b110, lambda *args: actions.append(("press", *args)), 7)
@@ -443,6 +486,7 @@ if __name__ == "__main__":
     check_frames(Firmware(elf))
     check_feedback(Firmware(elf))
     check_buttons(Firmware(elf))
+    check_gestures(Firmware(elf))
     check_gesture_bindings(Firmware(elf))
     check_actions(Firmware(elf))
     check_mapped_actions(Firmware(elf))

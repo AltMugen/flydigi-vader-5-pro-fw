@@ -88,6 +88,14 @@ _Static_assert(sizeof(Activator) == 27, "activator");
 _Static_assert(sizeof(Macro) == 262, "macro sequence");
 _Static_assert(sizeof(MappingLayer) == 5220, "active layer");
 
+static inline void update_pending(MappingRuntime *rt, uint8_t source, const ButtonState *state)
+{
+    if (!state->down && !(state->gesture || state->edge || state->latched))
+        rt->pending &= ~(1u << source);
+    else
+        rt->pending |= (1u << source);
+}
+
 extern MappingLayer layer;
 int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size,
                        uint32_t version, uint8_t layers);

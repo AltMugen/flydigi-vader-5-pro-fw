@@ -1,4 +1,4 @@
-#include "runtime.h"
+#include "layer.h"
 
 static _Bool left_down, right_down;
 
@@ -101,6 +101,118 @@ int update_edge(ButtonState *button, uint32_t time)
         return 1;
     default:
         break;
+    }
+    return changed;
+}
+
+static void first_release(ButtonState *button, uint8_t key)
+{
+    if (layer.keys[key].double_press)
+        button->gesture = WAIT_SECOND;
+    else
+        button->gesture = SINGLE_TAP;
+}
+
+int update_gesture(const MappingConfig *config, ButtonState *button, uint8_t key, uint32_t time)
+{
+    if (!config || !button)
+        return 0;
+    int down = button->down;
+    switch (button->gesture) {
+    case GESTURE_IDLE:
+        if (down) {
+            button->gesture = FIRST_PRESS;
+            button->since = time;
+            break;
+        }
+        return 0;
+    case FIRST_PRESS:
+        if (down) {
+            button->gesture = FIRST_DOWN;
+            break;
+        }
+        first_release(button, key);
+        break;
+    case FIRST_DOWN:
+        if (down) {
+            /* This test uses a fixed threshold even if hold_ms differs. */
+            if (layer.keys[key].long_press && time - button->since >= 300) {
+                button->gesture = LONG_PRESS;
+                break;
+            }
+            return 0;
+        }
+        first_release(button, key);
+        break;
+    case LONG_PRESS:
+        button->gesture = LONG_DOWN;
+        break;
+    case LONG_DOWN:
+        if (!down) {
+            button->gesture = LONG_RELEASE;
+            break;
+        }
+        return 0;
+    case WAIT_SECOND: {
+        /* The double-press window starts on the first press. */
+        uint32_t deadline = button->since + config->double_ms;
+        if (down) {
+            button->gesture = DOUBLE_PRESS;
+            button->since = time;
+            break;
+        }
+        if ((int32_t)(time - deadline) >= 0) {
+            button->gesture = SINGLE_TAP;
+            return 1;
+        }
+        return 0;
+    }
+    case DOUBLE_PRESS:
+        button->gesture = DOUBLE_DOWN;
+        break;
+    case DOUBLE_DOWN:
+        if (!down) {
+            button->gesture = DOUBLE_RELEASE;
+            break;
+        }
+        return 0;
+    case SINGLE_TAP:
+    case LONG_RELEASE:
+    case DOUBLE_RELEASE:
+        button->gesture = GESTURE_IDLE;
+        break;
+    default:
+        return 0;
+    }
+    return 1;
+}
+
+int update_buttons(const MappingConfig *config, MappingRuntime *rt, uint32_t time)
+{
+    if (!config || !rt)
+        return 0;
+    uint32_t mapped = layer.mapped;
+    uint32_t mask = rt->buttons | rt->pending;
+    int changed = 0;
+    while (mask) {
+        unsigned i = __builtin_ctz(mask);
+        mask &= mask - 1;
+        ButtonState *key = &rt->keys[i];
+        if (!((mapped >> i) & 1) && !key->gesture && !key->edge && !key->latched) {
+            if (!key->down)
+                rt->pending &= ~(1u << i);
+            continue;
+        }
+        int edge = update_edge(key, time);
+        changed = edge ? edge : changed;
+        const KeyFeatures *features = &layer.keys[i];
+        if (features->gesture) {
+            int gesture = update_gesture(config, key, i, time);
+            changed = gesture ? gesture : changed;
+        }
+        if (features->toggle && key->edge == EDGE_PRESS)
+            changed = 1;
+        update_pending(rt, i, key);
     }
     return changed;
 }

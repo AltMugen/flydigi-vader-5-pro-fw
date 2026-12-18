@@ -107,14 +107,6 @@ void handle_hold(const MappingConfig *config, MappingRuntime *rt, const Activato
     }
 }
 
-static inline void update_pending(MappingRuntime *rt, uint8_t source, const ButtonState *state)
-{
-    if (!state->down && !(state->gesture || state->edge || state->latched))
-        rt->pending &= ~(1u << source);
-    else
-        rt->pending |= (1u << source);
-}
-
 void execute_mappings(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
                       ActionQueue *queue, uint16_t elapsed)
 {
