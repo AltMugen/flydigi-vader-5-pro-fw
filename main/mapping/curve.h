@@ -38,5 +38,7 @@ void setup_motion_curve(const Curve8 *raw, Curve *curve, unsigned mode);
 _Bool valid_curve(const Curve8 *curve);
 void read_curve(const uint8_t *data, Curve8 *curve);
 uint16_t eval_curve(uint16_t value, const Curve *curve, int clamp);
+uint16_t ram_eval_curve(uint16_t value, const Curve *curve, int clamp);
+uint8_t ram_eval_feedback(uint8_t value, const Curve8 *curve);
 
 #endif

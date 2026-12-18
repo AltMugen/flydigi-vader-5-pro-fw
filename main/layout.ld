@@ -361,8 +361,7 @@ SECTIONS
         *libgcc.a:*(.text*)
         *libc_nano.a:*(.text*)
     }
-    .to_ram_queue_count 0x080301e8 : { KEEP(*/startup/bridges.o(.to_ram_queue_count)) }
-    .to_ram_queue_push 0x08030208 : { KEEP(*/startup/bridges.o(.to_ram_queue_push)) }
+    .to_ram 0x080301e8 : { KEEP(*/startup/bridges.o(.to_ram)) }
     .rodata 0x08030240 : {
         KEEP(*/system/pins.o(.rodata*))
         KEEP(*/input/calibration.o(.rodata*))
@@ -428,19 +427,11 @@ SECTIONS
     .ARM.exidx : { *(.ARM.exidx*) }
     .clock_start 0x20000000 : AT(_sidata + 0x0) { KEEP(*/driver/clock_init.o(.text*)) } :ram_code
     .input_filter 0x20000090 : AT(_sidata + 0x90) { KEEP(*/input/filter.o(.text.ram_filter_axes)) }
+    .gyro_filter 0x20000a8c : AT(_sidata + 0xa8c) { KEEP(*/input/gyro_filter.o(.text*)) }
+    .right_compensation 0x20002064 : AT(_sidata + 0x2064) { KEEP(*/input/compensation.o(.text.compensate_right)) }
     .queue 0x200021dc : AT(_sidata + 0x21dc) { KEEP(*/protocol/queue.o(.text*)) }
     .curve_evaluation 0x20002e9c : AT(_sidata + 0x2e9c) { KEEP(*/mapping/interpolate.o(.text*)) }
-    .to_flash_flash_RCC_HSICmd 0x20003000 : AT(_sidata + 0x3000) { KEEP(*/startup/bridges.o(.to_flash_flash_RCC_HSICmd)) }
-    .to_flash_flash_RCC_DeInit 0x20003030 : AT(_sidata + 0x3030) { KEEP(*/startup/bridges.o(.to_flash_flash_RCC_DeInit)) }
-    .to_flash_flash_divide 0x20003048 : AT(_sidata + 0x3048) { KEEP(*/startup/bridges.o(.to_flash_flash_divide)) }
-    .to_flash_flash_MH_RCC_PLLConfig 0x20003060 : AT(_sidata + 0x3060) { KEEP(*/startup/bridges.o(.to_flash_flash_MH_RCC_PLLConfig)) }
-    .to_flash_flash_FLASH_SetLatency 0x20003080 : AT(_sidata + 0x3080) { KEEP(*/startup/bridges.o(.to_flash_flash_FLASH_SetLatency)) }
-    .to_flash_flash_RCC_SYSCLKConfig 0x200030f0 : AT(_sidata + 0x30f0) { KEEP(*/startup/bridges.o(.to_flash_flash_RCC_SYSCLKConfig)) }
-    .to_flash_flash_profile_begin 0x20003108 : AT(_sidata + 0x3108) { KEEP(*/startup/bridges.o(.to_flash_flash_profile_begin)) }
-    .to_flash_flash_RCC_GetFlagStatus 0x20003120 : AT(_sidata + 0x3120) { KEEP(*/startup/bridges.o(.to_flash_flash_RCC_GetFlagStatus)) }
-    .to_flash_flash_RCC_HCLKConfig 0x20003148 : AT(_sidata + 0x3148) { KEEP(*/startup/bridges.o(.to_flash_flash_RCC_HCLKConfig)) }
-    .to_flash_flash_memcpy 0x20003170 : AT(_sidata + 0x3170) { KEEP(*/startup/bridges.o(.to_flash_flash_memcpy)) }
-    .to_flash_flash_RCC_HSEConfig 0x200031a0 : AT(_sidata + 0x31a0) { KEEP(*/startup/bridges.o(.to_flash_flash_RCC_HSEConfig)) }
+    .to_flash 0x20002ff0 : AT(_sidata + 0x2ff0) { KEEP(*/startup/bridges.o(.to_flash)) }
     .prescalers 0x200031a8 : AT(_sidata + 0x31a8) { */driver/clock.o(.data*) } :ram_data
     .state_data 0x200031c8 : AT(_sidata + 0x31c8) { KEEP(*/system/state.o(.data*)) }
     .timer_map 0x200031cc : AT(_sidata + 0x31cc) { KEEP(*/system/timers.o(.data*)) }

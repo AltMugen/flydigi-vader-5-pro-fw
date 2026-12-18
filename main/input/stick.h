@@ -50,5 +50,10 @@ void stick_apply_radius(uint8_t left, uint8_t right, int16_t *axes);
 
 void rebound_init(Rebound *rebound);
 void correct_radius(uint8_t stick, int16_t *x, int16_t *y);
+void compensate_left(uint8_t travel, int16_t *x, int16_t *y);
+void compensate_right(uint8_t travel, int16_t *x, int16_t *y);
+void compensate_sticks(uint8_t left, uint8_t right, int16_t *axes);
+void ram_correct_radius(uint8_t stick, int16_t *x, int16_t *y);
+void ram_correct_sticks(int16_t *axes);
 
 #endif

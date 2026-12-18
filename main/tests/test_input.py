@@ -179,6 +179,58 @@ def check_gyro_bias(fw):
     print("Signed Q8 rounding and zero accelerometer offsets passed")
 
 
+def check_gyro_filter(fw):
+    accel = (10, -400, 16700)
+    bias = (25, 10, -25)
+    output = INPUTS + 12
+
+    def sample(raw, ms=4):
+        fw.cpu.mem_write(INPUTS, struct.pack("<6h", *raw, *accel))
+        fw.call(0x20000a8c, BUFFER, INPUTS, INPUTS + 6, output, output + 6, ms)
+        return struct.unpack("<6h", fw.cpu.mem_read(output, 12))
+
+    fw.call(0x08017fb0, BUFFER)
+    for n in range(400):
+        raw = (120, 90, -30) if n < 200 else bias
+        assert sample(raw, 1) == (0,) * 6
+        assert fw.call(0x08017fbc, BUFFER) == (n == 399)
+
+    assert sample((-32768, 10, 32767)) == (-32768, 0, 32767) + accel
+    for n in range(750):
+        expected = (0, 0, 0) if n == 749 else (3, -2, -1)
+        assert sample((28, 8, -26)) == expected + accel
+    assert fw.call(0x0801806c, BUFFER) == 1
+    assert fw.call(0x08018058, BUFFER) == 1
+    assert fw.call(0x08018058, BUFFER) == 0
+
+    # Only manual calibration accepts this large a bias.
+    for _ in range(750):
+        sample((96, 1, -100))
+    assert fw.call(0x0801806c, BUFFER) == 1
+    fw.call(0x08018074, BUFFER)
+    for _ in range(750):
+        sample((96, 1, -100))
+    assert fw.call(0x08018094, BUFFER) == 1
+    assert fw.call(0x0801806c, BUFFER) == 2
+    assert sample((97, 3, -103)) == (1, 2, -3) + accel
+    print("Gyro startup, saturating correction and automatic and manual calibration passed")
+
+
+def check_trigger_compensation(fw):
+    def clamp(x):
+        return min(32767, max(-32768, x))
+
+    for travel in range(256):
+        dx = 1 - (28 * travel + 127) // 255 if travel > 2 else 0
+        dy = -1 - (27 * travel + 127) // 255 if travel > 2 else 0
+        for x, y in ((0, 0), (32767, 32767), (-32768, -32768)):
+            fw.cpu.mem_write(BUFFER, struct.pack("<hh", x, y))
+            fw.call(0x20002064, travel, BUFFER, BUFFER + 2)
+            actual = struct.unpack("<hh", fw.cpu.mem_read(BUFFER, 4))
+            assert actual == (clamp(x - dx), clamp(y - dy))
+    print("Right stick compensation at every trigger position passed")
+
+
 def check_trigger_stops(fw):
     fw.call(0x08018578, BUFFER)
     steps = [
@@ -206,4 +258,6 @@ if __name__ == "__main__":
     check_stick_calibration(Firmware(elf))
     check_calibration_records(Firmware(elf))
     check_gyro_bias(Firmware(elf))
+    check_gyro_filter(Firmware(elf))
+    check_trigger_compensation(Firmware(elf))
     check_trigger_stops(Firmware(elf))
