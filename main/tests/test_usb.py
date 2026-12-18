@@ -106,6 +106,59 @@ def check_status(fw):
     print("USB GET_STATUS device flags, interfaces and both endpoint directions passed")
 
 
+def check_setup(fw):
+    state = DEVICE + 8
+    fw.call(0x08016f7c)
+
+    def setup(kind, request, value=0, index=0, length=0):
+        packet = struct.pack("<BBHHH", kind, request, value, index, length)
+        fw.cpu.mem_write(BUFFER, packet)
+        fw.call(0x08016a7c, BUFFER, 96, 8)
+        assert not fw.call(0x080162a4)
+        return read(fw, state, 1)
+
+    def response(kind, request, value=0, length=1):
+        assert setup(kind, request, value, length=length) in (2, 4)
+        data = bytearray()
+        while read(fw, state, 1) in (2, 4):
+            size = read(fw, PMA + 4)
+            assert 0 < size <= 64 and len(data) + size <= length
+            fw.call(0x08016a9c, BUFFER, 32, size)
+            data.extend(fw.cpu.mem_read(BUFFER, size))
+            assert not fw.call(0x08016628)
+        assert read(fw, state, 1) == 7
+        assert not fw.call(0x08016704)
+        return data
+
+    # After reset the host requests a prefix, then assigns an address.
+    assert response(0x80, 6, 0x100, 8) == bytes((18, 1, 0, 2, 0, 0, 0, 64))
+    for address, index in ((128, 0), (256, 0), (1, 1)):
+        assert setup(0, 5, address, index) == 8
+    assert setup(0, 5, 7) == 6
+    assert read(fw, USB + 0x4c) == 0x80 and not read(fw, PMA + 4)
+    assert not fw.call(0x08016628)
+    assert read(fw, USB + 0x4c) == 0x87
+    assert response(0x80, 6, 0x100, 64)[8:12] == bytes.fromhex("83 04 20 57")
+    assert len(response(0x80, 6, 0x200, 64)) == 27
+    assert response(0x80, 6, 0x300, 255) == bytes((4, 3, 9, 4))
+
+    assert response(0x80, 8) == b"\x00"
+    assert setup(0, 9, 2) == 8
+    assert setup(0, 9, 1) == 6
+    assert not fw.call(0x08016628)
+    assert setup(0, 5, 9) == 8  # Already configured.
+    assert response(0x80, 8) == b"\x01"
+    assert response(0x81, 10) == b"\x00"
+    assert response(0x81, 6, 0x2200, 103) == fw.cpu.mem_read(0x08030d08, 103)
+    assert setup(0x80, 0, index=1, length=2) == 8
+    assert response(0x80, 0, length=2) == b"\x01\x00"
+    for request, status in ((3, 3), (1, 1)):
+        assert setup(0, request, 1) == 6
+        assert not fw.call(0x08016628)
+        assert response(0x80, 0, length=2) == bytes((status, 0))
+    print("USB enumeration, configuration, report descriptor and remote wakeup passed")
+
+
 def check_control(fw):
     state, transfer = DEVICE + 8, DEVICE + 16
     ep0_tx, ep0_rx = 0x20004bf2, 0x20004bf4
@@ -205,6 +258,7 @@ if __name__ == "__main__":
     check_packets(initialize(image))
     check_descriptors(initialize(image))
     check_status(initialize(image))
+    check_setup(initialize(image))
     check_control(initialize(image))
     check_control_in(initialize(image))
     check_resume(initialize(image))

@@ -2,7 +2,6 @@
 monitor_update = 0x08013bad;
 imu_read = 0x08013e25;
 trigger_sample = 0x0801454d;
-usb_control_setup = 0x080162a5;
 image_write = 0x080172c1;
 image_metadata = 0x08017345;
 process_inputs = 0x080175a9;

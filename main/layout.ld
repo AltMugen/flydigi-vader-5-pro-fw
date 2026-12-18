@@ -127,7 +127,7 @@ SECTIONS
         *ef_utils.o(.text*)
     }
     .usb_standard 0x08015f18 : { KEEP(*/usb/standard.o(.text*)) }
-    .usb_control 0x08016628 : { KEEP(*/usb/control.o(.text*)) }
+    .usb_control 0x080162a4 : { KEEP(*/usb/control.o(.text*)) }
     .usb_transfer 0x080168a4 : { KEEP(*/usb/transfer.o(.text*)) }
     .usb_io 0x08016a7c : { KEEP(*/usb/io.o(.text*)) }
     .usb_hardware 0x08016cb4 : { KEEP(*/usb/hardware.o(.text*)) }
