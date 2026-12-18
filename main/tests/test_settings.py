@@ -32,6 +32,69 @@ def mock_storage(fw):
     return values
 
 
+def check_load(fw):
+    events = []
+    config = fw.call(0x08021ac0)
+    link = fw.call(0x08021ab8)
+
+    def read(key, out, size):
+        if key == 30:
+            assert size == 1 and fw.cpu.mem_read(out, 1) == b"\x01"
+            data = bytes([saved])
+        elif key == 21:
+            assert size == 1 and fw.cpu.mem_read(out, 1) == b"\0"
+            data = bytes([slot])
+        elif key == 31:
+            data = bytes(43) + bytes([bits]) + bytes(36)
+        else:
+            assert key == 22 + active
+            data = bytes([version]) + bytes(31)
+        assert size == len(data)
+        events.append(key)
+        fw.cpu.mem_write(out, data)
+        return int(key == 22 + active and missing)
+
+    def save(key, data, size):
+        assert (key, data, size) == (31, config + 2, 80)
+        events.append(("save", fw.cpu.mem_read(data + 43, 1)[0]))
+        return 0
+
+    fw.stub(0x08023b88, read, 3)
+    fw.stub(SAVE, save, 3)
+    fw.stub(0x080122bc, lambda: position, 0)
+    fw.stub(0x0802144c, lambda: events.append("calibrate"), 0)
+    fw.stub(0x08023a2c, lambda key, out, n: events.append(("reset", key, n)), 3)
+    fw.stub(0x08025350, lambda: events.append("init"), 0)
+    fw.stub(0x080253b4, lambda: events.append("pair"), 0)
+
+    legacy_bits = (10, 8, 10, 12, 12, 12, 9, 11)
+    for bits in range(256):
+        events.clear()
+        saved, position = (bits // 4) % 8, bits % 4
+        normalized = {2: 2, 4: 2, 5: 5, 6: 6}.get(saved, 1)
+        mode = (normalized, 1, 6 if normalized == 6 else 2, 5)[position]
+        slot = bits % 6
+        active = slot if slot < 4 else 0
+        version = 1 if bits % 3 == 0 else 2
+        missing = bits % 5 == 0
+        resolution = bits if 8 <= bits <= 12 else 10
+        if bits < len(legacy_bits):
+            resolution = legacy_bits[bits]
+        fw.call(0x08021854, limit=10000)
+        assert fw.cpu.mem_read(config, 2) == bytes([mode, active])
+        assert fw.cpu.mem_read(config + 45, 1) == bytes([resolution])
+        assert fw.cpu.mem_read(link + 8, 1) == b"\x05"
+        assert fw.cpu.mem_read(0x20007054, 8) == b"\xff" * 8
+        expected = [30, 21, 31]
+        if resolution != bits:
+            expected.append(("save", resolution))
+        expected.extend(["calibrate", 22 + active])
+        if version != 2 or missing:
+            expected.append(("reset", 22 + active, 32))
+        assert events == expected + ["init", "pair"]
+    print("Boot mode, stick resolution migration and haptic profile fallback passed")
+
+
 def check_options(fw):
     events = []
     address = fw.call(0x08021ac0) + 2
@@ -325,6 +388,7 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
+    check_load(Firmware(elf))
     check_options(Firmware(elf))
     firmware = Firmware(elf)
     storage = mock_storage(firmware)

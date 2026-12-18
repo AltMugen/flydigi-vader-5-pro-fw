@@ -3,6 +3,7 @@
 #include "filter.h"
 #include "driver/delay.h"
 #include "protocol/companion.h"
+#include "protocol/modes.h"
 #include "system/events.h"
 #include "system/power.h"
 #include "system/settings.h"
@@ -108,14 +109,7 @@ static void update_battery(Inputs *inputs)
 
 static void notify_switch(uint8_t mode)
 {
-    uint8_t current = link_state()->mode;
-    int target = current;
-
-    switch (mode) {
-    case 1: target = 1; break;
-    case 2: target = current == 6 ? 6 : 2; break;
-    case 3: target = 5; break;
-    }
+    int target = mode_for_switch(mode, link_state()->mode);
 
     /* The first stable reading initializes the switch without announcing a change. */
     uint8_t previous = filters.mode;

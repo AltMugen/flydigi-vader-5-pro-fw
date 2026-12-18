@@ -262,6 +262,7 @@ SECTIONS
     }
     .dispatch_blob 0x08021788 : { KEEP(*/storage/queries.o(.text*)) }
     .enqueue_change 0x08021808 : { KEEP(*/storage/queue.o(.text*)) }
+    .load_settings 0x08021854 : { KEEP(*/storage/load.o(.text*)) }
     .change_requests 0x080219c8 : { KEEP(*/storage/changes.o(.text.request_slot .text.request_reset)) }
     .device_state 0x08021a24 : {
         KEEP(*/storage/current.o(.text*))
@@ -574,7 +575,9 @@ SECTIONS
         KEEP(*/protocol/legacy_reports.o(.bss*))
         KEEP(*/protocol/legacy.o(.bss*))
     }
+    .mapping_flags 0x20006f34 (NOLOAD) : { KEEP(*/storage/load.o(.bss.mapping_failed .bss.mapping_pending)) }
     .device_data 0x20006f38 (NOLOAD) : { KEEP(*/storage/state.o(.bss*)) }
+    .saved_targets 0x20007054 (NOLOAD) : { KEEP(*/storage/load.o(.bss*)) }
     .configuration_ram 0x2000705c (NOLOAD) : {
         KEEP(*/storage/queue.o(.bss*))
         KEEP(*/storage/changes.o(.bss*))
