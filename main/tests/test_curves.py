@@ -80,6 +80,30 @@ def check_interpolation(fw):
     print("Fixed-point interpolation, repeated knots, clipping and extrapolation passed")
 
 
+def check_feedback(fw):
+    for points, slopes in (
+        ([(4, 16), (244, 136)], [32768]),
+        ([(0, 0), (128, 192), (224, 0)], [98304, -131072]),
+        ([(0, 0), (80, 80), (80, 220), (255, 45)], [65536, 0, -65536]),
+        ([(10, 10), (100, 200), (200, 30)], [262144, -262144]),
+    ):
+        curve = bytearray(24)
+        struct.pack_into("<5B", curve, 0, *points[0], *points[-1], len(points) - 2)
+        for i, point in enumerate(points[1:-1]):
+            struct.pack_into("<BB", curve, 5 + 2 * i, *point)
+        for i, slope in enumerate(slopes):
+            struct.pack_into("<i", curve, 12 + 4 * i, slope)
+        fw.cpu.mem_write(BUFFER, bytes(curve))
+        for value in range(256):
+            expected = points[0][1] if value < points[0][0] else points[-1][1]
+            for i, (x, y) in enumerate(points[:-1]):
+                if x <= value < points[i + 1][0]:
+                    expected = y + (value - x) * slopes[i] // 65536
+                    break
+            assert fw.call(0x20002db8, value, BUFFER) == max(0, min(255, expected))
+    print("All 8-bit feedback inputs, repeated knots, signed slopes and saturation passed")
+
+
 def check_motion(fw):
     fw.stub(0x0802d6ac, lambda curve: None, 1)
     curve = bytes([0, 0, 255, 255, 0, 0, 0, 0, 0])
@@ -129,4 +153,5 @@ if __name__ == "__main__":
     check_action(Firmware(elf))
     check_expansion(Firmware(elf))
     check_interpolation(Firmware(elf))
+    check_feedback(Firmware(elf))
     check_motion(Firmware(elf))
