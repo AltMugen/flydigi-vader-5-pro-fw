@@ -48,7 +48,7 @@ static const uint8_t audio[32] = {
     0, 0, 0, 0, 0, 0, 0, 1, 64, 1, 64,
 };
 
-const uint8_t *default_mapping(uint16_t *size)
+const void *default_mapping(uint16_t *size)
 {
     if (size)
         *size = sizeof(mapping);
@@ -65,28 +65,28 @@ const void *default_lighting(uint8_t model, uint16_t *size)
     return &lighting;
 }
 
-const GlobalConfig *default_global(uint16_t *size)
+const void *default_global(uint16_t *size)
 {
     if (size)
         *size = sizeof(global);
     return &global;
 }
 
-const uint8_t *default_mode(uint16_t *size)
+const void *default_mode(uint16_t *size)
 {
     if (size)
         *size = sizeof(mode);
     return &mode;
 }
 
-const uint8_t *default_slot(uint16_t *size)
+const void *default_slot(uint16_t *size)
 {
     if (size)
         *size = sizeof(slot);
     return &slot;
 }
 
-const uint8_t *default_audio(uint16_t *size)
+const void *default_audio(uint16_t *size)
 {
     if (size)
         *size = sizeof(audio);

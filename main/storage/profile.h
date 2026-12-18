@@ -45,12 +45,12 @@ typedef struct {
     .checksum = 135,                            \
 }
 
-const uint8_t *default_mapping(uint16_t *size);
+const void *default_mapping(uint16_t *size);
 const void *default_lighting(uint8_t model, uint16_t *size);
 const void *model_lighting(uint8_t model, uint16_t *size);
-const GlobalConfig *default_global(uint16_t *size);
-const uint8_t *default_mode(uint16_t *size);
-const uint8_t *default_slot(uint16_t *size);
-const uint8_t *default_audio(uint16_t *size);
+const void *default_global(uint16_t *size);
+const void *default_mode(uint16_t *size);
+const void *default_slot(uint16_t *size);
+const void *default_audio(uint16_t *size);
 
 #endif

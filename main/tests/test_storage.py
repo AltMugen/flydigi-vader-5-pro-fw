@@ -12,6 +12,76 @@ ACTIVE, DIRTY, SLOT, SIZE = 0x08023200, 0x08023210, 0x0802321c, 0x08023230
 DATA, CAPACITY, INVALIDATE, RESIZE = 0x0802323c, 0x08023244, 0x0802324c, 0x0802325c
 SCHEDULE, CANCEL, TICK = 0x08023288, 0x080232f8, 0x08023310
 WRITE_BLOB = 0x08023b38
+STORAGE_KEY, RESET_RECORD, LOAD_RECORD = 0x0802312c, 0x08023a2c, 0x08023b88
+READ_ENV = 0x080159bc
+
+
+def check_defaults(fw):
+    model = fw.call(0x08021ac8)
+    before = bytes(fw.cpu.mem_read(model, 1))
+    length = BUFFER + 512
+    for index, getter in ((1, 0), (3, 0x08023d1c), (12, 0x08023d2c),
+                          (21, 0x08023d68), (22, 0x08023d78),
+                          (30, 0x08023d58), (31, 0x08023d48), (255, 0)):
+        assert fw.call(RESET_RECORD, index, 0, 32) == 0xffffffff
+        for variant in ((0, 0x90, 0x91) if index == 12 else (0,)):
+            fw.cpu.mem_write(model, bytes([variant]))
+            expected = b""
+            if getter:
+                args = (variant, length) if index == 12 else (length,)
+                start = fw.call(getter, *args)
+                size, = struct.unpack("<H", fw.cpu.mem_read(length, 2))
+                expected = bytes(fw.cpu.mem_read(start, size))
+            for capacity in (0, max(0, len(expected) - 1), len(expected), len(expected) + 13):
+                fw.cpu.mem_write(BUFFER, b"?" * (capacity + 1))
+                assert fw.call(RESET_RECORD, index, BUFFER, capacity, limit=10000) == 0
+                data = expected if len(expected) <= capacity else b""
+                assert fw.cpu.mem_read(BUFFER, capacity + 1) == data.ljust(capacity, b"\0") + b"?"
+    fw.cpu.mem_write(model, before)
+    print("Model defaults, capacity checks and zero padding passed")
+
+
+def check_records(fw):
+    calls = []
+
+    def read(name, out, size, actual):
+        assert out == BUFFER and actual == 0
+        calls.append((name, size))
+        fw.cpu.mem_write(out, b"x" * min(size, count))
+        return count
+
+    hook = fw.stub(READ_ENV, read, 4)
+    for index in (*range(34), 255):
+        key = fw.call(STORAGE_KEY, index)
+        name = int.from_bytes(fw.cpu.mem_read(key, 4), "little") if key else 0
+        mapping = 3 <= index < 12
+        lights = 12 <= index < 21
+        for size in (0, 1, 32, 80):
+            invalid = index == 0 or mapping or (index == 21 and size != 1)
+            for count in (0, 1, size, size + 1):
+                calls.clear()
+                fw.cpu.mem_write(BUFFER, b"?" * (size + 1))
+                assert fw.call(LOAD_RECORD, index, 0, size) == 0xffffffff
+                result = fw.call(LOAD_RECORD, index, BUFFER, size)
+                if not key or invalid:
+                    assert result == (0xfffffffd if key else 0xffffffff) and not calls
+                    continue
+                if lights:
+                    ok = count > 0
+                elif index == 31:
+                    ok = count >= size
+                else:
+                    ok = count == size
+                assert calls == [(name, size)] and result == int(not ok)
+                loaded = fw.cpu.mem_read(BUFFER, size + 1)
+                if ok:
+                    expected = (b"x" * min(size, count)).ljust(size, b"?")
+                else:
+                    fw.call(RESET_RECORD, index, BUFFER, size)
+                    expected = bytes(fw.cpu.mem_read(BUFFER, size))
+                assert loaded == expected + b"?"
+    fw.cpu.hook_del(hook)
+    print("Storage key dispatch, partial reads and fallback records passed")
 
 
 def check_envelope(fw):
@@ -115,6 +185,8 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    check_defaults(firmware)
+    check_records(firmware)
     check_envelope(firmware)
     check_cache(firmware)
     check_snapshots(firmware)
