@@ -60,3 +60,39 @@ void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResul
     else
         clear_events(&rt->events);
 }
+
+static inline _Bool should_leave_layer(const MappingRuntime *rt)
+{
+    if (!layer.id || layer.shift_key == KEY_COUNT)
+        return 0;
+    uint8_t edge = layer.mode != LAYER_HELD ? EDGE_PRESS : EDGE_RELEASE;
+    return button_edge(&rt->keys[layer.shift_key], edge);
+}
+
+static inline _Bool apply_layer_events(const MappingConfig *config, MappingRuntime *rt,
+                                       ActionQueue *queue)
+{
+    for (int i = 0; ; ++i) {
+        if (i >= queue->count)
+            return 0;
+        const ActionEvent *event = &queue->items[i];
+        if (event->type == EVENT_SHIFT || event->type == EVENT_LAYER) {
+            if (event->code && event->code < 4 &&
+                change_layer(config, rt, event->code, event->source, event->type == EVENT_SHIFT))
+                return 1;
+        }
+    }
+}
+
+int switch_layer(const MappingConfig *config, MappingRuntime *rt, ActionQueue *queue,
+                 const MappingInput *input, MappingResult *out)
+{
+    int changed = 0;
+    if (should_leave_layer(rt))
+        changed = change_layer(config, rt, 0, KEY_COUNT, 0);
+    else if (!layer.id)
+        changed = apply_layer_events(config, rt, queue);
+    if (changed)
+        reset_actions(config, rt, out, queue, 1);
+    return changed;
+}

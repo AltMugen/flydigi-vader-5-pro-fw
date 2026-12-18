@@ -505,6 +505,46 @@ def check_geometry(fw):
     print("Stick magnitude, sector boundaries and analog hysteresis passed")
 
 
+def check_layer_switch(fw):
+    layer, runtime, queue = 0x2000859c, BUFFER + 64, BUFFER + 1024
+    state, out = runtime + 8 * 13, BUFFER + 1408
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+    selected = []
+
+    def select(index):
+        selected.append(index)
+        return index != 3
+
+    def switch():
+        return fw.call(0x0802bf84, BUFFER, runtime, queue, BUFFER + 1344, out, limit=10000)
+
+    fw.stub(0x08029c74, select, 1)
+    for event, leave_edge in ((20, 3), (21, 1)):
+        selected.clear()
+        # Ignore unrelated and invalid entries. Layer 3 fails to load, so try layer 2.
+        entries = [(1, 2), (event, 4), (event, 0), (event, 3), (event, 2), (event, 1)]
+        write(queue, b"".join(struct.pack("<BBB5x", kind, code, 13) for kind, code in entries))
+        write(queue + 256, bytes([len(entries)]))
+        write(state + 4, bytes([1, 1, 1, 1]))
+        write(out, b"\xff" * 66)
+        assert switch() == 1
+        assert selected == [3, 2]
+        assert read(layer, 2) == bytes([2, event - 19])
+        assert read(layer + 6, 1)[0] == 13
+        assert read(queue + 256, 1)[0] == 0
+        assert read(out, 14) == b"\xff" * 14
+        assert read(out + 14, 23) == bytes(23) and read(out + 37, 1)[0] == 0xff
+        assert read(out + 56, 9) == bytes(9)
+        # The caller must sample the physical keys again after changing layers.
+        assert read(state, 8) == bytes(8)
+        for edge in (0, 2, 4 - leave_edge, leave_edge):
+            write(state + 5, bytes([edge]))
+            assert switch() == (edge == leave_edge)
+        assert selected == [3, 2, 0]
+        assert read(layer, 1)[0] == 0 and read(layer + 6, 1)[0] == 24
+    print("Held and toggled layers, failed selection, queue and button reset passed")
+
+
 def check_layer(fw):
     layer = 0x2000859c
     fw.cpu.mem_write(layer, b"\xff" * 5220)
@@ -553,3 +593,4 @@ if __name__ == "__main__":
     check_zone_sizes(Firmware(elf))
     check_geometry(Firmware(elf))
     check_layer(Firmware(elf))
+    check_layer_switch(Firmware(elf))
