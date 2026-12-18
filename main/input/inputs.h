@@ -15,7 +15,8 @@ typedef union {
 typedef struct {
     uint8_t buttons[4];
     uint8_t power, link, reserved, charging, valid;
-    uint8_t data[28];
+    uint8_t feedback_left, feedback_right, feedback_enabled;
+    uint8_t data[25];
 } CompanionInput;
 
 typedef struct {
@@ -24,21 +25,46 @@ typedef struct {
 } Switches;
 
 typedef struct {
+    uint8_t flags, modifiers, keys[3], mouse_buttons;
+    int16_t dx, dy;
+    int8_t wheel;
+    uint8_t extra[3];
+} KeyboardMouse;
+
+typedef struct {
+    uint16_t buttons;
+    int16_t sticks[4];
+    uint8_t lt, rt;
+    uint8_t left, right, status[2], valid;
+} MappedControls;
+
+typedef struct {
+    Buttons buttons;
+    uint8_t buttons_valid;
+    int16_t sticks[4];
+    uint8_t lt, rt;
+    uint8_t axes_valid;
+    int16_t gyro[3], accel[3];
+    uint8_t imu_valid;
+    uint8_t left, right, local_left, local_right;
+    MappedControls mapped;
+    KeyboardMouse keyboard;
+} Controls;
+
+typedef struct {
     CompanionInput companion;
     Switches switches;
-    uint16_t reserved;
+    uint8_t left_analog, right_analog;
     RawAxes axes;
     uint8_t axes_valid;
     int16_t gyro[3];
     int16_t accel[3];
     uint8_t imu_valid;
-    uint8_t sensor_status[3];
+    uint8_t feedback_left, feedback_right, feedback_active;
     uint8_t battery_level, battery_valid;
     uint16_t battery_mv;
     uint8_t battery_step;
-    Buttons buttons;
-    uint8_t buttons_valid;
-    uint8_t processed[63];
+    Controls controls;
     uint8_t changed, sequence;
 } Inputs;
 

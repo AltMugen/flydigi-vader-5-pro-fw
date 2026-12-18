@@ -1,11 +1,10 @@
 #include "calibration.h"
 #include "haptics/pulse.h"
+#include "protocol/log.h"
+#include "system/events.h"
 #include <string.h>
 
-void trace_log(const char *format, ...);
-void queue_notice(const char *format, ...);
 void indicate_calibration(uint8_t active);
-void record_event(uint8_t event, const void *data, uint16_t size);
 void update_record(uint8_t id, const void *data, uint16_t size, uint16_t source);
 
 extern const char log_right_max[];
@@ -67,7 +66,7 @@ void calibration_begin(void)
     calibration.remaining_ms = 60000;
     indicate_calibration(1);
     signal_calibration();
-    record_event(5, NULL, 0);
+    record_event(5, 0, 0);
     trace_log(log_cal_enter);
     queue_notice(notice_cal_begin);
 }
@@ -89,7 +88,7 @@ void calibration_cancel(void)
     calibration.remaining_ms = 0;
     indicate_calibration(0);
     signal_calibration();
-    record_event(6, NULL, 0);
+    record_event(6, 0, 0);
     trace_log(log_cal_timeout);
     queue_notice(notice_cal_timeout);
 }
@@ -188,7 +187,7 @@ void calibration_finish(void)
     calibration.remaining_ms = 0;
     indicate_calibration(0);
     signal_calibration();
-    record_event(6, NULL, 0);
+    record_event(6, 0, 0);
     queue_notice(notice_cal_end);
 
     int32_t center[4], low[4], high[4];

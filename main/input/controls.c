@@ -105,7 +105,7 @@ static inline void apply_overrides(Inputs *inputs)
     if (overrides.flags & OVERRIDE_BUTTONS) {
         for (unsigned i = 0; i < 4; ++i)
             inputs->companion.buttons[i] = overrides.buttons[i];
-        memcpy(inputs->buttons.bytes, inputs->companion.buttons, 4);
+        memcpy(inputs->controls.buttons.bytes, inputs->companion.buttons, 4);
     }
 }
 
@@ -115,15 +115,15 @@ static inline void sample_buttons(Inputs *inputs)
         memcpy(previous.buttons, inputs->companion.buttons, 4);
         previous.valid = 1;
         previous.missed = 0;
-        memcpy(inputs->buttons.bytes, inputs->companion.buttons, 4);
+        memcpy(inputs->controls.buttons.bytes, inputs->companion.buttons, 4);
         return;
     }
     if (previous.valid && previous.missed < 5) {
         ++previous.missed;
-        memcpy(inputs->buttons.bytes, previous.buttons, 4);
+        memcpy(inputs->controls.buttons.bytes, previous.buttons, 4);
         return;
     }
-    memset(inputs->buttons.bytes, 0, 4);
+    memset(inputs->controls.buttons.bytes, 0, 4);
     previous.valid = 0;
 }
 
@@ -147,8 +147,8 @@ void controls_sample(Inputs *inputs)
 
     /* Hold the last companion packet through five missed scans. */
     sample_buttons(inputs);
-    inputs->buttons.home = pressed;
-    inputs->buttons_valid = 1;
+    inputs->controls.buttons.home = pressed;
+    inputs->controls.buttons_valid = 1;
     apply_overrides(inputs);
 }
 

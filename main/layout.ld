@@ -83,6 +83,7 @@ SECTIONS
         KEEP(*/system/transitions.o(.text*))
         KEEP(*/system/select.o(.text*))
     }
+    .mapping_patch 0x08012108 : { KEEP(*/mapping/patch.o(.text*)) }
     .timebase 0x08012170 : { KEEP(*/system/timebase.o(.text*)) }
     .board 0x08012240 : {
         KEEP(*/system/board.o(.text*))
@@ -154,6 +155,12 @@ SECTIONS
         KEEP(*/input/triggers.o(.text.trigger_guard_init))
     }
     .trigger_stops_init 0x08018578 : { KEEP(*/input/triggers.o(.text*)) }
+    .mapping 0x08018614 : {
+        KEEP(*/mapping/handler.o(.text*))
+        KEEP(*/mapping/requests.o(.text*))
+        KEEP(*/mapping/frame.o(.text*))
+    }
+    .home 0x08018904 : { KEEP(*/input/home.o(.text*)) }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .protocol 0x0801dd64 : {
@@ -170,6 +177,9 @@ SECTIONS
         KEEP(*/storage/profile.o(.text*))
         KEEP(*/lighting/presets.o(.text*))
     }
+    .event_log 0x08023e04 : { KEEP(*/system/events.o(.text*)) }
+    .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
+    .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
     .runtime 0x0802e42c : {
         *libgcc.a:*(.text*)
         *libc_nano.a:*(.text*)
@@ -192,6 +202,10 @@ SECTIONS
         KEEP(*/input/calibration_defaults.o(.rodata*))
         KEEP(*/input/radius.o(.rodata*))
         KEEP(*/input/rebound_messages.o(.rodata*))
+        KEEP(*/mapping/handler.o(.rodata.mapping_reload*))
+        KEEP(*/input/home.o(.rodata*))
+        KEEP(*/mapping/handler.o(.rodata*))
+        KEEP(*/mapping/patch.o(.rodata*))
         KEEP(*/input/combo_messages.o(.rodata*))
         KEEP(*/input/shortcuts.o(.rodata*))
         KEEP(*/input/remap_messages.o(.rodata*))
@@ -287,6 +301,10 @@ SECTIONS
     .input_scan_ram 0x20004cf8 (NOLOAD) : { KEEP(*/input/controls.o(.bss*)) }
     .calibration_records 0x20004d1c (NOLOAD) : { KEEP(*/input/calibration.o(.bss.gyro_data .bss.stick_data)) }
     .calibration_ram 0x20004d78 (NOLOAD) : { KEEP(*/input/calibration.o(.bss*)) }
+    .mapping_ram 0x20005044 (NOLOAD) : {
+        KEEP(*/mapping/handler.o(.bss*))
+        KEEP(*/mapping/requests.o(.bss*))
+    }
     .transport_ram 0x2000629c (NOLOAD) : {
         KEEP(*/protocol/transport.o(.bss*))
         KEEP(*/protocol/buffers.o(.bss*))
