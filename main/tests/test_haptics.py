@@ -190,6 +190,40 @@ def check_motor_test(fw):
     print("Factory motor selection, sweep cancellation and gain scaling passed")
 
 
+def check_tone(fw):
+    def configure(rate, count):
+        fw.cpu.mem_write(BUFFER, struct.pack("<IHxx", rate, count))
+        return fw.call(0x0801c798, BUFFER, limit=100000)
+
+    assert fw.call(0x0801c93c) == 0xffffffff
+    assert fw.call(0x0801c798, 0) == 0xffffffff
+    assert configure(0, 160) == 0xfffffffe
+    assert configure(1000, 0) == 0xfffffffe
+    assert configure(1000, 161) == 0xfffffffd
+    assert fw.call(0x0801c93c) == 0xffffffff
+    fw.cpu.mem_map(0x40013000, 0x1000)
+    reload = 8000
+    fw.cpu.mem_write(0x4001342c, struct.pack("<H", reload))
+    for rate, count in ((2000, 1), (1000, 159), (1000, 160)):
+        for address in (0x20004524, 0x20004664):
+            fw.cpu.mem_write(address, b"\xcc" * 320)
+        assert configure(rate, count) == 0
+        assert fw.call(0x0801c93c) == 0
+        values = []
+        phase = 0
+        step = (440 << 32) // rate
+        for _ in range(count):
+            sample = fw.call(0x0801af24, 0, phase >> 16)
+            if sample & (1 << 31):
+                sample -= 1 << 32
+            values.append(((sample >> 1) + 32768) * reload >> 16)
+            phase = (phase + step) & 0xffffffff
+        expected = struct.pack(f"<{count}H", *values) + b"\xcc" * (320 - 2 * count)
+        for address in (0x20004524, 0x20004664):
+            assert fw.cpu.mem_read(address, 320) == expected
+    print("Tone configuration, 440 Hz PWM samples and both buffer bounds passed")
+
+
 if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_counters(Firmware(elf))
@@ -199,3 +233,4 @@ if __name__ == "__main__":
     check_duty(Firmware(elf))
     check_grip_stream(Firmware(elf))
     check_motor_test(Firmware(elf))
+    check_tone(Firmware(elf))
