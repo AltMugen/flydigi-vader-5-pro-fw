@@ -69,7 +69,7 @@ typedef struct {
     GyroAxes sample;
     int8_t dx, dy;
     int16_t stick_x, stick_y;
-    uint8_t active, latched[4], previous[4];
+    _Bool active, latched[4], previous[4];
     int32_t fraction[2], position[2], center[2];
 } GyroState;
 
@@ -91,7 +91,7 @@ extern CurveIndex curve_index;
 extern CurveState axes;
 extern const uint8_t curve_lengths[10];
 
-typedef uint8_t (*KeyReader)(const MappingInput *input, uint8_t key);
+typedef _Bool (*KeyReader)(const MappingInput *input, uint8_t key);
 
 void default_curves(CurveProfile *profile);
 void index_curves(void);

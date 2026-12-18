@@ -24,3 +24,33 @@ void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry,
     axes.time = time;
     curve_tick(&axes);
 }
+
+void select_curve_input(KeyReader read, const MappingInput *input)
+{
+    const GyroCurve *gyro = &curves.gyro;
+    GyroState *state = &axes.gyro;
+    _Bool active = 0;
+    if (!gyro->enabled || !gyro->options.target) {
+        state->active = 0;
+        return;
+    }
+
+    for (int i = 0; i < 4; ++i) {
+        const MotionKey *key = &gyro->keys[i];
+        uint8_t down = 0;
+        _Bool valid = read && input && key->key != UINT8_MAX && key->key < KEY_COUNT;
+        if (valid)
+            down = read(input, key->key);
+
+        if (key->mode == 1) {
+            if (down && !state->previous[i])
+                state->latched[i] = !state->latched[i];
+            if (!active)
+                active = state->latched[i];
+        } else if (!active && valid) {
+            active = down;
+        }
+        state->previous[i] = down;
+    }
+    state->active = active;
+}

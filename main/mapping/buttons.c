@@ -1,8 +1,8 @@
 #include "runtime.h"
 
-static uint8_t left_down, right_down;
+static _Bool left_down, right_down;
 
-static inline uint8_t trigger_down(uint16_t value, uint8_t *down)
+static inline _Bool trigger_down(uint16_t value, _Bool *down)
 {
     if (value >= 560)
         *down = 1;
@@ -11,7 +11,7 @@ static inline uint8_t trigger_down(uint16_t value, uint8_t *down)
     return *down;
 }
 
-uint8_t button_down(const MappingInput *input, uint8_t key)
+_Bool button_down(const MappingInput *input, uint8_t key)
 {
     if (!input)
         return 0;

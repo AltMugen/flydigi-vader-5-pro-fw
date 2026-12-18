@@ -147,7 +147,7 @@ int process_curves(const MappingInput *input, MappingResult *out, uint32_t elaps
 void process_actions(const MappingInput *input, MappingResult *out, uint16_t elapsed);
 void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 
-uint8_t button_down(const MappingInput *input, uint8_t key);
+_Bool button_down(const MappingInput *input, uint8_t key);
 uint32_t button_mask(const MappingInput *input);
 void runtime_init(MappingRuntime *rt);
 void runtime_clear(MappingRuntime *rt);

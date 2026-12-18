@@ -106,6 +106,60 @@ def check_control_points(fw):
     print("Control point bounds, ordering, gyro scaling and defaults passed")
 
 
+def check_gyro_keys(fw):
+    gyro = CURVES + 192
+    state = AXES + 34
+    keys = [(0, 23), (1, 4), (1, 8), (0, 3)]
+    pressed = set()
+    calls = []
+    previous = [0] * 4
+    latched = [0] * 4
+
+    def key_down(address, code):
+        assert address == BUFFER
+        calls.append(code)
+        return int(code in pressed)
+
+    fw.stub(0x08000440, key_down, 2)
+    fw.cpu.mem_write(state, bytes(9))
+
+    def step(enable=1, target=2, reader=0x08000441, samples=BUFFER):
+        calls.clear()
+        fw.cpu.mem_write(gyro + 34, bytes([target]))
+        fw.cpu.mem_write(gyro + 38, b"".join(bytes(key) for key in keys) + bytes([enable]))
+        expected, active = [], False
+        if enable and target:
+            for i, (mode, code) in enumerate(keys):
+                valid = reader and samples and code < 24
+                if valid:
+                    expected.append(code)
+                down = int(bool(valid and code in pressed))
+                if mode == 1:
+                    if down and not previous[i]:
+                        latched[i] ^= 1
+                    active |= latched[i]
+                else:
+                    active |= down
+                previous[i] = down
+        fw.call(0x0802d498, reader, samples)
+        assert calls == expected
+        assert fw.cpu.mem_read(state, 9) == bytes([active, *latched, *previous])
+
+    for mask in range(16):
+        pressed.clear()
+        pressed.update(k for i, (_, k) in enumerate(keys) if mask & (1 << i))
+        step()
+        step()
+        step(enable=0)
+        step(target=0)
+        step(reader=0)
+        step(samples=0)
+    for code in range(256):
+        keys[0] = (0, code)
+        step()
+    print("Gyro holds, toggles, missing input and key bounds passed")
+
+
 def check_interpolation(fw):
     def evaluate(points, samples):
         x0, y0 = points[0]
@@ -201,6 +255,7 @@ if __name__ == "__main__":
     check_action(Firmware(elf))
     check_expansion(Firmware(elf))
     check_control_points(Firmware(elf))
+    check_gyro_keys(Firmware(elf))
     check_interpolation(Firmware(elf))
     check_feedback(Firmware(elf))
     check_motion(Firmware(elf))

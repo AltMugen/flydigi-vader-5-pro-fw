@@ -34,7 +34,6 @@ activate_action = 0x0802b111;
 start_macro = 0x0802b8dd;
 stop_macro = 0x0802b9b9;
 validate_actions = 0x0802c219;
-select_curve_input = 0x0802d499;
 filter_mouse = 0x0802d545;
 calc_slopes8 = 0x0802d5e9;
 calc_slopes = 0x0802d6ad;
