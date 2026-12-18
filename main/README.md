@@ -16,6 +16,11 @@ From this directory on Linux x86-64, with GNU Make and Python 3.10+ installed,
   mkdir ../../gcc12
   tar -xzf ../../gcc.tar.gz -C ../../gcc12 --strip-components=1
   export PATH="$PWD/../../gcc12/bin:$PATH"
+  ef=45d22e238adbabb4a070835fcf0c05673b35ec71
+  curl -fL "https://codeload.github.com/armink/EasyFlash/tar.gz/$ef" -o ../../ef.tar.gz
+  echo "bf5909d9714aa15f039a8680059969000d221a482a70c29380fd9187f4892189  ../../ef.tar.gz" | sha256sum -c -
+  mkdir ../../EasyFlash
+  tar -xzf ../../ef.tar.gz -C ../../EasyFlash --strip-components=1
   make -j4
   file=OTA_F5_MH2113_Refactor_V7228_1130.bin
   curl -fL "https://api-web.cdn.flydigi.com/devicefirmwares/2026/12/02/$file" -o "../../$file"

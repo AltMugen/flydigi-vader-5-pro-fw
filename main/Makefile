@@ -4,12 +4,15 @@ CC := $(CROSS)gcc
 PYTHON ?= python3
 OUT ?= out
 REFERENCE ?= ../../OTA_F5_MH2113_Refactor_V7228_1130.bin
+EF_DIR ?= ../../EasyFlash/easyflash
 CPU := -mcpu=cortex-m3 -mthumb
 CFLAGS := $(CPU) -std=gnu11 -O2 -ffunction-sections -fdata-sections -Wall -I. --specs=nano.specs
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
-SOURCE := startup/reset.S startup/syscalls.c startup/main.c \
-          protocol/init.c protocol/frame.c protocol/dispatch.c
+SOURCE := $(wildcard startup/*.S startup/*.c driver/*.c system/*.c storage/*.c \
+                    usb/*.c input/*.c haptics/*.c lighting/*.c protocol/*.c mapping/*.c)
 OBJECTS := $(addprefix $(OUT)/,$(addsuffix .o,$(basename $(SOURCE))))
+EF_OBJECTS := $(addprefix $(OUT)/easyflash/,easyflash.o ef_env.o ef_utils.o)
+OBJECTS += $(EF_OBJECTS)
 ELF := $(OUT)/main.elf
 
 .PHONY: all compare
@@ -20,6 +23,19 @@ compare: $(ELF)
 
 $(ELF): $(OBJECTS) layout.ld imports.ld
 	$(CC) $(LDFLAGS) -Wl,-Map,$(@:.elf=.map) -o $@ $(OBJECTS) -lgcc -lc_nano
+
+# The diagnostic messages include the original __FILE__ value.
+EF_SRC := D:/work/MH2103/F5_MH2113_actor_rewrite/Firmware/Driver/easyflash/src
+$(EF_OBJECTS) $(filter $(OUT)/storage/%,$(OBJECTS)): CFLAGS += -Istorage -I$(EF_DIR)/inc
+$(OUT)/easyflash/%.o: $(EF_DIR)/src/%.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -fmacro-prefix-map=$(EF_DIR)/src=$(EF_SRC) -MMD -MP -c $< -o $@
+
+# This release omits one debug message but keeps the original assertion line numbers.
+$(OUT)/easyflash/ef_env.o: $(EF_DIR)/src/ef_env.c Makefile
+	@mkdir -p $(@D)
+	sed '/EF_DEBUG("ENV start address/s/.*//' $< > $(@D)/ef_env.c
+	$(CC) $(CFLAGS) -fmacro-prefix-map=$(@D)=$(EF_SRC) -MMD -MP -c $(@D)/ef_env.c -o $@
 
 $(OUT)/%.o: %.c Makefile
 	@mkdir -p $(@D)

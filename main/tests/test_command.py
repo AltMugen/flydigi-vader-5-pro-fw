@@ -1,4 +1,5 @@
 """Execute the rebuilt command parser and reply formatter without hardware."""
+from binascii import crc_hqx
 import random
 import struct
 import sys
@@ -80,9 +81,44 @@ def check_replies(fw):
     print("768 reply cases passed")
 
 
+def check_profiles(fw):
+    def fetch(entry, *args):
+        fw.cpu.mem_write(BUFFER, b"\xff\xff")
+        addr = fw.call(entry, *args, BUFFER)
+        size, = struct.unpack("<H", fw.cpu.mem_read(BUFFER, 2))
+        assert addr and size < 256
+        assert fw.call(entry, *args, 0) == addr
+        return fw.cpu.mem_read(addr, size)
+
+    def unwrap(block):
+        size, crc = struct.unpack_from("<HH", block)
+        assert size == len(block) and crc == crc_hqx(block[4:], 0xffff)
+        return block[4:]
+
+    mapping = unwrap(fetch(0x08023d1c))
+    assert struct.unpack_from("<4sIIHH", mapping) == (b"XMUL", 8, 1, 300, 400)
+    assert mapping[-2:] == b"\xff\x00"
+    for model in (0, 0x90, 0x91, 0xff):
+        block = fetch(0x08023d2c, model)
+        if model not in (0x90, 0x91):
+            block = unwrap(block)
+        magic, version, size, checksum = struct.unpack_from("<4sHIH", block)
+        assert (magic, version, size) == (b"LGHT", 2, len(block) - 14)
+        assert sum(block[:10]) == checksum
+        assert sum(block[12:-2]) == int.from_bytes(block[-2:], "little")
+    cfg = fetch(0x08023d48)
+    assert len(cfg) == 80 and cfg[3] == 15 and cfg[39] == 1
+    assert struct.unpack_from("<HB", cfg, 41) == (1000, 10)
+    assert fetch(0x08023d58) == b"\x01"
+    assert fetch(0x08023d68) == b"\x00"
+    assert len(fetch(0x08023d78)) == 32
+    print("Factory profile and lighting checks passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     firmware = Firmware(Path(sys.argv[1]).read_bytes())
     check_requests(firmware)
     check_replies(firmware)
+    check_profiles(firmware)

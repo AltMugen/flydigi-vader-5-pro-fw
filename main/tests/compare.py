@@ -17,7 +17,7 @@ def sections(elf):
     rows = [struct.unpack_from("<10I", elf, table + i * stride) for i in range(count)]
     strings = rows[names][4]
     for name, kind, flags, addr, pos, size, *_ in rows:
-        if kind == 1 and flags & 2 and size:
+        if kind != 8 and flags & 2 and size:  # Allocated, excluding SHT_NOBITS.
             label = elf[strings + name:elf.index(0, strings + name)].decode()
             yield label, addr, elf[pos:pos + size]
 
