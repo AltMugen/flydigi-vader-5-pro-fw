@@ -70,9 +70,51 @@ def check_cache(fw):
     print("Mapping cache validity, deferred save and cancellation passed")
 
 
+
+def check_snapshots(fw):
+    get_snapshot, set_snapshot = 0x080228b0, 0x080228b4
+    lighting, mapping = 4, 5
+    events = []
+    fw.stub(0x08024468, lambda: events.append("ready"), 0)
+    fw.stub(0x080214bc, lambda *args: events.append(args), 4)
+    fw.stub(0x08018708, lambda *args: events.append(args), 3)
+    fw.stub(0x0801ebd0, lambda: events.append("mapping"), 0)
+    fw.stub(SCHEDULE, lambda *args: events.append(args), 2)
+    fw.cpu.mem_write(0x20006ff5, b"\2")
+    fw.cpu.mem_write(BUFFER, bytes(range(256)))
+    for args in ((lighting, 0, 8), (lighting, BUFFER, 0), (lighting, BUFFER, 257),
+                 (mapping, BUFFER, 16), (3, BUFFER, 32)):
+        assert fw.call(set_snapshot, *args, 0) == 1
+    assert not events
+
+    for delay in (0, 123, 65535):
+        assert fw.call(set_snapshot, lighting, BUFFER, 256, delay) == 0
+        assert events.pop(0) == "ready"
+        if delay != 65535:
+            assert events.pop(0) == (14, BUFFER, 256, delay)
+        assert not events
+    assert fw.call(get_snapshot, lighting, BUFFER + 256, 255) == 0
+    assert fw.call(get_snapshot, lighting, BUFFER + 256, 256) == 256
+    assert fw.cpu.mem_read(BUFFER + 256, 256) == bytes(range(256))
+
+    # No format upgrade is needed for the factory v8 mapping.
+    fw.stub(0x08023720, lambda: 0, 0)
+    default = fw.call(0x08023d1c, 0)
+    assert fw.call(set_snapshot, mapping, default, 182, 25, limit=30000) == 0
+    assert events == [(0, 25), "mapping"]
+    events.clear()
+    fw.cpu.mem_write(0x2000332c, struct.pack("<h", 2))
+    assert fw.call(set_snapshot, mapping, default, 182, 65535, limit=30000) == 0
+    assert events == [(2, fw.call(DATA), 182), (2, 65535), "mapping"]
+    assert fw.call(get_snapshot, mapping, BUFFER, 182) == 182
+    assert fw.cpu.mem_read(BUFFER, 182) == fw.cpu.mem_read(default, 182)
+    print("Lighting and mapping snapshot round trips and save delays passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     firmware = Firmware(Path(sys.argv[1]).read_bytes())
     check_envelope(firmware)
     check_cache(firmware)
+    check_snapshots(firmware)

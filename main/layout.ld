@@ -268,6 +268,7 @@ SECTIONS
     }
     .trigger_type 0x08021e78 : { KEEP(*/storage/changes.o(.text.set_trigger_type)) }
     .flush_config 0x080220b8 : { KEEP(*/storage/changes.o(.text.flush_changes)) }
+    .snapshots 0x080228b0 : { KEEP(*/storage/update.o(.text*)) }
     .config_requests 0x08022d24 : { KEEP(*/storage/changes.o(.text.request_save .text.request_config_reset .text.settings_busy .text.request_edit .text.request_pairing .text.request_mode .text.queue_mode_switch .text.process_config_requests)) }
     .lighting_cache 0x08022e9c : { KEEP(*/storage/lighting.o(.text*)) }
     .sleep_flags 0x08022fac : { KEEP(*/storage/sleep.o(.text*)) }
