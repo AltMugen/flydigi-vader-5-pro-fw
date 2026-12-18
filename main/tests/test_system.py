@@ -1,0 +1,56 @@
+"""Exercise the system state selector and the 1 kHz software timebase."""
+import itertools
+import struct
+import sys
+from pathlib import Path
+
+from test_command import Firmware
+
+BOOT, IDLE, PAIR, SLEEP, READY, RUN, RUN_ALT, USB, RADIO = range(1, 10)
+TIMEBASE = 0x20004478
+
+
+def check_states(fw):
+    # Each row gives the result of transport 0 and 1, respectively.
+    running = [(RUN, RUN_ALT), (RUN, USB), (RUN, RUN_ALT), (RUN, USB),
+               (USB, USB), (RADIO, RADIO)]
+    cases = 0
+    for stage, power, mode, transport in itertools.product(range(4), range(4), range(8), range(4)):
+        if max(stage, power, transport) > 2 or mode not in range(1, 7):
+            expected = BOOT
+        elif power == 1:
+            expected = [SLEEP, PAIR, IDLE][stage]
+        elif transport == 2:
+            expected = BOOT
+        elif stage:
+            expected = PAIR if stage == 1 else IDLE
+        elif power == 2:
+            expected = READY
+        else:
+            expected = running[mode - 1][transport]
+        assert fw.call(0x08012070, stage, power, mode, transport) == expected
+        cases += 1
+    for old, new in itertools.product(range(11), repeat=2):
+        valid = new >= RUN and new <= RADIO and old != new
+        assert fw.call(0x080120e0, old, new) == (valid and (old == SLEEP or RUN <= old <= RADIO))
+        cases += 1
+    print(f"{cases:,} state and resume cases passed")
+
+
+def check_timer(fw):
+    fw.cpu.mem_write(TIMEBASE, struct.pack("<H", 65530))
+    for tick in range(1, 2002):
+        fw.cpu.mem_write(TIMEBASE + 2, bytes(4))
+        fw.call(0x08012170)
+        elapsed, *flags = struct.unpack("<H4B", fw.cpu.mem_read(TIMEBASE, 6))
+        assert elapsed == min(65535, 65530 + tick)
+        assert flags == [tick % period == 0 for period in (5, 10, 500, 1000)]
+    print("Timer saturation and rollover passed")
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("assertions required")
+    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    check_states(firmware)
+    check_timer(firmware)

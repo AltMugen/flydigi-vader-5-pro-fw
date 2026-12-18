@@ -68,3 +68,4 @@ $(OUT)/%.o: %.S Makefile
 check: compare
 	$(PYTHON) -B tests/test_command.py $(ELF)
 	$(PYTHON) -B tests/test_driver.py $(ELF)
+	$(PYTHON) -B tests/test_system.py $(ELF)

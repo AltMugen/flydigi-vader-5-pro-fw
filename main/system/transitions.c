@@ -1,11 +1,5 @@
-#include <stdint.h>
-
-typedef struct {
-    uint8_t mode, connection;
-} ModeState;
-
-typedef int Check(ModeState *state);
-typedef void Notify(ModeState *state);
+#include "actions.h"
+#include "state.h"
 
 typedef struct {
     Check *prepare;
@@ -14,36 +8,7 @@ typedef struct {
     Notify *finish;
 } Transition;
 
-Check prepare_run;
-Notify leave_boot;
-Notify finish_run;
-Check start_boot;
-Check start_idle;
-Check prepare_boot;
-Notify leave_run;
-Notify leave_ready;
-Check prepare_ready;
-Check start_run;
-Check start_ready;
-Check prepare_usb;
-Check prepare_radio;
-Check prepare_idle;
-Check prepare_pair;
-Check start_pair;
-Check prepare_sleep;
-Check start_sleep;
-Notify leave_sleep;
-Notify leave_pair;
-Notify leave_idle;
-Notify finish_sleep;
-Notify leave_io;
-Notify finish_idle;
-Notify finish_boot;
-Notify finish_pair;
-Notify finish_ready;
-Check start_io;
-
-const Transition transitions[10] = {
+static const Transition transitions[STATE_COUNT] = {
     {0},
     {prepare_boot, start_boot, leave_boot, finish_boot},
     {prepare_idle, start_idle, leave_idle, finish_idle},
@@ -55,3 +20,24 @@ const Transition transitions[10] = {
     {prepare_usb, start_io, leave_io, finish_run},
     {prepare_radio, start_io, leave_io, finish_run},
 };
+
+int transition(RunState from, RunState to)
+{
+    if (!to || to >= STATE_COUNT || from >= STATE_COUNT)
+        return 0;
+    if (from == to)
+        return 1;
+
+    const Transition *old = from != STATE_NONE ? &transitions[from] : 0;
+    DeviceStatus *s = device_status();
+    if (old && old->leave)
+        old->leave(s);
+    const Transition *next = &transitions[to];
+    if (next->prepare && !next->prepare(s))
+        return 0;
+    if (next->start && !next->start(s))
+        return 0;
+    if (next->finish)
+        next->finish(s);
+    return 1;
+}

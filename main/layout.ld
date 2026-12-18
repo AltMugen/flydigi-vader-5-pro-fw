@@ -40,8 +40,8 @@ SECTIONS
 {
     .vectors 0x08005000 : { KEEP(*(.isr_vector)) }
     .startup 0x08010000 : {
-        *reset.o(.text*)
-        KEEP(*syscalls.o(.text*))
+        */startup/reset.o(.text*)
+        KEEP(*/startup/syscalls.o(.text*))
     }
     .drivers : {
         */spl/stm32f10x_adc.o(.text*)
@@ -69,22 +69,31 @@ SECTIONS
         KEEP(*/driver/delay.o(.text*))
     }
     .main : { *main.o(.text*) }
+    .states 0x08011b10 : {
+        KEEP(*/system/state.o(.text*))
+        KEEP(*/system/status.o(.text*))
+        KEEP(*/system/actions.o(.text*))
+        KEEP(*/system/transitions.o(.text*))
+        KEEP(*/system/select.o(.text*))
+    }
+    .timebase 0x08012170 : { KEEP(*/system/timebase.o(.text*)) }
+    .timers 0x0801263c : { KEEP(*/system/timers.o(.text*)) }
     .pins 0x08012d10 : { KEEP(*/system/pins.o(.text*)) }
     .easyflash 0x0801472c : {
         *easyflash.o(.text*)
         *ef_env.o(.text*)
-        *region.o(.text*)
+        */storage/region.o(.text*)
         */storage/port.o(.text*)
         *ef_utils.o(.text*)
     }
     .protocol 0x0801dd64 : {
-        KEEP(*init.o(.text*))
-        KEEP(*frame.o(.text*))
-        KEEP(*dispatch.o(.text*))
+        KEEP(*/protocol/init.o(.text*))
+        KEEP(*/protocol/frame.o(.text*))
+        KEEP(*/protocol/dispatch.o(.text*))
     }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
     .snapshot 0x08020730 : { KEEP(*/protocol/snapshot.o(.text*)) }
-    .storage_keys 0x0802312c : { KEEP(*keys.o(.text*)) }
+    .storage_keys 0x0802312c : { KEEP(*/storage/keys.o(.text*)) }
     .presets 0x08023d1c : {
         KEEP(*/storage/profile.o(.text*))
         KEEP(*/lighting/presets.o(.text*))
@@ -145,14 +154,21 @@ SECTIONS
     }
     .ARM.exidx : { *(.ARM.exidx*) }
     .prescalers 0x200031a8 : AT(_sidata + 0x31a8) { */driver/clock.o(.data*) }
-    .backup 0x200031e4 : AT(_sidata + 0x31e4) { *region.o(.data*) }
+    .state_data 0x200031c8 : AT(_sidata + 0x31c8) { KEEP(*/system/state.o(.data*)) }
+    .timer_map 0x200031cc : AT(_sidata + 0x31cc) { KEEP(*/system/timers.o(.data*)) }
+    .backup 0x200031e4 : AT(_sidata + 0x31e4) { */storage/region.o(.data*) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
-    .heap_ptr _sbss (NOLOAD) : { *syscalls.o(.bss*) }
+    .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
+    .state_ram 0x20004467 (NOLOAD) : {
+        KEEP(*/system/state.o(.bss*))
+        KEEP(*/system/status.o(.bss*))
+    }
+    .timebase_ram 0x20004474 (NOLOAD) : { KEEP(*/system/timebase.o(.bss*)) }
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)
     }
-    .commands 0x200064b0 (NOLOAD) : { *dispatch.o(.bss*) }
+    .commands 0x200064b0 (NOLOAD) : { */protocol/dispatch.o(.bss*) }
     .lib_ram 0x20009c6c (NOLOAD) : { *(.bss* COMMON) }
 }
