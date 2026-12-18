@@ -116,9 +116,8 @@ SECTIONS
     .sensor_init 0x08013ff4 : { KEEP(*/driver/imu.o(.text*)) }
     .motor_outputs 0x08014518 : {
         KEEP(*/system/peripherals.o(.text.drive_grips))
-        KEEP(*/driver/motors.o(.text.drive_trigger))
+        KEEP(*/driver/motors.o(.text*))
     }
-    .motor_control 0x0801462c : { KEEP(*/driver/motors.o(.text*)) }
     .easyflash 0x0801472c : {
         *easyflash.o(.text*)
         *ef_env.o(.text*)

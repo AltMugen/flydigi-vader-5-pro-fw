@@ -210,16 +210,25 @@ def check_imu(fw):
 def check_motors(fw):
     calls = []
     fw.stub(0x08012f7c, lambda ch, freq, duty: calls.append((ch, duty)), 3)
+    fw.stub(0x08012f14, lambda ch: calls.append((ch, None)), 1)
+
+    def amplitude(sample):
+        return min(255, 2 * abs(sample - 128))
+
     for left in range(256):
         right = 255 - left
         fw.call(0x0801462c, left, right)
-        assert calls == [(2, min(255, 2 * abs(left - 128))), (3, min(255, 2 * abs(right - 128)))]
+        assert calls == [(2, amplitude(left)), (3, amplitude(right))]
         calls.clear()
+        for sample in (0, 128, right):
+            fw.call(0x0801454c, left, sample)
+            assert calls == [(0, amplitude(left) or None), (1, amplitude(sample) or None)]
+            calls.clear()
     fw.call(0x080146ec, BUFFER)
-    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (0, 0, 0, 256, 256, 0)
+    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (768, 768, 0, 256, 256, 0)
     fw.call(0x080146ec, BUFFER)
     assert fw.cpu.mem_read(BUFFER, 24) == bytes(24)
-    print("All grip amplitudes and reset-on-read motor counters passed")
+    print("Grip and trigger amplitudes, neutral stops and reset-on-read counters passed")
 
 
 def check_monitor(fw):

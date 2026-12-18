@@ -1,5 +1,6 @@
 #include "motors.h"
 #include "pwm.h"
+#include <stdbool.h>
 
 static volatile uint32_t trigger_produced, trigger_consumed;
 static volatile uint32_t grip_produced, grip_consumed;
@@ -20,6 +21,13 @@ void drive_trigger(uint8_t channel, uint16_t duty)
         trigger_pwm(1, duty);
 }
 
+static bool clipped(uint16_t magnitude)
+{
+    if (magnitude > UINT8_MAX)
+        return true;
+    return false;
+}
+
 static inline uint16_t amplitude(uint8_t sample)
 {
     int16_t centered = sample - 128;
@@ -30,9 +38,17 @@ static inline uint16_t amplitude(uint8_t sample)
         magnitude = centered;
     }
     magnitude *= 2;
-    if (magnitude > 255)
-        magnitude = 255;
-    return magnitude;
+    return clipped(magnitude) ? UINT8_MAX : magnitude;
+}
+
+void trigger_sample(uint8_t left, uint8_t right)
+{
+    uint16_t l = amplitude(left);
+    uint16_t r = amplitude(right);
+    drive_trigger(0, l);
+    drive_trigger(1, r);
+    ++trigger_produced;
+    ++trigger_consumed;
 }
 
 void grip_sample(uint8_t left, uint8_t right)
