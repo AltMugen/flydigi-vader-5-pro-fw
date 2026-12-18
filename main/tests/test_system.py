@@ -4,10 +4,20 @@ import struct
 import sys
 from pathlib import Path
 
+from unicorn.arm_const import UC_ARM_REG_PC
+
 from test_command import Firmware
 
 BOOT, IDLE, PAIR, SLEEP, READY, RUN, RUN_ALT, USB, RADIO = range(1, 10)
 TIMEBASE = 0x20004478
+
+
+def check_entry(fw):
+    reset, = struct.unpack("<I", fw.cpu.mem_read(0x08005004, 4))
+    assert reset == 0x08010001
+    fw.cpu.emu_start(0x080051e1, reset & ~1, count=1)
+    assert fw.cpu.reg_read(UC_ARM_REG_PC) == reset & ~1
+    print("Alternate boot entry reached Reset_Handler")
 
 
 def check_states(fw):
@@ -52,5 +62,6 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    check_entry(firmware)
     check_states(firmware)
     check_timer(firmware)

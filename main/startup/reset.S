@@ -42,7 +42,8 @@ Default_Handler:
 .size Default_Handler, . - Default_Handler
 .balign 4, 0
 
-.section .isr_vector, "a", %progbits
+.section .isr_vector, "ax", %progbits
+.balign 4
 .global vectors
 vectors:
     .word _estack, Reset_Handler, NMI_Handler, HardFault_Handler
@@ -73,3 +74,12 @@ vectors:
     .word DMA2_Channel4_5_IRQHandler
     .space 8 * 4
     unused 3
+
+/* The alternate flash entry dispatches through the reset vector. */
+.org 0x1e0
+.global Boot_Entry
+.type Boot_Entry, %function
+.thumb_func
+Boot_Entry:
+    ldr.w pc, vectors + 4
+.size Boot_Entry, . - Boot_Entry
