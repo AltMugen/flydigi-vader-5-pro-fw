@@ -1,10 +1,10 @@
 #include "shortcuts.h"
 #include "protocol/log.h"
+#include "protocol/profiles.h"
 #include "system/settings.h"
 #include "haptics/pulse.h"
 #include <string.h>
 
-void notify_mapping(void);
 extern const char log_local_map[];
 extern const uint8_t button_to_shortcut[24];
 extern const uint8_t shortcut_to_button[24];

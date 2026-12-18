@@ -1,4 +1,5 @@
 #include "cache.h"
+#include "crc.h"
 #include "profile.h"
 #include "records.h"
 #include <string.h>
@@ -15,18 +16,6 @@ typedef struct {
 } MappingCache;
 
 static MappingCache cache = {.slot = -1};
-
-static uint16_t crc16(const uint8_t *data, uint16_t size)
-{
-    uint16_t crc = 0xffff;
-    for (uint16_t i = 0; i < size; ++i) {
-        crc ^= (uint16_t)data[i] << 8;
-        for (uint8_t j = 0; j < 8; ++j) {
-            crc = (crc & 0x8000) ? (uint16_t)(crc << 1) ^ 0x1021 : crc << 1;
-        }
-    }
-    return crc;
-}
 
 int check_mapping(const uint8_t *data, uint16_t size)
 {
