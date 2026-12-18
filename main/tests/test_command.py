@@ -48,6 +48,19 @@ class Firmware:
         return cpu.reg_read(UC_ARM_REG_R0)
 
 
+def exchange(fw, command, data=b""):
+    request = bytes([0x5a, 0xa5, command, len(data) + 2]) + data
+    assert len(request) <= 31
+    request = request.ljust(31, b"\0") + bytes([sum(request[2:]) & 255])
+    fw.cpu.mem_write(BUFFER, request)
+    fw.cpu.mem_write(PACKET, b"!" * 33)
+    assert fw.call(0x0801de70, BUFFER, PACKET, limit=500000) == 32
+    reply = fw.cpu.mem_read(PACKET, 33)
+    assert reply[:3] == request[:3] and reply[32] == ord("!")
+    assert reply[31] == sum(reply[2:31]) & 255
+    return reply[3:31]
+
+
 def check_requests(fw):
     rng = random.Random(7228)
     sentinel = b"\xcc" * 8

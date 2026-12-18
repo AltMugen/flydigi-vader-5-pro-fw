@@ -3,7 +3,7 @@ from pathlib import Path
 import struct
 import sys
 
-from test_command import BUFFER, Firmware
+from test_command import BUFFER, Firmware, exchange
 
 GET, SET = 0x080159bc, 0x08015a5c
 MODEL, STICKS, FACTORY, IMU = 0x08034f20, 0x08034ed4, 0x08034ee4, 0x08034efc
@@ -30,6 +30,48 @@ def mock_storage(fw):
     fw.stub(GET, get, 4)
     fw.stub(SET, put, 3)
     return values
+
+
+def check_options(fw):
+    events = []
+    address = fw.call(0x08021ac0) + 2
+    fw.call(0x0801f5e4)
+
+    def save(key, data, size, delay):
+        assert (key, size, delay) == (31, 80, 10000)
+        events.append(bytes(fw.cpu.mem_read(data, size)))
+
+    fw.stub(0x08021c48, save, 4)
+    fw.stub(0x08027a7c, lambda: events.append("sleep"), 0)
+    fw.stub(0x0801ef88, lambda: events.append("revoke"), 0)
+    original = bytes(range(80))
+    fw.cpu.mem_write(address, original)
+    for data in (b"", b"\x01", b"\x14\x01\x01", b"\x21\xff", b"\x22\x07", b"\x22\x0d", b"\xff\x01"):
+        assert exchange(fw, 0xa0, data) == b"\0\0\2" + bytes(25)
+        assert not events
+
+    def change(key, data, offset, value):
+        assert exchange(fw, 0xa0, bytes([key]) + data) == bytes([1, 0, 0, key]) + bytes(24)
+        expected = bytearray(original)
+        expected[offset:offset + len(value)] = value
+        before = ["revoke"] if key == 0x25 and original[47] and not data[0] else []
+        after = ["sleep"] if key == 0x20 else []
+        assert events == before + [expected] + after
+        assert fw.cpu.mem_read(address, 80) == original
+        events.clear()
+
+    change(0x01, b"Vader", 7, b"Vader".ljust(32, b"\0"))
+    for key, offset in ((0x14, 4), (0x17, 40), (0x19, 39), (0x25, 47), (0x26, 52)):
+        change(key, b"\xff", offset, b"\1")
+        change(key, b"\0", offset, b"\0")
+    change(0x20, b"\x1e", 3, b"\x1e")
+    change(0x21, b"\xe8\x03", 41, b"\xe8\x03")
+    for bits in range(8, 13):
+        change(0x22, bytes([bits]), 43, bytes([bits]))
+    original = bytes(80)
+    fw.cpu.mem_write(address, original)
+    change(0x25, b"\0", 47, b"\0")
+    print("Global settings dispatch, record updates and side effects passed")
 
 
 def check_device(fw, values):
@@ -168,7 +210,9 @@ def check_pairing(fw):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    elf = Path(sys.argv[1]).read_bytes()
+    check_options(Firmware(elf))
+    firmware = Firmware(elf)
     storage = mock_storage(firmware)
     check_device(firmware, storage)
     check_calibration(firmware, storage)

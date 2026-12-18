@@ -238,6 +238,7 @@ SECTIONS
     .output_commands 0x0801ec04 : { KEEP(*/protocol/output.o(.text*)) }
     .power_commands 0x0801f0a4 : { KEEP(*/protocol/power.o(.text*)) }
     .factory_commands 0x0801f164 : { KEEP(*/protocol/factory.o(.text*)) }
+    .settings_commands 0x0801f41c : { KEEP(*/protocol/settings.o(.text*)) }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
     .key_events 0x0801f6d4 : { KEEP(*/protocol/key_events.o(.text*)) }
     .diagnostic_input 0x0801f924 : { KEEP(*/protocol/injection.o(.text.inject_mode .text.inject_event .text.inject_pairing .text.inject_haptics)) }
