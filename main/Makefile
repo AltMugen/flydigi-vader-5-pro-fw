@@ -43,7 +43,7 @@ $(OUT)/spl/stm32f10x_flash.o: $(SPL)/src/stm32f10x_flash.c Makefile
 
 # The diagnostic messages include the original __FILE__ value.
 EF_SRC := D:/work/MH2103/F5_MH2113_actor_rewrite/Firmware/Driver/easyflash/src
-$(EF_OBJECTS) $(filter $(OUT)/storage/%,$(OBJECTS)): CFLAGS += -Istorage -I$(EF_DIR)/inc
+$(EF_OBJECTS) $(OUT)/system/board.o $(filter $(OUT)/storage/%,$(OBJECTS)): CFLAGS += -Istorage -I$(EF_DIR)/inc
 $(OUT)/easyflash/%.o: $(EF_DIR)/src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -fmacro-prefix-map=$(EF_DIR)/src=$(EF_SRC) -MMD -MP -c $< -o $@

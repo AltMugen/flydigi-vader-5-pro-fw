@@ -1,8 +1,4 @@
-#include <stdint.h>
-
-void pins_sleep(void);
-void pins_idle(void);
-void pins_active(void);
+#include "driver/pins.h"
 
 void set_pin_mode(uint8_t mode)
 {

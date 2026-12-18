@@ -84,7 +84,18 @@ SECTIONS
         KEEP(*/system/select.o(.text*))
     }
     .timebase 0x08012170 : { KEEP(*/system/timebase.o(.text*)) }
+    .board 0x08012240 : {
+        KEEP(*/system/board.o(.text*))
+        KEEP(*/system/hardware.o(.text*))
+        KEEP(*/system/peripherals.o(.text*))
+        KEEP(*/system/spi.o(.text*))
+    }
     .timers 0x0801263c : { KEEP(*/system/timers.o(.text*)) }
+    .serial 0x080126bc : { KEEP(*/system/serial.o(.text*)) }
+    .analog 0x08012810 : {
+        KEEP(*/driver/adc.o(.text*))
+        KEEP(*/driver/pins.o(.text*))
+    }
     .pins 0x08012d10 : { KEEP(*/system/pins.o(.text*)) }
     .easyflash 0x0801472c : {
         *easyflash.o(.text*)
@@ -115,7 +126,6 @@ SECTIONS
     }
     .to_ram_queue_count 0x080301e8 : { KEEP(*/startup/bridges.o(.to_ram_queue_count)) }
     .to_ram_queue_push 0x08030208 : { KEEP(*/startup/bridges.o(.to_ram_queue_push)) }
-    .to_ram_queue_pop 0x08030218 : { KEEP(*/startup/bridges.o(.to_ram_queue_pop)) }
     .rodata 0x08030240 : {
         KEEP(*/system/pins.o(.rodata*))
         KEEP(*/haptics/pulses.o(.rodata*))
@@ -183,6 +193,10 @@ SECTIONS
         KEEP(*/system/status.o(.bss*))
     }
     .timebase_ram 0x20004474 (NOLOAD) : { KEEP(*/system/timebase.o(.bss*)) }
+    .input_pins 0x200044a0 (NOLOAD) : {
+        KEEP(*/driver/adc.o(.bss*))
+        KEEP(*/driver/pins.o(.bss*))
+    }
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)

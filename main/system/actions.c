@@ -1,4 +1,6 @@
 #include "actions.h"
+#include "board.h"
+#include "driver/pins.h"
 #include "haptics/pulse.h"
 
 void report_start(void);
@@ -6,9 +8,6 @@ void report_stop(void);
 void route_wired(void);
 void route_wireless(void);
 void select_output(uint8_t output);
-void set_board_power(uint8_t enabled);
-void set_pin_mode(uint8_t mode);
-void board_wake(void);
 void post_link_ready(void);
 void clear_output(void);
 

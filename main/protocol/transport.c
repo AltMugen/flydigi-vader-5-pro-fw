@@ -1,9 +1,8 @@
 #include "transport.h"
+#include "system/board.h"
 #include "command.h"
 #include "queue.h"
 #include <string.h>
-
-void serial_write(uint8_t port, const uint8_t *bytes, uint32_t size, uint8_t flags);
 
 static volatile uint8_t event_ready;
 static volatile uint8_t link_event[2];

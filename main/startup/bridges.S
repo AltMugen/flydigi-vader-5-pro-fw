@@ -20,9 +20,7 @@ bridge queue_count, ram_queue_count
 .section .to_ram_queue_push, "ax", %progbits
 .balign 4
 bridge queue_push, ram_queue_push
-
-.section .to_ram_queue_pop, "ax", %progbits
-.balign 4
+bridge configure_clocks, ram_clock_init
 bridge queue_pop, ram_queue_pop
 bridge queue_peek, ram_queue_peek
 
