@@ -1,6 +1,7 @@
 #ifndef MAIN_CHANGES_H
 #define MAIN_CHANGES_H
 
+#include "records.h"
 #include "system/settings.h"
 
 enum {
@@ -8,8 +9,12 @@ enum {
     SET_MODE, SWITCH_MODE, SET_TRIGGER_PROFILE
 };
 
+enum { RESET_GLOBAL = 0x80, RESET_WITH_PAIRING = 0xfd,
+       RESET_PROFILES = 0xfe, RESET_WITH_CALIBRATION = 0xff };
+
 typedef struct {
-    uint8_t operation, key;
+    uint8_t operation;
+    RecordId key;
     void *data;
     uint16_t size;
     uint8_t reserved[10];

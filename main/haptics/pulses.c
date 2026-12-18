@@ -1,7 +1,3 @@
 #include "pulse.h"
 
-const Pulse save_pulse = {0, 128, 128, 200, 250, 2};
-
-const Pulse slot_pulse = {0, 128, 128, 200, 0, 1};
-
 const Pulse remap_pulse = {0, 128, 128, 200, 200, 2};

@@ -168,6 +168,120 @@ def check_changes(fw):
     print("Settings queue overflow, delayed save coalescing and flushing passed")
 
 
+def check_updates(fw):
+    config, link = fw.call(0x08021ac0), fw.call(0x08021ab8)
+    update = 0x08022108
+    events = []
+
+    def save(key, data, size):
+        events.append((key, bytes(fw.cpu.mem_read(data, size))))
+        return 0
+
+    fw.stub(SAVE, save, 3)
+    fw.stub(0x08020b40, lambda: None, 0)
+    fw.stub(0x080275f4, lambda: 1, 0)
+    fw.stub(0x08027b5c, lambda: events.append("restart"), 0)
+    fw.stub(0x08021ebc, lambda mask: events.append(("reset", mask)), 1)
+    fw.stub(0x08025454, lambda mode: events.append(("unpair", mode)), 1)
+    fw.stub(0x080279cc, lambda: events.append("reboot"), 0)
+    fw.stub(0x080212bc, lambda *args: events.append(args), 6)
+
+    # A mode request persists, a hardware switch event only changes the live mode.
+    for request in (0x08022ddc, 0x08022e08):
+        for current in (1, 2, 5, 6):
+            for value in range(256):
+                events.clear()
+                fw.cpu.mem_write(link, bytes([current]))
+                fw.cpu.mem_write(config, bytes([current]))
+                fw.call(request, value)
+                fw.call(update, 0)
+                wanted = {1: 1, 2: 2, 3: 1, 4: 2, 5: 5, 6: 6}.get(value, current)
+                assert fw.cpu.mem_read(link, 1)[0] == fw.cpu.mem_read(config, 1)[0] == wanted
+                persisted = request == 0x08022ddc and wanted != current
+                assert events == ([(30, bytes([wanted])), "restart"] if persisted else [])
+
+    for mask in range(256):
+        events.clear()
+        fw.cpu.mem_write(config, b"\x05\x03")
+        fw.call(0x080219f8, mask)
+        fw.call(update, 0)
+        expected = []
+        if mask in (0xfd, 0xff):
+            expected.append((30, b"\x01"))
+        if mask >= 0xfd:
+            expected.append((21, b"\x00"))
+        expected.append(("reset", mask))
+        if mask == 0xfd:
+            expected.extend(("unpair", mode) for mode in (2, 5, 6))
+        expected.extend(["reboot", (1, 0x30, mask, 0, 0, 0)])
+        assert events == expected
+
+    events.clear()
+    fw.call(SCHEDULE, 21, 0, 1, 2)
+    fw.call(update, 0)
+    assert not events
+    fw.cpu.mem_write(config + 1, b"\x02")
+    fw.call(update, 0)
+    fw.call(update, 0)
+    assert events == [(21, b"\x02")]
+    print("Mode persistence, queue wraparound, all reset masks and delayed writes passed")
+
+
+def check_local_edits(fw):
+    mapping = fw.call(0x0802323c)
+    targets = 0x20007054
+    events = []
+
+    def button(data, length, capacity, source, target, flags):
+        assert data == mapping + 4 and capacity == 4092 and not flags
+        assert struct.unpack("<I", fw.cpu.mem_read(length, 4))[0] == 4
+        events.append((source, target))
+        return error
+
+    def binding(data, size, source, kind, target):
+        assert (data, size, source) == (mapping + 4, 4, 14)
+        fw.cpu.mem_write(kind, struct.pack("<I", 1))
+        fw.cpu.mem_write(target, b"\xff")
+        return 0
+
+    def edit(op, source, target):
+        fw.cpu.mem_write(BUFFER, bytes([op, 2, source, target]))
+        fw.call(0x08022d78, BUFFER)
+        fw.call(0x08022108, 0)
+
+    fw.stub(0x08020b40, lambda: None, 0)
+    fw.stub(0x080275f4, lambda: 1, 0)
+    fw.stub(0x08012138, button, 6)
+    fw.stub(0x08012134, binding, 5)
+    fw.stub(0x0801214c, lambda data, size, limit, src, dst: events.append(("turbo", src, dst)) or 0, 5)
+    fw.stub(0x0801ebd0, lambda: events.append("notify"), 0)
+    fw.stub(0x08018708, lambda *args: events.append(args), 3)
+    fw.stub(0x0801a2d0, lambda a, b, c: events.append(("pulse", b, c & 255)), 3)
+
+    fw.cpu.mem_write(targets, b"\xff" * 8)
+    # The cache header precedes its data. Install an active slot with a minimal XMUL body.
+    fw.cpu.mem_write(mapping - 16, struct.pack("<hH", 2, 8))
+    fw.cpu.mem_write(mapping + 4, b"XMUL")
+    error = -1
+    edit(1, 14, 7)
+    assert events == [(14, 7)] and fw.cpu.mem_read(targets, 1) == b"\xff"
+    events.clear()
+    error = 0
+    edit(1, 14, 7)
+    assert events == [(14, 7), "notify", (2, mapping, 8)]
+    assert fw.cpu.mem_read(targets, 1) == b"\x07" and fw.call(0x08023140, mapping, 8) == 0
+    events.clear()
+    edit(2, 14, 0)
+    assert events == [("turbo", 14, 7), "notify", (2, mapping, 8), ("pulse", 200, 1)]
+    events.clear()
+    edit(2, 22, 0)
+    edit(2, 3, 14)
+    fw.cpu.mem_write(mapping - 14, b"\x03\x00")
+    edit(1, 14, 5)
+    assert not events
+    print("Local button edits, saved turbo targets, feedback and truncated records passed")
+
+
 def check_pairing(fw):
     config = fw.call(0x08021ac0)
     live = fw.call(0x08021ab8)
@@ -219,3 +333,5 @@ if __name__ == "__main__":
     check_sleep(firmware, storage)
     check_changes(firmware)
     check_pairing(firmware)
+    check_updates(Firmware(elf))
+    check_local_edits(Firmware(elf))
