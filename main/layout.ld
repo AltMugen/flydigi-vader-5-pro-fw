@@ -146,6 +146,14 @@ SECTIONS
         KEEP(*/input/motion.o(.text*))
         KEEP(*/input/controls.o(.text*))
     }
+    .calibration 0x08017b2c : {
+        KEEP(*/input/calibration.o(.text*))
+        KEEP(*/input/gyro.o(.text*))
+        KEEP(*/input/stick.o(.text*))
+        KEEP(*/input/rebound.o(.text*))
+        KEEP(*/input/triggers.o(.text.trigger_guard_init))
+    }
+    .trigger_stops_init 0x08018578 : { KEEP(*/input/triggers.o(.text*)) }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
     .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .protocol 0x0801dd64 : {
@@ -170,6 +178,7 @@ SECTIONS
     .to_ram_queue_push 0x08030208 : { KEEP(*/startup/bridges.o(.to_ram_queue_push)) }
     .rodata 0x08030240 : {
         KEEP(*/system/pins.o(.rodata*))
+        KEEP(*/input/calibration.o(.rodata*))
         KEEP(*/haptics/pulses.o(.rodata*))
         KEEP(*/mapping/lengths.o(.rodata*))
         KEEP(*/system/transitions.o(.rodata*))
@@ -276,6 +285,8 @@ SECTIONS
         KEEP(*/input/gauge.o(.bss*))
     }
     .input_scan_ram 0x20004cf8 (NOLOAD) : { KEEP(*/input/controls.o(.bss*)) }
+    .calibration_records 0x20004d1c (NOLOAD) : { KEEP(*/input/calibration.o(.bss.gyro_data .bss.stick_data)) }
+    .calibration_ram 0x20004d78 (NOLOAD) : { KEEP(*/input/calibration.o(.bss*)) }
     .transport_ram 0x2000629c (NOLOAD) : {
         KEEP(*/protocol/transport.o(.bss*))
         KEEP(*/protocol/buffers.o(.bss*))

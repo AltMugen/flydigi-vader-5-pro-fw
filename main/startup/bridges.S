@@ -17,6 +17,7 @@
 .balign 4
 bridge queue_count, ram_queue_count
 bridge filter_axes, ram_filter_axes
+bridge correct_radius, ram_correct_radius
 
 .section .to_ram_queue_push, "ax", %progbits
 .balign 4

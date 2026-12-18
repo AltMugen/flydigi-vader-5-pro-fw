@@ -111,6 +111,89 @@ def check_filter(fw):
     print("256 six-axis filter samples including both weight boundaries passed")
 
 
+def check_stick_calibration(fw):
+    def axes(offset):
+        return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + offset, 16))
+
+    fw.call(0x080180dc, BUFFER)
+    original = axes(72)
+    assert original == (11892, 11302, 11548, 11846)
+    fw.call(0x08018210, BUFFER)
+    assert axes(128) == (0x7fffffff,) * 4
+    assert axes(144) == (-0x80000000,) * 4
+    assert axes(160) == original
+    assert fw.cpu.mem_read(BUFFER + 176, 4) == bytes(4)
+    measured = (11500, 11600, 11700, 11800)
+    fw.cpu.mem_write(BUFFER + 72, struct.pack("<4i", *measured))
+    fw.call(0x080182f0, BUFFER)
+    assert axes(72) == original
+    fw.cpu.mem_write(BUFFER + 72, struct.pack("<4i", *measured))
+    fw.call(0x080182f0, BUFFER)
+    assert axes(72) == measured
+
+    # An unqualified center falls back to the saved value. A reversed range
+    # skips that axis altogether. Only a span above 4000 is trimmed.
+    fw.call(0x08018210, BUFFER)
+    fw.cpu.mem_write(BUFFER + 72, struct.pack("<4i", *original))
+    fw.cpu.mem_write(BUFFER + 128, struct.pack("<4i", 5000, 9000, 8000, 15000))
+    fw.cpu.mem_write(BUFFER + 144, struct.pack("<4i", 18000, 13000, 12001, 10000))
+    fw.cpu.mem_write(BUFFER + 176, bytes((1, 0, 1, 0)))
+    fw.call(0x08018284, BUFFER)
+    assert axes(72) == (original[0], measured[1], original[2], original[3])
+    assert axes(92) == (7000, 9000, 10000, 7026)
+    assert axes(108) == (16000, 13000, 10001, 18467)
+    assert fw.cpu.mem_read(BUFFER + 124, 4) == bytes(4)
+    print("Stick centers, cancellation and travel trimming boundaries passed")
+
+
+def check_calibration_records(fw):
+    context = 0x20004d80
+    gyro = BUFFER + 64
+    fw.stub(0x08021c1c, lambda: BUFFER, 0)
+    fw.stub(0x08021c24, lambda: gyro, 0)
+    fw.cpu.mem_write(gyro, struct.pack("<HH6h", 0x1ca1, 2, -5, 50, 22, 6, 7, 8))
+    for center, margin, valid in ((4999, 1000, False), (5000, 1000, True),
+                                  (25000, 999, False), (25000, 1000, True), (25001, 1001, False)):
+        values = [center - margin] * 4 + [center + 1000] * 4 + [center] * 4
+        fw.cpu.mem_write(BUFFER, struct.pack("<HH12i4H", 0xca1c, 0, *values, 31, 62, 44, 88))
+        assert fw.call(0x08017b2c, BUFFER) == valid
+        fw.call(0x08017ce8, limit=10000)
+        centers = struct.unpack("<4i", fw.cpu.mem_read(context + 72, 16))
+        assert centers == ((center,) * 4 if valid else (11892, 11302, 11548, 11846))
+        assert struct.unpack("<3i", fw.cpu.mem_read(context + 384, 12)) == (-1280, 12800, 5632)
+    fw.cpu.mem_write(gyro, bytes(2))
+    fw.cpu.mem_write(BUFFER, bytes(2))
+    fw.call(0x08017ce8, limit=10000)
+    assert fw.call(0x08017fbc, context + 384) == 0
+    assert struct.unpack("<i", fw.cpu.mem_read(context + 72, 4)) == (11892,)
+    print("Calibration record signatures, stick bounds and gyro bias loading passed")
+
+
+def check_gyro_bias(fw):
+    for raw, expected in (((127, 128, 129), (0, 1, 1)), ((-127, -128, -384), (0, -1, -2))):
+        fw.cpu.mem_write(BUFFER, struct.pack("<3i", *raw))
+        fw.cpu.mem_write(INPUTS, b"\xff" * 12)
+        fw.call(0x08017fc4, BUFFER, INPUTS, INPUTS + 6)
+        assert struct.unpack("<6h", fw.cpu.mem_read(INPUTS, 12)) == expected + (0, 0, 0)
+        fw.call(0x08017fc4, BUFFER, 0, 0)
+    print("Signed Q8 rounding and zero accelerometer offsets passed")
+
+
+def check_trigger_stops(fw):
+    fw.call(0x08018578, BUFFER)
+    steps = [
+        (0, 50, 0, 80, (1, 50, 1, 80)),
+        (1, 50, 0, 81, (0, 255, 1, 81)),
+        (0, 100, 1, 82, (0, 0, 0, 255)),
+        (0, 101, 0, 132, (1, 101, 0, 0)),
+        (0, 10, 0, 133, (1, 10, 1, 133)),
+    ]
+    for left, lt, right, rt, expected in steps:
+        values = fw.call(0x08018580, BUFFER, left, lt, right, rt)
+        assert struct.unpack("<4B", struct.pack("<I", values)) == expected
+    print("Independent trigger stops and 50-unit release threshold passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -120,3 +203,7 @@ if __name__ == "__main__":
     check_input_defaults(Firmware(elf))
     check_motion(Firmware(elf))
     check_filter(Firmware(elf))
+    check_stick_calibration(Firmware(elf))
+    check_calibration_records(Firmware(elf))
+    check_gyro_bias(Firmware(elf))
+    check_trigger_stops(Firmware(elf))
