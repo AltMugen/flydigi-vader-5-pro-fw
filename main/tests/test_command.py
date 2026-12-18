@@ -107,6 +107,79 @@ def check_replies(fw):
     print("768 reply cases passed")
 
 
+def check_diagnostics(fw):
+    handler = 0x08020c1c
+    state = 0x2000687c
+    now = 0xfffffff0
+    cpu = fw.cpu
+    fw.stub(0x08011594, lambda: now, 0)
+    fw.stub(0x08020b40, lambda: None, 0)
+    fw.stub(0x08021ac0, lambda: BUFFER + 64, 0)
+
+    def send(command, data, expected):
+        request = bytes([0x5a, 0xa5, command, len(data)]) + data
+        cpu.mem_write(BUFFER, request.ljust(32, b"\xcc"))
+        cpu.mem_write(PACKET, b"!" * 33)
+        count = fw.call(handler, BUFFER, len(request), PACKET, 32)
+        if expected is None:
+            assert count == 0 and cpu.mem_read(PACKET, 33) == b"!" * 33
+            return
+        opcode = 0x35 if command == 0x34 else command
+        frame = bytes([0x5a, 0xa5, opcode, len(expected)]) + expected
+        frame = frame.ljust(31, b"\0") + bytes([sum(frame[2:]) & 255])
+        assert count == 32 and cpu.mem_read(PACKET, 33) == frame + b"!"
+
+    cpu.mem_write(BUFFER, b"\x5a\xa5\x30\0")
+    assert not fw.call(handler, BUFFER, 3, PACKET, 32)
+    assert not fw.call(handler, BUFFER, 4, PACKET, 31)
+    assert not fw.call(handler, 0, 4, PACKET, 32)
+    assert not fw.call(handler, BUFFER, 4, 0, 32)
+    for size in range(3):
+        data = b"xy"[:size]
+        send(0x30, b"\1" + data, b"\1\0" + data.ljust(2, b"\0"))
+        send(0x37, data, data.ljust(2, b"\0") + b"\xfe")
+    send(0x30, b"\2", b"\2\0\x28\x72\x0eV7228 17:29:39")
+    cpu.mem_write(0x20006a4c, b"\x34\x12")
+    send(0x30, b"\6", b"\6\0\x34\x12")
+    for flag in (0, 1, 255):
+        cpu.mem_write(BUFFER + 64 + 46, bytes([flag]))
+        send(0x30, b"\7", bytes([7, 0, 2 if flag else 0]))
+    send(0x33, b"", b"\xfe")
+    send(0x34, b"", b"\0\0\xfe")
+    for group in (8, 9):
+        send(0x34, bytes([group, 16]), bytes([group, 16]) + bytes(9))
+    for op, length in ((0x80, 1), (0x81, 2), (0x82, 3)):
+        data = bytes([0, op])
+        send(0x34, data + bytes(length - 1), data + b"\xfd")
+
+    def inject(group, op, data, size, out, capacity, written):
+        assert (group, op, size, capacity) == (2, 7, 2, 24)
+        assert cpu.mem_read(data, size) == b"ab"
+        cpu.mem_write(out, b"abc")
+        cpu.mem_write(written, b"\3")
+        return 6
+
+    fw.stub(0x0801ff80, inject, 7)
+    send(0x34, b"\0\x81\2\7ab", b"\0\x81\6abc")
+
+    send(0x3c, b"\1" + bytes(4), b"\1\xfd")
+    send(0x3c, b"\x80", b"\x80\xfe")
+    for hz, duration, size in ((0, 0, 0), (333, 32, 18), (1001, 100, 255)):
+        rate = hz if 0 < hz <= 1000 else 1000
+        data = struct.pack("<BHHB", 1, hz, duration, size)
+        send(0x3c, data, struct.pack("<BBH", 1, 0, rate))
+        deadline = (now + duration) & 0xffffffff if duration else 0
+        params = struct.unpack("<BxHH2xII4HB", cpu.mem_read(state, 25))
+        assert params == (1, rate, 1000 // rate, deadline, 0, 0, 0, 0, 0xffff,
+                          min(27, max(13, size)))
+        send(0x3c, b"\3" + bytes(5), b"\3\xfd")
+        send(0x3c, b"\3\x54\x76" + bytes(4), None)
+        assert cpu.mem_read(state + 20, 4) == b"\1\0\x54\x76"
+        send(0x3c, b"\2", b"\2\0\0\0\1\0")
+        assert cpu.mem_read(state, 1) == b"\0"
+    print("Legacy system queries, diagnostic groups and stream controls passed")
+
+
 def check_profiles(fw):
     def fetch(entry, *args):
         fw.cpu.mem_write(BUFFER, b"\xff\xff")
@@ -144,7 +217,9 @@ def check_profiles(fw):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    elf = Path(sys.argv[1]).read_bytes()
+    firmware = Firmware(elf)
     check_requests(firmware)
     check_replies(firmware)
     check_profiles(firmware)
+    check_diagnostics(Firmware(elf))

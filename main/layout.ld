@@ -244,8 +244,10 @@ SECTIONS
     .legacy_update 0x080209a0 : { KEEP(*/protocol/legacy_reports.o(.text.update_legacy_reports)) }
     .logging 0x08020b2c : {
         KEEP(*/protocol/log.o(.text.trace_init .text.trace_log .text.trace_output))
-        KEEP(*/protocol/legacy.o(.text.legacy_frame .text.save_inputs))
+        KEEP(*/protocol/diagnostics.o(.text.legacy_frame))
+        KEEP(*/protocol/legacy.o(.text.save_inputs))
     }
+    .legacy_commands 0x08020c1c : { KEEP(*/protocol/diagnostics.o(.text*)) }
     .read_trace 0x08021158 : { KEEP(*/protocol/log.o(.text*)) }
     .stream 0x080211b8 : { KEEP(*/protocol/events.o(.text*)) }
     .legacy_access 0x080213d0 : {
@@ -421,6 +423,7 @@ SECTIONS
         KEEP(*/input/buttons.o(.rodata*))
         KEEP(*/protocol/injection.o(.rodata*))
         KEEP(*/protocol/snapshot.o(.rodata*))
+        KEEP(*/protocol/diagnostics.o(.rodata*))
         KEEP(*/storage/profile_messages.o(.rodata*))
         KEEP(*/storage/fallback.o(.rodata*))
         KEEP(*/storage/keys.o(.rodata*))

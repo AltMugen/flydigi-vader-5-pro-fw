@@ -32,7 +32,7 @@ uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
     s->last_sent = now;
     uint8_t data[MAX_REQUEST];
     memset(data, 0, sizeof data);
-    data[0] = 0x80;
+    data[0] = STREAM_DATA;
     data[1] = s->sequence;
     data[2] = s->sequence >> 8;
     data[3] = now;
@@ -46,15 +46,15 @@ uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
     data[11] = s->received;
     data[12] = s->received >> 8;
     uint8_t length = s->length;
-    if (length < 13)
-        length = 13;
+    if (length < STREAM_HEADER)
+        length = STREAM_HEADER;
     if (length > sizeof data)
         length = sizeof data;
-    for (uint8_t i = 13; i < length; ++i)
+    for (uint8_t i = STREAM_HEADER; i < length; ++i)
         data[i] = s->sequence + i;
     ++s->sequence;
     ++s->sent;
-    legacy_frame(frame, 0x3c, data, length);
+    legacy_frame(frame, STREAM_COMMAND, data, length);
     return REPORT_SIZE;
 }
 

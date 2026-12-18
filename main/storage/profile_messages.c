@@ -78,9 +78,3 @@ const char imu_key[] = "fdg_imu_cal";
 const char factory_stick_key[] = "fdg_stick_cal_factory";
 
 const char stick_key[] = "fdg_stick_cal";
-
-const char trace_core_inject[] = "CORE inj a%02X op%02X st%02X";
-
-const char trace_system_version[] = "mbx S Ver %04X %s";
-
-const char firmware_build[] = "V7228 17:29:39";

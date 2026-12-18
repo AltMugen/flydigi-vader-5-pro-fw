@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+enum { STREAM_COMMAND = 0x3c, STREAM_DATA = 0x80, STREAM_HEADER = 13 };
+
 typedef struct {
     uint8_t active;
     uint16_t rate, period;
