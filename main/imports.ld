@@ -40,6 +40,7 @@ inject_stick = 0x0801fc55;
 inject_patch = 0x0801fca1;
 inject_power = 0x0801fd5d;
 inject_status = 0x0801fdd5;
+poll_snapshots = 0x08020825;
 update_legacy_reports = 0x080209a1;
 handle_legacy = 0x08020c1d;
 request_slot = 0x080219c9;

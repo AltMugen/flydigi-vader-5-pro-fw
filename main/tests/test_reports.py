@@ -104,9 +104,56 @@ def check_priority(fw):
     print("Companion acknowledgments, repeated responses and ordinary delivery passed")
 
 
+def check_events(fw):
+    for round_number in range(2):
+        for i in range(18):
+            fw.cpu.mem_write(BUFFER, bytes(range(32)))
+            fw.call(0x080212bc, 1, i, 2, round_number, BUFFER if i != 3 else 0, i + 10)
+        assert fw.call(0x08021358, 0, 32) == 0
+        assert fw.call(0x08021358, PACKET, 31) == 0
+        for i in range(2, 18):
+            assert fw.call(0x08021358, PACKET, 32) == 32
+            data = fw.cpu.mem_read(PACKET, 32)
+            n = min(i + 10, 22) if i != 3 else 0
+            assert data[:8] == bytes((90, 165, 0x36, n + 4, 1, i, 2, round_number))
+            assert data[8:8+n] == bytes(range(n))
+            assert data[8+n:31] == bytes(23-n)
+            assert data[31] == sum(data[2:31]) & 255
+        assert fw.call(0x08021358, PACKET, 32) == 0
+    print("Event queue limit, 22-byte payload cap and wraparound passed")
+
+
+def check_stream(fw):
+    state = 0x2000687c
+    now = 0xfffffff0
+    fw.stub(0x08011594, lambda: now, 0)
+    for length in (0, 13, 23, 27, 255):
+        now = 0xfffffff0
+        fw.cpu.mem_write(state, struct.pack("<BxHH2xII4HB", 1, 100, 10, 5,
+                                            0, 0xffff, 4, 3, 2, length))
+        assert fw.call(0x080212b0) == 1
+        assert fw.call(0x080211b8, PACKET, 31) == 0
+        assert fw.call(0x080211b8, PACKET, 32) == 32
+        frame = fw.cpu.mem_read(PACKET, 32)
+        n = max(13, min(27, length))
+        assert frame[:4] == bytes([90, 165, 0x3c, n])
+        assert frame[4:17] == struct.pack("<BHI3H", 0x80, 0xffff, now, 100, 2, 3)
+        assert frame[17:n+4] == bytes(range(12, n-1))
+        assert frame[31] == sum(frame[2:31]) & 255
+        now += 9
+        assert fw.call(0x080211b8, PACKET, 32) == 0
+        now += 1
+        assert fw.call(0x080211b8, PACKET, 32) == 32
+        assert fw.cpu.mem_read(PACKET + 5, 2) == bytes(2)
+        now = 5
+        assert fw.call(0x080211b8, PACKET, 32) == 0
+        assert fw.call(0x080212b0) == 0
+    print("Test stream pacing, packet length, sequence and deadline wraparound passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
-    for test in (check_keyboard, check_snapshots, check_priority):
+    for test in (check_keyboard, check_snapshots, check_priority, check_events, check_stream):
         test(Firmware(elf))

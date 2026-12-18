@@ -191,6 +191,7 @@ SECTIONS
         KEEP(*/protocol/legacy.o(.text.legacy_frame .text.save_inputs))
     }
     .read_trace 0x08021158 : { KEEP(*/protocol/log.o(.text*)) }
+    .stream 0x080211b8 : { KEEP(*/protocol/events.o(.text*)) }
     .legacy_access 0x080213d0 : { KEEP(*/protocol/legacy.o(.text*)) }
     .storage_keys 0x0802312c : { KEEP(*/storage/keys.o(.text*)) }
     .cache 0x08023140 : { KEEP(*/storage/cache.o(.text*)) }
@@ -346,6 +347,7 @@ SECTIONS
         KEEP(*/protocol/readings.o(.bss*))
     }
     .subscriptions 0x200067f4 (NOLOAD) : { KEEP(*/protocol/snapshot.o(.bss*)) }
+    .stream_ram 0x2000687c (NOLOAD) : { KEEP(*/protocol/events.o(.bss*)) }
     .trace_ram 0x20006a4c (NOLOAD) : {
         KEEP(*/protocol/log.o(.bss*))
         KEEP(*/protocol/legacy.o(.bss*))
