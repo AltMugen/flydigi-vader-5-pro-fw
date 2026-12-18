@@ -30,6 +30,42 @@ def check_keyboard(fw):
     print("Signed mouse saturation, keyboard state and single-use overrides passed")
 
 
+def check_key_events(fw):
+    down, up = 0x08034b74, 0x08034b80
+    names = struct.unpack("<32I", fw.cpu.mem_read(0x08034cb0, 128))
+    notices = []
+    fw.stub(0x08020b40, lambda: None, 0)
+    fw.stub(0x0801f5f0, lambda fmt, key: notices.append((fmt, names.index(key))), 2)
+    fw.call(0x0801f76c)
+
+    def command(text, status=0):
+        fw.cpu.mem_write(BUFFER, text)
+        assert fw.call(0x0801f6d4, 0x20, BUFFER, len(text), PACKET) == 32
+        reply = fw.cpu.mem_read(PACKET, 32)
+        assert reply[5] == status and reply[31] == sum(reply[2:31]) & 255
+
+    def sample(buttons, lt=0, rt=0):
+        notices.clear()
+        fw.cpu.mem_write(BUFFER + 76, struct.pack("<I10xBB", buttons, lt, rt))
+        fw.call(0x0801f7a8, BUFFER)
+        return notices
+
+    command(b"unknown", 3)
+    command(b"ENABLE_KEY_EVENT")
+    assert sample(0xffffffff) == []
+    assert sample(0) == [(up, i) for i in range(32)]
+    assert sample(0xffffffff) == [(down, i) for i in range(32)]
+    assert sample(0xffffffff) == []
+    command(b"DISABLE_KEY_EVENT")
+    assert sample(0) == []
+    command(b"ENABLE_KEY_EVENT")
+    assert sample(0, 127, 128) == []
+    assert sample(0, 128, 113) == [(down, 12)]
+    assert sample(0, 113, 112) == [(up, 13)]
+    assert sample(0, 112, 128) == [(up, 12), (down, 13)]
+    print("Key event subscription, button ordering and trigger hysteresis passed")
+
+
 def check_snapshots(fw):
     data = bytearray(range(148))
     data[128] = 0  # Do not update the legacy report.
@@ -243,7 +279,7 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
-    for test in (check_keyboard, check_snapshots, check_priority,
+    for test in (check_keyboard, check_key_events, check_snapshots, check_priority,
                  check_reserved, check_events, check_stream,
                  check_website_shortcut, check_identity):
         test(Firmware(elf))

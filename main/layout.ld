@@ -226,6 +226,7 @@ SECTIONS
     .power_commands 0x0801f0a4 : { KEEP(*/protocol/power.o(.text*)) }
     .factory_commands 0x0801f164 : { KEEP(*/protocol/factory.o(.text*)) }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
+    .key_events 0x0801f6d4 : { KEEP(*/protocol/key_events.o(.text*)) }
     .diagnostic_input 0x0801f924 : { KEEP(*/protocol/injection.o(.text.inject_mode .text.inject_event .text.inject_pairing .text.inject_haptics)) }
     .diagnostic_output 0x0801fc30 : { KEEP(*/protocol/injection.o(.text.inject_calibration .text.inject_stick .text.inject_patch .text.inject_power .text.inject_status)) }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
@@ -537,6 +538,7 @@ SECTIONS
     .control_ram 0x200066b4 (NOLOAD) : { KEEP(*/protocol/output.o(.bss*)) }
     .pending_model 0x200066d6 (NOLOAD) : { KEEP(*/protocol/factory.o(.bss*)) }
     .notices_ram 0x200066d8 (NOLOAD) : { KEEP(*/protocol/notices.o(.bss*)) }
+    .key_state 0x200067b4 (NOLOAD) : { KEEP(*/protocol/key_events.o(.bss*)) }
     .reports_ram 0x200067bd (NOLOAD) : {
         KEEP(*/protocol/keyboard_state.o(.bss*))
         KEEP(*/protocol/readings.o(.bss*))
