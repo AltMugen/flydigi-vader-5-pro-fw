@@ -165,10 +165,85 @@ def check_stream(fw):
     print("Test stream pacing, packet length, sequence and deadline wraparound passed")
 
 
+def check_website_shortcut(fw):
+    # Observe the report bytes only. No keyboard events leave the emulator.
+    start, read = 0x0801d1a0, 0x0801d1c4
+    now = 0xffffff00
+    fw.stub(0x08011594, lambda: now, 0)
+    assert not fw.call(read, PACKET)
+    fw.call(start)
+    keys = fw.cpu.mem_read(0x0803490c, 168)
+    release = b"\x04" + bytes(13)
+    previous = bytes(14)
+    delays = {6: 100, 8: 80, 12: 200, 82: 150, 83: 20}
+    for step in range(84):
+        for _ in range(delays.get(step, 5)):
+            now = (now + 1) & 0xffffffff
+            assert fw.call(read, PACKET) == 1
+            assert fw.cpu.mem_read(PACKET, 14) == previous
+        previous = b"\x04" + keys[step*2:step*2+2] + bytes(11)
+        assert fw.call(read, PACKET) == 1
+        assert fw.cpu.mem_read(PACKET, 14) == previous
+    for _ in range(6):
+        assert fw.call(read, PACKET)
+    assert not fw.call(read, PACKET)
+    fw.call(start)
+    now += 500
+    assert fw.call(read, PACKET)
+    now += 501
+    assert fw.call(read, PACKET)
+    assert fw.cpu.mem_read(PACKET, 14) == release and not fw.call(read, PACKET)
+    print("Website shortcut key timing, tick wrap and timeout release passed")
+
+
+def check_identity(fw):
+    info = fw.call(0x08021ac8)
+    link = fw.call(0x08021ab8)
+    calls = []
+    fw.stub(0x08020b40, lambda fmt, chip, found, minimum: calls.append((found, minimum)), 4)
+
+    def read(handler, command, expected):
+        assert fw.call(handler, command, 0, 0, PACKET) == 32
+        frame = fw.cpu.mem_read(PACKET, 32)
+        assert frame[:5] == bytes((90, 165, command, 1, 0))
+        assert frame[5:31] == expected.ljust(26, b"\0")
+        assert frame[31] == sum(frame[2:31]) & 255
+
+    identity = bytearray(59)
+    identity[0] = 0x82
+    identity[13:19] = bytes.fromhex("287201020304")
+    identity[22:26] = bytes.fromhex("05040127")
+    identity[46:] = bytes(range(13))
+    fw.cpu.mem_write(info, bytes(identity))
+    read(0x0801def8, 15, b"\x82F5")
+    read(0x0801df6c, 4, bytes(range(13)))
+    identity[26:46] = b"x" * 20
+    fw.cpu.mem_write(info, bytes(identity))
+    read(0x0801def8, 15, b"\x82" + b"x" * 20)
+    for mode in range(1, 7):
+        minimum = 0x1038 if mode in (1, 3) else 0x0102
+        for radio in (0, 1, minimum - 1, minimum, 0xffff):
+            for transport in (0, 1, 2, 15):
+                calls.clear()
+                fw.cpu.mem_write(info + 19, struct.pack("<H", radio))
+                fw.cpu.mem_write(link, bytes([mode, transport, 0, 0, 0, 2, 0, 99, 5]))
+                result = bytearray(25)
+                result[0:2] = bytes([0x82, transport if transport < 3 else 1])
+                result[6:9] = b"\x45\x45\x01"
+                result[10:12] = b"\x72\x28"
+                result[14:16] = b"\x02\x01"
+                result[18:20] = b"\x04\x03"
+                result[22:25] = struct.pack(">HB", radio, 0x27)
+                read(0x0801dff8, 1, result)
+                assert calls == ([(radio, minimum)] if 0 < radio < minimum else [])
+    print("Device ID, full-length name, version encoding and radio warnings passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     for test in (check_keyboard, check_snapshots, check_priority,
-                 check_reserved, check_events, check_stream):
+                 check_reserved, check_events, check_stream,
+                 check_website_shortcut, check_identity):
         test(Firmware(elf))

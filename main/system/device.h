@@ -7,14 +7,14 @@
 typedef struct {
     uint8_t model;
     uint8_t uid[12];
-    uint8_t main_version[2];
-    uint8_t versions[4];
-    uint8_t radio_version[2];
+    uint8_t main_version[2], versions[2][2], radio_version[2];
     uint8_t hardware;
     uint8_t revision[4];
     char name[20];
-    uint8_t name_size;
-    uint8_t serial[12];
+    struct {
+        uint8_t prefix;
+        uint8_t id[12];
+    } serial;
 } DeviceInfo;
 
 _Static_assert(sizeof(DeviceInfo) == 59, "identity record size");

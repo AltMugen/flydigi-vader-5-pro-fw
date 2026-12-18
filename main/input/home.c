@@ -1,10 +1,10 @@
+#include "protocol/signals.h"
 #include "shortcuts.h"
 #include "protocol/log.h"
 #include "system/events.h"
 #include "system/status.h"
 
 void request_sleep(void);
-void signal_menu_home(void);
 
 void reserved_shortcut(void)
 {

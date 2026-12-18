@@ -36,7 +36,8 @@ static const GlobalConfig global = {
     .auto_center = 1,
     .report_hz = 1000,
     .stick_bits = 10,
-    .vibration = {2, 2, 2, 2},
+    .pairing = {2, 2, 2},
+    .reserved_pairing = 2,
     .xinput_home = 1,
 };
 

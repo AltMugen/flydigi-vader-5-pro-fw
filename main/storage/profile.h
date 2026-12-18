@@ -17,7 +17,7 @@ typedef struct __attribute__((packed)) {
     uint8_t suppress_trace;
     uint16_t trace_flags;
     uint8_t third_party;
-    uint8_t vibration[4];
+    uint8_t pairing[3], reserved_pairing;
     uint8_t xinput_home;
     uint8_t extra[27];
 } GlobalConfig;

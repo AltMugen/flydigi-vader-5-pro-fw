@@ -118,9 +118,9 @@ void device_init(void)
     strncpy(device.name, product_name, sizeof(device.name));
     config.slot = config.slot < 4 ? config.slot : 0;
 
-    memcpy(device.serial, uid, sizeof(uid));
-    device.name_size = sizeof(device.name);
-    device.serial[0] = ' ';
+    memcpy(device.serial.id, uid, sizeof(uid));
+    device.serial.prefix = 0x14;
+    device.serial.id[0] = 0x20;
 }
 
 const HapticProfile *haptic_profile(void)

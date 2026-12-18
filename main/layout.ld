@@ -168,6 +168,15 @@ SECTIONS
     }
     .local_remap 0x08018f94 : { KEEP(*/input/remap.o(.text*)) }
     .shortcut_modes 0x08019658 : { KEEP(*/input/mode.o(.text*)) }
+    .protocol_signals 0x0801cd98 : { KEEP(*/protocol/signals.o(.text*)) }
+    .transfers 0x0801cebc : {
+        KEEP(*/protocol/blob.o(.text*))
+        KEEP(*/protocol/transfer.o(.text*))
+    }
+    .shortcut_reports 0x0801d1a0 : {
+        KEEP(*/protocol/keyboard.o(.text*))
+        KEEP(*/protocol/routes.o(.text*))
+    }
     .post_frame 0x0801d36c : { KEEP(*/protocol/legacy.o(.text.post_frame)) }
     .link 0x0801d38c : { KEEP(*/protocol/link.o(.text*)) }
     .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
@@ -178,6 +187,7 @@ SECTIONS
         KEEP(*/protocol/frame.o(.text*))
         KEEP(*/protocol/dispatch.o(.text*))
     }
+    .device_commands 0x0801def8 : { KEEP(*/protocol/device.o(.text*)) }
     .notices 0x0801f5f0 : { KEEP(*/protocol/notices.o(.text*)) }
     .injection 0x0801ff80 : { KEEP(*/protocol/injection.o(.text*)) }
     .reports 0x0801ffd0 : {
@@ -199,6 +209,7 @@ SECTIONS
         KEEP(*/storage/state.o(.text.read_current))
         KEEP(*/storage/current.o(.text.read_default))
     }
+    .dispatch_blob 0x08021788 : { KEEP(*/storage/queries.o(.text*)) }
     .enqueue_change 0x08021808 : { KEEP(*/storage/queue.o(.text*)) }
     .change_requests 0x080219c8 : { KEEP(*/storage/changes.o(.text.request_slot .text.request_reset)) }
     .device_state 0x08021a24 : {
@@ -225,6 +236,7 @@ SECTIONS
         KEEP(*/protocol/wake.o(.text*))
     }
     .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
+    .pairing 0x08025350 : { KEEP(*/system/pairing.o(.text*)) }
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
     .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
     .runtime 0x0802e42c : {
@@ -281,6 +293,7 @@ SECTIONS
         KEEP(*/protocol/mode_messages.o(.rodata*))
         KEEP(*/protocol/modes.o(.rodata*))
         KEEP(*/lighting/palette.o(.rodata*))
+        KEEP(*/system/pairing.o(.rodata*))
         KEEP(*/lighting/animation.o(.rodata*))
         KEEP(*/system/power_modes.o(.rodata*))
         KEEP(*/mapping/version.o(.rodata*))
@@ -304,6 +317,7 @@ SECTIONS
     .usb_suspend_mode 0x200032d2 : AT(_sidata + 0x32d2) { KEEP(*/usb/power.o(.data*)) }
     .usb_features_table 0x200032d4 : AT(_sidata + 0x32d4) { KEEP(*/usb/features.o(.data*)) }
     .remap_defaults 0x200032f4 : AT(_sidata + 0x32f4) { KEEP(*/input/remap.o(.data*)) }
+    .transfer_id 0x20003303 : AT(_sidata + 0x3303) { KEEP(*/protocol/transfer.o(.data*)) }
     .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
@@ -359,6 +373,9 @@ SECTIONS
         KEEP(*/input/actions.o(.bss*))
         KEEP(*/input/remap.o(.bss*))
     }
+    .protocol_pending 0x20005e40 (NOLOAD) : { KEEP(*/protocol/signals.o(.bss*)) }
+    .transfer_ram 0x20005e4c (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.transfer)) }
+    .website_state 0x2000625c (NOLOAD) : { KEEP(*/protocol/keyboard.o(.bss*)) }
     .link_ram 0x20006278 (NOLOAD) : { KEEP(*/protocol/link.o(.bss*)) }
     .transport_ram 0x2000629c (NOLOAD) : {
         KEEP(*/protocol/transport.o(.bss*))
@@ -383,5 +400,6 @@ SECTIONS
     }
     .lighting_cache_ram 0x200072aa (NOLOAD) : { KEEP(*/storage/lighting.o(.bss*)) }
     .mode_control_ram 0x200073ac (NOLOAD) : { KEEP(*/protocol/mode_control.o(.bss*)) }
-    .lib_ram 0x20009c6c (NOLOAD) : { *(.bss* COMMON) }
+    .lib_ram 0x20009c6c (NOLOAD) : { *.a:*(.bss* COMMON) }
+    .upload_ram 0x2000c944 (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.uploads)) }
 }

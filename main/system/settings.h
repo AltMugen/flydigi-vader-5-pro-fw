@@ -12,6 +12,9 @@ typedef struct {
     uint8_t operation, slot, source, target;
 } LocalEdit;
 
+enum { UPDATE_LINK = 0x80, UPDATE_DEVICE = 0x82 };
+
+void load_settings(void);
 Settings *settings(void);
 void request_slot(uint8_t source, uint8_t slot);
 void request_reset(uint8_t mask);

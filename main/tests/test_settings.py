@@ -126,6 +126,45 @@ def check_changes(fw):
     print("Settings queue overflow, delayed save coalescing and flushing passed")
 
 
+def check_pairing(fw):
+    config = fw.call(0x08021ac0)
+    live = fw.call(0x08021ab8)
+    states = config + 50
+    updates = []
+
+    def update(key, src, size, delay):
+        assert (key, size, delay) == (31, 80, 0)
+        fw.cpu.mem_write(config + 2, bytes(fw.cpu.mem_read(src, size)))
+        updates.append(bytes(fw.cpu.mem_read(states, 4)))
+
+    hook = fw.stub(0x08021c48, update, 4)
+    fw.cpu.mem_write(config, b"\x05")
+    fw.cpu.mem_write(states, bytes([0, 1, 255, 0]))
+    fw.call(0x08025350)
+    assert updates == [bytes([2, 1, 2, 0])]
+    assert fw.cpu.mem_read(live, 3) == bytes([5, 1, 0])
+    fw.call(0x08025350)
+    assert len(updates) == 1
+    for mode in range(256):
+        slot = {2: 0, 5: 1, 6: 2}.get(mode)
+        fw.cpu.mem_write(live, bytes([mode]))
+        for value in (0, 1, 2, 3, 255):
+            fw.cpu.mem_write(states, bytes([value]) * 4)
+            expected = 1 if slot is None else 2 if value in (0, 255) else value
+            assert fw.call(0x080253bc, mode) == expected
+            fw.call(0x080253f0)
+            paired = bytearray([value]) * 4
+            if slot is not None and value in (0, 2, 255):
+                paired[slot] = 1
+            assert fw.cpu.mem_read(states, 4) == paired
+            fw.call(0x080254a0)
+            if slot is not None:
+                paired[slot] = 2
+            assert fw.cpu.mem_read(states, 4) == paired
+    fw.cpu.hook_del(hook)
+    print("Pairing migration and per-mode state isolation passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -135,3 +174,4 @@ if __name__ == "__main__":
     check_calibration(firmware, storage)
     check_sleep(firmware, storage)
     check_changes(firmware)
+    check_pairing(firmware)

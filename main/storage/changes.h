@@ -36,6 +36,7 @@ typedef struct {
 _Static_assert(sizeof(SettingsManager) == 584, "configuration queues");
 
 extern SettingsManager manager;
+extern uint8_t mapping_pending, mapping_failed, saved_targets[8];
 
 int enqueue_change(const Change *change);
 void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay);

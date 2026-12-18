@@ -183,6 +183,59 @@ def check_trace(fw):
     print("Trace mask, oldest-entry eviction, discard and line length boundaries passed")
 
 
+def check_transfer(fw):
+    buffer, start, retry, abort, commit = range(0x0801cebc, 0x0801ced0, 4)
+    active, poll, tick = 0x0801d06c, 0x0801d080, 0x0801d148
+    payload = bytes(range(256)) * 4
+    data = fw.call(buffer, BUFFER)
+    assert fw.cpu.mem_read(BUFFER, 2) == struct.pack("<H", len(payload))
+    fw.cpu.mem_write(data, payload)
+    assert fw.call(start, 0, 0, 0) == fw.call(start, 1025, 0, 0) == 2
+    assert fw.call(retry, 1, 0) == 1
+    assert fw.call(start, 1024, BUFFER, BUFFER + 2) == 0
+    assert struct.unpack("<BxH", fw.cpu.mem_read(BUFFER, 4)) == (1, 43)
+    assert not fw.call(buffer, 0) and fw.call(start, 1, 0, 0) == 1
+    assert fw.call(poll, PACKET, 31) == 0
+    assert fw.call(retry, 2, 0) == 2 and fw.call(retry, 1, 43) == 3
+
+    def read_chunk(index):
+        block = payload[24 * index:24 * (index + 1)]
+        header = struct.pack("<BBBBBH", 0x5a, 0xa5, 0x39, len(block) + 3, 1, index)
+        frame = (header + block).ljust(31, b"\0")
+        assert fw.call(poll, PACKET, 32) == 32
+        assert fw.cpu.mem_read(PACKET, 32) == frame + bytes([sum(frame[2:]) & 255])
+
+    for index in range(43):
+        read_chunk(index)
+        assert fw.call(poll, PACKET, 32) == 0
+    assert fw.call(retry, 1, 42) == 0
+    for _ in range(5):
+        read_chunk(42)
+    assert fw.call(poll, PACKET, 32) == 0
+    for _ in range(499):
+        fw.call(tick)
+    assert fw.call(active)
+    fw.call(tick)
+    assert not fw.call(active)
+
+    # The identifier skips zero on wrap. A stale commit leaves the transfer active.
+    for seq in range(2, 258):
+        ident = (seq - 1) % 255 + 1
+        assert fw.call(start, 1, BUFFER, 0) == 0
+        assert fw.cpu.mem_read(BUFFER, 1)[0] == ident
+        assert fw.call(commit, 0) == 2
+        assert fw.call(abort if seq % 2 else commit, ident) == 0
+        assert not fw.call(active)
+    assert fw.call(start, 24, 0, 0) == 0
+    assert fw.call(poll, PACKET, 32) == 32
+    for _ in range(199):
+        fw.call(tick)
+    assert fw.call(active)
+    fw.call(tick)
+    assert not fw.call(active)
+    print("43 data chunks, partial tail, retries, timeout, abort and ID wrap passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -194,3 +247,4 @@ if __name__ == "__main__":
     check_spi(firmware)
     check_notices(Firmware(elf))
     check_trace(Firmware(elf))
+    check_transfer(Firmware(elf))

@@ -1,3 +1,5 @@
+#include "protocol/signals.h"
+#include "system/pairing.h"
 #include "shortcuts.h"
 #include "calibration.h"
 #include "haptics/pulse.h"
@@ -6,9 +8,6 @@
 #include "system/status.h"
 
 int request_test(uint8_t test);
-void signal_pairing(void);
-void reset_mode_pairing(uint8_t mode);
-void reset_current_pairing(void);
 void restart_pairing(void);
 void show_pairing(void);
 

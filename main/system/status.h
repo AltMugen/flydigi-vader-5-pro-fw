@@ -5,7 +5,7 @@
 
 typedef struct {
     uint8_t mode, transport, link, charging, startup;
-    uint8_t battery_low, cable, percent, reserved, flags, extra;
+    uint8_t battery_low, cable, percent, battery_step, flags, extra;
 } LinkState;
 
 typedef struct {

@@ -1,10 +1,10 @@
+#include "protocol/signals.h"
 #include "state.h"
 #include "haptics/pulse.h"
 
 void link_changed(uint8_t mode, uint8_t transport, uint8_t old_link, uint8_t new_link);
 void reset_inactivity(void);
 void clear_output(void);
-void signal_connected(void);
 int transition_busy(void);
 int resume_pending(void);
 
