@@ -1,5 +1,5 @@
 #include "timers.h"
-#include "driver/mh2113.h"
+#include "driver/interval.h"
 
 typedef struct {
     uint8_t id;
@@ -11,9 +11,6 @@ Timer timers[] = {
     {1, TIM3},
     {2, TIM6},
 };
-
-void timer_prepare(TIM_TypeDef *timer);
-int timer_enable(TIM_TypeDef *timer, uint32_t period, TimerCallback callback);
 
 static TIM_TypeDef *find_timer(uint8_t id)
 {

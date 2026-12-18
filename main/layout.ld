@@ -92,11 +92,14 @@ SECTIONS
     }
     .timers 0x0801263c : { KEEP(*/system/timers.o(.text*)) }
     .serial 0x080126bc : { KEEP(*/system/serial.o(.text*)) }
+    .interrupts 0x080126f8 : { KEEP(*/startup/interrupts.o(.text*)) }
     .analog 0x08012810 : {
         KEEP(*/driver/adc.o(.text*))
         KEEP(*/driver/pins.o(.text*))
     }
     .pins 0x08012d10 : { KEEP(*/system/pins.o(.text*)) }
+    .pulse_width 0x08012d38 : { KEEP(*/driver/pwm.o(.text*)) }
+    .intervals 0x08013044 : { KEEP(*/driver/interval.o(.text*)) }
     .easyflash 0x0801472c : {
         *easyflash.o(.text*)
         *ef_env.o(.text*)
@@ -193,10 +196,13 @@ SECTIONS
         KEEP(*/system/status.o(.bss*))
     }
     .timebase_ram 0x20004474 (NOLOAD) : { KEEP(*/system/timebase.o(.bss*)) }
+    .fault_frame 0x20004480 (NOLOAD) : { KEEP(*/startup/interrupts.o(.bss*)) }
     .input_pins 0x200044a0 (NOLOAD) : {
         KEEP(*/driver/adc.o(.bss*))
         KEEP(*/driver/pins.o(.bss*))
     }
+    .pwm_ram 0x200047a4 (NOLOAD) : { KEEP(*/driver/pwm.o(.bss*)) }
+    .timer_callbacks 0x200047b8 (NOLOAD) : { KEEP(*/driver/interval.o(.bss*)) }
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)

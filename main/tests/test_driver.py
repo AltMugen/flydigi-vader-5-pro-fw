@@ -1,4 +1,4 @@
-"""Exercise clock division, ADC channel selection and the physical mode switch."""
+"""Exercise clocks, inputs, PWM, timers and exception handling on Cortex-M3."""
 import itertools
 import struct
 import sys
@@ -55,9 +55,71 @@ def check_inputs(fw):
     print("ADC scan order, full-scale sums and switch priority passed")
 
 
+def check_pwm(fw):
+    tim1, tim4 = 0x40012c00, 0x40000800
+    fw.cpu.mem_map(0x40012000, 4096)
+    fw.cpu.mem_map(0x40000000, 8192)
+    for ch, timer, offset in ((0, tim4, 60), (1, tim4, 52), (2, tim1, 52), (3, tim1, 60)):
+        for period in (1, 40000, 65535):
+            fw.cpu.mem_write(timer + 44, struct.pack("<H", period))
+            for duty in (0, 1, 127, 254, 255, 256, 65535):
+                fw.call(0x08012f7c, ch, 0, duty)
+                level = min(255, duty)
+                if ch == 2:
+                    level = 255 - level
+                assert fw.cpu.mem_read(timer + offset, 2) == struct.pack("<H", level * period // 255)
+            fw.call(0x08012f14, ch)
+            off = (period + 1) & 65535 if ch == 2 else 0
+            assert fw.cpu.mem_read(timer + offset, 2) == struct.pack("<H", off)
+    print("PWM polarity, clipping and disabled outputs passed")
+
+
+def check_timers(fw):
+    called = []
+    for offset, handler in ((0, 0x13044), (4, 0x13068), (12, 0x1308c), (16, 0x130b0), (20, 0x130d4)):
+        timer = 0x40000000 + (offset << 8)
+        entry = handler + 0x08000000
+        callback = 0x08000500 + offset
+        fw.stub(callback, lambda timer=timer: called.append(timer), 0)
+        for period in (0, 1, 2, 1000, 65535, 65536):
+            result = fw.call(0x080130f8, timer, period, callback | 1)
+            assert result == (0 if 2 <= period <= 65535 else 0xffffffff)
+        assert fw.call(0x080130f8, timer, 1000, 0) == 0xffffffff
+        assert fw.cpu.mem_read(timer + 44, 2) == b"\xfe\xff"
+        fw.cpu.mem_write(timer + 16, b"\x00\x00")
+        fw.call(entry)
+        assert not called
+        fw.cpu.mem_write(timer + 16, b"\x01\x00")
+        fw.call(entry)
+        assert called.pop() == timer and not called
+        assert not fw.cpu.mem_read(timer + 16, 1)[0] & 1
+    print("Timer periods, callback selection and pending flags passed")
+
+
+def check_fault(fw):
+    from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_MSP, UC_ARM_REG_PSP, UC_ARM_REG_PC
+
+    for use_psp in (0, 1):
+        cpu = fw.cpu
+        frames = [bytes(range(32)), bytes(range(32, 64))]
+        for i, sp in enumerate((UC_ARM_REG_MSP, UC_ARM_REG_PSP)):
+            base = 0x20010000 + i * 256
+            cpu.mem_write(base, frames[i])
+            cpu.reg_write(sp, base)
+        cpu.reg_write(UC_ARM_REG_LR, 0xfffffff9 | (use_psp << 2))
+        cpu.emu_start(0x08012759, 0x08012736, count=100)
+        assert cpu.reg_read(UC_ARM_REG_PC) == 0x08012736
+        for i in range(8):
+            assert cpu.mem_read(0x2000449c - 4 * i, 4) == frames[use_psp][4*i:4*i+4]
+    print("Both HardFault stack selections and all saved registers passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     fw = Firmware(Path(sys.argv[1]).read_bytes())
     check_clocks(fw)
     check_inputs(fw)
+    check_pwm(fw)
+    check_timers(fw)
+    check_fault(fw)
