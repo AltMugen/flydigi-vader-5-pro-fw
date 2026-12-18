@@ -7,6 +7,7 @@ startup_stage = 0x080118d9;
 scheduler_run = 0x08011b09;
 set_board_power = 0x08012351;
 board_wake = 0x08012449;
+serial_write = 0x080126bd;
 NMI_Handler = 0x080126f9;
 HardFault_Handler = 0x08012759;
 MemManage_Handler = 0x0801276d;

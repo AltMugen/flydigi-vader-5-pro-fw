@@ -69,3 +69,4 @@ check: compare
 	$(PYTHON) -B tests/test_command.py $(ELF)
 	$(PYTHON) -B tests/test_driver.py $(ELF)
 	$(PYTHON) -B tests/test_system.py $(ELF)
+	$(PYTHON) -B tests/test_transport.py $(ELF)

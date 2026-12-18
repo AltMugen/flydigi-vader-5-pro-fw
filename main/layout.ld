@@ -36,9 +36,16 @@ _heap_start = 0x20009db8;
 _heap_end = 0x2000a130;
 _estack = _heap_end + 2048;
 
+PHDRS
+{
+    flash PT_LOAD FLAGS(5);
+    ram_code PT_LOAD FLAGS(5);
+    ram_data PT_LOAD FLAGS(6);
+}
+
 SECTIONS
 {
-    .vectors 0x08005000 : { KEEP(*(.isr_vector)) }
+    .vectors 0x08005000 : { KEEP(*(.isr_vector)) } :flash
     .startup 0x08010000 : {
         */startup/reset.o(.text*)
         KEEP(*/startup/syscalls.o(.text*))
@@ -86,6 +93,8 @@ SECTIONS
         */storage/port.o(.text*)
         *ef_utils.o(.text*)
     }
+    .transport 0x0801d58c : { KEEP(*/protocol/transport.o(.text*)) }
+    .reset_queues 0x0801d790 : { KEEP(*/protocol/buffers.o(.text*)) }
     .protocol 0x0801dd64 : {
         KEEP(*/protocol/init.o(.text*))
         KEEP(*/protocol/frame.o(.text*))
@@ -102,6 +111,9 @@ SECTIONS
         *libgcc.a:*(.text*)
         *libc_nano.a:*(.text*)
     }
+    .to_ram_queue_count 0x080301e8 : { KEEP(*/startup/bridges.o(.to_ram_queue_count)) }
+    .to_ram_queue_push 0x08030208 : { KEEP(*/startup/bridges.o(.to_ram_queue_push)) }
+    .to_ram_queue_pop 0x08030218 : { KEEP(*/startup/bridges.o(.to_ram_queue_pop)) }
     .rodata 0x08030240 : {
         KEEP(*/system/pins.o(.rodata*))
         KEEP(*/haptics/pulses.o(.rodata*))
@@ -153,10 +165,13 @@ SECTIONS
         . = ALIGN(4);
     }
     .ARM.exidx : { *(.ARM.exidx*) }
-    .prescalers 0x200031a8 : AT(_sidata + 0x31a8) { */driver/clock.o(.data*) }
+    .queue 0x200021dc : AT(_sidata + 0x21dc) { KEEP(*/protocol/queue.o(.text*)) } :ram_code
+    .to_flash 0x20003170 : AT(_sidata + 0x3170) { KEEP(*/startup/bridges.o(.to_flash)) }
+    .prescalers 0x200031a8 : AT(_sidata + 0x31a8) { */driver/clock.o(.data*) } :ram_data
     .state_data 0x200031c8 : AT(_sidata + 0x31c8) { KEEP(*/system/state.o(.data*)) }
     .timer_map 0x200031cc : AT(_sidata + 0x31cc) { KEEP(*/system/timers.o(.data*)) }
     .backup 0x200031e4 : AT(_sidata + 0x31e4) { */storage/region.o(.data*) }
+    .packet_queues 0x20003304 : AT(_sidata + 0x3304) { KEEP(*/protocol/buffers.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
@@ -168,6 +183,10 @@ SECTIONS
     .storage 0x20004ab4 (NOLOAD) : {
         *easyflash.o(.bss*)
         *ef_env.o(.bss*)
+    }
+    .transport_ram 0x2000629c (NOLOAD) : {
+        KEEP(*/protocol/transport.o(.bss*))
+        KEEP(*/protocol/buffers.o(.bss*))
     }
     .commands 0x200064b0 (NOLOAD) : { */protocol/dispatch.o(.bss*) }
     .lib_ram 0x20009c6c (NOLOAD) : { *(.bss* COMMON) }
