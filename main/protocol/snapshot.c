@@ -68,6 +68,7 @@ typedef struct {
 } Subscription;
 
 static Subscription subscriptions[SUBSCRIPTIONS];
+static uint8_t next;
 
 static Snapshot *find_snapshot(uint8_t group)
 {
@@ -113,5 +114,57 @@ uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
     s->valid = 0;
     s->size = 0;
     memset(s->previous, 0, sizeof s->previous);
+    return 0;
+}
+
+static int check_frame_buffer(const uint8_t *frame, uint8_t capacity)
+{
+    if (!frame || capacity < REPORT_SIZE)
+        return -1;
+    return 0;
+}
+
+uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
+{
+    if (check_frame_buffer(frame, capacity) < 0)
+        return 0;
+    for (uint8_t i = 0; i < SUBSCRIPTIONS; ++i) {
+        Subscription *s = &subscriptions[i];
+        if (s->active && s->elapsed < s->period)
+            ++s->elapsed;
+    }
+
+    for (uint8_t i = 0; i < SUBSCRIPTIONS; ++i) {
+        uint8_t index = (next + i) % SUBSCRIPTIONS;
+        Subscription *s = &subscriptions[index];
+        if (s->active && s->elapsed >= s->period) {
+            uint8_t payload[MAX_REQUEST];
+            payload[0] = s->group;
+            Snapshot *read = find_snapshot(s->group);
+            if (!read) {
+                s->active = 0;
+                return 0;
+            }
+            uint8_t size = read(payload + 1, MAX_REPLY);
+            if (!size)
+                return 0;
+            uint8_t length = size + 1;
+
+            int changed = !s->valid || s->size != size ||
+                          memcmp(s->previous, payload + 1, size);
+            if (changed) {
+                s->valid = 1;
+                s->size = size;
+                memcpy(s->previous, payload + 1, size);
+                s->elapsed = 0;
+                next = (index + 1) % SUBSCRIPTIONS;
+                legacy_frame(frame, 0x3e, payload, length);
+                return REPORT_SIZE;
+            }
+            next = (index + 1) % SUBSCRIPTIONS;
+            s->elapsed = 0;
+            return 0;
+        }
+    }
     return 0;
 }

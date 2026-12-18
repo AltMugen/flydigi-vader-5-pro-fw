@@ -182,6 +182,36 @@ def check_snapshots(fw):
     print("Snapshot sizes, 8/16-bit counters, four subscriptions and slot reuse passed")
 
 
+def check_polling(fw):
+    subscribe, poll = 0x08020778, 0x08020824
+
+    def expect(group, data):
+        assert fw.call(poll, PACKET, 32) == 32
+        frame = bytes([0x5a, 0xa5, 0x3e, len(data) + 1, group]) + data
+        assert fw.cpu.mem_read(PACKET, 32) == frame.ljust(31, b"\0") + bytes([sum(frame[2:]) & 255])
+
+    assert fw.call(subscribe, 0x17, 2, 1) == 0
+    assert not fw.call(poll, 0, 32)
+    assert not fw.call(poll, PACKET, 31)
+    assert not fw.call(poll, PACKET, 32)
+    expect(0x17, bytes(8))
+    assert fw.call(subscribe, 0x20, 1, 1) == 0
+    expect(0x20, bytes(24))
+
+    # The unchanged first group still consumes its turn.
+    fw.cpu.mem_write(BUFFER, b"\4" + bytes(13))
+    fw.call(0x0801ffd0, BUFFER)
+    fw.cpu.mem_write(PACKET, b"!" * 32)
+    assert not fw.call(poll, PACKET, 32)
+    assert fw.cpu.mem_read(PACKET, 32) == b"!" * 32
+    expect(0x20, b"\0\4" + bytes(22))
+    assert fw.call(subscribe, 0x17, 0, 0) == 0
+    assert not fw.call(poll, PACKET, 32)
+    assert fw.call(subscribe, 0x17, 0, 1) == 0
+    expect(0x17, bytes(8))
+    print("Snapshot periods, round-robin selection and duplicate suppression passed")
+
+
 def check_priority(fw):
     fw.call(0x0801d724)
     fw.stub(0x0801d868, lambda frame: 1, 1)
@@ -357,7 +387,7 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     for test in (check_keyboard, check_key_events, check_input_frames,
-                 check_snapshots, check_priority,
+                 check_snapshots, check_polling, check_priority,
                  check_reserved, check_events, check_stream,
                  check_website_shortcut, check_identity):
         test(Firmware(elf))

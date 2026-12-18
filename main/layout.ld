@@ -554,7 +554,7 @@ SECTIONS
         KEEP(*/protocol/keyboard_state.o(.bss*))
         KEEP(*/protocol/readings.o(.bss*))
     }
-    .subscriptions 0x200067f4 (NOLOAD) : { KEEP(*/protocol/snapshot.o(.bss*)) }
+    .subscriptions 0x200067f2 (NOLOAD) : { KEEP(*/protocol/snapshot.o(.bss*)) }
     .stream_ram 0x2000687c (NOLOAD) : { KEEP(*/protocol/events.o(.bss*)) }
     .trace_ram 0x20006a4c (NOLOAD) : {
         KEEP(*/protocol/log.o(.bss*))

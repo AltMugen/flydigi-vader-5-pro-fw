@@ -13,7 +13,6 @@ set_output = 0x0801c969;
 clear_output = 0x0801c9b1;
 protocol_update = 0x0801c9e1;
 handle_companion = 0x0801d869;
-poll_snapshots = 0x08020825;
 update_legacy_reports = 0x080209a1;
 handle_legacy = 0x08020c1d;
 load_settings = 0x08021855;
