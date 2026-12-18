@@ -282,6 +282,12 @@ SECTIONS
     .factory 0x08025508 : { KEEP(*/system/factory.o(.text*)) }
     .motor_tests 0x080257d8 : { KEEP(*/haptics/test.o(.text.stop_sweep .text.set_test_motors .text.motor_test_active .text.motor_test_init)) }
     .sweep_command 0x08025bec : { KEEP(*/haptics/test.o(.text.motor_test_command)) }
+    .companion_reports 0x08025d08 : { KEEP(*/protocol/board_report.o(.text*)) }
+    .board_info 0x08026010 : { KEEP(*/lighting/display.o(.text.handle_pairing_code .text.save_board_version)) }
+    .display 0x08026424 : { KEEP(*/lighting/display.o(.text.display_event_pending .text.take_display_event .text.pairing_code .text.pairing_enabled .text.pairing_changes .text.pairing_repeats .text.check_wake_input .text.set_display .text.force_display .text.start_display .text.display_ready .text.startup_indicator .text.request_pairing_display)) }
+    .display_upload 0x08026878 : { KEEP(*/lighting/display.o(.text.send_animation .text.send_colors)) }
+    .board_protocol 0x08026cf4 : { KEEP(*/protocol/board.o(.text.identify_board .text.board_version .text.board_select .text.board_pair)) }
+    .board_upload 0x080270dc : { KEEP(*/protocol/board.o(.text.upload_animation .text.upload_colors)) }
     .power_requests 0x080279cc : {
         KEEP(*/system/requests.o(.text*))
         KEEP(*/system/power.o(.text*))
@@ -381,6 +387,7 @@ SECTIONS
     .rumble_first 0x2000332a : AT(_sidata + 0x332a) { KEEP(*/protocol/output.o(.data*)) }
     .mapping_cache 0x2000332c : AT(_sidata + 0x332c) { KEEP(*/storage/cache.o(.data*)) }
     .sweep_gain 0x2000433c : AT(_sidata + 0x433c) { KEEP(*/haptics/test.o(.data*)) }
+    .display_defaults 0x2000433d : AT(_sidata + 0x433d) { KEEP(*/lighting/display.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
@@ -484,6 +491,7 @@ SECTIONS
     }
     .factory_ram 0x20007510 (NOLOAD) : { KEEP(*/system/factory.o(.bss*)) }
     .motor_test_state 0x20007520 (NOLOAD) : { KEEP(*/haptics/test.o(.bss*)) }
+    .display_state 0x2000753c (NOLOAD) : { KEEP(*/lighting/display.o(.bss*)) }
     .power_pending 0x20007818 (NOLOAD) : { KEEP(*/system/requests.o(.bss*)) }
     .wake_flags 0x20007823 (NOLOAD) : { KEEP(*/system/wake.o(.bss*)) }
     .sleep_timers 0x20007828 (NOLOAD) : {

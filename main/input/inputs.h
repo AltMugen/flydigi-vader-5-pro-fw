@@ -12,11 +12,18 @@ typedef union {
     };
 } Buttons;
 
+/* 24-byte report sent to the companion. IMU samples are little endian. */
+typedef struct {
+    uint8_t percent, axes[4], buttons[4], reserved;
+    uint8_t gyro[6], accel[6], lt, rt;
+} CompanionOutput;
+
 typedef struct {
     uint8_t buttons[4];
-    uint8_t power, link, reserved, charging, valid;
+    uint8_t power, link, status, charging, valid;
     uint8_t feedback_left, feedback_right, feedback_enabled;
-    uint8_t data[25];
+    CompanionOutput output;
+    uint8_t output_ready;
 } CompanionInput;
 
 typedef struct {

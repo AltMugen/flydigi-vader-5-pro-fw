@@ -1,3 +1,4 @@
+#include "lighting/display.h"
 #include "system/power.h"
 #include "haptics/stats.h"
 #include "diagnostics.h"
@@ -9,11 +10,6 @@
 #include "system/status.h"
 #include "system/settings.h"
 #include <string.h>
-
-uint8_t pairing_code(void);
-uint8_t pairing_enabled(void);
-uint8_t pairing_changes(void);
-uint8_t pairing_repeats(void);
 
 static uint16_t imu_sequence;
 static uint8_t processed_sequence;
