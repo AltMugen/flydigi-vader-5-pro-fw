@@ -58,6 +58,17 @@ def check_timer(fw):
     print("Timer saturation and rollover passed")
 
 
+def check_modes(fw):
+    for raw in range(256):
+        expected = {3: 1, 4: 2}.get(raw, raw) if 1 <= raw <= 6 else 1
+        assert fw.call(0x08023db8, raw) == expected
+        for old in range(7):
+            change = fw.call(0x08023dd0, old, raw)
+            result = (expected, 1 if old == expected else 2) if 1 <= raw <= 6 else (0, 0)
+            assert (change & 255, change >> 8 & 255) == result
+    print("Mode normalization and all 1,792 change decisions passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -65,3 +76,4 @@ if __name__ == "__main__":
     check_entry(firmware)
     check_states(firmware)
     check_timer(firmware)
+    check_modes(firmware)

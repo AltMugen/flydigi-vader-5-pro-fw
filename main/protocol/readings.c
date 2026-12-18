@@ -2,6 +2,7 @@
 #include "keyboard.h"
 #include "legacy.h"
 #include "dock.h"
+#include "wake.h"
 #include "driver/monitor.h"
 #include "system/status.h"
 #include <string.h>
@@ -13,7 +14,6 @@ uint8_t pairing_changes(void);
 uint8_t pairing_repeats(void);
 uint8_t reboot_pending(void);
 uint8_t settings_busy(void);
-uint8_t storage_status(void);
 
 static uint16_t imu_sequence;
 static uint8_t processed_sequence;
@@ -90,7 +90,7 @@ uint8_t read_runtime(uint8_t *out, uint8_t capacity)
     out[7] = send_capacity(1);
     out[8] = link_state()->cable;
     out[9] = dock_active();
-    out[10] = storage_status();
+    out[10] = peripheral_status();
     out[11] = stats.rx_depth;
     if (monitor) {
         counter(out + 12, monitor->channels[0].sent);

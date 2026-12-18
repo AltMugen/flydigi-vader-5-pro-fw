@@ -200,7 +200,14 @@ SECTIONS
         KEEP(*/storage/profile.o(.text*))
         KEEP(*/lighting/presets.o(.text*))
     }
+    .mode_select 0x08023db8 : { KEEP(*/protocol/mode_select.o(.text*)) }
     .event_log 0x08023e04 : { KEEP(*/system/events.o(.text*)) }
+    .reserved_reports 0x08023e08 : {
+        KEEP(*/protocol/reserved.o(.text*))
+        KEEP(*/protocol/test_mode.o(.text*))
+        KEEP(*/protocol/wake.o(.text*))
+    }
+    .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
     .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
     .runtime 0x0802e42c : {
@@ -352,5 +359,6 @@ SECTIONS
         KEEP(*/protocol/log.o(.bss*))
         KEEP(*/protocol/legacy.o(.bss*))
     }
+    .mode_control_ram 0x200073ac (NOLOAD) : { KEEP(*/protocol/mode_control.o(.bss*)) }
     .lib_ram 0x20009c6c (NOLOAD) : { *(.bss* COMMON) }
 }

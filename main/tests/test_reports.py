@@ -104,6 +104,20 @@ def check_priority(fw):
     print("Companion acknowledgments, repeated responses and ordinary delivery passed")
 
 
+def check_reserved(fw):
+    for entry in (0x08023e08, 0x08023e34):
+        for op, capacity, result in ((0, 8, 0xfe), (16, 7, 0xff), (16, 8, 0)):
+            fw.cpu.mem_write(PACKET, b"!" * 9)
+            assert fw.call(entry, op, 0, 0, PACKET, capacity, BUFFER) == result
+            size = 0 if result else 8
+            assert fw.cpu.mem_read(BUFFER, 1) == bytes([size])
+            assert fw.cpu.mem_read(PACKET, 9) == bytes(size) + b"!" * (9 - size)
+    for enabled in (0, 1, 2, 255, 0):
+        fw.call(0x08023e60, enabled)
+        assert fw.call(0x08023e64) == bool(enabled)
+    print("Optional diagnostic groups and dry-run mode flag passed")
+
+
 def check_events(fw):
     for round_number in range(2):
         for i in range(18):
@@ -155,5 +169,6 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
-    for test in (check_keyboard, check_snapshots, check_priority, check_events, check_stream):
+    for test in (check_keyboard, check_snapshots, check_priority,
+                 check_reserved, check_events, check_stream):
         test(Firmware(elf))

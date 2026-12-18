@@ -1,4 +1,4 @@
-#include <stdint.h>
+#include "modes.h"
 
 const uint8_t mode_routes[6] = {3, 0, 2, 2, 4, 4};
 

@@ -1,4 +1,5 @@
 #include "command.h"
+#include "legacy.h"
 
 typedef struct {
     uint8_t command;
@@ -7,8 +8,6 @@ typedef struct {
 
 static Command handlers[64];
 static uint8_t count;
-
-int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigned capacity);
 
 void register_command(uint8_t command, CommandHandler handler)
 {

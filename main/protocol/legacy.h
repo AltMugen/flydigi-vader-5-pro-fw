@@ -13,6 +13,7 @@ int send_depth(uint8_t priority);
 int send_capacity(uint8_t priority);
 void link_stats(TransportStats *stats);
 void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t size);
+int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigned capacity);
 void update_legacy_reports(const Inputs *inputs);
 const Inputs *latest_inputs(void);
 const Inputs *reported_inputs(void);
