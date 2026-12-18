@@ -1,0 +1,231 @@
+#include "runtime.h"
+#include <stdbool.h>
+
+static uint16_t expand_trigger(uint8_t value)
+{
+    return value == UINT8_MAX ? 1023 : value << 2;
+}
+
+/* Multiple mappings can hold the same key or modifier. */
+static void add_ref(uint8_t *count)
+{
+    if (*count != UINT8_MAX)
+        ++*count;
+}
+
+static bool drop_ref(uint8_t *count)
+{
+    if (*count)
+        --*count;
+    return *count == 0;
+}
+
+static int find_key(const KeyboardResult *keyboard, uint8_t code)
+{
+    for (int i = 0; i < keyboard->count; ++i) {
+        if (keyboard->keys[i] == code)
+            return i;
+    }
+    return -1;
+}
+
+static void press_key(MappingRuntime *rt, const Action *action)
+{
+    MappingResult *out = &rt->result;
+    uint8_t code = action->code;
+    uint8_t modifiers = action->value;
+
+    for (int i = 0; i < 8; ++i) {
+        uint8_t bit = 1u << i;
+        if (!(modifiers & bit))
+            continue;
+        add_ref(&rt->modifier_refs[i]);
+        out->keyboard.modifiers |= bit;
+    }
+
+    if (code && code != UINT8_MAX) {
+        int index = find_key(&out->keyboard, code);
+        if (index >= 0) {
+            add_ref(&rt->key_refs[index]);
+        } else if (out->keyboard.count < sizeof out->keyboard.keys) {
+            out->keyboard.keys[out->keyboard.count] = code;
+            rt->key_refs[out->keyboard.count] = 1;
+            ++out->keyboard.count;
+        }
+    }
+    out->has_keyboard = out->keyboard.count || out->keyboard.modifiers;
+}
+
+static void shift_keys(MappingRuntime *rt, int index, int last)
+{
+    if (index >= last)
+        return;
+    memmove(&rt->result.keyboard.keys[index], &rt->result.keyboard.keys[index + 1], last - index);
+    memmove(&rt->key_refs[index], &rt->key_refs[index + 1], last - index);
+}
+
+static void release_key(MappingRuntime *rt, const Action *action)
+{
+    MappingResult *out = &rt->result;
+    uint8_t code = action->code;
+    uint8_t modifiers = action->value;
+
+    for (int i = 0; i < 8; ++i) {
+        uint8_t bit = 1u << i;
+        if (!(modifiers & bit))
+            continue;
+        if (drop_ref(&rt->modifier_refs[i]))
+            out->keyboard.modifiers &= (uint8_t)~bit;
+    }
+
+    if (code && code != UINT8_MAX) {
+        int index = find_key(&out->keyboard, code);
+        if (index >= 0 && drop_ref(&rt->key_refs[index])) {
+            int last = out->keyboard.count - 1;
+            shift_keys(rt, index, last);
+            out->keyboard.count = last;
+            out->keyboard.keys[out->keyboard.count] = 0;
+            rt->key_refs[out->keyboard.count] = 0;
+        }
+    }
+    out->has_keyboard = out->keyboard.count || out->keyboard.modifiers;
+}
+
+int press_action(MappingRuntime *rt, const Action *action)
+{
+    MappingResult *out = &rt->result;
+    switch (action->type) {
+    case ACTION_BUTTON:
+        if (action->code >= KEY_COUNT)
+            return 0;
+        hold_button(rt, action->code);
+        break;
+    case ACTION_KEY:
+        press_key(rt, action);
+        break;
+    case ACTION_MOUSE:
+        if (action->code < sizeof out->mouse.buttons) {
+            out->mouse.buttons[action->code] = true;
+            out->has_mouse = true;
+        }
+        break;
+    case ACTION_MEDIA:
+        out->media = action->code;
+        out->has_media = true;
+        break;
+    case ACTION_MOVE:
+        out->analog.move_x = action->code;
+        out->analog.move_y = action->value;
+        out->has_analog = true;
+        break;
+    case ACTION_SCROLL:
+        out->analog.scroll = action->code;
+        out->has_analog = true;
+        break;
+    case ACTION_LEFT_STICK:
+        out->analog.left_stick[0] = action->code;
+        out->analog.left_stick[1] = action->value;
+        out->has_analog = true;
+        out->force_left = true;
+        break;
+    case ACTION_RIGHT_STICK:
+        out->analog.right_stick[0] = action->code;
+        out->analog.right_stick[1] = action->value;
+        out->has_analog = true;
+        out->force_right = true;
+        break;
+    case ACTION_LEFT_TRIGGER:
+        out->analog.left_trigger = expand_trigger(action->code);
+        out->has_analog = true;
+        out->force_lt = true;
+        break;
+    case ACTION_RIGHT_TRIGGER:
+        out->analog.right_trigger = expand_trigger(action->code);
+        out->has_analog = true;
+        out->force_rt = true;
+        break;
+    case ACTION_MOTION:
+        out->analog.motion[0] = action->code;
+        out->analog.motion[1] = action->value;
+        out->has_analog = true;
+        break;
+    default:
+        return 0;
+    }
+    return 1;
+}
+
+static bool mouse_down(const MouseResult *mouse)
+{
+    for (unsigned i = 0; i < sizeof mouse->buttons; ++i) {
+        if (mouse->buttons[i])
+            return true;
+    }
+    return false;
+}
+
+int release_action(MappingRuntime *rt, const Action *action)
+{
+    MappingResult *out = &rt->result;
+    switch (action->type) {
+    case ACTION_BUTTON:
+        if (action->code >= KEY_COUNT)
+            return 0;
+        release_button(rt, action->code);
+        break;
+    case ACTION_KEY:
+        release_key(rt, action);
+        break;
+    case ACTION_MOUSE:
+        if (action->code < sizeof out->mouse.buttons) {
+            out->mouse.buttons[action->code] = false;
+            out->has_mouse = mouse_down(&out->mouse);
+        }
+        break;
+    case ACTION_MEDIA:
+        out->media = UINT8_MAX;
+        out->has_media = false;
+        break;
+    case ACTION_MOVE:
+        out->analog.move_x = 0;
+        out->analog.move_y = 0;
+        rt->mouse_x = 0;
+        rt->mouse_y = 0;
+        out->has_analog = false;
+        break;
+    case ACTION_SCROLL:
+        out->analog.scroll = 0;
+        out->has_analog = false;
+        break;
+    case ACTION_LEFT_STICK:
+        out->analog.left_stick[0] = 0;
+        out->analog.left_stick[1] = 0;
+        out->has_analog = false;
+        out->force_left = false;
+        break;
+    case ACTION_RIGHT_STICK:
+        out->analog.right_stick[0] = 0;
+        out->analog.right_stick[1] = 0;
+        out->has_analog = false;
+        out->force_right = false;
+        break;
+    case ACTION_LEFT_TRIGGER:
+        out->analog.left_trigger = 0;
+        out->has_analog = false;
+        out->force_lt = false;
+        break;
+    case ACTION_RIGHT_TRIGGER:
+        out->analog.right_trigger = 0;
+        out->has_analog = false;
+        out->force_rt = false;
+        break;
+    case ACTION_MOTION:
+        out->analog.motion[0] = 0;
+        out->analog.motion[1] = 0;
+        out->has_analog = false;
+        break;
+    default:
+        return 0;
+    }
+    return 1;
+}

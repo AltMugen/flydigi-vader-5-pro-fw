@@ -342,7 +342,10 @@ SECTIONS
         KEEP(*/mapping/buttons.o(.text*))
     }
     .mapping_events 0x0802aa38 : { KEEP(*/mapping/events.o(.text*)) }
-    .held_buttons 0x0802aca8 : { KEEP(*/mapping/holds.o(.text*)) }
+    .held_buttons 0x0802aca8 : {
+        KEEP(*/mapping/holds.o(.text*))
+        KEEP(*/mapping/actions.o(.text*))
+    }
     .macro_actions 0x0802b0f8 : { KEEP(*/mapping/activation.o(.text.press_macro_action .text.release_macro_action)) }
     .action_release 0x0802b288 : {
         KEEP(*/mapping/activation.o(.text.deactivate_action))

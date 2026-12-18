@@ -170,6 +170,55 @@ def check_actions(fw):
     print("Event queue bounds, order, layer changes and shared button holds passed")
 
 
+def check_mapped_actions(fw):
+    press, release = 0x0802ad90, 0x0802af30
+    action = BUFFER + 800
+    result = BUFFER + 666
+    read = fw.cpu.mem_read
+
+    def apply(entry, kind, code, value=0):
+        fw.cpu.mem_write(action, bytes((kind, code, value, 0)))
+        return fw.call(entry, BUFFER, action)
+
+    def keyboard(keys, modifiers):
+        assert read(result + 14, 12) == bytes(keys).ljust(10, b"\0") + bytes((len(keys), modifiers))
+        assert read(result + 56, 1)[0] == bool(keys or modifiers)
+
+    assert not apply(press, 0, 24)
+    assert not apply(press, 30, 0)
+    for code in (4, 5, 6, 6):
+        assert apply(press, 1, code, 3)
+    keyboard([4, 5, 6], 3)
+    for code in (5, 6):
+        assert apply(release, 1, code, 3)
+        keyboard([4, 6], 3)
+    for code in (4, 6, 6):
+        assert apply(release, 1, code, 3)
+    keyboard([], 0)
+
+    for code in (0, 255):
+        assert apply(press, 1, code, 0x80)
+        keyboard([], 0x80)
+        assert apply(release, 1, code, 0x80)
+    for code in range(1, 12):
+        assert apply(press, 1, code)
+    keyboard(range(1, 11), 0)
+
+    for button in (0, 7):
+        assert apply(press, 2, button)
+    for button, active in ((0, 1), (7, 0)):
+        assert apply(release, 2, button)
+        assert read(result + 57, 1)[0] == active
+
+    for value in range(256):
+        assert apply(press, 44, value)
+        assert struct.unpack("<H", read(result + 46, 2))[0] == (1023 if value == 255 else 4 * value)
+        assert read(result + 63, 1)[0] == 1
+    assert apply(release, 44, 0)
+    assert read(result + 46, 2) == bytes(2) and read(result + 63, 1)[0] == 0
+    print("Shared keys, modifier counts, keyboard capacity, mouse and mapped triggers passed")
+
+
 def check_engine(fw):
     runtime, config = 0x20007840, 0x20009a00
     calls = []
@@ -372,6 +421,7 @@ if __name__ == "__main__":
     check_buttons(Firmware(elf))
     check_gesture_bindings(Firmware(elf))
     check_actions(Firmware(elf))
+    check_mapped_actions(Firmware(elf))
     check_engine(Firmware(elf))
     check_engine_step(Firmware(elf))
     check_timers(Firmware(elf))
