@@ -1,0 +1,42 @@
+#ifndef MAIN_MAPPING_FORMAT_H
+#define MAIN_MAPPING_FORMAT_H
+
+#include <stdint.h>
+#include <string.h>
+
+/* XMUL has a 24-byte global header followed by one or more slots.
+ * Multi-byte fields can occur at odd offsets after the first layer. */
+enum {
+    XMUL_GLOBAL = 24,
+    XMUL_SLOT = 4,
+    XMUL_LAYER = 8,
+    XMUL_ACTIVATOR = 4,
+    XMUL_MACRO = 6,
+    XMUL_LAYERS = XMUL_GLOBAL + XMUL_SLOT,
+    XMUL_MAPPINGS = XMUL_LAYERS + XMUL_LAYER,
+    XMUL_MAX_ACTIVATORS = 32
+};
+
+enum {
+    ACTION_BUTTON = 0,
+    ACTION_TURBO = 10,
+    ACTION_LEFT_STICK = 42,
+    ACTION_RIGHT_STICK = 43
+};
+
+static inline uint16_t read_u16(const uint8_t *src)
+{
+    uint16_t value;
+    memcpy(&value, src, sizeof value);
+    return value;
+}
+
+static inline unsigned action_size(unsigned version)
+{
+    return version >= 8 ? 4 : 3;
+}
+
+enum { XMUL_TRUNCATED = -4 };
+int skip_zones(const uint8_t *data, unsigned size, unsigned *offset, uint8_t version);
+
+#endif

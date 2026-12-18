@@ -53,6 +53,7 @@ engine_process = 0x080283ed;
 edit_binding = 0x08029d59;
 edit_curves = 0x0802a239;
 xmul_binding = 0x0802a399;
+reset_gyro_mapping = 0x0802c741;
 trace_string_format = 0x080350c4;
 ram_clock_init = 0x20000001;
 ram_correct_radius = 0x200012c1;

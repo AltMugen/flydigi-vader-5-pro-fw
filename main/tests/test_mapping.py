@@ -89,6 +89,77 @@ def check_feedback(fw):
     print("Local and companion feedback selection, including independent mute, passed")
 
 
+def check_buttons(fw):
+    mask = 0x305a5a
+    for value, active in [(464, 0), (559, 0), (560, 1), (465, 1), (464, 0), (1023, 1)]:
+        fw.cpu.mem_write(BUFFER + 8, struct.pack("<IHH", mask, value, 0))
+        assert fw.call(0x0802a6f4, BUFFER) == mask | active << 22
+        for key in range(24):
+            assert fw.call(0x0802a680, BUFFER, key) == ((mask | active << 22) >> key) & 1
+    fw.cpu.mem_write(BUFFER + 12, struct.pack("<HH", 0, 561))
+    assert fw.call(0x0802a680, BUFFER, 23)
+    fw.cpu.mem_write(BUFFER + 14, struct.pack("<H", 500))
+    assert fw.call(0x0802a6f4, BUFFER) == mask | 1 << 23
+
+    fw.call(0x0802a7f8, BUFFER)
+    for now, (down, edge, changed) in enumerate([
+            (0, 0, 0), (1, 1, 1), (1, 2, 1), (1, 2, 0),
+            (0, 3, 1), (1, 1, 1), (0, 3, 1), (0, 0, 1)]):
+        fw.cpu.mem_write(BUFFER + 6, bytes([down]))
+        assert fw.call(0x0802a82c, BUFFER, now) == changed
+        assert fw.call(0x0802a804, BUFFER, edge)
+        if edge == 1:
+            assert fw.cpu.mem_read(BUFFER, 4) == struct.pack("<I", now)
+    print("Digital keys, independent trigger thresholds and press edges passed")
+
+
+def check_actions(fw):
+    fw.call(0x0802aa88, BUFFER)
+    for i in range(32):
+        delay = 0xffff if i % 3 == 0 else 25
+        assert fw.call(0x0802ab04, BUFFER, i, i + 1, 7, delay)
+    assert not fw.call(0x0802aa98, BUFFER, 1, 2, 3)
+    fw.call(0x0802aa38, BUFFER)
+    fw.call(0x0802ab40, BUFFER)
+    assert fw.call(0x0802aa98, BUFFER, 42, 2, 3)
+    expected = [i for i in range(32) if i % 3 and i not in (20, 21)] + [42]
+    assert fw.cpu.mem_read(BUFFER + 256, 1)[0] == len(expected)
+    assert list(fw.cpu.mem_read(BUFFER, len(expected) * 8)[::8]) == expected
+    fw.call(0x0802aaf8, BUFFER)
+    assert not fw.cpu.mem_read(BUFFER + 256, 1)[0]
+
+    fw.call(0x0802ad6c, BUFFER)
+    for _ in range(256):
+        fw.call(0x0802ad14, BUFFER, 23)
+    assert fw.cpu.mem_read(BUFFER + 215, 1)[0] == 255
+    fw.call(0x0802ad14, BUFFER, 0)
+    for _ in range(254):
+        fw.call(0x0802ad40, BUFFER, 23)
+    assert struct.unpack("<I", fw.cpu.mem_read(BUFFER + 216, 4))[0] == (1 << 23) | 1
+    fw.call(0x0802ad40, BUFFER, 23)
+    fw.call(0x0802ad40, BUFFER, 23)
+    assert struct.unpack("<I", fw.cpu.mem_read(BUFFER + 216, 4))[0] == 1
+    print("Event queue bounds, order, layer changes and shared button holds passed")
+
+
+def check_zone_sizes(fw):
+    cursor = BUFFER + 256
+    for version in (7, 8, 10):
+        action = 3 if version < 8 else 4
+        trigger = b"\x01\x04" + bytes(4 * (action + 2))
+        stick = b"\x01" + bytes(2 + 8 * (action + 3))
+        data = 2 * trigger + 2 * stick
+        fw.cpu.mem_write(BUFFER, data)
+        for length in range(len(data) + 1):
+            fw.cpu.mem_write(cursor, bytes(4))
+            status = fw.call(0x08029cac, BUFFER, length, cursor, version)
+            assert status == (0 if length == len(data) else 0xfffffffc)
+            offset, = struct.unpack("<I", fw.cpu.mem_read(cursor, 4))
+            assert offset <= length
+        assert offset == len(data)
+    print("Trigger and stick zone sizes and truncated lists passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -96,3 +167,6 @@ if __name__ == "__main__":
     check_requests(Firmware(elf))
     check_frames(Firmware(elf))
     check_feedback(Firmware(elf))
+    check_buttons(Firmware(elf))
+    check_actions(Firmware(elf))
+    check_zone_sizes(Firmware(elf))

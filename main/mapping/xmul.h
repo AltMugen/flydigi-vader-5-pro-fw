@@ -3,9 +3,11 @@
 
 #include <stdint.h>
 
-typedef enum {
-    BINDING_NONE, BINDING_BUTTON, BINDING_TURBO
-} Binding;
+typedef uint32_t Binding;
+
+enum {
+    BINDING_NONE, BINDING_BUTTON, BINDING_TURBO, BINDING_OTHER, BINDING_STICK
+};
 
 int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
                  Binding *binding, uint8_t *target);

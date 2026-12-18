@@ -309,7 +309,16 @@ SECTIONS
         KEEP(*/system/sleep_policy.o(.text*))
     }
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
+    .xmul_zones 0x08029cac : { KEEP(*/mapping/zones.o(.text.skip_zones)) }
     .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
+    .mapping_keys 0x0802a680 : {
+        KEEP(*/mapping/buttons.o(.text.button_down .text.button_mask .text.runtime_init))
+        KEEP(*/mapping/runtime.o(.text*))
+        KEEP(*/mapping/buttons.o(.text*))
+    }
+    .mapping_events 0x0802aa38 : { KEEP(*/mapping/events.o(.text*)) }
+    .held_buttons 0x0802aca8 : { KEEP(*/mapping/holds.o(.text*)) }
+    .analog_zones 0x0802cfe8 : { KEEP(*/mapping/zones.o(.text*)) }
     .runtime 0x0802e42c : {
         *libgcc.a:*(.text*)
         *libc_nano.a:*(.text*)
@@ -518,6 +527,7 @@ SECTIONS
         KEEP(*/system/sleep.o(.bss*))
         KEEP(*/system/sleep_policy.o(.bss*))
     }
+    .trigger_states 0x20009a30 (NOLOAD) : { KEEP(*/mapping/buttons.o(.bss*)) }
     .lib_ram 0x20009c6c (NOLOAD) : { *.a:*(.bss* COMMON) }
     .upload_ram 0x2000c944 (NOLOAD) : { KEEP(*/protocol/transfer.o(.bss.uploads)) }
 }
