@@ -311,6 +311,54 @@ def check_stream_packets(fw):
     print("All 256 motor stream flags, interpolation, end stops and 50 ms timeout passed")
 
 
+def check_grip_output(fw):
+    writes = []
+    fw.stub(0x08012a68, lambda: pwm, 0)
+    fw.stub(0x0801acbc, lambda: streaming, 0)
+    fw.stub(0x08014518, lambda l, r: writes.append((l, r)), 2)
+    fw.stub(0x0801462c, lambda l, r: writes.append((l, r)), 2)
+    fw.stub(0x08014698, lambda: writes.append("clear"), 0)
+
+    def render(mask, left, right, lt, rt, lt_out, rt_out, l_out, r_out):
+        assert (mask, left, right, lt, rt) == (2, 80, 160, 20, 40)
+        fw.cpu.mem_write(l_out, b"\x01\x02")
+        fw.cpu.mem_write(r_out, b"\x03\x04")
+
+    def update(modes, feedback=1, locked=0):
+        for side, mode in enumerate(modes):
+            fw.call(0x0801c158, side, mode)
+        writes.clear()
+        fw.cpu.mem_write(BUFFER, b"!" * 6)
+        fw.call(0x0801c1d0, 80, 160, 20, 40, feedback, locked, BUFFER + 1, BUFFER + 3)
+        report = fw.cpu.mem_read(BUFFER, 6)
+        assert report[0] == report[-1] == ord("!")
+        return list(report[1:5])
+
+    fw.stub(0x0801b218, render, 9)
+    pwm = streaming = 0
+    levels = tuple(fw.call(0x0801c0e4, side, raw) for side, raw in enumerate((80, 160)))
+    for feedback, locked in ((0, 0), (1, 1), (1, 0)):
+        assert update((1, 1), feedback, locked) == [80, 80, 160, 160]
+        assert writes == [levels if feedback and not locked else (0, 0)]
+    fw.call(0x0801c190, 30, 0)
+    assert update((0, 1)) == [30, 30, 160, 160]
+    assert writes == [(30, levels[1])]
+    fw.call(0x0801c190, 0, 60)
+    assert update((1, 2), locked=1) == [80, 80, 60, 60]
+    assert writes == [(0, 60)]
+    fw.call(0x0801c190, 0, 0)
+
+    pwm = 1
+    assert update((1, 1)) == [1, 2, 3, 4]
+    assert writes == [(1, 3), (2, 4)]
+    assert update((0, 1)) == [128, 128, 3, 4]
+    assert writes == [(128, 3), (128, 4)]
+    for streaming in (0, 1):
+        assert update((2, 2)) == [128] * 4
+        assert writes == ([] if streaming else ["clear"])
+    print("Grip levels, locked feedback, overrides and paired PWM samples passed")
+
+
 def check_grip_stream(fw):
     events = []
     fw.stub(0x08012a68, lambda: pwm, 0)
@@ -704,6 +752,7 @@ if __name__ == "__main__":
     check_triggers(Firmware(elf))
     check_duty(Firmware(elf))
     check_stream_packets(Firmware(elf))
+    check_grip_output(Firmware(elf))
     check_grip_stream(Firmware(elf))
     check_motor_test(Firmware(elf))
     check_tone(Firmware(elf))

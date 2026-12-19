@@ -192,9 +192,8 @@ SECTIONS
     .trigger_control 0x0801ba74 : { KEEP(*/haptics/triggers.o(.text.drive_triggers .text.trigger_motor_init .text.load_trigger_program .text.trigger_reset)) }
     .grip_control 0x0801c0b4 : {
         KEEP(*/haptics/triggers.o(.text.write_trigger_samples))
-        KEEP(*/haptics/grips.o(.text.grip_level .text.set_grip_mode .text.grip_motor_init .text.set_grip_levels))
+        KEEP(*/haptics/grips.o(.text*))
     }
-    .grip_stream 0x0801c614 : { KEEP(*/haptics/grips.o(.text.write_grip_samples .text.silence_grips)) }
     .tone 0x0801c6cc : { KEEP(*/haptics/tone.o(.text*)) }
     .controller 0x0801c950 : { KEEP(*/protocol/controller.o(.text*)) }
     .protocol_signals 0x0801cd98 : { KEEP(*/protocol/signals.o(.text*)) }
