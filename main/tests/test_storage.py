@@ -163,6 +163,86 @@ def check_cache(fw):
 
 
 
+def check_conversion(fw):
+    convert = 0x08023720
+    output, written = BUFFER + 1024, BUFFER + 2048
+
+    def run(data, result, expected=None, capacity=1024, dest=output):
+        fw.cpu.mem_write(BUFFER, data)
+        fw.cpu.mem_write(written, b"\xff" * 4)
+        fw.cpu.mem_write(output, b"!" * 256)
+        rc = fw.call(convert, BUFFER, len(data), dest, capacity, written, limit=50000)
+        assert rc == result & 0xffffffff, (data, hex(rc), result)
+        length, = struct.unpack("<I", fw.cpu.mem_read(written, 4))
+        if result < 0:
+            assert length == 0xffffffff
+        elif result == 0:
+            assert length == len(data)
+        else:
+            assert length == len(expected)
+            if dest:
+                assert fw.cpu.mem_read(dest, length) == expected
+        if result <= 0 or dest != output:
+            assert fw.cpu.mem_read(output, 256) == b"!" * 256
+
+    end = b"\xff\0"
+    tail = bytes([6, 2, 3, 4]) + end
+    curve = bytes([0, 0, 255, 255, 2, 80, 100, 200, 160])
+    action = bytes([2, 1, 0, 0, 1, 2, 3, 4])
+    layer = struct.pack("<4H", 0, 1, 0, 0)
+    for version in range(6, 10):
+        header = b"XMUL" + bytes([version, 0, 0, 0, 1]) + bytes(15) + bytes([1, 0, 0, 0])
+        old = header + layer + action
+        if version >= 8:
+            old += b"\0"
+        if version >= 7:
+            old += bytes(4)
+        new = b"XMUL\x0a" + header[5:] + layer + action + bytes(5)
+        for size in (15, 21, 23, 24):
+            count = 1 if size == 15 else 2
+            keys = bytes([1, 7, 0, 255 if count == 1 else 23])
+            axes = [(1, 2)] if size < 23 else [(x, y) for x in range(1, 4) for y in range(1, 4)]
+            for x, y in axes:
+                gyro = curve + bytes([0, 0, 2, 1]) + keys + bytes([0, 255] * 2 + [x, y, 32])
+                data = old + bytes([5, size]) + gyro[:size] + tail
+                invert = 2 ^ (x != 1) ^ ((y == 1) << 1)
+                item = bytes([33, 18, x - 1, y - 1, 0, invert]) + curve + bytes([count]) + keys
+                expected = new + item + tail
+                run(data, 1, expected)
+                run(data, 1, expected, dest=0)
+                run(data, 1, expected, dest=BUFFER)
+                run(data, -3, capacity=max(len(expected), len(data)) - 1)
+
+    # v7 mixes variable-length trigger zones with fixed eight-way stick
+    # tables. Insert action bytes before the macro suffix and the next layer.
+    def layered(version):
+        header = b"XMUL" + bytes([version, 0, 0, 0, 1]) + bytes(15) + bytes([2, 0, 0, 0])
+        pad = b"" if version == 7 else b"\0"
+        macro = bytes([1, 2, 3, 4, 1, 5, 6, 7, 8, 9]) + pad + bytes([10, 11])
+        trigger = bytes([1, 1, 15, 90, 4, 5, 6]) + pad
+        stick = bytes([1, 1, 1]) + b"".join(bytes([i, 20, 30, 4, 5, 6]) + pad for i in range(8))
+        second = bytes([1]) + bytes(11)
+        return (header + struct.pack("<4H", 0, 0, 1, 0) + macro + trigger + b"\0" +
+                stick + b"\0" + second)
+
+    source = layered(7) + bytes([5, 24]) + gyro + tail
+    result = layered(10) + item + tail
+    run(source, 1, result, dest=BUFFER)
+    run(source, 1, result, capacity=len(result))
+    run(old + end, 0)
+    run(old, 0)
+    run(old + bytes([5, 15]) + bytes(15) + end, 0)
+    run(data[:-2], -1)
+    run(old + bytes([33, 0]) + end, -1)
+    run(old + bytes([5, 16]) + bytes(16) + end, -1)
+    run(old + bytes([5, 24]) + gyro + bytes([5, 24]) + gyro + end, -1)
+    for index, value in ((0, 255), (4, 3), (7, 1), (13, 2), (14, 24), (18, 3), (21, 0), (22, 4)):
+        bad = bytearray(gyro)
+        bad[index] = value
+        run(old + bytes([5, 24]) + bytes(bad) + end, -2)
+    print("XMUL 6–9 action widths, gyro axes, bindings and in-place conversion passed")
+
+
 def check_snapshots(fw):
     get_snapshot, set_snapshot = 0x080228b0, 0x080228b4
     lighting, mapping = 4, 5
@@ -190,7 +270,6 @@ def check_snapshots(fw):
     assert fw.cpu.mem_read(BUFFER + 256, 256) == bytes(range(256))
 
     # No format upgrade is needed for the factory v8 mapping.
-    fw.stub(0x08023720, lambda: 0, 0)
     default = fw.call(0x08023d1c, 0)
     assert fw.call(set_snapshot, mapping, default, 182, 25, limit=30000) == 0
     assert events == [(0, 25), "mapping"]
@@ -206,9 +285,11 @@ def check_snapshots(fw):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    elf = Path(sys.argv[1]).read_bytes()
+    firmware = Firmware(elf)
     check_defaults(firmware)
     check_records(firmware)
     check_envelope(firmware)
     check_cache(firmware)
+    check_conversion(Firmware(elf))
     check_snapshots(firmware)

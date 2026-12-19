@@ -20,10 +20,6 @@ typedef struct {
 } TriggerCurve;
 
 typedef struct {
-    uint8_t mode, key;
-} MotionKey;
-
-typedef struct {
     uint8_t target, axis_x, axis_y, margin;
 } MotionOptions;
 

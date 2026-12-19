@@ -278,6 +278,7 @@ SECTIONS
     .sleep_flags 0x08022fac : { KEEP(*/storage/sleep.o(.text*)) }
     .storage_keys 0x0802312c : { KEEP(*/storage/keys.o(.text*)) }
     .cache 0x08023140 : { KEEP(*/storage/cache.o(.text*)) }
+    .mapping_conversion 0x08023528 : { KEEP(*/storage/convert.o(.text*)) }
     .default_records 0x080239e0 : { KEEP(*/storage/records.o(.text.copy_default .text.reset_record)) }
     .blobs 0x08023b14 : { KEEP(*/storage/blobs.o(.text*)) }
     .stored_records 0x08023b88 : { KEEP(*/storage/records.o(.text*)) }

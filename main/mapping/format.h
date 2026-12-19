@@ -35,6 +35,12 @@ enum {
     ACTION_MOTION = 46
 };
 
+enum { LEGACY_GYRO = 5, TILT_TO_STICK = 33, STICK_TO_MOUSE, LAYER_MASK, END_MAPPING = 255 };
+
+typedef struct {
+    uint8_t mode, key;
+} MotionKey;
+
 static inline uint16_t read_u16(const uint8_t *src)
 {
     uint16_t value;

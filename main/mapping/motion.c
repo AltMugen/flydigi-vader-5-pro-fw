@@ -4,8 +4,6 @@ MotionMapping motion_mapping;
 int64_t mouse_remainder_x, mouse_remainder_y;
 uint8_t tilt_previous[2], tilt_latched[2];
 
-enum { TILT_TO_STICK = 33, STICK_TO_MOUSE, LAYER_MASK, END_MAPPING = 255 };
-
 int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size,
                        uint32_t version, uint8_t layers)
 {
