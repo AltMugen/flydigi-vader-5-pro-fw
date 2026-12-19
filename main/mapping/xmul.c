@@ -1,10 +1,5 @@
 #include "xmul.h"
-#include "format.h"
-
-int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id,
-                uint8_t right_id, uint8_t field, uint8_t left, uint8_t right);
-int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
-                 uint8_t kind, uint8_t target, uint8_t flags);
+#include "runtime.h"
 
 enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
 
@@ -31,7 +26,7 @@ enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
 int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
                  Binding *binding, uint8_t *target)
 {
-    if (!data || !binding || source >= 24)
+    if (!data || !binding || source >= KEY_COUNT)
         return BAD_ARGUMENT;
     *binding = BINDING_NONE;
     if (target)
@@ -125,15 +120,15 @@ int xmul_set_grip(uint8_t *data, unsigned *size, unsigned limit, uint8_t level)
 int xmul_set_button(uint8_t *data, unsigned *size, unsigned limit,
                     uint8_t source, uint8_t target, uint8_t flags)
 {
-    return edit_binding(data, size, limit, source, 0, target, flags);
+    return edit_binding(data, size, limit, source, EDIT_BUTTON, target, flags);
 }
 
 int xmul_set_turbo(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t target)
 {
-    return edit_binding(data, size, limit, source, 1, target, 0);
+    return edit_binding(data, size, limit, source, EDIT_TURBO, target, 0);
 }
 
 int xmul_set_stick(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t axis)
 {
-    return edit_binding(data, size, limit, source, 2, axis, 0);
+    return edit_binding(data, size, limit, source, EDIT_STICK, axis, 0);
 }

@@ -346,6 +346,7 @@ SECTIONS
     .layer_init 0x08028db0 : { KEEP(*/mapping/config.o(.text.index_layer .text.clear_layer)) }
     .mapping_config_load 0x08029860 : { KEEP(*/mapping/config.o(.text.load_mapping .text.select_layer)) }
     .xmul_zones 0x08029cac : { KEEP(*/mapping/edit.o(.text.skip_zones)) }
+    .xmul_edit 0x08029d58 : { KEEP(*/mapping/edit.o(.text.edit_binding)) }
     .xmul_curves 0x0802a100 : { KEEP(*/mapping/edit.o(.text.find_curves .text.edit_curves)) }
     .xmul 0x0802a398 : { KEEP(*/mapping/xmul.o(.text*)) }
     .mapping_keys 0x0802a680 : {

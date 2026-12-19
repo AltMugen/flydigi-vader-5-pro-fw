@@ -811,6 +811,56 @@ def check_modifiers(fw):
     print("Modifier passthrough, consumed buttons and action feature masks passed")
 
 
+def check_binding_edits(fw):
+    button, turbo, stick = 0x0802a62c, 0x0802a648, 0x0802a664
+    size = BUFFER + 3072
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+
+    def edit(data, function, *args, expected=None, status=0, limit=2048):
+        write(BUFFER, data)
+        write(size, struct.pack("<I", len(data)))
+        assert fw.call(function, BUFFER, size, limit, *args, limit=50000) == status & 0xffffffff
+        result = data if expected is None else expected
+        assert read(size, 4) == struct.pack("<I", len(result))
+        assert read(BUFFER, len(result)) == result
+
+    for version in (5, 7, 8, 10):
+        header = b"XMUL" + bytes([version]) + bytes(19) + bytes([2, 0, 0, 0])
+        width = 4 if version >= 8 else 3
+        macro = bytes([2, 3, 4, 5, 2, 0]) + bytes(range(2 * (width + 3)))
+        zones = bytes([1, 1]) + bytes(width + 2) + bytes(3) if version >= 7 else b""
+
+        def entry(source, kind, code, flags=0):
+            return bytes([source, 1, 0, 0, 0, kind, code, flags]) + bytes(version >= 8)
+
+        def profile(*entries, with_macro=True):
+            first = struct.pack("<BBHHH", 0, 3, len(entries), int(with_macro), 7)
+            second = struct.pack("<BBHHH", 1, 4, 1, 0, 3) + entry(5, 0, 10) + zones
+            extras = (macro if with_macro else b"") + zones
+            return header + first + b"".join(entries) + extras + second + b"\xff\0"
+
+        other = entry(3, 0, 2)
+        key = entry(5, 0, 1, 4)
+        base = profile(other)
+        larger = profile(other, key)
+        edit(profile(with_macro=False), button, 5, 1, 4, expected=profile(key, with_macro=False))
+        edit(base, button, 5, 1, 4, expected=larger, limit=len(larger))
+        edit(base, button, 5, 1, 4, limit=len(larger) - 1, status=-2)
+        edit(profile(key, other, key), turbo, 5, 7, expected=profile(other, entry(5, 10, 7, 5)))
+        for axis in range(8):
+            x, y = ((0, 127), (0, 129), (129, 0), (127, 0))[axis % 4]
+            edit(larger, stick, 5, axis, expected=profile(other, entry(5, 42 + axis // 4, x, y)))
+        edit(base, stick, 5, 8, status=-5)
+        edit(base, turbo, 24, 0, status=-5)
+        edit(profile(*([other] * 32)), turbo, 5, 0, status=-2)
+        for length in range(28, 36 + len(other) + len(macro) + len(zones)):
+            edit(base[:length], button, 5, 1, 0, status=-4)
+
+    edit(bytes(28), turbo, 5, 0, status=-1)
+    edit(b"XMUL" + bytes([5]) + bytes(23), turbo, 5, 0, status=-3)
+    print("XMUL binding insertion, replacement, layer preservation and limits passed")
+
+
 def check_binding(fw):
     binding = BUFFER + 1024
     target = binding + 4
@@ -1015,5 +1065,6 @@ if __name__ == "__main__":
     check_load_mapping(Firmware(elf))
     check_grip_curves(Firmware(elf))
     check_binding(Firmware(elf))
+    check_binding_edits(Firmware(elf))
     check_layer(Firmware(elf))
     check_layer_switch(Firmware(elf))

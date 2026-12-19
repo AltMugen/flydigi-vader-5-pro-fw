@@ -3,7 +3,6 @@ remap_update = 0x08019095;
 update_triggers = 0x0801bb11;
 update_grips = 0x0801c1d1;
 rebuild_layer = 0x08028f61;
-edit_binding = 0x08029d59;
 validate_actions = 0x0802c219;
 trace_string_format = 0x080350c4;
 process_calibration = 0x200001c1;
