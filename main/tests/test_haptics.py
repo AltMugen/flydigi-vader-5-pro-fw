@@ -211,7 +211,31 @@ def check_triggers(fw):
     assert render(230) == (0, [218, 248])
     assert render(10) == (1, [128, 168])
     assert render(0) == (0, [128, 128])
-    print("Trigger hysteresis, low thresholds, independent sides and one-shot effects passed")
+    # Effect 9 has 16 samples. A sustained effect restarts after the gap,
+    # using the current trigger travel to set the new gain.
+    def sustain(low, high, start, end, gain=64, effect=9):
+        fw.call(0x0801b6c8)
+        fw.cpu.mem_write(BUFFER, bytes((0, low, high, 1, 2, gain, start, end, effect, 255)))
+        fw.call(0x0801b70c, 0, BUFFER)
+
+    silent = (0, [128, 128])
+    sustain(50, 150, 32, 96)
+    assert render(49) == silent
+    assert render(50) == (1, [128, 148])
+    for _ in range(7):
+        assert render(100)[0] == 0
+    assert render(100) == silent
+    assert render(100) == silent
+    assert render(150) == (1, [128, 188])
+    assert render(151) == silent
+    assert render(100) == (1, [128, 168])
+    sustain(75, 75, 64, 0)
+    assert render(75) == (1, [128, 168])
+    sustain(50, 150, 128, 64, gain=192)
+    assert render(100) == (1, [128, 255])
+    sustain(50, 150, 32, 96, effect=255)
+    assert render(100) == silent
+    print("Trigger hysteresis, one-shot effects, sustained gain and restart timing passed")
 
 
 def check_duty(fw):

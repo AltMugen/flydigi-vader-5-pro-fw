@@ -184,7 +184,7 @@ SECTIONS
         KEEP(*/haptics/duty.o(.text*))
         KEEP(*/haptics/playback.o(.text.update_edges .text.next_sample))
     }
-    .playback 0x0801b6c8 : {
+    .playback 0x0801b5bc : {
         KEEP(*/haptics/playback.o(.text*))
         KEEP(*/haptics/selection.o(.text*))
     }

@@ -1,6 +1,5 @@
 /* Unresolved symbols in the remaining parts of the image. */
 remap_update = 0x08019095;
-update_loop = 0x0801b5bd;
 update_triggers = 0x0801bb11;
 update_grips = 0x0801c1d1;
 update_record = 0x08021c49;

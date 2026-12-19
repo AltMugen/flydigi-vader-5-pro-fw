@@ -31,18 +31,19 @@ static uint8_t clamp(int value)
     return (uint8_t)value;
 }
 
-static uint8_t gain_at(const Playback *p, uint8_t position)
+static uint8_t interpolate(const Playback *p, uint8_t position)
 {
-    if (p->release <= p->press)
-        return p->start_gain;
     uint16_t offset = position - p->press;
     uint16_t span = p->release - p->press;
     int level = p->start_gain + (p->end_gain - p->start_gain) * offset / span;
-    if (level < 0)
-        level = 0;
-    if (level > 255)
-        level = 255;
-    return (uint8_t)level;
+    return clamp(level);
+}
+
+static inline uint8_t gain_at(const Playback *p, uint8_t position)
+{
+    if (__builtin_expect_with_probability(p->release <= p->press, 1, 0.49))
+        return p->start_gain;
+    return interpolate(p, position);
 }
 
 static void begin(Playback *p, const Effect *effect, uint8_t level)
@@ -109,8 +110,35 @@ static uint8_t next_sample(Playback *p)
     return clamp(value);
 }
 
-/* Sustained programs use press and release as the ends of a travel range. */
-void update_loop(Playback *p, uint8_t position);
+/* Sustained programs use press and release as an inclusive interval.
+ * Re-sample the gain when each gap expires. The branch estimates keep
+ * GCC's two starts separate in this build. */
+static void update_loop(Playback *p, uint8_t position)
+{
+    if (!p->down || !p->down->length ||
+        __builtin_expect_with_probability(position < p->press, 1, 0.26) ||
+        __builtin_expect_with_probability(position > p->release, 1, 0.67)) {
+        p->state = IDLE;
+        p->active = NULL;
+        p->index = 0;
+        p->remaining = 0;
+        return;
+    }
+    if (__builtin_expect_with_probability(p->state == IDLE, 1, 0.4)) {
+        started = 1;
+        uint8_t level = gain_at(p, position);
+        begin(p, p->down, scale(level, p->gain));
+    } else if (__builtin_expect(p->state == GAP, 1)) {
+        if (p->remaining)
+            --p->remaining;
+        if (!p->remaining) {
+            started = 1;
+            uint8_t level = __builtin_expect_with_probability(p->release <= p->press, 1, 0.8)
+                          ? p->start_gain : interpolate(p, position);
+            begin(p, p->down, scale(level, p->gain));
+        }
+    }
+}
 
 void effects_init(void)
 {
