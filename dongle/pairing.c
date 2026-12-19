@@ -3,6 +3,15 @@
 #include "receiver.h"
 #include "storage.h"
 
+enum {
+    /* Pairing requests are accepted this long after the first check. */
+    PAIRING_WINDOW_US = 100 * 1000,
+    /* A controller must be this close. The stored threshold lowers the level. */
+    PAIR_RSSI_BASE = 46,
+    /* Larger jumps between two requests do not enter the average. */
+    PAIR_RSSI_MAX_STEP = 16
+};
+
 ReceiverSettings settings;
 volatile u32 receiver_id;
 u32 pairing_access_code = DEFAULT_PAIR_ID;
@@ -26,7 +35,7 @@ void expire_pairing(void)
 {
     if (!pairing_started)
         pairing_started = clock_time() | 1;
-    else if (pairing && clock_time_exceed(pairing_started, 100000)) {
+    else if (pairing && clock_time_exceed(pairing_started, PAIRING_WINDOW_US)) {
         pairing = 0;
         pair_state = 0;
     }
@@ -38,10 +47,10 @@ int accept_pair(const RxSlot *rx)
     if (!smoothed_rssi)
         smoothed_rssi = level;
     int delta = recent_pair_rssi - level;
-    if ((delta < 0 ? -delta : delta) <= 16)
+    if ((delta < 0 ? -delta : delta) <= PAIR_RSSI_MAX_STEP)
         smoothed_rssi = (smoothed_rssi * 2 + level) / 3;
     recent_pair_rssi = level;
-    if (smoothed_rssi > (unsigned)(46 - settings.rssi_threshold)) {
+    if (smoothed_rssi > (unsigned)(PAIR_RSSI_BASE - settings.rssi_threshold)) {
         const PairPacket *request = &rx->pairing;
         if (peer && peer == request->controller_token) {
             ++confirmations;

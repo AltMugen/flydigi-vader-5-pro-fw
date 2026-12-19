@@ -4,7 +4,7 @@
 #include "scheduler.h"
 #include "reports.h"
 
-enum { REPORT_HOLD_TICKS = 900 };
+enum { REPORT_HOLD_TICKS = 900, CHANNEL_REPORT_INTERVAL_US = 100 * 1000 };
 
 /* parse_frame limits n to the packet body. These copies rely on it. */
 STATIC_ASSERT(route_buffers, sizeof ef_data >= sizeof(((Packet *)0)->body) &&
@@ -30,7 +30,7 @@ static inline void sample_channel(void)
             channel_stats_report.command = CMD_CHANNEL_REPORT;
             channel_stats_report.type = DIAG_SAMPLE;
             channel_stats_report.operation = 0;
-            if (clock_time_exceed(channel_report_tick, 100000)) {
+            if (clock_time_exceed(channel_report_tick, CHANNEL_REPORT_INTERVAL_US)) {
                 channel_report_tick = clock_time();
                 send_controller(channel_stats_report.bytes, sizeof channel_stats_report);
             }

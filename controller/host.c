@@ -20,7 +20,7 @@ _attribute_ram_code_sec_ void desktop_timer(void)
 {
     if (desktop_active != PATH_DIRECT_USB)
         return;
-    if (!desktop_empty(&desktop_held) && clock_time_exceed(last_desktop_tick, 200 * 1000)) {
+    if (!desktop_empty(&desktop_held) && clock_time_exceed(last_desktop_tick, DESKTOP_RELEASE_US)) {
         clear_desktop(&desktop_held);
         stage_desktop(&desktop_held, &desktop_reported, &desktop_input, &desktop_dirty_mask);
     }

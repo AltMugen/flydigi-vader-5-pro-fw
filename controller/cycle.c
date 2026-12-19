@@ -7,6 +7,8 @@
 #include "radio.h"
 #include "test_mode.h"
 
+enum { NOTIFY_INTERVAL_US = 500 * 1000, WAKE_DEBOUNCE_US = 10 * 1000 };
+
 u32 system_notify_time, sample_start;
 
 static u32 channel_stats_tick;
@@ -47,7 +49,7 @@ static void send_link_status(void)
 static inline void notify_controller(void)
 {
     if (startup_pending == 1) {
-        if (!clock_time_exceed(system_notify_time, 500 * 1000))
+        if (!clock_time_exceed(system_notify_time, NOTIFY_INTERVAL_US))
             return;
         system_notify_time = clock_time();
         app_config.notify = 1;
@@ -152,7 +154,7 @@ static void check_sleep(void)
 {
     if (app_config.mode == MODE_EMI || gpio_read(GPIO_PB0))
         return;
-    sleep_us(10 * 1000);
+    sleep_us(WAKE_DEBOUNCE_US);
     if (!gpio_read(GPIO_PB0)) {
         usb_dp_pullup_en(0);
         cpu_sleep_wakeup_and_longsleep(DEEPSLEEP_MODE, PM_WAKEUP_PAD, PM_TICK_STIMER_16M, 0);

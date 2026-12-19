@@ -4,6 +4,8 @@
 #include "receiver.h"
 #include "test_mode.h"
 
+enum { PREAMBLE_LENGTH = 2, SYNC_THRESHOLD = 35, MAX_POWER_INDEX = 63 };
+
 int power_ctrl_state;
 volatile u32 tx_power_timer;
 TxPhase phase = TX_WAIT_REPLY;
@@ -20,11 +22,11 @@ void setup_radio(void)
     rf_set_pri_2M_mode();
     rf_rx_buffer_set(slots[0].dma, sizeof slots[0], 0);
     reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;
-    REG_ADDR8(0x420) = 35;
-    rf_set_power_level_index(63);
+    RF_SYNC_THRESHOLD = SYNC_THRESHOLD;
+    rf_set_power_level_index(MAX_POWER_INDEX);
     use_access_code(pairing_access_code, PAIR_ACCESS_TAG);
     init_settle_times();
-    REG_ADDR8(0x402) = 0x42;
+    RF_PREAMBLE = PREAMBLE_CONFIG(PREAMBLE_LENGTH);
     init_radio_power();
     rf_set_tx_rx_off();
     rf_rx_acc_code_enable(BIT(0));

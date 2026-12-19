@@ -30,8 +30,12 @@ static u32 got_response;
 PacketCounts packet_counter;
 
 enum {
-    PAIRED_RX_WAIT = 550,
     REPORT_CACHE_MS = 900,
+    /* Misses in a row before an established link counts as lost. */
+    LINK_LOST_MISSES = 2000,
+    /* Frames without a reply during which the controller still hops. */
+    HOP_WITHOUT_REPLY_FRAMES = 1000,
+    HOP_START_HOLDOFF = 5,
     DATA_RADIO_LENGTH = sizeof(Packet) - offsetof(Packet, kind)
 };
 
@@ -62,7 +66,7 @@ void init_link(void)
 
     if (!pairing_enabled) {
         radio_link_state = LINK_PAIRED;
-        rx_window = PAIRED_RX_WAIT;
+        rx_window = PAIRED_RX_WAIT_US;
     } else {
         radio_link_state = LINK_PAIRING;
     }
@@ -86,7 +90,7 @@ static void retire(void)
                 if (pair_save_pending && !save_receiver_id())
                     paired_receiver_id = 0;
                 radio_link_state = LINK_PAIRED;
-                rx_window = PAIRED_RX_WAIT;
+                rx_window = PAIRED_RX_WAIT_US;
                 link_seen = 1;
                 end_pairing();
             }
@@ -99,7 +103,7 @@ static void retire(void)
         if (radio_link_state == LINK_PAIRED && active_ticks)
             --active_ticks;
         ++peer_miss_count;
-        if (peer_miss_count > 2000 && link_seen)
+        if (peer_miss_count > LINK_LOST_MISSES && link_seen)
             drop_link();
     }
 }
@@ -198,9 +202,9 @@ void service_tx(void)
             peer_synced = 1;
             if (hop_state == HOP_IDLE) {
                 hop_state = HOP_START_DELAY;
-                hop_holdoff = 5;
+                hop_holdoff = HOP_START_HOLDOFF;
             }
-            active_ticks = 1000;
+            active_ticks = HOP_WITHOUT_REPLY_FRAMES;
         }
         parse_response();
         retire();

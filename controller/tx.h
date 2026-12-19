@@ -3,9 +3,6 @@
 #include "driver.h"
 #include "state.h"
 
-#define RF_START_TICK   REG_ADDR32(0xf18)
-#define RF_WAIT_TICKS   REG_ADDR32(0xf28)
-
 typedef struct {
     Report report;
     volatile u8 pending;

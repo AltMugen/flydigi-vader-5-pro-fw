@@ -12,6 +12,8 @@ typedef struct {
 
 STATIC_ASSERT(desktop_size, sizeof(Desktop) == 8);
 
+/* Held keys and buttons are released when the controller stops reporting them. */
+enum { DESKTOP_RELEASE_US = 200 * 1000 };
 extern Desktop desktop_held, desktop_reported;
 extern FullInput desktop_input;
 extern u32 last_desktop_tick;

@@ -1,4 +1,6 @@
-/* B80 RX/TX settling and the two RF timing banks used by both products. */
+/* Radio settle times and the shortened settle sequences used by both products.
+ * The sequences follow the SDK's B87 rf_rx_fast_settle_init and
+ * rf_tx_fast_settle_init. The B80 SDK has no such helpers. */
 #include "driver.h"
 #include "app.h"
 #include "radio.h"
@@ -6,45 +8,58 @@
 _attribute_ram_code_sec_ void radio_power(void)
 {
     if (power_ctrl_state > 1) {
-        RF_TX_SETTLE_LO = 71 - 1;
-        REG_ADDR8(0x1229) |= BIT(1);
-        RF_RX_SETTLE_LO = 55 - 1;
-        REG_ADDR8(0x1229) |= BIT(0);
+        RF_TX_SETTLE_LO = TX_FAST_SETTLE_US - 1;
+        RF_FRONT_END |= TX_FAST_SETTLE;
+        RF_RX_SETTLE_LO = RX_FAST_SETTLE_US - 1;
+        RF_FRONT_END |= RX_FAST_SETTLE;
     } else {
         RF_TX_SETTLE_LO = TX_SETTLE_US - 1;
-        REG_ADDR8(0x1229) &= ~BIT(1);
+        RF_FRONT_END &= ~TX_FAST_SETTLE;
         RF_RX_SETTLE_LO = RX_SETTLE_US - 1;
-        REG_ADDR8(0x1229) &= ~BIT(0);
+        RF_FRONT_END &= ~RX_FAST_SETTLE;
     }
 }
 
-static void timing_pair(u32 addr, u8 value)
+/* Each sequence is a row of 9-bit step times. This firmware keeps bit 8 clear.
+ * The meaning of the single steps and of the mode fields is not documented. */
+#define RF_SETTLE_MODE REG_ADDR8(0x1284)
+enum {
+    RX_SEQUENCE = 0x12b0,
+    TX_SEQUENCE = 0x12a4,
+    TX_SEQUENCE_LAST = 0x12bc,
+    RX_MODE_MASK = 0x78,
+    RX_MODE = 0x30,
+    TX_MODE_MASK = 0x07,
+    TX_MODE = 2
+};
+
+static void set_step(u32 addr, u8 value)
 {
     REG_ADDR8(addr) = value;
     REG_ADDR8(addr + 1) &= ~1;
 }
 
-void configure_timing_b0(void)
+void init_rx_fast_settle(void)
 {
-    REG_ADDR8(0x1284) = (REG_ADDR8(0x1284) & 0x87) | 0x30;
-    timing_pair(0x12b0, 0);
-    timing_pair(0x12b2, 16);
-    timing_pair(0x12b4, 16);
-    timing_pair(0x12b6, 50);
-    timing_pair(0x12b8, 88);
-    timing_pair(0x12ba, 88);
+    RF_SETTLE_MODE = (RF_SETTLE_MODE & ~RX_MODE_MASK) | RX_MODE;
+    set_step(RX_SEQUENCE + 0, 0);
+    set_step(RX_SEQUENCE + 2, 16);
+    set_step(RX_SEQUENCE + 4, 16);
+    set_step(RX_SEQUENCE + 6, 50);
+    set_step(RX_SEQUENCE + 8, 88);
+    set_step(RX_SEQUENCE + 10, 88);
 }
 
-void configure_timing_a4(void)
+void init_tx_fast_settle(void)
 {
-    REG_ADDR8(0x1284) = (REG_ADDR8(0x1284) & 0xf8) | 2;
-    timing_pair(0x12a4, 0);
-    timing_pair(0x12a6, 16);
-    timing_pair(0x12a8, 98);
-    timing_pair(0x12aa, 100);
-    timing_pair(0x12ac, 106);
-    timing_pair(0x12ae, 106);
-    timing_pair(0x12bc, 98);
+    RF_SETTLE_MODE = (RF_SETTLE_MODE & ~TX_MODE_MASK) | TX_MODE;
+    set_step(TX_SEQUENCE + 0, 0);
+    set_step(TX_SEQUENCE + 2, 16);
+    set_step(TX_SEQUENCE + 4, 98);
+    set_step(TX_SEQUENCE + 6, 100);
+    set_step(TX_SEQUENCE + 8, 106);
+    set_step(TX_SEQUENCE + 10, 106);
+    set_step(TX_SEQUENCE_LAST, 98);
 }
 
 _attribute_ram_code_sec_ void power_tick(void)

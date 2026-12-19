@@ -68,6 +68,8 @@ extern volatile u32 tx_power_timer;
 
 /* Radio transmit and receive */
 extern RxBuffer receive_buffer;
+/* How long the controller listens for a reply after each frame. */
+enum { UNPAIRED_RX_WAIT_US = 350, PAIRED_RX_WAIT_US = 550 };
 extern volatile u32 rx_window;
 extern volatile TxPhase transmit_state;
 extern u8 remote_seq_advanced;

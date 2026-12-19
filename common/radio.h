@@ -3,13 +3,30 @@
 #include "driver.h"
 #include "state.h"
 
-enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85 };
+enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85, TX_FAST_SETTLE_US = 71, RX_FAST_SETTLE_US = 55 };
 
-/* F5 radio accesses without a matching name in the B80 register header. */
+/* Radio registers the B80 header leaves unnamed. The SDK library and its
+ * B87 header use the same addresses for the purposes given here. */
 #define RF_ACCESS_BYTE REG_ADDR8(0x40c)
+/* Bits 0-4 hold the preamble length, as rf_set_preamble_len writes them.
+ * Bit 6 is set in both factory images. */
+#define RF_PREAMBLE REG_ADDR8(0x402)
+#define PREAMBLE_CONFIG(length) (0x40 | (length))
+/* Threshold for matching the access code. The SDK sets it per radio mode without naming it. */
+#define RF_SYNC_THRESHOLD REG_ADDR8(0x420)
 /* F5 adjusts only the low byte of each settle time (microseconds minus one). */
 #define RF_TX_SETTLE_LO REG_ADDR8(0xf04)
 #define RF_RX_SETTLE_LO REG_ADDR8(0xf0c)
+/* Link-layer commands, as rf_start_stx and rf_start_srx issue them. */
+#define RF_LL_COMMAND REG_ADDR8(0xf00)
+#define RF_LL_COMMAND_WIDE REG_ADDR16(0xf00)
+enum { RF_SINGLE_TX = 0x85, RF_SINGLE_RX = 0x3f86 };
+#define RF_START_TICK REG_ADDR32(0xf18)
+#define RF_RX_WAIT_US REG_ADDR32(0xf28)
+/* Bits 0 and 1 select the shortened settle sequences. Bits 2-5 hold the
+ * front-end capacitor trim that the EMI driver calls FE_CTRIM. */
+#define RF_FRONT_END REG_ADDR8(0x1229)
+enum { RX_FAST_SETTLE = BIT(0), TX_FAST_SETTLE = BIT(1), FE_TRIM_MASK = 0x3c, FE_TRIM_SHIFT = 2 };
 
 /* The SDK's BLE helper writes the first four bytes of the shared access
  * code register. F5 also writes the low ID byte in the fifth position. */
@@ -19,8 +36,8 @@ static inline void use_access_code(u32 id, u8 tag)
     RF_ACCESS_BYTE = id;
 }
 
-void configure_timing_b0(void);
-void configure_timing_a4(void);
+void init_rx_fast_settle(void);
+void init_tx_fast_settle(void);
 
 static inline void init_settle_times(void)
 {
@@ -35,10 +52,10 @@ static inline void init_radio_power(void)
 {
     power_ctrl_state = 0;
     tx_power_timer = clock_time() | 1;
-    configure_timing_b0();
-    REG_ADDR8(0x1229) &= ~BIT(0);
-    configure_timing_a4();
-    REG_ADDR8(0x1229) &= ~BIT(1);
+    init_rx_fast_settle();
+    RF_FRONT_END &= ~RX_FAST_SETTLE;
+    init_tx_fast_settle();
+    RF_FRONT_END &= ~TX_FAST_SETTLE;
 }
 
 void power_tick(void);

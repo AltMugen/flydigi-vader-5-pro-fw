@@ -7,7 +7,8 @@
 volatile u16 rx_window_timeouts;
 int power_ctrl_state;
 volatile u32 tx_power_timer;
-volatile u32 rx_window = 350;
+enum { PREAMBLE_LENGTH = 4, SYNC_THRESHOLD = 38 };
+volatile u32 rx_window = UNPAIRED_RX_WAIT_US;
 RxBuffer receive_buffer _attribute_aligned_(4);
 
 _attribute_ram_code_sec_ void radio_init(void)
@@ -19,8 +20,8 @@ _attribute_ram_code_sec_ void radio_init(void)
     reg_dma_chn_en |= FLD_DMA_CHN_RF_RX | FLD_DMA_CHN_RF_TX;
     rf_rx_buffer_set((u8 *)&receive_buffer, sizeof receive_buffer, 0);
     reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;
-    REG_ADDR8(0x420) = 38;
-    REG_ADDR8(0x402) = 0x44;
+    RF_SYNC_THRESHOLD = SYNC_THRESHOLD;
+    RF_PREAMBLE = PREAMBLE_CONFIG(PREAMBLE_LENGTH);
     rf_set_tx_rx_off();
     irq_disable();
     reg_irq_src = ~0u;
@@ -34,11 +35,11 @@ _attribute_ram_code_sec_ void radio_init(void)
 
 static _attribute_ram_code_sec_ void start_rx(u32 now, u32 wait)
 {
-    write_reg8(0xf00, 0x80);
-    RF_WAIT_TICKS = wait - 1;
+    rf_set_tx_rx_off_auto_mode();
+    RF_RX_WAIT_US = wait - 1;
     RF_START_TICK = now;
     reg_rf_ll_ctrl_3 |= FLD_RF_CMD_SCHEDULE_EN;
-    REG_ADDR16(0xf00) = 0x3f86;
+    RF_LL_COMMAND_WIDE = RF_SINGLE_RX;
 }
 
 _attribute_ram_code_sec_ void radio_irq(void)
@@ -69,6 +70,6 @@ _attribute_ram_code_sec_ void send_frame(const void *src)
     rf_set_channel((s8)hop_channels[rf_hop_position], 0);
     RF_START_TICK = clock_time();
     reg_rf_ll_ctrl_3 |= FLD_RF_CMD_SCHEDULE_EN;
-    REG_ADDR8(0xf00) = 0x85;
+    RF_LL_COMMAND = RF_SINGLE_TX;
     reg_dma3_addr = (u16)(u32)src;
 }

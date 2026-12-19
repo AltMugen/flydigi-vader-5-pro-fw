@@ -175,7 +175,7 @@ void desktop_timer(void)
     if (usb_enabled != USB_ACTIVE)
         return;
     if (!desktop_empty(&desktop_held) && last_desktop_tick &&
-        clock_time_exceed(last_desktop_tick, 200000)) {
+        clock_time_exceed(last_desktop_tick, DESKTOP_RELEASE_US)) {
         clear_desktop(&desktop_held);
         desktop_idle_frames = 0;
         stage_input();

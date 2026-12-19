@@ -6,6 +6,9 @@
 #include "scheduler.h"
 #include "test_mode.h"
 
+/* Motor values that spell the host's reconnect request. */
+enum { RECONNECT_KEY_A = 0xab, RECONNECT_KEY_B = 0xba, RECONNECT_OFF_US = 100 * 1000 };
+
 static ReconnectState reconnect_state;
 static u8 usb_report_len;
 OutputBuffer output_data, special_packet;
@@ -25,7 +28,7 @@ HostFrame host_frame;
 void reconnect(void)
 {
     usb_dp_pullup_en(0);
-    sleep_us(100000);
+    sleep_us(RECONNECT_OFF_US);
     usb_dp_pullup_en(1);
 }
 
@@ -36,20 +39,20 @@ void handle_rumble(void)
     const XOutput *motors = &host_frame.motors;
     u8 result = 0;
     if (!motors->id && motors->length == XINPUT_OUTPUT_SIZE) {
-        /* AB BA, BA AB, AB BA arm a reconnect on the next XInput report. */
+        /* A B, B A, A B arm a reconnect on the next XInput report. */
         if (reconnect_state == RECONNECT_IDLE) {
-            if (motors->low_frequency == 0xab && motors->high_frequency == 0xba) {
+            if (motors->low_frequency == RECONNECT_KEY_A && motors->high_frequency == RECONNECT_KEY_B) {
                 reconnect_state = RECONNECT_EXPECT_BA_AB;
                 return;
             }
         } else if (reconnect_state == RECONNECT_EXPECT_BA_AB) {
-            if (motors->low_frequency == 0xba && motors->high_frequency == 0xab) {
+            if (motors->low_frequency == RECONNECT_KEY_B && motors->high_frequency == RECONNECT_KEY_A) {
                 reconnect_state = RECONNECT_EXPECT_AB_BA;
                 return;
             }
             reconnect_state = RECONNECT_IDLE;
         } else if (reconnect_state == RECONNECT_EXPECT_AB_BA) {
-            if (motors->low_frequency == 0xab && motors->high_frequency == 0xba) {
+            if (motors->low_frequency == RECONNECT_KEY_A && motors->high_frequency == RECONNECT_KEY_B) {
                 reconnect_state = RECONNECT_ARMED;
                 return;
             }

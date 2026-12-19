@@ -3,6 +3,9 @@
 #include "receiver.h"
 #include "reports.h"
 
+/* Highest channel a controller may request, in MHz above 2400. */
+enum { MAX_REQUESTED_CHANNEL = 72 };
+
 volatile u8 channel_index;
 u8 last_request, last_rx_rssi;
 
@@ -16,7 +19,7 @@ void update_channel(u8 *data, u8 n)
     } else if (data[n - 1] != last_request) {
         last_request = data[n - 1];
         u8 old = data[n - 1] & ~HOP_TOGGLE_BIT;
-        if (old <= 72) {
+        if (old <= MAX_REQUESTED_CHANNEL) {
             rotate_channel(old);
             link_code = HOP_ACK;
         }

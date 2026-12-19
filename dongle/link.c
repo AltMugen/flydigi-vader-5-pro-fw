@@ -3,6 +3,10 @@
 #include "scheduler.h"
 #include "radio.h"
 
+/* Without an accepted frame for IDLE_LIMIT_MS the receiver restarts its
+ * radio, then again after each retry interval. */
+enum { IDLE_LIMIT_MS = 18, LINKED_RETRY_MS = 4, PAIRING_RETRY_MS = 1 };
+
 volatile int idle_time_ms;
 static u32 last_tick;
 u8 link_established;
@@ -24,12 +28,12 @@ void service_radio(void)
     if (clock_time_exceed(last_tick, 1000)) {
         last_tick = clock_time();
         ++idle_time_ms;
-        if (idle_time_ms > 18) {
+        if (idle_time_ms > IDLE_LIMIT_MS) {
             if (!pairing) {
-                idle_time_ms = 14;
+                idle_time_ms = IDLE_LIMIT_MS - LINKED_RETRY_MS;
                 use_access_code(receiver_id, DATA_ACCESS_TAG);
             } else {
-                idle_time_ms = 17;
+                idle_time_ms = IDLE_LIMIT_MS - PAIRING_RETRY_MS;
                 if (alternate) {
                     alternate = 0;
                     use_access_code(pairing_access_code, PAIR_ACCESS_TAG);
