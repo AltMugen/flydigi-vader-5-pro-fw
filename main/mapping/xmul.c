@@ -1,28 +1,56 @@
 #include "xmul.h"
-#include "compiler.h"
 #include "runtime.h"
+#include <errno.h>
+#include <stdbool.h>
 
 enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
 
+static int compare_header(const uint8_t *data, unsigned size)
+{
+    return size < XMUL_LAYERS ? EMSGSIZE : memcmp(data, "XMUL", 4);
+}
+
+static int check_version(uint8_t version)
+{
+    return version < 5 || version > 10 ? UNSUPPORTED : 0;
+}
+
+static bool read_up(int y, uint8_t first, uint8_t *out)
+{
+    if (y > 0)
+        *out = first;
+    else
+        return false;
+    return true;
+}
+
+static bool is_left(int x, int y)
+{
+    if (x < 0)
+        return y == 0;
+    return false;
+}
+
 /* Axis actions store signed X and Y. Only a non-zero cardinal direction
  * counts as a stick binding. The two sticks occupy consecutive groups of four. */
-#define READ_DIRECTION(first) do {                                             \
-    if (x == 0 && y > 0) {                                                     \
-        stick = 1;                                                             \
-        direction = (first);                                                   \
-    } else if (EXPECT(x < 0, 0.26) && y == 0) {  \
-        stick = 1;                                                             \
-        direction = (first) + 2;                                               \
-    } else if (x == 0 && y < 0) {                                              \
-        stick = 1;                                                             \
-        direction = (first) + 1;                                               \
-    } else if (x > 0 && y == 0) {                                              \
-        stick = 1;                                                             \
-        direction = (first) + 3;                                               \
-    } else {                                                                   \
-        other = 1;                                                             \
-    }                                                                          \
-} while (0)
+static bool read_direction(uint8_t first, int x, int y, uint8_t *direction)
+{
+    if (x == 0 && read_up(y, first, direction))
+        return true;
+    if (is_left(x, y)) {
+        *direction = first + 2;
+        return true;
+    }
+    if (x == 0 && y < 0) {
+        *direction = first + 1;
+        return true;
+    }
+    if (x > 0 && y == 0) {
+        *direction = first + 3;
+        return true;
+    }
+    return false;
+}
 
 int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
                  Binding *binding, uint8_t *target)
@@ -33,11 +61,11 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
     if (target)
         *target = UINT8_MAX;
 
-    if (EXPECT(size < XMUL_LAYERS, 0.35) ||
-        memcmp(data, "XMUL", 4))
+    if (compare_header(data, size))
         return BAD_HEADER;
-    if (EXPECT(data[4] < 5 || data[4] > 10, 0.02))
-        return UNSUPPORTED;
+    int status = check_version(data[4]);
+    if (status)
+        return status;
     if (!data[XMUL_GLOBAL]) {
         *binding = BINDING_NONE;
         return 0;
@@ -45,18 +73,20 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
     if (size < XMUL_MAPPINGS)
         return XMUL_TRUNCATED;
 
-    uint8_t stride = data[4] >= 8 ? 5 : 4;
-    uint16_t count = data[XMUL_LAYERS + 2] | (data[XMUL_LAYERS + 3] << 8);
+    uint8_t stride = action_size(data[4]) + 1;
+    uint16_t count = read_u16(data + XMUL_LAYERS + 2);
     unsigned offset = XMUL_MAPPINGS;
-    uint8_t turbo = 0, button = 0, stick = 0, other = 0, found = 0;
+    int8_t turbo = 0, button = 0, stick = 0, other = 0, found = 0;
     uint8_t turbo_id = UINT8_MAX, button_id = UINT8_MAX, direction = UINT8_MAX;
 
     for (uint16_t i = 0; i < count; ++i) {
         unsigned payload = offset + XMUL_ACTIVATOR;
         if (payload > size)
             return XMUL_TRUNCATED;
-        uint8_t id = data[offset];
-        unsigned actions = data[offset + 1];
+
+        const uint8_t *activator = data + offset;
+        uint8_t id = activator[0];
+        unsigned actions = activator[1];
         unsigned base = offset;
         offset += XMUL_ACTIVATOR + actions * stride;
         if (offset > size)
@@ -67,7 +97,7 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
                 const uint8_t *action = data + base + XMUL_ACTIVATOR + 1 + j * stride;
                 uint8_t type = action[0];
                 unsigned key = action[1];
-                if (EXPECT(type == ACTION_TURBO, 0.39)) {
+                if (type == ACTION_TURBO) {
                     turbo = 1;
                     if (key < 14)
                         turbo_id = key;
@@ -77,10 +107,17 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
                         button_id = key;
                 } else if (type == ACTION_LEFT_STICK || type == ACTION_RIGHT_STICK) {
                     int8_t x = key, y = action[2];
-                    if (EXPECT(type == ACTION_LEFT_STICK, 0.39))
-                        READ_DIRECTION(0);
-                    else
-                        READ_DIRECTION(4);
+                    if (type == ACTION_LEFT_STICK) {
+                        if (read_direction(0, x, y, &direction))
+                            stick = 1;
+                        else
+                            other = 1;
+                    } else {
+                        if (read_direction(4, x, y, &direction))
+                            stick = 1;
+                        else
+                            other = 1;
+                    }
                 } else {
                     other = 1;
                 }
@@ -92,7 +129,7 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
     /* Each class remembers its last valid ID, even across activators. */
     if (!found) {
         *binding = BINDING_NONE;
-    } else if (turbo) {
+    } else if (turbo > 0) {
         *binding = BINDING_TURBO;
         if (target)
             *target = turbo_id;
@@ -109,9 +146,6 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
     }
     return 0;
 }
-
-
-#undef READ_DIRECTION
 
 int xmul_set_grip(uint8_t *data, unsigned *size, unsigned limit, uint8_t level)
 {

@@ -901,14 +901,19 @@ def check_binding(fw):
             for x, y in [(0, 0), (1, 2)]:
                 query(record((5, [(42 + side, x, y)])), (3, 255))
 
+        # A diagonal or a neutral axis must not erase a previous direction.
+        axes = (5, [(42, 0, 1), (43, 128, 0)])
+        query(record(axes, (5, [(42, 255, 1), (43, 0, 0)])), (4, 6))
+        query(record(axes, (5, [(42, 127, 0)])), (4, 3))
+
         # The last valid ID wins within the highest-priority action class.
         keys = (5, [(1, 2, 0), (0, 7, 0), (42, 3, 0)])
         query(record(keys), (1, 7))
         turbo = (5, [(10, 1, 0), (10, 4, 0), (10, 15, 0)])
         packet = record(turbo, keys)
         query(packet, (2, 4))
-        for n in range(28, len(packet)):
-            query(packet[:n], none, status=-4)
+        for n in range(1, len(packet)):
+            query(packet[:n], none, status=-1 if n < 28 else -4)
     query(bytes(28), none, status=-1)
     query(b"XMUL" + bytes(24), none, status=-3)
     assert fw.call(0x0802a398, BUFFER, 28, 24, binding, target) == 0xfffffffb
