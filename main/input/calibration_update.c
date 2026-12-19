@@ -9,9 +9,8 @@
 #include "startup/ram_calls.h"
 #include <string.h>
 
-extern const uint8_t axis_mask[4];
-extern const int16_t zero_bias[3];
-extern const char log_factory_coverage[], notice_factory_begin[], notice_factory_end[];
+static const uint8_t axis_mask[4] = {1, 2, 4, 8};
+static const int16_t zero_bias[3] = {0};
 
 enum {
     LEFT_TRIGGER = 1 << 4,
@@ -20,6 +19,8 @@ enum {
     MIN_SPAN = 10000,
 };
 
+Calibration calibration;
+volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
 static GyroRecord learned_bias;
 
 /* Branch weights reproduce the block order in 7.2.2.8. */
@@ -45,7 +46,7 @@ static inline void begin_factory(void)
     calibration.factory = 1;
     gyro_load(&calibration.gyro, zero_bias, zero_bias);
     gyro_begin(&calibration.gyro);
-    queue_notice(notice_factory_begin);
+    queue_notice("FACT_CAL_BEGIN");
 }
 
 static inline void accept_factory(void)
@@ -109,7 +110,7 @@ static inline void end_factory(void)
     indicate_calibration(0);
     signal_calibration();
     record_event(6, 0, 0);
-    queue_notice(notice_factory_end, error);
+    queue_notice("FACT_CAL_END %u", error);
     signal_factory_result(0, error, calibration.coverage, mask, gyro_ok);
 }
 
@@ -344,7 +345,7 @@ static inline void update_coverage(uint16_t ms)
         if (centered[i] && EXPECT(!calibration.center_logged[i], 0.17)) {
             int32_t center[4];
             stick_limits(&calibration.sticks, NULL, NULL, center, NULL, NULL);
-            trace_log(log_factory_coverage, i, center[i]);
+            trace_log("cvg%u %d", i, center[i]);
             calibration.center_logged[i] = 1;
         }
     }

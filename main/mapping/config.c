@@ -1,5 +1,4 @@
 #include "layer.h"
-#include "errors.h"
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -156,18 +155,18 @@ static inline void reset_index(void)
 static int rebuild_layer(uint8_t id)
 {
     if (id >= mapping_config.layer_count) {
-        printf(error_layer_id, id, mapping_config.layer_count - 1);
+        printf("Error: Layer ID %u exceeds maximum %u\n", id, mapping_config.layer_count - 1);
         return 0;
     }
 
     const uint8_t *data = mapping_config.layers[id];
     if (EXPECT(!data, 0.20)) {
         clear_layer();
-        printf(msg_layer_empty, id);
+        printf("Initialized empty layer %u (no layer data in binary).\n", id);
         return 1;
     }
     if (data + XMUL_LAYER > CONFIG_END) {
-        printf(error_layer_size, id);
+        printf("Error: Layer %u data exceeds config size\n", id);
         return 0;
     }
 
@@ -186,8 +185,9 @@ static int rebuild_layer(uint8_t id)
     unsigned pos = XMUL_LAYER;
     if (layer.activator_count) {
         if (layer.activator_count > XMUL_MAX_ACTIVATORS) {
-            printf(warn_activators, layer.activator_count,
-                   XMUL_MAX_ACTIVATORS, XMUL_MAX_ACTIVATORS);
+            printf("[WARNING] activator_count (%d) exceeds "
+                   "MAX_ACTIVATOR_MAPPINGS_PER_LAYER (%d), truncating to %d\n",
+                   layer.activator_count, XMUL_MAX_ACTIVATORS, XMUL_MAX_ACTIVATORS);
             layer.activator_count = XMUL_MAX_ACTIVATORS;
         }
 
@@ -241,7 +241,7 @@ static int rebuild_layer(uint8_t id)
         uint16_t i = 0;
         do {
             if (data + pos + XMUL_MACRO > end) {
-                printf(error_macro_header, i);
+                printf("Error: Insufficient data for macro %u header\n", i);
                 return 0;
             }
 
@@ -255,11 +255,11 @@ static int rebuild_layer(uint8_t id)
             macro->count = count;
             macro->flags = header[5];
             if (EXPECT(count > 32, 0.023)) {
-                printf(error_action_count, i, count, 32);
+                printf("Error: Macro %u has too many actions (%u > %u)\n", i, count, 32);
                 return 0;
             }
             if (data + pos + XMUL_MACRO + stride * count > end) {
-                printf(error_actions, i);
+                printf("Error: Insufficient data for macro %u actions\n", i);
                 return 0;
             }
 
@@ -372,7 +372,7 @@ static inline int read_header(MappingConfig *config, const uint8_t *data,
                               uint32_t size, uint8_t *layers)
 {
     if (size < 12) {
-        puts(error_global_header);
+        puts("Error: Insufficient data for global header");
         return 0;
     }
     memcpy(config->magic, data, sizeof config->magic);
@@ -381,7 +381,7 @@ static inline int read_header(MappingConfig *config, const uint8_t *data,
     memcpy(config->options, data + 9, sizeof config->options);
 
     if (__builtin_expect_with_probability(size < 20, 1, 0.24)) {
-        puts(error_policies);
+        puts("Error: Insufficient data for runtime policies");
         return 0;
     }
     config->hold_ms = read_u16(data + 12);
@@ -389,11 +389,11 @@ static inline int read_header(MappingConfig *config, const uint8_t *data,
     memcpy(config->policy, data + 16, sizeof config->policy);
 
     if (!config->slot_count) {
-        puts(error_no_slots);
+        puts("Error: slot_count is 0");
         return 0;
     }
     if (size < XMUL_LAYERS) {
-        puts(error_slot_header);
+        puts("Error: Insufficient data for slot header");
         return 0;
     }
     *layers = data[XMUL_GLOBAL];
@@ -405,7 +405,7 @@ static inline int apply_config(MappingConfig *config)
     mapping_config = *config;
     int ok = rebuild_layer(0);
     if (!ok) {
-        puts(error_default_index);
+        puts("Error: Failed to rebuild default layer index");
         return 0;
     }
     if (!layer.shift_key)
@@ -419,7 +419,7 @@ static inline int apply_config(MappingConfig *config)
 int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
 {
     if (!config || !data) {
-        puts(error_parameters);
+        puts("Error: Invalid parameters");
         return 0;
     }
     if (!check_config(data, size))
@@ -440,18 +440,18 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
     unsigned offset = XMUL_LAYERS;
     switch (layers) {
     case 0:
-        puts(warn_no_layers);
+        puts("Warning: Binary has 0 layers, setting to 1 (empty default layer).");
         config->layer_count = 1;
         for (uint8_t i = 0; i < 4; ++i)
             config->layers[i] = NULL;
         config->address = (uintptr_t)data;
         config->size = offset;
-        puts(msg_default_layer);
+        puts("Empty default layer will be initialized (no layer data in binary).");
         break;
     default:
         config->layer_count = layers;
         if (__builtin_expect_with_probability(layers > 4, 1, 0.45)) {
-            printf(error_layers, (unsigned)layers, 4);
+            printf("Error: Layer count %u exceeds maximum %d\n", (unsigned)layers, 4);
             return 0;
         }
         config->address = (uintptr_t)data;
@@ -459,7 +459,7 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         for (uint8_t i = 0; i < layers; ++i) {
             config->layers[i] = data + offset;
             if (offset + XMUL_LAYER > size) {
-                printf(error_layer_header, i);
+                printf("Error: Insufficient data for layer %d header\n", i);
                 return 0;
             }
 
@@ -471,13 +471,13 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
 
             for (uint16_t j = 0; j < activators; ++j) {
                 if (offset + XMUL_ACTIVATOR > size) {
-                    printf(error_activator_header, j);
+                    printf("Error: Insufficient data for activator %d header\n", j);
                     return 0;
                 }
                 uint8_t count = data[offset + 1];
                 unsigned bytes = count * (width + 1);
                 if (offset + XMUL_ACTIVATOR + bytes > size) {
-                    printf(error_activator_count, j, count);
+                    printf("Error: Insufficient data for activator %d (count=%d)\n", j, count);
                     return 0;
                 }
                 offset += XMUL_ACTIVATOR + bytes;
@@ -485,12 +485,13 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
 
             for (uint16_t j = 0; j < macros; ++j) {
                 if (offset + XMUL_MACRO > size) {
-                    printf(error_macro_short, j);
+                    printf("Error: Insufficient data for macro %d header\n", j);
                     return 0;
                 }
                 uint8_t count = data[offset + 4];
                 if (offset + XMUL_MACRO + step_size * count > size) {
-                    printf(error_action_short, j, (unsigned)count);
+                    printf("Error: Insufficient data for macro %d (action_count=%d)\n",
+                           j, (unsigned)count);
                     return 0;
                 }
                 offset += XMUL_MACRO + step_size * count;
@@ -498,18 +499,19 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
 
             if (config->version >= 7) {
                 if (offset + 1 > size) {
-                    puts(error_left_trigger_enable);
+                    puts("Error: Insufficient data for trigger_zones_left enable flag");
                     return 0;
                 }
                 if (data[offset++]) {
                     if (offset + 1 > size) {
-                        puts(error_left_trigger_count);
+                        puts("Error: Insufficient data for trigger_zones_left count");
                         return 0;
                     }
                     uint8_t count = data[offset++];
                     if (count > 0 && count <= 4) {
                         if (offset + count * (width + 2) > size) {
-                            printf(error_left_trigger_zones, count);
+                            printf("Error: Insufficient data for trigger_zones_left "
+                                   "zones (count=%d)\n", count);
                             return 0;
                         }
                         offset += count * (width + 2);
@@ -517,18 +519,19 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
                 }
 
                 if (offset + 1 > size) {
-                    puts(error_right_trigger_enable);
+                    puts("Error: Insufficient data for trigger_zones_right enable flag");
                     return 0;
                 }
                 if (data[offset++]) {
                     if (offset + 1 > size) {
-                        puts(error_right_trigger_count);
+                        puts("Error: Insufficient data for trigger_zones_right count");
                         return 0;
                     }
                     uint8_t count = data[offset++];
                     if (count > 0 && count <= 4) {
                         if (offset + count * (width + 2) > size) {
-                            printf(error_right_trigger_zones, count);
+                            printf("Error: Insufficient data for trigger_zones_right "
+                                   "zones (count=%d)\n", count);
                             return 0;
                         }
                         offset += count * (width + 2);
@@ -536,26 +539,28 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
                 }
 
                 if (offset + 1 > size) {
-                    puts(error_left_stick_enable);
+                    puts("Error: Insufficient data for stick_zones_left enable flag");
                     return 0;
                 }
                 if (data[offset++]) {
                     size_t stick_size = 2 + 8 * step_size;
                     if (offset + stick_size > size) {
-                        printf(error_left_stick_zones, stick_size);
+                        printf("Error: Insufficient data for stick_zones_left "
+                               "(StickZoneList, need %zu bytes)\n", stick_size);
                         return 0;
                     }
                     offset += stick_size;
                 }
 
                 if (offset + 1 > size) {
-                    puts(error_right_stick_enable);
+                    puts("Error: Insufficient data for stick_zones_right enable flag");
                     return 0;
                 }
                 if (data[offset++]) {
                     size_t stick_size = 2 + 8 * step_size;
                     if (offset + stick_size > size) {
-                        printf(error_right_stick_zones, stick_size);
+                        printf("Error: Insufficient data for stick_zones_right "
+                               "(StickZoneList, need %zu bytes)\n", stick_size);
                         return 0;
                     }
                     offset += stick_size;
@@ -579,12 +584,12 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
 int select_layer(uint8_t id)
 {
     if (id >= mapping_config.layer_count) {
-        printf(error_layer_id, id, mapping_config.layer_count - 1);
+        printf("Error: Layer ID %u exceeds maximum %u\n", id, mapping_config.layer_count - 1);
         return 0;
     }
     int ok = rebuild_layer(id);
     if (!ok) {
-        printf(error_layer_index, id);
+        printf("Error: Failed to rebuild layer index for layer %u\n", id);
         return 0;
     }
     return ok;

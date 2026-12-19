@@ -1,30 +1,12 @@
-#include "lighting/indication.h"
 #include "calibration.h"
+#include "lighting/indication.h"
 #include "protocol/log.h"
 #include "system/events.h"
 #include "system/settings.h"
 #include <string.h>
 
-extern const char log_right_max[];
-extern const char log_right_min[];
-extern const char log_left_max[];
-extern const char log_left_min[];
-extern const char log_right_center[];
-extern const char log_left_center[];
-extern const char log_cal_exit[];
-extern const char notice_cal_end[];
-extern const char trace_cal_end[];
-extern const char log_invalid_stick[];
-extern const char notice_cal_timeout[];
-extern const char log_cal_timeout[];
-extern const char notice_cal_begin[];
-extern const char log_cal_enter[];
-extern const char trace_cal_begin[];
-
 const _Alignas(uint32_t) Pulse calibration_pulse = {0, 64, 64, 300, 0, 1};
 
-Calibration calibration;
-volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
 static StickRecord stick_data;
 static GyroRecord gyro_data;
 
@@ -48,7 +30,7 @@ int valid_stick_record(const StickRecord *record)
 
 void calibration_begin(void)
 {
-    trace_log(trace_cal_begin);
+    trace_log("mbx A CalBeg");
     trigger_guard_init(&calibration.guard);
     stick_begin(&calibration.sticks);
     calibration.lt_min = calibration.rt_min = UINT16_MAX;
@@ -61,8 +43,8 @@ void calibration_begin(void)
     indicate_calibration(1);
     signal_calibration();
     record_event(5, 0, 0);
-    trace_log(log_cal_enter);
-    queue_notice(notice_cal_begin);
+    trace_log("cal enter");
+    queue_notice("CAL_BEGIN");
 }
 
 void calibration_cancel(void)
@@ -83,8 +65,8 @@ void calibration_cancel(void)
     indicate_calibration(0);
     signal_calibration();
     record_event(6, 0, 0);
-    trace_log(log_cal_timeout);
-    queue_notice(notice_cal_timeout);
+    trace_log("cal timeout");
+    queue_notice("CAL_TIMEOUT");
 }
 
 void request_calibration(void)
@@ -125,7 +107,8 @@ void calibration_init(void)
     const StickRecord *stick = stick_record();
     if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {
         stick_load(&calibration.sticks, stick->minimum, stick->maximum, stick->center, 15);
-        trigger_load(&calibration.sticks, stick->lt_min, stick->lt_max, stick->rt_min, stick->rt_max);
+        trigger_load(&calibration.sticks, stick->lt_min, stick->lt_max,
+                     stick->rt_min, stick->rt_max);
     }
     const GyroRecord *gyro = gyro_record();
     if (gyro->signature == GYRO_SIGNATURE)
@@ -141,7 +124,7 @@ void save_stick_calibration(void)
     trigger_limits(&calibration.sticks, &stick_data.lt_min, &stick_data.lt_max,
                    &stick_data.rt_min, &stick_data.rt_max);
     if (stick_data.signature != STICK_SIGNATURE || !valid_stick_record(&stick_data)) {
-        trace_log(log_invalid_stick);
+        trace_log("cal stick invalid");
         return;
     }
     update_record(1, &stick_data, sizeof stick_data, 0);
@@ -160,7 +143,7 @@ void save_gyro_calibration(void)
 
 void calibration_finish(void)
 {
-    trace_log(trace_cal_end);
+    trace_log("mbx A CalEnd");
     stick_finish(&calibration.sticks);
     if (calibration.lt_min < calibration.lt_max || calibration.rt_min < calibration.rt_max) {
         uint16_t lt_min, lt_max, rt_min, rt_max;
@@ -182,15 +165,15 @@ void calibration_finish(void)
     indicate_calibration(0);
     signal_calibration();
     record_event(6, 0, 0);
-    queue_notice(notice_cal_end);
+    queue_notice("CAL_END");
 
     int32_t center[4], low[4], high[4];
     stick_limits(&calibration.sticks, low, high, center, NULL, NULL);
-    trace_log(log_cal_exit);
-    trace_log(log_left_center, center[0], center[1]);
-    trace_log(log_right_center, center[2], center[3]);
-    trace_log(log_left_min, low[0], low[1]);
-    trace_log(log_left_max, high[0], high[1]);
-    trace_log(log_right_min, low[2], low[3]);
-    trace_log(log_right_max, high[2], high[3]);
+    trace_log("cal exit");
+    trace_log("cL %d %d", center[0], center[1]);
+    trace_log("cR %d %d", center[2], center[3]);
+    trace_log("mnL %d %d", low[0], low[1]);
+    trace_log("mxL %d %d", high[0], high[1]);
+    trace_log("mnR %d %d", low[2], low[3]);
+    trace_log("mxR %d %d", high[2], high[3]);
 }

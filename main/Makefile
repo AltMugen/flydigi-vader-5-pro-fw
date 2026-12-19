@@ -33,13 +33,13 @@ MODULES += driver/adc driver/pins system/pins driver/pwm driver/interval driver/
 MODULES += easyflash/easyflash easyflash/ef_env storage/port easyflash/ef_utils
 MODULES += usb/standard usb/control usb/transfer usb/io usb/hardware usb/descriptors \
            usb/regions usb/hid usb/reports usb/power usb/image usb/features
-MODULES += input/debounce input/process input/gauge input/filter input/calibration_update \
-           input/gyro_filter input/stick_filter input/battery input/calibration_messages \
-           input/calibration_defaults input/radius input/rebound_filter input/compensation \
-           protocol/queue input/motion input/controls input/calibration input/gyro \
-           input/stick input/rebound input/triggers input/rebound_messages mapping/handler \
-           mapping/requests mapping/frame input/home input/turbo input/actions input/combo \
-           input/combo_messages input/shortcuts input/remap input/mode
+MODULES += input/debounce input/process input/gauge input/filter input/battery input/motion \
+           input/controls input/calibration input/calibration_update input/gyro_filter \
+           input/stick_filter input/radius input/rebound_filter input/compensation \
+           protocol/queue input/gyro input/stick input/rebound input/triggers \
+           input/rebound_messages mapping/handler mapping/requests mapping/frame input/home \
+           input/turbo input/actions input/combo input/combo_messages input/shortcuts \
+           input/remap input/mode
 MODULES += haptics/channels haptics/defaults haptics/engine haptics/pulse haptics/commands \
            haptics/stats haptics/stream haptics/bands haptics/waveform haptics/rumble \
            haptics/duty haptics/playback haptics/effects haptics/selection haptics/motor \
@@ -64,12 +64,12 @@ MODULES += system/sequence system/power_poll system/power_modes system/power_sta
            system/sleep_policy
 MODULES += mapping/version mapping/merge mapping/transform mapping/interpolate \
            mapping/engine mapping/output mapping/profiling mapping/stages mapping/index \
-           mapping/errors mapping/config mapping/sectors mapping/edit mapping/xmul \
-           mapping/runtime mapping/buttons mapping/events mapping/holds mapping/actions \
-           mapping/activation mapping/result mapping/bindings mapping/macros mapping/turbo \
-           mapping/turbo_owners mapping/layers mapping/motion mapping/zone_actions \
-           mapping/zones mapping/geometry mapping/curves mapping/curve_state mapping/curve \
-           mapping/curve_profile mapping/defaults
+           mapping/config mapping/sectors mapping/edit mapping/xmul mapping/runtime \
+           mapping/buttons mapping/events mapping/holds mapping/actions mapping/activation \
+           mapping/result mapping/bindings mapping/macros mapping/turbo mapping/turbo_owners \
+           mapping/layers mapping/motion mapping/zone_actions mapping/zones mapping/geometry \
+           mapping/curves mapping/curve_state mapping/curve mapping/curve_profile \
+           mapping/defaults
 MODULES += startup/bridges driver/pll
 OBJECTS := $(addprefix $(OUT)/,$(MODULES:=.o))
 ELF := $(OUT)/main.elf

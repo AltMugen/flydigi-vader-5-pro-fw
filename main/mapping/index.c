@@ -1,5 +1,4 @@
 #include "layer.h"
-#include "errors.h"
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -36,16 +35,16 @@ void index_modifiers(void)
 int check_config(const uint8_t *data, uint32_t size)
 {
     if (size < 16) {
-        printf(error_config_short, 16);
+        printf("Error: Binary config too short (need at least %d bytes)\n", 16);
         return 0;
     }
     if (memcmp(data, "XMUL", 4)) {
-        puts(error_magic);
+        puts("Error: Invalid magic number");
         return 0;
     }
     uint8_t version = data[4];
     if (version < 5 || version > 10) {
-        printf(error_version, version, 5, 10);
+        printf("Error: Unsupported version %d (expected %d..%d)\n", version, 5, 10);
         return 0;
     }
     if (version == 10) {
