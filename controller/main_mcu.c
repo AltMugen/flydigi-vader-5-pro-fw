@@ -32,7 +32,7 @@ static void send_gamepad(const FullInput *p)
 {
     XReport report = xinput_report(p);
     filter_axes(report.axes, axis_mode);
-    if (memcmp(&last_xinput_report, &report, XINPUT_SIZE)) {
+    if (memcmp(&last_xinput_report, &report, XINPUT_SIZE) != 0) {
         /* Keep the new report even when EP1 is busy. */
         send_xinput((u8 *)&report, XINPUT_SIZE);
         last_xinput_report = report;
@@ -54,7 +54,7 @@ static void update_desktop(const FullInput *p, u8 groups)
         if ((groups & MOUSE) && (p->dx || scrolling || p->dy)) {
             out->dx = p->dx;
             out->dy = p->dy;
-            wheel = scroll;
+            wheel = (s8)scroll;
             out->mouse = desktop_held.mouse;
             desktop_dirty_mask |= MOUSE;
         }

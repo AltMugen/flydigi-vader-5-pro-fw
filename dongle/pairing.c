@@ -85,7 +85,7 @@ static inline u16 address_crc(const u8 *p, int n)
     while (n--) {
         unsigned v = *p++;
         for (int j = 0; j < 8; ++j) {
-            int bit = (crc ^ v) & 1;
+            unsigned bit = (crc ^ v) & 1;
             crc >>= 1;
             if (bit)
                 crc ^= 0x8408;

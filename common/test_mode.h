@@ -20,7 +20,7 @@ typedef struct {
 STATIC_ASSERT(tone_layout, sizeof(ToneTest) == 4 && offsetof(ToneTest, channel) == 1);
 
 extern ToneTest tone_test;
-void single_tone(u8 level, signed char channel);
+void single_tone(u8 level, s8 channel);
 void read_mode(u8 *power, u8 *channel);
 u8 set_test_mode(u8 command, u8 power, u8 channel);
 
@@ -49,7 +49,7 @@ static inline void stop_tone(void)
 
 static inline void start_tone(void)
 {
-    single_tone(tone_test.power, tone_test.channel);
+    single_tone(tone_test.power, (s8)tone_test.channel);
     tone_test.state = TONE_RUNNING;
 }
 

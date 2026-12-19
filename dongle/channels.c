@@ -9,7 +9,7 @@ enum { MAX_REQUESTED_CHANNEL = 72 };
 volatile u8 channel_index;
 u8 last_request, last_rx_rssi;
 
-void update_channel(u8 *data, u8 n)
+void update_channel(const u8 *data, u8 n)
 {
     if (!link_established || !data[n - 1])
         link_code = RF_SYNC;

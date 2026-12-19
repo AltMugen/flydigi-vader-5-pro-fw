@@ -28,8 +28,9 @@ static inline int send_hid_slot(u8 index)
                 return 0;
             wheel = 0;
             return 1;
+        default:
+            return 0;
     }
-    return 0;
 }
 
 #endif

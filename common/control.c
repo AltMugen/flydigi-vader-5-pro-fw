@@ -42,7 +42,6 @@ typedef struct {
 
 STATIC_ASSERT(setup_size, sizeof(Setup) == EP_CONTROL_SIZE);
 
-static u8 usb_configured;
 static u8 hid_idle_rate;
 static UsbCallback set_report_callback;
 static u16 ep_requested;
@@ -177,6 +176,8 @@ void get_hid_descriptor(void)
             else
                 request_error = 1;
             break;
+        default:
+            break;
     }
     if (ep_bytes_remaining > setup.length)
         ep_bytes_remaining = setup.length;
@@ -266,8 +267,6 @@ void control_request(u8 data)
     usbhw_reset_ctrl_ep_ptr();
     switch (type) {
         case USB_DEVICE:
-            if ((u8)setup.value)
-                usb_configured = 1;
             break;
         case USB_INTERFACE:
             if (code == USB_SET_INTERFACE)

@@ -139,6 +139,8 @@ u8 stage_desktop(const Desktop *s, const Desktop *sent, FullInput *p, u8 *pendin
             case SYSTEM:
                 p->system.bits = s->system.bits;
                 break;
+            default:
+                break;
         }
     }
     if (pending)
@@ -162,6 +164,8 @@ void record_desktop(u8 index, const FullInput *p, Desktop *s)
             break;
         case SLOT_SYSTEM:
             s->system.bits = p->system.bits;
+            break;
+        default:
             break;
     }
 }

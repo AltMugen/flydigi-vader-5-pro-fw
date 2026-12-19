@@ -147,7 +147,7 @@ STATIC_ASSERT(output_caps_size, sizeof xinput_data_short == XINPUT_OUTPUT_SIZE);
 #define DESC(name, field)                                                                          \
     const u8 *get_##name(void)                                                                     \
     {                                                                                              \
-        return (const u8 *)&field;                                                                 \
+        return (const u8 *)&(field);                                                               \
     }
 #define LEN(field, n)                                                                              \
     u16 size_##field(void)                                                                         \
@@ -160,7 +160,7 @@ STATIC_ASSERT(output_caps_size, sizeof xinput_data_short == XINPUT_OUTPUT_SIZE);
 
 #define STRING_DESC(name, field)                                                                   \
     DESC(name, field)                                                                              \
-    LEN(name, field.length)
+    LEN(name, (field).length)
 
 FIXED_DESC(os_string, os_string_descriptor)
 FIXED_DESC(qualifier, device_qualifier)
@@ -194,16 +194,17 @@ const u8 *interface_descriptor(u8 iface, u16 *n)
     if (iface == IF_XINPUT) {
         *n = sizeof configuration_desc.xinput;
         return configuration_desc.xinput;
-    } else if (iface == IF_DESKTOP) {
+    }
+    if (iface == IF_DESKTOP) {
         *n = sizeof configuration_desc.desktop;
         return configuration_desc.desktop;
-    } else if (iface == IF_CONTROLLER) {
+    }
+    if (iface == IF_CONTROLLER) {
         *n = sizeof configuration_desc.controller;
         return configuration_desc.controller;
-    } else {
-        *n = sizeof configuration_desc.vendor;
-        return configuration_desc.vendor;
     }
+    *n = sizeof configuration_desc.vendor;
+    return configuration_desc.vendor;
 }
 
 DESC(language, language_desc)

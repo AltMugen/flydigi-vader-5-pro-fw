@@ -1,0 +1,45 @@
+# Checks shared by `make lint` and the IDE. clang parses the code as Thumb,
+# so findings about code generation do not apply to the TC32 build.
+Checks: >
+  -*,
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  bugprone-*,
+  cert-*,
+  misc-*,
+  performance-*,
+  portability-*,
+  readability-avoid-const-params-in-decls,
+  readability-duplicate-include,
+  readability-else-after-return,
+  readability-inconsistent-declaration-parameter-name,
+  readability-misleading-indentation,
+  readability-misplaced-array-index,
+  readability-non-const-parameter,
+  readability-redundant-control-flow,
+  readability-redundant-declaration,
+  readability-redundant-preprocessor,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-inc-dec-in-conditions,
+  -bugprone-reserved-identifier,
+  -bugprone-signed-bitwise,
+  -bugprone-too-small-loop-variable,
+  -cert-dcl37-c,
+  -cert-dcl51-cpp,
+  -cert-int09-c,
+  -cert-msc30-c,
+  -cert-msc50-cpp,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -misc-include-cleaner,
+  -misc-predictable-rand,
+  -misc-use-internal-linkage,
+  -portability-no-assembler
+# Why some checks are off:
+# - misc-use-internal-linkage: a static RAM function can be inlined into
+#   flash code. tests/test_ram_code.py explains the hazard.
+# - inc-dec-in-conditions: `if (ticks && !--ticks)` is the countdown idiom here.
+# - too-small-loop-variable: u8 counters run over small constant bounds.
+# - rand checks: the SDK's rand() reads the hardware generator.
+# - signed-bitwise, EnumCastOutOfRange, reserved identifiers, int09: SDK
+#   macros and enums.
+HeaderFilterRegex: '(common|controller|dongle|driver)/'

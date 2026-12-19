@@ -29,8 +29,8 @@ struct device_id {
 
 const u8 *get_device(void);
 const u8 *get_language(void);
-const u8 *interface_descriptor(u8 iface, u16 *length);
-const u8 *report_descriptor(u8 iface, u16 *length);
+const u8 *interface_descriptor(u8 iface, u16 *n);
+const u8 *report_descriptor(u8 iface, u16 *n);
 
 #define DECLARE_DESCRIPTOR(name)                                                                   \
     const u8 *get_##name(void);                                                                    \

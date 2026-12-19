@@ -11,6 +11,7 @@ PYTHON ?= python
 else
 PYTHON ?= python3
 endif
+CLANG_TIDY ?= clang-tidy
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
 CALIB := $(F5_SDK)/demo/vendor/common/B80/calibration
@@ -42,7 +43,7 @@ vpath %.c $(TARGET) common driver $(DRIVERS) $(F5_SDK)/common $(CALIB)
 vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
 .PHONY: all help both controller dongle inspect verify clean clean-target
-.PHONY: check check-both check-controller check-dongle compile-commands
+.PHONY: check check-both check-controller check-dongle compile-commands lint lint-both
 all: $(IMAGE).bin
 
 help:
@@ -51,6 +52,7 @@ help:
 	@echo "make -j4 check-both   Run the emulator, clean builds and link tests"
 	@echo "make inspect          Write disassembly and symbols for TARGET=controller or dongle"
 	@echo "make compile-commands Write compile_commands.json for clangd, clang-tidy and CLion"
+	@echo "make lint-both        Run clang-tidy on both targets with the checks in .clang-tidy"
 	@echo "make clean            Remove build products for both targets"
 
 both: controller dongle
@@ -74,6 +76,14 @@ check: all
 # TARGET selects which build the shared sources are analyzed as.
 compile-commands:
 	$(PYTHON) -B tools/compile-commands.py "$(F5_SDK)" "$(F5_BIN)" $(TARGET)
+
+# The shared sources are checked once per target, each time with its defines.
+lint: compile-commands
+	$(CLANG_TIDY) -p . --quiet $(SOURCES)
+
+lint-both:
+	$(MAKE) TARGET=dongle lint
+	$(MAKE) TARGET=controller lint
 
 $(BUILD):
 	@mkdir -p $@

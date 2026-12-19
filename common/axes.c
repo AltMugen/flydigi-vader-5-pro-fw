@@ -22,14 +22,14 @@ static const AxisMode *axis_mode_for(unsigned mode)
 
 static s16 filter_axis(s16 raw, const AxisMode *mode, int offset)
 {
-    s16 value = abs(raw) & mode->mask;
+    s16 value = (s16)(abs(raw) & mode->mask);
     if (raw <= 0)
-        value = -value;
+        value = (s16)-value;
     if (value >= mode->limit)
         return 32767;
     if (value <= -(int)mode->limit)
         return -32768;
-    return value + offset;
+    return (s16)(value + offset);
 }
 
 _attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode)
@@ -38,7 +38,7 @@ _attribute_ram_code_sec_ void filter_axes(u16 *axis, int mode)
         return;
     const AxisMode *filter = axis_mode_for(mode);
     for (int i = 0; i < 4; ++i)
-        axis[i] = filter_axis(axis[i], filter, 0);
+        axis[i] = (u16)filter_axis((s16)axis[i], filter, 0);
 }
 
 /* Alternate a one-unit offset on repeated stick samples. */
@@ -47,5 +47,5 @@ void set_axes(const u16 src[4], s16 dst[4], unsigned mode, unsigned sample)
     const AxisMode *filter = axis_mode_for(mode);
     int offset = (sample & 1) ? -1 : 1;
     for (int i = 0; i < 4; ++i)
-        dst[i] = filter_axis(src[i], filter, offset);
+        dst[i] = filter_axis((s16)src[i], filter, offset);
 }

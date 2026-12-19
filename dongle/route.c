@@ -49,7 +49,7 @@ static void process_input(const Report *report, u8 n)
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
         XReport pad = xinput_report(input);
-        if (memcmp(&last_gamepad, &pad, sizeof pad)) {
+        if (memcmp(&last_gamepad, &pad, sizeof pad) != 0) {
             last_gamepad = pad;
             input_buffer.pad = pad;
             input_ready = 1;
@@ -67,7 +67,7 @@ static void process_input(const Report *report, u8 n)
             desktop_input.dx = input->dx;
             desktop_input.dy = input->dy;
             desktop_input.mouse = desktop_held.mouse;
-            wheel = scroll;
+            wheel = (s8)scroll;
             if (!(dirty_groups & MOUSE))
                 desktop_dirty_mask |= MOUSE;
         }

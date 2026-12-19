@@ -108,10 +108,10 @@ static void select_response(ReplyKind kind)
 {
     /* Leave the timed reply identifiable until its ACK has been processed. */
     if (sent_reply.kind == REPLY_TIMED)
-        next_reply = (Reply){kind, NO_SLOT};
+        next_reply = (Reply){.kind = kind, .slot = NO_SLOT};
     else {
-        next_reply = (Reply){REPLY_NONE, NO_SLOT};
-        sent_reply = (Reply){kind, NO_SLOT, 0, sequence};
+        next_reply = (Reply){.kind = REPLY_NONE, .slot = NO_SLOT};
+        sent_reply = (Reply){.kind = kind, .slot = NO_SLOT, .sequence = sequence};
     }
 }
 
@@ -120,7 +120,7 @@ void schedule_response(void)
     u8 slot = select_pending_slot();
     if (slot != NO_SLOT) {
         Pending *item = &pending[slot];
-        next_reply = (Reply){REPLY_TIMED, slot, item->token};
+        next_reply = (Reply){.kind = REPLY_TIMED, .slot = slot, .token = item->token};
         prepare_reply(item->data.bytes, item->length);
         return;
     }
@@ -159,7 +159,7 @@ _attribute_ram_code_sec_ void commit_response(void)
     Reply reply = staged_reply;
     if (reply.kind == REPLY_NONE)
         return;
-    staged_reply = (Reply){REPLY_NONE, NO_SLOT};
+    staged_reply = (Reply){.kind = REPLY_NONE, .slot = NO_SLOT};
     if (reply.kind == REPLY_TIMED) {
         if (matches_pending(reply))
             ++pending[reply.slot].attempts;
@@ -168,7 +168,7 @@ _attribute_ram_code_sec_ void commit_response(void)
             reply.slot = NO_SLOT;
         }
     } else
-        next_reply = (Reply){REPLY_NONE, NO_SLOT};
+        next_reply = (Reply){.kind = REPLY_NONE, .slot = NO_SLOT};
     sent_reply = reply;
 }
 
@@ -199,10 +199,10 @@ _attribute_ram_code_sec_ void acknowledge_response(u8 seq)
                 pending[sent.slot].active = 0;
             if (next_reply.kind == REPLY_TIMED && sent.slot == next_reply.slot &&
                 sent.token == next_reply.token) {
-                next_reply = (Reply){REPLY_SHORT, NO_SLOT};
+                next_reply = (Reply){.kind = REPLY_SHORT, .slot = NO_SLOT};
                 short_reply();
             }
         }
     }
-    sent_reply = (Reply){REPLY_NONE, NO_SLOT};
+    sent_reply = (Reply){.kind = REPLY_NONE, .slot = NO_SLOT};
 }

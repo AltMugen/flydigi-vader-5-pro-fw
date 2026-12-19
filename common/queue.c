@@ -61,7 +61,7 @@ int queue_command(Queue *q, const u8 *p, int n)
     const Command *first = queue_front(q);
     int changed = !first || memcmp(first, &msg, n) != 0;
     if (changed)
-        queue_push(q, &msg, n + offsetof(Command, data));
+        queue_push(q, &msg, n + (int)offsetof(Command, data));
 #ifdef F5_CONTROLLER
     irq_restore(irq);
 #endif

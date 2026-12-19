@@ -44,6 +44,8 @@ u8 set_test_mode(u8 command, u8 power, u8 channel)
             stop_tone();
             tone_test.state = TONE_IDLE;
             break;
+        default:
+            break;
     }
     return 1;
 }
