@@ -9,7 +9,7 @@ volatile u32 tx_power_timer;
 
 _attribute_ram_code_sec_ void radio_power(void)
 {
-    if (power_ctrl_state > 1) {
+    if (power_ctrl_state > SETTLE_RESTORE) {
         RF_TX_SETTLE_LO = TX_FAST_SETTLE_US - 1;
         RF_FRONT_END |= TX_FAST_SETTLE;
         RF_RX_SETTLE_LO = RX_FAST_SETTLE_US - 1;
@@ -69,14 +69,14 @@ _attribute_ram_code_sec_ void power_tick(void)
     u32 previous = tx_power_timer;
     if (reg_system_tick - previous > 2 * CLOCK_16M_SYS_TIMER_CLK_1S) {
         tx_power_timer = reg_system_tick;
-        power_ctrl_state = 1;
+        power_ctrl_state = SETTLE_RESTORE;
     }
 }
 
 _attribute_ram_code_sec_ void power_change(void)
 {
-    if (power_ctrl_state == 1)
-        power_ctrl_state = 0;
+    if (power_ctrl_state == SETTLE_RESTORE)
+        power_ctrl_state = SETTLE_NORMAL;
     else
-        power_ctrl_state = 2;
+        power_ctrl_state = SETTLE_FAST;
 }

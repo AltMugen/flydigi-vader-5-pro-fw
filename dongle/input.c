@@ -103,7 +103,7 @@ static inline void service_replies(void)
             cmd->length = REPORT_SIZE;
         u8 report[REPLY_CAPACITY] = {0};
         memcpy(report, cmd->data, cmd->length);
-        if (send_controller(report, cmd->length) == 1)
+        if (send_controller(report, cmd->length))
             queue_pop(&usb_reply_queue);
     } else if (ef_ready) {
         /* A busy endpoint still consumes the pending report in this release. */
@@ -135,12 +135,9 @@ static inline void track_motion(void)
 static inline void service_gamepad(void)
 {
     filter_axes(input_buffer.pad.axes, axis_filter_mode);
-    int ok = send_xinput(input_buffer.xinput, XINPUT_SIZE);
-    if (ok == 1) {
-        if (receiver_config.report_stats == REPORT_STATS_RUNNING)
-            count_report(REPORT_SENT);
-    } else if (receiver_config.report_stats == REPORT_STATS_RUNNING)
-        count_report(REPORT_BUSY);
+    int sent = send_xinput(input_buffer.xinput, XINPUT_SIZE);
+    if (receiver_config.report_stats == REPORT_STATS_RUNNING)
+        count_report(sent ? REPORT_SENT : REPORT_BUSY);
     input_ready = 0;
     track_motion();
 }

@@ -38,8 +38,8 @@ static inline void use_access_code(u32 id, u8 tag)
     RF_ACCESS_BYTE = id;
 }
 
-/* 0: normal settle times. 1: return to normal on the next change.
- * 2: shortened settle times. */
+/* SETTLE_RESTORE returns to the normal settle times on the next change. */
+enum { SETTLE_NORMAL, SETTLE_RESTORE, SETTLE_FAST };
 extern int power_ctrl_state;
 extern volatile u32 tx_power_timer;
 
@@ -58,7 +58,7 @@ static inline void init_settle_times(void)
 
 static inline void init_radio_power(void)
 {
-    power_ctrl_state = 0;
+    power_ctrl_state = SETTLE_NORMAL;
     tx_power_timer = clock_time() | 1;
     init_rx_fast_settle();
     RF_FRONT_END &= ~RX_FAST_SETTLE;

@@ -46,12 +46,12 @@ void service_radio(void)
                     use_access_code(receiver_id, DATA_ACCESS_TAG);
                 }
                 rf_set_tx_rx_off();
-                if (power_ctrl_state == 2) {
-                    power_ctrl_state = 1;
+                if (power_ctrl_state == SETTLE_FAST) {
+                    power_ctrl_state = SETTLE_RESTORE;
                     radio_power();
                     start_response(1);
                 } else {
-                    power_ctrl_state = 1;
+                    power_ctrl_state = SETTLE_RESTORE;
                     radio_power();
                     tune(channel_index);
                     rf_set_rxmode();

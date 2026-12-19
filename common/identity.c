@@ -3,13 +3,14 @@
 #include "storage.h"
 #include "update.h"
 
-DeviceInfo device_info = {.signature = 0x01020304};
+enum { DEVICE_SIGNATURE = 0x01020304 };
+
+DeviceInfo device_info = {.signature = DEVICE_SIGNATURE};
 
 void fill_random(int n, u8 *dst)
 {
-    int i = 0;
     u32 value = 0;
-    for (; i < n; i++) {
+    for (int i = 0; i < n; i++) {
         if (!(i & 3))
             value = rand();
         dst[i] = value;

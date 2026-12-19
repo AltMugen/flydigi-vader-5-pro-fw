@@ -33,25 +33,6 @@ int desktop_empty(const Desktop *s)
            group_empty(SYSTEM, s);
 }
 
-int input_empty(u8 group, const FullInput *s, u8 high)
-{
-    switch (group) {
-        case MOUSE:
-            return !s->mouse;
-        case KEYBOARD:
-            return !s->mods && !s->key[0] && !s->key[1] && !s->key[2];
-        case CONSUMER:
-            return !s->consumer;
-        case SYSTEM: {
-            u16 sys = s->system.bits;
-            ((u8 *)&sys)[1] = high;
-            return !sys;
-        }
-        default:
-            return 1;
-    }
-}
-
 int group_equal(u8 group, const Desktop *a, const Desktop *b)
 {
     switch (group) {
@@ -69,38 +50,22 @@ int group_equal(u8 group, const Desktop *a, const Desktop *b)
     }
 }
 
+/* Take each reported group as it is. The system keys get their high byte
+ * from the caller, because a short report does not carry it. */
 void merge_desktop(u8 groups, const FullInput *p, u8 high, Desktop *held_state)
 {
-    if (groups & MOUSE) {
-        if (input_empty(MOUSE, p, high))
-            held_state->mouse = 0;
-        else
-            held_state->mouse = p->mouse;
-    }
+    if (groups & MOUSE)
+        held_state->mouse = p->mouse;
     if (groups & KEYBOARD) {
-        if (input_empty(KEYBOARD, p, high)) {
-            held_state->mods = 0;
-            for (size_t i = 0; i < sizeof held_state->key; i++)
-                held_state->key[i] = 0;
-        } else {
-            held_state->mods = p->mods;
-            for (size_t i = 0; i < sizeof held_state->key; i++)
-                held_state->key[i] = p->key[i];
-        }
+        held_state->mods = p->mods;
+        for (size_t i = 0; i < sizeof held_state->key; i++)
+            held_state->key[i] = p->key[i];
     }
-    if (groups & CONSUMER) {
-        if (input_empty(CONSUMER, p, high))
-            held_state->consumer = 0;
-        else
-            held_state->consumer = p->consumer;
-    }
+    if (groups & CONSUMER)
+        held_state->consumer = p->consumer;
     if (groups & SYSTEM) {
-        if (input_empty(SYSTEM, p, high))
-            held_state->system.bits = 0;
-        else {
-            held_state->system.low = p->system.low;
-            held_state->system.high = high;
-        }
+        held_state->system.low = p->system.low;
+        held_state->system.high = high;
     }
 }
 

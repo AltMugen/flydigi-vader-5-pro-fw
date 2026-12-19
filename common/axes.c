@@ -1,3 +1,4 @@
+/* Stick axis filters: mask the low bits and saturate near full deflection. */
 #include <stdlib.h>
 #include "axes.h"
 

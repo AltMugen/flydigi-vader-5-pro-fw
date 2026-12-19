@@ -15,8 +15,6 @@ static inline int update_report_cache(u8 *length, const u8 *report, u8 n)
         return 1;
     }
 
-    /* The equal-length path also stores the length before comparing bytes. */
-    *length = n;
     int changed = 0;
     for (u8 i = 0; i < n; i++) {
         if (report[i] != last_radio_report[i]) {

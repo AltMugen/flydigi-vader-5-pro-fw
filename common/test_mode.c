@@ -3,7 +3,7 @@
 #include "test_mode.h"
 #include "usb_device.h"
 
-ToneTest tone_test = {.state = TONE_IDLE};
+ToneTest tone_test;
 
 static void enable_test_mode(int enabled)
 {

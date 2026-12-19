@@ -33,14 +33,16 @@ static inline int test_mode_active(void)
 #ifdef F5_CONTROLLER
     return app_config.mode == MODE_EMI;
 #else
-    return receiver_config.test_enabled == 1;
+    return receiver_config.test_enabled;
 #endif
 }
+
+enum { TONE_STOP_SETTLE_US = 50 * 1000 };
 
 static inline void stop_tone(void)
 {
     rf_emi_stop();
-    sleep_us(50 * 1000);
+    sleep_us(TONE_STOP_SETTLE_US);
 }
 
 static inline void start_tone(void)
