@@ -30,7 +30,7 @@ u8 status_byte(void)
     if (state != HOP_REQUEST || index >= CHANNEL_COUNT || IS_FIXED_HOP(index))
         return 0;
     u8 value = hop_channels[index];
-    if (rf_hop_phase == 1)
+    if (rf_hop_phase)
         value |= HOP_TOGGLE_BIT;
     return value;
 }

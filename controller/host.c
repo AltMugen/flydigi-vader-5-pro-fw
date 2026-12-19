@@ -1,4 +1,4 @@
-/* UART setup, transport selection and timed USB reports. */
+/* Transport selection and the output reports of the USB host. */
 #include <string.h>
 #include "driver.h"
 #include "host.h"
@@ -6,6 +6,7 @@
 #include "usb_hid.h"
 #include "settings.h"
 #include "repeat_tick.h"
+#include "pins.h"
 
 static DesktopPath previous_path = PATH_UNSET;
 
@@ -87,21 +88,6 @@ int output_active(void)
     return output_flags != 0;
 }
 
-void configure_uart(void)
-{
-    uart_recbuff_init((u8 *)&uart_rx_frame, sizeof(uart_rx_frame));
-    uart_gpio_set(GPIO_PA6, GPIO_PA7);
-    uart_reset();
-    uart_init_baudrate(1500000, SYSTEM_CLOCK_HZ, PARITY_NONE, STOP_BIT_ONE);
-    uart_dma_enable(1, 1);
-    reg_irq_mask |= FLD_IRQ_DMA_EN;
-    reg_dma_rx_rdy0 = FLD_DMA_IRQ_UART_RX;
-    reg_dma_chn_irq_msk |= FLD_DMA_IRQ_UART_RX;
-    uart_mask_tx_done_irq_enable();
-    uart_mask_error_irq_enable();
-    reg_irq_mask |= FLD_IRQ_UART_EN;
-}
-
 /* When both motors stop, send two more copies of the stop report. */
 void remember_output(const Report *p, u8 n)
 {
@@ -142,7 +128,7 @@ void update_path(void)
 {
     if (app_config.mode == MODE_EMI)
         return;
-    if (!gpio_read(GPIO_PB6)) {
+    if (!gpio_read(RADIO_SELECT_PIN)) {
         if ((reg_usb_host_conn & BIT(7)) && (reg_irq_src & FLD_IRQ_USB_PWDN_EN) &&
             (reg_usb_mdev & BIT(2))) {
             if (desktop_active != PATH_USB_IRQ) {

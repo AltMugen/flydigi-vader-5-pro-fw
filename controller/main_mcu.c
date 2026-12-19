@@ -1,4 +1,5 @@
 /* Parse UART input and dispatch controller reports. */
+#include <string.h>
 #include "driver.h"
 #include "main_mcu.h"
 #include "host.h"
@@ -7,19 +8,12 @@
 #include "settings.h"
 #include "report_cache.h"
 #include "axes.h"
-#include <stdbool.h>
-#include <string.h>
+#include "pins.h"
 
-UartReport uart_rx_frame = {.n = 0};
+enum { MAIN_MCU_BAUD = 1500000 };
+
+UartReport uart_rx_frame;
 static UartReport uart_tx_frame;
-
-_attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)
-{
-    uart_tx_frame.n = size;
-    memcpy(uart_tx_frame.payload, data, size);
-    uart_send_dma((u8 *)&uart_tx_frame);
-}
-
 static XReport last_xinput_report;
 u8 last_report_length;
 /* A single UART interrupt can invalidate a foreground packet copy. */
@@ -27,6 +21,28 @@ volatile u8 uart_revision;
 
 static Command command_storage[COMMAND_SLOTS];
 Queue radio_command_queue = QUEUE_INIT(command_storage);
+
+void configure_uart(void)
+{
+    uart_recbuff_init((u8 *)&uart_rx_frame, sizeof(uart_rx_frame));
+    uart_gpio_set(MAIN_MCU_TX_PIN, MAIN_MCU_RX_PIN);
+    uart_reset();
+    uart_init_baudrate(MAIN_MCU_BAUD, SYSTEM_CLOCK_HZ, PARITY_NONE, STOP_BIT_ONE);
+    uart_dma_enable(1, 1);
+    reg_irq_mask |= FLD_IRQ_DMA_EN;
+    reg_dma_rx_rdy0 = FLD_DMA_IRQ_UART_RX;
+    reg_dma_chn_irq_msk |= FLD_DMA_IRQ_UART_RX;
+    uart_mask_tx_done_irq_enable();
+    uart_mask_error_irq_enable();
+    reg_irq_mask |= FLD_IRQ_UART_EN;
+}
+
+_attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)
+{
+    uart_tx_frame.n = size;
+    memcpy(uart_tx_frame.payload, data, size);
+    uart_send_dma((u8 *)&uart_tx_frame);
+}
 
 static void send_gamepad(const FullInput *p)
 {

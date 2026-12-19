@@ -1,9 +1,9 @@
 /* USB HID reports for the vendor and desktop interfaces. */
+#include <string.h>
 #include "driver.h"
 #include "app.h"
 #include "usb_endpoint.h"
 #include "report_cache.h"
-#include <string.h>
 
 u8 last_radio_report[REPORT_SIZE];
 

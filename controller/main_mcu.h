@@ -18,6 +18,7 @@ extern Queue radio_command_queue;
 extern volatile u8 uart_revision;
 extern u8 last_report_length;
 
+void configure_uart(void);
 void uart_irq(void);
 void uart_reply(u8 size, const void *data);
 int parse_input(void);

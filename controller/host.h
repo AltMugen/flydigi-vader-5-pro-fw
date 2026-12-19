@@ -18,6 +18,5 @@ void expire_output(void);
 int output_active(void);
 void remember_output(const Report *p, u8 n);
 void repeat_output(void);
-void configure_uart(void);
 
 #endif

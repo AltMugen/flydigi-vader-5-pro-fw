@@ -125,7 +125,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
     acknowledge_response(p[n - RF_TRAILER_SIZE]);
     if (n <= 4)
         return;
-    if (receiver_config.channel_stats == 1)
+    if (receiver_config.channel_stats)
         sample_channel();
     if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
         const Report *report = (const Report *)p;

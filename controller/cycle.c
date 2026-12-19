@@ -12,17 +12,26 @@
 #include "update.h"
 #include "diagnostics.h"
 #include "test_mode.h"
+#include "pins.h"
 
 /* Constants for the EE/F0 link report sent over UART. */
 enum { TRANSPORT_USB = 1, TRANSPORT_RADIO = 2 };
 enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
 typedef enum { STATUS_UNSET, STATUS_UNSYNCED, STATUS_PAIRING, STATUS_SYNCED } ConnectionStatus;
 
-enum { NOTIFY_INTERVAL_US = 500 * 1000, WAKE_DEBOUNCE_US = 10 * 1000 };
+enum {
+    NOTIFY_INTERVAL_US = 500 * 1000,
+    WAKE_DEBOUNCE_US = 10 * 1000,
+    /* Packet counts and channel statistics are both sampled once a second. */
+    SAMPLE_INTERVAL_US = 1000 * 1000
+};
 
 u32 system_notify_time, sample_start;
-
+u8 link_status_reports, startup_pending;
 static u32 channel_stats_tick;
+static ConnectionStatus last_connection_status = STATUS_UNSET;
+/* A change of mode triggers an EE/F0 report. */
+static ControllerMode previous_mode = MODE_RADIO;
 
 void restart_packet_counts(ControllerCountState next)
 {
@@ -34,13 +43,6 @@ void restart_packet_counts(ControllerCountState next)
         sample_start = clock_time();
     }
 }
-static ConnectionStatus last_connection_status = STATUS_UNSET;
-u8 link_status_reports;
-
-u8 startup_pending;
-
-/* A change of mode triggers an EE/F0 report. */
-static ControllerMode previous_mode = MODE_RADIO;
 
 static void send_link_status(void)
 {
@@ -70,7 +72,7 @@ static void send_link_status(void)
 
 static inline void notify_controller(void)
 {
-    if (startup_pending == 1) {
+    if (startup_pending) {
         if (!clock_time_exceed(system_notify_time, NOTIFY_INTERVAL_US))
             return;
         system_notify_time = clock_time();
@@ -80,7 +82,7 @@ static inline void notify_controller(void)
     }
 
     int mode_changed = 0;
-    if (app_config.forget_peer == 1) {
+    if (app_config.forget_peer) {
         clear_receiver_id();
         drop_link();
         radio_link_state = LINK_PAIRING;
@@ -96,7 +98,7 @@ static inline void notify_controller(void)
             if (!peer_synced) {
                 if (last_connection_status != STATUS_UNSYNCED)
                     app_config.notify = 1;
-            } else if (peer_synced == 1 && last_connection_status != STATUS_SYNCED)
+            } else if (last_connection_status != STATUS_SYNCED)
                 app_config.notify = 1;
         }
     }
@@ -114,7 +116,7 @@ static inline void update_packet_counts(void)
     if (app_config.packet_counts == COUNTS_OFF)
         return;
     if (app_config.packet_counts == COUNTS_RUNNING) {
-        if (!clock_time_exceed(sample_start, 1000 * 1000))
+        if (!clock_time_exceed(sample_start, SAMPLE_INTERVAL_US))
             return;
         DiagnosticReport cmd = {{SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, DIAG_SAMPLE}};
         cmd.packets.controller_tx = counter_bytes(packet_counter.sent + 1);
@@ -130,10 +132,10 @@ static inline void update_packet_counts(void)
 
 static inline void update_channel_stats(void)
 {
-    if (!clock_time_exceed(channel_stats_tick, 1000 * 1000))
+    if (!clock_time_exceed(channel_stats_tick, SAMPLE_INTERVAL_US))
         return;
     channel_stats_tick = clock_time();
-    if (app_config.channel_stats == 1 && !queue_size(&radio_command_queue)) {
+    if (app_config.channel_stats && !queue_size(&radio_command_queue)) {
         DiagnosticReport cmd = {{SYNC_FIRST, SYNC_SECOND, CMD_CHANNEL_STATS, DIAG_SAMPLE}};
         cmd.link.timeouts = counter_bytes(rx_window_timeouts);
         for (int i = 0; i < CHANNEL_COUNT; i++)
@@ -173,10 +175,10 @@ static inline void service_controller(void)
 
 static void check_sleep(void)
 {
-    if (app_config.mode == MODE_EMI || gpio_read(GPIO_PB0))
+    if (app_config.mode == MODE_EMI || gpio_read(WAKE_PIN))
         return;
     sleep_us(WAKE_DEBOUNCE_US);
-    if (!gpio_read(GPIO_PB0)) {
+    if (!gpio_read(WAKE_PIN)) {
         usb_dp_pullup_en(0);
         cpu_sleep_wakeup_and_longsleep(DEEPSLEEP_MODE, PM_WAKEUP_PAD, PM_TICK_STIMER_16M, 0);
     }

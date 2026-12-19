@@ -53,10 +53,11 @@ static PairPacket pair_packet _attribute_aligned_(4) = {
 
 /* Only the foreground changes next_slot. The timer may consume the
  * published slot at any point while the other one is being filled. */
-/* Kept out of line so that it stays in RAM code. */
-static _attribute_no_inline_ void parse_response(void);
 static Packet tx[2] _attribute_aligned_(4);
 static u8 next_slot;
+
+/* Kept out of line so that it stays in RAM code. */
+static _attribute_no_inline_ void parse_response(void);
 
 static int valid_peer_id(u32 id)
 {
@@ -292,9 +293,8 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
         }
         if (p->report.command == CMD_PACKET_COUNTS) {
             if (p->report.value == DIAG_START) {
-                if (app_config.packet_counts == COUNTS_OFF) {
+                if (app_config.packet_counts == COUNTS_OFF)
                     restart_packet_counts(COUNTS_RUNNING);
-                }
             } else if (p->report.value == DIAG_STOP)
                 app_config.packet_counts = COUNTS_OFF;
             return;
