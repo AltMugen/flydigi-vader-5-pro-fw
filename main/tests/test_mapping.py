@@ -637,6 +637,55 @@ def check_modifiers(fw):
     print("Modifier passthrough, consumed buttons and reindexing passed")
 
 
+def check_binding(fw):
+    binding = BUFFER + 1024
+    target = binding + 4
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+
+    def query(data, expected, button=5, status=0):
+        write(BUFFER, data)
+        for result in (target, 0):
+            write(binding, b"?" * 5)
+            assert fw.call(0x0802a398, BUFFER, len(data), button, binding, result) == status & 0xffffffff
+            kind, code = expected
+            assert read(binding, 5) == struct.pack("<IB", kind, code if result else ord("?"))
+
+    for version in (5, 7, 8, 10):
+        header = b"XMUL" + bytes([version]) + bytes(19) + bytes([1, 0, 0, 0])
+
+        def record(*groups):
+            packet = header + struct.pack("<BBHHxx", 0, 0, len(groups), 0)
+            for source, actions in groups:
+                packet += bytes([source, len(actions), 0, 0])
+                for action in actions:
+                    packet += bytes([0, *action]) + bytes(version >= 8)
+            return packet
+
+        none = (0, 255)
+        query(record(), none)
+        query(record((5, [])), none)
+        query(record((4, [(0, 1, 0)])), none)
+        query(record((5, [(0, 14, 0)])), (1, 255))
+        for side in range(2):
+            for index, (x, y) in enumerate(((0, 1), (0, 128), (255, 0), (127, 0))):
+                query(record((5, [(42 + side, x, y)])), (4, 4 * side + index))
+            for x, y in [(0, 0), (1, 2)]:
+                query(record((5, [(42 + side, x, y)])), (3, 255))
+
+        # The last valid ID wins within the highest-priority action class.
+        keys = (5, [(1, 2, 0), (0, 7, 0), (42, 3, 0)])
+        query(record(keys), (1, 7))
+        turbo = (5, [(10, 1, 0), (10, 4, 0), (10, 15, 0)])
+        packet = record(turbo, keys)
+        query(packet, (2, 4))
+        for n in range(28, len(packet)):
+            query(packet[:n], none, status=-4)
+    query(bytes(28), none, status=-1)
+    query(b"XMUL" + bytes(24), none, status=-3)
+    assert fw.call(0x0802a398, BUFFER, 28, 24, binding, target) == 0xfffffffb
+    print("XMUL binding priority, stick directions and optional target passed")
+
+
 def check_grip_curves(fw):
     size = BUFFER + 3072
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
@@ -788,5 +837,6 @@ if __name__ == "__main__":
     check_modifiers(Firmware(elf))
     check_load_mapping(Firmware(elf))
     check_grip_curves(Firmware(elf))
+    check_binding(Firmware(elf))
     check_layer(Firmware(elf))
     check_layer_switch(Firmware(elf))
