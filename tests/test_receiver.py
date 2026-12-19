@@ -512,6 +512,32 @@ def feedback(trace):
         assert ram[cache + 3:cache + 5] == bytes(cached)
 
 
+def short_host_reports(trace):
+    # A report shorter than the prefix and command is ignored. A longer one is
+    # padded with zeros and never completed by the report before it.
+    src = SCRATCH
+    frame = offset("host_frame")
+    ram = initial()
+    full = bytes.fromhex("5a a5 12 06") + bytes(range(0x40, 0x5C))
+    ram[src:src + 32] = full
+    trace.run("handle_output", ram, RAM + src, 32)
+    assert ram[frame:frame + 36] == full + bytes(4)
+    for length in (0, 1, 2):
+        before = ram[:]
+        trace.run("handle_output", ram, RAM + src, length)
+        assert ram == before, length
+    for length in (3, 5, 31):
+        trace.run("handle_output", ram, RAM + src, length)
+        assert ram[frame:frame + 36] == full[:length] + bytes(36 - length), length
+    # Two bytes of an XInput report cannot borrow the earlier motor values.
+    ram = initial()
+    ram[src:src + 8] = bytes([0, 8, 0, 0x55, 0x66, 0, 0, 0])
+    trace.run("handle_output", ram, RAM + src, 8)
+    ram[src:src + 8] = bytes([0, 8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+    trace.run("handle_output", ram, RAM + src, 3)
+    assert ram[frame:frame + 8] == bytes([0, 8, 0xFF, 0, 0, 0, 0, 0])
+
+
 def usb_feedback(trace):
     # Only a BA command at the front can be replaced during initial attachment.
     for command in (None, 0x53, 0xBA):
@@ -857,6 +883,7 @@ if __name__ == "__main__":
     desktop(trace)
     desktop_send_is_atomic(trace)
     feedback(trace)
+    short_host_reports(trace)
     usb_feedback(trace)
     repeat_feedback(trace)
     reconnect(trace)

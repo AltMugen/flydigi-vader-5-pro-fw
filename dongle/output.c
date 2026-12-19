@@ -19,7 +19,6 @@ typedef enum {
 } ReconnectState;
 
 static ReconnectState reconnect_state;
-static u8 usb_report_len;
 OutputBuffer output_data, vibration_packet;
 u8 output_frame_length, vibration_ready, vibration_length;
 
@@ -32,6 +31,7 @@ typedef union {
     Report report;
 } HostFrame;
 STATIC_ASSERT(host_frame_size, sizeof(HostFrame) == 36);
+enum { MIN_HOST_FRAME = offsetof(Report, command) + 1 };
 static HostFrame host_frame;
 
 static void reconnect(void)
@@ -43,8 +43,6 @@ static void reconnect(void)
 
 static void handle_rumble(void)
 {
-    if (!usb_report_len)
-        return;
     const XOutput *motors = &host_frame.motors;
     u8 result = 0;
     if (!motors->id && motors->length == XINPUT_OUTPUT_SIZE) {
@@ -78,11 +76,13 @@ static void handle_rumble(void)
 
 void handle_output(const u8 *src, u32 len)
 {
-    if (len > sizeof host_frame)
+    /* The shortest report holds the two prefix bytes and a command. Clear the
+     * rest so that a short report is not completed by the one before it. */
+    if (len < MIN_HOST_FRAME || len > sizeof host_frame)
         return;
     u8 n = len;
-    usb_report_len = n;
     memcpy(host_frame.bytes, src, n);
+    memset(host_frame.bytes + n, 0, sizeof host_frame - n);
     if (host_frame.bytes[0] == SYNC_FIRST && host_frame.bytes[1] == SYNC_SECOND) {
         u8 cmd = host_frame.report.command;
         if (cmd == CMD_CHANNEL_REPORT) {
