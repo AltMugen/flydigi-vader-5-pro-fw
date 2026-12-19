@@ -5,7 +5,7 @@
 #include "runtime.h"
 
 typedef struct {
-    uint8_t invert_x, invert_y, clamp, enabled;
+    _Bool invert_x, invert_y, clamp, enabled;
 } StickOptions;
 
 typedef struct {

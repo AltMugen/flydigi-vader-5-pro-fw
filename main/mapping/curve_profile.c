@@ -207,13 +207,12 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
     default_curves(&profile);
 
     StickRecord left = {0}, right = {0};
-    MotionRecord motion = {0};
-    motion.options.axis_x = 1;
-    motion.options.axis_y = 2;
-    motion.options.margin = 32;
-    for (int i = 0; i < 4; ++i)
-        motion.keys[i].key = UINT8_MAX;
-    _Bool have_left = 0, have_right = 0, have_motion = 0;
+    MotionRecord motion = {
+        .options = {.axis_x = 1, .axis_y = 2, .margin = 32},
+        .keys = {{0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}}
+    };
+
+    unsigned have_left = 0, have_right = 0, have_motion = 0;
 
     const uint8_t lengths[] = {
         [CURVE_LEFT_STICK] = 12, [CURVE_RIGHT_STICK] = 12,
@@ -225,7 +224,7 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
     /* Skip unknown tags and empty payloads. A truncated record ends
      * the scan without discarding the valid records that preceded it. */
     while (offset < size && offset + 2 <= size) {
-        uint8_t tag = data[offset++];
+        unsigned tag = data[offset++];
         uint8_t length = data[offset++];
         if (tag == UINT8_MAX || offset + length > size)
             break;
@@ -306,7 +305,7 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
     }
     if (__builtin_expect_with_probability(have_motion != 0, 1, 0.5) && valid_curve(&motion.curve)) {
         setup_motion_curve(&motion.curve, &profile.gyro.curve, motion.options.target);
-        profile.gyro.invert = motion.invert;
+        memcpy(&profile.gyro.invert, &motion.invert, sizeof motion.invert);
         memcpy(&profile.gyro.options, &motion.options, sizeof(motion.options));
         for (int i = 0; i < 4; ++i)
             profile.gyro.keys[i] = motion.keys[i];
