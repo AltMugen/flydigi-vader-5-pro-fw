@@ -14,7 +14,7 @@ STATIC_ASSERT(motion_state_size, sizeof(MotionState) == 1);
 
 extern InputBuffer input_buffer;
 extern u8 input_ready, dinput_ready, dinput_data[40], stick_resolution;
-extern u8 desktop_idle_frames, dirty_groups;
+extern u8 desktop_idle_frames;
 extern u16 input_expiry_ticks;
 extern u8 version_reply_needed;
 extern MotionState motion_state;

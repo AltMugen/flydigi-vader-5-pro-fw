@@ -76,8 +76,9 @@ void score_channels(void)
 
 void drop_link(void)
 {
-    rf_hop_position = 0;
+    /* Stop the timer from hopping before the position returns to the start. */
     peer_synced = 0;
+    rf_hop_position = 0;
     active_ticks = 0;
     link_seen = 0;
     reset_channels();

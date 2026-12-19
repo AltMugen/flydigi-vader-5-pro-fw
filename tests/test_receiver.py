@@ -420,25 +420,37 @@ def desktop(trace):
         assert usb(trace, ram, endpoint=2, tick=i * 16001) == expected
 
 
-def compare_desktop(trace):
-    # The EE packet also contains relative motion between mouse and keyboard.
-    # Motion is not part of the held state.
-    held, full = symbols["desktop_held"], symbols["desktop_input"]
-    fields = ((16, 2), (21, 4), (22, 4), (23, 4), (24, 4), (25, 8), (26, 16), (27, 16))
-    for bits, change in product(range(16), (None, *range(len(fields)))):
-        mask = bits << 1
-        ram = initial()
-        ram[full - RAM:full - RAM + 28] = bytes(range(1, 29))
-        for i, (pos, _) in enumerate(fields):
-            ram[held - RAM + i] = ram[full - RAM + pos]
-        expected = mask
-        if change is not None:
-            ram[held - RAM + change] ^= 1
-            expected &= ~fields[change][1]
-        writes, _ = trace.run("matched_groups", ram, mask, held, full, result=expected)
-        assert not writes
-    for a, b in ((0, full), (held, 0)):
-        trace.run("matched_groups", initial(), 0x1E, a, b, result=0)
+def desktop_send_is_atomic(trace):
+    # The radio interrupt stages key and mouse state in the variables the
+    # main loop sends from. Sending, recording and clearing the pending bit
+    # must happen with interrupts off, and the endpoint write with them.
+    shared = [
+        (symbols[name], size)
+        for name, size in (("desktop_reported", 8), ("desktop_dirty_mask", 1), ("next_desktop", 1),
+                           ("desktop_held", 8), ("desktop_input", 28))
+    ]
+    ram = initial()
+    report = bytearray(32)
+    report[:5] = b"\x5a\xa5\xee\x10\x1e"
+    report[24:31] = bytes([2, 4, 5, 6, 0x17, 0xBA, 0xCC])
+    report[-1] = sum(report[2:-1]) & 255
+    receive(trace, ram, report + bytes(2))
+    groups = bin(ram[offset("desktop_dirty_mask")]).count("1")
+    assert groups == 3
+    for i in range(2, 7):
+        writes, _ = trace.run("service_input", ram, tick=i * 16001)
+        enabled, masked, guarded = 1, 0, 0
+        for address, _, value in writes:
+            if address == IRQ_ENABLE:
+                enabled = value & 1
+                masked += not enabled
+            elif address in (EP_DATA + 2, EP_CTRL + 2) or any(
+                    start <= address < start + size for start, size in shared):
+                assert not enabled, (i, hex(address))
+                guarded += 1
+        assert masked == 1 and enabled == 1, (i, masked, enabled)
+        assert bool(guarded) == (i < 2 + groups), (i, guarded)
+    assert not ram[offset("desktop_dirty_mask")]
 
 
 def feedback(trace):
@@ -808,7 +820,7 @@ if __name__ == "__main__":
     motion(trace)
     motion_limits(trace)
     desktop(trace)
-    compare_desktop(trace)
+    desktop_send_is_atomic(trace)
     feedback(trace)
     usb_feedback(trace)
     repeat_feedback(trace)

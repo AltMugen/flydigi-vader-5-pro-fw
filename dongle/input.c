@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "timer.h"
+#include "irq.h"
 #include "settings.h"
 #include "radio.h"
 #include "status.h"
@@ -20,7 +21,7 @@ u8 stick_resolution = 2;
 u8 input_ready, dinput_ready, dinput_data[40];
 u8 version_reply_needed;
 static VersionReply version_buffer;
-u8 desktop_idle_frames, dirty_groups;
+u8 desktop_idle_frames;
 static u32 desktop_timer_tick;
 static u8 last_radio_length;
 u16 input_expiry_ticks;
@@ -164,7 +165,6 @@ void tick_input(void)
 void stage_input(void)
 {
     stage_desktop(&desktop_held, &desktop_reported, &desktop_input, &desktop_dirty_mask);
-    desktop_dirty_mask &= ~matched_groups(dirty_groups, &desktop_held, &desktop_input);
 }
 
 int report_changed(const u8 *report, u8 n)
@@ -172,11 +172,9 @@ int report_changed(const u8 *report, u8 n)
     return update_report_cache(&last_radio_length, report, n);
 }
 
-/* Send one changed desktop report per tick, taking the endpoints in turn. */
-void desktop_timer(void)
+/* Send one changed desktop report, taking the endpoints in turn. */
+static void send_changed_group(void)
 {
-    if (usb_enabled != USB_ACTIVE)
-        return;
     if (!desktop_empty(&desktop_held) && last_desktop_tick &&
         clock_time_exceed(last_desktop_tick, DESKTOP_RELEASE_US)) {
         clear_desktop(&desktop_held);
@@ -191,15 +189,22 @@ void desktop_timer(void)
         u8 group = group_masks[index];
         if (!(desktop_dirty_mask & group))
             continue;
-        dirty_groups |= group;
-        if (!send_hid_slot(index)) {
-            dirty_groups &= ~group;
+        if (!send_hid_slot(index))
             return;
-        }
         record_desktop(index, &desktop_input, &desktop_reported);
         desktop_dirty_mask &= ~group;
         next_desktop = (index + 1) & (DESKTOP_SLOTS - 1);
-        dirty_groups &= ~group;
         return;
     }
+}
+
+/* The radio interrupt stages new key and mouse state in the same variables.
+ * Keep it out, so that what was sent is also what gets recorded as sent. */
+void desktop_timer(void)
+{
+    if (usb_enabled != USB_ACTIVE)
+        return;
+    u8 irq = irq_disable();
+    send_changed_group();
+    irq_restore(irq);
 }

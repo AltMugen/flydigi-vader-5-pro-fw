@@ -81,8 +81,7 @@ static void process_input(const Report *report, u8 n)
             desktop_input.dy = input->dy;
             desktop_input.mouse = desktop_held.mouse;
             wheel = (s8)scroll;
-            if (!(dirty_groups & MOUSE))
-                desktop_dirty_mask |= MOUSE;
+            desktop_dirty_mask |= MOUSE;
         }
     } else if (!desktop_empty(&desktop_held)) {
         if (++desktop_idle_frames >= DESKTOP_IDLE_FRAMES) {

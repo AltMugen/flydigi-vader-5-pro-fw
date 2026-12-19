@@ -134,21 +134,3 @@ void record_desktop(u8 index, const FullInput *p, Desktop *s)
             break;
     }
 }
-
-u8 matched_groups(u8 mask, const Desktop *s, const FullInput *p)
-{
-    u8 equal = 0;
-    if (mask && s && p) {
-        Desktop current;
-        current.mouse = p->mouse;
-        current.mods = p->mods;
-        for (size_t i = 0; i < sizeof current.key; i++)
-            current.key[i] = p->key[i];
-        current.consumer = p->consumer;
-        current.system.bits = p->system.bits;
-        for (int i = 0; i < DESKTOP_SLOTS; ++i)
-            if ((mask & group_masks[i]) && group_equal(group_masks[i], s, &current))
-                equal |= group_masks[i];
-    }
-    return equal;
-}
