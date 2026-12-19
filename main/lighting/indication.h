@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 
-void update_animation(void);
 void indication_init(void);
 void indication_update(uint16_t elapsed);
 void indicate_scan(void);

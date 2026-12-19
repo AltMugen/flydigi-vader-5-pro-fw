@@ -295,7 +295,7 @@ SECTIONS
         KEEP(*/protocol/wake.o(.text*))
     }
     .mode_control 0x08023eac : { KEEP(*/protocol/mode_control.o(.text*)) }
-    .indications 0x0802439c : { KEEP(*/lighting/indication.o(.text*)) }
+    .indications 0x08024288 : { KEEP(*/lighting/indication.o(.text*)) }
     .decode_lighting 0x080248b8 : { KEEP(*/lighting/palette.o(.text*)) }
     .dock 0x08024db4 : {
         KEEP(*/protocol/feedback.o(.text*))

@@ -2,10 +2,18 @@
 #include "animation.h"
 #include "display.h"
 #include "driver/delay.h"
+#include "protocol/dock.h"
+#include "protocol/modes.h"
 #include "protocol/wake.h"
 #include "storage/current.h"
+#include "system/settings.h"
 #include "system/status.h"
 #include <string.h>
+
+enum {
+    IND_IDLE, IND_DOCK_CONNECTED, IND_CHARGING, IND_CHARGING_LOW,
+    IND_DOCK_CHARGING, IND_DOCK_LIGHTS, IND_UNSET
+};
 
 typedef struct {
     uint8_t active, connected, second, first;
@@ -14,10 +22,10 @@ typedef struct {
 
 static struct {
     DockState dock;
-    uint8_t mode, charging;
+    uint8_t mode, charging;  /* Charging here tracks the dock only. */
     uint8_t frame[36];
     uint8_t test;
-    Color colors[10];
+    Color colors[LED_COUNT];
     uint8_t refresh;
     uint8_t transition, pending, locked, calibration, reserved, muted;
     uint8_t override, command, requested;
@@ -36,10 +44,70 @@ static int profile_active(const LinkState *state)
 
 static int dock_lights(uint8_t mode)
 {
-    return mode == 4 || mode == 5;
+    return mode == IND_DOCK_CHARGING || mode == IND_DOCK_LIGHTS;
 }
 
-void update_animation(void)
+/* Return true when the caller still has to issue the pairing indication. */
+static inline int scan_unless_pairing(uint8_t started)
+{
+    if (__builtin_expect(started, 1))
+        return 1;
+    indicate_scan();
+    return 0;
+}
+
+static inline void indicate_charging(uint8_t started)
+{
+    if (scan_unless_pairing(started))
+        indicate_pairing();
+}
+
+static void remember_mode(uint8_t charging, uint8_t mode)
+{
+    status.mode = mode;
+    status.charging = charging;
+}
+
+static int notify_mode(uint8_t mode, uint8_t started)
+{
+    switch (mode) {
+    case IND_DOCK_CONNECTED:
+    case IND_DOCK_LIGHTS:
+        indicate_charging(started);
+        indicate_connected();
+        return 0;
+    case IND_CHARGING:
+    case IND_CHARGING_LOW:
+        return scan_unless_pairing(started);
+    /* Keep a separate entry for dock lighting in the mode jump table. */
+    case IND_DOCK_CHARGING:
+        return scan_unless_pairing(started);
+    default:
+        indicate_charging(started);
+        indicate_disconnected();
+        return 0;
+    }
+}
+
+static void set_indication(uint8_t charging, uint8_t mode)
+{
+    if (status.mode == mode && status.charging == charging)
+        return;
+
+    uint8_t started = status.charging != charging && charging;
+    LinkState state = *link_state();
+    state.extra = mode;
+    update_record(UPDATE_LINK, &state, sizeof state, 0);
+
+    if (notify_mode(mode, started)) {
+        indicate_pairing();
+        remember_mode(charging, mode);
+        return;
+    }
+    remember_mode(charging, mode);
+}
+
+static void update_animation(void)
 {
     const LinkState *state = link_state();
     uint8_t mode = status.mode;
@@ -61,7 +129,7 @@ void update_animation(void)
 void indication_init(void)
 {
     memset(&status, 0, sizeof status);
-    status.mode = 6;
+    status.mode = IND_UNSET;
 }
 
 void indicate_scan(void)
@@ -152,7 +220,7 @@ void mute_output(uint8_t muted)
 
 void override_indication(uint8_t mode)
 {
-    if (mode > 5 || mode == 3)
+    if (mode > DISPLAY_CALIBRATION || mode == DISPLAY_IDLE)
         return;
     status.requested = mode;
     status.command = 1;
@@ -178,10 +246,165 @@ void test_color(uint8_t color)
 {
     uint8_t red, blue, green;
     test_rgb(color, &red, &green, &blue);
-    for (unsigned i = 0; i < 10; ++i) {
+    for (unsigned i = 0; i < LED_COUNT; ++i) {
         status.colors[i].red = red;
         status.colors[i].green = green;
         status.colors[i].blue = blue;
     }
     status.test = 1;
+}
+
+static void read_dock_events(void)
+{
+    DockState *dock = &status.dock;
+    while (dock_active()) {
+        uint8_t type, size, data[sizeof status.frame];
+        if (!next_dock_event(&type, data, sizeof data, &size))
+            break;
+        if (type == DOCK_LIGHTS) {
+            memcpy(status.frame, data, size < sizeof data ? size : sizeof data);
+            if (dock_lights(status.mode)) {
+                status.refresh = 3;
+                status.defer = 2;
+            }
+            indication_available(status.frame);
+        } else if (type == DOCK_CONNECTION && size >= 4) {
+            uint8_t active = data[0], first = data[1], second = data[2], connected = data[3];
+            if (!dock->active && active) {
+                dock->debounce = 2000;
+            } else if (dock->active && __builtin_expect_with_probability(!active, 1, 0.7)) {
+                dock->debounce = 0;
+                dock->active = 0;
+                dock->connected = 0;
+                dock->second = 0;
+                dock->first = 0;
+                continue;
+            }
+            if (active) {
+                dock->active = active;
+                dock->connected = connected;
+                dock->second = second;
+                dock->first = first;
+            }
+        }
+    }
+}
+
+static void update_dock(void)
+{
+    DockState *dock = &status.dock;
+    uint8_t charging = link_state()->charging;
+    uint8_t low = link_state()->battery_low;
+
+    if (__builtin_expect_with_probability(charging != 0, 1, 0.46)) {
+        if (__builtin_expect_with_probability(dock->active != 0, 1, 0.6)) {
+            if (dock->connected)
+                set_indication(1, IND_DOCK_CONNECTED);
+            else if (dock->first || dock->second)
+                set_indication(1, IND_DOCK_CHARGING);
+            else
+                set_indication(1, IND_CHARGING);
+        } else if (low && link_state()->transport) {
+            set_indication(0, IND_CHARGING_LOW);
+        } else {
+            set_indication(0, IND_CHARGING);
+        }
+    } else if (dock->active && dock->connected) {
+        set_indication(0, IND_DOCK_CONNECTED);
+    } else if (dock->active && (dock->first || dock->second)) {
+        set_indication(0, IND_DOCK_LIGHTS);
+    } else if (low) {
+        set_indication(0, IND_IDLE);
+    }
+}
+
+static void update_display(void)
+{
+    const LinkState *state = link_state();
+    uint8_t mode = status.mode;
+
+    if (status.muted) {
+        force_display(DISPLAY_OFF);
+        return;
+    }
+    if (status.override) {
+        force_display(status.requested);
+        return;
+    }
+    if (status.calibration || status.reserved) {
+        set_display(DISPLAY_CALIBRATION);
+        return;
+    }
+
+    if (status.pending) {
+        if (!display_ready(DISPLAY_TRANSITION, status.sequence)) {
+            force_display(DISPLAY_TRANSITION);
+            return;
+        }
+        status.transition = 1;
+        status.pending = 0;
+        status.until = ticks() + status.duration;
+    }
+    if (status.transition) {
+        if ((int32_t)(ticks() - status.until) < 0) {
+            force_display(DISPLAY_TRANSITION);
+            return;
+        }
+        status.transition = 0;
+        status.locked = 0;
+    }
+
+    if (__builtin_expect(mode == IND_DOCK_CONNECTED, 0)) {
+        set_display(DISPLAY_OFF);
+    } else if (__builtin_expect_with_probability(dock_lights(mode), 1, 0.15)) {
+        set_display(DISPLAY_DOCK);
+    } else if (profile_active(state)) {
+        status.transition = 0;
+        set_display(DISPLAY_PROFILE);
+    } else {
+        if (mode == IND_UNSET)
+            mode = state->extra;
+        set_display(mode < IND_UNSET ? mode_routes[mode] : DISPLAY_PROFILE);
+    }
+}
+
+void indication_update(uint16_t elapsed)
+{
+    if (__builtin_expect(status.test != 0, 1)) {
+        status.test = 0;
+        send_colors(status.colors, sizeof status.colors);
+    }
+    if (status.command == 1) {
+        status.override = 1;
+    } else if (__builtin_expect(status.command == 2, 1)) {
+        status.override = 0;
+        status.requested = DISPLAY_PROFILE;
+    }
+    status.command = 0;
+
+    read_dock_events();
+    DockState *dock = &status.dock;
+    /* Reevaluate the dock one tick after the debounce timer runs out. */
+    if (dock->active && __builtin_expect(dock->debounce != 0, 1) && !dock->connected) {
+        if (elapsed >= dock->debounce)
+            dock->debounce = 0;
+        else
+            dock->debounce -= elapsed;
+        set_indication(0, IND_IDLE);
+    } else {
+        update_dock();
+    }
+
+    if (__builtin_expect_with_probability(status.refresh != 0, 1, 0.95)) {
+        if (status.defer) {
+            --status.defer;
+        } else {
+            /* The controller takes the last ten colors of the 12-LED frame. */
+            send_colors(status.frame + 2 * sizeof(Color), sizeof status.colors);
+            status.refresh = 0;
+            status.defer = 0;
+        }
+    }
+    update_animation();
+    update_display();
 }

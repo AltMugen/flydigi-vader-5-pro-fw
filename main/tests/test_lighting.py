@@ -1,4 +1,4 @@
-"""Decode bare LGHT presets and stored profiles into ten frames of ten RGB LEDs."""
+"""Exercise the lighting decoder, dock events and display transitions."""
 from binascii import crc_hqx
 from pathlib import Path
 import struct
@@ -68,8 +68,94 @@ def check_rejections(fw):
     assert fw.call(DECODE, BUFFER, 32, 0) == 0
 
 
+def check_indication(fw):
+    notices, displays, colors = [], [], []
+    now, ready = 0xfffffff0, False
+    link = fw.call(0x08021ab8)
+    fw.stub(0x08023ea0, notices.append, 1)
+    fw.stub(0x08026510, lambda mode: displays.append(("set", mode)), 1)
+    fw.stub(0x08026538, lambda mode: displays.append(("force", mode)), 1)
+    fw.stub(0x08026560, lambda mode: 42, 1)
+    fw.stub(0x08026598, lambda mode, seq: ready and (mode, seq) == (1, 42), 2)
+    fw.stub(0x080268b0, lambda addr, size: colors.append(fw.cpu.mem_read(addr, size)), 2)
+    fw.stub(0x08011594, lambda: now, 0)
+
+    for old in range(12):
+        for new in range(12):
+            fw.call(0x08024420)
+            fw.call(0x08024288, *divmod(old, 6))
+            notices.clear()
+            charging, mode = divmod(new, 6)
+            fw.call(0x08024288, charging, mode)
+            assert fw.cpu.mem_read(link + 10, 1) == bytes([mode])
+            expected = [25 if charging and old < 6 else 24]
+            if mode in (1, 5):
+                expected.append(5)
+            elif mode == 0:
+                expected.append(6)
+            assert notices == ([] if new == old else expected)
+
+    def step(elapsed=1):
+        displays.clear()
+        fw.call(0x080245dc, elapsed)
+        assert len(displays) == 1
+        return displays[0]
+
+    fw.call(0x08024420)
+    fw.cpu.mem_write(link, bytes(11))
+    notices.clear()
+    fw.call(0x08024db4, 1, 1, 0, 0)
+    assert step(1999) == ("set", 3)
+    assert step() == ("set", 3)
+    assert step() == ("set", 4)
+    assert notices == [24, 6, 24, 5]
+
+    # A dock frame contains two extra RGB values before the ten controller LEDs.
+    frame = bytes(range(36))
+    fw.cpu.mem_write(fw.call(0x08025260), frame)
+    fw.call(0x08025270)
+    fw.call(0x08024e3c, 0)
+    step()
+    step()
+    assert not colors
+    step()
+    assert colors == [frame[6:]]
+
+    fw.cpu.mem_write(link + 3, b"\x01")
+    fw.call(0x08024db4, 1, 0, 0, 1)
+    assert step() == ("set", 0)
+    assert notices[-2:] == [25, 5]
+    fw.call(0x08024db4, 0, 0, 0, 0)
+    assert step() == ("set", 2)
+    fw.call(0x0802457c, 2)
+    fw.call(0x08024550, 4)
+    assert step() == ("force", 4)
+    assert colors[-1] == frame[6:] and colors[-2] == bytes.fromhex("ff0000") * 10
+    fw.call(0x0802456c)
+    fw.call(0x08024520, 1)
+    assert step() == ("set", 5)
+    fw.call(0x08024534, 1)
+    assert step() == ("force", 0)
+    fw.call(0x08024534, 0)
+    fw.call(0x08024520, 0)
+
+    # Start the timer only after the transition is visible, across tick wrap.
+    fw.call(0x080244d0)
+    assert fw.call(0x08024504)
+    assert step() == ("force", 1)
+    now += 10
+    ready = True
+    assert step() == ("force", 1)
+    now += 1599
+    assert step() == ("force", 1)
+    now += 1
+    assert step() == ("set", 2)
+    assert not fw.call(0x08024504)
+
+
 if __name__ == "__main__":
     fw = Firmware(Path(sys.argv[1]).read_bytes())
     check_modes(fw)
     check_rejections(fw)
-    print("Lighting presets, stored profiles and invalid records passed")
+    check_indication(fw)
+    print("Lighting presets, invalid records, dock events and display transitions passed")
