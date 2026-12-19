@@ -31,8 +31,8 @@ void setup_radio(void)
     RF_PREAMBLE = PREAMBLE_CONFIG(PREAMBLE_LENGTH);
     init_radio_power();
     rf_set_tx_rx_off();
-    rf_rx_acc_code_enable(BIT(0));
-    rf_tx_acc_code_select(0);
+    RF_RX_PIPES = (RF_RX_PIPES & ~RX_PIPE_MASK) | BIT(0);
+    RF_TX_PIPE = RF_TX_PIPE & ~TX_PIPE_MASK;
     irq_disable();
     CLEAR_ALL_RFIRQ_STATUS;
     reg_irq_mask |= FLD_IRQ_ZB_RT_EN;
@@ -58,7 +58,7 @@ _attribute_ram_code_sec_ void start_response(int length)
     phase = TX_SENDING;
     response.dma_length = length + 1;
     response.length = length;
-    rf_set_tx_pipe(0);
+    RF_TX_PIPE = TX_PIPE_FORCE;
     rf_set_tx_rx_off();
     rf_start_stx(&response, clock_time());
 }

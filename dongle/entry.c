@@ -10,7 +10,7 @@
 #include "update.h"
 
 const char version_strings[] _attribute_session_(".sdk_version") =
-    SDK_VERSION(B80_S2_V1.6.0) "app_sdk_V2.1.1$$$";
+    SDK_VERSION(B80_S2_V3.6.1) "app_sdk_V2.1.1$$$";
 
 ReceiverConfig receiver_config;
 

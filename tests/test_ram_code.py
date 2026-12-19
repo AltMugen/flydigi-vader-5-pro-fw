@@ -24,7 +24,6 @@ CROSSINGS = {
                        send_keyboard send_mouse send_system stage_desktop
         parse_input: clear_desktop desktop_empty forward_dinput memcmp memcpy memset
                      merge_desktop queue_command stage_desktop
-        send_frame: rf_set_channel
         stage_ee: clear_extra memcpy
         stage_dinput: memcpy
         uart_irq: memset uart_clear_parity_error uart_is_parity_error
@@ -37,7 +36,7 @@ CROSSINGS = {
         route_input: channel_info clear_desktop count_report desktop_empty get_rssi
                      memcmp memcpy memset merge_desktop queue_command report_changed
                      stage_input
-        rx_done: accept_pair rf_rx_buffer_set
+        rx_done: accept_pair
         start_response: rf_start_stx
         timer_tick: tick_connected tick_input tick_link
     """,

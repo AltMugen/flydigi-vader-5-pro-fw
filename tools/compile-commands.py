@@ -15,15 +15,14 @@ DEFINES = {"controller": "F5_CONTROLLER", "dongle": "F5_DONGLE"}
 
 def entries(sdk, libc, target, seen):
     # The SDK and C library count as system headers, so they raise no warnings.
-    system = [sdk / "chip/B80/drivers", sdk / "common",
+    system = [sdk / "chip/B80/drivers", sdk / "chip/B80/drivers/lib/include", sdk / "common",
               sdk / "demo/vendor/common/B80/calibration", libc]
     flags = ["clang", "--target=arm-none-eabi", "-mthumb", "-ffreestanding", "-std=gnu99",
              "-fshort-enums", "-fshort-wchar", "-fpack-struct", "-fms-extensions",
              "-Wall", "-Wextra", f"-D{DEFINES[target]}", "-DMCU_CORE_B80=1"]
     flags += [f"-I{(ROOT / folder).as_posix()}" for folder in (target, "common")]
     flags += [f"-isystem{path.as_posix()}" for path in system]
-    sources = [*sorted((ROOT / target).glob("*.c")), *sorted((ROOT / "common").glob("*.c")),
-               ROOT / "driver/pm.c"]
+    sources = [*sorted((ROOT / target).glob("*.c")), *sorted((ROOT / "common").glob("*.c"))]
     for source in sources:
         if source not in seen:
             seen.add(source)

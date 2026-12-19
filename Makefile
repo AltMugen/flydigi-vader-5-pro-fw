@@ -2,7 +2,7 @@
 SHELL := sh
 .DELETE_ON_ERROR:
 
-F5_SDK ?= ../tc_platform_160
+F5_SDK ?= ../tc_platform_361
 F5_BIN ?= ../toolchain/tc32/bin
 CROSS ?= $(abspath $(F5_BIN))/tc32-elf-
 HOSTCC ?= cc
@@ -15,7 +15,7 @@ CLANG_TIDY ?= clang-tidy
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
 CALIB := $(F5_SDK)/demo/vendor/common/B80/calibration
-SDK_LIB := $(DRIVERS)/lib/libdriver.a
+SDK_LIB := $(DRIVERS)/lib/libdriver_b80.a
 
 TARGET ?= controller
 OUT ?= out
@@ -29,18 +29,24 @@ endif
 CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
           -ffunction-sections -fdata-sections -finline-small-functions -fms-extensions
 # SDK headers are system headers, so their warnings stay out of this build.
-CPPFLAGS := -I$(TARGET) -Icommon -isystem $(DRIVERS) -isystem $(F5_SDK)/common -isystem $(CALIB)
-ASFLAGS := -DMCU_STARTUP_FLASH
+CPPFLAGS := -I$(TARGET) -Icommon -isystem $(DRIVERS) -isystem $(DRIVERS)/lib/include \
+            -isystem $(F5_SDK)/common -isystem $(CALIB)
+# The SDK's startup code turns off programming through USB D+ unless told
+# not to. Without a debug pin that is the only way to reflash a dead device.
+ASFLAGS := -DMCU_STARTUP_FLASH -DMCU_CORE_B80=1 -DDP_THROUGH_SWIRE_DIS=0
 
 CONFIG := Makefile $(TARGET)/target.mk
 include $(TARGET)/target.mk
 IMAGE := $(BUILD)/$(NAME)
 
-SDK := string adc analog bsp clock emi flash gpio timer $(SDK_EXTRA) usbhw watchdog calibration
+# flash_common lists every supported flash chip, so their drivers link too.
+FLASH_CHIPS := 114485 1160c8 1164c8 13325e 136085 1360c8
+SDK := string adc analog bsp clock flash flash_common $(addprefix flash_mid,$(FLASH_CHIPS)) \
+       gpio timer $(SDK_EXTRA) usbhw watchdog calibration
 SOURCES := $(wildcard common/*.c $(TARGET)/*.c)
 MODULES := cstartup_flash div_mod $(SDK) $(basename $(notdir $(SOURCES)))
 OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,$(MODULES)))
-vpath %.c $(TARGET) common driver $(DRIVERS) $(F5_SDK)/common $(CALIB)
+vpath %.c $(TARGET) common $(DRIVERS) $(DRIVERS)/flash $(F5_SDK)/common $(CALIB)
 vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
 .PHONY: all help both controller dongle inspect verify clean clean-target
@@ -95,22 +101,13 @@ $(BUILD)/%.o: %.c $(CONFIG) | $(BUILD)
 $(BUILD)/%.o: %.S $(CONFIG) | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(ASFLAGS) -MMD -MP -c $< -o $@
 
--include $(OBJECTS:.o=.d) $(BUILD)/pm.d
+-include $(OBJECTS:.o=.d)
 
 # The SDK sources are built as they are. Only this project is held to warnings.
-$(addprefix $(BUILD)/,$(addsuffix .o,$(basename $(notdir $(SOURCES))))) $(BUILD)/pm.o: CFLAGS += -Wall -Wextra -Werror
+$(addprefix $(BUILD)/,$(addsuffix .o,$(basename $(notdir $(SOURCES))))): CFLAGS += -Wall -Wextra -Werror
 
-# Keep clock_time and irq_disable out of line as in the B80 PM driver.
-$(BUILD)/pm.o: CFLAGS += -fno-inline
-
-# F5 has a board-specific wakeup routine in the SDK's PM module.
-$(BUILD)/libdriver.a: $(SDK_LIB) $(BUILD)/pm.o
-	cp "$<" $@.tmp
-	$(CROSS)ar rcs $@.tmp $(BUILD)/pm.o
-	mv $@.tmp $@
-
-$(IMAGE).elf: $(OBJECTS) $(BUILD)/libdriver.a boot.link
-	$(CROSS)ld --gc-sections -T boot.link -Map=$(IMAGE).map -o $@ $(OBJECTS) $(BUILD)/libdriver.a
+$(IMAGE).elf: $(OBJECTS) $(SDK_LIB) boot.link
+	$(CROSS)ld --gc-sections -T boot.link -Map=$(IMAGE).map -o $@ $(OBJECTS) $(SDK_LIB)
 	$(CROSS)size $@
 
 $(IMAGE).raw: $(IMAGE).elf
@@ -135,8 +132,7 @@ clean:
 	$(MAKE) TARGET=dongle clean-target
 
 # Only remove known build products, even with a custom OUT directory.
-CLEAN_FILES := $(BUILD)/pm.o $(BUILD)/pm.d $(BUILD)/libdriver.a $(BUILD)/libdriver.a.tmp \
-               $(OBJECTS) $(OBJECTS:.o=.d) $(BUILD)/image-crc.exe $(BUILD)/symbols.txt \
+CLEAN_FILES := $(OBJECTS) $(OBJECTS:.o=.d) $(BUILD)/image-crc.exe $(BUILD)/symbols.txt \
                $(addprefix $(IMAGE).,elf map raw bin lst)
 
 clean-target:

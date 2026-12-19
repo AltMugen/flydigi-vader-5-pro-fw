@@ -30,6 +30,12 @@ enum { RF_SINGLE_TX = 0x85, RF_SINGLE_RX = 0x3f86 };
 #define RF_FRONT_END REG_ADDR8(0x1229)
 enum { RX_FAST_SETTLE = BIT(0), TX_FAST_SETTLE = BIT(1), FE_TRIM_MASK = 0x3c, FE_TRIM_SHIFT = 2 };
 
+/* Access-code pipes. SDK 3.6 keeps its helpers for these for the B80B only.
+ * Bits 0-5 of the first register enable receive pipes. */
+#define RF_RX_PIPES REG_ADDR8(0x407)
+#define RF_TX_PIPE REG_ADDR8(0xf15)
+enum { RX_PIPE_MASK = 0x3f, TX_PIPE_MASK = 7, TX_PIPE_FORCE = 0xf0 };
+
 /* The SDK's BLE helper writes the first four bytes of the shared access
  * code register. F5 also writes the low ID byte in the fifth position. */
 static inline void use_access_code(u32 id, u8 tag)

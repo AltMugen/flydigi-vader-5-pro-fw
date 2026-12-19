@@ -13,7 +13,7 @@
 enum { STARTUP_STATUS_REPORTS = 6 };
 
 const char version_strings[] _attribute_session_(".sdk_version") =
-    SDK_VERSION(B80_S2_V1.6.0) "app_sdk_Mouse_V3.2.0$$$";
+    SDK_VERSION(B80_S2_V3.6.1) "app_sdk_Mouse_V3.2.0$$$";
 
 static void init_io(void)
 {

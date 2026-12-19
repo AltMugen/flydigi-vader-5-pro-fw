@@ -26,10 +26,11 @@ when an ACK arrives after reuse.
   alignment here. The [image checks](tests/test_image.py) also reserve space
   before the pairing and settings sectors and require over 600 bytes above BSS.
   Actual stack usage still needs measurement.
-- [Power management](driver/pm.c) replaces `pm.o` in a local copy of the SDK
-  archive. Only this module uses `-fno-inline`. The SDK also calls `clock_time`
-  and `irq_disable` out of line. [Tests](tests/test_pm.py) check the shared
-  helpers, RAM code placement, retention defaults and cold boot with simulated OTP.
+- The image links the SDK 3.6.1 driver library as shipped. Its wakeup routine no
+  longer checks the OTP word that the F5 build of SDK 1.6.0 had to relax, so the
+  project carries no power management code of its own.
+- The startup code is built with `DP_THROUGH_SWIRE_DIS=0`. The SDK default turns
+  off programming through USB D+ on every boot.
 - `make check-controller` and `make check-dongle` run clean builds and
   [emulator tests](tests/tc32.py), including [OTA on simulated flash](tests/test_update.py).
   `make check-both` also [exchanges frames](tests/test_link.py) between the two

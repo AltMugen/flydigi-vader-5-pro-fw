@@ -3,6 +3,20 @@
 from match import ELF, TARGET, package, payload, read_object, sections
 
 
+def swire_control_loads(raw):
+    """Find code that loads the address of the register which can turn off
+    programming through USB D+. The SDK's startup code does that unless it is
+    built with DP_THROUGH_SWIRE_DIS=0, and these devices have no other debug pin."""
+    words = [o for o in range(0, len(raw) - 3, 4) if raw[o:o + 4] == bytes.fromhex("b1008000")]
+    loads = []
+    for o in range(0, len(raw) - 1, 2):
+        op = int.from_bytes(raw[o:o + 2], "little")
+        # tloadr rN, [pc, #imm8 * 4]
+        if op >> 11 == 1 and ((o + 4) & ~3) + (op & 0xFF) * 4 in words:
+            loads.append(o)
+    return loads
+
+
 def check():
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -16,9 +30,10 @@ def check():
     # settings sectors intact whichever slot is active.
     first_record = 0x1A000 if TARGET == "controller" else 0x1F000
     assert 0x10000 + len(image) <= first_record, "image overlaps persistent data"
+    assert not swire_control_loads(raw), "image writes the D+ programming control register"
     rows = sections(elf)
     version, = [data for name, _, data, _ in rows if name == ".sdk_version"]
-    assert version.startswith(b"$$$B85m_driver_sdk_B80_S2_V1.6.0$$$"), "expected B80 SDK 1.6.0"
+    assert version.startswith(b"$$$tc_platform_sdk_B80_S2_V3.6.1$$$"), "expected B80 SDK 3.6.1"
     bss_end, = [addr + hdr[5] for name, addr, _, hdr in rows if name == ".bss"]
     free = 0x844000 - bss_end
     assert free > 600, "B80 stack space below the SDK limit"
