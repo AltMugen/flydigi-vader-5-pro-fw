@@ -77,3 +77,10 @@ make -j4 check-both
 | [Testing](docs/testing.md) | The emulator tests, how to add one, what they cannot cover |
 | [Protocol](docs/protocol.md) | Frames, commands, radio packets, USB endpoints, the update |
 | [Contributing](CONTRIBUTING.md) | Checks before a commit, code and commit conventions |
+
+## License
+
+[Apache License 2.0](LICENSE). This project is unofficial and not affiliated
+with Flydigi or Telink. The sources began as a reconstruction of the factory
+firmware, and the license covers this project's own contributions only; see
+[NOTICE](NOTICE).

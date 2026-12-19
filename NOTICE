@@ -1,0 +1,19 @@
+Flydigi Vader 5 Pro firmware
+Copyright 2026 Savely Krasovsky
+
+This is an unofficial project. It is not affiliated with, endorsed by or
+supported by Flydigi or Telink Semiconductor. Flydigi, Vader and Telink are
+trademarks of their respective owners.
+
+The sources in common/, controller/ and dongle/ began as a reconstruction of
+the factory firmware of the Vader 5 Pro, made so that the devices can run
+firmware that is maintained in the open. The license in the LICENSE file
+covers the original contributions of this project's authors. It grants no
+rights in the factory firmware or in anything else that belongs to Flydigi.
+
+The images link the Telink B80 platform SDK, which the setup scripts download
+and this repository does not contain:
+
+    https://github.com/telink-semi/tc_platform_sdk
+    Copyright (c) Telink Semiconductor (Shanghai) Co., Ltd.
+    Licensed under the Apache License, Version 2.0
