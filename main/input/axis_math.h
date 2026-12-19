@@ -30,7 +30,7 @@ static inline int16_t clamp_axis(int32_t value)
     return value;
 }
 
-static inline int8_t clamp_mouse(int32_t value)
+static inline int8_t clamp_mouse(int16_t value)
 {
     if (value > INT8_MAX)
         return INT8_MAX;

@@ -465,6 +465,7 @@ SECTIONS
     .rebound_apply 0x20001f7c : AT(_sidata + 0x1f7c) { KEEP(*/input/rebound_apply.o(.text*)) }
     .trigger_compensation 0x20001fe8 : AT(_sidata + 0x1fe8) { KEEP(*/input/compensation.o(.text*)) }
     .queue 0x200021dc : AT(_sidata + 0x21dc) { KEEP(*/protocol/queue.o(.text*)) }
+    .merge_actions 0x20002260 : AT(_sidata + 0x2260) { KEEP(*/mapping/merge.o(.text*)) }
     .curve_evaluation 0x20002db8 : AT(_sidata + 0x2db8) { KEEP(*/mapping/interpolate.o(.text*)) }
     .to_flash 0x20002ff0 : AT(_sidata + 0x2ff0) { KEEP(*/startup/bridges.o(.to_flash)) }
     .prescalers 0x200031a8 : AT(_sidata + 0x31a8) { */driver/clock.o(.data*) } :ram_data

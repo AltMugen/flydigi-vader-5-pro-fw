@@ -103,7 +103,7 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
     uint8_t current = UINT8_MAX;
     bool consumer = false;
     bool active = false;
-    uint8_t code = result->media;
+    uint8_t code = result->media.code;
 
     if (EXPECT(result->has_media, 0.4) && code != UINT8_MAX) {
         if (EXPECT(code < 8, 0.25)) {

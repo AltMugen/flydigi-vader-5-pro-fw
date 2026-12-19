@@ -20,7 +20,7 @@ void clear_result(MappingResult *result)
     result->mouse.dx = 0;
     result->mouse.dy = 0;
     result->mouse.wheel = 0;
-    result->media = UINT8_MAX;
+    result->media.code = UINT8_MAX;
     result->analog.move_x = 0;
     result->analog.move_y = 0;
     result->analog.scroll = 0;

@@ -32,6 +32,10 @@ typedef struct {
 } MouseResult;
 
 typedef struct {
+    uint8_t code;
+} MediaResult;
+
+typedef struct {
     int8_t move_x, move_y, scroll;
     int8_t left_stick[2], right_stick[2];
     uint16_t left_trigger, right_trigger;
@@ -47,7 +51,7 @@ typedef struct {
     uint16_t buttons, lt, rt;
     KeyboardResult keyboard;
     MouseResult mouse;
-    uint8_t media;
+    MediaResult media;
     AnalogResult analog;
     FeedbackResult feedback;
     _Bool has_keyboard, has_mouse, has_media, has_analog, has_feedback;

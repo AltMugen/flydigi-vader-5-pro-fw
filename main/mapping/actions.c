@@ -105,7 +105,7 @@ int press_action(MappingRuntime *rt, const Action *action)
         }
         break;
     case ACTION_MEDIA:
-        out->media = action->code;
+        out->media.code = action->code;
         out->has_media = true;
         break;
     case ACTION_MOVE:
@@ -178,7 +178,7 @@ int release_action(MappingRuntime *rt, const Action *action)
         }
         break;
     case ACTION_MEDIA:
-        out->media = UINT8_MAX;
+        out->media.code = UINT8_MAX;
         out->has_media = false;
         break;
     case ACTION_MOVE:

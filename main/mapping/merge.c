@@ -1,0 +1,124 @@
+#include "layer.h"
+#include <stdbool.h>
+#include "input/axis_math.h"
+#include "startup/ram_calls.h"
+
+FLASH_CALL(mouse_delta);
+
+enum {
+    GAMEPAD_BUTTONS = (1u << 14) - 1,
+    EXTENDED_ACTIONS = (1u << 1) | (1u << 2) | (1u << 3) |
+                       (1u << 7) | (1u << 8) | (1u << 9) | (1u << 10)
+};
+
+static inline int has_output(const MappingResult *result)
+{
+    if (result->has_keyboard || result->has_mouse || result->has_media ||
+        result->has_analog || result->has_feedback || result->force_left ||
+        result->force_right || result->force_lt)
+        return true;
+    return result->force_rt;
+}
+
+static inline void apply_overrides(MappingResult *out)
+{
+    if (out->force_left) {
+        out->sticks[0] = out->analog.left_stick[0] * 256;
+        out->sticks[1] = out->analog.left_stick[1] * 256;
+    }
+    if (out->force_right) {
+        out->sticks[2] = out->analog.right_stick[0] * 256;
+        out->sticks[3] = out->analog.right_stick[1] * 256;
+    }
+    if (out->force_lt)
+        out->lt = out->analog.left_trigger;
+    if (out->force_rt)
+        out->rt = out->analog.right_trigger;
+}
+
+void ram_merge_actions(MappingRuntime *rt, MappingResult *out)
+{
+    if (!rt || !out)
+        return;
+
+    bool extended = (layer.actions & EXTENDED_ACTIONS) && has_output(&rt->result);
+    uint32_t macros = 0;
+    if (layer.features & FEATURE_MACROS) {
+        uint32_t mask = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (rt->players[i].active)
+                mask |= rt->players[i].held;
+        }
+        macros = mask & GAMEPAD_BUTTONS;
+    }
+
+    if (!extended && !rt->held && !macros) {
+        out->buttons = (rt->buttons & ~layer.consumed) & GAMEPAD_BUTTONS;
+        return;
+    }
+
+    /* The curve stage may have already generated mouse and motor output. */
+    MouseResult mouse = out->mouse;
+    FeedbackResult feedback = out->feedback;
+    bool have_mouse = out->has_mouse;
+    bool have_feedback = out->has_feedback;
+
+    if (extended) {
+        out->keyboard = rt->result.keyboard;
+        out->mouse = rt->result.mouse;
+        out->media = rt->result.media;
+        out->analog = rt->result.analog;
+        out->feedback = rt->result.feedback;
+    }
+    if (have_feedback) {
+        out->feedback = feedback;
+        out->has_feedback = true;
+    }
+    if (have_mouse) {
+        int16_t dx = out->mouse.dx + mouse.dx;
+        int16_t dy = out->mouse.dy + mouse.dy;
+        int16_t wheel = out->mouse.wheel + mouse.wheel;
+        out->mouse.dx = clamp_mouse(dx);
+        out->mouse.dy = clamp_mouse(dy);
+        out->mouse.wheel = clamp_mouse(wheel);
+        for (int i = 0; i < 8; ++i)
+            out->mouse.buttons[i] = out->mouse.buttons[i] ? true : mouse.buttons[i];
+        out->has_mouse = true;
+    }
+
+    if (extended) {
+        if (out->analog.motion[0]) {
+            if (out->analog.motion[0] > out->feedback.left)
+                out->feedback.left = out->analog.motion[0];
+            out->has_feedback = true;
+        }
+        if (out->analog.motion[1]) {
+            if (out->analog.motion[1] > out->feedback.right)
+                out->feedback.right = out->analog.motion[1];
+            out->has_feedback = true;
+        }
+
+        out->has_keyboard = rt->result.has_keyboard;
+        out->has_mouse = out->has_mouse ? true : rt->result.has_mouse;
+        out->has_media = rt->result.has_media;
+        out->has_analog = rt->result.has_analog;
+        out->force_left = rt->result.force_left;
+        out->force_right = rt->result.force_right;
+        out->force_lt = rt->result.force_lt;
+        out->force_rt = rt->result.force_rt;
+    }
+
+    if (extended && rt->result.has_analog) {
+        out->analog.move_x = mouse_delta(&rt->mouse_x, rt->result.analog.move_x);
+        out->analog.move_y = mouse_delta(&rt->mouse_y, rt->result.analog.move_y);
+    } else {
+        rt->mouse_x = 0;
+        rt->mouse_y = 0;
+    }
+
+    uint32_t buttons = ((rt->buttons & ~layer.consumed) | rt->held) & GAMEPAD_BUTTONS;
+    buttons |= macros;
+    out->buttons = buttons;
+    if (extended)
+        apply_overrides(out);
+}

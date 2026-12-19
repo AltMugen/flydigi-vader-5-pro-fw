@@ -530,6 +530,53 @@ def check_action_stages(fw):
     print("Mapping stage order, same-tick zone effects, timer gating and layer replay passed")
 
 
+def check_merge(fw):
+    runtime, layer = 0x20007840, 0x2000859c
+    actions = runtime + 666
+    write, read = fw.cpu.mem_write, fw.cpu.mem_read
+    write(runtime, bytes(776))
+    write(layer, bytes(44))
+    write(BUFFER, bytes(66))
+
+    def merge():
+        fw.call(0x20002260, runtime, BUFFER)
+        return read(BUFFER, 66)
+
+    # Plain buttons skip the extra reports. Mask consumed and non-gamepad bits.
+    write(runtime + 220, struct.pack("<I", 0x10003))
+    write(layer + 12, struct.pack("<I", 1))
+    assert merge()[8:10] == b"\2\0"
+
+    # A binding and an active macro can hold additional buttons.
+    write(runtime + 216, struct.pack("<I", 4))
+    write(layer + 40, b"\x10")
+    write(runtime + 233, b"\1")
+    write(runtime + 240, struct.pack("<I", 8))
+    write(runtime + 272, struct.pack("<I", 16))
+    assert merge()[8:10] == b"\x0e\0"
+
+    # The curve stage has already contributed mouse movement and rumble.
+    write(layer + 36, struct.pack("<I", 0x78e))
+    write(BUFFER + 26, b"\1")
+    write(BUFFER + 34, struct.pack("<bbb", 120, -120, 7))
+    write(BUFFER + 52, bytes([15, 90, 3, 4]))
+    write(BUFFER + 56, bytes([0, 1, 0, 0, 1]))
+    write(actions + 27, b"\1")
+    write(actions + 34, struct.pack("<bbbB", 20, -20, -9, 42))
+    write(actions + 38, struct.pack("<5b", 19, -19, 0, -2, 3))
+    write(actions + 48, struct.pack("<HBB", 999, 60, 30))
+    write(actions + 56, bytes([0, 1, 1, 1, 0, 1, 0, 0, 1]))
+    result = merge()
+    assert result[26:28] == b"\1\1"
+    assert struct.unpack_from("<bbbB", result, 34) == (127, -128, -2, 42)
+    assert result[52:56] == bytes([60, 90, 3, 4])
+    assert struct.unpack_from("<hh", result) == (-512, 768)
+    assert struct.unpack_from("<H", result, 12)[0] == 999
+    assert result[38:40] == b"\0\0"
+    assert merge()[38:40] == b"\1\xff"
+    print("Consumed buttons, macro holds, mouse accumulation and analog overrides passed")
+
+
 def check_timers(fw):
     queue = BUFFER + 408
     held = BUFFER + 216
@@ -958,6 +1005,7 @@ if __name__ == "__main__":
     check_engine_output(Firmware(elf))
     check_engine_step(Firmware(elf))
     check_action_stages(Firmware(elf))
+    check_merge(Firmware(elf))
     check_timers(Firmware(elf))
     check_zone_sizes(Firmware(elf))
     check_geometry(Firmware(elf))
