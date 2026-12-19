@@ -5,8 +5,6 @@
 
 enum { DETACHED = 0, ATTACHED = 1, ADDRESSED = 4, CONFIGURED = 5 };
 
-volatile uint32_t usb_state;
-
 void hid_set_configuration(void)
 {
     if (usb_device->configuration)

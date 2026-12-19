@@ -1,4 +1,11 @@
 #include "power_modes.h"
+#include "power.h"
+#include "status.h"
+#include "events.h"
+#include "driver/pins.h"
+#include "haptics/motor.h"
+#include "haptics/pulse.h"
+#include "protocol/output.h"
 #include <stddef.h>
 
 const PowerMode power_modes[6] = {
@@ -47,4 +54,16 @@ void set_sequence_mode(uint8_t next)
 const PowerMode *power_mode(uint8_t index)
 {
     return index <= MODE_OFF ? &power_modes[index] : NULL;
+}
+
+void stop_controller(uint8_t low)
+{
+    if (low != 1)
+        return;
+    clear_output();
+    play_pulse((Pulse){.type = 1});
+    stop_effects();
+    pins_power_down();
+    if (!link_state()->cable)
+        record_event(7, 1, 0);
 }

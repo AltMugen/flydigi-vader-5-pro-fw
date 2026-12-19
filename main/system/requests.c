@@ -9,8 +9,6 @@
 #include "haptics/motor.h"
 #include "protocol/legacy.h"
 
-void enable_pairing_pin(void);
-
 static uint8_t reboot, shut_down, sleep_changed;
 static uint8_t delayed, pairing;
 static uint32_t deadline;

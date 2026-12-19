@@ -1,6 +1,5 @@
 #include "power_modes.h"
 #include "driver/delay.h"
-#include "driver/pins.h"
 #include "lighting/display.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
@@ -10,29 +9,6 @@
 
 static uint32_t poll_ticks, started_at, accepted, last_frame;
 static uint8_t idle;
-
-void enter_suspend(void)
-{
-    set_pin_mode(0);
-    route_wired();
-    set_board_power(1);
-    set_power_mode(0);
-}
-
-void select_low_power(void)
-{
-    set_power_mode(1);
-}
-
-void select_wake(void)
-{
-    set_power_mode(1);
-}
-
-void select_off(void)
-{
-    set_power_mode(3);
-}
 
 static int read_wake_frames(uint8_t *version)
 {

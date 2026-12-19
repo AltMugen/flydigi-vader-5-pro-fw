@@ -2,6 +2,8 @@
 #include "control.h"
 #include "io.h"
 
+volatile uint32_t usb_state;
+
 uint8_t usb_allow_suspend = 1;
 volatile uint32_t saved_endpoints[8];
 static volatile struct {

@@ -2,14 +2,7 @@
 #include "io.h"
 
 volatile uint16_t ep0_rx, ep0_tx;
-uint8_t usb_endpoint;
-
-UsbCallback usb_in_handlers[7] = {
-    usb_noop, usb_noop, usb_noop, usb_noop, usb_noop, usb_noop, usb_noop
-};
-UsbCallback usb_out_handlers[7] = {
-    usb_noop, usb_noop, usb_noop, usb_noop, usb_noop, usb_noop, usb_noop
-};
+static uint8_t usb_endpoint;
 
 static inline void acknowledge_in(uint8_t ep)
 {

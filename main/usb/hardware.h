@@ -8,6 +8,7 @@ enum {
     RESUME_START, RESUME_SIGNAL, RESUME_OFF, RESUME_TICK
 };
 
+extern volatile uint32_t usb_state;
 extern uint8_t usb_allow_suspend;
 
 void usb_hardware_init(void);

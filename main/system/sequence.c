@@ -1,11 +1,14 @@
+#include "board.h"
 #include "scheduler.h"
 #include "power_modes.h"
 #include "power.h"
 #include "events.h"
 #include "status.h"
+#include "driver/pins.h"
 #include "haptics/motor.h"
 #include "haptics/pulse.h"
 #include "protocol/output.h"
+#include "protocol/transport.h"
 
 static const uint8_t test_modes[] = {MODE_LOW_POWER, MODE_SUSPEND, MODE_OFF, MODE_RESERVED};
 
@@ -112,4 +115,27 @@ uint8_t sequence_outputs(void)
     case MODE_SUSPEND: return 9;
     default: return 1;
     }
+}
+
+void enter_suspend(void)
+{
+    set_pin_mode(0);
+    route_wired();
+    set_board_power(1);
+    set_power_mode(0);
+}
+
+void select_low_power(void)
+{
+    set_power_mode(1);
+}
+
+void select_wake(void)
+{
+    set_power_mode(1);
+}
+
+void select_off(void)
+{
+    set_power_mode(3);
 }

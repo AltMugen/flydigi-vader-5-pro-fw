@@ -108,6 +108,7 @@ extern UsbRequests *usb_requests;
 extern UsbRequests hid_requests;
 extern UsbProperties hid_properties;
 extern UsbLimits usb_limits;
+extern UsbCallback usb_in_handlers[7], usb_out_handlers[7];
 extern uint16_t usb_interrupt_mask;
 extern volatile uint16_t ep0_tx, ep0_rx;
 extern volatile uint16_t usb_irq;
