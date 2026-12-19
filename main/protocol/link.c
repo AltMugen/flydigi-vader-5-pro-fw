@@ -7,9 +7,9 @@
 static uint8_t replied;
 static uint8_t last_reply[REPORT_SIZE];
 
-void query_companion(void)
+void start_companion_pairing(void)
 {
-    send_status_request();
+    send_pairing_request();
 }
 
 void set_companion_resolution(void)
@@ -29,11 +29,11 @@ int poll_frame(uint8_t *out)
     if (!received)
         return 0;
     if (frame[0] == 0x5a && frame[1] == 0xa5) {
-        if (frame[2] == COMPANION_ACK) {
+        if (frame[2] == CMD_DINPUT) {
             discard_frame();
             return 0;
         }
-        if (frame[2] == COMPANION_COMMAND) {
+        if (frame[2] == CMD_INPUT) {
             if (handle_companion(frame) &&
                 (!replied || memcmp(frame, last_reply, sizeof frame))) {
                 queue_priority(frame);

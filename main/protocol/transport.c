@@ -2,6 +2,7 @@
 #include "system/board.h"
 #include "checksum.h"
 #include "command.h"
+#include "companion.h"
 #include "queue.h"
 #include <string.h>
 
@@ -11,7 +12,8 @@ static TransportStats stats;
 
 static void update_link(const uint8_t *frame)
 {
-    if (frame[0] != 0x5a || frame[1] != 0xa5 || frame[2] != 0xee || frame[3] != 0xf0)
+    if (frame[0] != 0x5a || frame[1] != 0xa5 ||
+        frame[2] != CMD_INPUT || frame[3] != INPUT_LINK_STATUS)
         return;
     link_event[0] = frame[6];
     link_event[1] = frame[7];

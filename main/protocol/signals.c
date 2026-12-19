@@ -41,7 +41,7 @@ void process_signals(void)
 {
     if (pairing) {
         pairing = 0;
-        query_companion();
+        start_companion_pairing();
     }
     if (connected) {
         connected = 0;

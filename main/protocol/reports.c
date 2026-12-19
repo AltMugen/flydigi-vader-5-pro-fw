@@ -145,7 +145,7 @@ uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
     memset(frame, 0, REPORT_SIZE);
     frame[0] = 0x5a;
     frame[1] = 0xa5;
-    frame[2] = COMPANION_COMMAND;
+    frame[2] = CMD_INPUT;
     memcpy(frame + 3, &report, sizeof(report));
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
     return 1;
@@ -170,7 +170,7 @@ uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
     memset(frame, 0, REPORT_SIZE);
     frame[0] = 0x5a;
     frame[1] = 0xa5;
-    frame[2] = COMPANION_ACK;
+    frame[2] = CMD_DINPUT;
     frame[3] = lx;
     frame[4] = (uint16_t)lx >> 8;
     frame[5] = ly;

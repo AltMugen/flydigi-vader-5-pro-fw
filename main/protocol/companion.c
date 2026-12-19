@@ -27,13 +27,14 @@ static uint8_t resolution(void)
     }
 }
 
-void send_status_request(void)
+/* In radio mode the companion drops its saved receiver ID on this request. */
+void send_pairing_request(void)
 {
     uint8_t frame[REPORT_SIZE] = {0};
     frame[0] = 0x5a;
     frame[1] = 0xa5;
-    frame[2] = COMPANION_COMMAND;
-    frame[3] = 4;
+    frame[2] = CMD_INPUT;
+    frame[3] = INPUT_FORGET_PEER;
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
     queue_priority(frame);
 }
@@ -43,8 +44,8 @@ void send_resolution(void)
     uint8_t frame[REPORT_SIZE] = {0};
     frame[0] = 0x5a;
     frame[1] = 0xa5;
-    frame[2] = COMPANION_COMMAND;
-    frame[3] = 6;
+    frame[2] = CMD_INPUT;
+    frame[3] = INPUT_STICK_BITS;
     frame[4] = resolution();
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
     queue_priority(frame);
@@ -59,14 +60,14 @@ static int radio_connected(const uint8_t *frame)
 
 static int is_resolution_request(const uint8_t *frame)
 {
-    if (frame[3] == 6)
+    if (frame[3] == INPUT_STICK_BITS)
         return 1;
     return 0;
 }
 
 uint8_t handle_companion(uint8_t *frame)
 {
-    if (frame[3] == 0xf0) {
+    if (frame[3] == INPUT_LINK_STATUS) {
         uint8_t state;
         if (frame[4] == 1) {
             state = 1;
@@ -97,7 +98,7 @@ uint8_t handle_companion(uint8_t *frame)
             radio = 1;
         }
         request_pairing(radio, state);
-    } else if (frame[3] == 4) {
+    } else if (frame[3] == INPUT_FORGET_PEER) {
         if (frame[4] == 1)
             memset(frame + 4, 0, REPORT_SIZE - 4);
     } else if (is_resolution_request(frame)) {

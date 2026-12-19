@@ -5,7 +5,7 @@
 #include "transport.h"
 
 uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending);
-void query_companion(void);
+void start_companion_pairing(void);
 void set_companion_resolution(void);
 int peek_frame(uint8_t *out);
 int poll_frame(uint8_t *out);

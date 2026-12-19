@@ -43,7 +43,7 @@ static int read_wake_frames(uint8_t *version)
         if (!ok)
             break;
         if (frame[0] == 0x5a && frame[1] == 0xa5 &&
-            frame[2] == COMPANION_COMMAND && frame[3] == 0xf0 && (frame[6] || frame[7])) {
+            frame[2] == CMD_INPUT && frame[3] == INPUT_LINK_STATUS && (frame[6] || frame[7])) {
             found = ok;
             if (version)
                 memcpy(version, frame + 6, 2);

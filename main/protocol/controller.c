@@ -83,7 +83,7 @@ static bool needs_reply(const uint8_t *frame)
     if (!has_header(frame))
         return false;
     uint8_t cmd = frame[2];
-    return cmd != COMPANION_COMMAND && cmd != COMPANION_ACK && cmd != RUMBLE_COMMAND && cmd != 0xd0;
+    return cmd != CMD_INPUT && cmd != CMD_DINPUT && cmd != RUMBLE_COMMAND && cmd != 0xd0;
 }
 
 static void receive_command(void)
