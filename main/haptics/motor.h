@@ -27,7 +27,6 @@ void set_grip_levels(uint8_t left, uint8_t right);
 void write_grip_samples(const uint8_t *left, const uint8_t *right, uint32_t count);
 void silence_grips(void);
 
-int bands_init(void);
 void effects_init(void);
 void rumble_init(void);
 void ranges_init(void);

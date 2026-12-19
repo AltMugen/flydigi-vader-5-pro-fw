@@ -10,11 +10,13 @@
 #include "system/status.h"
 #include <stdbool.h>
 
-extern const char trace_dry_run[], trace_config_slot[], trace_sleep[], trace_mode_raw[];
-extern const char trace_mode_factory[], trace_mode_invalid[], trace_mode_length[];
-extern const char trace_trigger_type[], trace_trigger_bad_type[], trace_trigger_length[];
-extern const char trace_vibration_level[], trace_vibration_length[];
-extern const char trace_pair_active[], trace_pair_dry[];
+/* Received mode IDs start at 1. Unassigned IDs have no transition. */
+static const uint8_t mode_lookup[52] = {
+    1, 2, 3, 4, 5, 6,
+    [16] = 1, [18] = 5,
+    [32] = 1, 3,
+    [48] = 2, 4, 5, 6,
+};
 
 typedef struct {
     uint8_t bytes[2];
@@ -44,7 +46,7 @@ void set_dry_run(uint8_t enabled)
     dry = enabled != 0;
     mode_valid = 0;
     factory_valid = 0;
-    trace_log(trace_dry_run, dry);
+    trace_log("mbx L DryRun %u", dry);
 }
 
 uint8_t dry_run(void)
@@ -62,7 +64,7 @@ static bool valid_mode(uint8_t index)
 static void set_mode(const uint8_t *data, uint8_t size)
 {
     if (!size) {
-        trace_log(trace_mode_length, size);
+        trace_log("mbx L Mode bad plen%u", size);
         return;
     }
     uint8_t raw = data[0];
@@ -72,10 +74,10 @@ static void set_mode(const uint8_t *data, uint8_t size)
                 return;
             mode_valid = 1;
             last_mode = raw;
-            trace_log(trace_pair_dry);
+            trace_log("mbx L Mode raw00 pair dry1");
             record_event(8, 0, 0);
         } else {
-            trace_log(trace_pair_active);
+            trace_log("mbx L Mode raw00 pair dry0");
             if (link_state()->mode == 1 || link_state()->mode == 3 ||
                 !link_state()->transport) {
                 signal_pairing();
@@ -88,7 +90,7 @@ static void set_mode(const uint8_t *data, uint8_t size)
     }
     uint8_t index = raw - 1;
     if (!valid_mode(index)) {
-        trace_log(trace_mode_invalid, raw);
+        trace_log("mbx L Mode raw%02X bad", raw);
         return;
     }
     uint8_t mode = mode_lookup[index];
@@ -97,10 +99,10 @@ static void set_mode(const uint8_t *data, uint8_t size)
             return;
         mode_valid = 1;
         last_mode = raw;
-        trace_log(trace_mode_raw, raw, mode);
+        trace_log("mbx L Mode raw%02X p%u", raw, mode);
         record_event(8, 0, 0);
     } else {
-        trace_log(trace_mode_raw, raw, mode);
+        trace_log("mbx L Mode raw%02X p%u", raw, mode);
         request_mode(mode);
     }
 }
@@ -117,7 +119,7 @@ static void factory(const uint8_t *data, uint8_t size)
         factory_valid = 1;
         record_event(8, 0, 0);
     }
-    trace_log(trace_mode_factory, kind, dry);
+    trace_log("mbx L Factory kind%u dry%u", kind, dry);
     if (dry)
         return;
     if (kind == 2)
@@ -152,7 +154,7 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
         if (!size)
             return;
         uint8_t slot = data[0], current = settings()->slot;
-        trace_log(trace_config_slot, slot, current);
+        trace_log("mbx L Cfg s%u a%u", slot, current);
         if (slot < 4 && slot != current)
             request_slot(0, slot);
         return;
@@ -160,7 +162,7 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
     case 0x33: {
         if (!size)
             return;
-        trace_log(trace_sleep, data[0]);
+        trace_log("mbx L Sleep %u", data[0]);
         Settings copy = *settings();
         copy.global.sleep_minutes = data[0];
         update_record(KEY_GLOBAL, &copy.global, sizeof copy.global, 10000);
@@ -168,7 +170,7 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
     }
     case 0x34: {
         if (!size) {
-            trace_log(trace_vibration_length);
+            trace_log("0x34 ERR plen=0");
             return;
         }
         uint8_t level = data[0] > 100 ? 100 : data[0];
@@ -177,21 +179,21 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
         edit.operation = LOCAL_EDIT_GRIP;
         edit.slot = settings()->slot;
         edit.source = level;
-        trace_log(trace_vibration_level, level, level, edit.slot);
+        trace_log("0x34 Vib L%u→%u s%u", level, level, edit.slot);
         request_edit(&edit);
         return;
     }
     case 0x35: {
         if (size < 2) {
-            trace_log(trace_trigger_length, size);
+            trace_log("0x35 ERR plen%u", size);
             return;
         }
         uint8_t left = data[0], right = data[1];
         if (left > 5 || right > 5) {
-            trace_log(trace_trigger_bad_type, left, right);
+            trace_log("0x35 ERR type l%u r%u", left, right);
             return;
         }
-        trace_log(trace_trigger_type, left, right, dry);
+        trace_log("0x35 TrigType l%u r%u dry%u", left, right, dry);
         if (!dry) {
             set_trigger_type(0, left);
             set_trigger_type(1, right);

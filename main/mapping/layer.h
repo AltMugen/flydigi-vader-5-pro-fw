@@ -107,8 +107,6 @@ static inline void update_pending(MappingRuntime *rt, uint8_t source, const Butt
 extern MappingLayer layer;
 int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size,
                        uint32_t version, uint8_t layers);
-int load_curves(const uint8_t *data, uint32_t offset, uint32_t size);
-void reset_curves(void);
 int check_config(const uint8_t *data, uint32_t size);
 int validate_actions(const uint8_t *data, uint32_t size);
 int select_layer(uint8_t id);

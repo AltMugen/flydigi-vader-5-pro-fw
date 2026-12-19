@@ -3,7 +3,6 @@
 #include "display.h"
 #include "driver/delay.h"
 #include "protocol/dock.h"
-#include "protocol/modes.h"
 #include "protocol/wake.h"
 #include "storage/current.h"
 #include "system/settings.h"
@@ -13,6 +12,15 @@
 enum {
     IND_IDLE, IND_DOCK_CONNECTED, IND_CHARGING, IND_CHARGING_LOW,
     IND_DOCK_CHARGING, IND_DOCK_LIGHTS, IND_UNSET
+};
+
+static const uint8_t display_for_mode[IND_UNSET] = {
+    [IND_IDLE] = DISPLAY_IDLE,
+    [IND_DOCK_CONNECTED] = DISPLAY_OFF,
+    [IND_CHARGING] = DISPLAY_PROFILE,
+    [IND_CHARGING_LOW] = DISPLAY_PROFILE,
+    [IND_DOCK_CHARGING] = DISPLAY_DOCK,
+    [IND_DOCK_LIGHTS] = DISPLAY_DOCK,
 };
 
 typedef struct {
@@ -364,7 +372,7 @@ static void update_display(void)
     } else {
         if (mode == IND_UNSET)
             mode = state->extra;
-        set_display(mode < IND_UNSET ? mode_routes[mode] : DISPLAY_PROFILE);
+        set_display(mode < IND_UNSET ? display_for_mode[mode] : DISPLAY_PROFILE);
     }
 }
 

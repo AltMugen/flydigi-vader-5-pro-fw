@@ -35,6 +35,4 @@ void set_dry_run(uint8_t enabled);
 uint8_t dry_run(void);
 void output_command(uint8_t command, const uint8_t *payload, uint8_t size);
 
-extern const uint8_t mode_routes[6], mode_lookup[52];
-
 #endif

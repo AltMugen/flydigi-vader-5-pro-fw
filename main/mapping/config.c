@@ -1,4 +1,5 @@
 #include "layer.h"
+#include "curves.h"
 #include <stdbool.h>
 #include <stdio.h>
 

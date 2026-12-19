@@ -2,8 +2,10 @@
 #include "protocol/log.h"
 #include "startup/ram_calls.h"
 
-extern const char log_rb_in[], log_rb_skip[], log_rb_gate[], log_rb_out[];
-extern const char log_rb_peak[], log_rb_overshoot[], left_label[], right_label[];
+static const char right_label[] = "R";
+static const char left_label[] = "L";
+static const char log_rb_out[] = "RB%s OUT%c t%u r%u";
+static const char log_rb_gate[] = "RB%s G%u r%u x%d y%d";
 
 /* The branch weights preserve the order of the factory Thumb code. */
 #define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
@@ -129,14 +131,16 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
 {
     if (EXPECT(stick->active, 0.47)) {
         if (trace_flags & 1)
-            trace_output(log_rb_skip, label, event, 'B', trace_percent(radius), stick->held_ms);
+            trace_output("RB%s NO%c%c r%u s%ld", label, event, 'B', trace_percent(radius),
+                         (int32_t)stick->held_ms);
         return 0;
     } else {
         int32_t speed = (int32_t)(stick->last_speed + stick->speed);
         stick->crossing_speed = speed;
         if (EXPECT(!stick->last_speed, 0.5)) {
             if (trace_flags & 1)
-                trace_output(log_rb_skip, label, event, 'I', trace_percent(radius), stick->speed);
+                trace_output("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius),
+                             stick->speed);
             return 0;
         }
         if (EXPECT(speed > MIN_CROSSING_SPEED, 0.58)) {
@@ -156,11 +160,11 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
             stick->growth = 0;
             stick->direction = 0;
             if (trace_flags & 1)
-                trace_output(log_rb_in, label, event, trace_percent(radius), speed);
+                trace_output("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
             return 1;
         }
         if (EXPECT(trace_flags & 1, 0.69))
-            trace_output(log_rb_skip, label, event, 'S', trace_percent(radius), speed);
+            trace_output("RB%s NO%c%c r%u s%ld", label, event, 'S', trace_percent(radius), speed);
         return 0;
     }
 }
@@ -193,8 +197,8 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
             }
         }
         if (EXPECT(trace_flags & 1, 0.9))
-            trace_output(log_rb_peak, label, trace_percent(previous), trace_percent(peak),
-                         stick->growth);
+            trace_output("RB%s PK p%u c%u n%u", label, trace_percent(previous),
+                         trace_percent(peak), stick->growth);
         growing = stick->growth > 0;
         stick->last_peak = peak;
     } else {
@@ -234,7 +238,7 @@ static inline void track_reversal(ReboundStick *stick, uint16_t radius, const ch
             if (swing > SETTLED_RADIUS) {
                 stick->quiet_ms = 0;
                 if (trace_flags & 1)
-                    trace_output(log_rb_overshoot, label, trace_percent(swing));
+                    trace_output("RB%s OS a%u", label, trace_percent(swing));
             }
         } else {
             stick->last_radius = radius;
@@ -360,8 +364,8 @@ static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *ou
     release_tick(stick, ms);
 }
 
-RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, int32_t *gated,
-                    const char *label, uint16_t ms)
+RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y,
+                              int32_t *gated, const char *label, uint16_t ms)
 {
     int x = *out_x, y = *out_y;
     int32_t previous = stick->radius_sq;

@@ -10,7 +10,7 @@ uint8_t left_level, right_level;
 uint32_t left_phase, right_phase;
 uint8_t grip_modes[2];
 
-uint8_t grip_level(uint8_t side, uint8_t level)
+static uint8_t grip_level(uint8_t side, uint8_t level)
 {
     const LevelPoint *curve = side == 0 ? weak_levels : strong_levels;
     if (!level)

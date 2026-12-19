@@ -1,10 +1,10 @@
 /* Newlib hooks. Only the diagnostic output stream is backed by a device. */
+#include "driver/serial.h"
 #include <errno.h>
 #include <stdint.h>
 #include <sys/stat.h>
 
 extern char _heap_start[], _heap_end[];
-void debug_putc(uint8_t byte);
 
 void *_sbrk(int increment)
 {

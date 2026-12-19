@@ -2,6 +2,7 @@
 #include "channels.h"
 #include "stats.h"
 #include "stream.h"
+#include "waveform.h"
 #include "driver/delay.h"
 #include "driver/motors.h"
 #include "protocol/log.h"

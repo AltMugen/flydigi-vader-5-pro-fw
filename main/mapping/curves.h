@@ -100,6 +100,8 @@ extern CurveState axes;
 
 typedef _Bool (*KeyReader)(const MappingInput *input, uint8_t key);
 
+int load_curves(const uint8_t *data, uint32_t offset, uint32_t size);
+void reset_curves(void);
 void default_curves(CurveProfile *profile);
 void index_curves(void);
 void init_lt_curve(TriggerCurve *lt);

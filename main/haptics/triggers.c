@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t right,
+static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t right,
                     uint8_t lt, uint8_t rt, uint8_t lt_threshold, uint8_t rt_threshold,
                     uint8_t *lt_out, uint8_t *rt_out)
 {
