@@ -40,14 +40,20 @@ typedef struct {
     uint8_t mode : 3;
 } Switches;
 
+/* The EE 10 group bits are independent of USB report IDs. */
+enum {
+    GROUP_GAMEPAD = 1, MOUSE = 2, KEYBOARD = 4, CONSUMER_CONTROL = 8, SYSTEM_CONTROL = 16,
+    GROUP_DESKTOP = MOUSE | KEYBOARD | CONSUMER_CONTROL | SYSTEM_CONTROL
+};
+
 typedef struct {
     uint8_t flags, modifiers, keys[3], mouse_buttons;
     int16_t dx, dy;
     int8_t wheel;
-    uint8_t system_key;
+    uint8_t consumer_keys;
     union {
-        uint16_t consumer_key;
-        uint8_t consumer[2];
+        uint16_t system_keys;
+        uint8_t system_bytes[2];
     };
 } KeyboardMouse;
 

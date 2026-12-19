@@ -418,12 +418,17 @@ def check_engine_output(fw):
     assert report() == bytes((22,)) + bytes(13)
     assert samples[-1][0] == (0,) * 13 + (11, 12, 13, 14)
     assert report() == bytes(14)
-    result[37] = 3
-    result[58] = 1
-    assert report() == bytes((8,)) + bytes(10) + bytes((8, 0, 0))
-    result[58] = 0
-    assert report() == bytes((8,)) + bytes(13)
-    assert report() == bytes(14)
+    # The radio sends the consumer and system groups as HID reports 4 and 5.
+    for code in (*range(13), *range(100, 113)):
+        group = 8 if code < 8 else 16
+        consumer = 1 << code if code < 8 else 0
+        system = 1 << (code % 100) if code >= 8 else 0
+        result[37] = code
+        result[58] = 1
+        assert report() == bytes([group]) + bytes(10) + struct.pack("<BH", consumer, system)
+        result[58] = 0
+        assert report() == bytes([group]) + bytes(13)
+        assert report() == bytes(14)
     print("Button order, engine input, keyboard, mouse and media releases passed")
 
 

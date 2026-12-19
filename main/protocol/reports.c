@@ -2,9 +2,9 @@
 #include "command.h"
 #include "companion.h"
 #include "factory.h"
-#include "keyboard.h"
 #include "input/buttons.h"
 #include "system/settings.h"
+#include <stddef.h>
 #include <string.h>
 
 static void pack_sticks(const MappedControls *restrict axes, uint16_t *sticks)
@@ -58,6 +58,25 @@ static int pressed(const Buttons *buttons, enum Button key)
     return buttons->bytes[key / 8] & (1u << (key % 8));
 }
 
+/* The radio forwards this EE 10 payload to the receiver. Mouse movement
+ * starts at an odd offset, so copy the two signed deltas as bytes. */
+typedef struct {
+    uint8_t type, groups;
+    uint16_t buttons, extra;
+    uint8_t lt, rt;
+    int16_t sticks[4];
+    uint8_t mouse_buttons, motion[4];
+    uint8_t modifiers, keys[3], consumer_keys;
+    uint16_t system_keys;
+} FullInput;
+
+_Static_assert(sizeof(FullInput) == 28, "EE 10 payload size");
+_Static_assert(offsetof(FullInput, sticks) == 8, "XInput stick axes");
+_Static_assert(offsetof(FullInput, motion) == 17, "mouse deltas");
+_Static_assert(offsetof(FullInput, modifiers) == 21, "keyboard");
+_Static_assert(offsetof(FullInput, consumer_keys) == 25, "consumer control");
+_Static_assert(offsetof(FullInput, system_keys) == 26, "system control");
+
 uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
 {
     if (!frame || !inputs)
@@ -70,10 +89,10 @@ uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
 
     const Controls *controls = &inputs->controls;
     const KeyboardMouse *kb = &controls->keyboard;
-    uint8_t report[28] = {0};
-    report[0] = 0x10;
-    report[1] = 1 | (kb->flags & KEYBOARD_MOUSE_MASK);
-    memcpy(report + 2, &buttons.bits, 2);
+    FullInput report = {0};
+    report.type = INPUT_FULL;
+    report.groups = GROUP_GAMEPAD | (kb->flags & GROUP_DESKTOP);
+    report.buttons = buttons.bits;
 
     /* M1-M6, Menu and Mode occupy the low byte. The wheel uses the high byte. */
     uint32_t extra = 0;
@@ -93,39 +112,41 @@ uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
         extra |= 64;
     if (pressed(&controls->buttons, GP_MODE))
         extra |= 128;
-    memcpy(report + 4, &extra, 2);
-    report[6] = triggers[0];
-    report[7] = triggers[1];
+    report.extra = extra;
+    report.lt = triggers[0];
+    report.rt = triggers[1];
 
     /* This frame carries the original X/Y order of the mapped sticks. */
-    memcpy(report + 8, &controls->mapped.sticks[0], 2);
-    memcpy(report + 10, &controls->mapped.sticks[1], 2);
-    memcpy(report + 12, &controls->mapped.sticks[2], 2);
-    memcpy(report + 14, &controls->mapped.sticks[3], 2);
+    report.sticks[0] = controls->mapped.sticks[0];
+    report.sticks[1] = controls->mapped.sticks[1];
+    report.sticks[2] = controls->mapped.sticks[2];
+    report.sticks[3] = controls->mapped.sticks[3];
 
     if (kb->flags & MOUSE) {
-        report[16] = kb->mouse_buttons;
+        report.mouse_buttons = kb->mouse_buttons;
         extra |= (uint8_t)kb->wheel << 8;
-        memcpy(report + 4, &extra, 2);
+        report.extra = extra;
         int16_t move[] = {kb->dx, kb->dy};
-        memcpy(report + 17, move, sizeof(move));
+        memcpy(report.motion, move, sizeof report.motion);
         if (kb->mouse_buttons && !(move[0] | move[1]))
-            memset(report + 8, 0, 8);
+            memset(report.sticks, 0, sizeof report.sticks);
     }
     if (kb->flags & KEYBOARD) {
-        uint8_t keys[] = {kb->modifiers, kb->keys[0], kb->keys[1], kb->keys[2]};
-        memcpy(report + 21, keys, sizeof(keys));
+        report.modifiers = kb->modifiers;
+        report.keys[0] = kb->keys[0];
+        report.keys[1] = kb->keys[1];
+        report.keys[2] = kb->keys[2];
     }
-    if (kb->flags & SYSTEM_CONTROL)
-        report[25] = kb->system_key;
     if (kb->flags & CONSUMER_CONTROL)
-        memcpy(report + 26, &kb->consumer_key, 2);
+        report.consumer_keys = kb->consumer_keys;
+    if (kb->flags & SYSTEM_CONTROL)
+        report.system_keys = kb->system_keys;
 
     memset(frame, 0, REPORT_SIZE);
     frame[0] = 0x5a;
     frame[1] = 0xa5;
     frame[2] = COMPANION_COMMAND;
-    memcpy(frame + 3, report, sizeof(report));
+    memcpy(frame + 3, &report, sizeof(report));
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
     return 1;
 }

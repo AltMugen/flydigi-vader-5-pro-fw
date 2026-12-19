@@ -426,9 +426,9 @@ def check_legacy(fw):
     controls = raw[112:124]
     feedback = raw[124:126] + raw[107:109]
 
-    def update(flags, key=0, buttons=0, system=0, consumer=0, dx=0, dy=0):
+    def update(flags, key=0, buttons=0, consumer=0, system=0, dx=0, dy=0):
         raw[130:144] = struct.pack("<6BhhbBH", flags, 9, key, 0, 0, buttons,
-                                   dx, dy, 0, system, consumer)
+                                   dx, dy, 0, consumer, system)
         fw.cpu.mem_write(BUFFER, bytes(raw))
         fw.call(0x08020be4, BUFFER)
         assert fw.call(0x080206f8, PACKET, 24) == 24
@@ -458,13 +458,13 @@ def check_legacy(fw):
             clamp(x), clamp(y), int(bool(x or y)), 0))
     for flag, kwargs, code, lo, hi in (
         (4, dict(key=63), 1, 63, 9),
-        (8, dict(system=0x82), 3, 0x82, 0),
-        (16, dict(consumer=0x1a6), 4, 0xa6, 1),
+        (8, dict(consumer=0x82), 3, 0x82, 0),
+        (16, dict(system=0x1a6), 4, 0xa6, 1),
     ):
         assert update(flag, **kwargs)[:4] == bytes((code, 1, lo, hi))
         assert update(flag)[:4] == bytes((code, 0, lo, hi))
         assert update(flag)[:4] == bytes((code, 0, 0, hi if flag == 4 else 0))
-    assert update(30, key=45, buttons=5, system=11, consumer=12)[0] == 1
+    assert update(30, key=45, buttons=5, consumer=11, system=12)[0] == 1
     print("Legacy reporting, first changed mouse button and key releases passed")
 
 

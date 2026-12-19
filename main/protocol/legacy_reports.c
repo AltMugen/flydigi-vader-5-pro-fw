@@ -6,8 +6,8 @@ static uint8_t legacy_controls[12];
 static uint8_t legacy_feedback[4];
 static uint8_t legacy_keyboard[8];
 
-static uint8_t previous_key, previous_buttons, previous_system;
-static uint16_t previous_consumer;
+static uint8_t previous_key, previous_buttons, previous_consumer;
+static uint16_t previous_system;
 
 static void put16(uint8_t *out, uint16_t value)
 {
@@ -70,30 +70,30 @@ void update_legacy_reports(const Inputs *inputs)
             event[3] = k->mouse_buttons;
         }
         previous_buttons = k->mouse_buttons;
-    } else if (flags & SYSTEM_CONTROL) {
+    } else if (flags & CONSUMER_CONTROL) {
         uint8_t key, down;
-        if (k->system_key) {
-            key = k->system_key;
+        if (k->consumer_keys) {
+            key = k->consumer_keys;
             down = 1;
         } else {
-            key = previous_system;
+            key = previous_consumer;
             down = 0;
         }
-        previous_system = k->system_key;
+        previous_consumer = k->consumer_keys;
         event[0] = 3;
         event[1] = down;
         event[2] = key;
-    } else if (flags & CONSUMER_CONTROL) {
+    } else if (flags & SYSTEM_CONTROL) {
         uint16_t key;
         uint8_t down;
-        if (!k->consumer_key) {
-            key = previous_consumer;
+        if (!k->system_keys) {
+            key = previous_system;
             down = 0;
         } else {
-            key = k->consumer_key;
+            key = k->system_keys;
             down = 1;
         }
-        previous_consumer = k->consumer_key;
+        previous_system = k->system_keys;
         event[0] = 4;
         event[1] = down;
         put16(event + 2, key);

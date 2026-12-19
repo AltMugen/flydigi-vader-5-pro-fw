@@ -7,9 +7,7 @@ extern const uint8_t mapping_bits[8];
 /* Weights reproduce the branch layout in the factory build. */
 #define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
 
-enum { REPORT_MOUSE = 2, REPORT_KEYBOARD = 4, REPORT_SYSTEM = 8, REPORT_CONSUMER = 16 };
-
-static uint8_t last_modifiers, last_keys[3], last_mouse, last_consumer;
+static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;
 static uint8_t last_media = UINT8_MAX;
 
 static inline int pending_release(void)
@@ -88,7 +86,7 @@ static inline uint8_t mouse_buttons(const uint8_t *buttons)
     return mask;
 }
 
-static inline uint16_t consumer_code(uint8_t code)
+static inline uint16_t system_code(uint8_t code)
 {
     if (code >= 100 && code <= 112)
         return 1u << (code - 100);
@@ -101,7 +99,7 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
 {
     uint8_t flags = 0;
     uint8_t current = UINT8_MAX;
-    bool consumer = false;
+    bool system_group = false;
     bool active = false;
     uint8_t code = result->media.code;
 
@@ -109,32 +107,32 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
         if (EXPECT(code < 8, 0.25)) {
             uint8_t key = mapping_bits[code];
             if (key) {
-                out->system_key = key;
+                out->consumer_keys = key;
                 current = code;
                 active = true;
-                flags |= REPORT_SYSTEM;
+                flags |= CONSUMER_CONTROL;
             }
         } else {
-            uint16_t key = consumer_code(code);
+            uint16_t key = system_code(code);
             if (key) {
-                out->consumer_key = key;
+                out->system_keys = key;
                 current = code;
                 active = true;
-                consumer = true;
-                flags |= REPORT_CONSUMER;
+                system_group = true;
+                flags |= SYSTEM_CONTROL;
             }
         }
     }
 
     /* A release goes to the same report as the preceding press. */
     if (!active && EXPECT(last_media != UINT8_MAX, 0.7)) {
-        if (last_consumer)
-            flags |= REPORT_CONSUMER;
+        if (last_system)
+            flags |= SYSTEM_CONTROL;
         else
-            flags |= REPORT_SYSTEM;
+            flags |= CONSUMER_CONTROL;
     }
     last_media = current;
-    last_consumer = consumer;
+    last_system = system_group;
     return flags;
 }
 
@@ -157,8 +155,8 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
         out->dx = 0;
         out->dy = 0;
         out->wheel = 0;
-        out->system_key = 0;
-        out->consumer_key = 0;
+        out->consumer_keys = 0;
+        out->system_keys = 0;
 
         uint8_t modifiers = 0;
         uint8_t keys[3] = {0, 0, 0};
@@ -168,7 +166,7 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
                 keys[i] = result->keyboard.keys[i];
         }
         if (previous_keys() || EXPECT(has_keyboard, 0.01)) {
-            flags |= REPORT_KEYBOARD;
+            flags |= KEYBOARD;
             out->modifiers = modifiers;
             out->keys[0] = keys[0];
             out->keys[1] = keys[1];
@@ -194,7 +192,7 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
             wheel += result->analog.scroll;
         }
         if (buttons || last_mouse || dx || dy || wheel) {
-            flags |= REPORT_MOUSE;
+            flags |= MOUSE;
             out->dx = dx;
             out->dy = dy;
             out->wheel = clip_wheel(wheel);

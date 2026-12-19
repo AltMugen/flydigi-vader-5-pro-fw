@@ -3,11 +3,6 @@
 
 #include "input/inputs.h"
 
-enum {
-    MOUSE = 2, KEYBOARD = 4, SYSTEM_CONTROL = 8, CONSUMER_CONTROL = 16,
-    KEYBOARD_MOUSE_MASK = MOUSE | KEYBOARD | SYSTEM_CONTROL | CONSUMER_CONTROL
-};
-
 static inline int8_t mouse_delta(int16_t value)
 {
     if (value > INT8_MAX)

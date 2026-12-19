@@ -4,6 +4,7 @@
 #include "input/inputs.h"
 
 enum { COMPANION_COMMAND = 0xee, COMPANION_ACK = 0xef };
+enum { INPUT_FULL = 0x10 };
 
 void companion_reports_init(void);
 void companion_reports_update(Inputs *inputs);

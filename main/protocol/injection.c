@@ -159,7 +159,7 @@ static uint8_t inject_mapping(uint8_t op, const uint8_t *data, uint8_t size, uin
             return INVALID;
         KeyboardMouse state;
         memset(&state, 0, sizeof state);
-        state.flags = data[0] & KEYBOARD_MOUSE_MASK;
+        state.flags = data[0] & GROUP_DESKTOP;
         state.modifiers = data[1];
         state.keys[0] = data[2];
         state.keys[1] = data[3];
@@ -169,9 +169,9 @@ static uint8_t inject_mapping(uint8_t op, const uint8_t *data, uint8_t size, uin
         state.dy = (int8_t)data[7];
         if (size >= 12)
             state.wheel = data[11];
-        state.system_key = data[8];
-        state.consumer[0] = data[9];
-        state.consumer[1] = data[10];
+        state.consumer_keys = data[8];
+        state.system_bytes[0] = data[9];
+        state.system_bytes[1] = data[10];
         inject_keyboard(&state);
         if (capacity) {
             out[0] = state.flags;
