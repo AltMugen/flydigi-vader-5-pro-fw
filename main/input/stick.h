@@ -34,7 +34,8 @@ typedef struct {
     int32_t tolerance;
     CenterWindow axis[4];
     int32_t center[4];
-    uint8_t auto_center, disabled;
+    _Bool auto_center;
+    uint8_t disabled;
     int32_t minimum[4], maximum[4];
     uint32_t calibrating;
     int32_t low[4], high[4], saved[4];

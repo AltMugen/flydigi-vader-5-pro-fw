@@ -175,6 +175,47 @@ def check_filter(fw):
     print("256 six-axis filter samples including both weight boundaries passed")
 
 
+def check_stick_filter(fw):
+    raw, axes = BUFFER + 384, BUFFER + 392
+
+    def sample(values):
+        fw.cpu.mem_write(raw, struct.pack("<4h", *values))
+        fw.call(0x20000eac, BUFFER, raw, axes, 1)
+        return struct.unpack("<4h", fw.cpu.mem_read(axes, 8))
+
+    def centers():
+        return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + 72, 16))
+
+    fw.stub(0x20001f7c, lambda *_: None, 3)
+    fw.call(0x080180dc, BUFFER)
+    fw.cpu.mem_write(BUFFER, struct.pack("<H", 2))
+    original = centers()
+    near = tuple(x + 10 for x in original)
+    moved = (*near[:3], original[3] + 3000)
+
+    # Motion inside the 24-count hysteresis band is ignored.
+    assert sample([x + 1 for x in original]) == (0, 0, 0, 0)
+    limits = (-32768, 32767, -32768, 32767)
+    assert sample(limits) == limits
+
+    # One moving axis invalidates the entire automatic centering window.
+    sample(near)
+    sample(moved)
+    sample(near)
+    assert centers() == original
+    sample(near)
+    assert centers() == near
+
+    # Manual calibration accepts each stationary axis independently.
+    fw.call(0x08018210, BUFFER)
+    sample(original)
+    sample(moved)
+    assert centers() == tuple(x + 5 for x in original[:3]) + (near[3],)
+    assert fw.cpu.mem_read(BUFFER + 176, 4) == bytes((1, 1, 1, 0))
+    assert sample(limits) == limits
+    print("Automatic and manual stick centering and signed axis limits passed")
+
+
 def check_stick_calibration(fw):
     def axes(offset):
         return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + offset, 16))
@@ -381,6 +422,7 @@ if __name__ == "__main__":
     check_motion(Firmware(elf))
     check_filter(Firmware(elf))
     check_stick_calibration(Firmware(elf))
+    check_stick_filter(Firmware(elf))
     check_calibration_records(Firmware(elf))
     check_gyro_bias(Firmware(elf))
     check_gyro_filter(Firmware(elf))
