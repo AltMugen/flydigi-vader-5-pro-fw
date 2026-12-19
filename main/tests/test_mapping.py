@@ -495,11 +495,17 @@ def check_action_stages(fw):
         calls.append("switch")
         return changed
 
+    def bindings():
+        calls.append("bindings")
+        if "clear" in calls:
+            # Replaying a held button in the new layer can start turbo.
+            fw.cpu.mem_write(runtime + 385, b"\1")
+
     fw.stub(0x0802d008, zones, 5)
     fw.stub(0x0802bf84, switch, 0)
+    fw.stub(0x0802b620, bindings, 0)
     fw.stub(0x0802a6f4, lambda: 4, 0)
-    for address, name in [(0x0802a928, "buttons"), (0x0802b620, "bindings"),
-                          (0x0802ab94, "events"), (0x0802aaf8, "clear"),
+    for address, name in [(0x0802a928, "buttons"), (0x0802ab94, "events"), (0x0802aaf8, "clear"),
                           (0x0802ab40, "filter"), (0x0802ba44, "macros"),
                           (0x0802bc10, "turbo"), (0x0802c770, "mask"), (0x08030230, "merge")]:
         fw.stub(address, lambda name=name: calls.append(name), 0)
@@ -530,8 +536,13 @@ def check_action_stages(fw):
         tick("macros turbo", features=20, offset=offset)
     tick("buttons bindings switch", modifier=True, offset=220)
     changed = 1
-    tick("switch clear buttons bindings filter events", modifier=True)
+    replay = "switch clear buttons bindings filter events"
+    tick(replay, modifier=True)
     assert fw.cpu.mem_read(runtime + 2 * 8 + 6, 1) == b"\1"
+    tick(replay + " macros turbo", modifier=True, version=10)
+    tick("buttons zones bindings " + replay, modifier=True, features=65, offset=220)
+    tick("buttons zones bindings events " + replay + " macros turbo",
+         modifier=True, features=65, offset=220, version=10)
     print("Mapping stage order, same-tick zone effects, timer gating and layer replay passed")
 
 
