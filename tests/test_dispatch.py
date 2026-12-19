@@ -146,7 +146,7 @@ def settings():
 
 
 def init():
-    vm = Boundary(symbols["init_link"], {ANALOG_WRITE})
+    vm = Boundary(symbols["init_link"], set())
     for ident, enabled, tick in product(
         (0, 1, 31, 32, 33, 0x01020304, 0xFFFFFFFE, 0xFFFFFFFF),
         range(2),
@@ -158,8 +158,10 @@ def init():
         ram[offset("pairing_enabled")] = enabled
         trace, out, *_ = vm.check(ram, io={0x740: U32(tick)})
         assert out[region("pair_packet", 4, 10)] == U32(0xAABBCC01)
-        assert bool(trace) == (ident in (0, 32, 0xFFFFFFFF))
-        assert out[offset("radio_link_state")] == (2 if enabled or trace else 3)
+        unpaired = ident in (0, 32, 0xFFFFFFFF)
+        assert not trace
+        assert out[offset("pairing_enabled")] == int(enabled or unpaired)
+        assert out[offset("radio_link_state")] == (2 if enabled or unpaired else 3)
     vm.finish("init_link")
 
 

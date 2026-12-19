@@ -67,13 +67,11 @@ static int valid_peer_id(u32 id)
 void begin_pairing(void)
 {
     pairing_enabled = 1;
-    analog_write(DEEP_ANA_REG2, 1);
 }
 
 void end_pairing(void)
 {
     pairing_enabled = 0;
-    analog_write(DEEP_ANA_REG2, 0);
 }
 
 void init_link(void)

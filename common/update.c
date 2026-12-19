@@ -43,9 +43,6 @@ int reply_and_restart(u8 status)
     r.bytes[0] = 6;
     r.bytes[1] = 255;
     r.bytes[2] = status;
-#ifdef F5_DONGLE
-    analog_write(DEEP_ANA_REG1, 10);
-#endif
     /* Only the first seven bytes of the reply are initialized. */
     u8 done = 0, attempts = 0;
     int result = 0;
@@ -62,9 +59,6 @@ int reply_and_restart(u8 status)
                 done = 1;
         }
     }
-#ifdef F5_CONTROLLER
-    analog_write(DEEP_ANA_REG1, 10);
-#endif
     start_reboot();
     return result;
 }
@@ -113,7 +107,6 @@ static u32 read_le32(const u8 *p)
 
 static void begin_update(void)
 {
-    session_tick = clock_time();
     usb_ota_running = 1;
     reset_usb_queue();
     wd_stop();
@@ -122,9 +115,7 @@ static void begin_update(void)
     image_file_size = 0;
     ota_failure = 0;
     flash_erase_sector(image_slot);
-    wd_stop();
     session_tick = clock_time();
-    usb_ota_running = 1;
 }
 
 static u8 fail_update(u8 code)
