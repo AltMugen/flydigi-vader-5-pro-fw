@@ -104,6 +104,7 @@ def main():
     check_link_map()
     check_packer(BUILD / "image-crc.exe")
     check_driver(BUILD)
+    run("test_ram_code.py")
     run("test_pm.py")
     run("test_routines.py")
     run("test_settings.py")

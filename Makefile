@@ -42,7 +42,7 @@ vpath %.c $(TARGET) common driver $(DRIVERS) $(F5_SDK)/common $(CALIB)
 vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
 .PHONY: all help both controller dongle inspect verify clean clean-target
-.PHONY: check check-both check-controller check-dongle
+.PHONY: check check-both check-controller check-dongle compile-commands
 all: $(IMAGE).bin
 
 help:
@@ -50,6 +50,7 @@ help:
 	@echo "make verify           Check both images, DMA buffers and memory layout"
 	@echo "make -j4 check-both   Run the emulator, clean builds and link tests"
 	@echo "make inspect          Write disassembly and symbols for TARGET=controller or dongle"
+	@echo "make compile-commands Write compile_commands.json for clangd, clang-tidy and CLion"
 	@echo "make clean            Remove build products for both targets"
 
 both: controller dongle
@@ -69,6 +70,10 @@ check-controller check-dongle:
 
 check: all
 	F5_TARGET=$(TARGET) OUT="$(OUT)" $(PYTHON) -B tests/check.py
+
+# TARGET selects which build the shared sources are analyzed as.
+compile-commands:
+	$(PYTHON) -B tools/compile-commands.py "$(F5_SDK)" "$(F5_BIN)" $(TARGET)
 
 $(BUILD):
 	@mkdir -p $@
