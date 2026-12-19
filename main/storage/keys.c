@@ -3,8 +3,8 @@
 
 static const StorageKey keys[] = {
     {NULL, 0, 0},
-    {stick_key, 0, RECORD_CALIBRATION},
-    {imu_key, 0, RECORD_CALIBRATION},
+    {STICK_KEY, 0, RECORD_CALIBRATION},
+    {IMU_KEY, 0, RECORD_CALIBRATION},
     {"dev_map_0", 0, RECORD_MAPPING},
     {"dev_map_1", 0, RECORD_MAPPING},
     {"dev_map_2", 0, RECORD_MAPPING},
@@ -34,7 +34,7 @@ static const StorageKey keys[] = {
     {"dev_aud_7", 32, RECORD_AUDIO},
     {mode_key, 1, RECORD_CONFIG},
     {global_key, 80, RECORD_CONFIG},
-    {factory_stick_key, 0, RECORD_CALIBRATION},
+    {FACTORY_STICK_KEY, 0, RECORD_CALIBRATION},
 };
 
 const StorageKey *storage_key(uint8_t index)

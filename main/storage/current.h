@@ -3,15 +3,13 @@
 
 #include <stdint.h>
 
-enum {
+typedef enum {
     CURRENT_LINK, CURRENT_SETTINGS, CURRENT_DEVICE, CURRENT_STICKS,
     CURRENT_LIGHTING, CURRENT_MAPPING, CURRENT_HAPTICS, CURRENT_GYRO
-};
+} CurrentRecord;
 
-uint16_t get_snapshot(uint8_t kind, uint8_t *out, uint16_t capacity);
-uint8_t set_snapshot(uint8_t kind, const uint8_t *data, uint16_t size, uint16_t delay);
-uint16_t read_current(uint8_t kind, uint8_t *out, uint16_t capacity);
-uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity);
+uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity);
+uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uint16_t delay);
 uint8_t mapping_active(void);
 uint8_t mapping_slot(void);
 uint8_t *mapping_data(void);

@@ -17,9 +17,13 @@ typedef struct {
     uint8_t kind;
 } StorageKey;
 
-extern const char stick_key[], imu_key[], factory_stick_key[];
-extern const char mode_key[], global_key[];
-extern const char device_id_key[];
+#define STICK_KEY "fdg_stick_cal"
+#define FACTORY_STICK_KEY "fdg_stick_cal_factory"
+#define IMU_KEY "fdg_imu_cal"
+#define DEVICE_ID_KEY "f5.device_id_for_ip"
+
+extern const char mode_key[];
+extern const char global_key[];
 
 const StorageKey *storage_key(uint8_t index);
 
