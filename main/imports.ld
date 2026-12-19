@@ -7,7 +7,6 @@ update_record = 0x08021c49;
 reset_config = 0x08021ebd;
 read_settings = 0x08022949;
 convert_mapping = 0x08023721;
-save_record = 0x08023c79;
 indication_update = 0x080245dd;
 motor_test_update = 0x0802597d;
 engine_process = 0x080283ed;

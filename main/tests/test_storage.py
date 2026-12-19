@@ -12,8 +12,8 @@ ACTIVE, DIRTY, SLOT, SIZE = 0x08023200, 0x08023210, 0x0802321c, 0x08023230
 DATA, CAPACITY, INVALIDATE, RESIZE = 0x0802323c, 0x08023244, 0x0802324c, 0x0802325c
 SCHEDULE, CANCEL, TICK = 0x08023288, 0x080232f8, 0x08023310
 WRITE_BLOB = 0x08023b38
-STORAGE_KEY, RESET_RECORD, LOAD_RECORD = 0x0802312c, 0x08023a2c, 0x08023b88
-READ_ENV = 0x080159bc
+STORAGE_KEY, RESET_RECORD, LOAD_RECORD, SAVE_RECORD = 0x0802312c, 0x08023a2c, 0x08023b88, 0x08023c78
+READ_ENV, WRITE_ENV = 0x080159bc, 0x08015a5c
 
 
 def check_defaults(fw):
@@ -50,10 +50,16 @@ def check_records(fw):
         fw.cpu.mem_write(out, b"x" * min(size, count))
         return count
 
-    hook = fw.stub(READ_ENV, read, 4)
+    def write(name, data, size):
+        assert data == BUFFER
+        calls.append((name, size))
+        return error
+
+    hooks = fw.stub(READ_ENV, read, 4), fw.stub(WRITE_ENV, write, 3)
     for index in (*range(34), 255):
         key = fw.call(STORAGE_KEY, index)
         name = int.from_bytes(fw.cpu.mem_read(key, 4), "little") if key else 0
+        calibration = index in (1, 2, 32)
         mapping = 3 <= index < 12
         lights = 12 <= index < 21
         for size in (0, 1, 32, 80):
@@ -80,8 +86,24 @@ def check_records(fw):
                     fw.call(RESET_RECORD, index, BUFFER, size)
                     expected = bytes(fw.cpu.mem_read(BUFFER, size))
                 assert loaded == expected + b"?"
-    fw.cpu.hook_del(hook)
-    print("Storage key dispatch, partial reads and fallback records passed")
+            for data in (0, BUFFER):
+                for error in (0, 1):
+                    calls.clear()
+                    if not key:
+                        status = -1
+                    elif calibration and not (data and size):
+                        status = -3
+                    elif mapping or (lights and not (data and size)):
+                        status = -4
+                    elif not data or invalid:
+                        status = -6
+                    else:
+                        status = (-5 if lights else -2) if error else 0
+                    assert fw.call(SAVE_RECORD, index, data, size) == status & 0xffffffff
+                    assert calls == ([(name, size)] if status in (0, -2, -5) else [])
+    for hook in hooks:
+        fw.cpu.hook_del(hook)
+    print("Storage key dispatch, partial reads and write errors passed")
 
 
 def check_envelope(fw):
