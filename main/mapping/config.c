@@ -6,180 +6,368 @@
 MappingConfig mapping_config;
 MappingLayer layer;
 
-static inline bool consumes_key(const Activator *key)
+static uint8_t next_left;
+static StickZones left_zones[16];
+static uint8_t next_right;
+static StickZones right_zones[16];
+
+/* The loader keeps the original blob for as long as the slot is active. */
+#define CONFIG_END ((const uint8_t *)(mapping_config.size + mapping_config.address))
+
+/* Preserve branch placement in the factory build. */
+#define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
+
+static inline uint16_t read_le16(const uint8_t *src)
 {
-    /* A modifier alone leaves the physical button visible to the game. */
-    for (uint8_t j = 0; j < key->count; ++j) {
-        uint8_t type = key->bindings[j].action.type;
-        if (type != ACTION_SHIFT && type != ACTION_LAYER && type != ACTION_MOTION)
-            return true;
-    }
-    return false;
+    return src[0] | (uint16_t)src[1] << 8;
 }
 
-void index_modifiers(void)
+static inline bool have_byte(const uint8_t *data, unsigned pos, const uint8_t *end)
 {
-    layer.consumed = 0;
-    for (int i = 0; i < KEY_COUNT; ++i)
-        layer.keys[i].consumed = 0;
+    return data + pos + 1 <= end;
+}
 
-    for (unsigned i = 0; i < layer.activator_count; ++i) {
-        const Activator *key = &layer.activators[i];
-        if (consumes_key(key) && key->source < KEY_COUNT) {
-            layer.keys[key->source].consumed = 1;
-            /* Keep the mask update alongside the per-key flag in each iteration. */
-            uint32_t current;
-            memcpy(&current, &layer.consumed, sizeof current);
-            uint32_t bit = 1u << key->source;
-            layer.consumed = bit | current;
+static inline void read_bindings(Activator *key, const uint8_t *data, unsigned pos,
+                                 unsigned width, unsigned binding_size)
+{
+    key->source = data[pos];
+    key->count = data[pos + 1];
+
+    for (uint8_t j = 0; j < key->count && j < 5; ++j) {
+        BindingAction *binding = &key->bindings[j];
+        unsigned index = pos + XMUL_ACTIVATOR + j * binding_size;
+        const uint8_t *src = (const uint8_t *)((uintptr_t)data + index);
+        binding->when = *src;
+        memset(&binding->action, 0, sizeof binding->action);
+        memcpy(&binding->action, src + 1, width);
+    }
+    for (uint8_t j = key->count; j < 5; ++j) {
+        key->bindings[j].when = 0;
+        memset(&key->bindings[j].action, 0, sizeof(Action));
+    }
+}
+
+static inline void read_stick(StickZones *stick, uint8_t mode, uint8_t count,
+                              const uint8_t *data, unsigned base, unsigned width, unsigned stride)
+{
+    stick->mode = mode;
+    stick->count = count;
+    if (!count)
+        return;
+
+    unsigned i = 0;
+    uintptr_t cursor = (uintptr_t)data + base + 3;
+    do {
+        const uint8_t *record = (const uint8_t *)cursor;
+        StickZone *zone = &stick->zones[i];
+        zone->low = record[0];
+        zone->high = record[1];
+        zone->sector = record[2];
+        memset(&zone->action, 0, sizeof zone->action);
+        memcpy(&zone->action, record + 3, width);
+        cursor += stride;
+    } while (++i < count);
+}
+
+static inline void mark_event(unsigned when, unsigned source, uint32_t bit)
+{
+    switch (when) {
+    case ON_HOLD:
+        layer.hold |= bit;
+        layer.features |= FEATURE_KEYS;
+        layer.keys[source].hold = 1;
+        break;
+    case ON_PRESS:
+    case ON_RELEASE:
+        layer.edge |= bit;
+        layer.features |= FEATURE_KEYS;
+        layer.keys[source].edge = 1;
+        break;
+    case ON_TAP:
+    case ON_LONG_PRESS:
+    case ON_DOUBLE_PRESS:
+        layer.gesture |= bit;
+        layer.features |= FEATURE_KEYS | FEATURE_GESTURES;
+        layer.keys[source].gesture = 1;
+        if (when == ON_LONG_PRESS)
+            layer.keys[source].long_press = 1;
+        else if (when == ON_DOUBLE_PRESS)
+            layer.keys[source].double_press = 1;
+        break;
+    case ON_TOGGLE:
+        layer.toggle |= bit;
+        layer.features |= FEATURE_KEYS;
+        layer.keys[source].toggle = 1;
+        break;
+    }
+}
+
+static inline void index_zones(void)
+{
+    if (layer.lt_enabled && layer.lt && layer.lt_count) {
+        layer.features |= FEATURE_TRIGGERS;
+        for (uint8_t i = 0; i < layer.lt_count; ++i)
+            index_layer(&layer.lt[i].action);
+    }
+    if (layer.rt_enabled && layer.rt && layer.rt_count) {
+        layer.features |= FEATURE_TRIGGERS;
+        for (uint8_t i = 0; i < layer.rt_count; ++i)
+            index_layer(&layer.rt[i].action);
+    }
+    if (layer.left_enabled && layer.left && layer.left->count) {
+        layer.features |= FEATURE_STICKS;
+        for (uint8_t i = 0; i < layer.left->count && i < 8; ++i)
+            index_layer(&layer.left->zones[i].action);
+    }
+    if (layer.right_enabled && layer.right && layer.right->count) {
+        layer.features |= FEATURE_STICKS;
+        for (uint8_t i = 0; i < layer.right->count && i < 8; ++i)
+            index_layer(&layer.right->zones[i].action);
+    }
+}
+
+static inline void reset_index(void)
+{
+    layer.mapped = 0;
+    layer.consumed = 0;
+    memset(layer.keys, 0, sizeof layer.keys);
+    layer.lt_enabled = 0;
+    layer.lt = NULL;
+    layer.lt_count = 0;
+    layer.rt_enabled = 0;
+    layer.rt = NULL;
+    layer.rt_count = 0;
+    layer.left_enabled = 0;
+    layer.left = NULL;
+    layer.right_enabled = 0;
+    layer.right = NULL;
+
+    layer.hold = 0;
+    layer.edge = 0;
+    layer.gesture = 0;
+    layer.toggle = 0;
+    layer.special = 0;
+    layer.actions = 0;
+    layer.features = 0;
+}
+
+/* Only one layer is expanded at a time. Changing layers replays the slot
+ * from the addresses collected by load_mapping(). */
+static int rebuild_layer(uint8_t id)
+{
+    if (id >= mapping_config.layer_count) {
+        printf(error_layer_id, id, mapping_config.layer_count - 1);
+        return 0;
+    }
+
+    const uint8_t *data = mapping_config.layers[id];
+    if (EXPECT(!data, 0.20)) {
+        clear_layer();
+        printf(msg_layer_empty, id);
+        return 1;
+    }
+    if (data + XMUL_LAYER > CONFIG_END) {
+        printf(error_layer_size, id);
+        return 0;
+    }
+
+    layer.id = data[0];
+    layer.mode = data[1];
+    layer.activator_count = read_le16(data + 2);
+    layer.macro_count = read_le16(data + 4);
+
+    /* XMUL 8 adds the fourth action byte. Step and stick zone records
+     * both carry three more bytes than the action itself. */
+    unsigned width = action_size(mapping_config.version);
+    unsigned binding_size = width + 1;
+    uint8_t stride = binding_size + 2;
+    reset_index();
+
+    unsigned pos = XMUL_LAYER;
+    if (layer.activator_count) {
+        if (layer.activator_count > XMUL_MAX_ACTIVATORS) {
+            printf(warn_activators, layer.activator_count,
+                   XMUL_MAX_ACTIVATORS, XMUL_MAX_ACTIVATORS);
+            layer.activator_count = XMUL_MAX_ACTIVATORS;
+        }
+
+        for (uint16_t i = 0; i < layer.activator_count && i < XMUL_MAX_ACTIVATORS; ++i) {
+            Activator *key = &layer.activators[i];
+            read_bindings(key, data, pos, width, binding_size);
+            pos += XMUL_ACTIVATOR + key->count * binding_size;
+        }
+
+        for (uint16_t i = 0; i < layer.activator_count && i < XMUL_MAX_ACTIVATORS; ++i) {
+            const Activator *key = &layer.activators[i];
+            uint8_t source = key->source;
+            if (EXPECT(source >= KEY_COUNT, 0.72))
+                continue;
+            uint32_t bit = 1u << source;
+            layer.mapped |= bit;
+            for (uint8_t j = 0; j < key->count; ++j) {
+                const BindingAction *binding = &key->bindings[j];
+                uint8_t when = binding->when;
+                index_layer(&binding->action);
+                switch (binding->action.type) {
+                case ACTION_KEY:
+                case ACTION_MOUSE:
+                case ACTION_MEDIA:
+                case ACTION_TURBO:
+                case ACTION_SHIFT:
+                case ACTION_LAYER:
+                case ACTION_MACRO:
+                case ACTION_MOVE:
+                case ACTION_SCROLL:
+                case ACTION_LEFT_STICK:
+                case ACTION_RIGHT_STICK:
+                case ACTION_LEFT_TRIGGER:
+                case ACTION_RIGHT_TRIGGER:
+                case ACTION_MOTION:
+                    layer.special |= bit;
+                    break;
+                }
+                mark_event(when, source, bit);
+            }
+        }
+
+        for (uint16_t i = layer.activator_count; i < XMUL_MAX_ACTIVATORS; ++i)
+            memset(&layer.activators[i], 0, sizeof(Activator));
+    } else {
+        memset(layer.activators, 0, sizeof layer.activators);
+    }
+
+    if (layer.macro_count) {
+        const uint8_t *end = CONFIG_END;
+        uint16_t i = 0;
+        do {
+            if (data + pos + XMUL_MACRO > end) {
+                printf(error_macro_header, i);
+                return 0;
+            }
+
+            Macro *macro = &layer.macros[i];
+            memset(macro, 0, sizeof *macro);
+            const uint8_t *header = data + pos;
+            macro->id = header[0];
+            macro->mode = header[1];
+            macro->interval = read_le16(header + 2);
+            uint8_t count = header[4];
+            macro->count = count;
+            macro->flags = header[5];
+            if (EXPECT(count > 32, 0.023)) {
+                printf(error_action_count, i, count, 32);
+                return 0;
+            }
+            if (data + pos + XMUL_MACRO + stride * count > end) {
+                printf(error_actions, i);
+                return 0;
+            }
+
+            layer.features |= FEATURE_MACROS;
+            layer.actions |= 1u << 6;
+            for (uint8_t j = 0; j < count; ++j) {
+                const uint8_t *record = header + XMUL_MACRO + j * stride;
+                macro->steps[j].event = record[0];
+                memset(&macro->steps[j].action, 0, sizeof macro->steps[j].action);
+                memcpy(&macro->steps[j].action, record + 1, width);
+                macro->steps[j].time = read_le16(record + binding_size);
+                index_layer(&macro->steps[j].action);
+                count = macro->count;
+            }
+            layer.macro_index[i] = macro;
+            pos += XMUL_MACRO + macro->count * stride;
+        } while (++i < layer.macro_count && i < 16);
+        for (uint16_t i = layer.macro_count; i < 16; ++i) {
+            memset(&layer.macros[i], 0, sizeof(Macro));
+            layer.macro_index[i] = NULL;
+        }
+    } else {
+        memset(layer.macros, 0, sizeof layer.macros);
+        memset(layer.macro_index, 0, sizeof layer.macro_index);
+    }
+
+    /* Older layers end after the last macro. */
+    if ((uint8_t)mapping_config.version < 7)
+        goto finish;
+
+    const uint8_t *end = CONFIG_END;
+    if (data + pos + 1 <= end) {
+        layer.lt_enabled = data[pos++];
+        if (layer.lt_enabled && have_byte(data, pos, end)) {
+            uint8_t count = data[pos++];
+            if (count && count <= 4) {
+                unsigned bytes = count * (mapping_config.version >= 8 ? 6 : 5);
+                if (data + pos + bytes <= end) {
+                    layer.lt = index_triggers(data + pos, count, width);
+                    layer.lt_count = count;
+                    pos += bytes;
+                }
+            }
         }
     }
-}
 
-int check_config(const uint8_t *data, uint32_t size)
-{
-    if (size < 16) {
-        printf(error_config_short, 16);
-        return 0;
+    end = CONFIG_END;
+    if (data + pos + 1 <= end) {
+        layer.rt_enabled = data[pos++];
+        if (EXPECT(layer.rt_enabled, 0.40) && have_byte(data, pos, end)) {
+            uint8_t count = data[pos++];
+            if (count && count <= 4) {
+                unsigned bytes = count * (mapping_config.version >= 8 ? 6 : 5);
+                if (data + pos + bytes <= end) {
+                    layer.rt = index_triggers(data + pos, count, width);
+                    layer.rt_count = count;
+                    pos += bytes;
+                }
+            }
+        }
     }
-    if (memcmp(data, "XMUL", 4)) {
-        puts(error_magic);
-        return 0;
+
+    /* Sticks reserve space for all eight zones, even if the active
+     * count is smaller. Triggers above use variable-length records. */
+    end = CONFIG_END;
+    if (data + pos + 1 <= end) {
+        unsigned base = pos;
+        layer.left_enabled = data[pos++];
+        if (layer.left_enabled) {
+            unsigned bytes = mapping_config.version >= 8
+                             ? sizeof(StickZones) : sizeof(StickZones) - 8;
+            if (EXPECT(data + pos + bytes <= end, 0.60)) {
+                uint8_t mode = data[pos];
+                uint8_t count = data[pos + 1];
+                if (count <= 8) {
+                    StickZones *stick = &left_zones[next_left++ % 16];
+                    read_stick(stick, mode, count, data, base, width, stride);
+                    layer.left = stick;
+                }
+                pos += bytes;
+            }
+        }
     }
-    uint8_t version = data[4];
-    if (version < 5 || version > 10) {
-        printf(error_version, version, 5, 10);
-        return 0;
+
+    if (data + pos + 1 <= end) {
+        unsigned base = pos;
+        layer.right_enabled = data[pos++];
+        if (layer.right_enabled) {
+            unsigned bytes = mapping_config.version >= 8
+                             ? sizeof(StickZones) : sizeof(StickZones) - 8;
+            if (EXPECT(data + pos + bytes <= end, 0.60)) {
+                uint8_t mode = data[pos];
+                uint8_t count = data[pos + 1];
+                if (count <= 8) {
+                    StickZones *stick = &right_zones[next_right++ % 16];
+                    read_stick(stick, mode, count, data, base, width, stride);
+                    layer.right = stick;
+                }
+            }
+        }
     }
-    if (version == 10) {
-        if (data[5] || data[6] || data[7])
-            return 0;
-        return validate_actions(data, size);
-    }
+
+finish:
+    index_zones();
+    index_modifiers();
     return 1;
 }
 
-static uint8_t next_trigger;
-static TriggerZone trigger_zones[32][4];
-
-const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t width)
-{
-    if (!count || count > 4)
-        return NULL;
-    TriggerZone *zones = trigger_zones[next_trigger++ % 32];
-    memset(zones, 0, sizeof trigger_zones[0]);
-    uint8_t stride = width + 2;
-    for (int i = 0; i < count; ++i) {
-        zones[i].low = data[0];
-        zones[i].high = data[1];
-        memset(&zones[i].action, 0, sizeof zones[i].action);
-        memcpy(&zones[i].action, data + 2, width);
-        data += stride;
-    }
-    return zones;
-}
-
-static inline uint8_t action_features(int type)
-{
-    uint8_t features = 0;
-    if (__builtin_expect_with_probability(type == ACTION_BUTTON, 1, 0.01))
-        features |= FEATURE_KEYS;
-    /* Motion is also in the output range below. The separate test keeps
-     * its short path in the first jump table. */
-    if (__builtin_expect_with_probability(type == ACTION_MOTION, 1, 0.05))
-        features |= FEATURE_OUTPUT;
-    if (__builtin_expect(type == ACTION_KEY || type == ACTION_MOUSE ||
-                         type == ACTION_MEDIA, 0))
-        features |= FEATURE_OUTPUT;
-
-    switch (type) {
-    case ACTION_TURBO:
-        features |= FEATURE_TURBO;
-        break;
-    case ACTION_SHIFT:
-    case ACTION_LAYER:
-        features |= FEATURE_LAYERS;
-        break;
-    case ACTION_MACRO:
-        features |= FEATURE_MACROS;
-        break;
-    case ACTION_MOVE:
-    case ACTION_SCROLL:
-    case ACTION_LEFT_STICK:
-    case ACTION_RIGHT_STICK:
-    case ACTION_LEFT_TRIGGER:
-    case ACTION_RIGHT_TRIGGER:
-    case ACTION_MOTION:
-        features |= FEATURE_OUTPUT;
-        break;
-    }
-    return features;
-}
-
-void index_layer(const Action *action)
-{
-    /* One common exit accumulates the engine features. Keep motion after
-     * it so GCC shares its mask store with the other output actions. */
-    switch (action->type) {
-    case ACTION_BUTTON:
-        layer.actions |= 1u << 0;
-        goto update_features;
-    case ACTION_KEY:
-        layer.actions |= 1u << 1;
-        goto update_features;
-    case ACTION_MOUSE:
-        layer.actions |= 1u << 2;
-        goto update_features;
-    case ACTION_MEDIA:
-        layer.actions |= 1u << 3;
-        goto update_features;
-    case ACTION_TURBO:
-        layer.actions |= 1u << 4;
-        goto update_features;
-    case ACTION_SHIFT:
-    case ACTION_LAYER:
-        layer.actions |= 1u << 5;
-        goto update_features;
-    case ACTION_MACRO:
-        layer.actions |= 1u << 6;
-        goto update_features;
-    case ACTION_MOVE:
-    case ACTION_SCROLL:
-        layer.actions |= 1u << 7;
-        goto update_features;
-    case ACTION_LEFT_STICK:
-    case ACTION_RIGHT_STICK:
-        layer.actions |= 1u << 8;
-        goto update_features;
-    case ACTION_LEFT_TRIGGER:
-    case ACTION_RIGHT_TRIGGER:
-        layer.actions |= 1u << 9;
-        /* fall through */
-    default:
-    update_features:
-        layer.features |= action_features(action->type);
-        break;
-    case ACTION_MOTION:
-        layer.actions |= 1u << 10;
-        goto update_features;
-    }
-}
-
-void clear_layer(void)
-{
-    memset(&layer, 0, sizeof layer);
-    layer.shift_key = KEY_COUNT;
-    memset(layer.activators, 0, sizeof layer.activators);
-    memset(layer.macros, 0, sizeof layer.macros);
-    memset(layer.macro_index, 0, sizeof layer.macro_index);
-    for (int i = 0; i < KEY_COUNT; ++i) {
-        layer.keys[i].flags = 0;
-        layer.keys[i].consumed = 0;
-    }
-}
-
-/* The branch probabilities here reproduce the placement of the error
- * paths in the factory image. */
 static inline int read_header(MappingConfig *config, const uint8_t *data,
                               uint32_t size, uint8_t *layers)
 {

@@ -166,6 +166,7 @@ void sample_keys(const MappingInput *input);
 void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 int process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 void process_actions(const MappingInput *input, MappingResult *out, uint16_t elapsed);
+void mask_axes(MappingResult *out);
 void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 
 _Bool button_down(const MappingInput *input, uint8_t key);

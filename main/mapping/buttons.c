@@ -1,45 +1,13 @@
 #include "layer.h"
 
-static _Bool left_down, right_down;
-
-static inline _Bool trigger_down(uint16_t value, _Bool *down)
+void runtime_clear(MappingRuntime *rt)
 {
-    if (value >= 560)
-        *down = 1;
-    else if (value <= 464)
-        *down = 0;
-    return *down;
-}
-
-_Bool button_down(const MappingInput *input, uint8_t key)
-{
-    if (!input)
-        return 0;
-    if (key < DIGITAL_KEYS)
-        return (input->buttons >> key) & 1;
-    if (key == KEY_LT)
-        return trigger_down(input->lt, &left_down);
-    if (key == KEY_RT)
-        return trigger_down(input->rt, &right_down);
-    return 0;
-}
-
-uint32_t button_mask(const MappingInput *input)
-{
-    if (!input)
-        return 0;
-    uint32_t mask = input->buttons & ((1u << DIGITAL_KEYS) - 1);
-    if (trigger_down(input->lt, &left_down))
-        mask |= 1u << KEY_LT;
-    if (trigger_down(input->rt, &right_down))
-        mask |= 1u << KEY_RT;
-    return mask;
-}
-
-void runtime_init(MappingRuntime *rt)
-{
-    if (rt)
-        runtime_clear(rt);
+    if (!rt)
+        return;
+    memset(rt, 0, sizeof *rt);
+    events_init(&rt->events);
+    init_zones(&rt->zones);
+    runtime_reset(rt);
 }
 
 void reset_button(ButtonState *button)

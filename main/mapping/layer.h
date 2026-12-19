@@ -111,7 +111,6 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size);
 void reset_curves(void);
 int check_config(const uint8_t *data, uint32_t size);
 int validate_actions(const uint8_t *data, uint32_t size);
-int rebuild_layer(uint8_t id);
 int select_layer(uint8_t id);
 void index_modifiers(void);
 void index_layer(const Action *action);
