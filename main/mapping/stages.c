@@ -1,4 +1,5 @@
 #include "zones.h"
+#include "compiler.h"
 #include <stdbool.h>
 
 void sample_keys(const MappingInput *input)
@@ -19,13 +20,10 @@ void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapse
     process_curves(input, out, elapsed);
 }
 
-/* Branch hints preserve the layout of the three input paths in 7.2.2.8. */
-#define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
-
 static inline void poll_buttons(bool keys)
 {
     profile_begin(10);
-    if (!EXPECT(keys, 0.10)) {
+    if (likely(!keys)) {
         profile_end(10);
         return;
     }
@@ -76,7 +74,7 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
     bool zones = features & (FEATURE_TRIGGERS | FEATURE_STICKS);
     if (EXPECT(zones, 0.47) || EXPECT(keys, 0.47) || queued || modifier || timers) {
         /* Specialize the keys-only path without skipping the timing hooks. */
-        if (!EXPECT(zones, 0.50) && keys)
+        if (EXPECT(!zones, 0.50) && keys)
             poll_sources(input, out, elapsed, true, false);
         else
             poll_sources(input, out, elapsed, keys, zones);
@@ -95,7 +93,7 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
 
         profile_begin(14);
         int changed = 0;
-        if (queued || EXPECT(modifier, 0.05))
+        if (queued || unlikely(modifier))
             changed = switch_layer(&mapping_config, &runtime, &runtime.events, input, out);
         profile_end(14);
 

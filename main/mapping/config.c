@@ -1,4 +1,5 @@
 #include "layer.h"
+#include "compiler.h"
 #include "curves.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -13,9 +14,6 @@ static StickZones right_zones[16];
 
 /* The loader keeps the original blob for as long as the slot is active. */
 #define CONFIG_END ((const uint8_t *)(mapping_config.size + mapping_config.address))
-
-/* Preserve branch placement in the factory build. */
-#define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
 
 static inline uint16_t read_le16(const uint8_t *src)
 {
@@ -381,7 +379,7 @@ static inline int read_header(MappingConfig *config, const uint8_t *data,
     config->slot_count = data[8];
     memcpy(config->options, data + 9, sizeof config->options);
 
-    if (__builtin_expect_with_probability(size < 20, 1, 0.24)) {
+    if (EXPECT(size < 20, 0.24)) {
         puts("Error: Insufficient data for runtime policies");
         return 0;
     }
@@ -435,7 +433,7 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
     config->layer_count = 1;
 
     uint8_t layers;
-    if (!__builtin_expect_with_probability(read_header(config, data, size, &layers), 1, 0.42))
+    if (!EXPECT_VALUE(read_header(config, data, size, &layers), 1, 0.42))
         return 0;
 
     unsigned offset = XMUL_LAYERS;
@@ -451,7 +449,7 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         break;
     default:
         config->layer_count = layers;
-        if (__builtin_expect_with_probability(layers > 4, 1, 0.45)) {
+        if (EXPECT(layers > 4, 0.45)) {
             printf("Error: Layer count %u exceeds maximum %d\n", (unsigned)layers, 4);
             return 0;
         }
@@ -572,8 +570,8 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         break;
     }
 
-    if (!__builtin_expect_with_probability(
-            load_gyro_mappings(data, offset, size, config->version, config->layer_count), 1, 0.58))
+    if (!EXPECT_VALUE(load_gyro_mappings(data, offset, size, config->version,
+                                         config->layer_count), 1, 0.58))
         return 0;
     if (config->version >= 6 && offset < size) {
         if (!load_curves(data, offset, size) && config->version >= 10)

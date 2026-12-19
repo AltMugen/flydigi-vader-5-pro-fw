@@ -1,4 +1,5 @@
 #include "layer.h"
+#include "compiler.h"
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -78,14 +79,13 @@ const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t wi
 static inline uint8_t action_features(int type)
 {
     uint8_t features = 0;
-    if (__builtin_expect_with_probability(type == ACTION_BUTTON, 1, 0.01))
+    if (EXPECT(type == ACTION_BUTTON, 0.01))
         features |= FEATURE_KEYS;
     /* Motion is also in the output range below. The separate test keeps
      * its short path in the first jump table. */
-    if (__builtin_expect_with_probability(type == ACTION_MOTION, 1, 0.05))
+    if (EXPECT(type == ACTION_MOTION, 0.05))
         features |= FEATURE_OUTPUT;
-    if (__builtin_expect(type == ACTION_KEY || type == ACTION_MOUSE ||
-                         type == ACTION_MEDIA, 0))
+    if (unlikely(type == ACTION_KEY || type == ACTION_MOUSE || type == ACTION_MEDIA))
         features |= FEATURE_OUTPUT;
 
     switch (type) {

@@ -1,4 +1,5 @@
 #include "stick.h"
+#include "compiler.h"
 #include "startup/ram_calls.h"
 #include <stdbool.h>
 
@@ -67,7 +68,7 @@ static inline void calibrate_axis(StickCalibration *cal, unsigned i, int32_t val
             reset_axis(axis, window);
         return;
     }
-    if (__builtin_expect_with_probability(span <= cal->tolerance, 1, 0.35)) {
+    if (EXPECT(span <= cal->tolerance, 0.35)) {
         cal->center[i] = axis->sum / window;
         cal->centered[i] = 1;
     }
@@ -155,7 +156,7 @@ RAM_CODE void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t 
     if (cal->previous_state != cal->calibrating)
         cal->previous_state = cal->calibrating;
 
-    if (__builtin_expect_with_probability(cal->calibrating != 0, 1, 0.5)) {
+    if (EXPECT(cal->calibrating != 0, 0.5)) {
         for (uint8_t i = 0; i < 4; ++i) {
             int32_t value = raw[i];
             calibrate_axis(cal, i, value);

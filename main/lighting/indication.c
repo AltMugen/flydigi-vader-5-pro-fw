@@ -1,4 +1,5 @@
 #include "indication.h"
+#include "compiler.h"
 #include "animation.h"
 #include "display.h"
 #include "driver/delay.h"
@@ -58,7 +59,7 @@ static int dock_lights(uint8_t mode)
 /* Return true when the caller still has to issue the pairing indication. */
 static inline int scan_unless_pairing(uint8_t started)
 {
-    if (__builtin_expect(started, 1))
+    if (likely(started))
         return 1;
     indicate_scan();
     return 0;
@@ -280,7 +281,7 @@ static void read_dock_events(void)
             uint8_t active = data[0], first = data[1], second = data[2], connected = data[3];
             if (!dock->active && active) {
                 dock->debounce = 2000;
-            } else if (dock->active && __builtin_expect_with_probability(!active, 1, 0.7)) {
+            } else if (dock->active && EXPECT(!active, 0.7)) {
                 dock->debounce = 0;
                 dock->active = 0;
                 dock->connected = 0;
@@ -304,8 +305,8 @@ static void update_dock(void)
     uint8_t charging = link_state()->charging;
     uint8_t low = link_state()->battery_low;
 
-    if (__builtin_expect_with_probability(charging != 0, 1, 0.46)) {
-        if (__builtin_expect_with_probability(dock->active != 0, 1, 0.6)) {
+    if (EXPECT(charging != 0, 0.46)) {
+        if (EXPECT(dock->active != 0, 0.6)) {
             if (dock->connected)
                 set_indication(1, IND_DOCK_CONNECTED);
             else if (dock->first || dock->second)
@@ -362,9 +363,9 @@ static void update_display(void)
         status.locked = 0;
     }
 
-    if (__builtin_expect(mode == IND_DOCK_CONNECTED, 0)) {
+    if (unlikely(mode == IND_DOCK_CONNECTED)) {
         set_display(DISPLAY_OFF);
-    } else if (__builtin_expect_with_probability(dock_lights(mode), 1, 0.15)) {
+    } else if (EXPECT(dock_lights(mode), 0.15)) {
         set_display(DISPLAY_DOCK);
     } else if (profile_active(state)) {
         status.transition = 0;
@@ -378,13 +379,13 @@ static void update_display(void)
 
 void indication_update(uint16_t elapsed)
 {
-    if (__builtin_expect(status.test != 0, 1)) {
+    if (likely(status.test)) {
         status.test = 0;
         send_colors(status.colors, sizeof status.colors);
     }
     if (status.command == 1) {
         status.override = 1;
-    } else if (__builtin_expect(status.command == 2, 1)) {
+    } else if (likely(status.command == 2)) {
         status.override = 0;
         status.requested = DISPLAY_PROFILE;
     }
@@ -393,7 +394,7 @@ void indication_update(uint16_t elapsed)
     read_dock_events();
     DockState *dock = &status.dock;
     /* Reevaluate the dock one tick after the debounce timer runs out. */
-    if (dock->active && __builtin_expect(dock->debounce != 0, 1) && !dock->connected) {
+    if (dock->active && likely(dock->debounce) && !dock->connected) {
         if (elapsed >= dock->debounce)
             dock->debounce = 0;
         else
@@ -403,7 +404,7 @@ void indication_update(uint16_t elapsed)
         update_dock();
     }
 
-    if (__builtin_expect_with_probability(status.refresh != 0, 1, 0.95)) {
+    if (EXPECT(status.refresh != 0, 0.95)) {
         if (status.defer) {
             --status.defer;
         } else {

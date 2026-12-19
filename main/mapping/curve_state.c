@@ -1,4 +1,5 @@
 #include "curves.h"
+#include "compiler.h"
 
 void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry,
                         uint16_t lt, uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
@@ -87,7 +88,7 @@ int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position,
     int32_t sum = *fraction + movement;
     int32_t pixels = sum < 0 ? -((-sum) >> 8) : sum >> 8;
     *fraction = sum - pixels * 256;
-    if (__builtin_expect_with_probability(pixels < INT8_MIN, 1, 0.60)) {
+    if (EXPECT(pixels < INT8_MIN, 0.60)) {
         pixels = INT8_MIN;
         *fraction = 0;
     } else if (pixels > INT8_MAX) {

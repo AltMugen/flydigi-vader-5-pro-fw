@@ -1,4 +1,5 @@
 #include "imu.h"
+#include "compiler.h"
 #include "delay.h"
 #include "spi.h"
 #include <stm32f10x_gpio.h>
@@ -108,8 +109,7 @@ static inline void decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gy
     enum { VALID, NOT_READY, GYRO_SPIKE, ACCEL_SPIKE };
     uint8_t error = VALID;
 
-    /* Both branch hints reproduce GCC's block order in 7.2.2.8. */
-    if (__builtin_expect_with_probability((raw[0] & 3) == 3, 1, 0.36)) {
+    if (EXPECT((raw[0] & 3) == 3, 0.36)) {
         accel[0] = sample(raw + 1) / 2;
         accel[1] = sample(raw + 3) / 2;
         accel[2] = sample(raw + 5) / 2;
@@ -139,7 +139,7 @@ static inline void decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gy
         initialized = 1;
     }
 
-    if (__builtin_expect_with_probability(error == VALID, 1, 0.42))
+    if (EXPECT(error == VALID, 0.42))
         save_motion(accel, gyro);
     else
         hold_motion(accel, gyro);

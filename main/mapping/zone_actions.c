@@ -1,4 +1,5 @@
 #include "zones.h"
+#include "compiler.h"
 #include <stdbool.h>
 
 static inline bool entered_zone(bool was_active, bool current)
@@ -76,17 +77,14 @@ static inline int8_t clip_movement(int16_t value)
     return value;
 }
 
-/* The branch hints keep the shared loop tails and the cold paths in their
- * 7.2.2.8 order. They aren't measurements of how often a zone fires. */
 static inline bool stick_active(const uint16_t *active, uint8_t i)
 {
-    return __builtin_expect_with_probability(active != NULL, 1, 0.71) &&
-           !__builtin_expect(!(*active & (1u << i)), 1);
+    return EXPECT(active != NULL, 0.71) && !likely((*active & (1u << i)) == 0);
 }
 
 static inline bool timed_action(const Action *action)
 {
-    return __builtin_expect(action->type == ACTION_MACRO || action->type == ACTION_TURBO, 0);
+    return unlikely(action->type == ACTION_MACRO || action->type == ACTION_TURBO);
 }
 
 static inline bool leaving(bool previous, bool current)
@@ -128,7 +126,7 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
 
     for (uint8_t i = 0; i < zones->count; ++i) {
         bool was_active = active && (*active & (1u << i));
-        if (__builtin_expect_with_probability(leaving(was_active, inside[i]), 1, 0.21)) {
+        if (EXPECT(leaving(was_active, inside[i]), 0.21)) {
             const Action *action = &zones->zones[i].action;
             if (action->type != ACTION_MOVE) {
                 uint8_t source = KEY_COUNT + base + i;
@@ -142,7 +140,7 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
     }
     for (uint8_t i = 0; i < zones->count; ++i) {
         bool was_active = stick_active(active, i);
-        if (__builtin_expect_with_probability(entering(was_active, inside[i]), 1, 0.17)) {
+        if (EXPECT(entering(was_active, inside[i]), 0.17)) {
             const Action *action = &zones->zones[i].action;
             if (action->type != ACTION_MOVE) {
                 uint8_t source = KEY_COUNT + base + i;
@@ -151,7 +149,7 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
                 else
                     press_macro_action(rt, action);
             }
-            if (__builtin_expect(!active, 0))
+            if (unlikely(!active))
                 continue;
             *active |= 1u << i;
         }
@@ -167,9 +165,9 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
         out->analog.move_y = 0;
         rt->mouse_x = 0;
         rt->mouse_y = 0;
-        if (__builtin_expect(out->analog.scroll || out->analog.motion[0] || out->analog.motion[1], 0))
+        if (unlikely(out->analog.scroll || out->analog.motion[0] || out->analog.motion[1]))
             return;
-        if (__builtin_expect(out->force_left || out->force_right || out->force_lt || out->force_rt, 0))
+        if (unlikely(out->force_left || out->force_right || out->force_lt || out->force_rt))
             return;
         out->has_analog = false;
     }

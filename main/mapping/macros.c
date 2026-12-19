@@ -1,4 +1,5 @@
 #include "layer.h"
+#include "compiler.h"
 
 enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY };
 enum { MACRO_ONCE, MACRO_REPEAT, MACRO_FINISH_REPEAT, MACRO_HOLD };
@@ -22,7 +23,7 @@ _Bool advance_macro(MappingRuntime *rt, MacroPlayer *player, const MappingLayer 
         return 0;
     const Macro *macro = find_macro(current, player->id);
     /* Keep a shared loop tail for both action calls, as in 7.2.2.8. */
-    if (__builtin_expect_with_probability(macro == NULL, 1, 0.33))
+    if (EXPECT(macro == NULL, 0.33))
         return 0;
 
     uint16_t duration = 0;

@@ -1,4 +1,5 @@
 #include "xmul.h"
+#include "compiler.h"
 #include "layer.h"
 
 /* The two trigger lists precede the two fixed-size stick tables. The cursor
@@ -81,7 +82,7 @@ static inline int skip_macros(const uint8_t *data, unsigned size, unsigned *offs
 
 static inline int edit_header(const uint8_t *data, unsigned size)
 {
-    if (__builtin_expect_with_probability(size < XMUL_LAYERS, 1, 0.35) || memcmp(data, "XMUL", 4))
+    if (unlikely(size < XMUL_LAYERS) || memcmp(data, "XMUL", 4))
         return BAD_HEADER;
     if (data[4] < 5 || data[4] > 10)
         return UNSUPPORTED;
@@ -135,7 +136,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
 
     unsigned cursor = start;
     error = skip_macros(data, length, &cursor, macros, stride + 3);
-    if (__builtin_expect_with_probability(error != 0, 1, 0.35))
+    if (EXPECT(error != 0, 0.35))
         return error;
     if (version >= 7) {
         error = skip_zones(data, length, &cursor, version);
@@ -202,7 +203,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
     memcpy(scratch + used, &entry, bytes);
     used += bytes;
     ++kept;
-    if (__builtin_expect_with_probability(kept > XMUL_MAX_ACTIVATORS, 1, 0.05))
+    if (EXPECT(kept > XMUL_MAX_ACTIVATORS, 0.05))
         return NO_SPACE;
 
     /* The first layer ends with its macros and optional zones. */
@@ -227,7 +228,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
         goto move_tail;
     if (end > length)
         return XMUL_TRUNCATED;
-    if (__builtin_expect_with_probability(new_end < end, 1, 0.8)) {
+    if (EXPECT(new_end < end, 0.8)) {
         memmove(data + new_start, data + start, extras);
         goto move_tail;
     }
@@ -255,7 +256,7 @@ int find_curves(const uint8_t *data, unsigned size, unsigned *result)
         return UNSUPPORTED;
     uint8_t version = data[4];
     uint16_t count = data[XMUL_GLOBAL];
-    if (__builtin_expect_with_probability(!count, 1, 0.50)) {
+    if (EXPECT(!count, 0.50)) {
         memcpy(result, &(unsigned){XMUL_LAYERS}, sizeof *result);
         return 0;
     }
@@ -274,7 +275,7 @@ int find_curves(const uint8_t *data, unsigned size, unsigned *result)
         offset = next;
         if (skip_macros(data, size, &offset, macros, stride + 3))
             return XMUL_TRUNCATED;
-        if (__builtin_expect_with_probability(version >= 7, 1, 0.40)) {
+        if (EXPECT(version >= 7, 0.40)) {
             int error = skip_zones(data, size, &offset, version);
             if (error)
                 return error;

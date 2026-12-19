@@ -1,4 +1,5 @@
 #include "motor.h"
+#include "compiler.h"
 #include "waveform.h"
 #include <string.h>
 
@@ -41,7 +42,7 @@ static uint8_t interpolate(const Playback *p, uint8_t position)
 
 static inline uint8_t gain_at(const Playback *p, uint8_t position)
 {
-    if (__builtin_expect_with_probability(p->release <= p->press, 1, 0.49))
+    if (EXPECT(p->release <= p->press, 0.49))
         return p->start_gain;
     return interpolate(p, position);
 }
@@ -111,29 +112,28 @@ static uint8_t next_sample(Playback *p)
 }
 
 /* Sustained programs use press and release as an inclusive interval.
- * Re-sample the gain when each gap expires. The branch estimates keep
- * GCC's two starts separate in this build. */
+ * Re-sample the gain when each gap expires. */
 static void update_loop(Playback *p, uint8_t position)
 {
     if (!p->down || !p->down->length ||
-        __builtin_expect_with_probability(position < p->press, 1, 0.26) ||
-        __builtin_expect_with_probability(position > p->release, 1, 0.67)) {
+        EXPECT(position < p->press, 0.26) ||
+        EXPECT(position > p->release, 0.67)) {
         p->state = IDLE;
         p->active = NULL;
         p->index = 0;
         p->remaining = 0;
         return;
     }
-    if (__builtin_expect_with_probability(p->state == IDLE, 1, 0.4)) {
+    if (EXPECT(p->state == IDLE, 0.4)) {
         started = 1;
         uint8_t level = gain_at(p, position);
         begin(p, p->down, scale(level, p->gain));
-    } else if (__builtin_expect(p->state == GAP, 1)) {
+    } else if (likely(p->state == GAP)) {
         if (p->remaining)
             --p->remaining;
         if (!p->remaining) {
             started = 1;
-            uint8_t level = __builtin_expect_with_probability(p->release <= p->press, 1, 0.8)
+            uint8_t level = EXPECT(p->release <= p->press, 0.8)
                           ? p->start_gain : interpolate(p, position);
             begin(p, p->down, scale(level, p->gain));
         }

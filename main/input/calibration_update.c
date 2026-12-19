@@ -1,4 +1,5 @@
 #include "calibration.h"
+#include "compiler.h"
 #include "inputs.h"
 #include "lighting/indication.h"
 #include "mapping/curves.h"
@@ -22,9 +23,6 @@ enum {
 Calibration calibration;
 volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
 static GyroRecord learned_bias;
-
-/* Branch weights reproduce the block order in 7.2.2.8. */
-#define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
 
 static inline void toggle_calibration(void)
 {

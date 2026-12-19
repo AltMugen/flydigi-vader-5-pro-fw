@@ -1,11 +1,9 @@
 #include "engine.h"
+#include "compiler.h"
 #include "runtime.h"
 #include <stdbool.h>
 
 extern const uint8_t mapping_bits[8];
-
-/* Weights reproduce the branch layout in the factory build. */
-#define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
 
 static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;
 static uint8_t last_media = UINT8_MAX;

@@ -1,15 +1,16 @@
 #include "curves.h"
+#include "compiler.h"
 #include <string.h>
 
 /* Look for a deviation from the linear response. Each endpoint occupies
- * one little-endian word. Branch weights reproduce the vendor block order. */
+ * one little-endian word. */
 static inline uint8_t custom_curve(const Curve *curve, uint16_t xmax, uint16_t ymax)
 {
     uint32_t start, end;
     memcpy(&start, &curve->start, sizeof start);
     memcpy(&end, &curve->end, sizeof end);
-    if (__builtin_expect_with_probability(curve->count != 0, 1, 0.49) || start != 0
-        || __builtin_expect_with_probability(end != (xmax | (uint32_t)ymax << 16), 1, 0.6))
+    if (EXPECT(curve->count != 0, 0.49) || start != 0
+        || EXPECT(end != (xmax | (uint32_t)ymax << 16), 0.6))
         return 1;
     return 0;
 }
@@ -23,7 +24,7 @@ static inline _Bool linear_endpoints(const Curve8 *curve)
 
 static inline _Bool custom_feedback(const Curve8 *curve)
 {
-    if (__builtin_expect_with_probability(curve->count == 0, 1, 0.5) && linear_endpoints(curve))
+    if (EXPECT(curve->count == 0, 0.5) && linear_endpoints(curve))
         return 0;
     return 1;
 }
@@ -54,7 +55,7 @@ void index_curves(void)
         if (custom_curve(&curves.lt.curve, 1023, 1023))
             index.custom_axes |= 4;
     }
-    if (__builtin_expect_with_probability(curves.rt.enabled != 0, 1, 0.35)) {
+    if (EXPECT(curves.rt.enabled != 0, 0.35)) {
         enabled_axes |= 8;
         if (custom_curve(&curves.rt.curve, 1023, 1023))
             index.custom_axes |= 8;
@@ -98,7 +99,7 @@ void index_curves(void)
         if (custom_feedback(&feedback->left.curve))
             index.custom_motors |= 4;
     }
-    if (__builtin_expect_with_probability(feedback->right.enabled != 0, 1, 0.8)) {
+    if (EXPECT(feedback->right.enabled != 0, 0.8)) {
         index.motors |= 8;
         if (custom_feedback(&feedback->right.curve))
             index.custom_motors |= 8;
@@ -169,7 +170,7 @@ static inline void read_motion(const uint8_t *data, uint32_t offset, unsigned le
     motion->options.target = data[offset + 12] <= 3 ? data[offset + 12] : 0;
     motion->options.axis_x = 1;
     motion->options.axis_y = 2;
-    if (__builtin_expect_with_probability(length >= 21, 1, 0.5)) {
+    if (EXPECT(length >= 21, 0.5)) {
         for (int i = 0; i < 4; ++i) {
             motion->keys[i].mode = data[offset + 13 + 2 * i];
             motion->keys[i].key = data[offset + 14 + 2 * i];
@@ -229,18 +230,18 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
         if (tag == UINT8_MAX || offset + length > size)
             break;
 
-        if (__builtin_expect_with_probability(tag < sizeof lengths, 1, 0.48)) {
+        if (EXPECT(tag < sizeof lengths, 0.48)) {
             uint8_t expected = lengths[tag];
             if (valid_curve_length(tag, length, expected)) {
                 switch (tag) {
                 case CURVE_LEFT_STICK:
-                    if (__builtin_expect_with_probability(has_data(data + offset, 12), 1, 0.5)) {
+                    if (EXPECT(has_data(data + offset, 12), 0.5)) {
                         read_stick(data, offset, &left);
                         have_left = 1;
                     }
                     break;
                 case CURVE_RIGHT_STICK:
-                    if (__builtin_expect_with_probability(has_data(data + offset, 12), 1, 0.5)) {
+                    if (EXPECT(has_data(data + offset, 12), 0.5)) {
                         read_stick(data, offset, &right);
                         have_right = 1;
                     }
@@ -260,7 +261,7 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
                 case CURVE_MOTION:
                     /* The generic dispatch retains this guard even though
                      * valid_curve_length excludes empty motion records. */
-                    if (__builtin_expect_with_probability(length == 0, 1, 0.05))
+                    if (unlikely(length == 0))
                         continue;
                     if (has_data(data + offset, length)) {
                         read_motion(data, offset, length, &motion);
@@ -295,15 +296,15 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
         offset += length;
     }
 
-    if (__builtin_expect_with_probability(have_left != 0, 1, 0.5) && valid_curve(&left.curve)) {
+    if (EXPECT(have_left != 0, 0.5) && valid_curve(&left.curve)) {
         expand_stick_curve(&left.curve, &profile.left.curve);
         profile.left.options = left.options;
     }
-    if (__builtin_expect_with_probability(have_right != 0, 1, 0.5) && valid_curve(&right.curve)) {
+    if (EXPECT(have_right != 0, 0.5) && valid_curve(&right.curve)) {
         expand_stick_curve(&right.curve, &profile.right.curve);
         profile.right.options = right.options;
     }
-    if (__builtin_expect_with_probability(have_motion != 0, 1, 0.5) && valid_curve(&motion.curve)) {
+    if (EXPECT(have_motion != 0, 0.5) && valid_curve(&motion.curve)) {
         setup_motion_curve(&motion.curve, &profile.gyro.curve, motion.options.target);
         memcpy(&profile.gyro.invert, &motion.invert, sizeof motion.invert);
         memcpy(&profile.gyro.options, &motion.options, sizeof(motion.options));
@@ -312,19 +313,18 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
         profile.gyro.enabled = motion.enabled;
     }
 
-    /* The original checks each curve independently. Branch weights keep
-     * the same fall-through paths and shared validation calls in GCC 12. */
-    if (__builtin_expect_with_probability(!valid_curve(&profile.lt.raw), 1, 0.281))
+    /* Restore defaults for each invalid curve independently. */
+    if (EXPECT(!valid_curve(&profile.lt.raw), 0.281))
         init_lt_curve(&profile.lt);
-    if (__builtin_expect_with_probability(!valid_curve(&profile.rt.raw), 1, 0.28))
+    if (EXPECT(!valid_curve(&profile.rt.raw), 0.28))
         init_rt_curve(&profile.rt);
-    if (__builtin_expect_with_probability(!valid_curve(&profile.feedback.local_left), 1, 0.27))
+    if (EXPECT(!valid_curve(&profile.feedback.local_left), 0.27))
         init_local_left(&profile.feedback);
-    if (__builtin_expect_with_probability(!valid_curve(&profile.feedback.local_right), 1, 0.3))
+    if (EXPECT(!valid_curve(&profile.feedback.local_right), 0.3))
         init_local_right(&profile.feedback);
-    if (__builtin_expect_with_probability(!valid_curve(&profile.feedback.left.curve), 1, 0.31))
+    if (EXPECT(!valid_curve(&profile.feedback.left.curve), 0.31))
         init_grip_left(&profile.feedback);
-    if (__builtin_expect_with_probability(!valid_curve(&profile.feedback.right.curve), 1, 0.29))
+    if (EXPECT(!valid_curve(&profile.feedback.right.curve), 0.29))
         init_grip_right(&profile.feedback);
 
     calc_slopes8(&profile.lt.raw);

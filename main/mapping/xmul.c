@@ -1,4 +1,5 @@
 #include "xmul.h"
+#include "compiler.h"
 #include "runtime.h"
 
 enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
@@ -9,7 +10,7 @@ enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
     if (x == 0 && y > 0) {                                                     \
         stick = 1;                                                             \
         direction = (first);                                                   \
-    } else if (__builtin_expect_with_probability(x < 0, 1, 0.26) && y == 0) {  \
+    } else if (EXPECT(x < 0, 0.26) && y == 0) {  \
         stick = 1;                                                             \
         direction = (first) + 2;                                               \
     } else if (x == 0 && y < 0) {                                              \
@@ -32,10 +33,10 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
     if (target)
         *target = UINT8_MAX;
 
-    if (__builtin_expect_with_probability(size < XMUL_LAYERS, 1, 0.35) ||
+    if (EXPECT(size < XMUL_LAYERS, 0.35) ||
         memcmp(data, "XMUL", 4))
         return BAD_HEADER;
-    if (__builtin_expect_with_probability(data[4] < 5 || data[4] > 10, 1, 0.02))
+    if (EXPECT(data[4] < 5 || data[4] > 10, 0.02))
         return UNSUPPORTED;
     if (!data[XMUL_GLOBAL]) {
         *binding = BINDING_NONE;
@@ -66,7 +67,7 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
                 const uint8_t *action = data + base + XMUL_ACTIVATOR + 1 + j * stride;
                 uint8_t type = action[0];
                 unsigned key = action[1];
-                if (__builtin_expect_with_probability(type == ACTION_TURBO, 1, 0.39)) {
+                if (EXPECT(type == ACTION_TURBO, 0.39)) {
                     turbo = 1;
                     if (key < 14)
                         turbo_id = key;
@@ -76,7 +77,7 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
                         button_id = key;
                 } else if (type == ACTION_LEFT_STICK || type == ACTION_RIGHT_STICK) {
                     int8_t x = key, y = action[2];
-                    if (__builtin_expect_with_probability(type == ACTION_LEFT_STICK, 1, 0.39))
+                    if (EXPECT(type == ACTION_LEFT_STICK, 0.39))
                         READ_DIRECTION(0);
                     else
                         READ_DIRECTION(4);

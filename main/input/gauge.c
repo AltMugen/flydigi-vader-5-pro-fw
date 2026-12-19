@@ -1,4 +1,5 @@
 #include "battery.h"
+#include "compiler.h"
 #include <string.h>
 
 static struct {
@@ -46,21 +47,20 @@ static uint8_t pick_step(const BatteryGauge *gauge, uint16_t average, uint8_t ch
     uint8_t previous = gauge->step;
     uint8_t step = 10;
 
-    /* Allow 5 mV above each threshold before moving up a step.
-       The branch hints preserve the layout of the two loop exits. */
+    /* Allow 5 mV above each threshold before moving up a step. */
     for (uint8_t i = 0; i <= 10; ++i) {
         uint16_t threshold = curve[i];
         if (i > previous) {
             threshold += 5;
         } else if (i == previous) {
-            if (__builtin_expect_with_probability(average > threshold, 1, 0.5))
+            if (EXPECT(average > threshold, 0.5))
                 threshold += 5;
             else {
                 step = previous;
                 break;
             }
         }
-        if (__builtin_expect_with_probability(average <= threshold, 1, 0.01)) {
+        if (EXPECT(average <= threshold, 0.01)) {
             step = i;
             break;
         }

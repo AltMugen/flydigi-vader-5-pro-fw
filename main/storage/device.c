@@ -1,4 +1,5 @@
 #include "cache.h"
+#include "compiler.h"
 #include "changes.h"
 #include "current.h"
 #include "records.h"
@@ -507,7 +508,7 @@ static void enqueue_mapping(void)
 
 static void enqueue_active_mapping(void)
 {
-    if (!__builtin_expect(cache_active() != 0, 1))
+    if (unlikely(!cache_active()))
         return;
     enqueue_mapping();
 }
@@ -525,7 +526,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
         }
         break;
     case KEY_IMU:
-        if (data && __builtin_expect_with_probability(size <= sizeof(gyro), 1, 0.4))
+        if (data && EXPECT(size <= sizeof(gyro), 0.4))
             memcpy(&gyro, data, size);
         if (delay != NO_SAVE)
             schedule_write(key, data, size, delay);
@@ -546,7 +547,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             schedule_write(key, data, size, delay);
         break;
     case KEY_SLOT:
-        if (data && __builtin_expect_with_probability(size != 0, 1, 0.3)) {
+        if (data && EXPECT(size != 0, 0.3)) {
             config.slot = *bytes;
             notify_mapping();
         }
@@ -562,7 +563,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             cancel_write(key);
         break;
     case KEY_MODE:
-        if (data && __builtin_expect_with_probability(size != 0, 1, 0.3)) {
+        if (data && EXPECT(size != 0, 0.3)) {
             config.mode = normalize_mode(*bytes);
             link.mode = config.mode;
         }
@@ -631,20 +632,20 @@ void reset_config(uint8_t mask)
     uint8_t last = 3;
     if (mask >= RESET_WITH_PAIRING) {
         global = slots = 1;
-        if (__builtin_expect_with_probability(mask == RESET_WITH_CALIBRATION, 1, 0.25))
+        if (unlikely(mask == RESET_WITH_CALIBRATION))
             calibration = 1;
         else if (mask == RESET_WITH_PAIRING)
             last = 7;
     } else if (mask == RESET_GLOBAL) {
         global = 1;
-    } else if (__builtin_expect(mask < 4, 1)) {
+    } else if (likely(mask < 4)) {
         uint8_t lighting = KEY_LIGHTING + mask;
         cache_cancel(mask);
         /* The single-slot path clears lighting writes with a conditional store. */
         for (uint8_t i = 0; i < WRITE_CAPACITY; ++i) {
             PendingWrite *p = &manager.pending[i];
-            if (__builtin_expect_with_probability(p->active != 0, 1, 0.6) &&
-                __builtin_expect(p->key == lighting, 0))
+            if (EXPECT(p->active != 0, 0.6) &&
+                unlikely(p->key == lighting))
                 p->active = 0;
         }
         cancel_write(KEY_AUDIO + mask);
@@ -1110,7 +1111,7 @@ static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
         return 0;
 
     size_t size;
-    switch (__builtin_expect_with_probability(key, KEY_FACTORY_STICKS, 0.01)) {
+    switch (EXPECT_VALUE(key, KEY_FACTORY_STICKS, 0.01)) {
     case KEY_STICKS:
         return ef_get_env_blob(STICK_KEY, out, capacity, NULL);
     case KEY_IMU:
@@ -1221,7 +1222,7 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
     switch (op) {
     case 0x41: {
         uint16_t limit = 0;
-        if (__builtin_expect_with_probability(request[3] < 3, 1, 0.49))
+        if (EXPECT(request[3] < 3, 0.49))
             return 0xfd;
         uint8_t *data = blob_buffer(&limit);
         if (!data)
@@ -1244,7 +1245,7 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
         return retry_blob(request[6], request[7] | request[8] << 8) ? 0xff : 0;
     case 0x46: {
         uint16_t limit = 0;
-        if (__builtin_expect_with_probability(request[3] < 3, 1, 0.49))
+        if (EXPECT(request[3] < 3, 0.49))
             return 0xfd;
         uint8_t *data = blob_buffer(&limit);
         if (!data)
@@ -1258,7 +1259,7 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
         if (request[3] < 3)
             return 0xfd;
         uint8_t *data = blob_buffer(&limit);
-        if (__builtin_expect(!data, 0))
+        if (unlikely(!data))
             return 0xff;
         uint8_t key = request[6];
         uint16_t bytes = read_current(key, data, limit);

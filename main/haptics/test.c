@@ -1,4 +1,5 @@
 #include "test.h"
+#include "compiler.h"
 #include "engine.h"
 #include "commands.h"
 
@@ -126,8 +127,7 @@ static void stream_frame(void)
  * The trigger test sweeps from 60 to 150 Hz over the same five seconds. */
 static void sweep_frame(void)
 {
-    if (__builtin_expect_with_probability(
-            sweep_channel == TEST_LEFT || sweep_channel == TEST_RIGHT, 1, 0.28)) {
+    if (EXPECT(sweep_channel == TEST_LEFT || sweep_channel == TEST_RIGHT, 0.28)) {
         unsigned level = strength;
         if (sweep_time < 2000)
             level = strength * sweep_time / 2000;

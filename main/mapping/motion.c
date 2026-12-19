@@ -1,4 +1,5 @@
 #include "layer.h"
+#include "compiler.h"
 #include "curves.h"
 #include "input/axis_math.h"
 #include <stdbool.h>
@@ -133,8 +134,8 @@ int validate_actions(const uint8_t *data, uint32_t size)
         for (uint8_t axis = 0; axis < 4; ++axis) {
             if (pos >= size || data[pos] > 1)
                 return 0;
-            uint8_t enabled = data[pos++];
-            if (!__builtin_expect(enabled, 0))
+            bool enabled = unlikely(data[pos++] != 0);
+            if (!enabled)
                 continue;
 
             uint8_t count, slots;
@@ -355,15 +356,12 @@ void mask_axes(MappingResult *out)
     }
 }
 
-/* Separate axis limits let GCC lay out the saturation branches as in 7.2.2.8.
- * The probabilities only affect code generation. */
 #define DEFINE_CLAMP(name, type, range, p)                  \
     static inline type name(int32_t value)                  \
     {                                                       \
         if (value > range##_MAX)                            \
             return range##_MAX;                             \
-        if (__builtin_expect_with_probability(              \
-                value < range##_MIN, 1, p))                 \
+        if (EXPECT(value < range##_MIN, p))                 \
             return range##_MIN;                             \
         return value;                                       \
     }
@@ -417,7 +415,7 @@ void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
     if (motion_mapping.tilt_enabled && tilt_active(input)) {
         int32_t x = scale_gyro(input, motion_mapping.axis_x, motion_mapping.invert & 1);
         int32_t y = scale_gyro(input, motion_mapping.axis_y, (motion_mapping.invert >> 1) & 1);
-        if (__builtin_expect_with_probability(motion_mapping.stick != 0, 1, 0.53))
+        if (EXPECT(motion_mapping.stick != 0, 0.53))
             apply_tilt(out->sticks + 2, x, y);
         else
             apply_tilt(out->sticks, x, y);
@@ -435,7 +433,7 @@ void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
         y = input->sticks[1];
     }
     uint32_t radius = integer_sqrt((uint32_t)(x * x) + (uint32_t)(y * y));
-    uint16_t level = __builtin_expect_with_probability(radius > INT16_MAX, 1, 0.35)
+    uint16_t level = EXPECT(radius > INT16_MAX, 0.35)
                    ? INT16_MAX : (uint16_t)radius;
     if (!level || level < motion_mapping.mouse.start.x) {
         mouse_remainder_y = 0;

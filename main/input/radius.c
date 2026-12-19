@@ -1,5 +1,6 @@
 /* Factory stick response at ten radial levels. Columns advance by five degrees. */
 #include "stick.h"
+#include "compiler.h"
 #include "axis_math.h"
 #include "startup/ram_calls.h"
 
@@ -206,7 +207,7 @@ static inline uint16_t sector_angle(int16_t x, int16_t y)
         angle = y >= 0 ? QUADRANT * 2 - angle : QUADRANT * 2 + angle;
     else if (y < 0)
         angle = QUADRANT * 4 - angle;
-    if (__builtin_expect_with_probability(angle == SECTORS * 256, 1, 0.85))
+    if (likely(angle == SECTORS * 256))
         angle = 0;
     return angle;
 }
@@ -232,7 +233,7 @@ static inline uint16_t radial_sample(const uint16_t *row, uint16_t angle)
 static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int16_t y)
 {
     uint16_t radius = magnitude(x, y);
-    if (__builtin_expect_with_probability(radius > INT16_MAX, 1, 0.26))
+    if (EXPECT(radius > INT16_MAX, 0.26))
         radius = INT16_MAX;
 
     uint16_t angle = sector_angle(x, y);
@@ -240,15 +241,15 @@ static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int1
     for (unsigned i = 0; i < LEVELS; ++i)
         sample[i] = radial_sample(table[i], angle);
 
-    if (__builtin_expect_with_probability(radius <= CENTER, 1, 0.255))
+    if (EXPECT(radius <= CENTER, 0.255))
         return radius;
 
     /* The first segment runs from the origin to the second level. */
-    if (__builtin_expect_with_probability(radius <= sample[1], 1, 0.27))
+    if (EXPECT(radius <= sample[1], 0.27))
         return radius * level_radius(2) / sample[1];
 
     /* Invert the measured curve between neighboring radii. */
-    for (uint8_t i = 2; __builtin_expect_with_probability(i < LEVELS, 1, 0.85); ++i) {
+    for (uint8_t i = 2; EXPECT(i < LEVELS, 0.85); ++i) {
         if (radius <= sample[i]) {
             uint32_t base = i * INT16_MAX;
             uint32_t low = (base + LEVELS / 2) / LEVELS;
@@ -271,11 +272,11 @@ RAM_CODE void correct_radius(uint8_t stick, int16_t *x, int16_t *y)
 
     const uint16_t (*table)[SECTORS] = stick == 1 ? left_radius : right_radius;
     uint16_t original = magnitude(*x, *y);
-    if (__builtin_expect_with_probability(original <= CENTER, 1, 0.35))
+    if (EXPECT(original <= CENTER, 0.35))
         return;
 
     uint16_t target = linearize_radius(table, *x, *y);
-    if (__builtin_expect_with_probability(target == original, 1, 0.23))
+    if (EXPECT(target == original, 0.23))
         return;
 
     int32_t sx = *x * target / original;

@@ -1,10 +1,8 @@
 #include "curves.h"
+#include "compiler.h"
+#include "input/axis_math.h"
 #include "startup/ram_calls.h"
 #include <stdbool.h>
-#include "input/axis_math.h"
-
-/* The weights preserve fall-through paths and block order in GCC 12. */
-#define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
 
 enum MotionTarget {
     MOTION_LEFT = 1,
@@ -161,9 +159,9 @@ static inline void apply_gyro(const GyroCurve *gyro, GyroState *state)
             state->dx = 0;
             state->dy = 0;
         }
-    } else if (EXPECT(state->dx || state->dy || state->stick_x || state->stick_y ||
-                      state->fraction[0] || state->fraction[1] || state->position[0] ||
-                      state->position[1] || state->center[0] || state->center[1], 0.3)) {
+    } else if (unlikely(state->dx || state->dy || state->stick_x || state->stick_y ||
+                        state->fraction[0] || state->fraction[1] || state->position[0] ||
+                        state->position[1] || state->center[0] || state->center[1])) {
         state->dx = 0;
         state->dy = 0;
         state->stick_x = 0;

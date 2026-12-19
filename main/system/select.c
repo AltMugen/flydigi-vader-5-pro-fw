@@ -1,4 +1,5 @@
 #include "scheduler.h"
+#include "compiler.h"
 #include "state.h"
 
 RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transport)
@@ -23,8 +24,7 @@ RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transp
         return STATE_RAW;
     if (mode == 5)
         return STATE_COMPANION;
-    /* Preserve the short branches in the release build. */
-    if (mode == 2 || __builtin_expect_with_probability(mode == 4, 1, 0.75))
+    if (mode == 2 || EXPECT(mode == 4, 0.75))
         return transport == 0 ? STATE_RUN : STATE_COMPANION;
     return transport == 1 ? STATE_RUN_ALT : STATE_RUN;
 }

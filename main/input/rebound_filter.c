@@ -1,4 +1,5 @@
 #include "stick.h"
+#include "compiler.h"
 #include "protocol/log.h"
 #include "startup/ram_calls.h"
 
@@ -6,9 +7,6 @@ static const char right_label[] = "R";
 static const char left_label[] = "L";
 static const char log_rb_out[] = "RB%s OUT%c t%u r%u";
 static const char log_rb_gate[] = "RB%s G%u r%u x%d y%d";
-
-/* The branch weights preserve the order of the factory Thumb code. */
-#define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
 
 enum {
     CENTER_RADIUS = 6553,
@@ -42,7 +40,7 @@ static inline uint32_t estimate_nonzero(uint32_t square)
 
 static inline uint32_t estimate_root(uint32_t square)
 {
-    return EXPECT(square, 0.9) ? estimate_nonzero(square) : 0;
+    return likely(square) ? estimate_nonzero(square) : 0;
 }
 
 static inline unsigned percent(uint16_t radius)
@@ -114,7 +112,7 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
         int cross_y = changed_sign(stick->y, y);
         if (cross_x || cross_y) {
             uint32_t nearest = closest_square(stick->x, stick->y, x, y);
-            if (EXPECT(nearest <= CENTER_SQ, 0.52)) {
+            if (likely(nearest <= CENTER_SQ)) {
                 stick->crossing_radius = nearest ? estimate_nonzero(nearest) : 0;
                 *crossing = 1;
                 return 'X';
@@ -196,7 +194,7 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
                 stick->growth = 0;
             }
         }
-        if (EXPECT(trace_flags & 1, 0.9))
+        if (likely(trace_flags & 1))
             trace_output("RB%s PK p%u c%u n%u", label, trace_percent(previous),
                          trace_percent(peak), stick->growth);
         growing = stick->growth > 0;

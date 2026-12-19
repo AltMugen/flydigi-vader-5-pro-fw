@@ -1,4 +1,5 @@
 #include "cache.h"
+#include "compiler.h"
 #include "mapping/format.h"
 #include <stdatomic.h>
 #include <string.h>
@@ -131,15 +132,15 @@ enum { TILT_SIZE = sizeof(TiltRecord) - 2 };
 
 static int valid_gyro_curve(const uint8_t *curve)
 {
-    if (__builtin_expect_with_probability(curve[0] >= curve[2], 1, 0.01) ||
-        __builtin_expect_with_probability(curve[4] > 2, 1, 0.01))
+    if (EXPECT(curve[0] >= curve[2], 0.01) ||
+        EXPECT(curve[4] > 2, 0.01))
         return 0;
 
     uint8_t previous = curve[0];
 #pragma GCC unroll 2
     for (unsigned i = 0; i < curve[4]; ++i) {
         uint8_t x = curve[5 + 2 * i];
-        if (__builtin_expect(previous > x, 0) || __builtin_expect(curve[2] < x, 0))
+        if (unlikely(previous > x) || unlikely(curve[2] < x))
             return 0;
         previous = x;
         if (i == 1)
@@ -157,16 +158,16 @@ static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
 
     /* Legacy profiles number axes from one. Only the long forms select
      * them explicitly. The shorter records use axes 1 and 2. */
-    if (__builtin_expect_with_probability(length > 22, 1, 0.3)) {
+    if (EXPECT(length > 22, 0.3)) {
         uint8_t axis_x = gyro[21], axis_y = gyro[22];
-        if (__builtin_expect(axis_x < 1 || axis_x > 3, 0) ||
-            __builtin_expect(axis_y < 1 || axis_y > 3, 0))
+        if (unlikely(axis_x < 1 || axis_x > 3) ||
+            unlikely(axis_y < 1 || axis_y > 3))
             return 0;
         x = axis_x - 1;
         y = axis_y - 1;
         flip_x = axis_x != 1;
         flip_y = axis_y == 1;
-    } else if (__builtin_expect_with_probability(length == 15, 1, 0.33)) {
+    } else if (unlikely(length == 15)) {
         bindings = 1;
     }
 
