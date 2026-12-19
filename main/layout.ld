@@ -1,7 +1,6 @@
 ENTRY(Reset_Handler)
-INCLUDE imports.ld
 
-/* Keep library entry points until all their callers have been recovered. */
+/* Library and peripheral entry points linked by the factory build. */
 EXTERN(__aeabi_fsub __aeabi_fmul __aeabi_fdiv __aeabi_fcmpgt __aeabi_f2iz __aeabi_f2uiz)
 EXTERN(__aeabi_ldivmod __aeabi_uldivmod __popcountsi2)
 EXTERN(printf puts snprintf vsnprintf memcmp memmove memset strncmp strncpy)
@@ -435,7 +434,11 @@ SECTIONS
         KEEP(*/protocol/injection.o(.rodata*))
         KEEP(*/protocol/snapshot.o(.rodata*))
         KEEP(*/protocol/diagnostics.o(.rodata*))
+        KEEP(*/storage/profile_messages.o(.rodata.stick_key .rodata.factory_stick_key .rodata.imu_key .rodata.trace_blob_dispatch .rodata.device_id_key))
+        KEEP(*/storage/device_update.o(.rodata*))
         KEEP(*/storage/profile_messages.o(.rodata*))
+        KEEP(*/storage/changes.o(.rodata*))
+        KEEP(*/protocol/log.o(.rodata*))
         KEEP(*/storage/fallback.o(.rodata*))
         KEEP(*/storage/keys.o(.rodata*))
         KEEP(*/storage/defaults.o(.rodata*))
@@ -464,7 +467,7 @@ SECTIONS
     .gyro_filter 0x20000a8c : AT(_sidata + 0xa8c) { KEEP(*/input/gyro_filter.o(.text*)) }
     .stick_filter 0x20000eac : AT(_sidata + 0xeac) { KEEP(*/input/stick_filter.o(.text*)) }
     .stick_radius 0x200012c0 : AT(_sidata + 0x12c0) { KEEP(*/input/radius.o(.text*)) }
-    .rebound_apply 0x20001f7c : AT(_sidata + 0x1f7c) { KEEP(*/input/rebound_apply.o(.text*)) }
+    .rebound_filter 0x20001560 : AT(_sidata + 0x1560) { KEEP(*/input/rebound_filter.o(.text*)) }
     .trigger_compensation 0x20001fe8 : AT(_sidata + 0x1fe8) { KEEP(*/input/compensation.o(.text*)) }
     .queue 0x200021dc : AT(_sidata + 0x21dc) { KEEP(*/protocol/queue.o(.text*)) }
     .merge_actions 0x20002260 : AT(_sidata + 0x2260) { KEEP(*/mapping/merge.o(.text*)) }

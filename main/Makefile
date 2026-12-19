@@ -1,6 +1,7 @@
 # Main MCU, Flydigi Vader 5 Pro 7.2.2.8
 CROSS ?= arm-none-eabi-
 CC := $(CROSS)gcc
+OBJCOPY := $(CROSS)objcopy
 MH_CC ?= ../../gcc10/bin/arm-none-eabi-gcc
 PYTHON ?= python3
 OUT ?= out
@@ -23,14 +24,22 @@ PERIPHERALS := adc dma exti flash gpio iwdg pwr rcc spi tim usart
 SPL_OBJECTS := $(addprefix $(OUT)/spl/stm32f10x_,$(addsuffix .o,$(PERIPHERALS))) $(OUT)/spl/misc.o
 OBJECTS += $(EF_OBJECTS) $(SPL_OBJECTS)
 ELF := $(OUT)/main.elf
+BIN := $(OUT)/main.bin
+SHA256 := 16f5c6e953fa14758bc337e9f61c5ecad75dd7a01918b7a72a66763d82a542db
 
-.PHONY: all compare
-all: $(ELF)
+.PHONY: all verify compare
+all: $(BIN)
 
-compare: $(ELF)
-	$(PYTHON) tests/compare.py $< "$(REFERENCE)"
+verify: $(BIN)
+	@printf '%s  %s\n' "$(SHA256)" "$<" | sha256sum --check -
 
-$(ELF): $(OBJECTS) layout.ld imports.ld
+compare: verify
+	cmp "$(BIN)" "$(REFERENCE)"
+
+$(BIN): $(ELF)
+	$(OBJCOPY) -O binary $< $@
+
+$(ELF): $(OBJECTS) layout.ld
 	$(CC) $(LDFLAGS) -Wl,-Map,$(@:.elf=.map) -o $@ $(OBJECTS) -lgcc -lc_nano
 
 $(OUT)/spl/%.o: $(SPL)/src/%.c Makefile
@@ -71,7 +80,7 @@ $(OUT)/%.o: %.S Makefile
 -include $(OBJECTS:.o=.d)
 
 .PHONY: check
-check: compare
+check: verify
 	$(PYTHON) -B tests/test_command.py $(ELF)
 	$(PYTHON) -B tests/test_factory.py $(ELF)
 	$(PYTHON) -B tests/test_injection.py $(ELF)

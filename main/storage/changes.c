@@ -6,8 +6,6 @@
 #include "protocol/log.h"
 #include <stddef.h>
 
-extern const char trace_config_saved[], trace_config_reset[];
-
 static uint8_t save_type, save_key, save_pending;
 static uint8_t reset_mask, reset_pending;
 
@@ -67,7 +65,6 @@ void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay
         entry->size = size;
     }
 }
-
 
 void request_slot(uint8_t source, uint8_t slot)
 {
@@ -170,12 +167,12 @@ void process_config_requests(void)
         uint8_t key = save_key;
         save_pending = 0;
         flush_changes();
-        trace_log(trace_config_saved, type, key);
+        trace_log("CFG save t=%u id=%02X ok", type, key);
     }
     if (reset_pending) {
         uint8_t mask = reset_mask;
         reset_pending = 0;
         reset_config(mask);
-        trace_log(trace_config_reset, mask);
+        trace_log("CFG rst %02X ok", mask);
     }
 }

@@ -19,7 +19,9 @@ typedef struct {
     uint8_t outside, growth;
     int8_t direction;
     int32_t free_x, free_y;
-    int32_t speed, last_speed, crossing_radius, crossing_speed;
+    int32_t speed;
+    uint32_t last_speed;
+    int32_t crossing_radius, crossing_speed;
 } ReboundStick;
 
 typedef struct {

@@ -186,7 +186,6 @@ def check_stick_filter(fw):
     def centers():
         return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + 72, 16))
 
-    fw.stub(0x20001f7c, lambda *_: None, 3)
     fw.call(0x080180dc, BUFFER)
     fw.cpu.mem_write(BUFFER, struct.pack("<H", 2))
     original = centers()
@@ -214,6 +213,46 @@ def check_stick_filter(fw):
     assert fw.cpu.mem_read(BUFFER + 176, 4) == bytes((1, 1, 1, 0))
     assert sample(limits) == limits
     print("Automatic and manual stick centering and signed axis limits passed")
+
+
+def check_rebound(fw):
+    axes = BUFFER + 160
+
+    def sample(values, ms=1):
+        fw.cpu.mem_write(axes, struct.pack("<4h", *values))
+        fw.call(0x20001f7c, BUFFER, axes, ms)
+        return struct.unpack("<4h", fw.cpu.mem_read(axes, 8))
+
+    def pair(offset):
+        return struct.unpack("<2i", fw.cpu.mem_read(BUFFER + offset, 8))
+
+    fw.call(0x080184c0, BUFFER)
+    assert sample((16000, 0, 0, -16000)) == (16000, 0, 0, -16000)
+    # Left skips across the center between samples. Right lands inside it.
+    assert sample((-16000, 0, 0, -100)) == (-250, 0, 0, -2)
+    assert pair(144) == (0, 100)
+    assert pair(152) == (49053, 32587)
+    sample((0, 0, 0, 0), 6)
+    sample((0, 0, 0, 0), 2)
+    # Both gates just closed. The exported flags describe the sample just processed.
+    assert pair(128) == (1, 1)
+    for offset in (0, 60):
+        assert fw.cpu.mem_read(BUFFER + offset + 8, 2) == bytes(2)
+        assert fw.cpu.mem_read(BUFFER + offset + 16, 2) == struct.pack("<H", 22)
+
+    for value in (128, 512, 2048, 8192):
+        assert sample((8192, 0, 0, -8192), 8) == (value, 0, 0, -value)
+        assert pair(128) == (0, 0)
+
+    fw.call(0x080184c0, BUFFER)
+    sample((7200, 0, 0, -7200), 10)
+    slow = (-7200, 0, 0, -80)
+    assert sample(slow, 10) == slow
+    assert pair(128) == (0, 0)
+    fw.call(0x080184c0, BUFFER)
+    sample((-32768, -32768, 0, 0), 0)
+    assert pair(120) == (0x7fffffff, 0)
+    print("Stick crossings, rebound suppression, release ramp and radius saturation passed")
 
 
 def check_stick_calibration(fw):
@@ -493,6 +532,7 @@ if __name__ == "__main__":
     check_filter(Firmware(elf))
     check_stick_calibration(Firmware(elf))
     check_stick_filter(Firmware(elf))
+    check_rebound(Firmware(elf))
     check_calibration_records(Firmware(elf))
     check_calibration_update(Firmware(elf))
     check_gyro_bias(Firmware(elf))

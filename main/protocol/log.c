@@ -12,7 +12,6 @@ static char messages[TRACE_COUNT][TRACE_LENGTH];
 static uint8_t lengths[TRACE_COUNT];
 static uint8_t read_index, write_index, count;
 volatile uint16_t trace_flags;
-extern const char trace_string_format[];
 
 static void append_trace(const char *format, va_list args)
 {
@@ -25,7 +24,7 @@ static void append_trace(const char *format, va_list args)
     write_index = (write_index + 1) % TRACE_COUNT;
     char line[TRACE_LENGTH];
     vsnprintf(line, sizeof line, format, args);
-    int length = snprintf(messages[index], TRACE_LENGTH, trace_string_format, line);
+    int length = snprintf(messages[index], TRACE_LENGTH, "%s", line);
     if (length < 1 || length >= TRACE_LENGTH)
         length = TRACE_LENGTH - 1;
     lengths[index] = length;

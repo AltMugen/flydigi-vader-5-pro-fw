@@ -8,7 +8,7 @@ from pathlib import Path
 import unicorn as uc
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_SP
 
-from compare import SRAM, sections
+from elf import SRAM, sections
 
 END = 0x08000400
 PACKET = SRAM + 0x10000
