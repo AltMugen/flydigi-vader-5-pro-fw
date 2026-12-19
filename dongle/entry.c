@@ -26,7 +26,7 @@ int main(void)
     init_receiver();
     init_io_receiver();
     init_queues();
-    wd_set_interval_ms(800, SYSTEM_CLOCK_HZ / 1000);
+    wd_set_interval_ms(WATCHDOG_MS, SYSTEM_CLOCK_HZ / 1000);
     wd_start();
     for (;;) {
         wd_clear();

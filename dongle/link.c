@@ -1,3 +1,4 @@
+/* Radio restarts while no frame arrives, and the per-tick channel hop. */
 #include "driver.h"
 #include "radio.h"
 #include "pairing.h"

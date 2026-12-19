@@ -1,3 +1,4 @@
+/* Sort the reports in a received frame by their destination. */
 #include <string.h>
 #include "timer.h"
 #include "settings.h"
@@ -9,7 +10,14 @@
 #include "desktop.h"
 #include "usb_device.h"
 
-enum { REPORT_HOLD_TICKS = 900, CHANNEL_REPORT_INTERVAL_US = 100 * 1000 };
+enum {
+    REPORT_HOLD_TICKS = 900,
+    CHANNEL_REPORT_INTERVAL_US = 100 * 1000,
+    /* Frames without desktop input before held keys are released. */
+    DESKTOP_IDLE_FRAMES = 2,
+    /* A body this short carries link bytes only. */
+    LINK_ONLY_BYTES = 4
+};
 
 /* parse_frame limits n to the packet body. These copies rely on it. */
 STATIC_ASSERT(route_buffers, sizeof ef_data >= sizeof(((Packet *)0)->body) &&
@@ -77,7 +85,7 @@ static void process_input(const Report *report, u8 n)
                 desktop_dirty_mask |= MOUSE;
         }
     } else if (!desktop_empty(&desktop_held)) {
-        if (++desktop_idle_frames >= 2) {
+        if (++desktop_idle_frames >= DESKTOP_IDLE_FRAMES) {
             clear_desktop(&desktop_held);
             desktop_idle_frames = 0;
             stage_input();
@@ -123,7 +131,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
 {
     commit_response();
     acknowledge_response(p[n - RF_TRAILER_SIZE]);
-    if (n <= 4)
+    if (n <= LINK_ONLY_BYTES)
         return;
     if (receiver_config.channel_stats)
         sample_channel();

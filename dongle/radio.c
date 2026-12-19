@@ -23,7 +23,7 @@ void setup_radio(void)
     rf_mode_init();
     rf_set_pri_2M_mode();
     rf_rx_buffer_set(slots[0].dma, sizeof slots[0], 0);
-    reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;
+    reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | ACCESS_CODE_BYTES;
     RF_SYNC_THRESHOLD = SYNC_THRESHOLD;
     rf_set_power_level_index(MAX_POWER_INDEX);
     use_access_code(pairing_access_code, PAIR_ACCESS_TAG);

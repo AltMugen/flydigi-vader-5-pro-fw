@@ -8,6 +8,8 @@ enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85, TX_FAST_SETTLE_US = 71, RX_FAST_SE
 /* Radio registers the B80 header leaves unnamed. The SDK library and its
  * B87 header use the same addresses for the purposes given here. */
 #define RF_ACCESS_BYTE REG_ADDR8(0x40c)
+/* Both ends use a five-byte access code. */
+enum { ACCESS_CODE_BYTES = 5 };
 /* Bits 0-4 hold the preamble length, as rf_set_preamble_len writes them.
  * Bit 6 is set in both factory images. */
 #define RF_PREAMBLE REG_ADDR8(0x402)

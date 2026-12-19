@@ -1,3 +1,4 @@
+/* Validate a received data frame and build the reply to it. */
 #include <string.h>
 #include "driver.h"
 #include "settings.h"

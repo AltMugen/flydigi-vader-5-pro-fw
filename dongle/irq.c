@@ -1,3 +1,4 @@
+/* Dispatch timer and radio interrupts. */
 #include "register.h"
 #include "radio.h"
 #include "status.h"

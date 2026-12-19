@@ -18,7 +18,7 @@ _attribute_ram_code_sec_ void radio_init(void)
     init_radio_power();
     reg_dma_chn_en |= FLD_DMA_CHN_RF_RX | FLD_DMA_CHN_RF_TX;
     rf_rx_buffer_set((u8 *)&receive_buffer, sizeof receive_buffer, 0);
-    reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | 5;
+    reg_rf_acc_len = (reg_rf_acc_len & ~FLD_RF_ACC_LEN) | ACCESS_CODE_BYTES;
     RF_SYNC_THRESHOLD = SYNC_THRESHOLD;
     RF_PREAMBLE = PREAMBLE_CONFIG(PREAMBLE_LENGTH);
     rf_set_tx_rx_off();

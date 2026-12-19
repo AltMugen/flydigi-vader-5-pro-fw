@@ -14,7 +14,7 @@
 #include "usb_device.h"
 
 typedef enum { LINK_STARTUP, LINK_MONITOR } LinkPhase;
-enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
+enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000, RATE_WINDOW_US = 1000 * 1000 };
 
 UsbStatus usb_enabled;
 static UsbStatus previous_usb;
@@ -34,7 +34,7 @@ void init_io_receiver(void)
     setup_radio();
     reset_motion();
     setup_usb();
-    pm_set_suspend_power_cfg(2, 1);
+    pm_set_suspend_power_cfg(PM_POWER_USB, 1);
     irq_enable();
 }
 
@@ -44,7 +44,7 @@ void service_link(void)
         link_tick_ready = 0;
         schedule_response();
     }
-    if (clock_time_exceed(window_start_tick, 1000000)) {
+    if (clock_time_exceed(window_start_tick, RATE_WINDOW_US)) {
         window_start_tick = clock_time();
         rx_valid_total = 0;
     }

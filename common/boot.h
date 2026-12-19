@@ -8,6 +8,8 @@
 #error "Select FLASH_PACKAGE in the B80 SDK calibration.h for the Vader 5 Pro"
 #endif
 
+enum { WATCHDOG_MS = 800 };
+
 static inline void init_platform(void)
 {
     blc_pm_select_internal_32k_crystal();

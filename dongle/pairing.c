@@ -10,7 +10,9 @@ enum {
     /* A controller must be this close. The stored threshold lowers the level. */
     PAIR_RSSI_BASE = 46,
     /* Larger jumps between two requests do not enter the average. */
-    PAIR_RSSI_MAX_STEP = 16
+    PAIR_RSSI_MAX_STEP = 16,
+    /* Requests in a row from one controller before the receiver answers. */
+    PAIR_CONFIRMATIONS = 2
 };
 
 /* The first four bytes of the 20-byte settings record hold the receiver ID. */
@@ -74,7 +76,7 @@ int accept_pair(const RxSlot *rx)
             confirmations = 0;
             pair_state = 0;
         }
-        if (confirmations >= 2) {
+        if (confirmations >= PAIR_CONFIRMATIONS) {
             response.type = RF_KIND_PAIR;
             u32 id = receiver_id;
             for (int i = 0; i < 4; ++i)

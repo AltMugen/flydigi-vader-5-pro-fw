@@ -1,3 +1,4 @@
+/* Reports from the USB host on their way to the controller. */
 #include <string.h>
 #include "timer.h"
 #include "gpio.h"
@@ -31,7 +32,7 @@ typedef union {
     Report report;
 } HostFrame;
 STATIC_ASSERT(host_frame_size, sizeof(HostFrame) == 36);
-HostFrame host_frame;
+static HostFrame host_frame;
 
 static void reconnect(void)
 {

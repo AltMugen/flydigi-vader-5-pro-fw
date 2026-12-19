@@ -1,3 +1,4 @@
+/* Main loop of the receiver. */
 #include "driver.h"
 #include "settings.h"
 #include "radio.h"
@@ -11,6 +12,8 @@
 #include "diagnostics.h"
 #include "update.h"
 #include "usb_device.h"
+
+enum { REPORT_STATS_INTERVAL_US = 1000 * 1000 };
 
 void receiver_cycle(void)
 {
@@ -30,7 +33,7 @@ void receiver_cycle(void)
         if (usb_enabled == USB_ACTIVE)
             service_repeat();
         service_motion();
-        if (receiver_config.report_stats == REPORT_STATS_RUNNING && clock_time_exceed(report_time, 1000000)) {
+        if (receiver_config.report_stats == REPORT_STATS_RUNNING && clock_time_exceed(report_time, REPORT_STATS_INTERVAL_US)) {
             DiagnosticReport message = {{SYNC_FIRST, SYNC_SECOND, CMD_REPORT_STATS, DIAG_SAMPLE, 0, 2, 0xfe}};
             message.usb.received = counter_bytes(report_count);
             message.usb.sent = counter_bytes(sent_total);

@@ -1,3 +1,4 @@
+/* Controller input on its way to the USB endpoints. */
 #include <stdlib.h>
 #include <string.h>
 #include "timer.h"
@@ -12,7 +13,8 @@
 #include "usb_device.h"
 #include "usb_hid.h"
 
-enum { REPLY_CAPACITY = 35 };
+enum { REPLY_CAPACITY = 35, DESKTOP_TICK_US = 1000 };
+enum { MOTION_INTERVAL_US = 1000, MOTION_REPEAT_STEPS = 200, MOTION_THRESHOLD = 100 };
 
 u8 axis_filter_mode = 2;
 u8 input_ready, ef_ready, ef_data[40];
@@ -39,8 +41,6 @@ static u8 motion_step_count;
 static u32 motion_tick, motion_step_tick;
 
 InputBuffer input_buffer;
-
-enum { MOTION_INTERVAL_US = 1000, MOTION_REPEAT_STEPS = 200, MOTION_THRESHOLD = 100 };
 
 /* Keep the cache in Y/X order and the USB bytes in X/Y order. */
 static inline void put_axes(const s16 *a)
@@ -75,8 +75,7 @@ void service_motion(void)
             motion_step_tick = clock_time();
             if (++motion_step_count >= MOTION_REPEAT_STEPS) {
                 motion_step_count = 0;
-                if (motion_state)
-                    motion_state = MOTION_IDLE;
+                motion_state = MOTION_IDLE;
             }
         }
     }
@@ -90,7 +89,7 @@ void reset_motion(void)
     motion_tick = 0;
 }
 
-static inline void service_ep3(void)
+static inline void service_replies(void)
 {
     if (version_reply_needed) {
         memset(&version_buffer, 0, sizeof version_buffer);
@@ -150,10 +149,10 @@ void service_input(void)
 {
     if (usb_enabled != USB_ACTIVE)
         return;
-    service_ep3();
+    service_replies();
     if (input_ready)
         service_gamepad();
-    if (clock_time_exceed(desktop_timer_tick, 1000)) {
+    if (clock_time_exceed(desktop_timer_tick, DESKTOP_TICK_US)) {
         desktop_timer_tick = clock_time();
         desktop_timer();
     }
@@ -171,12 +170,12 @@ void stage_input(void)
     desktop_dirty_mask &= ~matched_groups(dirty_groups, &desktop_held, &desktop_input);
 }
 
-/* Desktop report comparison and endpoint rotation. */
 int report_changed(const u8 *report, u8 n)
 {
     return update_report_cache(&last_radio_length, report, n);
 }
 
+/* Send one changed desktop report per tick, taking the endpoints in turn. */
 void desktop_timer(void)
 {
     if (usb_enabled != USB_ACTIVE)

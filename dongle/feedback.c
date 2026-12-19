@@ -1,3 +1,4 @@
+/* Motor commands from the host and their periodic repeats. */
 #include <string.h>
 #include "repeat_tick.h"
 #include "status.h"
@@ -6,7 +7,6 @@
 #include "scheduler.h"
 #include "test_mode.h"
 
-/* Host feedback and radio test mode. */
 enum { RUMBLE_BYTES = sizeof(RumbleCommand), RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B = 0xbb };
 
 typedef union {
