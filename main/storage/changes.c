@@ -163,6 +163,7 @@ void queue_mode_switch(uint8_t mode)
 void process_config_requests(void)
 {
     if (save_pending) {
+        /* A7 echoes the requested ID in the log but flushes all pending writes. */
         uint8_t type = save_type;
         uint8_t key = save_key;
         save_pending = 0;

@@ -28,18 +28,19 @@ static int get_serial(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t
     return REPORT_SIZE;
 }
 
-static int get_mapping_version(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
+static int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
 {
+    enum { GLOBAL_VERSION = 22, LIGHTING_VERSION = 10 };
     uint8_t versions[6];
     MappingInfo info;
     memset(versions, 0, sizeof(versions));
     mapping_build_info(&info);
     uint16_t version = info.major * 100 + info.minor;
-    versions[0] = 22;
+    versions[0] = GLOBAL_VERSION;
     versions[1] = 0;
     versions[2] = version;
     versions[3] = version >> 8;
-    versions[4] = 10;
+    versions[4] = LIGHTING_VERSION;
     versions[5] = 0;
     build_reply(0x07, 0, versions, sizeof(versions), reply);
     return REPORT_SIZE;
@@ -79,10 +80,10 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     info[7] = (device->revision[0] & 15) | (device->revision[1] << 4);
     info[8] = device->revision[2];
     put_version(info + 10, device->main_version);
-    put_version(info + 14, device->versions[0]);
-    put_version(info + 18, device->versions[1]);
+    put_version(info + 14, device->board_version);
+    put_version(info + 18, device->aux_version);
     put_version(info + 22, device->radio_version);
-    info[24] = device->revision[3];
+    info[24] = device->features;
 
     int16_t radio = read_version(device->radio_version);
     int tl = link_state()->mode == 1 || link_state()->mode == 3;
@@ -107,6 +108,6 @@ void register_device_commands(void)
 {
     register_command(0x01, get_versions);
     register_command(0x04, get_serial);
-    register_command(0x07, get_mapping_version);
+    register_command(0x07, get_protocol_versions);
     register_command(0x0f, get_product);
 }

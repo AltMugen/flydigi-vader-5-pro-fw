@@ -69,9 +69,9 @@ static void handle_pairing_code(uint8_t code)
 static void save_board_version(const uint8_t version[2])
 {
     DeviceInfo info = *device_info();
-    if (info.versions[0][0] != version[0] || info.versions[0][1] != version[1]) {
-        info.versions[0][0] = version[0];
-        info.versions[0][1] = version[1];
+    if (info.board_version[0] != version[0] || info.board_version[1] != version[1]) {
+        info.board_version[0] = version[0];
+        info.board_version[1] = version[1];
         update_record(UPDATE_DEVICE, &info, sizeof info, 0);
     }
 }

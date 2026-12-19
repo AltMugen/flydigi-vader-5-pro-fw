@@ -17,7 +17,8 @@ enum { PAGE_SIZE = REPORT_SIZE - 12 };
 enum { IDLE, FULL, DELTA };
 enum { BEGIN, WRITE, COMMIT, ABORT, BEGIN_DELTA = 0x10, SPLICE };
 
-/* Keep a consistent view of the current profile across read requests. */
+/* A3 caches one block by kind. The slot in each reply is read live, so a
+ * slot change can label later pages of the old block with the new slot. */
 static uint8_t snapshot[MAPPING_CAPACITY];
 static uint8_t snapshot_valid;
 static uint8_t cached_kind = 0xff;

@@ -26,5 +26,5 @@ Override `PYTHON`, `CROSS`, `MH_CC`, `ST_DIR`, `EF_DIR` or `REFERENCE` as needed
 
 Setup installs Arm GCC 12.3.1, STM32F10x StdPeriph 3.5.0 and EasyFlash next to
 the checkout. GCC 10.3.1 builds the [MH21xx PLL helper](driver/pll.c).
-Existing directories are reused. The [OpenFlydigi notes](https://github.com/mkaliaha/openflydigi/blob/main/docs/research/vader5.md)
-provided the image URL and initial command and mapping entry points.
+Existing directories are reused. [OpenFlydigi](https://github.com/mkaliaha/openflydigi/blob/main/docs/research/vader5.md)
+provided the image URL, initial entry points and independent GPA6 protocol checks.

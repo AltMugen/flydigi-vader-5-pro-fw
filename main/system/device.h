@@ -6,13 +6,22 @@
 
 extern const char product_name[3];
 
+/* Capability bits in the GPA6 device information reply (command 0x01). */
+enum {
+    FEATURE_IMU = 1 << 0,
+    FEATURE_LED = 1 << 1,
+    FEATURE_SWITCH = 1 << 2,
+    FEATURE_TRIGGER_VIBRATION = 1 << 5
+};
+
 /* Device identity record shared with the radio. Version pairs are packed BCD. */
 typedef struct {
     uint8_t model;
     uint8_t uid[12];
-    uint8_t main_version[2], versions[2][2], radio_version[2];
+    uint8_t main_version[2], board_version[2], aux_version[2], radio_version[2];
     uint8_t hardware;
-    uint8_t revision[4];
+    uint8_t revision[3];
+    uint8_t features;
     char name[20];
     struct {
         uint8_t prefix;

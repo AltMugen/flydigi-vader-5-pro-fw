@@ -4,7 +4,10 @@ from pathlib import Path
 import struct
 import sys
 
-from test_command import BUFFER, Firmware, exchange
+from test_command import Firmware, exchange
+from test_lighting import preset, stored
+from test_settings import mock_storage
+from test_storage import STORAGE_KEY
 
 LIGHTING, MAPPING = 4, 5
 GET_SNAPSHOT, SET_SNAPSHOT = 0x080228b0, 0x080228b4
@@ -140,10 +143,79 @@ def check_write(fw, records):
     print("Full and delta transfers, CRC mismatches, aborts and failed saves passed")
 
 
+def check_profile_tasks(fw):
+    def lighting_key(slot):
+        entry = fw.call(STORAGE_KEY, 12 + slot)
+        return int.from_bytes(fw.cpu.mem_read(entry, 4), "little")
+
+    def tick():
+        fw.call(0x08022108, 0, limit=200000)  # device_update
+
+    def page(slot, index, block):
+        part = block[16 * index:16 * (index + 1)]
+        header = struct.pack("<4BHBB", 0, 0, LIGHTING, slot, len(block), index, len(part))
+        reply = exchange(fw, 0xa3, bytes([0, LIGHTING, index, 16]))
+        assert reply == (header + part).ljust(28, b"\0")
+
+    def upload(block):
+        meta = struct.pack("<HI", len(block), crc32(block))
+        assert exchange(fw, 0xa4, bytes([0, LIGHTING]) + meta)[:2] == b"\0\0"
+        for offset in range(0, len(block), 16):
+            chunk = block[offset:offset + 16]
+            command = struct.pack("<BHB", 1, offset, len(chunk)) + chunk
+            assert exchange(fw, 0xa4, command)[:2] == b"\1\0"
+        assert exchange(fw, 0xa4, b"\2" + meta)[:2] == b"\2\0"
+
+    original = stored(preset(bytes([4, 25, 51, 0])))
+    other = stored(preset(bytes([1, 10, 20, 30, 80, 0])))
+    updated = stored(preset(bytes([4, 30, 42, 1])))
+    records = mock_storage(fw)
+    records[lighting_key(0)] = original
+    records[lighting_key(1)] = other
+    fw.stub(0x080122bc, lambda: 0, 0)  # mode switch
+    fw.stub(0x08012434, lambda: 0, 0)  # board pins
+    fw.stub(0x080124c4, lambda: 0, 0)  # reset reason
+    fw.stub(0x080124a8, lambda uid: fw.cpu.mem_write(uid, bytes(12)), 1)
+    fw.call(0x0801dd64)  # init_commands
+    fw.call(0x08021b48)  # device_init
+    fw.call(0x08021854, limit=100000)  # load_settings
+    tick()
+    identity = exchange(fw, 1)
+    assert identity[2] == 130 and identity[26] == 0x27
+    assert exchange(fw, 7)[2:8] == struct.pack("<3H", 22, 110, 10)
+
+    # A2 acknowledges the new slot immediately. The storage task applies it.
+    page(0, 0, original)
+    listing = exchange(fw, 0xa1)
+    assert listing[:3] == b"\1\0\0"
+    assert exchange(fw, 0xa2, b"\1") == b"\1\0\1" + listing[3:]
+    assert exchange(fw, 0xa1) == listing
+    tick()
+    assert exchange(fw, 0xa1)[:3] == b"\1\0\1"
+
+    # The slot in the reply is live, but the old A3 block survives until a refresh.
+    page(1, 1, original)
+    digest = exchange(fw, 0xa3, bytes([1, LIGHTING]))
+    assert digest[:10] == struct.pack("<4BHI", 1, 0, LIGHTING, 1, len(other), crc32(other))
+    page(1, 1, other)
+
+    # A7 with a stale slot still saves the edited lighting for the active slot.
+    upload(updated)
+    page(1, 0, updated)
+    assert exchange(fw, 0xa7, b"\1\0")[:3] == b"\1\0\0"
+    assert records[lighting_key(1)] == other
+    tick()
+    assert records[lighting_key(1)] == updated
+    assert records[lighting_key(0)] == original
+    print("Deferred slot selection, cross-slot reads and active profile saves passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    firmware = Firmware(Path(sys.argv[1]).read_bytes())
+    elf = Path(sys.argv[1]).read_bytes()
+    check_profile_tasks(Firmware(elf))
+    firmware = Firmware(elf)
     firmware.stub(0x08020b40, lambda: None, 0)
     firmware.cpu.mem_write(firmware.call(0x08021ac0) + 1, bytes([SLOT]))
     firmware.call(0x0801eb80)

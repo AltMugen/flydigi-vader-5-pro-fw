@@ -117,7 +117,7 @@ void device_init(void)
     device.revision[0] = 5;
     device.revision[1] = 4;
     device.revision[2] = 1;
-    device.revision[3] = 0x27;
+    device.features = FEATURE_IMU | FEATURE_LED | FEATURE_SWITCH | FEATURE_TRIGGER_VIBRATION;
     strncpy(device.name, product_name, sizeof(device.name));
     config.slot = config.slot < 4 ? config.slot : 0;
 
