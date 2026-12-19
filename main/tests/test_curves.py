@@ -321,6 +321,55 @@ def check_mouse_filter(fw):
     print("Mouse window, recentering, signed fractional pixels and saturation passed")
 
 
+def check_axis_transform(fw):
+    out = BUFFER
+    transform = 0x200025e8
+    fw.call(0x0802e290, CURVES)
+    fw.call(transform, 0)
+
+    # Inverting the most negative sample must saturate. Clamp the other
+    # stick by radius, keeping its direction with a Q12 multiplier.
+    fw.cpu.mem_write(CURVES + 32, bytes([1, 1]))
+    fw.cpu.mem_write(CURVES + 70, bytes([1]))
+    fw.cpu.mem_write(AXES, struct.pack("<8h4H", -32768, 7, 0, 0, 24000, -32000, 0, 0,
+                                       1023, 0, 0, 800))
+    fw.cpu.mem_write(AXES + 68, bytes([70, 80, 90, 100]))
+    fw.call(transform, out)
+    scale = (32767 << 12) // 40000
+    assert struct.unpack("<4h", fw.cpu.mem_read(out, 8)) == (
+        32767, -7, 24000 * scale >> 12, -32000 * scale >> 12)
+    assert struct.unpack("<2H", fw.cpu.mem_read(out + 10, 4)) == (1023, 0)
+    assert fw.cpu.mem_read(out + 52, 4) == bytes([70, 80, 90, 100])
+    assert fw.cpu.mem_read(out + 60, 1) == b"\x01"
+
+    # Disabled channels leave the caller's values alone. A disabled
+    # trigger also clears the last result in the curve state.
+    fw.cpu.mem_write(CURVES + 35, b"\0")
+    fw.cpu.mem_write(CURVES + 128, b"\0")
+    fw.cpu.mem_write(out, bytes([0x55]) * 14)
+    fw.call(transform, out)
+    assert fw.cpu.mem_read(out, 4) == b"\x55" * 4
+    assert fw.cpu.mem_read(out + 10, 2) == b"\x55" * 2
+    assert fw.cpu.mem_read(AXES + 18, 2) == bytes(2)
+
+    # Give the gyro a linear curve and select the mouse with no margin.
+    # The filter retains one unit of movement and reverses screen Y.
+    fw.cpu.mem_write(CURVES + 192, bytes(fw.cpu.mem_read(CURVES, 32)))
+    fw.cpu.mem_write(CURVES + 224, bytes([0, 0, 3, 1, 2, 0]))
+    fw.cpu.mem_write(AXES + 24, struct.pack("<2h", 1024, 2048))
+    fw.cpu.mem_write(AXES + 34, b"\x01")
+    fw.call(transform, out)
+    assert struct.unpack("<bb", fw.cpu.mem_read(out + 34, 2)) == (3, -7)
+    assert fw.cpu.mem_read(out + 57, 1) == b"\x01"
+    assert struct.unpack("<2i", fw.cpu.mem_read(AXES + 44, 8)) == (255, -255)
+
+    fw.cpu.mem_write(AXES + 34, b"\0")
+    fw.call(transform, out)
+    assert fw.cpu.mem_read(out + 34, 2) == bytes(2)
+    assert fw.cpu.mem_read(AXES + 44, 24) == bytes(24)
+    print("Radial clamp, trigger gating, feedback and gyro mouse output passed")
+
+
 def check_feedback(fw):
     for points, slopes in (
         ([(4, 16), (244, 136)], [32768]),
@@ -450,5 +499,6 @@ if __name__ == "__main__":
     check_interpolation(Firmware(elf))
     check_mouse_filter(Firmware(elf))
     check_feedback(Firmware(elf))
+    check_axis_transform(Firmware(elf))
     check_motion(Firmware(elf))
     check_motion_output(Firmware(elf))

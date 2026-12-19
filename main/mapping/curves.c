@@ -39,8 +39,8 @@ int process_curves(const MappingInput *input, MappingResult *out, uint32_t elaps
     if (!curves_ready)
         curves_init();
     curve_time += elapsed;
-    GyroAxes motion;
-    const GyroAxes *gyro = NULL;
+    AxisPair motion;
+    const AxisPair *gyro = NULL;
     if (curve_index.motion) {
         motion.x = read_axis(input, curves.gyro.options.axis_x);
         motion.y = read_axis(input, curves.gyro.options.axis_y);

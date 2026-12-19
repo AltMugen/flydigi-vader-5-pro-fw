@@ -1,15 +1,15 @@
 #include "curves.h"
 
 void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry,
-                        uint16_t lt, uint16_t rt, const GyroAxes *gyro, uint8_t left, uint8_t right,
+                        uint16_t lt, uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
                         uint8_t local_left, uint8_t local_right, uint32_t time)
 {
-    axes.lx = lx;
-    axes.ly = ly;
-    axes.rx = rx;
-    axes.ry = ry;
-    axes.lt = lt;
-    axes.rt = rt;
+    axes.left_stick.input.x = lx;
+    axes.left_stick.input.y = ly;
+    axes.right_stick.input.x = rx;
+    axes.right_stick.input.y = ry;
+    axes.lt.input = lt;
+    axes.rt.input = rt;
     if (gyro) {
         axes.gyro.sample.x = gyro->x;
         axes.gyro.sample.y = gyro->y;

@@ -63,10 +63,10 @@ typedef struct {
 
 typedef struct {
     int16_t x, y;
-} GyroAxes;
+} AxisPair;
 
 typedef struct {
-    GyroAxes sample;
+    AxisPair sample;
     int8_t dx, dy;
     int16_t stick_x, stick_y;
     _Bool active, latched[4], previous[4];
@@ -74,8 +74,16 @@ typedef struct {
 } GyroState;
 
 typedef struct {
-    int16_t lx, ly, left_x, left_y, rx, ry, right_x, right_y;
-    uint16_t lt, left_trigger, rt, right_trigger;
+    AxisPair input, output;
+} StickState;
+
+typedef struct {
+    uint16_t input, output;
+} TriggerState;
+
+typedef struct {
+    StickState left_stick, right_stick;
+    TriggerState lt, rt;
     GyroState gyro;
     uint8_t left, right, local_left, local_right;
     uint8_t local_left_out, local_right_out, left_out, right_out;
@@ -104,7 +112,7 @@ void init_grip_right(FeedbackCurves *feedback);
 void init_feedback_curves(FeedbackCurves *feedback);
 void curve_tick(CurveState *state);
 void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry,
-                        uint16_t lt, uint16_t rt, const GyroAxes *gyro, uint8_t left, uint8_t right,
+                        uint16_t lt, uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
                         uint8_t local_left, uint8_t local_right, uint32_t time);
 void select_curve_input(KeyReader read, const MappingInput *input);
 void transform_axes(MappingResult *out);
