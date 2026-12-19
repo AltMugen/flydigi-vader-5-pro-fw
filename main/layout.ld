@@ -268,6 +268,7 @@ SECTIONS
         KEEP(*/storage/state.o(.text*))
     }
     .trigger_type 0x08021e78 : { KEEP(*/storage/changes.o(.text.set_trigger_type)) }
+    .reset_profiles 0x08021ebc : { KEEP(*/storage/update.o(.text.reset_config)) }
     .flush_config 0x080220b8 : { KEEP(*/storage/changes.o(.text.flush_changes)) }
     .device_update 0x08022108 : { KEEP(*/storage/device_update.o(.text*)) }
     .snapshots 0x080228b0 : { KEEP(*/storage/update.o(.text*)) }

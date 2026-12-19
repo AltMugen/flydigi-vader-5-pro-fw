@@ -3,7 +3,6 @@ remap_update = 0x08019095;
 update_triggers = 0x0801bb11;
 update_grips = 0x0801c1d1;
 update_record = 0x08021c49;
-reset_config = 0x08021ebd;
 read_settings = 0x08022949;
 convert_mapping = 0x08023721;
 indication_update = 0x080245dd;

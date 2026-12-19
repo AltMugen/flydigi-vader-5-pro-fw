@@ -95,6 +95,67 @@ def check_load(fw):
     print("Boot mode, stick resolution migration and haptic profile fallback passed")
 
 
+def check_resets(fw):
+    config = fw.call(0x08021ac0)
+    events = []
+
+    def read(key, out, size):
+        assert (key, size) == (22 + active, 32)
+        events.append(("read", key))
+        fw.cpu.mem_write(out, bytes([version]) + bytes(31))
+        return int(missing)
+
+    fw.stub(0x08023b64, lambda key: events.append(("delete", key)), 1)
+    fw.stub(0x08023a2c, lambda key, out, n: events.append(("reset", key, n)), 3)
+    fw.stub(0x08023b88, read, 3)
+    fw.stub(0x0802144c, lambda: events.append("calibrate"), 0)
+    fw.stub(0x0802324c, lambda: events.append("invalidate"), 0)
+    fw.stub(0x080232f8, lambda slot: events.append(("cancel", slot)), 1)
+    fw.stub(0x080234a4, lambda slot: events.append(("select", slot)), 1)
+    fw.stub(0x08022f48, lambda slot: events.append(("lights", slot)), 1)
+    fw.stub(0x0801a2bc, lambda group: events.append(("refresh", group)), 1)
+
+    for mask in range(256):
+        events.clear()
+        slot = mask % 7
+        active = slot if slot < 4 else 0
+        version, missing = (1 if mask == 0xfe else 2), mask == 0x80
+        fw.cpu.mem_write(config + 1, bytes([slot]))
+        keys = [1, 2, 31, 12 + active, 22 + active, 19, 3 + active, 12 + active]
+        writes = bytearray()
+        for key in keys:
+            writes.extend(struct.pack("<B3xIHHB3x", key, BUFFER, 16, 40, 1))
+        fw.cpu.mem_write(WRITES, bytes(writes))
+        fw.call(0x08021ebc, mask, limit=30000)
+
+        expected, cancelled = [], set()
+        if mask == 0x80 or mask >= 0xfd:
+            expected.extend([("delete", 31), ("reset", 31, 80)])
+            cancelled.add(31)
+        slots = range(8 if mask == 0xfd else 4) if mask >= 0xfd else []
+        for index in [mask] if mask < 4 else slots:
+            expected.append(("cancel", index))
+            expected.extend(("delete", base + index) for base in (3, 12, 22))
+            cancelled.update((12 + index, 22 + index))
+        if mask == 0xff:
+            expected.extend([("delete", 1), ("delete", 2), "calibrate"])
+            cancelled.update((1, 2))
+        if expected:
+            expected.extend(["invalidate", ("select", active), ("lights", active),
+                             ("read", 22 + active)])
+            if version != 2 or missing:
+                expected.append(("reset", 22 + active, 32))
+            expected.append(("refresh", 255))
+            slot = active
+        assert events == expected
+        assert fw.cpu.mem_read(config + 1, 1)[0] == slot
+        for i, key in enumerate(keys):
+            if key in cancelled:
+                writes[16 * i + 12] = 0
+        assert fw.cpu.mem_read(WRITES, len(writes)) == writes
+    print("Reset scopes, pending write cancellation and reload order passed")
+
+
 def check_options(fw):
     events = []
     address = fw.call(0x08021ac0) + 2
@@ -390,6 +451,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_load(Firmware(elf))
     check_options(Firmware(elf))
+    check_resets(Firmware(elf))
     firmware = Firmware(elf)
     storage = mock_storage(firmware)
     check_device(firmware, storage)

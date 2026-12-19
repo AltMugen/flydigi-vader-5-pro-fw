@@ -9,6 +9,90 @@
 
 enum { NO_SAVE = UINT16_MAX };
 
+static void cancel_write(uint8_t key)
+{
+    for (uint8_t i = 0; i < WRITE_CAPACITY; ++i) {
+        PendingWrite *p = manager.pending + i;
+        if (p->active && p->key == key)
+            p->active = 0;
+    }
+}
+
+static void delete_profile(uint8_t mapping, uint8_t lighting, uint8_t audio)
+{
+    delete_blob(mapping);
+    delete_blob(lighting);
+    delete_blob(audio);
+}
+
+static void reset_slot(uint8_t slot)
+{
+    uint8_t mapping = KEY_MAPPING + slot;
+    uint8_t lighting = KEY_LIGHTING + slot;
+    uint8_t audio = KEY_AUDIO + slot;
+    cache_cancel(slot);
+    cancel_write(lighting);
+    cancel_write(audio);
+    delete_profile(mapping, lighting, audio);
+}
+
+void reset_config(uint8_t mask)
+{
+    uint8_t global = 0, slots = 0, calibration = 0;
+    uint8_t last = 3;
+    if (mask >= RESET_WITH_PAIRING) {
+        global = slots = 1;
+        if (__builtin_expect_with_probability(mask == RESET_WITH_CALIBRATION, 1, 0.25))
+            calibration = 1;
+        else if (mask == RESET_WITH_PAIRING)
+            last = 7;
+    } else if (mask == RESET_GLOBAL) {
+        global = 1;
+    } else if (__builtin_expect(mask < 4, 1)) {
+        uint8_t lighting = KEY_LIGHTING + mask;
+        cache_cancel(mask);
+        /* The single-slot path clears lighting writes with a conditional store. */
+        for (uint8_t i = 0; i < WRITE_CAPACITY; ++i) {
+            PendingWrite *p = &manager.pending[i];
+            if (__builtin_expect_with_probability(p->active != 0, 1, 0.6) &&
+                __builtin_expect(p->key == lighting, 0))
+                p->active = 0;
+        }
+        cancel_write(KEY_AUDIO + mask);
+        delete_profile(KEY_MAPPING + mask, lighting, KEY_AUDIO + mask);
+    } else {
+        return;
+    }
+
+    if (global) {
+        cancel_write(KEY_GLOBAL);
+        delete_blob(KEY_GLOBAL);
+        reset_record(KEY_GLOBAL, &config.global, sizeof(config.global));
+    }
+    if (slots) {
+        /* The pairing reset also clears the four additional profile slots. */
+        for (uint8_t i = 0; i <= last; ++i)
+            reset_slot(i);
+    }
+    if (calibration) {
+        cancel_write(KEY_STICKS);
+        cancel_write(KEY_IMU);
+        delete_blob(KEY_STICKS);
+        delete_blob(KEY_IMU);
+        load_calibration();
+    }
+
+    uint8_t slot = config.slot < 4 ? config.slot : 0;
+    config.slot = slot;
+    cache_invalidate();
+    cache_select(slot);
+    load_lighting(slot);
+    RecordId key = KEY_AUDIO + slot;
+    if (load_record(key, &haptics, sizeof(haptics)) || haptics.version != 2)
+        reset_record(key, &haptics, sizeof(haptics));
+    refresh_haptics(0xff);
+}
+
 uint16_t get_snapshot(uint8_t kind, uint8_t *out, uint16_t capacity)
 {
     return read_current(kind, out, capacity);
