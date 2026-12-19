@@ -301,8 +301,7 @@ SECTIONS
     }
     .pairing 0x08025350 : { KEEP(*/system/pairing.o(.text*)) }
     .factory 0x08025508 : { KEEP(*/system/factory.o(.text*)) }
-    .motor_tests 0x080257d8 : { KEEP(*/haptics/test.o(.text.stop_sweep .text.set_test_motors .text.motor_test_active .text.motor_test_init)) }
-    .sweep_command 0x08025bec : { KEEP(*/haptics/test.o(.text.motor_test_command)) }
+    .motor_tests 0x080257d8 : { KEEP(*/haptics/test.o(.text*)) }
     .companion_reports 0x08025d08 : { KEEP(*/protocol/board_report.o(.text*)) }
     .display 0x08026010 : {
         KEEP(*/lighting/display.o(.text.handle_pairing_code .text.save_board_version .text.board_indicator))
@@ -437,6 +436,7 @@ SECTIONS
         KEEP(*/protocol/modes.o(.rodata*))
         */lighting/palette.o(.rodata*)
         KEEP(*/system/pairing.o(.rodata*))
+        KEEP(*/haptics/test.o(.rodata*))
         KEEP(*/lighting/animation.o(.rodata*))
         KEEP(*/system/sequence.o(.rodata*))
         KEEP(*/system/power_modes.o(.rodata*))

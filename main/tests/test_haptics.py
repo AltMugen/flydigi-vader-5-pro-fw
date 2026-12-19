@@ -350,7 +350,8 @@ def check_motor_test(fw):
     fw.stub(0x080199a0, lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
     fw.stub(0x08019de0, lambda: None, 0)
     fw.stub(0x08019df8, lambda *args: gains.append(args), 4)
-    fw.stub(0x08019dd4, lambda: 0, 0)
+    grip_stream = 0
+    fw.stub(0x08019dd4, lambda: grip_stream, 0)
     fw.stub(0x08019dc4, lambda l, r: grips.append((l, r)), 2)
     fw.stub(0x08019dfc, lambda: None, 0)
     fw.call(0x08025918)
@@ -365,8 +366,64 @@ def check_motor_test(fw):
         assert fw.call(0x08025908) and grips[-1] == (0, 0)
     fw.call(0x08025860, 127, 255, 1, 128)
     assert gains[-1] == (0, 32, 31, 64) and grips[-1] == (127, 255)
+
+    frames = []
+    fw.stub(0x0801a584, lambda p: frames.append(bytes(fw.cpu.mem_read(p, 25))), 1)
+
+    def tick(ms):
+        fw.call(0x0802597c, ms, limit=30000)
+
+    wave = struct.unpack("<64b", fw.cpu.mem_read(0x080358b0, 64))
+    phase_step = (1 << 32) // 2000
+    phase = 0
+    tick(3)
+    assert not frames
+    tick(5)
+    grip_stream = 1
+    tick(4)
+    assert len(frames) == 3
+    for index, frame in enumerate(frames):
+        assert frame[0] == (6 if index < 2 else 30)
+        for offset in range(1, 25, 3):
+            sample = 128 + int(wave[phase >> 26] * 38 / 127)
+            grip = 128 if index < 2 else sample
+            assert frame[offset:offset + 3] == bytes([sample, grip, grip])
+            phase = (phase + 150 * phase_step) & 0xffffffff
+    grip_stream = 0
+    tick(137)
+    assert len(frames) == 37
+    tick(1)
+    tick(4)
+    assert len(frames) == 37 and grips[-1] == (0, 0)
+
+    for channel in (16, 17):
+        frames.clear()
+        assert command(channel, 170) == 0
+        for _ in range(25):
+            tick(200)
+        tick(4)
+        assert len(frames) == 1250
+        phase = 0
+        for i, frame in enumerate(frames):
+            assert frame[0] == channel - 12
+            for j in range(8):
+                sample = 128 + int(wave[phase >> 26] * (170 * 38 // 255) / 127)
+                assert frame[1 + 3*j:4 + 3*j] == bytes([sample, 128, 128])
+                freq = 60 + 90 * (8*i + j) // 10000
+                phase = (phase + freq * phase_step) & 0xffffffff
+
+    for channel in (18, 19):
+        assert command(channel, 200) == 0
+        grips.clear()
+        for ms in range(200, 5001, 200):
+            tick(200)
+            level = min(ms, 5000 - ms, 2000) // 10
+            expected = (level, 0) if channel == 18 else (0, level)
+            assert grips[-1] == expected
+        assert len(grips) == 1251
+
     assert command(1) == 0 and not fw.call(0x08025908)
-    print("Factory motor selection, sweep cancellation and gain scaling passed")
+    print("Motor test gain, stream timeout, trigger sweep and grip ramps passed")
 
 
 def check_profiles(fw):

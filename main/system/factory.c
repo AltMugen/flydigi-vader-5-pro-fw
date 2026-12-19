@@ -100,7 +100,7 @@ static void update_test_mouse(const Inputs *inputs)
     }
 }
 
-void test_update(uint32_t elapsed, Inputs *inputs)
+void test_update(uint16_t elapsed, Inputs *inputs)
 {
     if (pending) {
         pending = 0;

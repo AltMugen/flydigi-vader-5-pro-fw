@@ -6,7 +6,7 @@
 void set_test_motors(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt);
 uint8_t motor_test_active(void);
 void motor_test_init(void);
-void motor_test_update(uint32_t elapsed);
+void motor_test_update(uint16_t elapsed);
 void motor_test_command(uint8_t op, uint8_t value, uint8_t *status);
 
 #endif

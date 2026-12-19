@@ -7,7 +7,6 @@ reset_config = 0x08021ebd;
 read_settings = 0x08022949;
 convert_mapping = 0x08023721;
 indication_update = 0x080245dd;
-motor_test_update = 0x0802597d;
 engine_process = 0x080283ed;
 process_actions = 0x080288e9;
 rebuild_layer = 0x08028f61;
