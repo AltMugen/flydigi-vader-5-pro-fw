@@ -1,5 +1,4 @@
 #include "layer.h"
-#include "compiler.h"
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -76,16 +75,31 @@ const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t wi
     return zones;
 }
 
+static int button_action_mask(int type)
+{
+    if (type == ACTION_BUTTON)
+        return ~0;
+    return 0;
+}
+
+static uint8_t motion_flags(int type)
+{
+    if (type == ACTION_MOTION)
+        return FEATURE_OUTPUT;
+    return 0;
+}
+
+static int hid_mask(int type)
+{
+    return (type >= ACTION_KEY && type <= ACTION_MEDIA) ? ~0 : 0;
+}
+
 static inline uint8_t action_features(int type)
 {
-    uint8_t features = 0;
-    if (EXPECT(type == ACTION_BUTTON, 0.01))
-        features |= FEATURE_KEYS;
-    /* Motion is also in the output range below. The separate test keeps
-     * its short path in the first jump table. */
-    if (EXPECT(type == ACTION_MOTION, 0.05))
-        features |= FEATURE_OUTPUT;
-    if (unlikely(type == ACTION_KEY || type == ACTION_MOUSE || type == ACTION_MEDIA))
+    uint8_t features = button_action_mask(type) & FEATURE_KEYS;
+    /* Motion produces host output and belongs to the continuous actions below. */
+    features |= motion_flags(type);
+    if (hid_mask(type))
         features |= FEATURE_OUTPUT;
 
     switch (type) {
