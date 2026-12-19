@@ -95,6 +95,101 @@ def check_load(fw):
     print("Boot mode, stick resolution migration and haptic profile fallback passed")
 
 
+def check_queries(fw):
+    values = mock_storage(fw)
+    opcodes = (0x41, 0x42, 0x43, 0x44, 0x46, 0x47)
+    out, written, transfer = BUFFER + 32, BUFFER + 48, BUFFER + 64
+    events = []
+    room = 4096
+
+    def buffer(limit):
+        fw.cpu.mem_write(limit, struct.pack("<H", room))
+        return transfer
+
+    def start(size, ident, chunks):
+        fw.cpu.mem_write(ident, b"\x6a")
+        fw.cpu.mem_write(chunks, b"\x23\x01")
+        return 0
+
+    def reply(op, key=0, length=5, capacity=5):
+        frame = bytes([0, 0, 0, length, 0, op, key, 0x45, 0x12])
+        fw.cpu.mem_write(BUFFER, frame)
+        fw.cpu.mem_write(written, b"!")
+        fw.cpu.mem_write(out, b"!" * 6)
+        status = fw.call(0x08022948, op, BUFFER, len(frame), out, capacity, written, limit=50000)
+        count = fw.cpu.mem_read(written, 1)[0]
+        assert count == (5 if not status and op in (0x41, 0x46, 0x47) else 0)
+        assert fw.cpu.mem_read(out + count, 6 - count) == b"!" * (6 - count)
+        return status
+
+    def read(op, key, expected):
+        status = reply(op, key)
+        assert status == (0 if expected else 0xff), (op, key, status)
+        if expected:
+            source = {0x41: "F", 0x46: "R", 0x47: "B"}[op]
+            assert events.pop() == (ord(source), key, 0x6a)
+            assert fw.cpu.mem_read(out, 5) == struct.pack("<BHH", 0x6a, 0x123, len(expected))
+            assert fw.cpu.mem_read(transfer, len(expected)) == expected
+        assert not events
+
+    fw.stub(0x0801cebc, buffer, 1)
+    fw.stub(0x0801cec0, start, 3)
+    fw.stub(0x08020b40, lambda fmt, *args: events.append(args), 4)
+    fw.stub(0x0801cecc, lambda key: 0 if key == 1 else 1, 1)
+    fw.stub(0x0801cec8, lambda key: 0 if key == 2 else 1, 1)
+    fw.stub(0x0801cec4, lambda key, index: 0 if (key, index) == (3, 0x1245) else 1, 2)
+
+    for op in range(256):
+        if op in opcodes:
+            assert reply(op, length=4 if op == 0x44 else 2) == 0xfd
+        else:
+            assert reply(op) == 0xfe
+    for key, op in enumerate((0x42, 0x43, 0x44), 1):
+        assert reply(op, key) == 0
+        assert reply(op) == 0xff
+
+    # Flash records and the active slot deliberately hold different data.
+    saved = {}
+    for key in range(1, 33):
+        entry = fw.call(0x0802312c, key)
+        name, = struct.unpack("<I", fw.cpu.mem_read(entry, 4))
+        values[name] = bytes([key]) * (91 if key == 31 else 7)
+        saved[key] = values[name][:80]
+    live = {1: bytes(range(60)), 2: bytes(range(16)), 5: b"mapping", 14: b"lights",
+            21: b"\x02", 24: bytes(range(32)), 30: b"\x06", 31: bytes(range(80))}
+    saved[21] = live[21]
+    fw.cpu.mem_write(0x20006ff4, live[30] + live[21] + live[31])
+    fw.cpu.mem_write(0x20006f5c, live[1])
+    fw.cpu.mem_write(0x20006f3c, live[2])
+    fw.cpu.mem_write(0x20006f98, live[24])
+    fw.cpu.mem_write(BUFFER + 512, live[5])
+    fw.cpu.mem_write(BUFFER + 544, live[14])
+    fw.stub(0x08023230, lambda: len(live[5]), 0)
+    fw.stub(0x0802323c, lambda: BUFFER + 512, 0)
+    fw.stub(0x08022eec, lambda: len(live[14]), 0)
+    fw.stub(0x08022ee4, lambda: BUFFER + 544, 0)
+    for key in range(256):
+        read(0x41, key, saved.get(key))
+        read(0x46, key, live.get(key))
+    read(0x47, 3, live[1])
+    read(0x47, 7, live[2])
+    assert reply(0x46, 1, capacity=4) == 0xff
+
+    values.clear()
+    read(0x41, 1, None)
+    read(0x41, 30, live[30])
+    for key in (3, 12, 22, 31):
+        size = fw.call(0x080216fc, key, transfer, room, limit=50000)
+        assert size
+        expected = fw.cpu.mem_read(transfer, size)
+        fw.cpu.mem_write(transfer, b"!" * size)
+        read(0x41, key, expected)
+    for key in live:
+        room = len(live[key]) - 1
+        read(0x46, key, None)
+    print("Stored and live settings for all 256 IDs, defaults and blob replies passed")
+
+
 def check_record_updates(fw):
     config, link = fw.call(0x08021ac0), fw.call(0x08021ab8)
     sticks, gyro, audio = 0x20006f5c, 0x20006f4c, 0x20006f98
@@ -525,6 +620,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_load(Firmware(elf))
     check_options(Firmware(elf))
+    check_queries(Firmware(elf))
     check_record_updates(Firmware(elf))
     check_resets(Firmware(elf))
     firmware = Firmware(elf)

@@ -259,13 +259,13 @@ SECTIONS
         KEEP(*/storage/state.o(.text.read_current))
         KEEP(*/storage/current.o(.text.read_default))
     }
-    .dispatch_blob 0x08021788 : { KEEP(*/storage/queries.o(.text*)) }
+    .dispatch_blob 0x08021788 : { KEEP(*/storage/state.o(.text.dispatch_blob)) }
     .enqueue_change 0x08021808 : { KEEP(*/storage/queue.o(.text*)) }
     .load_settings 0x08021854 : { KEEP(*/storage/load.o(.text*)) }
     .change_requests 0x080219c8 : { KEEP(*/storage/changes.o(.text.request_slot .text.request_reset)) }
     .device_state 0x08021a24 : {
         KEEP(*/storage/current.o(.text*))
-        KEEP(*/storage/state.o(.text*))
+        KEEP(*/storage/state.o(.text.set_* .text.link_state .text.settings .text.device_* .text.request_model .text.model_* .text.haptic_profile .text.*_record .text.publish_gyro))
     }
     .record_update 0x08021c48 : { KEEP(*/storage/update.o(.text.update_record)) }
     .trigger_type 0x08021e78 : { KEEP(*/storage/changes.o(.text.set_trigger_type)) }
@@ -273,6 +273,7 @@ SECTIONS
     .flush_config 0x080220b8 : { KEEP(*/storage/changes.o(.text.flush_changes)) }
     .device_update 0x08022108 : { KEEP(*/storage/device_update.o(.text*)) }
     .snapshots 0x080228b0 : { KEEP(*/storage/update.o(.text*)) }
+    .read_settings 0x08022948 : { KEEP(*/storage/state.o(.text.read_settings)) }
     .config_requests 0x08022d24 : { KEEP(*/storage/changes.o(.text.request_save .text.request_config_reset .text.settings_busy .text.request_edit .text.request_pairing .text.request_mode .text.queue_mode_switch .text.process_config_requests)) }
     .lighting_cache 0x08022e9c : { KEEP(*/storage/lighting.o(.text*)) }
     .sleep_flags 0x08022fac : { KEEP(*/storage/sleep.o(.text*)) }

@@ -1,14 +1,17 @@
-#include "state.h"
-#include "keys.h"
-#include "current.h"
 #include "cache.h"
+#include "current.h"
+#include "records.h"
+#include "state.h"
+#include "protocol/diagnostics.h"
+#include "protocol/log.h"
+#include "protocol/transfer.h"
 #include "system/board.h"
 #include "system/events.h"
 
 #include <easyflash.h>
 #include <string.h>
 
-extern const char product_name[3];
+extern const char product_name[3], trace_blob_dispatch[];
 
 LinkState link;
 Settings config;
@@ -196,4 +199,186 @@ uint16_t read_current(uint8_t kind, uint8_t *out, uint16_t capacity)
         return sizeof(live_gyro);
     }
     return 0;
+}
+
+static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out,
+                             uint8_t capacity, uint8_t *written, uint8_t source)
+{
+    uint8_t id = 0;
+    uint16_t chunks = 0;
+    if (capacity < 5 || !size || start_blob(size, &id, &chunks))
+        return 0xff;
+    out[0] = id;
+    out[1] = chunks;
+    out[2] = chunks >> 8;
+    out[3] = size;
+    out[4] = size >> 8;
+    *written = 5;
+    trace_log(trace_blob_dispatch, source, key, id);
+    return 0;
+}
+
+static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
+{
+    if (!out || !capacity)
+        return 0;
+
+    size_t size;
+    switch (__builtin_expect_with_probability(key, KEY_FACTORY_STICKS, 0.01)) {
+    case KEY_STICKS:
+        return ef_get_env_blob(stick_key, out, capacity, NULL);
+    case KEY_IMU:
+        return ef_get_env_blob(imu_key, out, capacity, NULL);
+    case KEY_FACTORY_STICKS:
+        return ef_get_env_blob(factory_stick_key, out, capacity, NULL);
+    case KEY_MAPPING ... KEY_LIGHTING - 1:
+    case KEY_LIGHTING ... KEY_SLOT - 1:
+        size = read_blob(key, out, capacity);
+        if (size)
+            return size;
+        return read_default(key, out, capacity);
+    case KEY_SLOT:
+        *out = config.slot;
+        return 1;
+    case KEY_AUDIO ... KEY_MODE - 1: {
+        const StorageKey *entry = storage_key(key);
+        if (!entry)
+            return 0;
+        size = ef_get_env_blob(entry->name, out, capacity, NULL);
+        if (size)
+            return size;
+        return read_default(key, out, capacity);
+    }
+    case KEY_GLOBAL: {
+        size = ef_get_env_blob(global_key, out, capacity, NULL);
+        if (size >= sizeof(config.global))
+            return sizeof(config.global);
+        uint16_t len = 0;
+        const void *preset = default_global(&len);
+        if (!preset || !len || len > capacity)
+            return 0;
+        memcpy(out, preset, len);
+        return len;
+    }
+    case KEY_MODE:
+        size = ef_get_env_blob(mode_key, out, capacity, NULL);
+        if (size)
+            return size;
+        *out = config.mode;
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* Only the selected slot has a live copy. Stored reads accept any slot. */
+static uint16_t read_live(uint8_t key, uint8_t *out, uint16_t capacity)
+{
+    uint8_t slot = config.slot;
+    uint16_t size;
+    if (!out || !capacity)
+        return 0;
+
+    switch (key) {
+    case KEY_STICKS:
+        if (capacity < sizeof(sticks))
+            break;
+        memcpy(out, &sticks, sizeof(sticks));
+        return sizeof(sticks);
+    case KEY_IMU:
+        if (capacity < sizeof(live_gyro))
+            break;
+        memcpy(out, &live_gyro, sizeof(live_gyro));
+        return sizeof(live_gyro);
+    case KEY_LIGHTING ... KEY_SLOT - 1:
+        if (key != (uint8_t)(KEY_LIGHTING + slot))
+            break;
+        size = lighting_size();
+        if (!size || size > capacity)
+            break;
+        memcpy(out, lighting_data(), size);
+        return size;
+    case KEY_MAPPING ... KEY_LIGHTING - 1:
+        if (key != (uint8_t)(KEY_MAPPING + slot))
+            break;
+        size = cache_size();
+        if (!size || size > capacity)
+            break;
+        memcpy(out, cache_data(), size);
+        return size;
+    case KEY_AUDIO ... KEY_MODE - 1:
+        if (key != (uint8_t)(KEY_AUDIO + slot) || capacity < sizeof(haptics))
+            break;
+        memcpy(out, &haptics, sizeof(haptics));
+        return sizeof(haptics);
+    case KEY_SLOT:
+        *out = slot;
+        return 1;
+    case KEY_MODE:
+        *out = config.mode;
+        return 1;
+    case KEY_GLOBAL:
+        if (capacity < sizeof(config.global))
+            break;
+        memcpy(out, &config.global, sizeof(config.global));
+        return sizeof(config.global);
+    }
+    return 0;
+}
+
+/* F, R and B identify flash records, live records and whole snapshots
+ * respectively in the transfer log. The reply describes the queued blob. */
+uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
+                      uint8_t *out, uint8_t capacity, uint8_t *written)
+{
+    *written = 0;
+    switch (op) {
+    case 0x41: {
+        uint16_t limit = 0;
+        if (__builtin_expect_with_probability(request[3] < 3, 1, 0.49))
+            return 0xfd;
+        uint8_t *data = blob_buffer(&limit);
+        if (!data)
+            return 0xff;
+        uint8_t key = request[6];
+        uint16_t bytes = read_stored(key, data, limit);
+        return dispatch_blob(bytes, key, out, capacity, written, 'F');
+    }
+    case 0x42:
+        if (request[3] < 3)
+            return 0xfd;
+        return commit_blob(request[6]) ? 0xff : 0;
+    case 0x43:
+        if (request[3] < 3)
+            return 0xfd;
+        return abort_blob(request[6]) ? 0xff : 0;
+    case 0x44:
+        if (request[3] < 5)
+            return 0xfd;
+        return retry_blob(request[6], request[7] | request[8] << 8) ? 0xff : 0;
+    case 0x46: {
+        uint16_t limit = 0;
+        if (__builtin_expect_with_probability(request[3] < 3, 1, 0.49))
+            return 0xfd;
+        uint8_t *data = blob_buffer(&limit);
+        if (!data)
+            return 0xff;
+        uint8_t key = request[6];
+        uint16_t bytes = read_live(key, data, limit);
+        return dispatch_blob(bytes, key, out, capacity, written, 'R');
+    }
+    case 0x47: {
+        uint16_t limit = 0;
+        if (request[3] < 3)
+            return 0xfd;
+        uint8_t *data = blob_buffer(&limit);
+        if (__builtin_expect(!data, 0))
+            return 0xff;
+        uint8_t key = request[6];
+        uint16_t bytes = read_current(key, data, limit);
+        return dispatch_blob(bytes, key, out, capacity, written, 'B');
+    }
+    default:
+        return 0xfe;
+    }
 }
