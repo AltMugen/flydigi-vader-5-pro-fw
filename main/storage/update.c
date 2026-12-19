@@ -1,11 +1,16 @@
+#include "system/scheduler.h"
 #include "changes.h"
 #include "cache.h"
 #include "current.h"
 #include "records.h"
 #include "state.h"
 #include "mapping/mapping.h"
+#include "protocol/modes.h"
+#include "protocol/transfer.h"
 #include "protocol/profiles.h"
+#include "protocol/signals.h"
 #include "lighting/indication.h"
+#include <string.h>
 
 enum { NO_SAVE = UINT16_MAX };
 
@@ -15,6 +20,99 @@ static void cancel_write(uint8_t key)
         PendingWrite *p = manager.pending + i;
         if (p->active && p->key == key)
             p->active = 0;
+    }
+}
+
+static inline void queue_cached_mapping(void)
+{
+    if (!__builtin_expect(cache_active() != 0, 1))
+        return;
+    uint8_t slot = cache_slot();
+    const uint8_t *data = cache_data();
+    mapping_enqueue(slot, data, cache_size());
+}
+
+void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
+{
+    const uint8_t *bytes = data;
+    switch (key) {
+    case KEY_STICKS:
+        if (data && size <= sizeof(sticks))
+            memcpy(&sticks, data, size);
+        if (delay != NO_SAVE) {
+            RecordId id = startup_stage() == STAGE_FACTORY ? KEY_FACTORY_STICKS : KEY_STICKS;
+            schedule_write(id, &sticks, sizeof(sticks), delay);
+        }
+        break;
+    case KEY_IMU:
+        if (data && __builtin_expect_with_probability(size <= sizeof(gyro), 1, 0.4))
+            memcpy(&gyro, data, size);
+        if (delay != NO_SAVE)
+            schedule_write(key, data, size, delay);
+        break;
+    case KEY_MAPPING ... KEY_LIGHTING - 1:
+        if (data && size) {
+            cache_replace(data, size);
+            release_blob(data);
+        }
+        queue_cached_mapping();
+        cache_schedule(cache_slot(), delay);
+        break;
+    case KEY_LIGHTING ... KEY_SLOT - 1:
+        set_lighting(data, size);
+        post_link_ready();
+        release_blob(data);
+        if (delay != NO_SAVE)
+            schedule_write(key, data, size, delay);
+        break;
+    case KEY_SLOT:
+        if (data && __builtin_expect_with_probability(size != 0, 1, 0.3)) {
+            config.slot = *bytes;
+            notify_mapping();
+        }
+        if (delay != NO_SAVE)
+            schedule_write(key, data, size, delay);
+        break;
+    case KEY_AUDIO ... KEY_MODE - 1:
+        if (data && size <= sizeof(haptics))
+            memcpy(&haptics, data, size);
+        if (delay != NO_SAVE)
+            schedule_write(key, data, size, delay);
+        else
+            cancel_write(key);
+        break;
+    case KEY_MODE:
+        if (data && __builtin_expect_with_probability(size != 0, 1, 0.3)) {
+            config.mode = normalize_mode(*bytes);
+            link.mode = config.mode;
+        }
+        if (delay != NO_SAVE)
+            schedule_write(key, data, size, delay);
+        break;
+    case KEY_GLOBAL: {
+        unsigned bits = config.global.stick_bits;
+        if (data && size <= sizeof(config.global)) {
+            /* Only a full profile can signal a resolution change. */
+            unsigned next = bits;
+            if (size == sizeof(config.global))
+                next = ((const GlobalConfig *)data)->stick_bits;
+            memcpy(&config.global, data, size);
+            notify_mapping();
+            if (next != bits)
+                signal_connected();
+        }
+        if (delay != NO_SAVE)
+            schedule_write(key, data, size, delay);
+        break;
+    }
+    case UPDATE_LINK:
+        if (data && size <= sizeof(link))
+            memcpy(&link, data, size);
+        break;
+    case UPDATE_DEVICE:
+        if (data && size <= sizeof(device))
+            memcpy(&device, data, size);
+        break;
     }
 }
 
@@ -96,15 +194,6 @@ void reset_config(uint8_t mask)
 uint16_t get_snapshot(uint8_t kind, uint8_t *out, uint16_t capacity)
 {
     return read_current(kind, out, capacity);
-}
-
-static inline void queue_cached_mapping(void)
-{
-    if (!cache_active())
-        return;
-    uint8_t slot = cache_slot();
-    const uint8_t *data = cache_data();
-    mapping_enqueue(slot, data, cache_size());
 }
 
 uint8_t set_snapshot(uint8_t kind, const uint8_t *data, uint16_t size, uint16_t delay)

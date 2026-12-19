@@ -95,6 +95,80 @@ def check_load(fw):
     print("Boot mode, stick resolution migration and haptic profile fallback passed")
 
 
+def check_record_updates(fw):
+    config, link = fw.call(0x08021ac0), fw.call(0x08021ab8)
+    sticks, gyro, audio = 0x20006f5c, 0x20006f4c, 0x20006f98
+    device = fw.call(0x08021ac8)
+    events = []
+    fw.stub(SCHEDULE, lambda *args: events.append(args), 4)
+    fw.stub(0x080118d8, lambda: stage, 0)
+    fw.stub(0x0801ebd0, lambda: events.append("mapping"), 0)
+    fw.stub(0x0801cda4, lambda: events.append("connected"), 0)
+    fw.stub(0x0801ced0, lambda data: events.append(("release", data)), 1)
+    fw.stub(0x08022ef8, lambda data, size: events.append(("lights", data, size)), 2)
+    fw.stub(0x08024468, lambda: events.append("ready"), 0)
+    fw.stub(0x080234c8, lambda data, size: events.append(("cache", data, size)), 2)
+    fw.stub(0x08023200, lambda: cached, 0)
+    fw.stub(0x0802321c, lambda: 2, 0)
+    fw.stub(0x0802323c, lambda: BUFFER + 96, 0)
+    fw.stub(0x08023230, lambda: 17, 0)
+    fw.stub(0x08018708, lambda *args: events.append(args), 3)
+    fw.stub(0x08023288, lambda slot, delay: events.append((slot, delay)), 2)
+
+    def update(key, size, delay, data=BUFFER):
+        events.clear()
+        fw.call(0x08021c48, key, data, size, delay, limit=10000)
+
+    payload = bytes(range(4, 84))
+    fw.cpu.mem_write(BUFFER, payload)
+    for key in range(256):
+        stage, cached = 2, 1
+        update(key, 1, 70)
+        expected = []
+        if key == 1:
+            expected.append((32, sticks, 60, 70))
+        elif 3 <= key < 12:
+            expected.extend([("cache", BUFFER, 1), ("release", BUFFER),
+                             (2, BUFFER + 96, 17), (2, 70)])
+        elif 2 <= key <= 31:
+            if 12 <= key < 21:
+                expected.extend([("lights", BUFFER, 1), "ready", ("release", BUFFER)])
+            if key in (21, 31):
+                expected.append("mapping")
+            if key == 21:
+                assert fw.cpu.mem_read(config + 1, 1) == b"\x04"
+            if key == 30:
+                assert fw.cpu.mem_read(config, 1) == fw.cpu.mem_read(link, 1) == b"\x02"
+            expected.append((key, BUFFER, 1, 70))
+        assert events == expected
+
+    stage, cached = 0, 0
+    update(1, 0, 10, 0)
+    assert events == [(1, sticks, 60, 10)]
+    update(3, 0, 65535, 0)
+    assert events == [(2, 65535)]
+    for key, address, capacity in ((1, sticks, 60), (2, gyro, 16), (22, audio, 32),
+                                   (31, config + 2, 80), (128, link, 11), (130, device, 59)):
+        for size in (0, capacity - 1, capacity, capacity + 1):
+            old = b"!" * capacity
+            fw.cpu.mem_write(address, old)
+            update(key, size, 65535)
+            expected = payload[:size] + old[size:] if size <= capacity else old
+            assert fw.cpu.mem_read(address, capacity) == expected
+            expected_events = []
+            if key == 31 and size <= capacity:
+                expected_events.append("mapping")
+                if size == capacity:
+                    expected_events.append("connected")
+            assert events == expected_events
+
+    for i in range(8):
+        fw.cpu.mem_write(WRITES + 16 * i, struct.pack("<B3xIHHB3x", 22 + i, audio, 32, 70, 1))
+    update(25, 0, 65535, 0)
+    assert fw.cpu.mem_read(WRITES, 128)[12::16] == bytes([1, 1, 1, 0, 1, 1, 1, 1])
+    print("Record update dispatch, partial copies and volatile changes passed")
+
+
 def check_resets(fw):
     config = fw.call(0x08021ac0)
     events = []
@@ -451,6 +525,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_load(Firmware(elf))
     check_options(Firmware(elf))
+    check_record_updates(Firmware(elf))
     check_resets(Firmware(elf))
     firmware = Firmware(elf)
     storage = mock_storage(firmware)

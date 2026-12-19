@@ -267,6 +267,7 @@ SECTIONS
         KEEP(*/storage/current.o(.text*))
         KEEP(*/storage/state.o(.text*))
     }
+    .record_update 0x08021c48 : { KEEP(*/storage/update.o(.text.update_record)) }
     .trigger_type 0x08021e78 : { KEEP(*/storage/changes.o(.text.set_trigger_type)) }
     .reset_profiles 0x08021ebc : { KEEP(*/storage/update.o(.text.reset_config)) }
     .flush_config 0x080220b8 : { KEEP(*/storage/changes.o(.text.flush_changes)) }
