@@ -634,7 +634,19 @@ def check_modifiers(fw):
         fw.call(0x08028c08)
         assert read(layer + 12, 4) == struct.pack("<I", sum(1 << n for n in used))
         assert read(keys, 24) == bytes(255 if n in used else 191 for n in range(24))
-    print("Modifier passthrough, consumed buttons and reindexing passed")
+
+    # Collect both action categories and the engine stages required for each type.
+    groups = [([0], 1), ([1], 32), ([2], 32), ([3], 32), ([10], 4), ([20, 21], 8),
+              ([30], 16), ([40, 41], 32), ([42, 43], 32), ([44, 45], 32), ([46], 32)]
+    flags = {kind: (1 << i, feature)
+             for i, (types, feature) in enumerate(groups) for kind in types}
+    for kind in range(256):
+        category, feature = flags.get(kind, (0, 0))
+        write(layer + 36, struct.pack("<IB", 0x80000000, 2))
+        write(BUFFER, bytes([kind]))
+        fw.call(0x08028db0, BUFFER)
+        assert read(layer + 36, 5) == struct.pack("<IB", 0x80000000 | category, 2 | feature)
+    print("Modifier passthrough, consumed buttons and action feature masks passed")
 
 
 def check_binding(fw):

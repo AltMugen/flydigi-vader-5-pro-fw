@@ -337,7 +337,7 @@ SECTIONS
     .mapping_engine 0x08028208 : { KEEP(*/mapping/engine.o(.text*)) }
     .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
     .mapping_header 0x08028c08 : { KEEP(*/mapping/config.o(.text.index_modifiers .text.check_config .text.index_triggers)) }
-    .layer_init 0x08028eec : { KEEP(*/mapping/config.o(.text.clear_layer)) }
+    .layer_init 0x08028db0 : { KEEP(*/mapping/config.o(.text.index_layer .text.clear_layer)) }
     .mapping_config_load 0x08029860 : { KEEP(*/mapping/config.o(.text.load_mapping .text.select_layer)) }
     .xmul_zones 0x08029cac : { KEEP(*/mapping/edit.o(.text.skip_zones)) }
     .xmul_curves 0x0802a100 : { KEEP(*/mapping/edit.o(.text.find_curves .text.edit_curves)) }

@@ -79,6 +79,92 @@ const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t wi
     return zones;
 }
 
+static inline uint8_t action_features(int type)
+{
+    uint8_t features = 0;
+    if (__builtin_expect_with_probability(type == ACTION_BUTTON, 1, 0.01))
+        features |= FEATURE_KEYS;
+    /* Motion is also in the output range below. The separate test keeps
+     * its short path in the first jump table. */
+    if (__builtin_expect_with_probability(type == ACTION_MOTION, 1, 0.05))
+        features |= FEATURE_OUTPUT;
+    if (__builtin_expect(type == ACTION_KEY || type == ACTION_MOUSE ||
+                         type == ACTION_MEDIA, 0))
+        features |= FEATURE_OUTPUT;
+
+    switch (type) {
+    case ACTION_TURBO:
+        features |= FEATURE_TURBO;
+        break;
+    case ACTION_SHIFT:
+    case ACTION_LAYER:
+        features |= FEATURE_LAYERS;
+        break;
+    case ACTION_MACRO:
+        features |= FEATURE_MACROS;
+        break;
+    case ACTION_MOVE:
+    case ACTION_SCROLL:
+    case ACTION_LEFT_STICK:
+    case ACTION_RIGHT_STICK:
+    case ACTION_LEFT_TRIGGER:
+    case ACTION_RIGHT_TRIGGER:
+    case ACTION_MOTION:
+        features |= FEATURE_OUTPUT;
+        break;
+    }
+    return features;
+}
+
+void index_layer(const Action *action)
+{
+    /* One common exit accumulates the engine features. Keep motion after
+     * it so GCC shares its mask store with the other output actions. */
+    switch (action->type) {
+    case ACTION_BUTTON:
+        layer.actions |= 1u << 0;
+        goto update_features;
+    case ACTION_KEY:
+        layer.actions |= 1u << 1;
+        goto update_features;
+    case ACTION_MOUSE:
+        layer.actions |= 1u << 2;
+        goto update_features;
+    case ACTION_MEDIA:
+        layer.actions |= 1u << 3;
+        goto update_features;
+    case ACTION_TURBO:
+        layer.actions |= 1u << 4;
+        goto update_features;
+    case ACTION_SHIFT:
+    case ACTION_LAYER:
+        layer.actions |= 1u << 5;
+        goto update_features;
+    case ACTION_MACRO:
+        layer.actions |= 1u << 6;
+        goto update_features;
+    case ACTION_MOVE:
+    case ACTION_SCROLL:
+        layer.actions |= 1u << 7;
+        goto update_features;
+    case ACTION_LEFT_STICK:
+    case ACTION_RIGHT_STICK:
+        layer.actions |= 1u << 8;
+        goto update_features;
+    case ACTION_LEFT_TRIGGER:
+    case ACTION_RIGHT_TRIGGER:
+        layer.actions |= 1u << 9;
+        /* fall through */
+    default:
+    update_features:
+        layer.features |= action_features(action->type);
+        break;
+    case ACTION_MOTION:
+        layer.actions |= 1u << 10;
+        goto update_features;
+    }
+}
+
 void clear_layer(void)
 {
     memset(&layer, 0, sizeof layer);
