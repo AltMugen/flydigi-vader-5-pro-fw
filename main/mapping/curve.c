@@ -141,33 +141,3 @@ void setup_motion_curve(const Curve8 *raw, Curve *curve, unsigned mode)
     if (valid_motion_target(mode))
         expand_motion_curve(raw, curve);
 }
-
-_Bool valid_curve(const Curve8 *curve)
-{
-    uint8_t count = curve->count;
-    if (count > 2 || curve->start.x >= curve->end.x)
-        return 0;
-    uint8_t previous = curve->start.x;
-    for (uint8_t i = 0; i < 2 && i < count; ++i) {
-        uint8_t x = curve->points[i].x;
-        if (x < previous || x > curve->end.x)
-            return 0;
-        previous = x;
-    }
-    return 1;
-}
-
-void read_curve(const uint8_t *data, Curve8 *curve)
-{
-    curve->start.x = data[0];
-    curve->start.y = data[1];
-    curve->end.x = data[2];
-    curve->end.y = data[3];
-    curve->count = data[4];
-    if (curve->count > 2)
-        curve->count = 2;
-    for (uint8_t i = 0; i < 2 && i < curve->count; ++i) {
-        curve->points[i].x = data[5 + i * 2];
-        curve->points[i].y = data[6 + i * 2];
-    }
-}

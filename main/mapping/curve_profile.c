@@ -1,6 +1,40 @@
 #include "curves.h"
-#include "compiler.h"
 #include <string.h>
+
+/* Interior points may share an x coordinate, but must stay in
+ * order between the two endpoints. */
+static _Bool valid_curve(const Curve8 *curve)
+{
+    uint8_t count = curve->count;
+    if (count > 2 || curve->start.x >= curve->end.x)
+        return 0;
+    if (!count)
+        return 1;
+
+    uint8_t first = curve->points[0].x;
+    if (first < curve->start.x || first > curve->end.x)
+        return 0;
+    if (count != 2)
+        return 1;
+
+    uint8_t second = curve->points[1].x;
+    return second >= first && second <= curve->end.x;
+}
+
+static void read_curve(const uint8_t *data, Curve8 *curve)
+{
+    curve->start.x = data[0];
+    curve->start.y = data[1];
+    curve->end.x = data[2];
+    curve->end.y = data[3];
+    curve->count = data[4];
+    if (curve->count > 2)
+        curve->count = 2;
+    for (uint8_t i = 0; i < 2 && i < curve->count; ++i) {
+        curve->points[i].x = data[5 + i * 2];
+        curve->points[i].y = data[6 + i * 2];
+    }
+}
 
 /* A linear curve has no interior points and runs from the origin to
  * the full range of both axes. */
@@ -162,6 +196,57 @@ typedef struct {
     _Bool enabled;
 } MotionRecord;
 
+typedef struct {
+    unsigned length, expected;
+    _Bool multi_key, has_axes, has_margin;
+} CurveHeader;
+
+/* The cursor already points at the payload. The preceding two bytes
+ * give the tag and the payload size. Only motion has variable size. */
+static inline void decode_header(const uint8_t *data, uint32_t payload,
+                                 const uint8_t *lengths, CurveHeader *header)
+{
+    unsigned tag = data[payload - 2];
+    unsigned length = data[payload - 1];
+
+    *header = (CurveHeader){
+        .length = length,
+        .expected = lengths[tag],
+        .multi_key = length >= 21,
+        .has_axes = length >= 23,
+        .has_margin = length >= 24,
+    };
+}
+
+static inline uint8_t read_header(const uint8_t *data, uint32_t payload,
+                                  const uint8_t *lengths, CurveHeader *header)
+{
+    unsigned tag = data[payload - 2];
+    uint8_t result = UINT8_MAX;
+
+    if (tag <= CURVE_GRIP_RIGHT) {
+        decode_header(data, payload, lengths, header);
+        result = 0;
+    }
+    return result;
+}
+
+static inline _Bool valid_curve_length(uint8_t tag, uint8_t length,
+                                       uint8_t expected)
+{
+    return tag == CURVE_MOTION
+        ? length == 15 || length == 21 || length == 23 || length == 24
+        : length == expected;
+}
+
+static inline const uint8_t *curve_payload(const uint8_t *data,
+                                           const CurveHeader *header)
+{
+    if (!header->length)
+        return NULL;
+    return data;
+}
+
 static inline _Bool has_data(const uint8_t *data, unsigned length)
 {
     for (unsigned i = 0; i < length; ++i)
@@ -170,19 +255,23 @@ static inline _Bool has_data(const uint8_t *data, unsigned length)
     return 0;
 }
 
-static inline void read_stick(const uint8_t *data, uint32_t offset, StickRecord *stick)
+static inline _Bool read_stick(const uint8_t *data, uint32_t offset, StickRecord *stick)
 {
+    if (!has_data(data + offset, 12))
+        return 0;
+
     read_curve(data + offset, &stick->curve);
     stick->options.invert_x = data[offset + 11] & 1;
     stick->options.invert_y = (data[offset + 11] >> 1) & 1;
     stick->options.clamp = (data[offset + 11] >> 2) & 1;
     stick->options.enabled = 1;
+    return 1;
 }
 
 /* The 15-byte motion record has a single gate. Longer records add three
  * more gates, axis selectors, then a mouse filter margin. */
-static inline void read_motion(const uint8_t *data, uint32_t offset, unsigned length,
-                               MotionRecord *motion)
+static inline void read_motion(const uint8_t *data, uint32_t offset,
+                               const CurveHeader *header, MotionRecord *motion)
 {
     read_curve(data + offset, &motion->curve);
     motion->invert.x = data[offset + 11] & 1;
@@ -190,16 +279,16 @@ static inline void read_motion(const uint8_t *data, uint32_t offset, unsigned le
     motion->options.target = data[offset + 12] <= 3 ? data[offset + 12] : 0;
     motion->options.axis_x = 1;
     motion->options.axis_y = 2;
-    if (EXPECT(length >= 21, 0.5)) {
+    if (header->multi_key) {
         for (int i = 0; i < 4; ++i) {
             motion->keys[i].mode = data[offset + 13 + 2 * i];
             motion->keys[i].key = data[offset + 14 + 2 * i];
         }
-        if (length >= 23) {
+        if (header->has_axes) {
             motion->options.axis_x = data[offset + 21] <= 3 ? data[offset + 21] : 1;
             motion->options.axis_y = data[offset + 22] <= 3 ? data[offset + 22] : 2;
         }
-        if (length >= 24)
+        if (header->has_margin)
             motion->options.margin = data[offset + 23];
     } else {
         motion->keys[0].mode = data[offset + 13];
@@ -212,11 +301,13 @@ static inline void read_motion(const uint8_t *data, uint32_t offset, unsigned le
     motion->enabled = 1;
 }
 
-static inline _Bool valid_curve_length(uint8_t tag, uint8_t length, uint8_t expected)
+static inline void read_grip(const uint8_t *data, uint32_t offset, GripCurve *grip)
 {
-    return tag == CURVE_MOTION
-        ? length == 15 || length == 21 || length == 23 || length == 24
-        : length == expected;
+    if (has_data(data + offset + 1, 11)) {
+        uint8_t flags = data[offset];
+        read_curve(data + offset + 1, &grip->curve);
+        grip->enabled = flags & 1;
+    }
 }
 
 int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
@@ -233,7 +324,7 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
         .keys = {{0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}}
     };
 
-    unsigned have_left = 0, have_right = 0, have_motion = 0;
+    _Bool have_left = 0, have_right = 0, have_motion = 0;
 
     const uint8_t lengths[] = {
         [CURVE_LEFT_STICK] = 12, [CURVE_RIGHT_STICK] = 12,
@@ -241,6 +332,7 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
         [CURVE_LOCAL_LEFT] = 12, [CURVE_LOCAL_RIGHT] = 12,
         [CURVE_GRIP_LEFT] = 12, [CURVE_GRIP_RIGHT] = 12,
     };
+    CurveHeader header;
 
     /* Skip unknown tags and empty payloads. A truncated record ends
      * the scan without discarding the valid records that preceded it. */
@@ -250,101 +342,87 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
         if (tag == UINT8_MAX || offset + length > size)
             break;
 
-        if (EXPECT(tag < sizeof lengths, 0.48)) {
-            uint8_t expected = lengths[tag];
-            if (valid_curve_length(tag, length, expected)) {
-                switch (tag) {
-                case CURVE_LEFT_STICK:
-                    if (EXPECT(has_data(data + offset, 12), 0.5)) {
-                        read_stick(data, offset, &left);
-                        have_left = 1;
-                    }
-                    break;
-                case CURVE_RIGHT_STICK:
-                    if (EXPECT(has_data(data + offset, 12), 0.5)) {
-                        read_stick(data, offset, &right);
-                        have_right = 1;
-                    }
-                    break;
-                case CURVE_LT:
-                    if (has_data(data + offset, 11)) {
-                        read_curve(data + offset, &profile.lt.raw);
-                        profile.lt.enabled = 1;
-                    }
-                    break;
-                case CURVE_RT:
-                    if (has_data(data + offset, 11)) {
-                        read_curve(data + offset, &profile.rt.raw);
-                        profile.rt.enabled = 1;
-                    }
-                    break;
-                case CURVE_MOTION:
-                    /* The generic dispatch retains this guard even though
-                     * valid_curve_length excludes empty motion records. */
-                    if (unlikely(length == 0))
-                        continue;
-                    if (has_data(data + offset, length)) {
-                        read_motion(data, offset, length, &motion);
-                        have_motion = 1;
-                    }
-                    break;
-                case CURVE_LOCAL_LEFT:
-                    if (has_data(data + offset + 1, 11))
-                        read_curve(data + offset + 1, &profile.feedback.local_left);
-                    break;
-                case CURVE_LOCAL_RIGHT:
-                    if (has_data(data + offset + 1, 11))
-                        read_curve(data + offset + 1, &profile.feedback.local_right);
-                    break;
-                case CURVE_GRIP_LEFT:
-                    if (has_data(data + offset + 1, 11)) {
-                        uint8_t flags = data[offset];
-                        read_curve(data + offset + 1, &profile.feedback.left.curve);
-                        profile.feedback.left.enabled = flags & 1;
-                    }
-                    break;
-                case CURVE_GRIP_RIGHT:
-                    if (has_data(data + offset + 1, 11)) {
-                        uint8_t flags = data[offset];
-                        read_curve(data + offset + 1, &profile.feedback.right.curve);
-                        profile.feedback.right.enabled = flags & 1;
-                    }
-                    break;
+        if (read_header(data, offset, lengths, &header) == 0 &&
+            valid_curve_length(tag, length, header.expected)) {
+            switch (tag) {
+            case CURVE_LEFT_STICK:
+                if (read_stick(data, offset, &left))
+                    have_left = 1;
+                break;
+            case CURVE_RIGHT_STICK:
+                if (read_stick(data, offset, &right))
+                    have_right = 1;
+                break;
+            case CURVE_LT:
+                if (has_data(data + offset, 11)) {
+                    read_curve(data + offset, &profile.lt.raw);
+                    profile.lt.enabled = 1;
                 }
+                break;
+            case CURVE_RT:
+                if (has_data(data + offset, 11)) {
+                    read_curve(data + offset, &profile.rt.raw);
+                    profile.rt.enabled = 1;
+                }
+                break;
+            case CURVE_MOTION: {
+                const uint8_t *bytes = curve_payload(data + offset, &header);
+                if (!bytes)
+                    continue;
+                if (has_data(bytes, header.length)) {
+                    read_motion(data, offset, &header, &motion);
+                    have_motion = 1;
+                }
+                break;
+            }
+            case CURVE_LOCAL_LEFT:
+                if (has_data(data + offset + 1, 11))
+                    read_curve(data + offset + 1, &profile.feedback.local_left);
+                break;
+            case CURVE_LOCAL_RIGHT:
+                if (has_data(data + offset + 1, 11))
+                    read_curve(data + offset + 1, &profile.feedback.local_right);
+                break;
+            case CURVE_GRIP_LEFT:
+                read_grip(data, offset, &profile.feedback.left);
+                break;
+            case CURVE_GRIP_RIGHT:
+                read_grip(data, offset, &profile.feedback.right);
+                break;
             }
         }
         offset += length;
     }
 
-    if (EXPECT(have_left != 0, 0.5) && valid_curve(&left.curve)) {
+    if (have_left && valid_curve(&left.curve)) {
         expand_stick_curve(&left.curve, &profile.left.curve);
         profile.left.options = left.options;
     }
-    if (EXPECT(have_right != 0, 0.5) && valid_curve(&right.curve)) {
+    if (have_right && valid_curve(&right.curve)) {
         expand_stick_curve(&right.curve, &profile.right.curve);
         profile.right.options = right.options;
     }
-    if (EXPECT(have_motion != 0, 0.5) && valid_curve(&motion.curve)) {
+    if (have_motion && valid_curve(&motion.curve)) {
         setup_motion_curve(&motion.curve, &profile.gyro.curve, motion.options.target);
-        memcpy(&profile.gyro.invert, &motion.invert, sizeof motion.invert);
-        memcpy(&profile.gyro.options, &motion.options, sizeof(motion.options));
+        profile.gyro.invert = motion.invert;
+        memcpy(&profile.gyro.options, &motion.options, sizeof motion.options);
         for (int i = 0; i < 4; ++i)
             profile.gyro.keys[i] = motion.keys[i];
         profile.gyro.enabled = motion.enabled;
     }
 
     /* Restore defaults for each invalid curve independently. */
-    if (EXPECT(!valid_curve(&profile.lt.raw), 0.281))
+    if (!valid_curve(&profile.lt.raw))
         init_lt_curve(&profile.lt);
-    if (EXPECT(!valid_curve(&profile.rt.raw), 0.28))
+    if (!valid_curve(&profile.rt.raw))
         init_rt_curve(&profile.rt);
-    if (EXPECT(!valid_curve(&profile.feedback.local_left), 0.27))
+    if (!valid_curve(&profile.feedback.local_left))
         init_local_left(&profile.feedback);
-    if (EXPECT(!valid_curve(&profile.feedback.local_right), 0.3))
+    if (!valid_curve(&profile.feedback.local_right))
         init_local_right(&profile.feedback);
-    if (EXPECT(!valid_curve(&profile.feedback.left.curve), 0.31))
+    if (!valid_curve(&profile.feedback.left.curve))
         init_grip_left(&profile.feedback);
-    if (EXPECT(!valid_curve(&profile.feedback.right.curve), 0.29))
+    if (!valid_curve(&profile.feedback.right.curve))
         init_grip_right(&profile.feedback);
 
     calc_slopes8(&profile.lt.raw);
