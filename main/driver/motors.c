@@ -5,22 +5,6 @@
 static volatile uint32_t trigger_produced, trigger_consumed;
 static volatile uint32_t grip_produced, grip_consumed;
 
-static inline void trigger_pwm(uint8_t channel, uint16_t duty)
-{
-    if (duty == 0)
-        pwm_stop(channel);
-    else
-        pwm_start(channel, 0, duty);
-}
-
-void drive_trigger(uint8_t channel, uint16_t duty)
-{
-    if (channel == 0)
-        trigger_pwm(0, duty);
-    else if (channel == 1)
-        trigger_pwm(1, duty);
-}
-
 static bool clipped(uint16_t magnitude)
 {
     if (magnitude > UINT8_MAX)
@@ -45,8 +29,8 @@ void trigger_sample(uint8_t left, uint8_t right)
 {
     uint16_t l = amplitude(left);
     uint16_t r = amplitude(right);
-    drive_trigger(0, l);
-    drive_trigger(1, r);
+    trigger_pwm(0, l);
+    trigger_pwm(1, r);
     ++trigger_produced;
     ++trigger_consumed;
 }

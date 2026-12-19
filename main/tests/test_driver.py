@@ -59,6 +59,41 @@ def check_pll(fw):
     print("Clock startup from SRAM, three chip revisions and oscillator waits passed")
 
 
+def check_clock_registers(fw):
+    fw.cpu.mem_map(RCC, 4096)
+    fw.cpu.mem_map(0x42420000, 4096)
+
+    def read(address):
+        return int.from_bytes(fw.cpu.mem_read(address, 4), "little")
+
+    def write(address, value):
+        fw.cpu.mem_write(address, struct.pack("<I", value))
+
+    # HSI, PLL and LSI use bit-band aliases. Unicorn records the writes
+    # at those addresses without reflecting them back into CR and CSR.
+    for entry, offset in ((0x08010c68, 0), (0x08010c74, 0x60), (0x08010d04, 0x480)):
+        for state in (1, 0):
+            fw.call(entry, state)
+            assert read(0x42420000 + offset) == state
+
+    for entry, offset in ((0x08010db8, 20), (0x08010dd0, 24),
+                          (0x08010de8, 28), (0x08010e00, 12)):
+        address = RCC + offset
+        write(address, 0xaa55)
+        fw.call(entry, 0x0f0f, 1)
+        assert read(address) == 0xaf5f
+        fw.call(entry, 0x0f0f, 0)
+        assert read(address) == 0xa050
+
+    for entry, mask in ((0x08010cd0, 0x80c00000), (0x08010cec, 0x6000c000)):
+        for before in (0, 0xffffffff):
+            for divider in (0, mask, mask & 0xa0408000):
+                write(CFGR, before)
+                fw.call(entry, divider)
+                assert read(CFGR) == (before & ~mask) | divider
+    print("Clock enables, peripheral resets and extended USB/ADC dividers passed")
+
+
 def check_clocks(fw):
     fw.cpu.mem_map(RCC, 4096)
     count = 0
@@ -239,6 +274,14 @@ def check_motors(fw):
     fw.stub(0x08012f7c, lambda ch, freq, duty: calls.append((ch, duty)), 3)
     fw.stub(0x08012f14, lambda ch: calls.append((ch, None)), 1)
 
+    fw.call(0x08014518, 0, 100)
+    assert calls == [(2, 0), (3, 100)]
+    calls.clear()
+    for channel, duty in ((0, 0), (1, 100), (2, 0), (255, 255)):
+        fw.call(0x08014534, channel, duty)
+        assert calls == ([(channel, duty or None)] if channel < 2 else [])
+        calls.clear()
+
     def amplitude(sample):
         return min(255, 2 * abs(sample - 128))
 
@@ -305,6 +348,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     fw = Firmware(elf)
     check_pll(Firmware(elf))
+    check_clock_registers(Firmware(elf))
     check_clocks(fw)
     check_inputs(fw)
     check_pwm(fw)

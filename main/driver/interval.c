@@ -85,7 +85,7 @@ void timer_prepare(TIM_TypeDef *timer)
     config.TIM_Period = 999;
 
     RCC_ClocksTypeDef clocks;
-    clock_frequencies(&clocks);
+    RCC_GetClocksFreq(&clocks);
     uint8_t mul1 = clocks.PCLK1_Frequency == clocks.SYSCLK_Frequency ? 1 : 2;
     uint8_t mul2 = clocks.PCLK2_Frequency == clocks.SYSCLK_Frequency ? 1 : 2;
     uint32_t hz;

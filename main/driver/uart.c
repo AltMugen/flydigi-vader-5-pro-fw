@@ -19,7 +19,7 @@ void uart_init(USART_TypeDef *uart, const USART_InitTypeDef *config)
     uart->CR3 = control;
 
     RCC_ClocksTypeDef clocks;
-    clock_frequencies(&clocks);
+    RCC_GetClocksFreq(&clocks);
 
     /* Scale both operands before multiplying the bus rate by 25. */
     uint32_t clock = uart == USART1 ? clocks.PCLK2_Frequency / 100 : clocks.PCLK1_Frequency / 100;

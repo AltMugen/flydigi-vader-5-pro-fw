@@ -11,7 +11,7 @@ void hardware_init(uint32_t key)
     RCC_ClocksTypeDef clocks;
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_3);
     configure_clocks();
-    clock_frequencies(&clocks);
+    RCC_GetClocksFreq(&clocks);
     serial_init();
     board_usb_init();
     board_pins_init();

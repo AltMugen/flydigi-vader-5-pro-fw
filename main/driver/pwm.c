@@ -8,7 +8,7 @@ static inline void pwm_base(TIM_TypeDef *timer, TIM_TimeBaseInitTypeDef *config,
                             uint32_t frequency)
 {
     TIM_TimeBaseStructInit(config);
-    clock_frequencies(&clocks);
+    RCC_GetClocksFreq(&clocks);
     uint32_t pclk = timer == TIM1 ? clocks.PCLK2_Frequency : clocks.PCLK1_Frequency;
     uint32_t hz = pclk == clocks.SYSCLK_Frequency ? clocks.SYSCLK_Frequency : pclk * 2;
     uint32_t divider = hz / 8000000;

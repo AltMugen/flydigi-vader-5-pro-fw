@@ -1,8 +1,8 @@
 #include "adc.h"
-#include "mh2113.h"
 #include <stm32f10x_adc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>
+#include <stm32f10x_rcc.h>
 
 static uint16_t samples[ADC_SCANS * ADC_SLOTS];
 
@@ -31,7 +31,7 @@ void adc_configure(void)
     pin.GPIO_Pin = GPIO_Pin_1;
     GPIO_Init(GPIOB, &pin);
 
-    adc_clock_config(1u << 29);
+    RCC_ADCCLKConfig(1u << 29);
     ADC_DeInit(ADC1);
     config.ADC_Mode = ADC_Mode_Independent;
     config.ADC_ScanConvMode = ENABLE;

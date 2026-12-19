@@ -1,8 +1,8 @@
 #include "hardware.h"
 #include "hid.h"
 #include "io.h"
-#include "driver/mh2113.h"
 #include <stm32f10x_gpio.h>
+#include <stm32f10x_rcc.h>
 #include <misc.h>
 
 UsbCallback usb_in_handlers[7] = {
@@ -66,7 +66,7 @@ void usb_hardware_init(void)
     irq.NVIC_IRQChannelPreemptionPriority = 0;
     NVIC_Init(&irq);
 
-    usb_clock_config(0x80400000);
+    RCC_USBCLKConfig(0x80400000);
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_USB, ENABLE);
     usb_init();
     USB_CONNECT = 1;
