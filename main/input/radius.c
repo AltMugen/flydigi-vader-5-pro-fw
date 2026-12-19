@@ -1,6 +1,7 @@
 /* Factory stick response at ten radial levels. Columns advance by five degrees. */
 #include "stick.h"
 #include "axis_math.h"
+#include "startup/ram_calls.h"
 
 enum { LEVELS = 10, SECTORS = 72, QUADRANT = SECTORS / 4 * 256, CENTER = 256 };
 
@@ -263,7 +264,7 @@ static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int1
 
 /* Keep a single SRAM entry point for both sticks, including the null checks. */
 __attribute__((noinline))
-void ram_correct_radius(uint8_t stick, int16_t *x, int16_t *y)
+RAM_CODE void correct_radius(uint8_t stick, int16_t *x, int16_t *y)
 {
     if (!x || !y)
         return;
@@ -283,10 +284,10 @@ void ram_correct_radius(uint8_t stick, int16_t *x, int16_t *y)
     *y = clamp_axis(sy);
 }
 
-void ram_correct_sticks(int16_t *axes)
+RAM_CODE void correct_sticks(int16_t *axes)
 {
     if (!axes)
         return;
-    ram_correct_radius(0, axes, axes + 1);
-    ram_correct_radius(1, axes + 2, axes + 3);
+    correct_radius(0, axes, axes + 1);
+    correct_radius(1, axes + 2, axes + 3);
 }

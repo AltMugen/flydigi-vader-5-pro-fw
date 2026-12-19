@@ -110,7 +110,7 @@ static inline void track_bias(GyroCalibration *gyro, const int16_t *raw, uint16_
     gyro->count = 0;
 }
 
-void gyro_process(GyroCalibration *gyro, const int16_t *raw, const int16_t *accel,
+RAM_CODE void gyro_process(GyroCalibration *gyro, const int16_t *raw, const int16_t *accel,
                   int16_t *filtered, int16_t *out_accel, uint16_t ms)
 {
     if (!gyro || !raw || !accel) {

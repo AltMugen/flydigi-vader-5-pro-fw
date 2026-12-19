@@ -2,8 +2,6 @@
 #include "zones.h"
 #include <stdbool.h>
 
-void merge_actions(MappingRuntime *rt, MappingResult *out);
-
 void sample_keys(const MappingInput *input)
 {
     uint32_t mask = button_mask(input);

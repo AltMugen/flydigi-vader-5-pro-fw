@@ -1,8 +1,6 @@
 #include "stick.h"
-#include "startup/ram_calls.h"
 #include "protocol/log.h"
-
-FLASH_CALL(trace_output);
+#include "startup/ram_calls.h"
 
 extern const char log_rb_in[], log_rb_skip[], log_rb_gate[], log_rb_out[];
 extern const char log_rb_peak[], log_rb_overshoot[], left_label[], right_label[];
@@ -362,7 +360,7 @@ static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *ou
     release_tick(stick, ms);
 }
 
-void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, int32_t *gated,
+RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, int32_t *gated,
                     const char *label, uint16_t ms)
 {
     int x = *out_x, y = *out_y;
@@ -437,7 +435,7 @@ void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, int32_t
     *gated = active;
 }
 
-void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms)
+RAM_CODE void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms)
 {
     if (!rebound || !axes)
         return;

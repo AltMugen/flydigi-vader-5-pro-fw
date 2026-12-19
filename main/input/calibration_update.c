@@ -4,46 +4,10 @@
 #include "mapping/curves.h"
 #include "protocol/log.h"
 #include "protocol/signals.h"
-#include "startup/ram_calls.h"
 #include "system/events.h"
 #include "system/settings.h"
+#include "startup/ram_calls.h"
 #include <string.h>
-
-FLASH_CALL(calibration_begin);
-FLASH_CALL(calibration_cancel);
-FLASH_CALL(calibration_finish);
-FLASH_CALL(gyro_adjustments);
-FLASH_CALL(gyro_begin);
-FLASH_CALL(gyro_complete);
-FLASH_CALL(gyro_end);
-FLASH_CALL(gyro_load);
-FLASH_CALL(gyro_offsets);
-FLASH_CALL(gyro_ready);
-FLASH_CALL(gyro_record);
-FLASH_CALL(gyro_reset);
-FLASH_CALL(gyro_take_change);
-FLASH_CALL(indicate_calibration);
-FLASH_CALL(memset);
-FLASH_CALL(play_pulse);
-FLASH_CALL(publish_gyro);
-FLASH_CALL(queue_notice);
-FLASH_CALL(record_event);
-FLASH_CALL(settings);
-FLASH_CALL(signal_factory_result);
-FLASH_CALL(stick_apply_radius);
-FLASH_CALL(stick_auto_center);
-FLASH_CALL(stick_cancel);
-FLASH_CALL(stick_center_mask);
-FLASH_CALL(stick_centered);
-FLASH_CALL(stick_finish);
-FLASH_CALL(stick_limits);
-FLASH_CALL(trace_log);
-FLASH_CALL(trigger_guard_init);
-FLASH_CALL(trigger_guard_update);
-FLASH_CALL(trigger_limits);
-FLASH_CALL(trigger_load);
-FLASH_CALL(trigger_stops);
-FLASH_CALL(update_record);
 
 extern const uint8_t axis_mask[4];
 extern const int16_t zero_bias[3];
@@ -256,7 +220,7 @@ static inline void process_axes(Inputs *inputs, uint16_t ms)
     }
 
     stick_auto_center(&calibration.sticks, settings()->global.auto_center);
-    ram_process_sticks(&calibration.sticks, sticks, filtered, ms);
+    process_sticks(&calibration.sticks, sticks, filtered, ms);
     if (EXPECT(!calibration.active, 0.56)) {
         stick_apply_radius(curves.left.options.clamp, curves.right.options.clamp, filtered);
         if (inputs->left_analog)
@@ -386,7 +350,7 @@ static inline void update_coverage(uint16_t ms)
     }
 }
 
-void process_calibration(uint16_t ms, Inputs *inputs)
+RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs)
 {
     handle_requests();
     if (!ms)

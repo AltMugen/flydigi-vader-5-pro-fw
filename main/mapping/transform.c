@@ -1,11 +1,7 @@
 #include "curves.h"
+#include "startup/ram_calls.h"
 #include <stdbool.h>
 #include "input/axis_math.h"
-#include "startup/ram_calls.h"
-
-FLASH_CALL(profile_begin);
-FLASH_CALL(profile_end);
-FLASH_CALL(filter_mouse);
 
 /* The weights preserve fall-through paths and block order in GCC 12. */
 #define EXPECT(condition, p) __builtin_expect_with_probability(!!(condition), 1, p)
@@ -33,7 +29,7 @@ static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp,
     if (EXPECT(length_squared != 0, 0.65))
         radius = integer_sqrt(length_squared);
 
-    uint16_t mapped = ram_eval_curve(radius, curve, clamp);
+    uint16_t mapped = eval_curve(radius, curve, clamp);
     int32_t dx = 0, dy = 0;
 
     if (radius) {
@@ -102,13 +98,13 @@ static inline void apply_trigger(const TriggerCurve *trigger, TriggerState *stat
     const Curve *curve = &trigger->curve;
     bool linear = EXPECT(!curve->start.x && !curve->start.y &&
                          curve->end.x == 1023 && curve->end.y == 1023, 0.60);
-    state->output = linear && !curve->count ? value : ram_eval_curve(value, curve, 1);
+    state->output = linear && !curve->count ? value : eval_curve(value, curve, 1);
 }
 
 /* Mouse deltas are in 1/256 pixel units until filter_mouse carries them. */
 static inline int32_t mouse_magnitude(uint16_t value, const GyroCurve *gyro, uint8_t *margin)
 {
-    uint16_t speed = ram_eval_curve(value, &gyro->curve, 1);
+    uint16_t speed = eval_curve(value, &gyro->curve, 1);
     if (speed > (INT8_MAX << 8))
         speed = INT8_MAX << 8;
     if (margin)
@@ -214,7 +210,7 @@ static inline void apply_feedback(const Curve8 *curve, uint8_t value, uint8_t *o
     bool linear = (!curve->start.x && !curve->start.y) &&
                   (curve->end.x == 255 && curve->end.y == 255);
     if (!(local ? EXPECT(linear, 0.42) : linear) || curve->count)
-        value = ram_eval_feedback(value, curve);
+        value = eval_feedback(value, curve);
     *out = value;
 }
 
@@ -234,7 +230,7 @@ static inline void write_feedback(const FeedbackCurves *feedback, MappingResult 
     out->has_feedback = 1;
 }
 
-void ram_transform_axes(MappingResult *out)
+RAM_CODE void transform_axes(MappingResult *out)
 {
     if (!out)
         return;

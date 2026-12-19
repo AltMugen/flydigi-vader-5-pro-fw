@@ -18,6 +18,11 @@ CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver -I$(SPL)/inc \
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 SOURCE := $(wildcard startup/*.S startup/*.c driver/*.c system/*.c storage/*.c \
                     usb/*.c input/*.c haptics/*.c lighting/*.c protocol/*.c mapping/*.c)
+# SRAM routines share one output section in this order.
+RAM := driver/clock_init input/filter input/calibration_update input/gyro_filter \
+       input/stick_filter input/radius input/rebound_filter input/compensation \
+       protocol/queue mapping/merge mapping/transform mapping/interpolate
+SOURCE := $(addsuffix .c,$(RAM)) $(filter-out $(addsuffix .c,$(RAM)),$(SOURCE))
 OBJECTS := $(addprefix $(OUT)/,$(addsuffix .o,$(basename $(SOURCE))))
 EF_OBJECTS := $(addprefix $(OUT)/easyflash/,easyflash.o ef_env.o ef_utils.o)
 PERIPHERALS := adc dma exti flash gpio iwdg pwr rcc spi tim usart
@@ -75,7 +80,7 @@ $(OUT)/%.o: %.c Makefile
 
 $(OUT)/%.o: %.S Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CPU) -c $< -o $@
+	$(CC) $(CPU) -MMD -MP -c $< -o $@
 
 -include $(OBJECTS:.o=.d)
 

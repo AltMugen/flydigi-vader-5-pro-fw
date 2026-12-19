@@ -1,6 +1,7 @@
 /* Correct the stick offsets induced by the two trigger magnets. */
 #include "stick.h"
 #include "axis_math.h"
+#include "startup/ram_calls.h"
 
 static inline int shift_axis(uint8_t travel, int scale, int offset)
 {
@@ -16,7 +17,7 @@ static inline int shift_axis(uint8_t travel, int scale, int offset)
     return shift;
 }
 
-inline void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
+RAM_CODE inline void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
 {
     if (!x || !y)
         return;
@@ -29,7 +30,7 @@ inline void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
     *y = clamp_axis(*y - dy);
 }
 
-inline void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
+RAM_CODE inline void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
 {
     if (!x || !y)
         return;
@@ -40,7 +41,7 @@ inline void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
     *y = clamp_axis(*y - dy);
 }
 
-void compensate_sticks(uint8_t left, uint8_t right, int16_t *axes)
+RAM_CODE void compensate_sticks(uint8_t left, uint8_t right, int16_t *axes)
 {
     if (!axes)
         return;

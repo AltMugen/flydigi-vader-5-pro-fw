@@ -27,7 +27,7 @@ static inline int32_t smooth(int32_t sample, int32_t previous)
 
 /* Initialize on the first sample. Small changes have a 10% weight, while
  * large movements pass through immediately so fast stick travel keeps up. */
-void ram_filter_axes(const int32_t raw[6], AxisFilter *filter, uint32_t result[6])
+RAM_CODE void filter_axes(const int32_t raw[6], AxisFilter *filter, uint32_t result[6])
 {
     if (!filter->initialized) {
         for (uint8_t i = 0; i < 6; ++i)

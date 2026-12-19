@@ -1,4 +1,5 @@
 #include "curve.h"
+#include "startup/ram_calls.h"
 
 static inline uint8_t insert_control_points(uint8_t *x, uint8_t *y, const Curve8 *curve)
 {
@@ -45,7 +46,7 @@ static inline uint8_t interpolate_feedback(const Curve8 *curve, uint8_t value)
     return result;
 }
 
-uint8_t ram_eval_feedback(uint8_t value, const Curve8 *curve)
+RAM_CODE uint8_t eval_feedback(uint8_t value, const Curve8 *curve)
 {
     if (value < curve->start.x)
         return curve->start.y;
@@ -55,7 +56,7 @@ uint8_t ram_eval_feedback(uint8_t value, const Curve8 *curve)
     return interpolate_feedback(curve, value);
 }
 
-uint16_t ram_eval_curve(uint16_t value, const Curve *curve, int clamp)
+RAM_CODE uint16_t eval_curve(uint16_t value, const Curve *curve, int clamp)
 {
     if (value < curve->start.x)
         return curve->start.y;

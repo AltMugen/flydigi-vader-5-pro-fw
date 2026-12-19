@@ -161,6 +161,7 @@ int curves_init(void);
 int gyro_mapped(void);
 void profile_begin(uint8_t stage);
 void profile_end(uint8_t stage);
+void merge_actions(MappingRuntime *rt, MappingResult *out);
 void sample_keys(const MappingInput *input);
 void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 int process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);

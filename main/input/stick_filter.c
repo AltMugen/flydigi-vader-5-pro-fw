@@ -2,8 +2,6 @@
 #include "startup/ram_calls.h"
 #include <stdbool.h>
 
-FLASH_CALL(stick_near_center);
-
 static inline void sample_axis(StickCalibration *cal, unsigned i, int32_t value)
 {
     CenterWindow *axis = &cal->axis[i];
@@ -149,7 +147,7 @@ static inline int16_t suppress_jitter(int16_t value, int16_t previous)
     return INT16_MAX;
 }
 
-void ram_process_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, uint16_t ms)
+RAM_CODE void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, uint16_t ms)
 {
     if (!cal || !raw || !axes)
         return;

@@ -1,9 +1,7 @@
 #include "layer.h"
+#include "startup/ram_calls.h"
 #include <stdbool.h>
 #include "input/axis_math.h"
-#include "startup/ram_calls.h"
-
-FLASH_CALL(mouse_delta);
 
 enum {
     GAMEPAD_BUTTONS = (1u << 14) - 1,
@@ -36,7 +34,7 @@ static inline void apply_overrides(MappingResult *out)
         out->rt = out->analog.right_trigger;
 }
 
-void ram_merge_actions(MappingRuntime *rt, MappingResult *out)
+RAM_CODE void merge_actions(MappingRuntime *rt, MappingResult *out)
 {
     if (!rt || !out)
         return;

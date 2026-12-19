@@ -96,7 +96,7 @@ SECTIONS
         */input/debounce.o(.text*)
         */input/process.o(.text*)
         */input/gauge.o(.text*)
-        */input/filter.o(.text.axis_filter_init)
+        */input/filter.o(.text*)
         */input/motion.o(.text*)
         */input/controls.o(.text*)
         */input/calibration.o(.text*)
@@ -278,7 +278,6 @@ SECTIONS
         */driver/pll.o(.text*)
         *libgcc.a:*(.text*)
         *libc_nano.a:*(.text*)
-        . = ALIGN(8);
         *(.to_ram)
     } > FLASH :flash
 
@@ -360,19 +359,7 @@ SECTIONS
     .ramfunc :
     {
         _sdata = .;
-        KEEP(*/driver/clock_init.o(.text*))
-        KEEP(*/input/filter.o(.text.ram_filter_axes))
-        KEEP(*/input/calibration_update.o(.text*))
-        KEEP(*/input/gyro_filter.o(.text*))
-        KEEP(*/input/stick_filter.o(.text*))
-        KEEP(*/input/radius.o(.text*))
-        KEEP(*/input/rebound_filter.o(.text*))
-        KEEP(*/input/compensation.o(.text*))
-        KEEP(*/protocol/queue.o(.text*))
-        KEEP(*/mapping/merge.o(.text*))
-        KEEP(*/mapping/transform.o(.text*))
-        KEEP(*/mapping/interpolate.o(.text*))
-        . = ALIGN(8);
+        KEEP(*(.ramfunc))
         *(.to_flash)
     } > RAM AT> FLASH :code
     _sidata = LOADADDR(.ramfunc);

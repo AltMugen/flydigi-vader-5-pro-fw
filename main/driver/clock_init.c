@@ -1,23 +1,10 @@
 #include "mh2113.h"
-#include <stm32f10x_flash.h>
 #include "startup/ram_calls.h"
+#include <stm32f10x_flash.h>
 
 #define PLL_MUL18 0x10040000u
 
-FLASH_CALL(RCC_DeInit);
-FLASH_CALL(RCC_HSEConfig);
-FLASH_CALL(RCC_GetFlagStatus);
-FLASH_CALL(RCC_PLLCmd);
-FLASH_CALL(FLASH_SetLatency);
-FLASH_CALL(MH_RCC_PLLConfig);
-FLASH_CALL(RCC_SYSCLKConfig);
-FLASH_CALL(RCC_HCLKConfig);
-FLASH_CALL(RCC_PCLK1Config);
-FLASH_CALL(RCC_PCLK2Config);
-FLASH_CALL(RCC_LSICmd);
-FLASH_CALL(RCC_HSICmd);
-
-void ram_clock_init(void)
+RAM_CODE void configure_clocks(void)
 {
     RCC_DeInit();
     RCC_HSEConfig(RCC_HSE_ON);

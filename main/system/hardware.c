@@ -6,8 +6,6 @@
 #include <stm32f10x_iwdg.h>
 #include <stm32f10x_pwr.h>
 
-void configure_clocks(void);
-
 void hardware_init(uint32_t key)
 {
     RCC_ClocksTypeDef clocks;
