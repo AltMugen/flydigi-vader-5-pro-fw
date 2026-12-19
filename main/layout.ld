@@ -334,7 +334,10 @@ SECTIONS
         KEEP(*/system/sleep_policy.o(.text*))
     }
     .engine_version 0x08028200 : { KEEP(*/mapping/version.o(.text*)) }
-    .mapping_engine 0x08028208 : { KEEP(*/mapping/engine.o(.text*)) }
+    .mapping_engine 0x08028208 : {
+        KEEP(*/mapping/engine.o(.text*))
+        KEEP(*/mapping/output.o(.text*))
+    }
     .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
     .mapping_header 0x08028c08 : { KEEP(*/mapping/config.o(.text.index_modifiers .text.check_config .text.index_triggers)) }
     .layer_init 0x08028db0 : { KEEP(*/mapping/config.o(.text.index_layer .text.clear_layer)) }
@@ -394,7 +397,7 @@ SECTIONS
         KEEP(*/haptics/pulses.o(.rodata*))
         KEEP(*/storage/device_update.o(.rodata))
         KEEP(*/system/sleep.o(.rodata))
-        KEEP(*/mapping/frame.o(.rodata.empty_output))
+        KEEP(*/mapping/output.o(.rodata))
         KEEP(*/mapping/curve_profile.o(.rodata*))
         KEEP(*/system/transitions.o(.rodata*))
         *easyflash.o(.rodata*)
@@ -484,6 +487,7 @@ SECTIONS
     .sweep_gain 0x2000433c : AT(_sidata + 0x433c) { KEEP(*/haptics/test.o(.data*)) }
     .display_defaults 0x2000433d : AT(_sidata + 0x433d) { KEEP(*/lighting/display.o(.data*)) }
     .companion_defaults 0x20004340 : AT(_sidata + 0x4340) { KEEP(*/system/companion_power.o(.data*)) }
+    .media_key 0x20004348 : AT(_sidata + 0x4348) { KEEP(*/mapping/output.o(.data*)) }
     .data 0x2000434c : AT(0x0803a52c) { *(.data*) }
     .heap_ptr _sbss (NOLOAD) : { */startup/syscalls.o(.bss*) }
     .ticks (NOLOAD) : { */driver/delay.o(.bss*) }
@@ -616,6 +620,7 @@ SECTIONS
         KEEP(*/system/sleep_policy.o(.bss*))
     }
     .mapping_runtime 0x2000783d (NOLOAD) : { KEEP(*/mapping/engine.o(.bss*)) }
+    .previous_reports 0x20007b48 (NOLOAD) : { KEEP(*/mapping/output.o(.bss*)) }
     .trigger_zones 0x20007b50 (NOLOAD) : { KEEP(*/mapping/config.o(.bss.trigger_zones .bss.next_trigger)) }
     .active_config 0x2000859c (NOLOAD) : { KEEP(*/mapping/config.o(.bss*)) }
     .trigger_states 0x20009a30 (NOLOAD) : { KEEP(*/mapping/buttons.o(.bss*)) }

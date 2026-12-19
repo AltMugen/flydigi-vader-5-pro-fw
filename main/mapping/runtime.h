@@ -24,7 +24,10 @@ typedef struct {
 } KeyboardResult;
 
 typedef struct {
-    _Bool buttons[8];
+    union {
+        _Bool buttons[8];
+        uint8_t raw_buttons[8];
+    };
     int8_t dx, dy, wheel;
 } MouseResult;
 

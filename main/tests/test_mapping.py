@@ -368,6 +368,65 @@ def check_engine(fw):
     print("Mapping initialization, load status, input sampling and output reset passed")
 
 
+def check_engine_output(fw):
+    process = 0x080283ec
+    frame = bytearray(72)
+    result = bytearray(66)
+    samples = []
+
+    def step(inp, out, elapsed):
+        assert fw.cpu.mem_read(out, 66) == bytes(66)
+        samples.append((struct.unpack("<4hI2H6h4B", fw.cpu.mem_read(inp, 32)), elapsed))
+        fw.cpu.mem_write(out, bytes(result))
+        return status
+
+    def report():
+        fw.cpu.mem_write(BUFFER, bytes(frame))
+        assert fw.call(process, BUFFER, 0) == status
+        return bytes(fw.cpu.mem_read(BUFFER + 58, 14))
+
+    fw.stub(0x08028264, step, 3)
+    assert fw.call(process, 0, 1) == 2
+    status = 5
+    frame[38:] = b"\xcc" * 34
+    order = (4, 5, 7, 8, 10, 11, 6, 9, 14, 15, 0, 2, 3, 1, *range(16, 24))
+    for bit in range(32):
+        struct.pack_into("<I", frame, 0, 1 << bit)
+        report()
+        data, elapsed = samples[-1]
+        assert elapsed == 1
+        assert data[4] == (1 << order.index(bit) if bit in order else 0)
+        assert fw.cpu.mem_read(BUFFER + 38, 34) == frame[38:]
+
+    status = 0
+    frame[:] = bytes(72)
+    struct.pack_into("<4h2HB", frame, 6, -1, 2, -3, 4, 511, 1023, 1)
+    struct.pack_into("<6hB4B", frame, 20, -5, 6, -7, 8, -9, 10, 1, 11, 12, 13, 14)
+    struct.pack_into("<4h3H", result, 0, 1, -2, 3, -4, 0xabcd, 55, 66)
+    result[14:18] = bytes((4, 5, 6, 7))
+    result[24:27] = bytes((4, 2, 0x96))  # Four keys, Shift, packed mouse buttons.
+    struct.pack_into("<3bB3b", result, 34, 90, -80, 70, 103, 60, -70, 80)
+    result[52:60] = bytes((17, 18, 19, 20, 1, 1, 1, 1))
+    assert report() == struct.pack("<6BhhbBH", 22, 2, 4, 5, 6, 0x16, 150, -150, 127, 0, 8)
+    assert samples[-1][0] == (-1, 2, -3, 4, 0, 511, 1023, -5, 6, -7, 8, -9, 10, 11, 12, 13, 14)
+    assert struct.unpack("<H4h2H5B", fw.cpu.mem_read(BUFFER + 38, 19)) == (
+        0xabcd, 1, -2, 3, -4, 55, 66, 17, 18, 19, 20, 1)
+
+    # A release sends one empty report for each previously active class.
+    result[:] = bytes(66)
+    frame[18] = frame[32] = 0
+    assert report() == bytes((22,)) + bytes(13)
+    assert samples[-1][0] == (0,) * 13 + (11, 12, 13, 14)
+    assert report() == bytes(14)
+    result[37] = 3
+    result[58] = 1
+    assert report() == bytes((8,)) + bytes(10) + bytes((8, 0, 0))
+    result[58] = 0
+    assert report() == bytes((8,)) + bytes(13)
+    assert report() == bytes(14)
+    print("Button order, engine input, keyboard, mouse and media releases passed")
+
+
 def check_engine_step(fw):
     step, ready, runtime = 0x08028264, 0x2000783d, 0x20007840
     frame, result = BUFFER, BUFFER + 64
@@ -840,6 +899,7 @@ if __name__ == "__main__":
     check_activation(Firmware(elf))
     check_macros(Firmware(elf))
     check_engine(Firmware(elf))
+    check_engine_output(Firmware(elf))
     check_engine_step(Firmware(elf))
     check_timers(Firmware(elf))
     check_zone_sizes(Firmware(elf))
