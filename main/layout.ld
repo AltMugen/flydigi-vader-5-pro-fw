@@ -189,9 +189,8 @@ SECTIONS
         KEEP(*/haptics/selection.o(.text*))
     }
     .motors 0x0801ba4c : { KEEP(*/haptics/motor.o(.text*)) }
-    .trigger_control 0x0801ba74 : { KEEP(*/haptics/triggers.o(.text.drive_triggers .text.trigger_motor_init .text.load_trigger_program .text.trigger_reset)) }
-    .grip_control 0x0801c0b4 : {
-        KEEP(*/haptics/triggers.o(.text.write_trigger_samples))
+    .trigger_control 0x0801ba74 : {
+        KEEP(*/haptics/triggers.o(.text*))
         KEEP(*/haptics/grips.o(.text*))
     }
     .tone 0x0801c6cc : { KEEP(*/haptics/tone.o(.text*)) }

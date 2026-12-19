@@ -1,5 +1,11 @@
 #include "motor.h"
+#include "attenuation.h"
+#include "channels.h"
+#include "engine.h"
+#include "stream.h"
 #include "driver/motors.h"
+#include "driver/pins.h"
+#include <stdbool.h>
 #include <stddef.h>
 
 void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t right,
@@ -32,6 +38,83 @@ void load_trigger_program(uint8_t side, const TriggerProgram *program)
 void trigger_reset(uint8_t side)
 {
     reset_effect(side);
+}
+
+static inline bool uses_effect(uint8_t mode)
+{
+    return mode == TRIGGER_PROGRAM || mode == TRIGGER_EFFECT;
+}
+
+void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt,
+                     uint8_t *lt_out, uint8_t *rt_out)
+{
+    uint8_t lm = trigger_mode(0), rm = trigger_mode(1);
+    bool effect_l = uses_effect(lm), effect_r = uses_effect(rm);
+    bool playing = effect_l || effect_r;
+    bool duty_l = lm == TRIGGER_WAVE, duty_r = rm == TRIGGER_WAVE;
+    bool streaming = motor_stream_active();
+    uint8_t threshold[2] = {trigger_threshold(0), trigger_threshold(1)};
+
+    uint8_t raw_l[2], raw_r[2], grip_l[2], grip_r[2];
+    uint8_t started = 0;
+    if (playing) {
+        started = render_effect(lt, rt, raw_l, raw_r, grip_l, grip_r);
+    } else {
+        raw_l[0] = raw_l[1] = 128;
+        raw_r[0] = raw_r[1] = 128;
+    }
+
+    uint8_t l[2], r[2];
+    for (uint8_t i = 0; i < 2; ++i) {
+        l[i] = effect_l ? raw_l[i] : 128;
+        r[i] = effect_r ? raw_r[i] : 128;
+    }
+    uint8_t travel_l = duty_l ? 0 : lt, travel_r = duty_r ? 0 : rt;
+    attenuate_triggers(l, r, travel_l, travel_r, 2);
+    lt_out[0] = l[0];
+    lt_out[1] = l[1];
+    rt_out[0] = r[0];
+    rt_out[1] = r[1];
+
+    /* Stream packets supply their own samples. Duty channels still run locally. */
+    if (streaming) {
+        drive_triggers(duty_l, duty_r, left, right, lt, rt,
+                       threshold[0], threshold[1], lt_out, rt_out);
+        return;
+    }
+
+    bool pwm = pin_status() == 1;
+    uint8_t prime = 0;
+    if (started)
+        prime = 1;
+    bool play_l = !duty_l && (!pwm || effect_l);
+    bool play_r = !duty_r && (!pwm || effect_r);
+    if (prime == 1) {
+        stop_triggers();
+        if (play_l || play_r) {
+            for (unsigned i = 0; i < 2; ++i)
+                trigger_sample(play_l ? l[i] : 128, play_r ? r[i] : 128);
+
+            /* Preload three more pairs. Only the first pair goes in the report. */
+            for (uint8_t pair = 0; pair < 3; ++pair) {
+                if (playing)
+                    render_effect(lt, rt, raw_l, raw_r, grip_l, grip_r);
+                for (uint8_t i = 0; i < 2; ++i) {
+                    uint8_t x = effect_l ? raw_l[i] : 128;
+                    uint8_t y = effect_r ? raw_r[i] : 128;
+                    uint32_t lg = end_stop_gain(travel_l), rg = end_stop_gain(travel_r);
+                    attenuate(&x, lg, 1);
+                    attenuate(&y, rg, 1);
+                    trigger_sample(play_l ? x : 128, play_r ? y : 128);
+                }
+            }
+        }
+    } else if (play_l || play_r) {
+        for (unsigned i = 0; i < 2; ++i)
+            trigger_sample(play_l ? l[i] : 128, play_r ? r[i] : 128);
+    }
+    drive_triggers(duty_l, duty_r, left, right, lt, rt,
+                   threshold[0], threshold[1], lt_out, rt_out);
 }
 
 void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t count)

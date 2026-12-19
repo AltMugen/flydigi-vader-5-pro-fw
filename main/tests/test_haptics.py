@@ -311,6 +311,67 @@ def check_stream_packets(fw):
     print("All 256 motor stream flags, interpolation, end stops and 50 ms timeout passed")
 
 
+def check_trigger_output(fw):
+    writes = []
+    fw.stub(0x08012a68, lambda: pwm, 0)
+    fw.stub(0x0801acbc, lambda: streaming, 0)
+    fw.stub(0x08019d70, lambda side: modes[side], 1)
+    fw.stub(0x08019da8, lambda side: 10 + side, 1)
+    fw.stub(0x080146c0, lambda: writes.append("stop"), 0)
+    fw.stub(0x0801454c, lambda l, r: writes.append((l, r)), 2)
+
+    def render(lt, rt, l_out, r_out, grip_l, grip_r):
+        assert (lt, rt) == (255, 245)
+        writes.append("render")
+        fw.cpu.mem_write(l_out, bytes((28, 228)))
+        fw.cpu.mem_write(r_out, bytes((228, 28)))
+        return started
+
+    def duty(side, left, right, travel, threshold):
+        assert (left, right) == (80, 160)
+        assert (travel, threshold) == ((255, 10), (245, 11))[side]
+        return 40 + side
+
+    def update(left_mode, right_mode):
+        modes[:] = (left_mode, right_mode)
+        writes.clear()
+        fw.cpu.mem_write(BUFFER, b"!" * 6)
+        fw.call(0x0801bb10, 80, 160, 255, 245, BUFFER + 1, BUFFER + 3)
+        report = fw.cpu.mem_read(BUFFER, 6)
+        assert report[0] == report[-1] == ord("!")
+        return list(report[1:5])
+
+    fw.stub(0x0801b808, render, 6)
+    fw.stub(0x0801b418, duty, 5)
+    fw.stub(0x0801b468, lambda side, level: level + 2, 2)
+    fw.stub(0x08014534, lambda side, level: writes.append(("drive", side, level)), 2)
+    modes = []
+    pwm = streaming = started = 0
+    assert update(0, 0) == [128] * 4
+    assert writes == [(128, 128)] * 2
+    pwm = 1
+    assert update(0, 0) == [128] * 4
+    assert not writes
+
+    # Full travel keeps 70% of the amplitude, 245 counts keep 90%.
+    pair = [(58, 218), (198, 38)]
+    assert update(1, 4) == [58, 198, 218, 38]
+    assert writes == ["render", *pair]
+    started = 1
+    assert update(4, 1) == [58, 198, 218, 38]
+    assert writes == ["render", "stop", *pair] + ["render", *pair] * 3
+    assert update(1, 2) == [58, 198, 43, 43]
+    assert writes == ["render", "stop", (58, 128), (198, 128)] + [
+        "render", (58, 128), (198, 128)
+    ] * 3 + [("drive", 1, 43)]
+    streaming = 1
+    assert update(2, 1) == [42, 42, 218, 38]
+    assert writes == ["render", ("drive", 0, 42)]
+    assert update(2, 2) == [42, 42, 43, 43]
+    assert writes == [("drive", 0, 42), ("drive", 1, 43)]
+    print("Trigger attenuation, effect startup, streaming and duty output passed")
+
+
 def check_grip_output(fw):
     writes = []
     fw.stub(0x08012a68, lambda: pwm, 0)
@@ -752,6 +813,7 @@ if __name__ == "__main__":
     check_triggers(Firmware(elf))
     check_duty(Firmware(elf))
     check_stream_packets(Firmware(elf))
+    check_trigger_output(Firmware(elf))
     check_grip_output(Firmware(elf))
     check_grip_stream(Firmware(elf))
     check_motor_test(Firmware(elf))

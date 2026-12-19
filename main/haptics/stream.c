@@ -1,4 +1,5 @@
 #include "stream.h"
+#include "attenuation.h"
 #include "motor.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,30 +21,6 @@ static uint8_t sample(uint8_t level, uint8_t gain)
     if (value > 255)
         return 255;
     return value;
-}
-
-/* Reduce the trigger output from 100% to 70% over the last 15 counts of travel. */
-static uint32_t end_stop_gain(uint8_t position)
-{
-    if (position <= 240)
-        return 100;
-    if (position >= 255)
-        return 70;
-    return 100 - (uint32_t)(position - 240) * 30 / 15;
-}
-
-static void attenuate(uint8_t *samples, uint32_t percent)
-{
-    if (percent != 100) {
-        for (uint8_t i = 0; i < 8; ++i) {
-            int value = (samples[i] - 128) * (int)percent / 100 + 128;
-            if (value > 255)
-                value = 255;
-            if (value < 0)
-                value = 0;
-            samples[i] = value;
-        }
-    }
 }
 
 /* After the flags, each group has one shared trigger sample and two grip samples. */
@@ -79,10 +56,7 @@ void stream_motor_packet(const uint8_t *data)
         grip_r[i] = sample(data[3 + 3 * i], right_gain);
     }
 
-    uint32_t lscale = end_stop_gain(lt_pos);
-    uint32_t rscale = end_stop_gain(rt_pos);
-    attenuate(lt, lscale);
-    attenuate(rt, rscale);
+    attenuate_triggers(lt, rt, lt_pos, rt_pos, 8);
 
     /* Insert a midpoint before each sample, carrying the last frame across packets. */
     if (flags & 0x80) {
