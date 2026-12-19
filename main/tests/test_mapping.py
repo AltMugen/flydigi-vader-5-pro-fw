@@ -955,30 +955,30 @@ def check_grip_curves(fw):
 
 
 def check_load_mapping(fw):
-    config = BUFFER + 1024
+    config, layer = BUFFER + 1024, 0x2000859c
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
-    curves, rebuild, reset = [], [], []
+    curves, reset = [], []
     fw.stub(0x0802eee4, lambda: 0, 0)
     fw.stub(0x0802ee14, lambda: 0, 0)
     curves_ok = False
     fw.stub(0x0802dbf0, lambda *args: curves.append(args) or curves_ok, 3)
-    fw.stub(0x08028f60, lambda index: rebuild.append(index) or 1, 1)
     fw.stub(0x0802bed0, lambda *args: reset.append(args), 5)
     fw.stub(0x0802d308, lambda: None, 0)
 
     def load(payload):
         write(BUFFER, payload)
         write(config, b"?" * 48)
-        return fw.call(0x08029860, config, BUFFER, len(payload), limit=12000)
+        return fw.call(0x08029860, config, BUFFER, len(payload), limit=80000)
 
     for version in range(5, 10):
         width = 3 if version < 8 else 4
         header = b"XMUL" + struct.pack("<IB3sHH4s", version, 1, b"abc", 310, 420, b"defg")
         header += bytes(4)
-        activator = bytes([5, 2, 0, 0]) + bytes(2 * (width + 1))
-        macro = bytes([3, 0, 0, 0, 3, 0]) + bytes(3 * (width + 3))
-        trigger = bytes([1, 3]) + bytes(3 * (width + 2))
-        stick = bytes([1, 0, 2]) + bytes(8 * (width + 3))
+        action = bytes([1, 42, 3, 12])[:width]
+        activator = bytes([5, 2, 0, 0]) + (b"\x02" + action) * 2
+        macro = bytes([3, 0, 4, 1, 3, 0]) + (b"\x01" + action + b"\x03\x02") * 3
+        trigger = bytes([1, 3]) + (bytes([2, 10]) + action) * 3
+        stick = bytes([1, 0, 2]) + (bytes([10, 90, 4]) + action) * 8
         zones = (trigger + bytes(1) + stick + bytes(1)) if version >= 7 else b""
         first = struct.pack("<BBHHxx", 0, 0, 1, 1) + activator + macro + zones
         second = bytes([1]) + bytes(11 if version >= 7 else 7)
@@ -986,17 +986,33 @@ def check_load_mapping(fw):
         for n in range(len(data)):
             assert not load(data[:n])
         assert not load(header + bytes([5, 0, 0, 0]))
-        assert not curves and not rebuild and not reset
+        assert not curves and not reset
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
-        assert rebuild == [0] and reset == [(config, 0x20007840, 0, 0, 0)]
+        assert reset == [(config, 0x20007840, 0, 0, 0)]
         expected = header[:20] + struct.pack("<B3x6I", 2, BUFFER, len(data),
                                              BUFFER + 28, BUFFER + 28 + len(first), 0, 0)
         assert read(config, 48) == expected == read(0x20009a00, 48)
+        # Reloading a different layer must discard the expanded keys and macros.
+        padded = action.ljust(4, b"\0")
+        assert read(layer, 6) == struct.pack("<BBHH", 0, 0, 1, 1)
+        assert read(layer + 8, 8) == struct.pack("<II", 1 << 5, 1 << 5)
+        assert read(layer + 44, 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
+        assert read(layer + 908, 14) == macro[:6] + b"\x01" + padded + b"\0\x03\x02"
+        if version >= 7:
+            lt, left = struct.unpack("<I12xI", read(layer + 5192, 20))
+            assert read(lt, 18) == (bytes([2, 10]) + padded) * 3
+            assert read(left, 16) == bytes([0, 2]) + (bytes([10, 90, 4]) + padded) * 2
+        assert fw.call(0x08029c74, 1, limit=80000)
+        assert read(layer, 6) == bytes([1]) + bytes(5)
+        assert read(layer + 44, 27) == bytes(27)
+        assert read(layer + 908, 262) == bytes(262)
+        assert not fw.call(0x08029c74, 2)
+        assert fw.call(0x08029c74, 0, limit=80000)
+        assert read(layer + 44, 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
         assert load(header + bytes(4))
         assert read(config + 20, 28) == struct.pack("<B3xII16x", 1, BUFFER, 28)
         curves.clear()
-        rebuild.clear()
         reset.clear()
 
     # Version 10 requires a terminator and rejects a failed curve load.
@@ -1006,11 +1022,11 @@ def check_load_mapping(fw):
     assert not curves
     assert not load(packet + b"\xff\0")
     assert curves == [(BUFFER, len(packet), len(packet) + 2)]
-    assert not rebuild and not reset
+    assert not reset
     curves_ok = True
     assert load(packet + b"\xff\0")
-    assert rebuild == [0] and reset == [(config, 0x20007840, 0, 0, 0)]
-    print("XMUL layers, variable action widths, extensions and truncated records passed")
+    assert reset == [(config, 0x20007840, 0, 0, 0)]
+    print("XMUL layer switching, action widths, macros, zones and truncated records passed")
 
 
 def check_layer(fw):

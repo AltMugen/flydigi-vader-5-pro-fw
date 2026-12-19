@@ -65,7 +65,7 @@ typedef struct {
     uint16_t hold_ms, double_ms;
     uint8_t policy[4];
     uint8_t layer_count;
-    const uint8_t *data;
+    uintptr_t address;
     uint32_t size;
     const uint8_t *layers[4];
 } MappingConfig;

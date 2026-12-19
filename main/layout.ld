@@ -342,6 +342,7 @@ SECTIONS
     }
     .mapping_header 0x08028c08 : { KEEP(*/mapping/config.o(.text.index_modifiers .text.check_config .text.index_triggers)) }
     .layer_init 0x08028db0 : { KEEP(*/mapping/config.o(.text.index_layer .text.clear_layer)) }
+    .layer_rebuild 0x08028f60 : { KEEP(*/mapping/rebuild.o(.text*)) }
     .mapping_config_load 0x08029860 : { KEEP(*/mapping/config.o(.text.load_mapping .text.select_layer)) }
     .xmul_zones 0x08029cac : { KEEP(*/mapping/edit.o(.text.skip_zones)) }
     .xmul_edit 0x08029d58 : { KEEP(*/mapping/edit.o(.text.edit_binding)) }
@@ -624,6 +625,7 @@ SECTIONS
     .mapping_runtime 0x2000783d (NOLOAD) : { KEEP(*/mapping/engine.o(.bss*)) }
     .previous_reports 0x20007b48 (NOLOAD) : { KEEP(*/mapping/output.o(.bss*)) }
     .trigger_zones 0x20007b50 (NOLOAD) : { KEEP(*/mapping/config.o(.bss.trigger_zones .bss.next_trigger)) }
+    .stick_zones 0x20007e54 (NOLOAD) : { KEEP(*/mapping/rebuild.o(.bss*)) }
     .active_config 0x2000859c (NOLOAD) : { KEEP(*/mapping/config.o(.bss*)) }
     .trigger_states 0x20009a30 (NOLOAD) : { KEEP(*/mapping/buttons.o(.bss*)) }
     .motion_state 0x20009a34 (NOLOAD) : { KEEP(*/mapping/motion.o(.bss*)) }

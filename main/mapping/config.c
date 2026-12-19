@@ -256,7 +256,7 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         config->layer_count = 1;
         for (uint8_t i = 0; i < 4; ++i)
             config->layers[i] = NULL;
-        config->data = data;
+        config->address = (uintptr_t)data;
         config->size = offset;
         puts(msg_default_layer);
         break;
@@ -266,7 +266,7 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
             printf(error_layers, (unsigned)layers, 4);
             return 0;
         }
-        config->data = data;
+        config->address = (uintptr_t)data;
 
         for (uint8_t i = 0; i < layers; ++i) {
             config->layers[i] = data + offset;
