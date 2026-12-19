@@ -28,7 +28,8 @@ endif
 
 CFLAGS := -std=gnu99 -O2 -fshort-enums -fshort-wchar -fpack-struct \
           -ffunction-sections -fdata-sections -finline-small-functions -fms-extensions
-CPPFLAGS := -I$(TARGET) -Icommon -I$(DRIVERS) -I$(F5_SDK)/common -I$(CALIB)
+# SDK headers are system headers, so their warnings stay out of this build.
+CPPFLAGS := -I$(TARGET) -Icommon -isystem $(DRIVERS) -isystem $(F5_SDK)/common -isystem $(CALIB)
 ASFLAGS := -DMCU_STARTUP_FLASH
 
 CONFIG := Makefile $(TARGET)/target.mk
@@ -95,6 +96,9 @@ $(BUILD)/%.o: %.S $(CONFIG) | $(BUILD)
 	$(CROSS)gcc $(CPPFLAGS) $(ASFLAGS) -MMD -MP -c $< -o $@
 
 -include $(OBJECTS:.o=.d) $(BUILD)/pm.d
+
+# The SDK sources are built as they are. Only this project is held to warnings.
+$(addprefix $(BUILD)/,$(addsuffix .o,$(basename $(notdir $(SOURCES))))) $(BUILD)/pm.o: CFLAGS += -Wall -Wextra -Werror
 
 # Keep clock_time and irq_disable out of line as in the B80 PM driver.
 $(BUILD)/pm.o: CFLAGS += -fno-inline

@@ -119,7 +119,7 @@ def radio_queue(raw):
     queue = offset("radio_command_queue")
     ram = initial()
     ram[offset("desktop_active")] = 2  # USB IRQ path
-    ram[offset("app_config") + 10] = 1  # radio mode
+    ram[offset("app_config")] = 1  # radio mode
     # Five ordinary gamepad reports update the EE cache independently of the queue.
     for buttons in range(1, 6):
         input_message(ram, buttons)

@@ -39,7 +39,8 @@ Checks: >
 #   flash code. tests/test_ram_code.py explains the hazard.
 # - inc-dec-in-conditions: `if (ticks && !--ticks)` is the countdown idiom here.
 # - too-small-loop-variable: u8 counters run over small constant bounds.
-# - rand checks: the SDK's rand() reads the hardware generator.
+# - rand checks: the SDK seeds rand() from ADC noise at startup and mixes in
+#   the system tick. It only picks a device ID on first boot.
 # - signed-bitwise, EnumCastOutOfRange, reserved identifiers, int09: SDK
 #   macros and enums.
 HeaderFilterRegex: '(common|controller|dongle|driver)/'

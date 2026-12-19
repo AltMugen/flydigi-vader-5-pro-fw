@@ -37,10 +37,6 @@ static void init_io(void)
 int main(void)
 {
     init_platform();
-    app_config.initial[0] = 0;
-    app_config.initial[2] = 3;
-    app_config.initial[1] = 1;
-    app_config.initial[9] = 0;
     app_config.mode = MODE_RADIO;
     app_config.forget_peer = 0;
     app_config.output_repeats = 0;

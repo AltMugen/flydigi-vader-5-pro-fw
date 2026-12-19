@@ -98,7 +98,7 @@ def paths():
     vm = Boundary(symbols["update_path"], {RESTART})
     for mode, active, old, bits in product(range(3), range(4), range(4), range(16)):
         ram = bytearray(0x4000)
-        ram[CONFIG + 10] = mode
+        ram[CONFIG] = mode
         ram[offset("desktop_active")] = active
         ram[offset("previous_path")] = old
         trace, out, *_ = vm.check(
@@ -313,7 +313,7 @@ def rumble():
         trace, out, *_ = convert.check(ram, SCRATCH, 8)
         assert trace == expected and out[region("output_copy", 32)] == msg
         running = bool(low or high)
-        assert out[offset("app_config") + 13] == (255 if running else 2)
+        assert out[offset("app_config") + 3] == (255 if running else 2)
         ram[: len(out)] = out
         for i in range(1, 17):
             if i == 16:
@@ -322,7 +322,7 @@ def rumble():
             send = i % 5 == 0 and (running or i <= 10)
             assert trace == (expected if send else [])
             ram[: len(out)] = out
-        assert ram[offset("app_config") + 13] == ram[offset("repeat_counter")] == 0
+        assert ram[offset("app_config") + 3] == ram[offset("repeat_counter")] == 0
     convert.finish("XInput rumble")
     repeat.finish("repeat_output")
 

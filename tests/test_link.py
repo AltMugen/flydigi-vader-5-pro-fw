@@ -46,8 +46,8 @@ class Controller(Routine):
         ram[PAD["radio_link_state"] - RAM] = 3
         ram[PAD["peer_synced"] - RAM] = 1
         cfg = PAD["app_config"] - RAM
-        ram[cfg + 10] = 1  # Radio mode
-        ram[cfg + 15] = 1  # Sample packet counts
+        ram[cfg] = 1  # Radio mode
+        ram[cfg + 5] = 1  # Sample packet counts
         pack_into("<HH", ram, PAD["packet_counter"] - RAM, tx, rx)
         self.c.mem_write(IO, bytes(0x2000))
         self.c.mem_write(IO + 0x508, bytes([1]))
@@ -181,7 +181,7 @@ def held_input(receiver):
     pad = initial_ram(PAD_ELF)
     pad[PAD["radio_link_state"] - RAM] = 3
     pad[PAD["peer_synced"] - RAM] = 1
-    pad[PAD["app_config"] - RAM + 10] = 1
+    pad[PAD["app_config"] - RAM] = 1
     dongle = initial()
     sequence = 0
     for sample in range(1, 33):
@@ -227,12 +227,12 @@ def packet_counts(receiver):
         header = bytes.fromhex("5aa5fb0100")
         assert body[:32] == header + pack("<3H", (sent + 1) & 0xFFFF, 0, 0xABCD) + bytes(21)
         ram = initial()
-        ram[offset("receiver_config") + 5] = 1
+        ram[offset("receiver_config") + 2] = 1
         pack_into("<HH", ram, offset("tx_rx_counts"), 0x2468, received)
         stage_frame(ram, body)
         state, writes, calls = receiver.invoke(ram, (), 0, busy)
         assert symbols["route_input"] in receiver.visited and calls[0][0] == "rx"
-        assert state[offset("receiver_config") + 5] == 2
+        assert state[offset("receiver_config") + 2] == 2
         # Routing sets the state to REPORTED before the frame counters advance.
         assert unpack_from("<HH", state, offset("tx_rx_counts")) == (0x2468, received)
         expected = header + pack("<4H", (sent + 1) & 0xFFFF, (received + 1) & 0xFFFF, 0xABCD, 0x2468)

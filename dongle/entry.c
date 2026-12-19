@@ -13,9 +13,6 @@ u8 link_code = RF_SYNC;
 int main(void)
 {
     init_platform();
-    receiver_config.initial[0] = 0;
-    receiver_config.initial[2] = 3;
-    receiver_config.initial[1] = 1;
     receiver_config.channel_stats = 0;
     receiver_config.report_stats = 0;
     receiver_config.packet_counts = PACKET_COUNTS_OFF;

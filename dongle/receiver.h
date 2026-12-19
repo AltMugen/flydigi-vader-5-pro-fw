@@ -11,12 +11,10 @@ typedef enum {
 } ReceiverCountState;
 
 typedef struct {
-    u8 initial[3], channel_stats, report_stats;
+    u8 channel_stats, report_stats;
     ReceiverCountState packet_counts;
     u8 test_enabled;
 } ReceiverConfig;
-STATIC_ASSERT(receiver_config_size, sizeof(ReceiverConfig) == 7 &&
-                                        offsetof(ReceiverConfig, packet_counts) == 5);
 
 extern ReceiverConfig receiver_config;
 

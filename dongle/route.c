@@ -86,7 +86,7 @@ static inline void forward_packet_counts(const DiagnosticReport *request, u8 n)
     if (request->type == DIAG_CONTROL && request->operation == DIAG_RESET) {
         if (receiver_config.packet_counts != PACKET_COUNTS_RUNNING) {
             receiver_config.packet_counts = PACKET_COUNTS_RUNNING;
-            tx_rx_counts = (PacketCounts){0};
+            tx_rx_counts = (PacketCounts){.sent = 0, .received = 0};
         }
         return;
     }

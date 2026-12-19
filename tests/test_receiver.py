@@ -162,7 +162,7 @@ def link_timers(trace):
         ram = initial()
         ram[offset("usb_ota_running")] = update
         ram[phase] = monitoring
-        ram[offset("receiver_config") + 6] = test
+        ram[offset("receiver_config") + 3] = test
         ram[queue + 6] = 2
         ram[offset("remaining_repeats")] = 17
         timer = disconnect if monitoring else startup
@@ -188,7 +188,7 @@ def channel_report(trace):
         ram[offset("hop_channels"):offset("hop_channels") + 10] = channels
         ram[src:src + 5] = bytes.fromhex("5aa5f90601")
         trace.run("handle_output", ram, RAM + src, 5, tick=start)
-        assert ram[offset("receiver_config") + 3] == 1
+        assert ram[offset("receiver_config")] == 1
         now = (start + elapsed) & 0xFFFFFFFF
         for seq, index in enumerate((1, 0, 1, 3, 2, 4, 5, 6, 7, 8, 9)):
             ram[offset("channel_index")] = index
@@ -203,7 +203,7 @@ def channel_report(trace):
         assert ram[buf:buf + 32] == bytes(32)
         ram[src + 4] = 2
         trace.run("handle_output", ram, RAM + src, 5, tick=now)
-        assert ram[offset("receiver_config") + 3] == 0
+        assert ram[offset("receiver_config")] == 0
 
 
 def forwarding(trace):

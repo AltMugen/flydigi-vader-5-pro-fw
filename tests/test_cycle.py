@@ -61,7 +61,7 @@ class Cycle(Routine):
             if pc == symbols["uart_reply"]:
                 assert args[1][:4] == bytes.fromhex("5aa5eef0")
                 assert args[1][31] == sum(args[1][2:31]) & 255
-                mode = c.mem_read(symbols["app_config"] + 10, 1)[0]
+                mode = c.mem_read(symbols["app_config"], 1)[0]
                 if mode == 0:
                     assert args[1][4:6] == bytes((1, 2))
                 else:
@@ -125,8 +125,8 @@ def check():
             (offset("tone_test"), 4),
         ):
             ram[off] = rng.randrange(m)
-        ram[offset("app_config") + 10] = i % 4
-        ram[region("app_config", 5, 11)] = bytes(rng.randrange(m) for m in (2, 2, 2, 2, 4))
+        ram[offset("app_config")] = i % 4
+        ram[region("app_config", 5, 1)] = bytes(rng.randrange(m) for m in (2, 2, 2, 2, 4))
         args = (ram, tick, rng.randrange(2), rng.randrange(2), rng.randrange(2))
         events, state = cycle.run_one(*args)
         calls = [event[0] for event in events]
