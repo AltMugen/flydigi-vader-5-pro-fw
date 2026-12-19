@@ -2,7 +2,10 @@
 #define F5_RADIO_H
 #include "protocol.h"
 
-enum { TIMER_COUNTS_PER_US = SYSTEM_CLOCK_HZ / 1000000, TIMER_COUNTS_PER_MS = SYSTEM_CLOCK_HZ / 1000 };
+enum {
+    TIMER_COUNTS_PER_US = SYSTEM_CLOCK_HZ / 1000000,
+    TIMER_COUNTS_PER_MS = SYSTEM_CLOCK_HZ / 1000
+};
 
 /* Each DMA slot includes the received frame and B80 status bytes. */
 enum { RX_SLOT_COUNT = 2, RX_SLOT_BYTES = 80 };

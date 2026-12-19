@@ -45,7 +45,8 @@ typedef union {
 } DiagnosticReport;
 STATIC_ASSERT(diagnostic_size, sizeof(DiagnosticReport) == REPORT_SIZE);
 STATIC_ASSERT(channel_layout, offsetof(DiagnosticReport, link.misses) == 7 &&
-                                  offsetof(DiagnosticReport, samples) == 5 && sizeof(ChannelSample) == 2);
+                                  offsetof(DiagnosticReport, samples) == 5 &&
+                                  sizeof(ChannelSample) == 2);
 STATIC_ASSERT(usb_counters, offsetof(DiagnosticReport, usb.received) == 7 &&
                                 offsetof(DiagnosticReport, usb.busy) == 11);
 STATIC_ASSERT(packet_counters, offsetof(DiagnosticReport, packets.controller_tx) == 5 &&

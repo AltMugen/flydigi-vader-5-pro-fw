@@ -274,7 +274,8 @@ void flush_vendor(void)
         const u8 *frame = queue_front(&usb_tx_queue);
         if (!frame)
             vendor_send_time = 0;
-        else if (send_vendor(frame + offsetof(VendorFrame, length), frame[offsetof(VendorFrame, id)])) {
+        else if (send_vendor(frame + offsetof(VendorFrame, length),
+                             frame[offsetof(VendorFrame, id)])) {
             queue_pop(&usb_tx_queue);
             vendor_send_time = 0;
         }

@@ -15,9 +15,7 @@ typedef struct {
     u32 start;
 } Pending;
 
-typedef enum {
-    REPLY_NONE, REPLY_QUEUED, REPLY_TIMED, REPLY_VIBRATION, REPLY_SHORT
-} ReplyKind;
+typedef enum { REPLY_NONE, REPLY_QUEUED, REPLY_TIMED, REPLY_VIBRATION, REPLY_SHORT } ReplyKind;
 
 /* A USB request can reuse a slot while its previous occupant awaits an ACK. */
 typedef struct {
@@ -98,7 +96,8 @@ static u8 select_pending_slot(void)
         if (!item->active || item->attempts >= retry_limit[count])
             continue;
         if (best == NO_SLOT || item->attempts < pending[best].attempts ||
-            (item->attempts == pending[best].attempts && now - item->start > now - pending[best].start))
+            (item->attempts == pending[best].attempts &&
+             now - item->start > now - pending[best].start))
             best = i;
     }
     return best;

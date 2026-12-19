@@ -52,7 +52,8 @@ typedef struct {
     u8 accepted, enabled, power, channel, checksum;
     u8 reserved[REPORT_SIZE - 9];
 } ModeReply;
-STATIC_ASSERT(mode_reply_size, sizeof(ModeReply) == REPORT_SIZE && offsetof(ModeReply, checksum) == 8);
+STATIC_ASSERT(mode_reply_size,
+              sizeof(ModeReply) == REPORT_SIZE && offsetof(ModeReply, checksum) == 8);
 
 enum { TONE_EXIT, TONE_SET, TONE_STOP, TONE_QUERY };
 enum { RF_KIND_MASK = 0x0f, RF_FLAGS_MASK = 0xf0, RF_FAST_FRAME = 0x80 };
@@ -79,7 +80,11 @@ enum { DEFAULT_PAIR_ID = 0x39517695, PAIR_ACCESS_TAG = 0x71, DATA_ACCESS_TAG = 0
 enum { HOP_ACK = 0xab, HOP_SYNC_BYTE = 0xf0, HOP_TOGGLE_BIT = 0x80 };
 
 typedef enum {
-    TX_IDLE = 0, TX_SENDING = 1, TX_WAIT_REPLY = 3, TX_RECEIVED = 4, TX_TIMEOUT = 5
+    TX_IDLE = 0,
+    TX_SENDING = 1,
+    TX_WAIT_REPLY = 3,
+    TX_RECEIVED = 4,
+    TX_TIMEOUT = 5
 } TxPhase;
 STATIC_ASSERT(tx_phase_size, sizeof(TxPhase) == 1);
 
@@ -198,7 +203,8 @@ STATIC_ASSERT(short_input_offset, offsetof(Report, short_input.pad) == 4);
 STATIC_ASSERT(device_info_version, offsetof(Report, device_info.receiver_hi) == 17);
 STATIC_ASSERT(link_status_layout,
               offsetof(Report, link.transport) == 4 && offsetof(Report, link.version_hi) == 7);
-STATIC_ASSERT(output_layout, offsetof(Report, output.length) == 3 && offsetof(Report, output.mode) == 6);
+STATIC_ASSERT(output_layout,
+              offsetof(Report, output.length) == 3 && offsetof(Report, output.mode) == 6);
 STATIC_ASSERT(rumble_layout,
               offsetof(Report, rumble.low_frequency) == offsetof(XOutput, low_frequency) &&
                   offsetof(Report, rumble.high_frequency) == offsetof(XOutput, high_frequency));
@@ -219,8 +225,8 @@ typedef struct {
     u8 version_lo, version_hi, checksum;
     u8 padding[REPORT_SIZE - 10];
 } VersionReply;
-STATIC_ASSERT(version_layout, sizeof(VersionReply) == REPORT_SIZE &&
-                                   offsetof(VersionReply, checksum) == 9);
+STATIC_ASSERT(version_layout,
+              sizeof(VersionReply) == REPORT_SIZE && offsetof(VersionReply, checksum) == 9);
 
 static inline void fill_version_reply(VersionReply *reply, u8 device, u8 lo, u8 hi)
 {

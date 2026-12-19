@@ -237,7 +237,7 @@ static _attribute_ram_code_sec_ void dispatch(void)
     rf_tx_source = NULL;
     const Packet *packet = source;
     last_dinput = source != &pair_packet && packet->radio_length == DATA_RADIO_LENGTH &&
-              packet->report.command == CMD_DINPUT;
+                  packet->report.command == CMD_DINPUT;
     if (app_config.packet_counts == COUNTS_RESTART)
         app_config.packet_counts = COUNTS_RUNNING;
     if (app_config.packet_counts == COUNTS_RUNNING)
@@ -322,8 +322,7 @@ _attribute_ram_code_sec_ int accept_link(const PairPacket *p)
 
 static _attribute_ram_code_sec_ void parse_response(void)
 {
-    if (RF_TPLL_PACKET_CRC_OK(receive_buffer.dma) &&
-        RF_TPLL_PACKET_LENGTH_OK(receive_buffer.dma)) {
+    if (RF_TPLL_PACKET_CRC_OK(receive_buffer.dma) && RF_TPLL_PACKET_LENGTH_OK(receive_buffer.dma)) {
         if (receive_buffer.packet.kind == RF_KIND_PAIR) {
             if (accept_link(&receive_buffer.pairing))
                 got_response = 1;

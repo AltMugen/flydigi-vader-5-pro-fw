@@ -85,13 +85,20 @@ static const u8 desktop_hid[] = {
     PAGE(1), USE(0x80), APPLICATION, ID(SYSTEM_ID), USE(0x81), USE(0x82), USE(0x83), USE(0x84),
     USE(0x85), USE(0x86), USE(0x87), USE(0x88), USE(0x89), USE(0x8a), USE(0x8b), USE(0x8c),
     USE(0x8d), BOUNDS(0, 1), BITS(1), COUNT(14), IN(2), COUNT(2), IN(3), END};
-static const u8 vendor_control_hid[] = {VENDOR(VENDOR_USAGE_PAGE), USE(0),
-                                        APPLICATION,    ID(VENDOR_REPORT_ID),
-                                        BYTE_LIMITS,    COUNT(VENDOR_SIZE - 1),
-                                        BITS(8),        USE(1),
-                                        IN(2),          USE(2),
-                                        OUT(2),         USE(3),
-                                        FEATURE(2),     END};
+static const u8 vendor_control_hid[] = {VENDOR(VENDOR_USAGE_PAGE),
+                                        USE(0),
+                                        APPLICATION,
+                                        ID(VENDOR_REPORT_ID),
+                                        BYTE_LIMITS,
+                                        COUNT(VENDOR_SIZE - 1),
+                                        BITS(8),
+                                        USE(1),
+                                        IN(2),
+                                        USE(2),
+                                        OUT(2),
+                                        USE(3),
+                                        FEATURE(2),
+                                        END};
 
 static const struct {
     struct compat_id header;

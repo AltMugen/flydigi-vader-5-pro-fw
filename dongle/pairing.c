@@ -22,11 +22,11 @@ typedef struct {
     u8 reserved_8[4], rssi_threshold, reserved_13[4];
     u8 direct_id, reserved_18[2];
 } ReceiverSettings;
-STATIC_ASSERT(receiver_settings_layout,
-              sizeof(ReceiverSettings) == 20 && offsetof(ReceiverSettings, id) == 0 &&
-                  offsetof(ReceiverSettings, pair_code) == 6 &&
-                  offsetof(ReceiverSettings, rssi_threshold) == 12 &&
-                  offsetof(ReceiverSettings, direct_id) == 17);
+STATIC_ASSERT(receiver_settings_layout, sizeof(ReceiverSettings) == 20 &&
+                                            offsetof(ReceiverSettings, id) == 0 &&
+                                            offsetof(ReceiverSettings, pair_code) == 6 &&
+                                            offsetof(ReceiverSettings, rssi_threshold) == 12 &&
+                                            offsetof(ReceiverSettings, direct_id) == 17);
 
 static ReceiverSettings settings;
 volatile u32 receiver_id;

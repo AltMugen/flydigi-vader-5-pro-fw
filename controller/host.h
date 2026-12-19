@@ -3,9 +3,7 @@
 #include "protocol.h"
 
 /* USB or radio path selection and the output reports of the USB host. */
-typedef enum {
-    PATH_UNSET, PATH_DIRECT_USB, PATH_USB_IRQ, PATH_GPIO, PATH_STARTUP
-} DesktopPath;
+typedef enum { PATH_UNSET, PATH_DIRECT_USB, PATH_USB_IRQ, PATH_GPIO, PATH_STARTUP } DesktopPath;
 STATIC_ASSERT(desktop_path_size, sizeof(DesktopPath) == 1);
 
 extern DesktopPath desktop_active;

@@ -12,7 +12,7 @@ enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85, TX_FAST_SETTLE_US = 71, RX_FAST_SE
 enum { ACCESS_CODE_BYTES = 5 };
 /* Bits 0-4 hold the preamble length, as rf_set_preamble_len writes them.
  * Bit 6 is set in both factory images. */
-#define RF_PREAMBLE REG_ADDR8(0x402)
+#define RF_PREAMBLE             REG_ADDR8(0x402)
 #define PREAMBLE_CONFIG(length) (0x40 | (length))
 /* Threshold for matching the access code. The SDK sets it per radio mode without naming it. */
 #define RF_SYNC_THRESHOLD REG_ADDR8(0x420)
@@ -20,7 +20,7 @@ enum { ACCESS_CODE_BYTES = 5 };
 #define RF_TX_SETTLE_LO REG_ADDR8(0xf04)
 #define RF_RX_SETTLE_LO REG_ADDR8(0xf0c)
 /* Link-layer commands, as rf_start_stx and rf_start_srx issue them. */
-#define RF_LL_COMMAND REG_ADDR8(0xf00)
+#define RF_LL_COMMAND      REG_ADDR8(0xf00)
 #define RF_LL_COMMAND_WIDE REG_ADDR16(0xf00)
 enum { RF_SINGLE_TX = 0x85, RF_SINGLE_RX = 0x3f86 };
 #define RF_START_TICK REG_ADDR32(0xf18)
@@ -33,7 +33,7 @@ enum { RX_FAST_SETTLE = BIT(0), TX_FAST_SETTLE = BIT(1), FE_TRIM_MASK = 0x3c, FE
 /* Access-code pipes. SDK 3.6 keeps its helpers for these for the B80B only.
  * Bits 0-5 of the first register enable receive pipes. */
 #define RF_RX_PIPES REG_ADDR8(0x407)
-#define RF_TX_PIPE REG_ADDR8(0xf15)
+#define RF_TX_PIPE  REG_ADDR8(0xf15)
 enum { RX_PIPE_MASK = 0x3f, TX_PIPE_MASK = 7, TX_PIPE_FORCE = 0xf0 };
 
 /* The SDK's BLE helper writes the first four bytes of the shared access

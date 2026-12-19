@@ -60,8 +60,8 @@ _attribute_ram_code_sec_ void desktop_timer(void)
 void track_output(const u8 *p, u32 len)
 {
     const Report *report = (const Report *)p;
-    if ((u8)len < REPORT_SIZE || !report ||
-        report->sync[0] != SYNC_FIRST || report->sync[1] != SYNC_SECOND)
+    if ((u8)len < REPORT_SIZE || !report || report->sync[0] != SYNC_FIRST ||
+        report->sync[1] != SYNC_SECOND)
         return;
     if (report->command == CMD_HAPTIC_STREAM) {
         if (report->output.length == HAPTIC_STREAM_LENGTH) {

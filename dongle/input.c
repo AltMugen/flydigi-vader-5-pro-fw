@@ -34,7 +34,7 @@ typedef union {
     u16 values[4];
 } StickState;
 STATIC_ASSERT(stick_order, sizeof(StickState) == 8 && offsetof(StickState, lx) == 2 &&
-                              offsetof(StickState, ry) == 4 && offsetof(StickState, rx) == 6);
+                               offsetof(StickState, ry) == 4 && offsetof(StickState, rx) == 6);
 
 static StickState previous_axes, stick_positions;
 MotionState motion_state;
@@ -94,7 +94,8 @@ static inline void service_replies(void)
 {
     if (version_reply_needed) {
         memset(&version_buffer, 0, sizeof version_buffer);
-        fill_version_reply(&version_buffer, VERSION_RECEIVER, RECEIVER_VERSION_LO, RECEIVER_VERSION_HI);
+        fill_version_reply(&version_buffer, VERSION_RECEIVER, RECEIVER_VERSION_LO,
+                           RECEIVER_VERSION_HI);
         send_controller((const u8 *)&version_buffer, sizeof version_buffer);
         version_reply_needed = 0;
     }

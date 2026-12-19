@@ -5,7 +5,7 @@
 #include "test_mode.h"
 
 /* Names from the comments in the SDK's B80 emi.c. */
-#define RF_VANT REG_ADDR8(0x1225)
+#define RF_VANT            REG_ADDR8(0x1225)
 #define RF_CHANNEL_FREQ_LO REG_ADDR8(0x1244)
 #define RF_CHANNEL_FREQ_HI REG_ADDR8(0x1245)
 enum {
@@ -57,7 +57,8 @@ void tone_set_channel(s8 channel)
     u8 trim = frequency_trim(mhz);
     u16 freq = 2 * mhz + 1;
     RF_CHANNEL_FREQ_LO = (freq << 1) | CHANNEL_FREQ_DIRECT;
-    RF_CHANNEL_FREQ_HI = (RF_CHANNEL_FREQ_HI & ~CHANNEL_FREQ_HI_MASK) | ((freq >> 7) & CHANNEL_FREQ_HI_MASK);
+    RF_CHANNEL_FREQ_HI =
+        (RF_CHANNEL_FREQ_HI & ~CHANNEL_FREQ_HI_MASK) | ((freq >> 7) & CHANNEL_FREQ_HI_MASK);
     RF_FRONT_END = (RF_FRONT_END & ~FE_TRIM_MASK) | (trim << FE_TRIM_SHIFT);
 }
 

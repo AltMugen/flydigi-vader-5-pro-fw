@@ -167,8 +167,7 @@ _attribute_ram_code_sec_ int parse_input(void)
 {
     const u8 *raw = uart_rx_frame.payload;
     const bool synced = raw[0] == SYNC_FIRST && raw[1] == SYNC_SECOND;
-    if (!synced || uart_rx_frame.n != REPORT_SIZE ||
-        report_checksum(raw) != raw[REPORT_SIZE - 1])
+    if (!synced || uart_rx_frame.n != REPORT_SIZE || report_checksum(raw) != raw[REPORT_SIZE - 1])
         return 0;
 
     Report packet;

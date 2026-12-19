@@ -3,7 +3,11 @@
 #include "platform.h"
 
 typedef enum {
-    USB_INITIAL, USB_ACTIVE, USB_POWER_DOWN_MDEV2, USB_DETACHED, USB_POWER_DOWN
+    USB_INITIAL,
+    USB_ACTIVE,
+    USB_POWER_DOWN_MDEV2,
+    USB_DETACHED,
+    USB_POWER_DOWN
 } UsbStatus;
 typedef enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 } ChannelQuery;
 enum { REPORT_STATS_RUNNING = 2 };
