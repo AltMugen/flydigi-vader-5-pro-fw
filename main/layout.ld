@@ -335,7 +335,7 @@ SECTIONS
     .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
     .mapping_header 0x08028c08 : { KEEP(*/mapping/config.o(.text.index_modifiers .text.check_config .text.index_triggers)) }
     .layer_init 0x08028eec : { KEEP(*/mapping/config.o(.text.clear_layer)) }
-    .layer_selection 0x08029c74 : { KEEP(*/mapping/config.o(.text.select_layer)) }
+    .mapping_config_load 0x08029860 : { KEEP(*/mapping/config.o(.text.load_mapping .text.select_layer)) }
     .xmul_zones 0x08029cac : { KEEP(*/mapping/zones.o(.text.skip_zones)) }
     .xmul 0x0802a610 : { KEEP(*/mapping/xmul.o(.text*)) }
     .mapping_keys 0x0802a680 : {
@@ -440,6 +440,8 @@ SECTIONS
         KEEP(*/system/sequence.o(.rodata*))
         KEEP(*/system/power_modes.o(.rodata*))
         KEEP(*/mapping/version.o(.rodata*))
+        KEEP(*/mapping/errors.o(.rodata.error_config_short))
+        KEEP(*/mapping/config.o(.rodata*))
         KEEP(*/mapping/errors.o(.rodata*))
         KEEP(*/mapping/sectors.o(.rodata*))
         *(.rodata*)

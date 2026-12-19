@@ -73,6 +73,4 @@ const char error_version[] = "Error: Unsupported version %d (expected %d..%d)\n"
 
 const char error_magic[] = "Error: Invalid magic number";
 
-const char magic_mapping[] = "XMUL";
-
 const char error_config_short[] = "Error: Binary config too short (need at least %d bytes)\n";

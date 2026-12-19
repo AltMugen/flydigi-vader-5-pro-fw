@@ -35,7 +35,6 @@ extern const char msg_layer_empty[];
 extern const char error_layer_id[];
 extern const char error_version[];
 extern const char error_magic[];
-extern const char magic_mapping[];
 extern const char error_config_short[];
 
 #endif

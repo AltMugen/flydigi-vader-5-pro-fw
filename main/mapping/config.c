@@ -92,6 +92,216 @@ void clear_layer(void)
     }
 }
 
+/* The branch probabilities here reproduce the placement of the error
+ * paths in the factory image. */
+static inline int read_header(MappingConfig *config, const uint8_t *data,
+                              uint32_t size, uint8_t *layers)
+{
+    if (size < 12) {
+        puts(error_global_header);
+        return 0;
+    }
+    memcpy(config->magic, data, sizeof config->magic);
+    memcpy(&config->version, data + 4, sizeof config->version);
+    config->slot_count = data[8];
+    memcpy(config->options, data + 9, sizeof config->options);
+
+    if (__builtin_expect_with_probability(size < 20, 1, 0.24)) {
+        puts(error_policies);
+        return 0;
+    }
+    config->hold_ms = read_u16(data + 12);
+    config->double_ms = read_u16(data + 14);
+    memcpy(config->policy, data + 16, sizeof config->policy);
+
+    if (!config->slot_count) {
+        puts(error_no_slots);
+        return 0;
+    }
+    if (size < XMUL_LAYERS) {
+        puts(error_slot_header);
+        return 0;
+    }
+    *layers = data[XMUL_GLOBAL];
+    return 1;
+}
+
+static inline int apply_config(MappingConfig *config)
+{
+    mapping_config = *config;
+    int ok = rebuild_layer(0);
+    if (!ok) {
+        puts(error_default_index);
+        return 0;
+    }
+    if (!layer.shift_key)
+        layer.shift_key = KEY_COUNT;
+    index_modifiers();
+    reset_actions(config, &runtime, NULL, NULL, 0);
+    reset_curves();
+    return ok;
+}
+
+int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
+{
+    if (!config || !data) {
+        puts(error_parameters);
+        return 0;
+    }
+    if (!check_config(data, size))
+        return 0;
+
+    memset(config, 0, sizeof *config);
+    memcpy(config->magic, "XMUL", sizeof config->magic);
+    config->version = 3;
+    config->slot_count = 1;
+    config->hold_ms = 300;
+    config->double_ms = 400;
+    config->layer_count = 1;
+
+    uint8_t layers;
+    if (!__builtin_expect_with_probability(read_header(config, data, size, &layers), 1, 0.42))
+        return 0;
+
+    unsigned offset = XMUL_LAYERS;
+    switch (layers) {
+    case 0:
+        puts(warn_no_layers);
+        config->layer_count = 1;
+        for (uint8_t i = 0; i < 4; ++i)
+            config->layers[i] = NULL;
+        config->data = data;
+        config->size = offset;
+        puts(msg_default_layer);
+        break;
+    default:
+        config->layer_count = layers;
+        if (__builtin_expect_with_probability(layers > 4, 1, 0.45)) {
+            printf(error_layers, (unsigned)layers, 4);
+            return 0;
+        }
+        config->data = data;
+
+        for (uint8_t i = 0; i < layers; ++i) {
+            config->layers[i] = data + offset;
+            if (offset + XMUL_LAYER > size) {
+                printf(error_layer_header, i);
+                return 0;
+            }
+
+            uint8_t width = action_size(config->version);
+            unsigned step_size = width + 3;
+            uint16_t activators = data[offset + 2] | (data[offset + 3] << 8);
+            uint16_t macros = data[offset + 4] | (data[offset + 5] << 8);
+            offset += XMUL_LAYER;
+
+            for (uint16_t j = 0; j < activators; ++j) {
+                if (offset + XMUL_ACTIVATOR > size) {
+                    printf(error_activator_header, j);
+                    return 0;
+                }
+                uint8_t count = data[offset + 1];
+                unsigned bytes = count * (width + 1);
+                if (offset + XMUL_ACTIVATOR + bytes > size) {
+                    printf(error_activator_count, j, count);
+                    return 0;
+                }
+                offset += XMUL_ACTIVATOR + bytes;
+            }
+
+            for (uint16_t j = 0; j < macros; ++j) {
+                if (offset + XMUL_MACRO > size) {
+                    printf(error_macro_short, j);
+                    return 0;
+                }
+                uint8_t count = data[offset + 4];
+                if (offset + XMUL_MACRO + step_size * count > size) {
+                    printf(error_action_short, j, (unsigned)count);
+                    return 0;
+                }
+                offset += XMUL_MACRO + step_size * count;
+            }
+
+            if (config->version >= 7) {
+                if (offset + 1 > size) {
+                    puts(error_left_trigger_enable);
+                    return 0;
+                }
+                if (data[offset++]) {
+                    if (offset + 1 > size) {
+                        puts(error_left_trigger_count);
+                        return 0;
+                    }
+                    uint8_t count = data[offset++];
+                    if (count > 0 && count <= 4) {
+                        if (offset + count * (width + 2) > size) {
+                            printf(error_left_trigger_zones, count);
+                            return 0;
+                        }
+                        offset += count * (width + 2);
+                    }
+                }
+
+                if (offset + 1 > size) {
+                    puts(error_right_trigger_enable);
+                    return 0;
+                }
+                if (data[offset++]) {
+                    if (offset + 1 > size) {
+                        puts(error_right_trigger_count);
+                        return 0;
+                    }
+                    uint8_t count = data[offset++];
+                    if (count > 0 && count <= 4) {
+                        if (offset + count * (width + 2) > size) {
+                            printf(error_right_trigger_zones, count);
+                            return 0;
+                        }
+                        offset += count * (width + 2);
+                    }
+                }
+
+                if (offset + 1 > size) {
+                    puts(error_left_stick_enable);
+                    return 0;
+                }
+                if (data[offset++]) {
+                    size_t stick_size = 2 + 8 * step_size;
+                    if (offset + stick_size > size) {
+                        printf(error_left_stick_zones, stick_size);
+                        return 0;
+                    }
+                    offset += stick_size;
+                }
+
+                if (offset + 1 > size) {
+                    puts(error_right_stick_enable);
+                    return 0;
+                }
+                if (data[offset++]) {
+                    size_t stick_size = 2 + 8 * step_size;
+                    if (offset + stick_size > size) {
+                        printf(error_right_stick_zones, stick_size);
+                        return 0;
+                    }
+                    offset += stick_size;
+                }
+            }
+        }
+        config->size = offset;
+        break;
+    }
+
+    if (!__builtin_expect_with_probability(
+            load_gyro_mappings(data, offset, size, config->version, config->layer_count), 1, 0.58))
+        return 0;
+    if (config->version >= 6 && offset < size) {
+        if (!load_curves(data, offset, size) && config->version >= 10)
+            return 0;
+    }
+    return apply_config(config);
+}
+
 int select_layer(uint8_t id)
 {
     if (id >= mapping_config.layer_count) {
