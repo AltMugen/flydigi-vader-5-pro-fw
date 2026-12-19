@@ -18,6 +18,7 @@ static u8 usb_ota_running, ota_failure;
 STATIC_ASSERT(vendor_slot, sizeof(VendorFrame) < sizeof usb_tx_pool[0]);
 
 enum { VENDOR_RETRY_US = 600, UPDATE_TIMEOUT_US = 120 * 1000000 };
+enum { REPLY_INTERVAL_US = 50 * 1000, REPLY_ATTEMPTS = 20 };
 enum { VENDOR_INFO = 1, VENDOR_UPDATE = 2, UPDATE_BEGIN = 0xff01, UPDATE_END = 0xff02 };
 
 /* Status codes returned to the host. */
@@ -46,16 +47,18 @@ int reply_and_restart(u8 status)
     analog_write(DEEP_ANA_REG1, 10);
 #endif
     /* Only the first seven bytes of the reply are initialized. */
-    u8 done = 0;
+    u8 done = 0, attempts = 0;
     int result = 0;
     for (;;) {
         poll_usb();
-        if (clock_time_exceed(tick, 50 * 1000)) {
+        if (clock_time_exceed(tick, REPLY_INTERVAL_US)) {
             tick = clock_time();
             if (done)
                 break;
             result = send_vendor(r.raw, sizeof r);
-            if (result)
+            /* The watchdog is off. Restart without the reply when the host
+             * has stopped reading. */
+            if (result || ++attempts == REPLY_ATTEMPTS)
                 done = 1;
         }
     }
@@ -154,10 +157,10 @@ static u8 store_update_block(UpdateBlock *block)
         update_transfer_index = block->index;
         if (block->index == 1) {
             image_file_size = read_le32(block->bytes + IMAGE_LENGTH_OFFSET % BLOCK_DATA_BYTES);
-            if (image_file_size > IMAGE_SLOT_SIZE)
+            if (image_file_size > IMAGE_MAX_SIZE)
                 return fail_update(ERR_IMAGE_SIZE);
         }
-        if (ota_offset > image_file_size)
+        if (ota_offset >= image_file_size)
             return fail_update(ERR_IMAGE_SIZE);
         if (ota_offset % FLASH_SECTOR_SIZE == 0)
             flash_erase_sector(image_slot + ota_offset);
