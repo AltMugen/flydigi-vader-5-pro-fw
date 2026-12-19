@@ -1,5 +1,4 @@
 #include "imu.h"
-#include "compiler.h"
 #include "delay.h"
 #include "spi.h"
 #include <stm32f10x_gpio.h>
@@ -15,6 +14,7 @@ enum {
     REG_POWER = 0x7d,
     REG_BANK = 0x7f,
     READ = 0x80,
+    MOTION_READY = 0x03,
 };
 
 static inline void select_imu(void)
@@ -104,12 +104,19 @@ static inline void hold_motion(int16_t *accel, int16_t *gyro)
     }
 }
 
-static inline void decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
+static int check_delta(int delta, int limit)
+{
+    if (delta > limit || delta < -limit)
+        return -1;
+    return 0;
+}
+
+static int decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
 {
     enum { VALID, NOT_READY, GYRO_SPIKE, ACCEL_SPIKE };
-    uint8_t error = VALID;
+    int error = VALID;
 
-    if (EXPECT((raw[0] & 3) == 3, 0.36)) {
+    if ((raw[0] & MOTION_READY) == MOTION_READY) {
         accel[0] = sample(raw + 1) / 2;
         accel[1] = sample(raw + 3) / 2;
         accel[2] = sample(raw + 5) / 2;
@@ -123,14 +130,14 @@ static inline void decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gy
     if (error == VALID && initialized) {
         for (uint8_t i = 0; i < 3; ++i) {
             int delta = gyro[i] - last_gyro[i];
-            if (delta > 1200 || delta < -1200) {
+            if (check_delta(delta, 1200) < 0) {
                 error = GYRO_SPIKE;
                 break;
             }
         }
         for (uint8_t i = 0; i < 3; ++i) {
             int delta = accel[i] - last_accel[i];
-            if (delta > 6000 || delta < -6000) {
+            if (check_delta(delta, 6000) < 0) {
                 error = ACCEL_SPIKE;
                 break;
             }
@@ -139,10 +146,7 @@ static inline void decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gy
         initialized = 1;
     }
 
-    if (EXPECT(error == VALID, 0.42))
-        save_motion(accel, gyro);
-    else
-        hold_motion(accel, gyro);
+    return error;
 }
 
 void imu_read(int16_t accel[3], int16_t gyro[3])
@@ -153,7 +157,10 @@ void imu_read(int16_t accel[3], int16_t gyro[3])
     spi_read_register(&command, 1, raw, sizeof raw);
     release_imu();
 
-    decode_motion(raw, accel, gyro);
+    if (decode_motion(raw, accel, gyro) > 0)
+        hold_motion(accel, gyro);
+    else
+        save_motion(accel, gyro);
 }
 
 uint8_t imu_power_down(void)
