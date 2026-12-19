@@ -1,5 +1,10 @@
 #include "keys.h"
+#include "port.h"
 #include <stddef.h>
+
+/* The release passes a non-null pointer with zero entries to ef_env_init. */
+const ef_env default_settings[1] = {0};
+const size_t default_setting_count = 0;
 
 static const StorageKey keys[] = {
     {NULL, 0, 0},

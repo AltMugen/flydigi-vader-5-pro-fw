@@ -4,7 +4,7 @@
 #include <stm32f10x_pwr.h>
 #include <stm32f10x_rcc.h>
 
-extern const char sleep_key[];
+static const char sleep_key[] = "sleep_state";
 
 enum { SLEEP_SIGNATURE = 0xf5a5, WAKE_ONCE = 2, LAST_STATE = 5 };
 

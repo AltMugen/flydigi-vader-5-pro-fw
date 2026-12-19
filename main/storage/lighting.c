@@ -4,7 +4,7 @@
 #include "system/device.h"
 #include <string.h>
 
-extern const DefaultLighting fallback_lighting;
+static const DefaultLighting fallback_lighting = DEFAULT_LIGHTING;
 
 static uint8_t data[256];
 static uint16_t size;

@@ -1,12 +1,18 @@
 /* EasyFlash board interface. Settings occupy the last 128 KiB of bank 2. */
-#include <easyflash.h>
+#include "port.h"
 #include "driver/flash.h"
 #include <stm32f10x_iwdg.h>
 
-extern const ef_env default_settings[];
-extern const size_t default_setting_count;
+/* The F5 starts with the backup slot and resets this pointer after ENV init. */
+uint32_t backup_start = 0x08090000;
 
-EfErrCode ef_port_init(ef_env const **defaults, size_t *count)
+EfErrCode ef_iap_init(void)
+{
+    backup_start = EF_START_ADDR + ENV_AREA_SIZE;
+    return EF_NO_ERR;
+}
+
+EfErrCode ef_port_init(const ef_env **defaults, size_t *count)
 {
     *defaults = default_settings;
     *count = default_setting_count;
