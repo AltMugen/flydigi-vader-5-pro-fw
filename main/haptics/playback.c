@@ -1,5 +1,4 @@
 #include "motor.h"
-#include "compiler.h"
 #include "waveform.h"
 #include <string.h>
 
@@ -42,19 +41,31 @@ static uint8_t interpolate(const Playback *p, uint8_t position)
 
 static inline uint8_t gain_at(const Playback *p, uint8_t position)
 {
-    if (EXPECT(p->release <= p->press, 0.49))
+    if (p->release <= p->press)
         return p->start_gain;
     return interpolate(p, position);
 }
 
-static void begin(Playback *p, const Effect *effect, uint8_t level)
+static void play(Playback *p, const Effect *effect, uint8_t level)
 {
-    if (!effect || !effect->length)
-        return;
     p->active = effect;
     p->state = PLAYING;
     p->index = 0;
     p->level = level;
+}
+
+static const Effect *nonempty(const Effect *effect)
+{
+    if (!effect->length)
+        return NULL;
+    return effect;
+}
+
+static void begin(Playback *p, const Effect *effect, uint8_t level)
+{
+    const Effect *sample = effect ? nonempty(effect) : NULL;
+    if (sample)
+        play(p, sample, level);
 }
 
 /* One-shot programs play a separate sample at each threshold crossing. */
@@ -111,33 +122,70 @@ static uint8_t next_sample(Playback *p)
     return clamp(value);
 }
 
+static void stop(Playback *p)
+{
+    p->state = IDLE;
+    p->active = NULL;
+    p->index = 0;
+}
+
+static void clear_loop(Playback *p)
+{
+    stop(p);
+    p->remaining = 0;
+}
+
+/* A zero result restarts the sample. Outside a gap there is no countdown. */
+static int tick_gap(Playback *p)
+{
+    if (p->state != GAP)
+        return -1;
+    if (p->remaining)
+        --p->remaining;
+    return p->remaining;
+}
+
+static unsigned gain_points(const Playback *p)
+{
+    if (p->release > p->press)
+        return 2;
+    return 1;
+}
+
+static inline void play_loop(Playback *p, const Effect *effect, uint8_t position,
+                             int state, int released)
+{
+    if (released > 0) {
+        clear_loop(p);
+    } else if (state < PLAYING) {
+        started = 1;
+        uint8_t level = p->release > p->press
+                      ? interpolate(p, position) : p->start_gain;
+        play(p, effect, scale(level, p->gain));
+    } else if (tick_gap(p) == 0) {
+        started = 1;
+        uint8_t level = gain_points(p) == 1
+                      ? p->start_gain : interpolate(p, position);
+        play(p, effect, scale(level, p->gain));
+    }
+}
+
+static int below_press(uint8_t position, uint8_t press)
+{
+    if (position < press)
+        return 1;
+    return 0;
+}
+
 /* Sustained programs use press and release as an inclusive interval.
  * Re-sample the gain when each gap expires. */
 static void update_loop(Playback *p, uint8_t position)
 {
-    if (!p->down || !p->down->length ||
-        EXPECT(position < p->press, 0.26) ||
-        EXPECT(position > p->release, 0.67)) {
-        p->state = IDLE;
-        p->active = NULL;
-        p->index = 0;
-        p->remaining = 0;
-        return;
-    }
-    if (EXPECT(p->state == IDLE, 0.4)) {
-        started = 1;
-        uint8_t level = gain_at(p, position);
-        begin(p, p->down, scale(level, p->gain));
-    } else if (likely(p->state == GAP)) {
-        if (p->remaining)
-            --p->remaining;
-        if (!p->remaining) {
-            started = 1;
-            uint8_t level = EXPECT(p->release <= p->press, 0.8)
-                          ? p->start_gain : interpolate(p, position);
-            begin(p, p->down, scale(level, p->gain));
-        }
-    }
+    const Effect *sample = p->down ? nonempty(p->down) : NULL;
+    if (!sample || below_press(position, p->press))
+        clear_loop(p);
+    else
+        play_loop(p, sample, position, p->state, position > p->release);
 }
 
 void effects_init(void)
@@ -203,10 +251,7 @@ void reset_effect(uint8_t side)
     if (side > 1)
         return;
     Playback *p = &players[side];
-    p->state = IDLE;
-    p->active = NULL;
-    p->index = 0;
-    p->remaining = 0;
+    clear_loop(p);
     p->previous = 255;
     p->pressed = 0;
     p->engaged = 0;
@@ -220,13 +265,6 @@ static inline void update_player(Playback *p, uint8_t position)
     } else {
         update_edges(p, position);
     }
-}
-
-static void stop(Playback *p)
-{
-    p->state = IDLE;
-    p->active = NULL;
-    p->index = 0;
 }
 
 uint8_t render_effect(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out,
