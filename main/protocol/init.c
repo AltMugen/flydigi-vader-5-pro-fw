@@ -1,12 +1,5 @@
 #include "command.h"
 
-void register_device_commands(void);
-void register_output_commands(void);
-void register_power_commands(void);
-void register_settings_commands(void);
-void register_profile_commands(void);
-void register_test_commands(void);
-
 void init_commands(void)
 {
     register_device_commands();

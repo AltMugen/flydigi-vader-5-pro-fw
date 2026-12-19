@@ -11,7 +11,7 @@
 #include <easyflash.h>
 #include <string.h>
 
-extern const char product_name[3], trace_blob_dispatch[];
+extern const char trace_blob_dispatch[];
 
 LinkState link;
 Settings config;

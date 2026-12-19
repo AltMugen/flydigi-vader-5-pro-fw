@@ -7,6 +7,17 @@
 static uint8_t replied;
 static uint8_t last_reply[REPORT_SIZE];
 
+uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending)
+{
+    if (!frame)
+        return 0;
+    if (priority == 1)
+        queue_priority(frame);
+    else
+        queue_frame(frame, allow_pending != 0);
+    return 1;
+}
+
 void start_companion_pairing(void)
 {
     send_pairing_request();

@@ -5,8 +5,6 @@
 #include "mapping/patch.h"
 #include <string.h>
 
-extern const char product_name[3], tl_name[], jl_name[], log_version_warning[];
-
 static int get_product(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
 {
     const DeviceInfo *device = device_info();
@@ -90,17 +88,17 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     int tl = link_state()->mode == 1 || link_state()->mode == 3;
     const char *chip = NULL;
     uint16_t minimum = 0;
-    if (tl) {
-        if (radio > 0 && radio < 0x1038) {
-            chip = tl_name;
-            minimum = 0x1038;
+    if (!tl) {
+        if (radio > 0 && radio < 0x0102) {
+            chip = "JL";
+            minimum = 0x0102;
         }
-    } else if (radio > 0 && radio < 0x0102) {
-        chip = jl_name;
-        minimum = 0x0102;
+    } else if (radio > 0 && radio < 0x1038) {
+        chip = "TL";
+        minimum = 0x1038;
     }
     if (chip)
-        trace_log(log_version_warning, chip, radio, minimum);
+        trace_log("VER WARN %s %04X<min%04X", chip, radio, minimum);
     build_reply(0x01, 0, info, sizeof(info), reply);
     return REPORT_SIZE;
 }

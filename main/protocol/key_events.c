@@ -4,10 +4,6 @@
 #include "input/buttons.h"
 #include <string.h>
 
-extern const char enable_key_event[], disable_key_event[];
-extern const char log_key_on[], log_key_off[], log_key_bad_length[];
-extern const char log_keyboard_state[], log_key_down[], log_key_up[];
-
 static uint8_t enabled;
 static uint8_t previous[4];
 static uint8_t initialized;
@@ -20,15 +16,15 @@ static int key_command(uint8_t command, const uint8_t *data, uint8_t size, uint8
     if (size)
         memcpy(text, data, size >= sizeof(text) ? sizeof(text) - 1 : size);
     uint8_t status = 0;
-    if (!strcmp(text, enable_key_event)) {
+    if (!strcmp(text, "ENABLE_KEY_EVENT")) {
         initialized = 0;
         enabled = 1;
-        trace_log(log_key_on);
-    } else if (!strcmp(text, disable_key_event)) {
+        trace_log("E0 ENABLE ok");
+    } else if (!strcmp(text, "DISABLE_KEY_EVENT")) {
         enabled = 0;
-        trace_log(log_key_off);
+        trace_log("E0 DISABLE ok");
     } else {
-        trace_log(log_key_bad_length, size);
+        trace_log("E0 ERR plen=%u", size);
         status = 3;
     }
     build_reply(0x20, status, NULL, 0, reply);
@@ -86,7 +82,7 @@ void report_key_events(const Inputs *inputs)
         memcpy(previous, current, sizeof(previous));
         initialized = 1;
         const uint8_t *bytes = controls->buttons.bytes;
-        trace_log(log_keyboard_state, bytes[0], bytes[1], bytes[2], bytes[3]);
+        trace_log("KB base %02X%02X%02X%02X", bytes[0], bytes[1], bytes[2], bytes[3]);
         return;
     }
     if (!enabled) {
@@ -105,9 +101,9 @@ void report_key_events(const Inputs *inputs)
                 continue;
             const char *name = button_names[index];
             if (current[i] & mask)
-                queue_notice(log_key_down, name);
+                queue_notice("KEY_DOWN %s", name);
             else
-                queue_notice(log_key_up, name);
+                queue_notice("KEY_UP %s", name);
         }
     }
     memcpy(previous, current, sizeof(previous));

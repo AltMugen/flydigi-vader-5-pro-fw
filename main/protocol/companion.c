@@ -6,6 +6,8 @@
 #include "system/status.h"
 #include <string.h>
 
+const char product_name[] = "F5";
+
 static uint8_t resolution(void)
 {
     uint8_t bits = settings()->global.stick_bits;

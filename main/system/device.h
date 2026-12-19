@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include "input/inputs.h"
 
+extern const char product_name[3];
+
 /* Device identity record shared with the radio. Version pairs are packed BCD. */
 typedef struct {
     uint8_t model;

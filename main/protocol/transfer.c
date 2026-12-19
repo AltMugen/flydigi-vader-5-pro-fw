@@ -3,8 +3,6 @@
 #include "log.h"
 #include <string.h>
 
-extern const char trace_blob_abort[], trace_blob_commit[], trace_blob_done[];
-
 enum { CHUNK_SIZE = 24, RETRY_COUNT = 5, RETRY_TIMEOUT = 500, COMMIT_TIMEOUT = 200 };
 
 typedef struct {
@@ -97,7 +95,7 @@ uint8_t transfer_abort(uint8_t id)
     if (transfer.id != id)
         return 2;
     transfer.active = 0;
-    trace_log(trace_blob_abort);
+    trace_log("mbx U BlbAb");
     return 0;
 }
 
@@ -109,7 +107,7 @@ uint8_t transfer_commit(uint8_t id)
         return 2;
     transfer.timeout = 0;
     transfer.active = 0;
-    trace_log(trace_blob_commit, id);
+    trace_log("mbx U BlbCmt id%u", id);
     return 0;
 }
 
@@ -164,7 +162,7 @@ void transfer_tick(void)
 {
     if (transfer.active == 1 && transfer.timeout && !--transfer.timeout) {
         transfer.active = 0;
-        trace_log(trace_blob_done, transfer.id);
+        trace_log("mbx U BlbDone id%u", transfer.id);
     }
 }
 
