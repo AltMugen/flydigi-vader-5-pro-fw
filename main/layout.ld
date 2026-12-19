@@ -373,10 +373,7 @@ SECTIONS
         KEEP(*/mapping/validate.o(.text*))
         KEEP(*/mapping/motion_curve.o(.text*))
     }
-    .motion_mapping 0x0802c560 : {
-        KEEP(*/mapping/motion.o(.text*))
-        KEEP(*/mapping/mask.o(.text*))
-    }
+    .motion_mapping 0x0802c560 : { KEEP(*/mapping/motion.o(.text*)) }
     .zone_actions 0x0802cb4c : { KEEP(*/mapping/zone_actions.o(.text*)) }
     .analog_zones 0x0802cfe8 : { KEEP(*/mapping/zones.o(.text*)) }
     .zone_geometry 0x0802d104 : { KEEP(*/mapping/geometry.o(.text*)) }

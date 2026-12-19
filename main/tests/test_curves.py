@@ -345,6 +345,55 @@ def check_feedback(fw):
     print("All 8-bit feedback inputs, repeated knots, signed slopes and saturation passed")
 
 
+def check_motion_output(fw):
+    frame, out = BUFFER, BUFFER + 64
+    samples = []
+
+    def evaluate(level, curve, clamp):
+        assert clamp == 1
+        samples.append((level, curve))
+        return speed << 8
+
+    fw.stub(0x08030238, evaluate, 3)
+    fw.call(0x0802c740)
+    fw.cpu.mem_write(frame + 22, struct.pack("<3h", 4096, -4096, 0))
+    speed = 255
+    # Key 1 toggles tilt on a rising edge, key 2 enables it while held.
+    for stick in (0, 1):
+        fw.cpu.mem_write(MOTION, bytes([1, 0, 1, stick, 1, 0, 0, 0, 1, 2, 1, 0, 1, 2]))
+        for buttons, active in [(0, 0), (2, 1), (2, 1), (0, 1), (2, 0), (4, 1), (0, 0)]:
+            samples.clear()
+            fw.cpu.mem_write(frame + 8, struct.pack("<I", buttons))
+            axes = [10, -10, 20, -20]
+            fw.cpu.mem_write(out, struct.pack("<4h", *axes))
+            fw.call(0x0802c860, frame, out, 1)
+            if active:
+                axes[2 * stick:2 * stick + 2] = [32767, -32768]
+            assert list(struct.unpack("<4h", fw.cpu.mem_read(out, 8))) == axes
+            assert samples == [(32767, MOTION + 20)] * (active * 2)
+
+    def move(x, y, elapsed, expected):
+        fw.cpu.mem_write(frame, struct.pack("<4h", 0, 0, x, y))
+        fw.cpu.mem_write(out, bytes(66))
+        fw.call(0x0802c860, frame, out, elapsed)
+        assert struct.unpack("<bb", fw.cpu.mem_read(out + 34, 2)) == expected
+        assert fw.cpu.mem_read(out + 57, 1)[0] == any(expected)
+
+    fw.cpu.mem_write(MOTION, bytes([0, 0, 0, 0, 0, 1, 1]))
+    fw.cpu.mem_write(MOTION + 52, struct.pack("<H", 100))
+    speed = 1
+    move(100, 0, 20, (0, 0))
+    move(100, 0, 20, (1, 0))
+    move(0, 100, 20, (0, 0))
+    move(0, 99, 1, (0, 0))  # Inside the dead zone, discard the half pixel.
+    move(0, 100, 20, (0, 0))
+    move(0, 100, 20, (0, -1))
+    speed = 255
+    move(-32768, -32768, 100, (-128, 127))
+    assert samples[-1] == (32767, MOTION + 52)
+    print("Tilt gates, stick saturation, signed mouse fractions and dead zone reset passed")
+
+
 def check_motion(fw):
     fw.stub(0x0802d6ac, lambda curve: None, 1)
     curve = bytes([0, 0, 255, 255, 0, 0, 0, 0, 0])
@@ -402,3 +451,4 @@ if __name__ == "__main__":
     check_mouse_filter(Firmware(elf))
     check_feedback(Firmware(elf))
     check_motion(Firmware(elf))
+    check_motion_output(Firmware(elf))
