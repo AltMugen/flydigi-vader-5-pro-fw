@@ -4,8 +4,8 @@
 #include "platform.h"
 
 /* Reports exchanged with the main MCU, the receiver and the USB host. The
- * command meanings come from the main MCU firmware 7.2.2.8; PROTOCOL.md has
- * the details. The byte count passed to byte_sum excludes both sync bytes
+ * command meanings come from the main MCU firmware 7.2.2.8; docs/protocol.md
+ * has the details. The byte count passed to byte_sum excludes both sync bytes
  * and the checksum at the end. */
 enum {
     SYNC_FIRST = 0x5a,

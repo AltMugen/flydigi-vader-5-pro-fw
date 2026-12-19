@@ -1,0 +1,219 @@
+# Architecture
+
+## The devices
+
+The Vader 5 Pro has three processors. The main MCU reads the sticks, buttons
+and sensors and drives the motors; its firmware is not part of this project.
+The two Telink B80 chips carry its reports to the PC.
+
+```mermaid
+flowchart LR
+    main[Main MCU] <-->|UART, 1.5 Mbit/s| radio[Radio chip<br>controller/]
+    radio <-->|2.4 GHz| receiver[USB receiver<br>dongle/]
+    receiver <-->|USB| pc[PC]
+    radio <-.->|USB, with the cable in| pc
+```
+
+Everything that crosses these links is a 32-byte frame.
+[Protocol notes](protocol.md) describe the frames, the radio packets and the
+USB endpoints.
+
+## Source tree
+
+| Directory | Contents |
+| --- | --- |
+| `common/` | Code built into both images: USB, the update, queues, channel hopping, radio timing, the test tone |
+| `controller/` | The radio chip inside the controller. Builds `F5-RF-dev.bin` |
+| `dongle/` | The USB receiver. Builds `F5-Dongle-dev.bin` |
+| `tests/` | Emulator tests that run the linked images, see [testing](testing.md) |
+| `tools/` | Setup scripts, the image packer and the `compile_commands.json` generator |
+
+Shared code is compiled once per image with `F5_CONTROLLER` or `F5_DONGLE`
+defined. It reaches the image it is built into through `app.h`, which each of
+the two directories provides.
+
+### `common/`
+
+| Module | Role |
+| --- | --- |
+| [protocol.h](../common/protocol.h) | Frame, packet and report layouts, with their sizes asserted |
+| [control.c](../common/control.c), [usb.c](../common/usb.c), [usb_device.c](../common/usb_device.c) | USB setup packets, descriptors and endpoint setup |
+| [usb_hid.c](../common/usb_hid.c), [desktop.c](../common/desktop.c) | Keyboard, mouse, consumer and system reports |
+| [update.c](../common/update.c), [checksum.c](../common/checksum.c) | Vendor requests, the firmware update and its CRCs |
+| [queue.c](../common/queue.c) | Fixed-size packet queues |
+| [hopping.c](../common/hopping.c) | The channel list both peers step through |
+| [radio_timing.c](../common/radio_timing.c), [radio_timing.h](../common/radio_timing.h) | Settle times, and names for radio registers the SDK header leaves unnamed |
+| [axes.c](../common/axes.c) | Stick resolution masks |
+| [test_mode.c](../common/test_mode.c), [tone.c](../common/tone.c) | The `F3` radio test mode |
+| [diagnostics.h](../common/diagnostics.h) | Layouts of the `F8` to `FB` statistics reports |
+| [storage.h](../common/storage.h), [identity.c](../common/identity.c) | Flash layout and the device ID |
+| [boot.h](../common/boot.h), [platform.h](../common/platform.h) | Startup sequence, clock and `STATIC_ASSERT` |
+
+### `controller/`
+
+| Module | Role |
+| --- | --- |
+| [entry.c](../controller/entry.c) | Startup and pin setup |
+| [cycle.c](../controller/cycle.c) | Main loop, link status reports to the main MCU, sleep |
+| [irq.c](../controller/irq.c) | Interrupt dispatch |
+| [main_mcu.c](../controller/main_mcu.c) | UART input from the main MCU and reports back to it |
+| [reports.c](../controller/reports.c) | Caches of the latest `EE` and `EF` report |
+| [link.c](../controller/link.c) | Pairing, the transmit cycle and replies from the receiver |
+| [channels.c](../controller/channels.c) | Counting missed replies and negotiating channel changes |
+| [radio.c](../controller/radio.c) | Radio setup, transmission and radio interrupts |
+| [host.c](../controller/host.c) | Choice between USB and radio, and output reports from the USB host |
+| [storage.c](../controller/storage.c), [settings.c](../controller/settings.c) | The paired receiver's ID and the settings record |
+| [pins.h](../controller/pins.h) | Pin assignments |
+
+### `dongle/`
+
+| Module | Role |
+| --- | --- |
+| [entry.c](../dongle/entry.c) | Startup |
+| [cycle.c](../dongle/cycle.c) | Main loop |
+| [irq.c](../dongle/irq.c) | Interrupt dispatch |
+| [radio.c](../dongle/radio.c) | Radio setup and the two receive slots |
+| [parse.c](../dongle/parse.c) | Checking a received frame and building the reply |
+| [route.c](../dongle/route.c) | Sorting the reports in a frame by destination |
+| [input.c](../dongle/input.c) | Controller input on its way to the USB endpoints |
+| [output.c](../dongle/output.c), [feedback.c](../dongle/feedback.c) | Host reports and motor commands on their way to the controller |
+| [scheduler.c](../dongle/scheduler.c) | Which reply goes into the next radio frame |
+| [link.c](../dongle/link.c), [channels.c](../dongle/channels.c) | Radio restarts, hopping and channel changes |
+| [pairing.c](../dongle/pairing.c) | Identifying the controller during pairing |
+| [status.c](../dongle/status.c) | USB attachment, link timers and report counters |
+
+## Execution model
+
+Each image is one main loop and one interrupt handler. There is no scheduler
+and no heap. `main` sets up the clock, loads the settings, starts an 800 ms
+watchdog and then calls the cycle function forever.
+
+A 1 ms timer and the radio raise interrupts on both chips, the UART on the
+controller as well. Interrupt code handles what cannot wait: taking a frame
+from the radio, answering it, and reading the UART. The main loop does the
+rest.
+
+### Controller
+
+[run_cycle](../controller/cycle.c) services the UART, USB and vendor
+requests, decides between USB and radio, checks whether to sleep, runs the
+active mode and reports link changes to the main MCU.
+
+The controller is in one of three modes:
+
+| Mode | When | What runs |
+| --- | --- | --- |
+| `MODE_RADIO` | `RADIO_SELECT_PIN` is high, or it is low and the USB bus is powered down | The transmit cycle towards the receiver |
+| `MODE_USB` | The cable carries the reports | Input goes from the UART straight to the USB endpoints |
+| `MODE_EMI` | The `F3` test mode | A continuous tone |
+
+Leaving the USB path restarts the chip.
+
+The main MCU holds `WAKE_PIN` high while the radio chip has to stay awake.
+When it goes low the chip enters deep sleep, and a high level wakes it.
+
+### Receiver
+
+[receiver_cycle](../dongle/cycle.c) services USB and vendor requests, then the
+link, the input towards the host, the radio and the repeats of motor commands.
+The radio interrupt does the time-critical part: it hands the other receive
+slot to the radio, parses the frame and starts the reply.
+
+The controller sends about once a millisecond and the receiver answers in the
+same slot. The receiver restarts its 1 ms timer on each valid frame, so its
+tick stays aligned to the controller.
+
+## Report paths
+
+| Path | Modules |
+| --- | --- |
+| Controller → radio | [UART input](../controller/main_mcu.c) updates the [report caches](../controller/reports.c). [Frame preparation](../controller/link.c) gives queued commands priority over `EE` and `EF` reports. |
+| Radio → USB | The [receiver interrupt](../dongle/radio.c) alternates two DMA slots. [Routing](../dongle/route.c) splits `EE` into XInput on EP1 and desktop HID on EP2. `EF` goes to EP3. |
+| USB → radio | [USB output](../dongle/output.c) submits timed commands to the [scheduler](../dongle/scheduler.c). [Frame parsing](../dongle/parse.c) stages each reply before transmission. |
+
+The controller builds each frame in the transmit slot the radio is not using
+and publishes its address only if the radio is still idle and the UART input
+has not changed. [Interrupt tests](../tests/test_tx.py) check both slot orders
+and the first publication.
+
+Reports to the main MCU are queued and leave one at a time with a pause
+between them, which is what the main MCU frames on.
+
+### Receiver scheduler
+
+The scheduler keeps four timed requests. It favors the one with fewer
+attempts, then the oldest. The attempt budget is 30, 15, 7 or 4 with one to
+four active slots, and a lower budget can rise when a slot expires. A request
+expires after 30 ms or retires at 30 attempts. A slot token tells successive
+requests apart when an ACK arrives after the slot was reused.
+
+## Rules that the hardware imposes
+
+### Interrupts and shared state
+
+State that both the interrupt handler and the main loop touch is read and
+cleared with interrupts off. This covers radio frames, key and mouse reports
+and the receiver's reply. State belongs to one module, which declares it in
+its header.
+
+### Code in RAM
+
+Flash code is slower than RAM code and cannot run at all while the flash is
+being written. Functions marked `_attribute_ram_code_sec_` are copied to RAM
+at startup; the interrupt handler and everything time-critical on the radio
+path are among them.
+
+Two things follow:
+
+- A RAM function must not be `static`. The compiler may inline a static
+  function into a flash caller, which silently moves it out of RAM.
+- Interrupt code may call into flash only where
+  [tests/test_ram_code.py](../tests/test_ram_code.py) lists the call. Both
+  factory images already made those calls. Do not add to the list without a
+  reason.
+
+### Memory
+
+The B80 has 16 KiB of RAM at `0x840000`. It holds the RAM code, data, BSS and
+the stack, which grows down from the top.
+[tests/test_image.py](../tests/test_image.py) requires more than 600 bytes
+above BSS. Actual stack usage has not been measured.
+
+The SDK ABI uses `-fpack-struct`, so nothing is aligned unless asked. Buffers
+that DMA reads or writes must be word-aligned and are declared with
+`_attribute_aligned_(4)`; the same test checks each of them by name and size.
+
+Layouts that cross a wire or sit in flash carry a `STATIC_ASSERT` on their
+size and offsets.
+
+### Flash
+
+| Address | Contents |
+| --- | --- |
+| `0x00000` | Image slot 0, 64 KiB |
+| `0x10000` | Image slot 1, 64 KiB |
+| `0x1A000` | Controller only: append-only records of the paired receiver's ID |
+| `0x1F000` | Settings record of 20 bytes. Its first word is the device ID |
+
+The boot ROM starts the first slot whose header carries the marker `KNLT` at
+byte 8. An [update](flashing.md) writes the other slot and then erases the
+marker of the running one.
+
+The two regions above `0x10000` sit inside slot 1, so an image must end below
+them whichever slot it lands in: at most 40 KiB for the controller and 60 KiB
+for the receiver. The update refuses a longer image, and the image test
+checks the same limit at build time.
+
+## Build decisions
+
+- The images link the SDK 3.6.1 driver library as shipped, and the project
+  carries no power management code of its own.
+  [tests/check.py](../tests/check.py) checks the library's hash.
+- The startup code is built with `DP_THROUGH_SWIRE_DIS=0`. The SDK default
+  turns off programming through USB D+ on every boot, and these devices have
+  no other debug pin. The image test fails if any code loads the address of
+  that control register.
+- Only this project's sources are held to `-Wall -Wextra -Werror`. SDK sources
+  are built as they are, and SDK headers count as system headers.
+- Both images report the factory versions, 1.0.4.8 for the radio chip and
+  0.4.8.5 for the receiver.

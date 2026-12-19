@@ -7,7 +7,7 @@ receiver talks to the controller over the radio and to the PC over USB.
 
 Sources:
 
-- **code** — this repository; the layouts live in `common/protocol.h`.
+- **code** — this repository; the layouts live in [common/protocol.h](../common/protocol.h).
 - **main** — the reconstruction of the main MCU firmware 7.2.2.8 on the
   `main-mcu-7.2.2.8` branch. Its names are the reconstruction's own guesses.
 - **openflydigi** — <https://github.com/mkaliaha/openflydigi>, `PROTOCOL.md`.
@@ -202,6 +202,18 @@ image, erases the marker `KNLT` at byte 8 of the old slot and restarts. A
 session that takes longer than 120 s ends with status 13. Other statuses: 1 bad
 index, 3 bad block CRC, 4 header read-back failed, 7 bad image CRC, 9 bad
 length, 10 missing marker, 11 bad image size.
+
+## Behaviour kept from the factory builds
+
+Both factory images behave this way and this firmware does the same.
+[tests/test_queue_behavior.py](../tests/test_queue_behavior.py) records the
+first one.
+
+- [Vendor replies](../common/update.c) normally send 64 bytes on EP4. After a
+  busy endpoint the retry sends only bytes 2 to 6.
+- [Receiver rumble](../dongle/feedback.c) queues `AA AA` and `BB BB`
+  separately. The [wired controller](../controller/host.c) repeats both
+  continuously.
 
 ## Not understood yet
 
