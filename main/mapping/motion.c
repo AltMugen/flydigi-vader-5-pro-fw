@@ -1,5 +1,4 @@
 #include "layer.h"
-#include "compiler.h"
 #include "curves.h"
 #include "input/axis_math.h"
 #include <stdbool.h>
@@ -55,6 +54,18 @@ static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers
     }
 }
 
+static int read_zone_flag(const uint8_t *data, uint32_t pos, uint32_t size)
+{
+    if (pos >= size)
+        return -1;
+    uint8_t flag = data[pos];
+    if (flag > 1)
+        return -1;
+    if (flag)
+        return 1;
+    return 0;
+}
+
 /* Version 10 validates the complete set of references in each layer before
  * loading any bindings. Macro IDs are bytes, including sparse IDs above 15. */
 int validate_actions(const uint8_t *data, uint32_t size)
@@ -96,7 +107,7 @@ int validate_actions(const uint8_t *data, uint32_t size)
             for (; offset != end; offset += sizeof(BindingAction)) {
                 const uint8_t *action = (const uint8_t *)cursor;
                 if (action[-1] > ON_TOGGLE || !validate_action(action, used, layers, false))
-                    goto invalid_action;
+                    return 0;
                 cursor += sizeof(BindingAction);
             }
             pos = offset;
@@ -117,7 +128,7 @@ int validate_actions(const uint8_t *data, uint32_t size)
             uint16_t previous = 0;
             for (unsigned j = 0; j < count; ++j) {
                 if (data[pos] > 1 || !validate_action(data + pos + 1, used, layers, false))
-                    goto invalid_action;
+                    return 0;
                 uint16_t time = read_u16(data + pos + 5);
                 if (time < previous)
                     return 0;
@@ -132,9 +143,10 @@ int validate_actions(const uint8_t *data, uint32_t size)
         }
 
         for (uint8_t axis = 0; axis < 4; ++axis) {
-            if (pos >= size || data[pos] > 1)
+            int enabled = read_zone_flag(data, pos, size);
+            ++pos;
+            if (enabled < 0)
                 return 0;
-            bool enabled = unlikely(data[pos++] != 0);
             if (!enabled)
                 continue;
 
@@ -165,7 +177,7 @@ int validate_actions(const uint8_t *data, uint32_t size)
                     const uint8_t *zone = data + pos + j * stride;
                     if (zone[0] >= zone[1] || (stick && zone[2] >= 8) ||
                         !validate_action(zone + (stick ? 3 : 2), used, layers, true))
-                        goto invalid_action;
+                        return 0;
                 } while (++j < count);
                 pos += bytes;
                 break;
@@ -187,10 +199,9 @@ int validate_actions(const uint8_t *data, uint32_t size)
             if (used[i] & (uint8_t)~defined[i])
                 return 0;
     }
-    return pos < size;
-
-invalid_action:
-    return 0;
+    if (pos >= size)
+        return 0;
+    return 1;
 }
 
 static int setup_gyro_curve(const uint8_t *data, Curve *curve)
@@ -356,24 +367,47 @@ void mask_axes(MappingResult *out)
     }
 }
 
-#define DEFINE_CLAMP(name, type, range, p)                  \
-    static inline type name(int32_t value)                  \
-    {                                                       \
-        if (value > range##_MAX)                            \
-            return range##_MAX;                             \
-        if (EXPECT(value < range##_MIN, p))                 \
-            return range##_MIN;                             \
-        return value;                                       \
-    }
+/* X and Y saturate at the same limits. Sharing both clamps changes the
+ * placement of the overflow branches in the 7.2.2.8 image. */
+static int16_t clamp_tilt_y(int32_t value)
+{
+    if (value > INT16_MAX)
+        return INT16_MAX;
+    return value >= INT16_MIN ? (int16_t)value : INT16_MIN;
+}
 
-DEFINE_CLAMP(clamp_tilt_x, int16_t, INT16, 0.01)
-DEFINE_CLAMP(clamp_tilt_y, int16_t, INT16, 0.02)
-DEFINE_CLAMP(clamp_mouse_x, int8_t, INT8, 0.02)
-DEFINE_CLAMP(clamp_mouse_y, int8_t, INT8, 0.01)
+static int8_t clamp_mouse_x(int32_t value)
+{
+    if (value > INT8_MAX)
+        return INT8_MAX;
+    return value >= INT8_MIN ? (int8_t)value : INT8_MIN;
+}
 
-#undef DEFINE_CLAMP
+static int8_t clamp_mouse_y(int32_t value)
+{
+    if (value > INT8_MAX)
+        return INT8_MAX;
+    if (value < INT8_MIN)
+        return INT8_MIN;
+    return value;
+}
 
-static inline bool tilt_active(const MappingInput *input)
+static uint16_t mouse_level(uint32_t radius)
+{
+    if (radius > INT16_MAX)
+        return INT16_MAX;
+    else
+        return radius;
+}
+
+static bool has_tilt(void)
+{
+    if (motion_mapping.tilt_enabled)
+        return true;
+    return false;
+}
+
+static bool tilt_active(const MappingInput *input)
 {
     if (!motion_mapping.gated)
         return true;
@@ -394,8 +428,8 @@ static inline bool tilt_active(const MappingInput *input)
 
 /* Mouse speed uses eight fractional bits. Keep the sub-pixel remainder
  * between frames and discard it when the stick enters the dead zone. */
-static inline int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius,
-                                       uint32_t elapsed, int64_t *remainder)
+static int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius,
+                                uint32_t elapsed, int64_t *remainder)
 {
     const int units_per_pixel = 1000 * 256;
     int64_t velocity = (int64_t)axis * speed / radius;
@@ -404,21 +438,31 @@ static inline int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius
     return sum / units_per_pixel;
 }
 
-static inline void apply_tilt(int16_t *axes, int32_t x, int32_t y)
+static void apply_tilt(int16_t *axes, int32_t x, int32_t y)
 {
-    axes[0] = clamp_tilt_x(axes[0] + x);
+    axes[0] = clamp_axis(axes[0] + x);
     axes[1] = clamp_tilt_y(axes[1] + y);
+}
+
+/* Return the offset of the right stick if the left one was skipped. */
+static unsigned apply_left_tilt(int16_t *axes, int32_t x, int32_t y)
+{
+    if (motion_mapping.stick) {
+        return 2;
+    } else {
+        apply_tilt(axes, x, y);
+        return 0;
+    }
 }
 
 void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
 {
-    if (motion_mapping.tilt_enabled && tilt_active(input)) {
+    if (has_tilt() && tilt_active(input)) {
         int32_t x = scale_gyro(input, motion_mapping.axis_x, motion_mapping.invert & 1);
         int32_t y = scale_gyro(input, motion_mapping.axis_y, (motion_mapping.invert >> 1) & 1);
-        if (EXPECT(motion_mapping.stick != 0, 0.53))
-            apply_tilt(out->sticks + 2, x, y);
-        else
-            apply_tilt(out->sticks, x, y);
+        unsigned offset = apply_left_tilt(out->sticks, x, y);
+        if (offset)
+            apply_tilt(out->sticks + offset, x, y);
     }
 
     if (!motion_mapping.mouse_enabled)
@@ -433,8 +477,7 @@ void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
         y = input->sticks[1];
     }
     uint32_t radius = integer_sqrt((uint32_t)(x * x) + (uint32_t)(y * y));
-    uint16_t level = EXPECT(radius > INT16_MAX, 0.35)
-                   ? INT16_MAX : (uint16_t)radius;
+    uint16_t level = mouse_level(radius);
     if (!level || level < motion_mapping.mouse.start.x) {
         mouse_remainder_y = 0;
         mouse_remainder_x = 0;
