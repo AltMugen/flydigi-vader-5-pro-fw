@@ -1,7 +1,7 @@
 /* USB queues commands, the main loop selects a reply and the radio ISR
  * stages it for transmission. The next frame or timer tick commits it. */
 #include <string.h>
-#include "timer.h"
+#include "driver.h"
 #include "parse.h"
 #include "output.h"
 #include "scheduler.h"
@@ -118,15 +118,15 @@ static void select_response(ReplyKind kind)
 void schedule_response(void)
 {
     u8 slot = select_pending_slot();
+    /* The radio interrupt sends the reply bytes and records which reply they
+     * are. Keep it out until both describe the same reply. */
+    u8 irq = irq_disable();
+    Command *cmd = queue_front(&radio_tx_queue);
     if (slot != NO_SLOT) {
         Pending *item = &pending[slot];
         next_reply = (Reply){.kind = REPLY_TIMED, .slot = slot, .token = item->token};
         prepare_reply(item->data.bytes, item->length);
-        return;
-    }
-
-    Command *cmd = queue_front(&radio_tx_queue);
-    if (cmd) {
+    } else if (cmd) {
         select_response(REPLY_QUEUED);
         prepare_reply(cmd->data, cmd->length);
     } else if (special_packet_ready) {
@@ -137,6 +137,7 @@ void schedule_response(void)
         select_response(REPLY_SHORT);
         short_reply();
     }
+    irq_restore(irq);
 }
 
 _attribute_ram_code_sec_ void stage_response(void)

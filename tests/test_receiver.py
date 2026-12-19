@@ -12,6 +12,7 @@ from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_AR
 
 EP_DATA = IO + 0x118
 EP_CTRL = IO + 0x120
+IRQ_ENABLE = IO + 0x643
 SLOT_BYTES = 80
 SCRATCH = 0x1000
 PENDING = struct.Struct("<40s4BI")  # data, length, active, attempts, token, start
@@ -56,6 +57,7 @@ class Receiver(Routine):
         self.pullup = 0xB5
         self.c.mem_write(IO, bytes(0x2000))
         self.c.mem_write(IO + 0x10B, b"\x01")
+        self.c.mem_write(IRQ_ENABLE, b"\x01")
         if busy_ep:
             self.c.mem_write(EP_CTRL + busy_ep, b"\x01")
         self.c.mem_write(IO + 0x740, struct.pack("<I", tick))
@@ -723,6 +725,49 @@ def pending_priority(trace):
             assert entry == before[pos:pos + PENDING.size]
 
 
+def reply_selection_is_atomic(trace):
+    # The radio interrupt reads the reply bytes and the record of which reply
+    # they are. The main loop must change them only with interrupts off.
+    shared = [
+        (RAM + offset(name), size)
+        for name, size in (("reply_bytes", 39), ("reply_size", 1), ("next_reply", 4), ("sent_reply", 4))
+    ]
+
+    def check(ram, label):
+        writes, _ = trace.run("schedule_response", ram, tick=1600)
+        enabled, masked, guarded = 1, 0, 0
+        for address, _, value in writes:
+            if address == IRQ_ENABLE:
+                enabled = value & 1
+                masked += not enabled
+            elif any(start <= address < start + size for start, size in shared):
+                assert not enabled, (label, hex(address))
+                guarded += 1
+        assert masked == 1 and enabled == 1 and guarded, (label, masked, enabled, guarded)
+
+    check(initial(), "short")
+
+    ram = initial()
+    cmd = bytes([0x5A, 0xA5, 0x57, 27, 1]) + bytes(27)
+    ram[SCRATCH:SCRATCH + len(cmd)] = cmd
+    trace.run("handle_output", ram, RAM + SCRATCH, len(cmd), tick=1600)
+    check(ram, "timed")
+
+    ram = initial()
+    cmd = bytes([0x5A, 0xA5, 0x20]) + bytes(29)
+    ram[SCRATCH:SCRATCH + len(cmd)] = cmd
+    trace.run("handle_output", ram, RAM + SCRATCH, len(cmd), tick=1600)
+    assert ram[offset("radio_tx_queue") + 6] == 1
+    check(ram, "queued")
+
+    ram = initial()
+    cmd = bytes([0x5A, 0xA5, 0x12]) + bytes(29)
+    ram[SCRATCH:SCRATCH + len(cmd)] = cmd
+    trace.run("handle_output", ram, RAM + SCRATCH, len(cmd), tick=1600)
+    assert ram[offset("special_packet_ready")] == 1
+    check(ram, "special")
+
+
 def pending_commands(trace):
     # Timed output expires strictly after 30 ms. Include clock wraparound.
     for start, elapsed in product((100, 0xFFFF0000), (0, 29999, 30000, 30001)):
@@ -774,4 +819,5 @@ if __name__ == "__main__":
     acknowledge(trace)
     pending_commands(trace)
     pending_priority(trace)
+    reply_selection_is_atomic(trace)
     print(f"Receiver: {trace.count} calls checked with simulated DMA, RAM and register writes")
