@@ -20,7 +20,8 @@ extern u8 last_report_length;
 
 void configure_uart(void);
 void uart_irq(void);
-void uart_reply(u8 size, const void *data);
+void uart_reply(const u8 *report);
+void service_uart(void);
 int parse_input(void);
 int report_changed(const u8 *report, u8 n);
 void reset_queues(void);

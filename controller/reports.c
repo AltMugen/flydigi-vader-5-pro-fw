@@ -97,7 +97,7 @@ void handle_output(const u8 *src, u32 len)
         report->command = CMD_XINPUT_RUMBLE;
         report->checksum = report_checksum(p);
         remember_output(report, REPORT_SIZE);
-        uart_reply(REPORT_SIZE, p);
+        uart_reply(p);
     } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
         if (report->command == CMD_MODE) {
             reply_test_mode(&host_frame.mode);
@@ -105,7 +105,7 @@ void handle_output(const u8 *src, u32 len)
             report_version();
         } else {
             report->checksum = report_checksum(p);
-            uart_reply(REPORT_SIZE, p);
+            uart_reply(p);
         }
     } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
         send_controller(p, REPORT_SIZE);

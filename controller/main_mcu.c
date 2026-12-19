@@ -12,6 +12,14 @@
 
 enum { MAIN_MCU_BAUD = 1500000 };
 
+/* The main MCU takes one report each time its receive line goes idle, so a
+ * report needs the line to itself and a pause after it. */
+enum {
+    UART_TX_SLOTS = 4,
+    UART_REPORT_US = REPORT_SIZE * 10 * 1000000 / MAIN_MCU_BAUD + 1,
+    UART_IDLE_US = 40
+};
+
 UartReport uart_rx_frame;
 static UartReport uart_tx_frame;
 static XReport last_xinput_report;
@@ -21,6 +29,13 @@ volatile u8 uart_revision;
 
 static Command command_storage[COMMAND_SLOTS];
 Queue radio_command_queue = QUEUE_INIT(command_storage);
+
+/* Reports waiting for the line, and when the one on it started. */
+static u8 uart_tx_storage[UART_TX_SLOTS][REPORT_SIZE];
+static Queue uart_tx_queue = QUEUE_INIT(uart_tx_storage);
+static u32 uart_tx_start;
+static u8 uart_tx_busy;
+STATIC_ASSERT(uart_tx_slots, IS_POWER_OF_TWO(UART_TX_SLOTS));
 
 void configure_uart(void)
 {
@@ -37,11 +52,39 @@ void configure_uart(void)
     reg_irq_mask |= FLD_IRQ_UART_EN;
 }
 
-_attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)
+static int uart_line_free(void)
 {
-    uart_tx_frame.n = size;
-    memcpy(uart_tx_frame.payload, data, size);
+    if (uart_tx_busy && clock_time_exceed(uart_tx_start, UART_REPORT_US + UART_IDLE_US))
+        uart_tx_busy = 0;
+    return !uart_tx_busy;
+}
+
+static void uart_start(const u8 *report)
+{
+    uart_tx_frame.n = REPORT_SIZE;
+    memcpy(uart_tx_frame.payload, report, REPORT_SIZE);
     uart_send_dma((u8 *)&uart_tx_frame);
+    uart_tx_start = clock_time();
+    uart_tx_busy = 1;
+}
+
+/* Send one report to the main MCU, now or once the line is free. A report
+ * that finds the queue full is dropped. */
+_attribute_ram_code_sec_ void uart_reply(const u8 *report)
+{
+    if (!queue_size(&uart_tx_queue) && uart_line_free())
+        uart_start(report);
+    else
+        queue_push(&uart_tx_queue, report, REPORT_SIZE);
+}
+
+void service_uart(void)
+{
+    const u8 *report = queue_front(&uart_tx_queue);
+    if (report && uart_line_free()) {
+        uart_start(report);
+        queue_pop(&uart_tx_queue);
+    }
 }
 
 static void send_gamepad(const FullInput *p)

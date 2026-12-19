@@ -122,6 +122,7 @@ def main():
         "storage",
         "cycle",
         "dispatch",
+        "uart",
     )
     for suite in controller_tests if TARGET == "controller" else ("receiver",):
         run(f"test_{suite}.py")

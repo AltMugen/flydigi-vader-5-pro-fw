@@ -37,7 +37,8 @@ STUB = {
     symbols["single_tone"]: 2,
     symbols["clear_receiver_id"]: 0,
     symbols["drop_link"]: 0,
-    symbols["uart_reply"]: 2,
+    symbols["uart_reply"]: 1,
+    symbols["service_uart"]: 0,
 }
 
 
@@ -55,6 +56,8 @@ class Cycle(Routine):
         args = [
             c.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)
         ][: STUB[pc]]
+        if pc == symbols["uart_reply"]:
+            args = [32, args[0]]
         if pc in (symbols["uart_reply"], symbols["queue_command"]):
             assert (args[0] if pc == symbols["uart_reply"] else args[2]) == 32
             args[1] = bytes(c.mem_read(args[1], 32))
@@ -97,9 +100,10 @@ class Cycle(Routine):
         self.c.mem_write(0x800508, bytes([gpio]))
         self.c.mem_write(0x800740, struct.pack("<I", tick))
         _, out = self.call(bytes(ram))
-        first = ("expire_output", "poll_usb", "service_vendor", "update_path")
-        assert [e[0] for e in self.events[:4]] == [symbols[name] for name in first]
-        return self.events, out
+        first = ("service_uart", "expire_output", "poll_usb", "service_vendor", "update_path")
+        count = len(first)
+        assert [e[0] for e in self.events[:count]] == [symbols[name] for name in first]
+        return self.events[1:], out
 
 
 def check():

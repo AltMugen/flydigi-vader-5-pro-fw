@@ -61,7 +61,7 @@ class Boundary(Routine):
         elif pc == ANALOG_WRITE:
             self.trace.append((pc, a, b))
         elif pc == UART_REPLY:
-            self.trace.append((pc, a, bytes(c.mem_read(b, a))))
+            self.trace.append((pc, 32, bytes(c.mem_read(a, 32))))
         elif pc == VERSION:
             self.trace.append((pc,))
         elif pc == MODE:

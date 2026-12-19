@@ -303,7 +303,7 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
     u8 msg[REPORT_SIZE] = {0};
     memcpy(msg, p->body, (u8)(n > REPORT_SIZE ? REPORT_SIZE : n));
     msg[REPORT_SIZE - 1] = report_checksum(msg);
-    uart_reply(REPORT_SIZE, msg);
+    uart_reply(msg);
 }
 
 _attribute_ram_code_sec_ int accept_link(const PairPacket *p)

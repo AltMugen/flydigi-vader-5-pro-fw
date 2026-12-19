@@ -123,7 +123,7 @@ void repeat_output(void)
                 repeat_counter = 0;
                 if (app_config.output_repeats != REPEAT_CONTINUOUS)
                     --app_config.output_repeats;
-                uart_reply(REPORT_SIZE, output_copy);
+                uart_reply(output_copy);
             }
         } else
             repeat_counter = 0;

@@ -66,7 +66,7 @@ static void send_link_status(void)
     msg.link.version_lo = RF_VERSION_LO;
     msg.link.version_hi = RF_VERSION_HI;
     msg.checksum = report_checksum(msg.bytes);
-    uart_reply(REPORT_SIZE, msg.bytes);
+    uart_reply(msg.bytes);
     app_config.notify = 0;
 }
 
@@ -186,6 +186,7 @@ static void check_sleep(void)
 
 void run_cycle(void)
 {
+    service_uart();
     expire_output();
     poll_usb();
     service_vendor();
