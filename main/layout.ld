@@ -338,7 +338,10 @@ SECTIONS
         KEEP(*/mapping/engine.o(.text*))
         KEEP(*/mapping/output.o(.text*))
     }
-    .mapping_stages 0x0802889c : { KEEP(*/mapping/stages.o(.text*)) }
+    .mapping_stages 0x0802889c : {
+        KEEP(*/mapping/profiling.o(.text*))
+        KEEP(*/mapping/stages.o(.text*))
+    }
     .mapping_header 0x08028c08 : { KEEP(*/mapping/config.o(.text.index_modifiers .text.check_config .text.index_triggers)) }
     .layer_init 0x08028db0 : { KEEP(*/mapping/config.o(.text.index_layer .text.clear_layer)) }
     .mapping_config_load 0x08029860 : { KEEP(*/mapping/config.o(.text.load_mapping .text.select_layer)) }

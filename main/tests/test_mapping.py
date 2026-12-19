@@ -474,6 +474,62 @@ def check_engine_step(fw):
     print("Mapping idle frames, held keys, macros, pending output and clock wrap passed")
 
 
+def check_action_stages(fw):
+    runtime, layer, config = 0x20007840, 0x2000859c, 0x20009a00
+    events = runtime + 408
+    calls = []
+
+    def zones(cfg, rt, frame, result, elapsed):
+        assert (cfg, rt, frame, result, elapsed) == (config, runtime, BUFFER, BUFFER + 64, 17)
+        calls.append("zones")
+        # A zone can both enqueue an event and start a macro on this tick.
+        fw.cpu.mem_write(events + 256, b"\1")
+        fw.cpu.mem_write(runtime + 233, b"\1")
+
+    def switch():
+        calls.append("switch")
+        return changed
+
+    fw.stub(0x0802d008, zones, 5)
+    fw.stub(0x0802bf84, switch, 0)
+    fw.stub(0x0802a6f4, lambda: 4, 0)
+    for address, name in [(0x0802a928, "buttons"), (0x0802b620, "bindings"),
+                          (0x0802ab94, "events"), (0x0802aaf8, "clear"),
+                          (0x0802ab40, "filter"), (0x0802ba44, "macros"),
+                          (0x0802bc10, "turbo"), (0x0802c770, "mask"), (0x08030230, "merge")]:
+        fw.stub(address, lambda name=name: calls.append(name), 0)
+
+    def tick(expected, *, version=9, features=0, offset=None, modifier=False):
+        fw.cpu.mem_write(config + 4, struct.pack("<I", version))
+        fw.cpu.mem_write(layer, bytes([1, int(modifier)]))
+        fw.cpu.mem_write(layer + 40, bytes([features]))
+        fw.cpu.mem_write(runtime, bytes(776))
+        if offset is not None:
+            fw.cpu.mem_write(runtime + offset, b"\1")
+        calls.clear()
+        fw.call(0x080288e8, BUFFER, BUFFER + 64, 17)
+        assert calls == (expected + " mask merge").split(), calls
+
+    changed = 0
+    tick("")
+    tick("", features=1)
+    tick("events switch", offset=664)
+    for offset in (220, 224, 228):
+        tick("buttons bindings", features=1, offset=offset)
+    for feature in (64, 128):
+        tick("zones", features=feature)
+        tick("zones events macros turbo", version=10, features=feature)
+        tick("buttons zones bindings", features=feature | 1, offset=220)
+    for offset in (233, 236, 329, 332, 361, 385):
+        tick("", offset=offset)
+        tick("macros turbo", features=20, offset=offset)
+    tick("buttons bindings switch", modifier=True, offset=220)
+    changed = 1
+    tick("switch clear buttons bindings filter events", modifier=True)
+    assert fw.cpu.mem_read(runtime + 2 * 8 + 6, 1) == b"\1"
+    print("Mapping stage order, same-tick zone effects, timer gating and layer replay passed")
+
+
 def check_timers(fw):
     queue = BUFFER + 408
     held = BUFFER + 216
@@ -901,6 +957,7 @@ if __name__ == "__main__":
     check_engine(Firmware(elf))
     check_engine_output(Firmware(elf))
     check_engine_step(Firmware(elf))
+    check_action_stages(Firmware(elf))
     check_timers(Firmware(elf))
     check_zone_sizes(Firmware(elf))
     check_geometry(Firmware(elf))

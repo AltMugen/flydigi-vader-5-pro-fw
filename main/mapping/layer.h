@@ -69,7 +69,14 @@ typedef struct {
     uint8_t shift_key;
     uint32_t mapped, consumed, hold, edge, gesture, toggle, special;
     uint32_t actions;
-    uint8_t features, reserved[3];
+    union {
+        uint8_t features;
+        struct {
+            _Bool keys : 1, gestures : 1, turbo : 1, layers : 1;
+            _Bool macros : 1, output : 1, triggers : 1, sticks : 1;
+        } enabled;
+    };
+    uint8_t reserved[3];
     Activator activators[XMUL_MAX_ACTIVATORS];
     Macro macros[16];
     const Macro *macro_index[16];
