@@ -1,9 +1,20 @@
 /* USB attachment, link timers and report counters. */
 #include <string.h>
 #include "driver.h"
-#include "receiver.h"
+#include "settings.h"
+#include "radio.h"
+#include "pairing.h"
+#include "channels.h"
+#include "link.h"
+#include "status.h"
+#include "input.h"
+#include "feedback.h"
 #include "scheduler.h"
-#include "reports.h"
+#include "update.h"
+#include "usb_device.h"
+
+typedef enum { LINK_STARTUP, LINK_MONITOR } LinkPhase;
+enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
 
 UsbStatus usb_enabled;
 static UsbStatus previous_usb;

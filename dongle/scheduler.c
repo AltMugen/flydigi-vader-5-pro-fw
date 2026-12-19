@@ -2,8 +2,8 @@
  * stages it for transmission. The next frame or timer tick commits it. */
 #include <string.h>
 #include "timer.h"
-#include "receiver.h"
-#include "reports.h"
+#include "parse.h"
+#include "output.h"
 #include "scheduler.h"
 
 enum { PENDING_SLOTS = 4, NO_SLOT = 255, RETRY_TIMEOUT_US = 30000, MAX_ATTEMPTS = 30 };

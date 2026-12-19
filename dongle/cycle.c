@@ -1,7 +1,16 @@
 #include "driver.h"
-#include "receiver.h"
-#include "reports.h"
+#include "settings.h"
+#include "radio.h"
+#include "pairing.h"
+#include "link.h"
+#include "status.h"
+#include "input.h"
+#include "feedback.h"
+#include "cycle.h"
 #include "test_mode.h"
+#include "diagnostics.h"
+#include "update.h"
+#include "usb_device.h"
 
 void receiver_cycle(void)
 {

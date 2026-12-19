@@ -1,7 +1,11 @@
 /* Receiver radio setup and DMA interrupts. */
 #include "driver.h"
 #include "radio_timing.h"
-#include "receiver.h"
+#include "radio.h"
+#include "pairing.h"
+#include "parse.h"
+#include "channels.h"
+#include "link.h"
 #include "test_mode.h"
 
 enum { PREAMBLE_LENGTH = 2, SYNC_THRESHOLD = 35, MAX_POWER_INDEX = 63 };

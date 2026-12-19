@@ -1,5 +1,5 @@
-#ifndef F5_FEEDBACK_H
-#define F5_FEEDBACK_H
+#ifndef F5_REPEAT_TICK_H
+#define F5_REPEAT_TICK_H
 
 #include "timer.h"
 #include "protocol.h"

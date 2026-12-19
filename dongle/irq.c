@@ -1,5 +1,6 @@
 #include "register.h"
-#include "receiver.h"
+#include "radio.h"
+#include "status.h"
 
 _attribute_ram_code_sec_ void irq_handler(void)
 {

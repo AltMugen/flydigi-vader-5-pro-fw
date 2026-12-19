@@ -1,13 +1,21 @@
 #include <string.h>
 #include "timer.h"
 #include "gpio.h"
-#include "receiver.h"
-#include "reports.h"
+#include "settings.h"
+#include "parse.h"
+#include "route.h"
+#include "input.h"
+#include "output.h"
+#include "feedback.h"
 #include "scheduler.h"
 #include "test_mode.h"
 
 /* Motor values that spell the host's reconnect request. */
 enum { RECONNECT_KEY_A = 0xab, RECONNECT_KEY_B = 0xba, RECONNECT_OFF_US = 100 * 1000 };
+
+typedef enum {
+    RECONNECT_IDLE, RECONNECT_EXPECT_BA_AB, RECONNECT_EXPECT_AB_BA, RECONNECT_ARMED
+} ReconnectState;
 
 static ReconnectState reconnect_state;
 static u8 usb_report_len;

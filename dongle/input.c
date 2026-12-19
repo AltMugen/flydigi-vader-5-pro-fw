@@ -1,11 +1,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include "timer.h"
-#include "receiver.h"
-#include "reports.h"
+#include "settings.h"
+#include "radio.h"
+#include "status.h"
+#include "input.h"
 #include "scheduler.h"
 #include "axes.h"
 #include "report_cache.h"
+#include "desktop.h"
+#include "usb_device.h"
+#include "usb_hid.h"
+
+enum { REPLY_CAPACITY = 35 };
 
 u8 axis_filter_mode = 2;
 u8 input_ready, ef_ready, ef_data[40];

@@ -1,13 +1,15 @@
 /* Receive the controller's channel requests and tune the receiver. */
 #include "radio_timing.h"
-#include "receiver.h"
-#include "reports.h"
+#include "channels.h"
+#include "link.h"
 
 /* Highest channel a controller may request, in MHz above 2400. */
 enum { MAX_REQUESTED_CHANNEL = 72 };
 
 volatile u8 channel_index;
 u8 last_request, last_rx_rssi;
+/* First byte of every reply: RF_SYNC, or HOP_ACK once a channel change is accepted. */
+u8 link_code = RF_SYNC;
 
 void update_channel(const u8 *data, u8 n)
 {

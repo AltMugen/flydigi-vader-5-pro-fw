@@ -4,6 +4,7 @@
 #include "queue.h"
 
 extern Queue radio_tx_queue, usb_reply_queue;
+extern u8 sequence;
 
 void init_queues(void);
 void save_pending(const u8 *data, u8 length);

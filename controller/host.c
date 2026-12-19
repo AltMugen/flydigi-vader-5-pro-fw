@@ -5,7 +5,7 @@
 #include "main_mcu.h"
 #include "usb_hid.h"
 #include "settings.h"
-#include "feedback.h"
+#include "repeat_tick.h"
 
 static DesktopPath previous_path = PATH_UNSET;
 

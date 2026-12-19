@@ -1,14 +1,18 @@
 /* Boot settings and device identity. */
 #include "boot.h"
-#include "receiver.h"
+#include "settings.h"
+#include "pairing.h"
+#include "channels.h"
+#include "status.h"
+#include "cycle.h"
 #include "scheduler.h"
 #include "sdk_version.h"
+#include "update.h"
 
 const char version_strings[] _attribute_session_(".sdk_version") =
     SDK_VERSION(B80_S2_V1.6.0) "app_sdk_V2.1.1$$$";
 
 ReceiverConfig receiver_config;
-u8 link_code = RF_SYNC;
 
 int main(void)
 {

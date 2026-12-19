@@ -1,6 +1,12 @@
 #include <string.h>
 #include "driver.h"
-#include "receiver.h"
+#include "settings.h"
+#include "radio.h"
+#include "pairing.h"
+#include "parse.h"
+#include "route.h"
+#include "channels.h"
+#include "status.h"
 #include "scheduler.h"
 
 PacketCounts tx_rx_counts;

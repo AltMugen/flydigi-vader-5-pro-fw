@@ -3,7 +3,7 @@
 #include <string.h>
 #include "hopping.h"
 #ifdef F5_DONGLE
-#include "receiver.h"
+#include "channels.h"
 #else
 #include "app.h"
 #endif

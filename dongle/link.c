@@ -1,5 +1,8 @@
 #include "driver.h"
-#include "receiver.h"
+#include "radio.h"
+#include "pairing.h"
+#include "channels.h"
+#include "link.h"
 #include "scheduler.h"
 #include "radio_timing.h"
 

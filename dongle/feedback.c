@@ -1,7 +1,8 @@
 #include <string.h>
+#include "repeat_tick.h"
+#include "status.h"
+#include "output.h"
 #include "feedback.h"
-#include "receiver.h"
-#include "reports.h"
 #include "scheduler.h"
 #include "test_mode.h"
 

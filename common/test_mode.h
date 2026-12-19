@@ -4,11 +4,7 @@
 #include "timer.h"
 #include "emi.h"
 #include "protocol.h"
-#ifdef F5_DONGLE
-#include "receiver.h"
-#else
 #include "settings.h"
-#endif
 
 typedef enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART } ToneState;
 

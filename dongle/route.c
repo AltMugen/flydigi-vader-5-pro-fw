@@ -1,8 +1,13 @@
 #include <string.h>
 #include "timer.h"
-#include "receiver.h"
+#include "settings.h"
+#include "parse.h"
+#include "route.h"
+#include "status.h"
+#include "input.h"
 #include "scheduler.h"
-#include "reports.h"
+#include "desktop.h"
+#include "usb_device.h"
 
 enum { REPORT_HOLD_TICKS = 900, CHANNEL_REPORT_INTERVAL_US = 100 * 1000 };
 
