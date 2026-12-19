@@ -107,16 +107,19 @@ static inline void service_replies(void)
         if (send_controller(report, cmd->length))
             queue_pop(&usb_reply_queue);
     } else if (dinput_ready) {
-        /* A busy endpoint still consumes the pending report in this release. */
-        send_controller(dinput_data, REPORT_SIZE);
+        u8 report[REPORT_SIZE];
+        u8 irq = irq_disable();
+        memcpy(report, dinput_data, sizeof report);
         dinput_ready = 0;
+        irq_restore(irq);
+        if (!send_controller(report, sizeof report))
+            dinput_ready = 1;
     }
 }
 
 /* Compare unsigned coordinates, including across a sign change. */
-static inline void track_motion(void)
+static inline void track_motion(const u16 *axis)
 {
-    const u16 *axis = input_buffer.pad.axes;
     stick_positions.lx = axis[0];
     stick_positions.ly = axis[1];
     stick_positions.rx = axis[2];
@@ -133,14 +136,27 @@ static inline void track_motion(void)
     }
 }
 
+/* The radio interrupt replaces the report and sets the flag again. Take both
+ * at once, and keep the flag when the host has not collected the previous
+ * report, so that the latest state is never the one left unsent. */
 static inline void service_gamepad(void)
 {
-    filter_axes(input_buffer.pad.axes, stick_resolution);
-    int sent = send_xinput(input_buffer.xinput, XINPUT_SIZE);
-    if (receiver_config.report_stats == REPORT_STATS_RUNNING)
-        count_report(sent ? REPORT_SENT : REPORT_BUSY);
+    static u8 waiting;
+    u8 irq = irq_disable();
+    XReport report = input_buffer.pad;
     input_ready = 0;
-    track_motion();
+    irq_restore(irq);
+    filter_axes(report.axes, stick_resolution);
+    int sent = send_xinput((const u8 *)&report, XINPUT_SIZE);
+    /* Count a report that had to wait once, not on every attempt. */
+    if (receiver_config.report_stats == REPORT_STATS_RUNNING && (sent || !waiting))
+        count_report(sent ? REPORT_SENT : REPORT_BUSY);
+    waiting = !sent;
+    if (!sent) {
+        input_ready = 1;
+        return;
+    }
+    track_motion(report.axes);
 }
 
 void service_input(void)

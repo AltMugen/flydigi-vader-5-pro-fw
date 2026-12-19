@@ -218,8 +218,11 @@ def forwarding(trace):
         valid = not (crc or length)
         assert len(calls) == int(valid)
         assert ram[offset("dinput_ready")] == int(valid)
-        # EF has no application checksum gate. A busy EP3 consumes the flag.
+        # EF has no application checksum gate. A busy EP3 keeps the report
+        # for the next pass.
         assert usb(trace, ram, busy) == (packet if valid and not busy else b"")
+        assert ram[offset("dinput_ready")] == int(valid and busy)
+        assert usb(trace, ram) == (packet if valid and busy else b"")
         assert ram[offset("dinput_ready")] == 0
         assert not usb(trace, ram)
 
@@ -343,6 +346,37 @@ def xinput(trace):
         # The cache compares the unfiltered input and suppresses a duplicate.
         receive(trace, ram, report + b"\x01\x00")
         assert not usb(trace, ram, endpoint=1)
+
+
+def gamepad_waits_for_endpoint(trace):
+    # A report that finds EP1 busy stays pending and goes out on a later pass.
+    # The flag is taken together with the report, with interrupts off, so a
+    # report arriving from the radio in between is not lost.
+    ram = initial()
+    report = bytearray(32)
+    report[:5] = b"\x5a\xa5\xee\x10\x01"
+    struct.pack_into("<HHBB4h", report, 5, 0x0001, 0, 0, 0, 0, 0, 0, 0)
+    report[-1] = sum(report[2:-1]) & 255
+    receive(trace, ram, report + bytes(2))
+    expected = struct.pack("<BBHBB4h6x", 0, 20, 0x0001, 0, 0, 0, 0, 0, 0)
+    for _ in range(3):
+        assert not usb(trace, ram, True, endpoint=1)
+        assert ram[offset("input_ready")] == 1
+    ready = symbols["input_ready"]
+    writes, _ = trace.run("service_input", ram)
+    enabled, cleared = 1, 0
+    for address, _, value in writes:
+        if address == IRQ_ENABLE:
+            enabled = value & 1
+        elif address == ready and not value:
+            assert not enabled
+            cleared += 1
+        elif address == EP_DATA + 1:
+            assert cleared == 1
+    assert cleared == 1 and enabled == 1
+    assert endpoint_payload(writes, 1) == expected
+    assert ram[offset("input_ready")] == 0
+    assert not usb(trace, ram, endpoint=1)
 
 
 def motion(trace):
@@ -817,6 +851,7 @@ if __name__ == "__main__":
     input_timers(trace)
     channel_report(trace)
     xinput(trace)
+    gamepad_waits_for_endpoint(trace)
     motion(trace)
     motion_limits(trace)
     desktop(trace)
