@@ -20,6 +20,18 @@ DesktopPath desktop_active = PATH_STARTUP;
 
 enum { OUTPUT_TIMED = BIT(4), OUTPUT_TIMEOUT_MS = 50 };
 
+/* CMD_HAPTIC_MODE fields as the main MCU reads them. An override lasts until
+ * the host stops streaming; channels 0 to 2 are the left, right or both
+ * trigger motors and GRIP_CHANNEL adds the same three for the grips. */
+enum {
+    AREA_OVERRIDE = 1,
+    CHANNEL_BOTH = 2,
+    GRIP_CHANNEL = 0x10,
+    GRIP_STREAM = 2,
+    TRIGGER_STREAM = 3,
+    HAPTIC_STREAM_LENGTH = 27
+};
+
 _attribute_ram_code_sec_ void desktop_timer(void)
 {
     if (desktop_active != PATH_DIRECT_USB)
@@ -51,24 +63,25 @@ void track_output(const u8 *p, u32 len)
     if ((u8)len < REPORT_SIZE || !report ||
         report->sync[0] != SYNC_FIRST || report->sync[1] != SYNC_SECOND)
         return;
-    if (report->command == CMD_OUTPUT_TIMED) {
-        if (report->output.length == 27) {
+    if (report->command == CMD_HAPTIC_STREAM) {
+        if (report->output.length == HAPTIC_STREAM_LENGTH) {
             output_flags |= OUTPUT_TIMED;
             output_start_tick = clock_time();
         }
-    } else if (report->command == CMD_OUTPUT_STATE && report->output.length > 4 &&
-               report->output.length < 30 && report->output.operation == 1) {
-        /* Each pair has three targets: first, second or both. */
-        u8 target = report->output.target;
-        if (target > 2 && (target < 0x10 || target > 0x12))
+    } else if (report->command == CMD_HAPTIC_MODE && report->output.length > 4 &&
+               report->output.length < 30 && report->output.area == AREA_OVERRIDE) {
+        /* Remember which motors the host has switched to streaming. */
+        u8 channel = report->output.channel;
+        if (channel > CHANNEL_BOTH &&
+            (channel < GRIP_CHANNEL || channel > GRIP_CHANNEL + CHANNEL_BOTH))
             return;
-        u8 mask = (target & 0x0f) + 1;
-        u8 active_state = 3;
-        if (target >= 0x10) {
+        u8 mask = (channel & 0x0f) + 1;
+        u8 stream_mode = TRIGGER_STREAM;
+        if (channel >= GRIP_CHANNEL) {
             mask <<= 2;
-            active_state = 2;
+            stream_mode = GRIP_STREAM;
         }
-        if (report->output.state == active_state)
+        if (report->output.mode == stream_mode)
             output_flags |= mask;
         else
             output_flags &= ~mask;
@@ -77,7 +90,7 @@ void track_output(const u8 *p, u32 len)
 
 void expire_output(void)
 {
-    /* Timing out a 0x57 command clears the 0x53 flags too. */
+    /* When the stream stops arriving, the streaming flags are dropped too. */
     if ((output_flags & OUTPUT_TIMED) &&
         clock_time_exceed(output_start_tick, OUTPUT_TIMEOUT_MS * 1000))
         output_flags = 0;

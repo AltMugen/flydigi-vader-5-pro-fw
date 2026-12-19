@@ -20,7 +20,7 @@ enum {
 };
 
 /* parse_frame limits n to the packet body. These copies rely on it. */
-STATIC_ASSERT(route_buffers, sizeof ef_data >= sizeof(((Packet *)0)->body) &&
+STATIC_ASSERT(route_buffers, sizeof dinput_data >= sizeof(((Packet *)0)->body) &&
                                  sizeof(InputBuffer) >= sizeof(((Packet *)0)->body) &&
                                  REPORT_SIZE + RF_TRAILER_SIZE == sizeof(((Packet *)0)->body));
 
@@ -137,20 +137,20 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         sample_channel();
     if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
         const Report *report = (const Report *)p;
-        if (report->command == CMD_INPUT && report->type == INPUT_AXIS_MODE) {
-            axis_filter_mode = report->value;
+        if (report->command == CMD_INPUT && report->type == INPUT_STICK_BITS) {
+            stick_resolution = report->value;
             return;
         }
-        if (report->command != CMD_EF &&
+        if (report->command != CMD_DINPUT &&
             !(report->command == CMD_INPUT && report->type == INPUT_FULL)) {
             if (!report_changed(p, n - RF_TRAILER_SIZE))
                 return;
             input_expiry_ticks = REPORT_HOLD_TICKS;
         }
-        if (report->command == CMD_EF) {
+        if (report->command == CMD_DINPUT) {
             /* The trailer travels with the report in the one EF buffer. */
-            memcpy(ef_data, p, n);
-            ef_ready = 1;
+            memcpy(dinput_data, p, n);
+            dinput_ready = 1;
         } else if (report->command == CMD_INPUT && report->type == INPUT_FULL) {
             process_input(report, n);
         } else if (report->command == CMD_PACKET_COUNTS) {

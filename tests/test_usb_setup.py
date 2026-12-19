@@ -82,11 +82,11 @@ def check():
         assert callback == (symbols["usb_callback"] | 1)
         assert unpack_from("BB", state, offset("usb_tx_queue") + 6) == (0, 0)
         if TARGET == "controller":
-            assert not state[offset("ef_cache") + 32]
+            assert not state[offset("dinput_cache") + 32]
             assert not state[offset("ee_cache") + 32]
             assert state[offset("ee_cache") + 4] == 1  # gamepad only
         else:
-            assert state[offset("ef_ready")] == 0x59
+            assert state[offset("dinput_ready")] == 0x59
     print(f"{TARGET} USB setup: FIFO order, endpoint mask, callback, pull-up and report caches matched")
 
 

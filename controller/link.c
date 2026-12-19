@@ -17,7 +17,7 @@ static u8 previous_seq;
 static volatile u16 peer_miss_count;
 volatile TxPhase transmit_state = TX_IDLE;
 static const void *volatile rf_tx_source;
-static volatile u8 last_ef = 1;
+static volatile u8 last_dinput = 1;
 
 static u8 pair_flag;
 static u8 peer_id_valid;
@@ -93,7 +93,7 @@ void init_link(void)
     transmit_state = TX_IDLE;
     rf_tx_source = NULL;
     next_slot = 0;
-    last_ef = 1;
+    last_dinput = 1;
     reset_tone();
 }
 
@@ -163,7 +163,7 @@ static void prepare_frame(void)
         packet->radio_length = 2 + RF_TRAILER_SIZE;
         packet->body[0] = RF_SYNC;
     } else if (!stage_command(packet)) {
-        cache = select_report(rf_tx_source, last_ef);
+        cache = select_report(rf_tx_source, last_dinput);
         if (!cache)
             return;
         packet->report = cache->report;
@@ -238,8 +238,8 @@ static _attribute_ram_code_sec_ void dispatch(void)
         return;
     rf_tx_source = NULL;
     const Packet *packet = source;
-    last_ef = source != &pair_packet && packet->radio_length == DATA_RADIO_LENGTH &&
-              packet->report.command == CMD_EF;
+    last_dinput = source != &pair_packet && packet->radio_length == DATA_RADIO_LENGTH &&
+              packet->report.command == CMD_DINPUT;
     if (app_config.packet_counts == COUNTS_RESTART)
         app_config.packet_counts = COUNTS_RUNNING;
     if (app_config.packet_counts == COUNTS_RUNNING)
@@ -279,8 +279,8 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
 
     if (p->report.sync[0] != SYNC_FIRST || p->report.sync[1] != SYNC_SECOND)
         return;
-    if (p->report.command != CMD_SPECIAL && p->report.command != CMD_REPORT_STATS &&
-        p->report.command != CMD_OUTPUT) {
+    if (p->report.command != CMD_VIBRATION && p->report.command != CMD_REPORT_STATS &&
+        p->report.command != CMD_XINPUT_RUMBLE) {
         if (!report_changed(p->body, n - RF_TRAILER_SIZE))
             return;
         report_timeout = REPORT_CACHE_MS;

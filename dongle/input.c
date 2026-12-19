@@ -16,8 +16,8 @@
 enum { REPLY_CAPACITY = 35, DESKTOP_TICK_US = 1000 };
 enum { MOTION_INTERVAL_US = 1000, MOTION_REPEAT_STEPS = 200, MOTION_THRESHOLD = 100 };
 
-u8 axis_filter_mode = 2;
-u8 input_ready, ef_ready, ef_data[40];
+u8 stick_resolution = 2;
+u8 input_ready, dinput_ready, dinput_data[40];
 u8 version_reply_needed;
 static VersionReply version_buffer;
 u8 desktop_idle_frames, dirty_groups;
@@ -60,7 +60,7 @@ void service_motion(void)
         return;
     if (phase == MOTION_WAIT) {
         if (clock_time_exceed(motion_tick, MOTION_INTERVAL_US)) {
-            set_axes(stick_positions.values, axes, axis_filter_mode, 1);
+            set_axes(stick_positions.values, axes, stick_resolution, 1);
             put_axes(axes);
             send_xinput(input_buffer.raw, XINPUT_SIZE);
             motion_state = MOTION_REPEAT;
@@ -68,7 +68,7 @@ void service_motion(void)
             motion_step_count = 0;
         }
     } else if (clock_time_exceed(motion_step_tick, MOTION_INTERVAL_US)) {
-        set_axes(stick_positions.values, axes, axis_filter_mode, motion_step_count);
+        set_axes(stick_positions.values, axes, stick_resolution, motion_step_count);
         put_axes(axes);
         if (phase == MOTION_REPEAT) {
             send_xinput(input_buffer.raw, XINPUT_SIZE);
@@ -105,10 +105,10 @@ static inline void service_replies(void)
         memcpy(report, cmd->data, cmd->length);
         if (send_controller(report, cmd->length))
             queue_pop(&usb_reply_queue);
-    } else if (ef_ready) {
+    } else if (dinput_ready) {
         /* A busy endpoint still consumes the pending report in this release. */
-        send_controller(ef_data, REPORT_SIZE);
-        ef_ready = 0;
+        send_controller(dinput_data, REPORT_SIZE);
+        dinput_ready = 0;
     }
 }
 
@@ -134,7 +134,7 @@ static inline void track_motion(void)
 
 static inline void service_gamepad(void)
 {
-    filter_axes(input_buffer.pad.axes, axis_filter_mode);
+    filter_axes(input_buffer.pad.axes, stick_resolution);
     int sent = send_xinput(input_buffer.xinput, XINPUT_SIZE);
     if (receiver_config.report_stats == REPORT_STATS_RUNNING)
         count_report(sent ? REPORT_SENT : REPORT_BUSY);

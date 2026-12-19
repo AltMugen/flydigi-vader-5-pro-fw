@@ -10,14 +10,14 @@ typedef struct {
     volatile u8 pending;
 } ReportCache;
 
-extern u8 axis_mode;
+extern u8 stick_resolution;
 extern u16 report_timeout;
 
 void decay(void);
-void stage_ef(const Report *p);
+void stage_dinput(const Report *p);
 void stage_ee(const Report *packet);
 void clear_pending(void);
-void forward_ef(void);
-ReportCache *select_report(const Packet *staged, u8 last_ef);
+void forward_dinput(void);
+ReportCache *select_report(const Packet *staged, u8 last_dinput);
 
 #endif

@@ -217,10 +217,10 @@ def forwarding(trace):
                         bad_crc=crc, bad_length=length)
         valid = not (crc or length)
         assert len(calls) == int(valid)
-        assert ram[offset("ef_ready")] == int(valid)
+        assert ram[offset("dinput_ready")] == int(valid)
         # EF has no application checksum gate. A busy EP3 consumes the flag.
         assert usb(trace, ram, busy) == (packet if valid and not busy else b"")
-        assert ram[offset("ef_ready")] == 0
+        assert ram[offset("dinput_ready")] == 0
         assert not usb(trace, ram)
 
     ram = initial()
@@ -282,11 +282,11 @@ def queued_replies(trace):
         assert struct.unpack_from("<H", ram, offset("input_expiry_ticks"))[0] == 900
 
 
-def special_output(trace):
+def vibration_output(trace):
     # Command 12 has a separate single slot. A newer packet replaces it
     # while queued commands continue to take precedence.
-    src, saved = SCRATCH, offset("special_packet")
-    flag, out = offset("special_packet_ready"), offset("reply_bytes")
+    src, saved = SCRATCH, offset("vibration_packet")
+    flag, out = offset("vibration_ready"), offset("reply_bytes")
     for n, queued in product((4, 8, 32, 36), (False, True)):
         ram = initial()
         ram[offset("sequence")] = 0x72
@@ -294,7 +294,7 @@ def special_output(trace):
             packet = b"\x5a\xa5\x12" + bytes([value]) * (n - 3)
             ram[src:src + n] = packet
             trace.run("handle_output", ram, RAM + src, n)
-            assert ram[flag] == 1 and ram[offset("special_output_length")] == n + 2
+            assert ram[flag] == 1 and ram[offset("vibration_length")] == n + 2
             assert ram[saved:saved + n] == packet
         q = offset("radio_tx_queue")
         assert ram[q + 6] == 0
@@ -327,7 +327,7 @@ def xinput(trace):
     for mode, magnitude in ((0, 448), (1, 256), (2, 448), (3, 496),
                             (4, 384), (5, 480), (255, 448)):
         ram = initial()
-        ram[offset("axis_filter_mode")] = mode
+        ram[offset("stick_resolution")] = mode
         report = bytearray(32)
         report[:5] = b"\x5a\xa5\xee\x10\x01"
         # Buttons, extra flags, triggers, then signed axes in LX/LY/RX/RY order.
@@ -348,7 +348,7 @@ def xinput(trace):
 def motion(trace):
     # The cache holds Y before X. The EP1 payload holds X before Y.
     ram = initial()
-    ram[offset("axis_filter_mode")] = 1
+    ram[offset("stick_resolution")] = 1
     ram[offset("input_ready")] = 1
     axes = (1024, -512, -1024, 2048)
     struct.pack_into("<BB4x4h", ram, offset("input_buffer"), 0, 20, *axes)
@@ -368,7 +368,7 @@ def motion_limits(trace):
                                          (0xFFC0, 0, True)):
         ram = initial()
         ram[offset("input_ready")] = 1
-        ram[offset("axis_filter_mode")] = 2
+        ram[offset("stick_resolution")] = 2
         struct.pack_into("<BB4x4h", ram, offset("input_buffer"), 0, 20, current, 0, 0, 0)
         struct.pack_into("<4H", ram, offset("previous_axes"), 0, previous, 0, 0)
         start = 0xFFFFF000
@@ -764,7 +764,7 @@ def reply_selection_is_atomic(trace):
     cmd = bytes([0x5A, 0xA5, 0x12]) + bytes(29)
     ram[SCRATCH:SCRATCH + len(cmd)] = cmd
     trace.run("handle_output", ram, RAM + SCRATCH, len(cmd), tick=1600)
-    assert ram[offset("special_packet_ready")] == 1
+    assert ram[offset("vibration_ready")] == 1
     check(ram, "special")
 
 
@@ -799,7 +799,7 @@ if __name__ == "__main__":
     frame_lengths(trace)
     frame_status(trace)
     queued_replies(trace)
-    special_output(trace)
+    vibration_output(trace)
     raw_input(trace)
     link_timers(trace)
     input_timers(trace)

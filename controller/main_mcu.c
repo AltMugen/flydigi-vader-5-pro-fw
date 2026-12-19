@@ -47,7 +47,7 @@ _attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)
 static void send_gamepad(const FullInput *p)
 {
     XReport report = xinput_report(p);
-    filter_axes(report.axes, axis_mode);
+    filter_axes(report.axes, stick_resolution);
     if (memcmp(&last_xinput_report, &report, XINPUT_SIZE) != 0) {
         /* Keep the new report even when EP1 is busy. */
         send_xinput((u8 *)&report, XINPUT_SIZE);
@@ -82,16 +82,16 @@ static void update_desktop(const FullInput *p, u8 groups)
 
 static void dispatch_report(Report *packet)
 {
-    if (packet->command == CMD_EF) {
-        stage_ef(packet);
+    if (packet->command == CMD_DINPUT) {
+        stage_dinput(packet);
         if (desktop_active == PATH_DIRECT_USB)
-            forward_ef();
+            forward_dinput();
     } else if (packet->command == CMD_INPUT) {
         if (packet->type == INPUT_XINPUT) {
             /* The radio carries gamepad state only in full input reports. */
             if (desktop_active == PATH_DIRECT_USB) {
                 XReport *short_packet = &packet->short_input.pad;
-                filter_axes(short_packet->axes, axis_mode);
+                filter_axes(short_packet->axes, stick_resolution);
                 send_xinput((u8 *)short_packet, XINPUT_SIZE);
             }
         } else if (packet->type == INPUT_FORGET_PEER) {
@@ -108,9 +108,9 @@ static void dispatch_report(Report *packet)
                 stage_ee(packet);
         } else if (packet->type == INPUT_USB_PULLUP) {
             usb_dp_pullup_en(packet->value != 0);
-        } else if (packet->type == INPUT_AXIS_MODE) {
+        } else if (packet->type == INPUT_STICK_BITS) {
             if (desktop_active == PATH_DIRECT_USB)
-                axis_mode = packet->value;
+                stick_resolution = packet->value;
             else if (app_config.mode == MODE_RADIO)
                 queue_command(&radio_command_queue, packet->bytes, REPORT_SIZE);
         }

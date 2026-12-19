@@ -8,7 +8,8 @@ typedef struct {
 
 enum { AXIS_MODE_DEFAULT = 2, AXIS_MODE_MAX = 5 };
 
-/* One mask and saturation limit per mode. Both filters use mode 2 as the fallback. */
+/* One mask and saturation limit per resolution code. The main MCU sends
+ * codes 1 to 5 for 8, 10, 12, 9 and 11 bits; code 2 is the fallback. */
 static const AxisMode axis_table[AXIS_MODE_MAX + 1] = {
     {0xffc0, 0x7fc0}, {0xff00, 0x7f00}, {0xffc0, 0x7fc0},
     {0xfff0, 0x7fd0}, {0xff80, 0x7f80}, {0xffe0, 0x7fc0}

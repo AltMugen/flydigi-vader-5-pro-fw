@@ -22,11 +22,11 @@ CROSSINGS = {
     "controller": """
         desktop_timer: clear_desktop desktop_empty record_desktop send_consumer
                        send_keyboard send_mouse send_system stage_desktop
-        parse_input: clear_desktop desktop_empty forward_ef memcmp memcpy memset
+        parse_input: clear_desktop desktop_empty forward_dinput memcmp memcpy memset
                      merge_desktop queue_command stage_desktop
         send_frame: rf_set_channel
         stage_ee: clear_extra memcpy
-        stage_ef: memcpy
+        stage_dinput: memcpy
         uart_irq: memset uart_clear_parity_error uart_is_parity_error
     """,
     "dongle": """

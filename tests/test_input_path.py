@@ -26,7 +26,7 @@ class UsbCall(Routine):
 def initial():
     ram = initial_ram()
     ram[offset("desktop_active")] = 1  # direct USB path
-    ram[offset("axis_mode")] = 2  # stock axis mode
+    ram[offset("stick_resolution")] = 2  # stock axis mode
     return ram
 
 

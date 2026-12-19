@@ -16,7 +16,7 @@ typedef struct {
 } Pending;
 
 typedef enum {
-    REPLY_NONE, REPLY_QUEUED, REPLY_TIMED, REPLY_SPECIAL, REPLY_SHORT
+    REPLY_NONE, REPLY_QUEUED, REPLY_TIMED, REPLY_VIBRATION, REPLY_SHORT
 } ReplyKind;
 
 /* A USB request can reuse a slot while its previous occupant awaits an ACK. */
@@ -129,10 +129,10 @@ void schedule_response(void)
     } else if (cmd) {
         select_response(REPLY_QUEUED);
         prepare_reply(cmd->data, cmd->length);
-    } else if (special_packet_ready) {
-        select_response(REPLY_SPECIAL);
-        prepare_reply(special_packet.bytes, special_output_length);
-        special_packet_ready = 0;
+    } else if (vibration_ready) {
+        select_response(REPLY_VIBRATION);
+        prepare_reply(vibration_packet.bytes, vibration_length);
+        vibration_ready = 0;
     } else {
         select_response(REPLY_SHORT);
         short_reply();

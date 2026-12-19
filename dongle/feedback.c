@@ -45,7 +45,7 @@ void queue_output(u8 enabled)
 static inline Command *front_output(void)
 {
     Command *cmd = queue_front(&radio_tx_queue);
-    return cmd->data[offsetof(Report, command)] == CMD_OUTPUT ? cmd : NULL;
+    return cmd->data[offsetof(Report, command)] == CMD_XINPUT_RUMBLE ? cmd : NULL;
 }
 
 static inline u8 cache_rumble(void)
@@ -74,7 +74,7 @@ u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
     output_frame_length = RUMBLE_BYTES;
     cmd->sync[0] = SYNC_FIRST;
     cmd->sync[1] = SYNC_SECOND;
-    cmd->command = CMD_OUTPUT;
+    cmd->command = CMD_XINPUT_RUMBLE;
     cmd->low_frequency = left;
     cmd->high_frequency = right;
     cmd->extra[0] = extra0;
@@ -96,7 +96,7 @@ void usb_changed(UsbStatus status)
         repeat_length = RUMBLE_BYTES;
         initial->sync[0] = SYNC_FIRST;
         initial->sync[1] = SYNC_SECOND;
-        initial->command = CMD_OUTPUT;
+        initial->command = CMD_XINPUT_RUMBLE;
         initial->low_frequency = 0x30;
         initial->high_frequency = 0x30;
         const size_t offset = offsetof(RumbleCommand, extra);

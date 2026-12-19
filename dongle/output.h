@@ -13,7 +13,7 @@ typedef union {
     RumbleCommand rumble;
 } OutputBuffer;
 
-extern OutputBuffer output_data, special_packet;
-extern u8 output_frame_length, special_packet_ready, special_output_length;
+extern OutputBuffer output_data, vibration_packet;
+extern u8 output_frame_length, vibration_ready, vibration_length;
 
 #endif

@@ -13,7 +13,7 @@ typedef enum { MOTION_IDLE, MOTION_WAIT, MOTION_REPEAT } MotionState;
 STATIC_ASSERT(motion_state_size, sizeof(MotionState) == 1);
 
 extern InputBuffer input_buffer;
-extern u8 input_ready, ef_ready, ef_data[40], axis_filter_mode;
+extern u8 input_ready, dinput_ready, dinput_data[40], stick_resolution;
 extern u8 desktop_idle_frames, dirty_groups;
 extern u16 input_expiry_ticks;
 extern u8 version_reply_needed;

@@ -20,8 +20,8 @@ typedef enum {
 
 static ReconnectState reconnect_state;
 static u8 usb_report_len;
-OutputBuffer output_data, special_packet;
-u8 output_frame_length, special_packet_ready, special_output_length;
+OutputBuffer output_data, vibration_packet;
+u8 output_frame_length, vibration_ready, vibration_length;
 
 /* Select the USB OUT format after inspecting the two prefix bytes. */
 typedef union {
@@ -108,13 +108,13 @@ void handle_output(const u8 *src, u32 len)
             }
             memcpy(output_data.bytes, host_frame.bytes, n);
             output_frame_length = n + RF_TRAILER_SIZE;
-            if (cmd == CMD_SPECIAL) {
+            if (cmd == CMD_VIBRATION) {
                 if (output_frame_length <= MAX_OUTPUT_LENGTH) {
-                    memcpy(special_packet.bytes, output_data.bytes, output_frame_length);
-                    special_output_length = output_frame_length;
-                    special_packet_ready = 1;
+                    memcpy(vibration_packet.bytes, output_data.bytes, output_frame_length);
+                    vibration_length = output_frame_length;
+                    vibration_ready = 1;
                 }
-            } else if (cmd == CMD_OUTPUT_TIMED) {
+            } else if (cmd == CMD_HAPTIC_STREAM) {
                 save_pending(output_data.bytes, output_frame_length);
             } else
                 queue_output(1);

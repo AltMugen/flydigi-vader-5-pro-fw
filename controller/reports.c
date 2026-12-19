@@ -13,10 +13,10 @@ static union {
     Report report;
 } host_frame;
 
-u8 axis_mode = 2;
+u8 stick_resolution = 2;
 
 /* Report state shared between UART reception and radio transmission. */
-static ReportCache ef_cache, ee_cache;
+static ReportCache dinput_cache, ee_cache;
 u16 report_timeout;
 
 _attribute_ram_code_sec_ void decay(void)
@@ -25,10 +25,10 @@ _attribute_ram_code_sec_ void decay(void)
         last_report_length = 0;
 }
 
-_attribute_ram_code_sec_ void stage_ef(const Report *p)
+_attribute_ram_code_sec_ void stage_dinput(const Report *p)
 {
-    ef_cache.report = *p;
-    ef_cache.pending = 1;
+    dinput_cache.report = *p;
+    dinput_cache.pending = 1;
 }
 
 _attribute_ram_code_sec_ void stage_ee(const Report *packet)
@@ -94,7 +94,7 @@ void handle_output(const u8 *src, u32 len)
     if (!p[0] && p[1] == XINPUT_OUTPUT_SIZE) {
         report->sync[0] = SYNC_FIRST;
         report->sync[1] = SYNC_SECOND;
-        report->command = CMD_OUTPUT;
+        report->command = CMD_XINPUT_RUMBLE;
         report->checksum = report_checksum(p);
         remember_output(report, REPORT_SIZE);
         uart_reply(REPORT_SIZE, p);
@@ -115,24 +115,24 @@ void handle_output(const u8 *src, u32 len)
 
 void clear_pending(void)
 {
-    ef_cache.pending = 0;
+    dinput_cache.pending = 0;
     ee_cache.report.input.groups = GROUP_GAMEPAD;
     ee_cache.pending = 0;
 }
 
-void forward_ef(void)
+void forward_dinput(void)
 {
-    send_controller(ef_cache.report.bytes, REPORT_SIZE);
-    ef_cache.pending = 0;
+    send_controller(dinput_cache.report.bytes, REPORT_SIZE);
+    dinput_cache.pending = 0;
 }
 
 /* Refresh only the stream already queued for this tick. With an empty
  * slot, interleave fresh EF samples with the latest gamepad state. */
-ReportCache *select_report(const Packet *staged, u8 last_ef)
+ReportCache *select_report(const Packet *staged, u8 last_dinput)
 {
     if (staged) {
-        ReportCache *cache = staged->report.command == CMD_EF ? &ef_cache : &ee_cache;
+        ReportCache *cache = staged->report.command == CMD_DINPUT ? &dinput_cache : &ee_cache;
         return cache->pending ? cache : NULL;
     }
-    return ef_cache.pending && !last_ef ? &ef_cache : &ee_cache;
+    return dinput_cache.pending && !last_dinput ? &dinput_cache : &ee_cache;
 }

@@ -1,0 +1,218 @@
+# Protocol notes
+
+What the two Telink chips say to their neighbours, and where each fact comes
+from. The radio chip in the controller talks to the main MCU over UART, to the
+receiver over 2.4 GHz and to a PC over USB when the cable is plugged in. The
+receiver talks to the controller over the radio and to the PC over USB.
+
+Sources:
+
+- **code** — this repository; the layouts live in `common/protocol.h`.
+- **main** — the reconstruction of the main MCU firmware 7.2.2.8 on the
+  `main-mcu-7.2.2.8` branch. Its names are the reconstruction's own guesses.
+- **openflydigi** — <https://github.com/mkaliaha/openflydigi>, `PROTOCOL.md`.
+
+Anything not marked otherwise is from the code.
+
+## The 32-byte frame
+
+Every command and report is one 32-byte frame, on UART, in the radio payload
+and in the USB reports alike.
+
+| Offset | Meaning |
+| --- | --- |
+| 0, 1 | `5A A5` |
+| 2 | command |
+| 3… | payload |
+| 31 | sum of bytes 2 to 30, modulo 256 |
+
+Host commands put a length in byte 3. It counts the payload plus two
+(openflydigi). The chips here do not check it, except where noted below.
+
+A few replies use a shorter checksum and zero padding: `F3` puts it in
+byte 8 and `E0` sums bytes 2 to 8 into byte 9.
+
+## Commands the Telink chips act on
+
+| Command | Name in the code | Handled by |
+| --- | --- | --- |
+| `EE` | `CMD_INPUT` | both, see below |
+| `EF` | `CMD_DINPUT` | forwarded; the receiver keeps the latest one |
+| `BA` | `CMD_XINPUT_RUMBLE` | built by the chip from an XInput motor report |
+| `E0` | `CMD_VERSION` | answered by the chip itself |
+| `F3` | `CMD_MODE` | radio test mode: tone, power, channel |
+| `F8`, `F9` | `CMD_CHANNEL_STATS`, `CMD_CHANNEL_REPORT` | channel statistics |
+| `FA` | `CMD_REPORT_STATS` | report statistics |
+| `FB` | `CMD_PACKET_COUNTS` | sent and received packet counts |
+| `01` | `CMD_DEVICE_INFO` | passed on; the receiver adds its version to the reply |
+| `12`, `53`, `57` | see "Haptics" | passed on, with special delivery rules |
+
+Everything else that starts with `5A A5` is passed to the main MCU unchanged
+and its reply is passed back.
+
+### `EE`: input and link control
+
+Byte 3 selects the format.
+
+| Byte 3 | Direction | Meaning |
+| --- | --- | --- |
+| `01` | main → radio | XInput report in bytes 4 to 23. Used only on the cable. |
+| `04` | main → radio | Start a new pairing. The radio chip forgets the receiver. Main sends it on its pairing signal. |
+| `06` | both | Stick resolution code in byte 4, see below. |
+| `10` | main → radio | Full input, 28 bytes, see below. |
+| `20` | main → radio | Byte 4 switches the USB pull-up on or off. |
+| `F0` | radio → main | Link status, see below. |
+
+**Stick resolution.** Codes 1 to 5 mean 8, 10, 12, 9 and 11 bits (main). The
+radio chip masks the low bits of each axis accordingly (`common/axes.c`). Main
+sends its setting when the link comes up and answers a request with byte 4
+equal to 1.
+
+**Link status.** Byte 4 is the transport, 1 for USB and 2 for radio. Byte 5 is
+the peer state: 0 unsynced, 1 synced, 2 no receiver. Bytes 6 and 7 are the
+radio firmware version. Main stores the version and drives its pairing state
+and the display from this frame (main).
+
+**Full input.** Offsets are from byte 3 of the frame.
+
+| Offset | Field |
+| --- | --- |
+| 0 | `10` |
+| 1 | groups present: 1 gamepad, 2 mouse, 4 keyboard, 8 consumer keys, 16 system keys |
+| 2, 3 | XInput buttons |
+| 4 | M1 to M6, Menu and Mode, one bit each from bit 0 (main) |
+| 5 | mouse wheel (main) |
+| 6, 7 | left and right trigger |
+| 8 to 15 | left X, left Y, right X, right Y, 16 bits each |
+| 16 | mouse buttons |
+| 17 to 20 | mouse X and Y movement |
+| 21 | keyboard modifiers |
+| 22 to 24 | three keys |
+| 25 | consumer keys, one bit per usage of USB report 4 |
+| 26, 27 | system keys, 14 bits of USB report 5 |
+
+The main branch names bytes 25 and 26 the other way round. The names here
+follow the USB report descriptors in `common/usb.c`.
+
+### `EF`: DInput report
+
+Sent by main in place of the full input when the host asked for it (main).
+The radio chip forwards it without reading it.
+
+| Offset in frame | Field |
+| --- | --- |
+| 3 to 10 | left X, left Y, right X, right Y, signed 16 bits |
+| 11 to 14 | buttons |
+| 15, 16 | triggers |
+| 17 to 22 | gyroscope, three axes |
+| 23 to 28 | accelerometer, three axes |
+| 30 | flags: 1 raw axes, 2 right trigger digital, 4 left trigger digital |
+
+### Haptics
+
+| Command | Payload from byte 4 | Notes |
+| --- | --- | --- |
+| `12` vibration | left, right, two more bytes | No reply. |
+| `53` haptic mode | area, channel, mode, parameters | Reply carries a status. |
+| `57` haptic stream | flags, then samples | At least 25 payload bytes, so byte 3 is 27. No reply. |
+| `BA` XInput rumble | low and high frequency motor at bytes 3 and 4 | Main stops the motors itself after 100 ticks without a repeat (main). |
+
+Fields of `53` (main):
+
+- **area** — 0 stores the mode in the active profile, 1 overrides it until the
+  stream stops.
+- **channel** — 0 left, 1 right, 2 both; add `10` for the grip motors, without
+  it the trigger motors.
+- **mode** — triggers: 0 off, 1 program, 2 wave, 3 stream, 4 effect. Grips:
+  0 off, 1 wave, 2 stream.
+
+The radio chip in the controller watches `53` with area 1. While any motor is
+in a stream mode it drops XInput motor reports from the host, so that a game's
+rumble does not fight the stream. The flags clear 50 ms after the last `57`.
+
+The receiver delivers the three commands differently: `12` replaces any
+earlier undelivered `12`, `57` goes into a four-slot table and is sent once,
+and everything else is queued.
+
+### Commands main handles
+
+Passed through by the Telink chips. From the main branch; listed here so that
+a capture can be read.
+
+| Command | Meaning |
+| --- | --- |
+| `01`, `04`, `07`, `0F` | versions, serial number, mapping version, product |
+| `10`, `1C` | read and claim control by a third-party program |
+| `11` | DInput reports on or off |
+| `1D`, `1E`, `1F` | reboot, power off, test sequence |
+| `20` | key events |
+| `A0` | options |
+| `A1` to `A4`, `A7`, `AF` | profile list, select, read, write, save, reset |
+| `FA`, `FE` | factory command, change model |
+
+## Radio
+
+One packet is a length byte, a kind byte and a body.
+
+| Kind (low 4 bits) | Body |
+| --- | --- |
+| 1 pairing | receiver ID and controller token, 32 bits each |
+| 2 data | a 32-byte frame, then the sequence byte and the hop status byte |
+
+Bit 7 of the kind byte marks a fast frame. During synchronisation a data
+packet carries `AA` in place of the frame.
+
+Pairing uses a fixed access code built from `39517695` and tag `71`. Data
+packets use the receiver's own ID with tag `77`. The controller echoes the
+receiver's sequence number in the penultimate byte.
+
+There are ten data channels chosen from a list of fifteen. The controller
+counts misses per channel and replaces one that reaches 160. The hop status
+byte carries the handshake for that change; it uses the values `F0` and `AB`
+and toggles bit 7. The exact sequence is not written down here yet.
+
+The controller sends about once a millisecond and the receiver answers in the
+same slot. The receiver restarts its 1 ms timer on each valid frame so that
+its tick falls 380 µs after it.
+
+## USB
+
+Endpoints: 1 XInput in, 2 keyboard, mouse, consumer and system reports, 3 the
+32-byte frames to the host, 4 vendor reports, 5 XInput out, 6 the 32-byte
+frames from the host.
+
+An XInput motor report (`00 08 …`) is wrapped into `BA` and repeated every
+50 ms while a motor runs, then twice more after both stop.
+
+### Firmware update
+
+Vendor reports are 64 bytes: report ID 5, a command, a 16-bit length, data.
+
+| Command | Meaning |
+| --- | --- |
+| 1 | Device information: signature and CRC of the running image |
+| 2 | Update. Length `FF01` begins, `FF02` ends, anything else is data |
+
+A data report carries up to three blocks of 20 bytes: a 16-bit index, 16 bytes
+and a CRC-16 (polynomial `A001`, start `FFFF`) over the first 18.
+
+The flash holds two 64 KiB slots. The image goes into the idle slot, with its
+first 16 bytes written last. At the end the chip checks the CRC of the whole
+image, erases the marker `KNLT` at byte 8 of the old slot and restarts. A
+session that takes longer than 120 s ends with status 13. Other statuses: 1 bad
+index, 3 bad block CRC, 4 header read-back failed, 7 bad image CRC, 9 bad
+length, 10 missing marker, 11 bad image size.
+
+## Not understood yet
+
+None of the three sources explains these. They most likely come from Flydigi's
+PC software, so a USB capture would be the way to settle them.
+
+- The controller forwards host reports starting `AA AB 11` (`controller/reports.c`).
+- The receiver re-enumerates on USB after three XInput motor reports with the
+  values `AB BA`, `BA AB`, `AB BA` (`dongle/output.c`).
+- XInput motor values `AA AA` and `BB BB` skip the repeat logic (`dongle/feedback.c`).
+- When USB becomes active the receiver queues motor values `30 30` with 254
+  repeats (`dongle/feedback.c`).
+- A receiver ID of 32 is rejected as unpaired (`controller/link.c`).
+- The bytes `00 02 FE` in the receiver's `FA` report (`dongle/cycle.c`).

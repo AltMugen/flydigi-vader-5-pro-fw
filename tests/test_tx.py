@@ -93,7 +93,7 @@ def setup(vm, kind, slot):
     ram[offset("radio_link_state")] = 3
     ram[offset("peer_synced")] = 1
     ram[offset("app_config")] = 1
-    ram[offset("last_ef")] = int(kind == EE)
+    ram[offset("last_dinput")] = int(kind == EE)
     vm.input(ram, EE, 1)
     vm.input(ram, EF, 1)
     if slot is None:
