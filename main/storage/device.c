@@ -506,11 +506,26 @@ static void enqueue_mapping(void)
     mapping_enqueue(slot, data, cache_size());
 }
 
-static void enqueue_active_mapping(void)
+static int enqueue_active_mapping(void)
 {
-    if (unlikely(!cache_active()))
-        return;
+    if (!cache_active())
+        return -1;
     enqueue_mapping();
+    return 0;
+}
+
+static bool fits_gyro(uint16_t size)
+{
+    if (size <= sizeof(gyro))
+        return true;
+    return false;
+}
+
+static bool has_bytes(uint16_t required, uint16_t size)
+{
+    if (required - size <= 0)
+        return true;
+    return false;
 }
 
 void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
@@ -526,7 +541,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
         }
         break;
     case KEY_IMU:
-        if (data && EXPECT(size <= sizeof(gyro), 0.4))
+        if (data && fits_gyro(size))
             memcpy(&gyro, data, size);
         if (delay != NO_SAVE)
             schedule_write(key, data, size, delay);
@@ -547,7 +562,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             schedule_write(key, data, size, delay);
         break;
     case KEY_SLOT:
-        if (data && EXPECT(size != 0, 0.3)) {
+        if (data && has_bytes(sizeof(config.slot), size)) {
             config.slot = *bytes;
             notify_mapping();
         }
@@ -563,7 +578,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             cancel_write(key);
         break;
     case KEY_MODE:
-        if (data && EXPECT(size != 0, 0.3)) {
+        if (data && has_bytes(sizeof(config.mode), size)) {
             config.mode = normalize_mode(*bytes);
             link.mode = config.mode;
         }
@@ -626,26 +641,38 @@ static void reset_slot_records(uint8_t slot)
     delete_profile(mapping, lighting, audio);
 }
 
+static int check_slot(uint8_t mask)
+{
+    if (mask >= 4)
+        return -1;
+    return 0;
+}
+
+static bool matching_write(int active, RecordId pending, RecordId key)
+{
+    if (active > 0 && pending == key)
+        return true;
+    return false;
+}
+
 void reset_config(uint8_t mask)
 {
     uint8_t global = 0, slots = 0, calibration = 0;
-    uint8_t last = 3;
+    int last = 3;
     if (mask >= RESET_WITH_PAIRING) {
         global = slots = 1;
-        if (unlikely(mask == RESET_WITH_CALIBRATION))
+        if (mask == RESET_WITH_CALIBRATION)
             calibration = 1;
         else if (mask == RESET_WITH_PAIRING)
             last = 7;
     } else if (mask == RESET_GLOBAL) {
         global = 1;
-    } else if (likely(mask < 4)) {
+    } else if (check_slot(mask) == 0) {
         uint8_t lighting = KEY_LIGHTING + mask;
         cache_cancel(mask);
-        /* The single-slot path clears lighting writes with a conditional store. */
         for (uint8_t i = 0; i < WRITE_CAPACITY; ++i) {
             PendingWrite *p = &manager.pending[i];
-            if (EXPECT(p->active != 0, 0.6) &&
-                unlikely(p->key == lighting))
+            if (matching_write(p->active, p->key, lighting))
                 p->active = 0;
         }
         cancel_write(KEY_AUDIO + mask);
@@ -661,7 +688,7 @@ void reset_config(uint8_t mask)
     }
     if (slots) {
         /* The pairing reset also clears the four additional profile slots. */
-        for (uint8_t i = 0; i <= last; ++i)
+        for (int i = 0; i <= last; ++i)
             reset_slot_records(i);
     }
     if (calibration) {
