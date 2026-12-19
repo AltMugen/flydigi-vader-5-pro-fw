@@ -3,16 +3,12 @@
 #include "receiver.h"
 #include "scheduler.h"
 
-u16 timer_period = 1000;
-static u16 normal_frames, fast_frame_total;
-u8 data_frame_seen, response_sync_seen;
-u32 active_tx_total;
 PacketCounts tx_rx_counts;
 static u8 reply_bytes[MAX_OUTPUT_LENGTH];
 static u8 reply_size;
 
 /* The shortest data frame carries RF_SYNC and the two trailer bytes. */
-enum { MIN_BODY_LENGTH = 1 + RF_TRAILER_SIZE };
+enum { MIN_BODY_LENGTH = 1 + RF_TRAILER_SIZE, TICK_AFTER_FRAME_US = 380 };
 
 void prepare_reply(u8 *p, u8 n)
 {
@@ -25,16 +21,12 @@ void prepare_reply(u8 *p, u8 n)
     memcpy(reply_bytes, p, n);
 }
 
-static void restart_timer(u8 fast)
+/* Align the 1 ms tick to the controller: it next fires shortly after this frame. */
+static void restart_timer(void)
 {
-    /* Both frame types restart timer 0 at the same offset. */
-    timer_period = 380;
-    if (fast)
-        ++fast_frame_total;
-    else
-        ++normal_frames;
     timer_stop(TIMER0);
-    timer0_set_mode(TIMER_MODE_SYSCLK, TIMER_COUNTS_PER_MS - timer_period * TIMER_COUNTS_PER_US,
+    timer0_set_mode(TIMER_MODE_SYSCLK,
+                    TIMER_COUNTS_PER_MS - TICK_AFTER_FRAME_US * TIMER_COUNTS_PER_US,
                     TIMER_COUNTS_PER_MS);
     timer_start(TIMER0);
 }
@@ -57,8 +49,7 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     u8 n = packet->radio_length - 1;
     if (n < MIN_BODY_LENGTH || n > sizeof packet->body)
         return 0;
-    data_frame_seen = 1;
-    restart_timer((type & RF_FLAGS_MASK) == RF_FAST_FRAME);
+    restart_timer();
     if (pairing)
         expire_pairing();
     response.type = RF_KIND_DATA;
@@ -74,8 +65,6 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     /* A short frame can place the sequence before the start of the payload. */
     u8 *frame_bytes = (u8 *)&response;
     frame_bytes[offsetof(Response, payload) + size - RF_TRAILER_SIZE] = sequence;
-    if (response.payload[0] == SYNC_FIRST && response.payload[1] == SYNC_SECOND)
-        response_sync_seen = 1;
     response.length = size + 1;
     response.dma_length = response.length + 1;
     stage_response();

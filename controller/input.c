@@ -1,6 +1,5 @@
 /* Parse UART input and dispatch controller reports. */
-#include "timer.h"
-#include "uart.h"
+#include "driver.h"
 #include "app.h"
 #include "tx.h"
 #include "report_cache.h"
@@ -9,16 +8,11 @@
 #include <string.h>
 
 static XReport last_xinput_report;
-u8 short_report[7];
 u8 last_report_length;
 /* A single UART interrupt can invalidate a foreground packet copy. */
 volatile u8 uart_revision;
 
-u8 default_input_mode = 1;
-
 static Command command_storage[COMMAND_SLOTS];
-static Command reply_storage[COMMAND_SLOTS];
-static Queue uart_reply_queue = QUEUE_INIT(reply_storage);
 Queue radio_command_queue = QUEUE_INIT(command_storage);
 
 static void send_gamepad(const FullInput *p)
@@ -65,12 +59,12 @@ static void dispatch_report(Report *packet)
             forward_ef();
     } else if (packet->command == CMD_INPUT) {
         if (packet->type == INPUT_XINPUT) {
+            /* The radio carries gamepad state only in full input reports. */
             if (desktop_active == PATH_DIRECT_USB) {
                 XReport *short_packet = &packet->short_input.pad;
                 filter_axes(short_packet->axes, axis_mode);
                 send_xinput((u8 *)short_packet, XINPUT_SIZE);
-            } else
-                stage_xinput(&packet->short_input.pad);
+            }
         } else if (packet->type == INPUT_FORGET_PEER) {
             if (app_config.mode == MODE_RADIO)
                 app_config.forget_peer = 1;
@@ -84,7 +78,7 @@ static void dispatch_report(Report *packet)
             } else
                 stage_ee(packet);
         } else if (packet->type == INPUT_USB_PULLUP) {
-            set_usb_pullup(packet->value != 0);
+            usb_dp_pullup_en(packet->value != 0);
         } else if (packet->type == INPUT_AXIS_MODE) {
             if (desktop_active == PATH_DIRECT_USB)
                 axis_mode = packet->value;
@@ -105,29 +99,11 @@ _attribute_ram_code_sec_ int parse_input(void)
         report_checksum(raw) != raw[REPORT_SIZE - 1])
         return 0;
 
-    memcpy(last_uart_input, raw, REPORT_SIZE);
     Report packet;
     memcpy(packet.bytes, raw, REPORT_SIZE);
     dispatch_report(&packet);
     ++uart_revision;
     return 1;
-}
-
-_attribute_ram_code_sec_ void send_reply(void)
-{
-    if (queue_size(&uart_reply_queue)) {
-        u8 msg[REPORT_SIZE] = {0};
-        Command *first = queue_front(&uart_reply_queue);
-        if (first->length > REPORT_SIZE)
-            first->length = REPORT_SIZE;
-        memcpy(msg, first->data, first->length);
-        msg[REPORT_SIZE - 1] = report_checksum(msg);
-        uart_reply(REPORT_SIZE, msg);
-        queue_pop(&uart_reply_queue);
-    } else if (uart_reply_pending == 1) {
-        uart_reply_pending = 0;
-        uart_reply(REPORT_SIZE, uart_reply_buffer);
-    }
 }
 
 _attribute_ram_code_sec_ void uart_irq(void)
@@ -147,7 +123,6 @@ _attribute_ram_code_sec_ void uart_irq(void)
 void reset_queues(void)
 {
     queue_reset(&radio_command_queue);
-    queue_reset(&uart_reply_queue);
 }
 
 int report_changed(const u8 *report, u8 n)

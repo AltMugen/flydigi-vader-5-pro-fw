@@ -9,16 +9,14 @@ UsbStatus usb_enabled;
 static UsbStatus previous_usb;
 u16 report_count, sent_total, busy_count;
 u32 report_time;
-u8 received;
 static u8 link_active;
 static volatile u8 link_tick_ready;
 static LinkPhase link_phase = LINK_STARTUP;
 static u16 startup_delay = STARTUP_TICKS;
 static u16 disconnect_delay;
-u16 link_events, rx_valid_total, tx_count, rx_frame_irqs, rx_bad_checksums;
-u16 io_counter_12;
-static u16 fast_slot_count, slow_ticks;
-static u32 stats_start_tick;
+/* Frames accepted in the current one-second window. */
+u16 rx_valid_total;
+static u32 window_start_tick;
 
 void init_io_receiver(void)
 {
@@ -35,24 +33,9 @@ void service_link(void)
         link_tick_ready = 0;
         schedule_response();
     }
-    if (received)
-        received = 0;
-    if (clock_time_exceed(stats_start_tick, 1000000)) {
-        stats_start_tick = clock_time();
-        reset_io_stats();
-        link_events = 0;
+    if (clock_time_exceed(window_start_tick, 1000000)) {
+        window_start_tick = clock_time();
         rx_valid_total = 0;
-        tx_count = 0;
-        rx_frame_irqs = 0;
-        rx_bad_checksums = 0;
-        io_counter_12 = 0;
-        fast_slot_count = 0;
-        slow_ticks = 0;
-    }
-    if (pairing_time && clock_time_exceed(pairing_time, settings.pair_timeout_s * 1000000)) {
-        pairing_time = 0;
-        pairing = 0;
-        pair_state = 0;
     }
 }
 
@@ -91,7 +74,7 @@ static inline void detach_usb(void)
 
 static inline int refresh_link(void)
 {
-    /* service_link clears the frame count once per statistics window. */
+    /* service_link clears the frame count once per second. */
     link_active = rx_valid_total != 0;
     if (!link_active)
         return 0;
@@ -157,16 +140,8 @@ _attribute_ram_code_sec_ void timer_tick(void)
 {
     tick_link();
     tick_input();
-    if (!pairing) {
-        if (hold_ticks)
-            --hold_ticks;
-        if (link_established) {
-            tick_connected();
-            if (timer_period == 500)
-                ++fast_slot_count;
-            else
-                ++slow_ticks;
-            link_tick_ready = 1;
-        }
+    if (!pairing && link_established) {
+        tick_connected();
+        link_tick_ready = 1;
     }
 }

@@ -3,11 +3,7 @@
 #include "app.h"
 #include "usb_endpoint.h"
 #include "report_cache.h"
-#include "io_stats.h"
 #include <string.h>
-
-/* One-second USB statistics, shared by both targets. */
-u16 usb_counter, window_events, input_stats[4], stats_slot_06;
 
 u8 last_radio_report[REPORT_SIZE];
 

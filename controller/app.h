@@ -17,7 +17,6 @@ void radio_init(void);
 void radio_irq(void);
 
 /* channels.c */
-u8 next_channel(u8 option, u8 index);
 u8 status_byte(void);
 void link_ack(const u8 *p);
 void score_channels(void);
@@ -41,7 +40,6 @@ int clear_receiver_id(void);
 void select_direct(void);
 void update_path(void);
 void desktop_timer(void);
-void set_usb_pullup(int on);
 void track_output(const u8 *p, u32 len);
 void expire_output(void);
 int output_active(void);
@@ -61,9 +59,7 @@ void uart_irq(void);
 /* cache.c */
 void decay(void);
 void stage_ef(const Report *p);
-void stage_xinput(const XReport *p);
 void stage_ee(const Report *packet);
-void request_reboot(void);
 void clear_pending(void);
 void forward_ef(void);
 

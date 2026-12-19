@@ -1,30 +1,14 @@
-/* Controller radio setup and frame checks. */
+/* Controller radio setup, transmission and interrupts. */
 #include "driver.h"
 #include "app.h"
 #include "tx.h"
 #include "radio.h"
-#include "radio_frame.h"
 
 volatile u16 rx_window_timeouts;
-u16 rx_bad_checksums;
 int power_ctrl_state;
 volatile u32 tx_power_timer;
 volatile u32 rx_window = 350;
 RxBuffer receive_buffer _attribute_aligned_(4);
-
-_attribute_ram_code_sec_ void frame_sum(u8 *data)
-{
-    const short end = data[RF_LENGTH_OFFSET] - 1;
-    u8 sum = 0;
-    for (u8 i = 0; i < end; ++i)
-        sum += data[RF_KIND_OFFSET + i];
-    data[RF_KIND_OFFSET + end] = sum;
-}
-
-_attribute_ram_code_sec_ int verify_frame(const u8 *data)
-{
-    return frame_checksum_error(data);
-}
 
 _attribute_ram_code_sec_ void radio_init(void)
 {

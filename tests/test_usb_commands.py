@@ -129,7 +129,7 @@ def tone(linked):
         ram[TONE:TONE + 4] = bytes([phase, channel, level, 0xA7])
         ram[REQUEST - RAM:REQUEST - RAM + 7] = bytes([0x5A, 0xA5, 0xF3, 4, op, power, 37])
         result = linked.run(ram, busy)
-        assert symbols["report_mode"] in linked.visited
+        assert symbols["reply_test_mode"] in linked.visited
         writes, state, calls = result
 
         accepted = op <= 3 and power < 64

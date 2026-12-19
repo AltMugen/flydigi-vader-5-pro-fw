@@ -1,11 +1,9 @@
-/* UART DMA receive and transmit buffers. */
+/* UART DMA receive and transmit frames. */
 #include <string.h>
 #include "driver.h"
 #include "app.h"
 
-u8 uart_reply_buffer[128];
 UartReport uart_rx_frame = {.n = 0};
-u8 uart_reply_pending;
 static UartReport uart_tx_frame;
 
 _attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)

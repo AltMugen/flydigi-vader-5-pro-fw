@@ -20,20 +20,15 @@ STATIC_ASSERT(app_config_size, sizeof(AppConfig) == 16 && offsetof(AppConfig, mo
 /* Offsets in the 20-byte flash record read at SETTINGS_BASE. */
 typedef struct {
     u32 id;
-    u8 reserved_4[5], tx_power, pair_power, option_11;
-    u8 reserved_12, xtal_cap, reserved_14, link_option;
-    u8 reserved_16[4];
+    u8 reserved_4[5], tx_power, pair_power, reserved_11[2];
+    u8 xtal_cap, reserved_14[6];
 } TxSettings;
 STATIC_ASSERT(tx_settings_size, sizeof(TxSettings) == 20 && offsetof(TxSettings, id) == 0 &&
                                     offsetof(TxSettings, tx_power) == 9 &&
                                     offsetof(TxSettings, pair_power) == 10 &&
-                                    offsetof(TxSettings, xtal_cap) == 13 &&
-                                    offsetof(TxSettings, link_option) == 15);
-
-enum { DEFAULT_LINK_OPTION = 8 };
+                                    offsetof(TxSettings, xtal_cap) == 13);
 
 extern AppConfig app_config;
 extern TxSettings tx_settings;
-extern u8 radio_link_option;
 
 #endif

@@ -4,8 +4,7 @@
 #include "platform.h"
 
 /* Slot counts must be powers of two: queue_slot masks the 8-bit cursors,
- * which wrap at 256. Stock used 12 slots with a mask of 11, so only eight
- * were distinct and a burst overwrote live entries. */
+ * which wrap at 256. */
 enum { COMMAND_SLOTS = 8, COMMAND_REPEATS = 2 };
 #define IS_POWER_OF_TWO(n) ((n) > 0 && ((n) & ((n) - 1)) == 0)
 STATIC_ASSERT(command_slots, IS_POWER_OF_TWO(COMMAND_SLOTS));

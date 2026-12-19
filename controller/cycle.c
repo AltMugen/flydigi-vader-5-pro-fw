@@ -8,17 +8,12 @@
 #include "test_mode.h"
 
 u32 system_notify_time, sample_start;
-static u32 stats_tick;
-u16 event_count_07, event_count_08;
-u16 unknown_interval_value_11, unknown_interval_value_12, unknown_interval_value_13;
 
 static u32 channel_stats_tick;
 static ConnectionStatus last_connection_status = STATUS_UNSET;
 u8 link_status_reports;
 
 u8 startup_pending;
-
-u16 event_count_09;
 
 /* A change of mode triggers an EE/F0 report. */
 static ControllerMode previous_mode = MODE_RADIO;
@@ -153,21 +148,6 @@ static inline void service_controller(void)
         process_tone();
 }
 
-static void reset_stats(void)
-{
-    if (!clock_time_exceed(stats_tick, 1000 * 1000))
-        return;
-    stats_tick = clock_time();
-    reset_io_stats();
-    event_count_07 = 0;
-    event_count_08 = 0;
-    event_count_09 = 0;
-    rx_bad_checksums = 0;
-    unknown_interval_value_11 = 0;
-    unknown_interval_value_12 = 0;
-    unknown_interval_value_13 = 0;
-}
-
 static void check_sleep(void)
 {
     if (app_config.mode == MODE_EMI || gpio_read(GPIO_PB0))
@@ -189,5 +169,4 @@ void run_cycle(void)
     service_controller();
     if (app_config.mode != MODE_EMI)
         notify_controller();
-    reset_stats();
 }

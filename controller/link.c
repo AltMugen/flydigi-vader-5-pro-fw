@@ -8,11 +8,9 @@
 #include "test_mode.h"
 #include "storage.h"
 
-u32 link_tick;
-u8 pairing_enabled, link_waiting, link_seen;
+u8 pairing_enabled, link_seen;
 static u8 previous_seq;
 static volatile u16 peer_miss_count;
-u32 reply_total, rx_valid_count;
 volatile TxPhase transmit_state = TX_IDLE;
 static const void *volatile rf_tx_source;
 static volatile u8 last_ef = 1;
@@ -21,16 +19,13 @@ static u8 pair_flag;
 static u8 peer_id_valid;
 static u8 pair_save_pending;
 u8 peer_synced;
-u16 connect_timer;
 u16 active_ticks;
 u8 remote_seq_advanced;
 static u8 rf_active_frame_type;
 
 RadioLinkState radio_link_state = LINK_INITIAL;
-u32 link_since;
 static u8 link_rx_seq;
 static u32 got_response;
-u8 payload_seen;
 
 PacketCounts packet_counter;
 
@@ -68,12 +63,8 @@ void init_link(void)
     if (!pairing_enabled) {
         radio_link_state = LINK_PAIRED;
         rx_window = PAIRED_RX_WAIT;
-        link_since = clock_time();
-        connect_timer = 0;
-        link_tick = clock_time();
     } else {
         radio_link_state = LINK_PAIRING;
-        link_since = clock_time();
     }
 
     transmit_state = TX_IDLE;
@@ -98,15 +89,8 @@ static void retire(void)
                 rx_window = PAIRED_RX_WAIT;
                 link_seen = 1;
                 end_pairing();
-                if (!pairing_enabled) {
-                    connect_timer = 0;
-                    link_tick = clock_time();
-                }
             }
-            queue_reset(&short_queue);
         } else if (radio_link_state == LINK_PAIRED) {
-            if (rf_active_frame_type)
-                queue_pop(&short_queue);
             link_seen = 1;
         }
         rf_active_frame_type = 0;
@@ -246,10 +230,8 @@ static _attribute_ram_code_sec_ void dispatch(void)
 
 _attribute_ram_code_sec_ void tx_timer(void)
 {
-    if (!peer_synced)
-        link_waiting = 1;
-    else if (radio_link_state == LINK_PAIRED && active_ticks)
-        rf_hop_position = next_channel(0, rf_hop_position);
+    if (peer_synced && radio_link_state == LINK_PAIRED && active_ticks)
+        rf_hop_position = next_hop(rf_hop_position);
     dispatch();
 }
 
@@ -259,7 +241,6 @@ _attribute_ram_code_sec_ void receive_payload(const Packet *p)
     u8 n = len - 1;
     if (n > sizeof p->body)
         return;
-    payload_seen = 1;
     if (len > RF_TRAILER_SIZE)
         link_rx_seq = p->body[len - 1 - RF_TRAILER_SIZE];
     if (previous_seq != link_rx_seq) {
@@ -315,11 +296,7 @@ _attribute_ram_code_sec_ int accept_link(const PairPacket *p)
             return 1;
         }
     } else if (radio_link_state == LINK_PAIRED && rf_active_frame_type == RF_KIND_DATA) {
-        ++reply_total;
-        if (p->kind == RF_KIND_DATA) {
-            ++rx_valid_count;
-            return 1;
-        }
+        return p->kind == RF_KIND_DATA;
     }
     return 0;
 }

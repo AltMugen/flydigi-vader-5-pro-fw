@@ -4,6 +4,7 @@
 #include "receiver.h"
 #include "reports.h"
 #include "scheduler.h"
+#include "test_mode.h"
 
 static ReconnectState reconnect_state;
 static u8 usb_report_len;
@@ -85,7 +86,7 @@ void handle_output(const u8 *src, u32 len)
                 receiver_config.channel_stats = 0;
             }
         } else if (cmd == CMD_MODE)
-            report_mode(&host_frame.mode);
+            reply_test_mode(&host_frame.mode);
         else if (cmd == CMD_VERSION)
             version_reply_needed = 1;
         else {

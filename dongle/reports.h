@@ -21,7 +21,6 @@ STATIC_ASSERT(input_buffer_size, sizeof(InputBuffer) == 36);
 extern InputBuffer input_buffer;
 extern UsbStatus usb_enabled;
 extern u8 input_ready, ef_ready, ef_data[40];
-extern u8 raw_size;
 extern u8 desktop_idle_frames, dirty_groups;
 extern u16 input_expiry_ticks;
 extern u8 channel_samples, version_reply_needed;
@@ -41,7 +40,6 @@ void count_report(ReportEvent event);
 typedef enum { MOTION_IDLE, MOTION_WAIT, MOTION_REPEAT } MotionState;
 
 extern MotionState motion_state;
-extern u32 motion_first_tick;
 
 void reset_motion(void);
 void service_motion(void);
@@ -68,7 +66,6 @@ extern OutputBuffer output_data, special_packet;
 extern u8 output_frame_length, special_packet_ready, special_output_length;
 extern u16 remaining_repeats;
 
-void report_mode(const ModeRequest *request);
 void queue_output(u8 enabled);
 void handle_rumble(void);
 u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2);

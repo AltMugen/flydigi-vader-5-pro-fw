@@ -6,7 +6,6 @@ DMA and radio start calls are recorded without modeling hardware or timing.
 import struct
 from itertools import product
 
-from io_stats import check_io_stats
 from match import TARGET
 from tc32 import IO, RAM, Routine, firmware, initial_ram, offset, symbols, u
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1
@@ -121,24 +120,17 @@ def usb(trace, ram, busy=False, *, endpoint=3, tick=0):
 
 
 def input_timers(trace):
-    # Only expiry of the second timer clears the 35-byte buffer.
-    # Check all surrounding RAM, including the next counter.
-    start = offset("secondary")
-    for delay, timeout in product((0, 1, 2, 0xFFFF), repeat=2):
+    # Expiry forgets the last report length. Check all surrounding RAM.
+    for delay in (0, 1, 2, 0xFFFF):
         ram = bytearray([0xA5]) * 0x4000
         struct.pack_into("<H", ram, offset("input_expiry_ticks"), delay)
-        struct.pack_into("<H", ram, offset("secondary_delay"), timeout)
         want = ram[:]
         if delay:
             struct.pack_into("<H", want, offset("input_expiry_ticks"), delay - 1)
         if delay == 1:
             want[offset("last_radio_length")] = 0
-        if timeout:
-            struct.pack_into("<H", want, offset("secondary_delay"), timeout - 1)
-        if timeout == 1:
-            want[start:start + 35] = bytes(35)
         trace.run("tick_input", ram)
-        assert ram == want, (delay, timeout)
+        assert ram == want, delay
 
 
 def link_timers(trace):
@@ -148,16 +140,15 @@ def link_timers(trace):
     assert struct.unpack_from("<H", initial(), startup)[0] == 60000
 
     # A nonzero frame count keeps refreshing the disconnect timer until
-    # service_link clears the statistics window, even across clock wrap.
+    # service_link clears it once per second, even across clock wrap.
     for start in (0, 0xFFFF0000):
         ram = initial()
         struct.pack_into("<H", ram, offset("rx_valid_total"), 256)
-        struct.pack_into("<I", ram, offset("stats_start_tick"), start)
+        struct.pack_into("<I", ram, offset("window_start_tick"), start)
         for elapsed in (16000000, 16000001):
             tick = (start + elapsed) & 0xFFFFFFFF
-            writes, _ = trace.run("service_link", ram, tick=tick)
+            trace.run("service_link", ram, tick=tick)
             present = elapsed == 16000000
-            check_io_stats(writes, not present)
             assert struct.unpack_from("<H", ram, offset("rx_valid_total"))[0] == (256 if present else 0)
             _, calls = trace.run("tick_link", ram)
             assert calls == ([("pullup", 0xB5)] if present else [])
@@ -224,9 +215,7 @@ def forwarding(trace):
                         bad_crc=crc, bad_length=length)
         valid = not (crc or length)
         assert len(calls) == int(valid)
-        assert ram[offset("rx_bad_checksums")] == int(not valid)
         assert ram[offset("ef_ready")] == int(valid)
-        assert ram[offset("fast_frame_total" if fast else "normal_frames")] == int(valid)
         # EF has no application checksum gate. A busy EP3 consumes the flag.
         assert usb(trace, ram, busy) == (packet if valid and not busy else b"")
         assert ram[offset("ef_ready")] == 0
@@ -245,7 +234,7 @@ def frame_lengths(trace):
     """The on-air length must fit the body before any handler copies it."""
     heads = (b"\x5a\xa5\xef", b"\x00\x14", b"\x5a\xa5\x53\x01", b"\x5a\xa5\xee\x10\x1f")
     volatile = [slice(offset("slots"), offset("slots") + 2 * SLOT_BYTES)]
-    for name, size in (("rx_slot_index", 4), ("frame", 4), ("rx_frame_irqs", 2), ("phase", 1)):
+    for name, size in (("rx_slot_index", 4), ("frame", 4), ("phase", 1)):
         volatile.append(slice(offset(name), offset(name) + size))
     for head, n in product(heads, (0, 1, 2, 35, 36, 40, 41, 62)):
         ram = initial()
@@ -263,18 +252,11 @@ def frame_lengths(trace):
 
 
 def frame_status(trace):
-    # Only an accepted frame resets the idle timer. The TX sync marker
-    # describes the reply and survives a following response.
+    # Only an accepted frame resets the idle timer.
     ram = initial()
-    reply = offset("reply_bytes")
-    for prefix, bad, seen in ((b"AB", True, 0), (b"AB", False, 0),
-                              (b"\x5a\xa5", False, 1), (b"AB", False, 1)):
-        ram[reply:reply + 2] = prefix
-        ram[offset("reply_size")] = 5
+    for bad in (True, False):
         struct.pack_into("<I", ram, offset("idle_time_ms"), 19)
         receive(trace, ram, bytes([0xAA, 0, 0]), bad_crc=bad)
-        assert ram[offset("data_frame_seen")] == int(not bad)
-        assert ram[offset("response_sync_seen")] == seen
         assert struct.unpack_from("<I", ram, offset("idle_time_ms"))[0] == (19 if bad else 0)
 
 
@@ -333,8 +315,6 @@ def raw_input(trace):
     data = bytes([0, 20]) + bytes(range(2, 20))
     for length in (22, 24):
         receive(trace, ram, data + bytes(length - 20))
-        # The size is updated before comparing the 20-byte report.
-        assert ram[offset("raw_size")] == length
         assert ram[offset("input_ready")] == int(length == 22)
         assert ram[offset("raw_cache"):offset("raw_cache") + 20] == data
         ram[offset("input_ready")] = 0
@@ -401,7 +381,6 @@ def motion_limits(trace):
             assert bool(endpoint_payload(writes, 1)) == sent
             assert ram[offset("motion_state")] == int(triggered) + int(sent)
             if sent:
-                assert struct.unpack_from("<I", ram, offset("motion_first_tick"))[0] == start
                 assert struct.unpack_from("<I", ram, offset("motion_step_tick"))[0] == tick
 
     # Step 199 still sends a report. Busy EP1 also ends the repeat sequence.

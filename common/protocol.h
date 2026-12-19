@@ -3,12 +3,6 @@
 #include <stddef.h>
 #include "platform.h"
 
-static inline void put_le16(u8 *dst, u16 value)
-{
-    dst[0] = value;
-    dst[1] = value >> 8;
-}
-
 /* Names describe the observed wire format. The byte count passed to
  * byte_sum excludes both sync bytes and the checksum at the end. */
 enum {

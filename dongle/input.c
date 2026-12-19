@@ -4,21 +4,17 @@
 #include "receiver.h"
 #include "reports.h"
 #include "scheduler.h"
-#include "legacy.h"
 #include "axes.h"
 #include "report_cache.h"
 
-u8 default_input_mode = 1;
 u8 axis_filter_mode = 2;
 u8 input_ready, ef_ready, ef_data[40];
 u8 version_reply_needed;
 static VersionReply version_buffer;
 u8 desktop_idle_frames, dirty_groups;
 static u32 desktop_timer_tick;
-u8 secondary[REPLY_CAPACITY];
 static u8 last_radio_length;
 u16 input_expiry_ticks;
-u16 secondary_delay;
 
 /* The motion cache stores Y before X for each stick. */
 typedef union {
@@ -33,16 +29,9 @@ STATIC_ASSERT(stick_order, sizeof(StickState) == 8 && offsetof(StickState, lx) =
 static StickState previous_axes, stick_positions;
 MotionState motion_state;
 static u8 motion_step_count;
-u32 motion_first_tick;
 static u32 motion_tick, motion_step_tick;
 
-LegacyInput controller_state;
 InputBuffer input_buffer;
-
-void init_input_state(void)
-{
-    reset_legacy_input(&controller_state, default_input_mode);
-}
 
 enum { MOTION_INTERVAL_US = 1000, MOTION_REPEAT_STEPS = 200, MOTION_THRESHOLD = 100 };
 
@@ -64,7 +53,6 @@ void service_motion(void)
         return;
     if (phase == MOTION_WAIT) {
         if (clock_time_exceed(motion_tick, MOTION_INTERVAL_US)) {
-            motion_first_tick = motion_tick;
             set_axes(stick_positions.values, axes, axis_filter_mode, 1);
             put_axes(axes);
             send_xinput(input_buffer.raw, XINPUT_SIZE);
@@ -168,9 +156,6 @@ void tick_input(void)
 {
     if (input_expiry_ticks && !--input_expiry_ticks)
         last_radio_length = 0;
-    if (secondary_delay && !--secondary_delay) {
-        memset(secondary, 0, sizeof secondary);
-    }
 }
 
 void stage_input(void)

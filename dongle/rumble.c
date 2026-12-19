@@ -88,11 +88,6 @@ u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
     return cache_rumble();
 }
 
-void report_mode(const ModeRequest *request)
-{
-    reply_test_mode(request);
-}
-
 void usb_changed(UsbStatus status)
 {
     if (last_host_status == USB_INITIAL && status == USB_ACTIVE) {

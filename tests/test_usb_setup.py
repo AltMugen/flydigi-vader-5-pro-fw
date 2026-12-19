@@ -70,9 +70,8 @@ def check_set_report():
 
 def check():
     linked = Setup(firmware())
-    for initial, mode in product((0, 0x35, 0x80, 0xFF), (0, 1, 2)):
+    for initial in (0, 0x35, 0x80, 0xFF):
         ram = bytearray([0x59]) * 0x4000
-        ram[offset("default_input_mode")] = mode
         result = linked.run(ram, initial)
         writes, state, analog = result
         assert analog == [(0x0B, initial | 0x80)]
@@ -82,18 +81,13 @@ def check():
         (callback,) = unpack_from("<I", state, offset("set_report_callback"))
         assert callback == (symbols["usb_callback"] | 1)
         assert unpack_from("BB", state, offset("usb_tx_queue") + 6) == (0, 0)
-        report = offset("controller_state")
-        assert unpack_from("<4H", state, report + 8) == (128,) * 4
-        assert state[report + 44] == (0xA5, 3, 0x59)[mode]
         if TARGET == "controller":
-            assert not state[offset("pending_xinput_report")]
-            assert not state[offset("pending_short")]
             assert not state[offset("ef_cache") + 32]
             assert not state[offset("ee_cache") + 32]
             assert state[offset("ee_cache") + 4] == 1  # gamepad only
         else:
             assert state[offset("ef_ready")] == 0x59
-    print(f"{TARGET} USB setup: FIFO order, endpoint mask, callback, pull-up and input state matched")
+    print(f"{TARGET} USB setup: FIFO order, endpoint mask, callback, pull-up and report caches matched")
 
 
 if __name__ == "__main__":

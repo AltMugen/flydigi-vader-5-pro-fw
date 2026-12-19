@@ -9,7 +9,7 @@ u32 pairing_access_code = DEFAULT_PAIR_ID;
 u8 pairing = 1;
 u8 pair_state;
 static u8 confirmations, recent_pair_rssi;
-u32 peer, pairing_time;
+u32 peer;
 static u32 last_id, pairing_started, smoothed_rssi;
 int (*pair_callback)(const PairPacket *);
 
@@ -116,9 +116,4 @@ void init_receiver(void)
     }
     if (settings.rssi_threshold == FLASH_ERASED_BYTE)
         settings.rssi_threshold = 0;
-    if (!settings.pair_timeout_s || settings.pair_timeout_s == FLASH_ERASED_BYTE)
-        settings.pair_timeout_s = 30;
-    /* The default matches a B80 power code. No later read is visible. */
-    if (!settings.power || settings.power == FLASH_ERASED_BYTE)
-        settings.power = RF_POWER_N0p22dBm;
 }

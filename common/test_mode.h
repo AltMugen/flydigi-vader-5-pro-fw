@@ -66,34 +66,7 @@ static inline void process_tone(void)
     }
 }
 
-static inline int can_set_mode(u8 command)
-{
-    if (command == TONE_EXIT || command == TONE_SET || command == TONE_STOP)
-        return 1;
-    return 0;
-}
-
-/* A valid query returns the current settings without scheduling a tone. */
-static inline void reply_test_mode(const ModeRequest *request)
-{
-    ModeReply reply = {.sync = {SYNC_FIRST, SYNC_SECOND}, .command = CMD_MODE, .length = 6};
-    u8 power = 0, channel = 0;
-    u8 accepted = 0;
-    const int command = request->operation;
-    if (command >= TONE_EXIT && command <= TONE_QUERY && request->power < 64) {
-        accepted = 1;
-        if (can_set_mode(command))
-            accepted = set_test_mode(command, request->power, request->channel);
-    }
-
-    read_mode(&power, &channel);
-    reply.accepted = accepted;
-    reply.enabled = test_mode_active();
-    reply.power = power;
-    reply.channel = channel;
-    const u8 *data = (const u8 *)&reply;
-    reply.checksum = byte_sum(data + offsetof(ModeReply, command), reply.length);
-    send_controller(data, sizeof reply);
-}
+/* Answer an F3 request from the host with the resulting tone settings. */
+void reply_test_mode(const ModeRequest *request);
 
 #endif

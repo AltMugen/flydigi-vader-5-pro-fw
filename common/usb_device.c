@@ -13,7 +13,6 @@ void setup_usb(void)
     gpio_set_func(GPIO_DM, DM);
     gpio_set_input_en(GPIO_DP | GPIO_DM, 1);
     usb_dp_pullup_en(1);
-    init_input_state();
 #ifdef F5_CONTROLLER
     clear_pending();
 #endif

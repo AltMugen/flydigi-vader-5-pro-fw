@@ -12,7 +12,6 @@ STATIC_ASSERT(route_buffers, sizeof ef_data >= sizeof(((Packet *)0)->body) &&
                                  REPORT_SIZE + RF_TRAILER_SIZE == sizeof(((Packet *)0)->body));
 
 static XReport last_gamepad;
-u8 raw_size;
 static u8 raw_cache[XINPUT_SIZE];
 u8 channel_samples;
 DiagnosticReport channel_stats_report;
@@ -136,7 +135,7 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             input_expiry_ticks = REPORT_HOLD_TICKS;
         }
         if (report->command == CMD_EF) {
-            /* Preserve the original copy length and single shared EF buffer. */
+            /* The trailer travels with the report in the one EF buffer. */
             memcpy(ef_data, p, n);
             ef_ready = 1;
         } else if (report->command == CMD_INPUT && report->type == INPUT_FULL) {
@@ -151,12 +150,10 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         motion_state = MOTION_IDLE;
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);
-        raw_size = n;
         if (!memcmp(raw_cache, p, sizeof raw_cache))
             return;
         memcpy(raw_cache, p, sizeof raw_cache);
         memcpy(input_buffer.raw, p, n);
         input_ready = 1;
     }
-    received = 1;
 }

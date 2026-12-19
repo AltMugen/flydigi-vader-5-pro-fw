@@ -9,7 +9,6 @@ const char version_strings[] _attribute_session_(".sdk_version") =
 
 ReceiverConfig receiver_config;
 u8 link_code = RF_SYNC;
-u16 hold_ticks = 2000;
 
 int main(void)
 {

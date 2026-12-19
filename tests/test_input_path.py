@@ -166,12 +166,10 @@ def input_transitions(raw):
             msg[31] = (sum(msg[2:31]) + (1 if i % 23 == 0 else 0)) & 255
             ram[offset("desktop_active")] = direct
             ram[region("uart_rx_frame", 36)] = struct.pack("<I", 32) + msg
-            previous = ram[region("last_uart_input", 32)]
             sent = parser.invoke(ram, 1, i % 5 == 1, tick)
             ep2 = timer.invoke(ram, 2, i % 7 == 1, tick)
             valid = i % 23 != 0
             assert parser.result == valid
-            assert ram[region("last_uart_input", 32)] == (msg if valid else previous)
             if sent:
                 assert direct == 1 and valid and i % 5 != 1 and len(sent) == 20
             if ep2:

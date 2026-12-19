@@ -4,7 +4,6 @@
 #include "reports.h"
 
 volatile u8 channel_index;
-volatile u8 hop_option = HOP_TOGGLE_BIT;
 u8 last_request, last_rx_rssi;
 
 void update_channel(u8 *data, u8 n)

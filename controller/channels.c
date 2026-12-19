@@ -9,11 +9,6 @@ static u8 scan_round_count;
 u8 target_channel_index = 0xff;
 HopState hop_state = HOP_IDLE;
 
-_attribute_ram_code_sec_ u8 next_channel(u8 option, u8 index)
-{
-    return next_hop(option, index);
-}
-
 static void advance_handshake(void)
 {
     u8 index = target_channel_index;

@@ -3,7 +3,6 @@
 
 #include "app.h"
 #include "hopping.h"
-#include "io_stats.h"
 
 enum { RECEIVER_VERSION_LO = 0x85, RECEIVER_VERSION_HI = 0x04 };
 enum { TIMER_COUNTS_PER_US = SYSTEM_CLOCK_HZ / 1000000, TIMER_COUNTS_PER_MS = SYSTEM_CLOCK_HZ / 1000 };
@@ -40,19 +39,18 @@ STATIC_ASSERT(rx_slot_size, sizeof(RxSlot) == RX_SLOT_BYTES);
 typedef struct {
     u32 id;
     u16 reserved_4, pair_code;
-    u8 reserved_8[4], rssi_threshold, pair_timeout_s;
-    u8 reserved_14[2], power, direct_id, reserved_18[2];
+    u8 reserved_8[4], rssi_threshold, reserved_13[4];
+    u8 direct_id, reserved_18[2];
 } ReceiverSettings;
 STATIC_ASSERT(receiver_settings_layout,
               sizeof(ReceiverSettings) == 20 && offsetof(ReceiverSettings, id) == 0 &&
                   offsetof(ReceiverSettings, pair_code) == 6 &&
                   offsetof(ReceiverSettings, rssi_threshold) == 12 &&
-                  offsetof(ReceiverSettings, pair_timeout_s) == 13 &&
-                  offsetof(ReceiverSettings, power) == 16 && offsetof(ReceiverSettings, direct_id) == 17);
+                  offsetof(ReceiverSettings, direct_id) == 17);
 
 extern ReceiverSettings settings;
 extern volatile u32 receiver_id;
-extern u32 pairing_access_code, peer, pairing_time;
+extern u32 pairing_access_code, peer;
 extern u8 pairing, pair_state;
 extern int (*pair_callback)(const PairPacket *);
 
@@ -86,12 +84,9 @@ typedef enum { CHANNEL_INDEX = 1, CHANNEL_NUMBER = 2 } ChannelQuery;
 STATIC_ASSERT(link_phase_size, sizeof(LinkPhase) == 1);
 enum { STARTUP_TICKS = 60000, DISCONNECT_TICKS = 2000 };
 extern TxPhase phase;
-extern u8 link_established, received;
-extern u8 data_frame_seen, response_sync_seen;
-extern u16 timer_period, hold_ticks;
+extern u8 link_established;
 extern volatile int idle_time_ms;
-extern u32 active_tx_total;
-extern volatile u8 channel_index, hop_option;
+extern volatile u8 channel_index;
 extern u8 last_request, last_rx_rssi;
 
 void setup_radio(void);
@@ -109,8 +104,6 @@ void timer_tick(void);
 
 /* Link statistics. */
 extern PacketCounts tx_rx_counts;
-extern u16 rx_valid_total, rx_frame_irqs, tx_count, link_events;
-/* No use beyond the one-second reset at these zero-based positions is known. */
-extern u16 io_counter_12;
+extern u16 rx_valid_total;
 
 #endif

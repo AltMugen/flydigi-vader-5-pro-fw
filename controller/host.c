@@ -9,8 +9,6 @@ static DesktopPath previous_path = PATH_UNSET;
 static u8 repeat_counter, output_flags;
 static u32 repeat_time;
 
-u8 uart_status;
-u8 last_uart_input[REPORT_SIZE];
 static u8 output_copy[REPORT_SIZE];
 static u32 output_start_tick;
 
@@ -41,11 +39,6 @@ _attribute_ram_code_sec_ void desktop_timer(void)
         record_desktop(index, &desktop_input, &desktop_reported);
         return;
     }
-}
-
-void set_usb_pullup(int on)
-{
-    usb_dp_pullup_en(on);
 }
 
 void track_output(const u8 *p, u32 len)
@@ -104,8 +97,6 @@ void configure_uart(void)
     uart_mask_tx_done_irq_enable();
     uart_mask_error_irq_enable();
     reg_irq_mask |= FLD_IRQ_UART_EN;
-    uart_status = 0;
-    uart_reply_pending = 0;
 }
 
 /* When both motors stop, send two more copies of the stop report. */
@@ -162,7 +153,7 @@ void update_path(void)
     }
     if (previous_path != desktop_active) {
         if (previous_path == PATH_DIRECT_USB)
-            request_reboot();
+            start_reboot();
         previous_path = desktop_active;
     }
 }

@@ -84,15 +84,12 @@ def check():
             if option != 255:
                 expected.append(("trim", option))
             else:
-                record[9:12] = bytes([43, 191, 168])
-            assert state[symbols["radio_link_option"] - RAM] == (8 if option == 255 else option)
+                record[9:11] = bytes([43, 191])
         else:
             if device == ERASED:
                 record[17] = 0
             if option == 255:
                 record[12] = 0
-            if option in (0, 255):
-                record[13], record[16] = 30, 0xA4
             code = device if record[17] == 1 else access_code(record[:4])
             assert word(state, "receiver_id") == code
             pair = 0x39517695

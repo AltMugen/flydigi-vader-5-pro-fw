@@ -5,7 +5,6 @@ intercepted in Unicorn. No clock, device or radio access. byte_sum executes norm
 import random
 import struct
 
-from io_stats import check_io_stats, stats_tick
 from tc32 import Routine, firmware, offset, region, symbols, u
 
 from unicorn.arm_const import (
@@ -97,9 +96,7 @@ class Cycle(Routine):
         self.accept = accept
         self.c.mem_write(0x800508, bytes([gpio]))
         self.c.mem_write(0x800740, struct.pack("<I", tick))
-        start = struct.unpack_from("<I", ram, stats_tick - 0x840000)[0]
-        writes, out = self.call(bytes(ram))
-        check_io_stats(writes, ((tick - start) & 0xFFFFFFFF) > 16000000)
+        _, out = self.call(bytes(ram))
         first = ("expire_output", "poll_usb", "service_vendor", "update_path")
         assert [e[0] for e in self.events[:4]] == [symbols[name] for name in first]
         return self.events, out
@@ -112,7 +109,7 @@ def check():
         ram = bytearray(rng.randbytes(0x4000))
         struct.pack_into("<I", ram, offset("cpu_sleep_wakeup_and_longsleep"), symbols["cpu_sleep_wakeup_32k_rc"] | 1)
         tick = rng.getrandbits(32)
-        for name in ("system_notify_time", "sample_start", "channel_stats_tick", "stats_tick"):
+        for name in ("system_notify_time", "sample_start", "channel_stats_tick"):
             off = offset(name)
             delay = rng.choice([0, 8000000, 8000001, 16000000, 16000001, 0xFFFFFFFF])
             struct.pack_into("<I", ram, off, (tick - delay) & 0xFFFFFFFF)

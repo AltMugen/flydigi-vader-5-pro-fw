@@ -38,8 +38,6 @@ when an ACK arrives after reuse.
 
 ## Known behavior inherited from the factory builds
 
-- [Command queues](common/queue.c) index 12 slots with `i & 11`. Entries 4–7
-  overwrite 0–3. A full queue can still report success.
 - A busy [EP3](dongle/input.c) keeps queued replies and clears the pending EF
   report. A busy EP2 leaves desktop changes pending.
 - [Vendor replies](common/update.c) normally send 64 bytes on EP4. After a

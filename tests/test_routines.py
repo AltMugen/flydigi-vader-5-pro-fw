@@ -62,31 +62,6 @@ def report_cache():
     print(f"{TARGET} report cache: {cases} length, duplicate and payload change cases passed")
 
 
-def checksums():
-    encode, check = routine("frame_sum"), routine("verify_frame")
-    p = 0x1000
-    for n in range(256):
-        ram = bytearray(rng.randbytes(0x4000))
-        ram[p + 4] = n
-        want = ram[:]
-        want[p + 4 + n] = sum(ram[p + 5 : p + 4 + n]) & 255
-        compare(encode, ram, want, 0x840000 + p)
-        # The length-0 case writes the checksum on top of the length byte.
-        # The verifier skips lengths 0, 1 and 2 entirely.
-        for bad in (False, True):
-            msg = want[:]
-            if bad and n:
-                msg[p + 4 + n] ^= 1
-            msg[region("rx_bad_checksums", 2)] = b"\xff\xff" if n % 2 else b"\x14\x00"
-            expected = msg[:]
-            fail = int(bad and n > 2)
-            if fail:
-                v = int.from_bytes(msg[region("rx_bad_checksums", 2)], "little")
-                expected[region("rx_bad_checksums", 2)] = ((v + 1) & 0xFFFF).to_bytes(2, "little")
-            compare(check, msg, expected, 0x840000 + p, fail)
-    print("frame_sum and verify_frame: 256 lengths and 512 verification cases passed")
-
-
 def channels():
     ram = bytearray([0xCD]) * 0x4000
     want = ram[:]
@@ -140,32 +115,24 @@ class Hop(Routine):
 
 
 def hop_step():
-    # The controller calls a RAM helper. The receiver steps inside its timer callback.
-    controller = TARGET == "controller"
-    entry = symbols["next_channel" if controller else "tick_connected"]
-    vm = Hop(firmware(), entry)
+    # The receiver steps inside its timer callback. The controller inlines the step.
+    vm = Hop(firmware(), symbols["tick_connected"])
     cases = 0
-    phases = (None,) if controller else (0, 1, 3)
-    for option, index, phase in product((0, 0x80, 0xFF), (*range(11), 255), phases):
+    for index, phase in product((*range(11), 255), (0, 1, 3)):
         ram = bytearray(0x4000)
         expected = (index + 1) % len(DEFAULT_HOPS)
         calls = [("mod", index + 1, len(DEFAULT_HOPS))]
-        if controller:
-            vm.c.reg_write(UC_ARM_REG_R1, index)
-            want = ram
-        else:
-            ram[symbols["phase"] - RAM] = phase
-            ram[symbols["hop_option"] - RAM] = option
-            ram[symbols["channel_index"] - RAM] = index
-            want = ram[:]
-            want[symbols["channel_index"] - RAM] = expected
-            if phase != 1:
-                calls.append(("listen", expected))
+        ram[symbols["phase"] - RAM] = phase
+        ram[symbols["channel_index"] - RAM] = index
+        want = ram[:]
+        want[symbols["channel_index"] - RAM] = expected
+        if phase != 1:
+            calls.append(("listen", expected))
         vm.calls = []
-        compare(vm, ram, want, option, expected if controller else None)
+        compare(vm, ram, want)
         assert vm.calls == calls
         cases += 1
-    print(f"{TARGET} hop step: {cases} index, option and phase cases passed")
+    print(f"{TARGET} hop step: {cases} index and phase cases passed")
 
 
 def axes():
@@ -257,47 +224,12 @@ def handshake():
     )
 
 
-def input_defaults():
-    vm = routine("init_input_state")
-    slot = region("controller_state", 84)
-    for mode in range(256):
-        ram = bytearray(rng.randbytes(0x4000))
-        ram[symbols["default_input_mode"] - RAM] = mode
-        want = ram[:]
-        state = memoryview(want)[slot]
-        state[:4] = bytes(4)
-        state[8:16] = b"\x80\x00" * 4
-        state[31:35] = bytes(4)
-        state[36:38] = bytes(2)
-        if mode < 2:
-            state[44] = (0xA5, 3)[mode]
-        state[45:57] = bytes(12)
-        compare(vm, ram, want)
-    print(f"{TARGET} init_input_state: all 256 modes, including unchanged fields and neighboring RAM")
-
-
-def reports():
-    base, extra = routine("make_xinput"), routine("extend_xinput")
-    for _ in range(256):
-        ram = bytearray(rng.randbytes(0x4000))
-        want = ram[:]
-        v = ram[region("controller_state", 42)]
-        want[region("xinput_packet", 45)] = bytes([0, 20]) + v[40:42] + v[36:38] + v[8:16] + bytes(31)
-        compare(base, ram, want)
-        ram = want[:]
-        want[region("xinput_packet", 13, 14)] = v[28:31] + v[4:8] + v[16:20] + v[38:40]
-        compare(extra, ram, want)
-    print("make_xinput and extend_xinput: 256 input states passed for both stages")
-
-
 if __name__ == "__main__":
     channels()
-    hop_step()
+    if TARGET == "dongle":
+        hop_step()
     axes()
     repeat_clock()
     report_cache()
-    input_defaults()
     if TARGET == "controller":
-        reports()
         handshake()
-        checksums()

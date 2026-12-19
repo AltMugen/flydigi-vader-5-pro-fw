@@ -29,8 +29,8 @@ def U32(v):
 # Arguments used by the emulated call sites.
 ANALOG_WRITE = symbols["analog_write"]
 UART_REPLY = symbols["uart_reply"]
-RESTART = symbols["request_reboot"]
-VERSION, MODE = symbols["report_version"], symbols["report_mode"]
+RESTART = symbols["start_reboot"]
+VERSION, MODE = symbols["report_version"], symbols["reply_test_mode"]
 OTHER, REMEMBER = symbols["send_controller"], symbols["remember_output"]
 FILL_RANDOM, SET_CAP = symbols["fill_random"], symbols["rf_update_internal_cap"]
 FLASH_READ, FLASH_WRITE = symbols["flash_read_data"], symbols["flash_page_program"]
@@ -137,11 +137,10 @@ def settings():
         if record[13] != 0xFF:
             calls.append((SET_CAP, record[13]))
         assert trace == calls
-        for pos, default in ((9, 43), (10, 191), (11, 0xA8)):
+        for pos, default in ((9, 43), (10, 191)):
             if record[pos] == 0xFF:
                 record[pos] = default
         ram[region("tx_settings", 20)] = record
-        ram[offset("radio_link_option")] = 8 if record[15] == 0xFF else record[15]
         assert out == ram[: len(out)]
     vm.finish("load_settings")
 
@@ -292,7 +291,7 @@ def output():
         start = bytes.fromhex(prefix)
         ram[0x600:0x620] = start + rng.randbytes(32 - len(start))
         trace, out, *_ = vm.check(ram, SCRATCH, n)
-        assert out[region("host_frame", 45)] == bytes(45)
+        assert out[region("host_frame", 32)] == bytes(32)
         if n > 32:
             assert not trace
     vm.finish("handle_output")

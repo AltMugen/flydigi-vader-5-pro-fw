@@ -13,7 +13,7 @@ void tick_connected(void)
     commit_response();
     /* While transmitting, tx_done will resume listening. */
     int transmitting = phase == TX_SENDING;
-    channel_index = next_hop(hop_option, channel_index);
+    channel_index = next_hop(channel_index);
     if (!transmitting)
         listen();
 }
