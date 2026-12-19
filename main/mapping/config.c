@@ -1,5 +1,4 @@
 #include "layer.h"
-#include "compiler.h"
 #include "curves.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -403,39 +402,52 @@ static int rebuild_layer(uint8_t id)
     return 1;
 }
 
-static inline int read_header(MappingConfig *config, const uint8_t *data,
-                              uint32_t size, uint8_t *layers)
+static bool read_slot_header(const MappingConfig *config, const uint8_t *data,
+                             uint32_t size, uint8_t *layers)
 {
-    if (size < 12) {
-        puts("Error: Insufficient data for global header");
-        return 0;
-    }
-    memcpy(config->magic, data, sizeof config->magic);
-    memcpy(&config->version, data + 4, sizeof config->version);
-    config->slot_count = data[8];
-    memcpy(config->options, data + 9, sizeof config->options);
-
-    if (EXPECT(size < 20, 0.24)) {
-        puts("Error: Insufficient data for runtime policies");
-        return 0;
-    }
-    config->hold_ms = read_u16(data + 12);
-    config->double_ms = read_u16(data + 14);
-    memcpy(config->policy, data + 16, sizeof config->policy);
-
     if (!config->slot_count) {
         puts("Error: slot_count is 0");
-        return 0;
+        return false;
     }
     if (size < XMUL_LAYERS) {
         puts("Error: Insufficient data for slot header");
-        return 0;
+        return false;
     }
     *layers = data[XMUL_GLOBAL];
-    return 1;
+    return true;
 }
 
-static inline int apply_config(MappingConfig *config)
+static bool read_policy(MappingConfig *config, const uint8_t *data, uint32_t size)
+{
+    if (size < 20)
+        return false;
+    config->hold_ms = read_u16(data + 12);
+    config->double_ms = read_u16(data + 14);
+    memcpy(config->policy, data + 16, sizeof config->policy);
+    return true;
+}
+
+static bool read_header(MappingConfig *config, const uint8_t *data,
+                        uint32_t size, uint8_t *layers)
+{
+    if (size < 12) {
+        puts("Error: Insufficient data for global header");
+    } else {
+        memcpy(config->magic, data, sizeof config->magic);
+        memcpy(&config->version, data + 4, sizeof config->version);
+        config->slot_count = data[8];
+        memcpy(config->options, data + 9, sizeof config->options);
+
+        if (!read_policy(config, data, size)) {
+            puts("Error: Insufficient data for runtime policies");
+            return false;
+        }
+        return read_slot_header(config, data, size, layers);
+    }
+    return false;
+}
+
+static int apply_config(MappingConfig *config)
 {
     mapping_config = *config;
     int ok = rebuild_layer(0);
@@ -449,6 +461,19 @@ static inline int apply_config(MappingConfig *config)
     reset_actions(config, &runtime, NULL, NULL, 0);
     reset_curves();
     return ok;
+}
+
+static bool too_many_layers(uint8_t count)
+{
+    if (count > XMUL_MAX_LAYERS)
+        return true;
+    return false;
+}
+
+static unsigned first_layer_offset(MappingConfig *config, const uint8_t *data,
+                                   uint32_t size, uint8_t *layers)
+{
+    return read_header(config, data, size, layers) ? XMUL_LAYERS : 0;
 }
 
 int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
@@ -469,15 +494,15 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
     config->layer_count = 1;
 
     uint8_t layers;
-    if (!EXPECT_VALUE(read_header(config, data, size, &layers), 1, 0.42))
+    unsigned offset = first_layer_offset(config, data, size, &layers);
+    if (!offset)
         return 0;
 
-    unsigned offset = XMUL_LAYERS;
     switch (layers) {
     case 0:
         puts("Warning: Binary has 0 layers, setting to 1 (empty default layer).");
         config->layer_count = 1;
-        for (uint8_t i = 0; i < 4; ++i)
+        for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i)
             config->layers[i] = NULL;
         config->address = (uintptr_t)data;
         config->size = offset;
@@ -485,8 +510,9 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         break;
     default:
         config->layer_count = layers;
-        if (EXPECT(layers > 4, 0.45)) {
-            printf("Error: Layer count %u exceeds maximum %d\n", (unsigned)layers, 4);
+        if (too_many_layers(layers)) {
+            printf("Error: Layer count %u exceeds maximum %d\n",
+                   (unsigned)layers, XMUL_MAX_LAYERS);
             return 0;
         }
         config->address = (uintptr_t)data;
@@ -498,8 +524,8 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
                 return 0;
             }
 
-            uint8_t width = action_size(config->version);
-            unsigned step_size = width + 3;
+            uint8_t width = config->version >= 8 ? sizeof(Action) : sizeof(Action) - 1;
+            uint8_t step_size = width + 3;
             uint16_t activators = data[offset + 2] | (data[offset + 3] << 8);
             uint16_t macros = data[offset + 4] | (data[offset + 5] << 8);
             offset += XMUL_LAYER;
@@ -524,12 +550,12 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
                     return 0;
                 }
                 uint8_t count = data[offset + 4];
-                if (offset + XMUL_MACRO + step_size * count > size) {
+                if (offset + XMUL_MACRO + count * step_size > size) {
                     printf("Error: Insufficient data for macro %d (action_count=%d)\n",
-                           j, (unsigned)count);
+                           j, count);
                     return 0;
                 }
-                offset += XMUL_MACRO + step_size * count;
+                offset += XMUL_MACRO + count * step_size;
             }
 
             if (config->version >= 7) {
@@ -606,8 +632,8 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         break;
     }
 
-    if (!EXPECT_VALUE(load_gyro_mappings(data, offset, size, config->version,
-                                         config->layer_count), 1, 0.58))
+    if (!load_gyro_mappings(data, offset, size, config->version,
+                            config->layer_count))
         return 0;
     if (config->version >= 6 && offset < size) {
         if (!load_curves(data, offset, size) && config->version >= 10)

@@ -67,7 +67,7 @@ typedef struct {
     uint8_t layer_count;
     uintptr_t address;
     uint32_t size;
-    const uint8_t *layers[4];
+    const uint8_t *layers[XMUL_MAX_LAYERS];
 } MappingConfig;
 
 typedef struct {
