@@ -30,6 +30,7 @@ static inline int mode_for_switch(uint8_t position, uint8_t current)
 void set_test_mode(uint8_t enabled);
 uint8_t test_mode(void);
 uint8_t test_command(uint8_t command, const uint8_t *payload, uint8_t size);
+void update_link_flags(uint8_t flags);
 void set_dry_run(uint8_t enabled);
 uint8_t dry_run(void);
 void output_command(uint8_t command, const uint8_t *payload, uint8_t size);

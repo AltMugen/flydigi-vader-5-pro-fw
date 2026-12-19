@@ -1,5 +1,5 @@
 #include "log.h"
-#include "legacy.h"
+#include "transport.h"
 #include "command.h"
 #include <stdarg.h>
 #include <stdio.h>

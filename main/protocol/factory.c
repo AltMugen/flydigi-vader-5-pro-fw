@@ -1,7 +1,7 @@
 #include "system/scheduler.h"
 #include "factory.h"
 #include "command.h"
-#include "legacy.h"
+#include "transport.h"
 #include "log.h"
 #include "input/calibration.h"
 #include "system/device.h"

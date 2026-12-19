@@ -1,6 +1,6 @@
 #include "profiles.h"
 #include "command.h"
-#include "legacy.h"
+#include "transport.h"
 #include "log.h"
 #include "storage/cache.h"
 #include "storage/crc.h"

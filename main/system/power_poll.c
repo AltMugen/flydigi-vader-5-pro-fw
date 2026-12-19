@@ -3,7 +3,7 @@
 #include "lighting/display.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
-#include "protocol/legacy.h"
+#include "protocol/transport.h"
 #include "protocol/wake.h"
 #include <string.h>
 

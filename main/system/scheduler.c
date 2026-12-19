@@ -17,6 +17,7 @@
 #include "protocol/companion.h"
 #include "protocol/controller.h"
 #include "protocol/dock.h"
+#include "protocol/legacy.h"
 #include "protocol/transport.h"
 
 static uint8_t stage;

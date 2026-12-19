@@ -7,7 +7,7 @@
 #include "driver/delay.h"
 #include "haptics/pulse.h"
 #include "haptics/motor.h"
-#include "protocol/legacy.h"
+#include "protocol/transport.h"
 
 static uint8_t reboot, shut_down, sleep_changed;
 static uint8_t delayed, pairing;

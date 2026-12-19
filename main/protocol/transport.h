@@ -10,6 +10,15 @@ typedef struct {
     uint8_t rx_depth, tx_depth, priority_depth;
 } TransportStats;
 
+uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending);
+void start_companion_pairing(void);
+void set_companion_resolution(void);
+int peek_frame(uint8_t *out);
+int poll_frame(uint8_t *out);
+int send_depth(uint8_t priority);
+int send_capacity(uint8_t priority);
+void link_stats(TransportStats *stats);
+
 void reports_init(void);
 void report_start(void);
 void report_stop(void);

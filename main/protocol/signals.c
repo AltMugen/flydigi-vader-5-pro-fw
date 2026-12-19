@@ -1,7 +1,7 @@
 #include "signals.h"
 #include "command.h"
 #include "keyboard.h"
-#include "legacy.h"
+#include "transport.h"
 #include <stddef.h>
 
 static uint8_t pairing, connected, menu_home, factory;

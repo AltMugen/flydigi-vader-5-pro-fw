@@ -16,6 +16,9 @@
 #include "system/status.h"
 #include <string.h>
 
+typedef uint8_t Injection(uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
+                          uint8_t capacity, uint8_t *written);
+
 typedef struct {
     uint8_t id;
     Injection *run;

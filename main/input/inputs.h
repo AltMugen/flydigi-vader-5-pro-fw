@@ -115,6 +115,5 @@ void calibration_update(uint16_t elapsed, Inputs *inputs);
 void shortcuts_update(uint32_t elapsed, Inputs *inputs);
 void mapping_update(uint16_t elapsed, Inputs *inputs);
 void test_update(uint16_t elapsed, Inputs *inputs);
-void save_inputs(const Inputs *inputs);
 
 #endif

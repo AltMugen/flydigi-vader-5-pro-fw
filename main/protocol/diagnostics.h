@@ -3,9 +3,6 @@
 
 #include <stdint.h>
 
-typedef uint8_t Injection(uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
-                          uint8_t capacity, uint8_t *written);
-typedef uint8_t Snapshot(uint8_t *out, uint8_t capacity);
 typedef uint8_t Diagnostic(uint8_t op, const uint8_t *request, uint8_t size,
                            uint8_t *out, uint8_t capacity, uint8_t *written);
 
