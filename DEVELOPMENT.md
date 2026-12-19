@@ -39,8 +39,6 @@ when an ACK arrives after reuse.
 
 ## Known behavior inherited from the factory builds
 
-- A busy [EP3](dongle/input.c) keeps queued replies and clears the pending EF
-  report. A busy EP2 leaves desktop changes pending.
 - [Vendor replies](common/update.c) normally send 64 bytes on EP4. After a
   busy endpoint the retry sends only bytes 2–6.
 - [Receiver rumble](dongle/feedback.c) queues AA/AA and BB/BB separately.
