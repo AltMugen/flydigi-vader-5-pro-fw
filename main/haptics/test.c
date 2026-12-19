@@ -1,5 +1,4 @@
 #include "test.h"
-#include "compiler.h"
 #include "engine.h"
 #include "commands.h"
 
@@ -123,19 +122,24 @@ static void stream_frame(void)
     timed_motor(data);
 }
 
-/* The grip test ramps up for two seconds, holds for one and ramps down.
- * The trigger test sweeps from 60 to 150 Hz over the same five seconds. */
+/* Ramp up for two seconds, hold for one, then ramp down for two. */
+static void sweep_grips(void)
+{
+    unsigned level = strength;
+    if (sweep_time < 2000)
+        level = strength * sweep_time / 2000;
+    else if (sweep_time >= 3000)
+        level = strength - strength * (sweep_time - 3000) / 2000;
+    test_grips(sweep_channel == TEST_LEFT ? level : 0,
+               sweep_channel == TEST_RIGHT ? level : 0);
+}
+
 static void sweep_frame(void)
 {
-    if (EXPECT(sweep_channel == TEST_LEFT || sweep_channel == TEST_RIGHT, 0.28)) {
-        unsigned level = strength;
-        if (sweep_time < 2000)
-            level = strength * sweep_time / 2000;
-        else if (sweep_time >= 3000)
-            level = strength - strength * (sweep_time - 3000) / 2000;
-        test_grips(sweep_channel == TEST_LEFT ? level : 0,
-                   sweep_channel == TEST_RIGHT ? level : 0);
+    if (sweep_channel == TEST_LEFT || sweep_channel == TEST_RIGHT) {
+        sweep_grips();
     } else {
+        /* Sweep the trigger from 60 to 150 Hz over the same five seconds. */
         uint8_t data[1 + 3 * SAMPLES_PER_FRAME];
         data[0] = sweep_channel == TEST_RT ? STREAM_TRIGGERS | HAPTIC_RIGHT
                                            : STREAM_TRIGGERS | HAPTIC_LEFT;

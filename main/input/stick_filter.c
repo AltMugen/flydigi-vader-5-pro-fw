@@ -1,5 +1,4 @@
 #include "stick.h"
-#include "compiler.h"
 #include "startup/ram_calls.h"
 #include <stdbool.h>
 
@@ -48,6 +47,15 @@ static inline int16_t scale_axis(const StickCalibration *cal, unsigned i, int32_
     }
 }
 
+static bool update_center(StickCalibration *cal, unsigned i, int32_t span)
+{
+    if (span <= cal->tolerance) {
+        cal->center[i] = cal->axis[i].sum / cal->window;
+        return true;
+    }
+    return false;
+}
+
 /* During calibration the four axes can settle independently. */
 static inline void calibrate_axis(StickCalibration *cal, unsigned i, int32_t value)
 {
@@ -68,10 +76,8 @@ static inline void calibrate_axis(StickCalibration *cal, unsigned i, int32_t val
             reset_axis(axis, window);
         return;
     }
-    if (EXPECT(span <= cal->tolerance, 0.35)) {
-        cal->center[i] = axis->sum / window;
+    if (update_center(cal, i, span))
         cal->centered[i] = 1;
-    }
     reset_axis(axis, window);
 }
 
@@ -148,23 +154,19 @@ static inline int16_t suppress_jitter(int16_t value, int16_t previous)
     return INT16_MAX;
 }
 
-RAM_CODE void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, uint16_t ms)
+static void calibrate_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes,
+                             int32_t range)
 {
-    if (!cal || !raw || !axes)
-        return;
-    int32_t range = cal->default_range;
-    if (cal->previous_state != cal->calibrating)
-        cal->previous_state = cal->calibrating;
-
-    if (EXPECT(cal->calibrating != 0, 0.5)) {
-        for (uint8_t i = 0; i < 4; ++i) {
-            int32_t value = raw[i];
-            calibrate_axis(cal, i, value);
-            axes[i] = scale_axis(cal, i, value, range);
-        }
-        return;
+    for (uint8_t i = 0; i < 4; ++i) {
+        int32_t value = raw[i];
+        calibrate_axis(cal, i, value);
+        axes[i] = scale_axis(cal, i, value, range);
     }
+}
 
+static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes,
+                          int32_t range, uint16_t ms)
+{
     follow_center(cal, raw);
     for (uint8_t i = 0; i < 4; ++i)
         axes[i] = scale_axis(cal, i, raw[i], range);
@@ -175,4 +177,18 @@ RAM_CODE void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t 
         cal->previous[i] = output;
         axes[i] = output;
     }
+}
+
+RAM_CODE void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, uint16_t ms)
+{
+    if (!cal || !raw || !axes)
+        return;
+    int32_t range = cal->default_range;
+    if (cal->previous_state != cal->calibrating)
+        cal->previous_state = cal->calibrating;
+
+    if (cal->calibrating)
+        calibrate_sticks(cal, raw, axes, range);
+    else
+        filter_sticks(cal, raw, axes, range, ms);
 }
