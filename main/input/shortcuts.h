@@ -17,7 +17,8 @@ extern const Shortcut shortcuts[SHORTCUT_COUNT];
 
 uint8_t shortcut_button(uint8_t button);
 void remap_init(void);
-uint8_t remap_update(Buttons *buttons, int16_t sticks[4], uint8_t valid, uint32_t elapsed);
+uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4],
+                     uint8_t valid, int elapsed);
 void shortcuts_init(void);
 uint8_t shortcut_mode(uint8_t direction, uint8_t selector, uint8_t transport);
 int can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link);

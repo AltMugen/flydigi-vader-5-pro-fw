@@ -32,8 +32,7 @@ def check_shortcuts(fw):
     events = []
     masks = []
     fw.stub(0x08020b40, lambda fmt, index: None, 2)
-    remapping = False
-    fw.stub(0x08019094, lambda: remapping, 0)
+    fw.stub(0x08021ac0, lambda: BUFFER + 256, 0)
     for i in range(41):
         row = fw.cpu.mem_read(TABLE + 20 * i, 20)
         masks.append(sum(1 << key for key in row[:row[3]]))
@@ -71,9 +70,9 @@ def check_shortcuts(fw):
 
     events.clear()
     step(HOME, 10)
-    remapping = True
-    step(HOME, 10)
-    remapping = False
+    # Starting a real local binding cancels the pending Home tap.
+    fw.cpu.mem_write(BUFFER + 256 + 42, b"\x01")
+    step((1 << 25) | (1 << 16) | (1 << 4), 10)
     step(0, 1)
     assert not events
 
@@ -87,6 +86,55 @@ def check_shortcuts(fw):
     assert resets == [0xfd]
     assert fw.cpu.mem_read(0x2000526c, 3) == bytes(3)
     print("41 shortcuts, tap and hold thresholds, overlapping buttons and delayed reset passed")
+
+
+def check_remapping(fw):
+    mode = 1 << 25
+    first = 1 << 16
+    button_a = 1 << 4
+    edits = []
+    replies = []
+    fw.stub(0x08021ac0, lambda: BUFFER + 256, 0)
+    fw.stub(0x08022d78, lambda p: edits.append(bytes(fw.cpu.mem_read(p, 4))), 1)
+    fw.stub(0x0801ebd0, lambda: replies.append("report"), 0)
+    fw.stub(0x0801a2d0, lambda a, b, c: replies.append((a, b, c & 0xff)), 3)
+    fw.cpu.mem_write(BUFFER + 257, b"\x02")
+
+    def step(mask, ms, axes=(0, 0, 0, 0), valid=True):
+        fw.cpu.mem_write(BUFFER, struct.pack("<I4h", mask, *axes))
+        return fw.call(0x08019094, BUFFER, BUFFER + 4, valid, ms, limit=5000)
+
+    def expect(operation, source, target):
+        assert edits == [bytes((operation, 2, source, target))]
+        assert replies == ["report", (0x808000, 200 << 16 | 200, 2)]
+        edits.clear()
+        replies.clear()
+        assert step(0, 1) == 0
+
+    assert step(mode | first | button_a, 1500) == 0 and not edits
+    fw.cpu.mem_write(BUFFER + 256 + 42, b"\x01")
+    for i in range(8):
+        chord = mode | (first << i) | button_a
+        assert step(chord, 1499) == 1 and not edits
+        assert step(chord, 1) == 1
+        assert step(chord, 1500) == 1
+        expect(1, 14 + i, 0)
+
+    assert step(mode | first, 100) == 0
+    assert step(mode | button_a, 1500) == 1
+    expect(1, 14, 0)
+    for stick in range(2):
+        for direction, xy in enumerate(((9829, 29490), (0, -32768), (-29490, 0), (32767, 0))):
+            axes = [0] * 4
+            axes[stick * 2:stick * 2 + 2] = xy
+            assert step(mode | first, 1500, axes) == 1
+            expect(4, 14, 4 * stick + direction)
+    # Without a unique direction the extra button is mapped to itself.
+    for axes, valid in (((0, 29489, 0, 0), True), ((9830, 29490, 0, 0), True),
+                        ((0, 32767, -32768, 0), True), ((0, 32767, 0, 0), False)):
+        assert step(mode | first, 1500, axes, valid) == 0
+        expect(1, 14, 14)
+    print("Local remapping, hold time, single-stick thresholds and feedback passed")
 
 
 def check_turbo(fw):
@@ -130,5 +178,6 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_masks(Firmware(elf))
     check_shortcuts(Firmware(elf))
+    check_remapping(Firmware(elf))
     check_turbo(Firmware(elf))
     check_slots(Firmware(elf))
