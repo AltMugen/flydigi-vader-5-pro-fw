@@ -3,3 +3,4 @@ work/
 .idea/
 __pycache__/
 compile_commands.json
+local.mk

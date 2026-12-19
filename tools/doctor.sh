@@ -1,0 +1,65 @@
+#!/bin/sh
+# Report what the build and the tests need and whether it is in place.
+# Run it as "make doctor", which passes the paths the build would use.
+. tools/toolchain.env
+failed=0
+
+ok() { printf '  ok       %s\n' "$1"; }
+missing() { printf '  MISSING  %s\n           %s\n' "$1" "$2"; failed=1; }
+optional() { printf '  absent   %s\n           %s\n' "$1" "$2"; }
+
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -c1-64
+    else
+        shasum -a 256 "$1" | cut -c1-64
+    fi
+}
+
+setup='Run tools/setup.sh, or tools/setup.ps1 on Windows.'
+lib=$F5_SDK/chip/B80/drivers/lib/libdriver_b80.a
+calibration=$F5_SDK/demo/vendor/common/B80/calibration/calibration.h
+
+echo "To build:"
+if [ ! -f "$lib" ]; then
+    missing "Telink SDK $F5_SDK_VERSION in $F5_SDK" "$setup Or set F5_SDK to an existing copy."
+elif [ "$(sha256 "$lib")" != "$F5_SDK_LIB_SHA256" ]; then
+    missing "Telink SDK $F5_SDK_VERSION in $F5_SDK" "It holds a different SDK version: libdriver_b80.a does not match."
+elif ! grep -q '^#define PACKAGE_TYPE[[:space:]]*FLASH_PACKAGE' "$calibration"; then
+    missing "SDK built for the flash package" "Set PACKAGE_TYPE to FLASH_PACKAGE in $calibration"
+elif ! cmp -s boot.link "$F5_SDK/project/tlsr_tc32/B80/boot.link"; then
+    missing "boot.link equal to the SDK's" "Compare it with $F5_SDK/project/tlsr_tc32/B80/boot.link"
+else
+    ok "Telink SDK $F5_SDK_VERSION in $F5_SDK"
+fi
+
+if version=$("${CROSS}gcc" -dumpversion 2>/dev/null); then
+    ok "tc32-elf-gcc $version in $F5_BIN"
+else
+    missing "tc32-elf-gcc in $F5_BIN" "$setup Or set F5_BIN to the directory that holds it."
+fi
+
+if "$HOSTCC" --version >/dev/null 2>&1; then
+    ok "host C compiler: $HOSTCC"
+else
+    missing "host C compiler: $HOSTCC" "Install one, or pass HOSTCC=. It builds tools/image-crc.c."
+fi
+
+echo "To run the tests and the linter:"
+if ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+    optional "Python 3.10 or later: $PYTHON" "Install it, or pass PYTHON=. make verify and the check targets need it."
+else
+    ok "$("$PYTHON" --version 2>&1): $PYTHON"
+    if "$PYTHON" -c 'import capstone, unicorn' 2>/dev/null; then
+        ok "capstone and unicorn"
+    else
+        optional "capstone and unicorn" "$PYTHON -m pip install -r tests/requirements.txt. The check targets need them."
+    fi
+fi
+if "$CLANG_TIDY" --version >/dev/null 2>&1; then
+    ok "clang-tidy: $CLANG_TIDY"
+else
+    optional "clang-tidy: $CLANG_TIDY" "Install it, or pass CLANG_TIDY=. make lint needs it."
+fi
+
+exit $failed

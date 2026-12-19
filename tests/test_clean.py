@@ -17,7 +17,8 @@ def copy_sources(folder, names):
 
 
 def clean_build(app):
-    names = ["Makefile", "boot.link", "tools/image-crc.c", f"{TARGET}/target.mk"]
+    names = ["Makefile", "boot.link", "tools/image-crc.c", "tools/toolchain.env",
+             f"{TARGET}/target.mk"]
     for directory in ("common", TARGET):
         sources = (ROOT / directory).iterdir()
         names.extend(p.relative_to(ROOT) for p in sources if p.suffix in {".c", ".h"})

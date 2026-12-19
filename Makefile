@@ -1,10 +1,24 @@
 # Flydigi Vader 5 Pro controller and receiver for the Telink B80.
 SHELL := sh
 .DELETE_ON_ERROR:
+.DEFAULT_GOAL := all
 
-F5_SDK ?= ../tc_platform_361
-F5_BIN ?= ../toolchain/tc32/bin
+# local.mk is this machine's own settings and is not tracked. It can set any
+# variable below, for example F5_TOOLS := ../vader-toolchain.
+-include local.mk
+include tools/toolchain.env
+
+# tools/setup.sh and tools/setup.ps1 install the SDK and compiler here.
+F5_TOOLS ?= work/toolchain
+F5_SDK ?= $(F5_TOOLS)/sdk/$(F5_SDK_VERSION)
+F5_BIN ?= $(F5_TOOLS)/tc32/bin
+# The tests and the doctor read the same paths.
+export F5_SDK F5_BIN
 CROSS ?= $(abspath $(F5_BIN))/tc32-elf-
+# The Windows compiler loads DLLs that sit next to it.
+ifeq ($(OS)$(MAKELEVEL),Windows_NT0)
+export PATH := $(abspath $(F5_BIN));$(PATH)
+endif
 HOSTCC ?= cc
 ifeq ($(OS),Windows_NT)
 PYTHON ?= python
@@ -35,8 +49,19 @@ CPPFLAGS := -I$(TARGET) -Icommon -isystem $(DRIVERS) -isystem $(DRIVERS)/lib/inc
 # not to. Without a debug pin that is the only way to reflash a dead device.
 ASFLAGS := -DMCU_STARTUP_FLASH -DMCU_CORE_B80=1 -DDP_THROUGH_SWIRE_DIS=0
 
-CONFIG := Makefile $(TARGET)/target.mk
+CONFIG := Makefile tools/toolchain.env $(wildcard local.mk) $(TARGET)/target.mk
 include $(TARGET)/target.mk
+
+# Say what is missing before make reports a rule it cannot find.
+NO_TOOLS_GOALS := help doctor clean clean-target
+ifneq ($(filter-out $(NO_TOOLS_GOALS),$(or $(MAKECMDGOALS),all)),)
+ifeq ($(wildcard $(SDK_LIB)),)
+$(error No Telink SDK $(F5_SDK_VERSION) in "$(F5_SDK)". Run tools/setup.sh or tools/setup.ps1, or set F5_SDK; "make doctor" lists what is missing)
+endif
+ifeq ($(wildcard $(CROSS)gcc $(CROSS)gcc.exe),)
+$(error No tc32-elf-gcc in "$(F5_BIN)". Run tools/setup.sh or tools/setup.ps1, or set F5_BIN; "make doctor" lists what is missing)
+endif
+endif
 IMAGE := $(BUILD)/$(NAME)
 
 # flash_common lists every supported flash chip, so their drivers link too.
@@ -49,11 +74,12 @@ OBJECTS := $(addprefix $(BUILD)/,$(addsuffix .o,$(MODULES)))
 vpath %.c $(TARGET) common $(DRIVERS) $(DRIVERS)/flash $(F5_SDK)/common $(CALIB)
 vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
-.PHONY: all help both controller dongle inspect verify clean clean-target
+.PHONY: all help doctor both controller dongle inspect verify clean clean-target
 .PHONY: check check-both check-controller check-dongle compile-commands lint lint-both
 all: $(IMAGE).bin
 
 help:
+	@echo "make doctor           Check that the SDK, compilers and Python packages are in place"
 	@echo "make -j4 both         Build both images"
 	@echo "make verify           Check both images, DMA buffers and memory layout"
 	@echo "make -j4 check-both   Run the emulator, clean builds and link tests"
@@ -61,6 +87,10 @@ help:
 	@echo "make compile-commands Write compile_commands.json for clangd, clang-tidy and CLion"
 	@echo "make lint-both        Run clang-tidy on both targets with the checks in .clang-tidy"
 	@echo "make clean            Remove build products for both targets"
+
+doctor:
+	@CROSS="$(CROSS)" HOSTCC="$(HOSTCC)" PYTHON="$(PYTHON)" CLANG_TIDY="$(CLANG_TIDY)" \
+		sh tools/doctor.sh
 
 both: controller dongle
 controller dongle:

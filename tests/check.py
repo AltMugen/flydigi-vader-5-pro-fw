@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 from match import (
-    BUILD, ELF, LIBRARY, ROOT, TARGET, elf_rows, linked_sections, package,
+    BUILD, ELF, LIBRARY, PINNED, ROOT, TARGET, elf_rows, linked_sections, package,
 )
 
 
@@ -53,13 +53,12 @@ def check_link_map():
 
 def check_driver():
     """The image links the SDK's own driver library, unchanged."""
-    if hashlib.sha256(LIBRARY.read_bytes()).hexdigest() != (
-        "8fe73eb9f6994715ff113eabfbcf3dca6ae177825e3478686e5c204e5605e61a"
-    ):
-        raise AssertionError("expected B80 SDK 3.6.1 library")
+    version = PINNED["F5_SDK_VERSION"]
+    if hashlib.sha256(LIBRARY.read_bytes()).hexdigest() != PINNED["F5_SDK_LIB_SHA256"]:
+        raise AssertionError(f"expected B80 SDK {version} library")
     if f"{LIBRARY.name}(pm.o)" not in ELF.with_suffix(".map").read_text():
         raise AssertionError("linker did not take pm.o from the SDK library")
-    print(f"{LIBRARY.name}: SDK 3.6.1 library, linked as shipped")
+    print(f"{LIBRARY.name}: SDK {version} library, linked as shipped")
 
 
 def check_packer(packer):
