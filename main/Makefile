@@ -1,4 +1,6 @@
 # Main MCU, Flydigi Vader 5 Pro 7.2.2.8
+.DELETE_ON_ERROR:
+
 CROSS ?= arm-none-eabi-
 CC := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
@@ -16,18 +18,60 @@ CFLAGS = $(CPU) -std=gnu11 $(OPT) -ffunction-sections -fdata-sections -Wall -I. 
 CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver -I$(SPL)/inc \
           -I$(CMSIS)/CoreSupport -I$(CMSIS)/DeviceSupport/ST/STM32F10x
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
-SOURCE := $(wildcard startup/*.S startup/*.c driver/*.c system/*.c storage/*.c \
-                    usb/*.c input/*.c haptics/*.c lighting/*.c protocol/*.c mapping/*.c)
-# SRAM routines share one output section in this order.
-RAM := driver/clock_init input/filter input/calibration_update input/gyro_filter \
-       input/stick_filter input/radius input/rebound_filter input/compensation \
-       protocol/queue mapping/merge mapping/transform mapping/interpolate
-SOURCE := $(addsuffix .c,$(RAM)) $(filter-out $(addsuffix .c,$(RAM)),$(SOURCE))
-OBJECTS := $(addprefix $(OUT)/,$(addsuffix .o,$(basename $(SOURCE))))
-EF_OBJECTS := $(addprefix $(OUT)/easyflash/,easyflash.o ef_env.o ef_utils.o)
-PERIPHERALS := adc dma exti flash gpio iwdg pwr spi tim usart
-SPL_OBJECTS := $(addprefix $(OUT)/spl/stm32f10x_,$(addsuffix .o,$(PERIPHERALS))) $(OUT)/spl/misc.o
-OBJECTS += $(EF_OBJECTS) $(SPL_OBJECTS)
+
+# Link in firmware order. Flash and SRAM code follow the same module list.
+MODULES := startup/reset startup/syscalls spl/stm32f10x_adc spl/stm32f10x_dma \
+           spl/stm32f10x_exti spl/stm32f10x_flash spl/stm32f10x_gpio spl/stm32f10x_iwdg \
+           spl/stm32f10x_pwr driver/clock spl/stm32f10x_spi driver/timer spl/stm32f10x_tim \
+           driver/aux driver/uart spl/stm32f10x_usart spl/misc
+MODULES += driver/system driver/clock_init driver/delay startup/main system/boot \
+           system/scheduler system/state system/status system/actions system/transitions \
+           system/select mapping/patch system/timebase system/board system/hardware \
+           system/peripherals system/spi system/timers system/serial startup/interrupts
+MODULES += driver/adc driver/pins system/pins driver/pwm driver/interval driver/half_duplex \
+           driver/serial driver/spi driver/monitor driver/imu driver/motor_pwm driver/motors
+MODULES += easyflash/easyflash easyflash/ef_env storage/port easyflash/ef_utils
+MODULES += usb/standard usb/control usb/transfer usb/io usb/hardware usb/descriptors \
+           usb/regions usb/hid usb/reports usb/power usb/image usb/features
+MODULES += input/debounce input/process input/gauge input/filter input/calibration_update \
+           input/gyro_filter input/stick_filter input/battery input/calibration_messages \
+           input/calibration_defaults input/radius input/rebound_filter input/compensation \
+           protocol/queue input/motion input/controls input/calibration input/gyro \
+           input/stick input/rebound input/triggers input/rebound_messages mapping/handler \
+           mapping/requests mapping/frame input/home input/turbo input/actions input/combo \
+           input/combo_messages input/shortcuts input/remap input/mode
+MODULES += haptics/channels haptics/defaults haptics/engine haptics/pulse haptics/commands \
+           haptics/stats haptics/stream haptics/bands haptics/waveform haptics/rumble \
+           haptics/duty haptics/playback haptics/effects haptics/selection haptics/motor \
+           haptics/triggers haptics/grips haptics/tone
+MODULES += protocol/controller protocol/signals protocol/blob haptics/levels \
+           protocol/transfer protocol/keyboard protocol/routes protocol/link \
+           protocol/transport protocol/buffers protocol/companion protocol/reports \
+           protocol/init protocol/frame protocol/dispatch protocol/device protocol/profiles \
+           protocol/output protocol/power protocol/factory protocol/settings \
+           protocol/notices protocol/key_events input/buttons protocol/injection \
+           protocol/keyboard_state protocol/snapshot protocol/legacy
+MODULES += storage/device storage/changes storage/lighting storage/sleep storage/keys \
+           storage/cache storage/convert storage/records storage/profile
+MODULES += lighting/presets protocol/mode_select system/events protocol/reserved \
+           protocol/test_mode protocol/wake protocol/mode_control lighting/indication \
+           protocol/mode_messages protocol/modes lighting/palette protocol/feedback \
+           protocol/dock_serial protocol/dock protocol/dock_commands system/pairing \
+           system/factory haptics/test protocol/board_report lighting/display protocol/board \
+           lighting/animation
+MODULES += system/sequence system/power_poll system/power_modes system/power_state \
+           system/requests system/power system/companion_power system/sleep system/wake \
+           system/sleep_policy
+MODULES += mapping/version mapping/merge mapping/transform mapping/interpolate \
+           mapping/engine mapping/output mapping/profiling mapping/stages mapping/index \
+           mapping/errors mapping/config mapping/sectors mapping/edit mapping/xmul \
+           mapping/runtime mapping/buttons mapping/events mapping/holds mapping/actions \
+           mapping/activation mapping/result mapping/bindings mapping/macros mapping/turbo \
+           mapping/turbo_owners mapping/layers mapping/motion mapping/zone_actions \
+           mapping/zones mapping/geometry mapping/curves mapping/curve_state mapping/curve \
+           mapping/curve_profile mapping/defaults
+MODULES += startup/bridges driver/pll
+OBJECTS := $(addprefix $(OUT)/,$(MODULES:=.o))
 ELF := $(OUT)/main.elf
 BIN := $(OUT)/main.bin
 SHA256 := 16f5c6e953fa14758bc337e9f61c5ecad75dd7a01918b7a72a66763d82a542db
@@ -59,7 +103,8 @@ $(OUT)/spl/stm32f10x_flash.o: $(SPL)/src/stm32f10x_flash.c Makefile
 
 # The diagnostic messages include the original __FILE__ value.
 EF_SRC := D:/work/MH2103/F5_MH2113_actor_rewrite/Firmware/Driver/easyflash/src
-$(EF_OBJECTS) $(OUT)/system/board.o $(filter $(OUT)/storage/%,$(OBJECTS)): CFLAGS += -Istorage -I$(EF_DIR)/inc
+FLASH_OBJECTS := $(filter $(OUT)/storage/% $(OUT)/easyflash/%,$(OBJECTS))
+$(FLASH_OBJECTS) $(OUT)/system/board.o: CFLAGS += -Istorage -I$(EF_DIR)/inc
 $(OUT)/easyflash/%.o: $(EF_DIR)/src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -fmacro-prefix-map=$(EF_DIR)/src=$(EF_SRC) -MMD -MP -c $< -o $@
@@ -86,24 +131,4 @@ $(OUT)/%.o: %.S Makefile
 
 .PHONY: check
 check: verify
-	$(PYTHON) -B tests/test_command.py $(ELF)
-	$(PYTHON) -B tests/test_factory.py $(ELF)
-	$(PYTHON) -B tests/test_injection.py $(ELF)
-	$(PYTHON) -B tests/test_driver.py $(ELF)
-	$(PYTHON) -B tests/test_system.py $(ELF)
-	$(PYTHON) -B tests/test_scheduler.py $(ELF)
-	$(PYTHON) -B tests/test_power.py $(ELF)
-	$(PYTHON) -B tests/test_transport.py $(ELF)
-	$(PYTHON) -B tests/test_dock.py $(ELF)
-	$(PYTHON) -B tests/test_reports.py $(ELF)
-	$(PYTHON) -B tests/test_storage.py $(ELF)
-	$(PYTHON) -B tests/test_profiles.py $(ELF)
-	$(PYTHON) -B tests/test_lighting.py $(ELF)
-	$(PYTHON) -B tests/test_settings.py $(ELF)
-	$(PYTHON) -B tests/test_usb.py $(ELF)
-	$(PYTHON) -B tests/test_input.py $(ELF)
-	$(PYTHON) -B tests/test_mapping.py $(ELF)
-	$(PYTHON) -B tests/test_curves.py $(ELF)
-	$(PYTHON) -B tests/test_shortcuts.py $(ELF)
-	$(PYTHON) -B tests/test_haptics.py $(ELF)
-	$(PYTHON) -B tests/test_board.py $(ELF)
+	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done
