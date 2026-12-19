@@ -79,6 +79,11 @@ void read_image_crc(void)
                     sizeof device_info.image_crc, (u8 *)&device_info.image_crc);
 }
 
+int update_running(void)
+{
+    return usb_ota_running;
+}
+
 void reset_usb_queue(void)
 {
     queue_reset(&usb_tx_queue);

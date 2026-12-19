@@ -81,6 +81,14 @@ void reset_link(void)
     reset_channels();
 }
 
+/* The receiver leaves the bus while no controller is linked. An update
+ * started in the startup window must not lose the bus halfway. */
+static inline void detach_usb(void)
+{
+    if (!update_running())
+        usb_dp_pullup_en(0);
+}
+
 static inline int refresh_link(void)
 {
     /* service_link clears the frame count once per statistics window. */
@@ -105,7 +113,7 @@ void tick_link(void)
         }
         if (!receiver_config.test_enabled) {
             reset_link();
-            usb_dp_pullup_en(0);
+            detach_usb();
         }
     }
 
@@ -113,9 +121,8 @@ void tick_link(void)
         return;
     if (!startup_delay) {
         link_phase = LINK_MONITOR;
-        if (!link_active && !receiver_config.test_enabled) {
-            usb_dp_pullup_en(0);
-        }
+        if (!link_active && !receiver_config.test_enabled)
+            detach_usb();
     } else
         --startup_delay;
 }

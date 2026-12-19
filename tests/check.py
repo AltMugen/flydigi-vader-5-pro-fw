@@ -110,6 +110,7 @@ def main():
     run("test_radio_setup.py")
     run("test_usb_setup.py")
     run("test_usb_commands.py")
+    run("test_usb_out.py")
     run("test_queue_behavior.py")
     run("test_image_crc.py")
     run("test_update.py")

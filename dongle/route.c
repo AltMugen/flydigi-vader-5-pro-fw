@@ -6,6 +6,11 @@
 
 enum { REPORT_HOLD_TICKS = 900 };
 
+/* parse_frame limits n to the packet body. These copies rely on it. */
+STATIC_ASSERT(route_buffers, sizeof ef_data >= sizeof(((Packet *)0)->body) &&
+                                 sizeof(InputBuffer) >= sizeof(((Packet *)0)->body) &&
+                                 REPORT_SIZE + RF_TRAILER_SIZE == sizeof(((Packet *)0)->body));
+
 static XReport last_gamepad;
 u8 raw_size;
 static u8 raw_cache[XINPUT_SIZE];

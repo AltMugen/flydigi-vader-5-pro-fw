@@ -1,6 +1,7 @@
-"""Offline checks of factory queue semantics. Run with both F5_TARGET values.
+"""Offline checks of queue semantics. Run with both F5_TARGET values.
 
-These assertions document stock behavior, including dropped bytes.
+The EP4 retry and duplicate rules document stock behavior, including
+dropped bytes. Command queues hold eight records and reject the ninth.
 """
 
 from struct import pack, unpack_from
@@ -87,17 +88,16 @@ def vendor(run):
 def commands(run):
     q = symbols[COMMANDS]
     ram = initial_ram()
-    assert unpack_from("<IH", ram, q - RAM) == (39, 12)
+    assert unpack_from("<IH", ram, q - RAM) == (39, 8)
 
     def push(data):
         ram[0x600:0x600 + len(data)] = data
         return run.call(ram, "queue_command", q, RAM + 0x600, len(data))[0]
 
-    # Exactly 37 payload bytes fill the stride. The lower layer rejects
-    # that size even though queue_command accepts it for comparison.
-    for n, result in ((38, 0), (37, 1), (36, 1)):
+    # Exactly 37 payload bytes fill the stride.
+    for n, result, stored in ((38, 0, 0), (37, 1, 1), (36, 1, 2)):
         assert push(bytes(n)) == result
-        assert indices(ram, COMMANDS) == (int(n == 36), 0)
+        assert indices(ram, COMMANDS) == (stored, 0)
     run.call(ram, "queue_reset", q)
     assert push(bytes(32)) == 1
     # The comparison includes two header bytes and omits the last two data bytes.
@@ -107,13 +107,24 @@ def commands(run):
         assert push(msg) == int(pos == 29)
     assert indices(ram, COMMANDS) == (2, 0)
     run.call(ram, "queue_reset", q)
-    for i in range(13):
+    for i in range(9):
         assert push(bytes([i]) * 32) == 1
-    assert indices(ram, COMMANDS) == (12, 0)
-    # The 13th push reported success without adding a record.
-    for i in (4, 5, 6, 7, 4, 5, 6, 7, 8, 9, 10, 11):
+    assert indices(ram, COMMANDS) == (8, 0)
+    # The ninth push reported a change without adding or overwriting a record.
+    for i in range(8):
         p = run.call(ram, "queue_front", q)[0] - RAM
         assert ram[p:p + 34] == bytes([32, 2]) + bytes([i]) * 32
+        run.call(ram, "queue_pop", q)
+    assert run.call(ram, "queue_front", q)[0] == 0
+
+    # Records stay in order while the eight-bit cursors wrap past 255.
+    ram[q - RAM + 6:q - RAM + 8] = bytes([250, 250])
+    for i in range(8):
+        assert push(bytes([i + 1]) * 32) == 1
+    assert indices(ram, COMMANDS) == (2, 250)
+    for i in range(8):
+        p = run.call(ram, "queue_front", q)[0] - RAM
+        assert ram[p:p + 34] == bytes([32, 2]) + bytes([i + 1]) * 32
         run.call(ram, "queue_pop", q)
     assert run.call(ram, "queue_front", q)[0] == 0
 
@@ -131,4 +142,4 @@ if __name__ == "__main__":
     runner = Runner(raw)
     vendor(runner)
     commands(runner)
-    print(f"{TARGET}: EP4 retry, pending reply, queue aliasing and duplicate rules passed")
+    print(f"{TARGET}: EP4 retry, pending reply, queue capacity, wrap and duplicate rules passed")

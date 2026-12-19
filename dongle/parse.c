@@ -11,6 +11,9 @@ PacketCounts tx_rx_counts;
 static u8 reply_bytes[MAX_OUTPUT_LENGTH];
 static u8 reply_size;
 
+/* The shortest data frame carries RF_SYNC and the two trailer bytes. */
+enum { MIN_BODY_LENGTH = 1 + RF_TRAILER_SIZE };
+
 void prepare_reply(u8 *p, u8 n)
 {
     if (!n || !p) {
@@ -50,6 +53,10 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     u8 type = packet->kind;
     if ((type & RF_KIND_MASK) != RF_KIND_DATA)
         return 0;
+    /* radio_length comes from the air. Every handler below trusts it. */
+    u8 n = packet->radio_length - 1;
+    if (n < MIN_BODY_LENGTH || n > sizeof packet->body)
+        return 0;
     data_frame_seen = 1;
     restart_timer((type & RF_FLAGS_MASK) == RF_FAST_FRAME);
     if (pairing)
@@ -58,10 +65,10 @@ _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
     ++rx_valid_total;
     if (receiver_config.channel_stats == 1)
         last_rx_rssi = RF_TPLL_PACKET_RSSI_GET(rx->dma);
-    route_input(packet->body, packet->radio_length - 1);
+    route_input(packet->body, n);
     if (receiver_config.packet_counts == PACKET_COUNTS_RUNNING)
         ++tx_rx_counts.received;
-    update_channel(packet->body, packet->radio_length - 1);
+    update_channel(packet->body, n);
     u8 size = reply_size;
     memcpy(response.payload, reply_bytes, size);
     /* A short frame can place the sequence before the start of the payload. */

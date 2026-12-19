@@ -65,6 +65,8 @@ void handle_rumble(void)
 
 void handle_output(const u8 *src, u32 len)
 {
+    if (len > sizeof host_frame)
+        return;
     u8 n = len;
     usb_report_len = n;
     memcpy(host_frame.bytes, src, n);

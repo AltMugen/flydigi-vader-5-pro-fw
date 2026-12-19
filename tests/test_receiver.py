@@ -165,9 +165,11 @@ def link_timers(trace):
             assert struct.unpack_from("<H", ram, disconnect)[0] == 1999 + present
 
     # Both countdowns act on the tick after reaching zero. Only a lost
-    # established link resets the queues and feedback repeats.
-    for monitoring, test in product((0, 1), repeat=2):
+    # established link resets the queues and feedback repeats. A running
+    # update keeps the receiver on the bus.
+    for monitoring, test, update in product((0, 1), repeat=3):
         ram = initial()
+        ram[offset("usb_ota_running")] = update
         ram[phase] = monitoring
         ram[offset("receiver_config") + 6] = test
         ram[queue + 6] = 2
@@ -177,7 +179,7 @@ def link_timers(trace):
         _, calls = trace.run("tick_link", ram)
         assert not calls and ram[phase] == monitoring and ram[timer:timer + 2] == bytes(2)
         _, calls = trace.run("tick_link", ram)
-        assert calls == ([] if test else [("pullup", 0x35)])
+        assert calls == ([] if test or update else [("pullup", 0x35)])
         assert ram[phase] == 1 and not ram[active]
         cleared = monitoring and not test
         assert ram[queue + 6] == (0 if cleared else 2)
@@ -237,6 +239,27 @@ def forwarding(trace):
     prefix = b"\x5a\xa5\xef\x09\x00\x08"
     receive(trace, ram, prefix)
     assert usb(trace, ram) == prefix + packet[len(prefix):]
+
+
+def frame_lengths(trace):
+    """The on-air length must fit the body before any handler copies it."""
+    heads = (b"\x5a\xa5\xef", b"\x00\x14", b"\x5a\xa5\x53\x01", b"\x5a\xa5\xee\x10\x1f")
+    volatile = [slice(offset("slots"), offset("slots") + 2 * SLOT_BYTES)]
+    for name, size in (("rx_slot_index", 4), ("frame", 4), ("rx_frame_irqs", 2), ("phase", 1)):
+        volatile.append(slice(offset(name), offset(name) + size))
+    for head, n in product(heads, (0, 1, 2, 35, 36, 40, 41, 62)):
+        ram = initial()
+        struct.pack_into("<I", ram, offset("idle_time_ms"), 19)
+        before = ram[:]
+        body = (head + bytes(range(0x80, 0xC0)))[:n]
+        assert not receive(trace, ram, body), (head, n)
+        for part in volatile:
+            before[part] = ram[part]
+        assert ram == before, (head, n)
+    # Both ends of the accepted range still produce a reply.
+    for n in (3, 34):
+        ram = initial()
+        assert receive(trace, ram, (b"\xaa" + bytes(40))[:n]) == [("tx", 4)]
 
 
 def frame_status(trace):
@@ -749,6 +772,7 @@ if __name__ == "__main__":
     assert TARGET == "dongle"
     trace = Trace()
     forwarding(trace)
+    frame_lengths(trace)
     frame_status(trace)
     queued_replies(trace)
     special_output(trace)

@@ -3,9 +3,12 @@
 #include <stddef.h>
 #include "platform.h"
 
-/* The stock mask uses slots - 1 even for 12-slot command queues.
- * A burst starting at zero overwrites the first four slots at indices 4..7. */
-enum { COMMAND_SLOTS = 12, COMMAND_REPEATS = 2 };
+/* Slot counts must be powers of two: queue_slot masks the 8-bit cursors,
+ * which wrap at 256. Stock used 12 slots with a mask of 11, so only eight
+ * were distinct and a burst overwrote live entries. */
+enum { COMMAND_SLOTS = 8, COMMAND_REPEATS = 2 };
+#define IS_POWER_OF_TWO(n) ((n) > 0 && ((n) & ((n) - 1)) == 0)
+STATIC_ASSERT(command_slots, IS_POWER_OF_TWO(COMMAND_SLOTS));
 
 /* Each peer sequence change consumes one repeat. */
 typedef struct {
@@ -25,7 +28,7 @@ typedef struct {
 #define QUEUE_INIT(buf) {sizeof((buf)[0]), sizeof(buf) / sizeof((buf)[0]), 0, 0, (u8 *)&(buf)}
 
 void queue_reset(Queue *q);
-/* Returns 0 on success or -1 if full or n >= stride. */
+/* Returns 0 on success or -1 if full or n > stride. */
 int queue_push(Queue *q, const void *src, int n);
 u8 queue_size(const Queue *q);
 void *queue_front(const Queue *q);

@@ -135,11 +135,11 @@ def radio_queue(raw):
         assert not sent and parser.result
         assert ram[queue + 6] == mode
 
-    # The factory's index & 11 overwrites slot zero with the fifth command.
+    # The fifth command no longer overwrites the first, as the factory mask did.
     # Pop once per completed command, bypassing the two sequence changes.
     ram[offset("radio_link_state")] = 3
     ram[offset("peer_synced")] = 1
-    for index in (4, 1, 2, 3, 4):
+    for index in range(5):
         tx.invoke(ram, 1)
         source, = struct.unpack_from("<I", ram, offset("rf_tx_source"))
         assert source in (symbols["tx"], symbols["tx"] + 40)
@@ -148,7 +148,7 @@ def radio_queue(raw):
         _, out = pop.call(bytes(ram), RAM + queue)
         ram[: len(out)] = out
     assert ram[queue + 6] == ram[queue + 7]
-    print("radio queue: gamepad reports bypass it, five pending axis commands stage as 5 2 3 4 5")
+    print("radio queue: gamepad reports bypass it, five pending axis commands stage in order")
 
 
 def input_transitions(raw):

@@ -1,4 +1,4 @@
-/* Fixed-stride packet queues. Slot wrapping follows the original bit mask. */
+/* Fixed-stride packet queues with a power-of-two slot count. */
 #include <string.h>
 #include "driver.h"
 #include "queue.h"
@@ -19,7 +19,7 @@ void queue_reset(Queue *q)
 
 int queue_push(Queue *q, const void *src, int n)
 {
-    if (queue_size(q) >= q->slots || (u32)n >= q->stride)
+    if (queue_size(q) >= q->slots || (u32)n > q->stride)
         return -1;
     u8 *dst = queue_slot(q, q->in);
     q->in++;

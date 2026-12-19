@@ -77,13 +77,16 @@ static inline void receive_out(unsigned flags, int ep)
     usbhw_clr_eps_irq(bit);
     u8 n = reg_usb_ep_ptr(ep);
     usbhw_reset_ep_ptr(ep);
-    for (u8 i = 0; i < n; i++)
-        buf[i] = usbhw_read_ep_data(ep);
+    /* Drop a packet longer than any report this interface defines. */
+    if (n <= sizeof buf) {
+        for (u8 i = 0; i < n; i++)
+            buf[i] = usbhw_read_ep_data(ep);
 #ifdef F5_CONTROLLER
-    route_report(buf, n);
+        route_report(buf, n);
 #else
-    handle_output(buf, n);
+        handle_output(buf, n);
 #endif
+    }
     usbhw_data_ep_ack(ep);
 }
 
