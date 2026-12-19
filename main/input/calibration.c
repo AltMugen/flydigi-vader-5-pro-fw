@@ -1,6 +1,5 @@
 #include "lighting/indication.h"
 #include "calibration.h"
-#include "haptics/pulse.h"
 #include "protocol/log.h"
 #include "system/events.h"
 #include "system/settings.h"
@@ -21,6 +20,8 @@ extern const char log_cal_timeout[];
 extern const char notice_cal_begin[];
 extern const char log_cal_enter[];
 extern const char trace_cal_begin[];
+
+const _Alignas(uint32_t) Pulse calibration_pulse = {0, 64, 64, 300, 0, 1};
 
 Calibration calibration;
 volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
@@ -43,12 +44,6 @@ int valid_stick_record(const StickRecord *record)
             return 0;
     }
     return 1;
-}
-
-static inline void signal_calibration(void)
-{
-    Pulse pulse = {0, 64, 64, 300, 0, 1};
-    play_pulse(pulse);
 }
 
 void calibration_begin(void)

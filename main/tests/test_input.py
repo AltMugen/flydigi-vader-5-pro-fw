@@ -251,6 +251,76 @@ def check_stick_calibration(fw):
     print("Stick centers, cancellation and travel trimming boundaries passed")
 
 
+def check_calibration_update(fw):
+    context = 0x20004d80
+    results = []
+    writes = []
+
+    def save_record(key, addr, size, flags):
+        writes.append((key, bytes(fw.cpu.mem_read(addr, size))))
+
+    fw.stub(0x08021c1c, lambda: BUFFER + 160, 0)
+    fw.stub(0x08021c24, lambda: BUFFER + 224, 0)
+    fw.stub(0x0801cdbc, lambda *args: results.append(args), 5)
+    fw.stub(0x08021c48, save_record, 4)
+    for entry in (0x08020b40, 0x08023e04, 0x0801a2d0, 0x08024520, 0x0801f5f0):
+        fw.stub(entry, lambda: None, 0)
+    fw.call(0x08017ce8, limit=10000)
+
+    def tick(ms, inputs=0):
+        fw.call(0x08030200, ms, inputs, limit=12000)
+
+    def remaining():
+        return struct.unpack("<I", fw.cpu.mem_read(context + 652, 4))[0]
+
+    # A missing sample still advances the timeout. Zero elapsed time counts as one tick.
+    fw.call(0x08017cac)
+    tick(0)
+    assert remaining() == 59999
+    tick(59998)
+    assert remaining() == 1
+    tick(1)
+    assert remaining() == 0
+    assert not writes
+
+    # Each stick axis and trigger has its own 10000-count travel requirement.
+    fw.call(0x08017cc4)
+    tick(1)
+    fw.cpu.mem_write(context + 128, struct.pack("<8i", 0, 0, 50, 1, 10000, 9999, 0, 11000))
+    fw.cpu.mem_write(context + 640, struct.pack("<4H", 1, 10001, 5, 10004))
+    tick(1)
+    assert fw.cpu.mem_read(context + 668, 1) == b"\x19"
+    fw.call(0x08017cd0)
+    tick(1)
+    assert results == [(0, 3, 0x19, 0, 0)]
+    assert not writes
+
+    # A complete factory pass saves the stick record and both trigger ranges.
+    fw.call(0x08017cc4)
+    tick(1)
+    fw.cpu.mem_write(context + 128, struct.pack("<8i", *([5000] * 4 + [19000] * 4)))
+    fw.cpu.mem_write(context + 176, bytes([1] * 4))
+    fw.cpu.mem_write(context + 384 + 66, b"\x01")
+    ranges = struct.pack("<4H", 1500, 15000, 100, 14000)
+    fw.cpu.mem_write(context + 640, ranges)
+    tick(1)
+    fw.call(0x08017cd0)
+    tick(1)
+    assert results[-1] == (0, 0, 0x3f, 15, 1)
+    assert len(writes) == 1
+    key, record = writes[0]
+    assert key == 1 and len(record) == 60
+    assert record[:2] == b"\x1c\xca" and record[-8:] == ranges
+
+    # Activity uses a strict threshold and must handle the most negative int16_t.
+    fw.cpu.mem_write(BUFFER + 92, b"\x01")
+    for value, active in ((24576, 0), (-24576, 0), (24577, 1), (-32768, 1)):
+        fw.cpu.mem_write(BUFFER + 82, struct.pack("<h", value))
+        tick(1, BUFFER)
+        assert fw.cpu.mem_read(BUFFER + 144, 1)[0] == active
+    print("Calibration timeout, factory results, saved ranges and stick activity passed")
+
+
 def check_calibration_records(fw):
     context = 0x20004d80
     gyro = BUFFER + 64
@@ -424,6 +494,7 @@ if __name__ == "__main__":
     check_stick_calibration(Firmware(elf))
     check_stick_filter(Firmware(elf))
     check_calibration_records(Firmware(elf))
+    check_calibration_update(Firmware(elf))
     check_gyro_bias(Firmware(elf))
     check_gyro_filter(Firmware(elf))
     check_stick_radius(Firmware(elf))

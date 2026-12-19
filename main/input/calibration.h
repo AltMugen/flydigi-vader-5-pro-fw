@@ -2,6 +2,7 @@
 #define MAIN_CALIBRATION_H
 
 #include "gyro.h"
+#include "haptics/pulse.h"
 #include "stick.h"
 #include "triggers.h"
 
@@ -57,5 +58,14 @@ void calibration_init(void);
 void save_stick_calibration(void);
 void save_gyro_calibration(void);
 void calibration_finish(void);
+
+/* Both calibration paths load this shared cue with a word-aligned LDM. */
+extern const _Alignas(uint32_t) Pulse calibration_pulse;
+
+static inline void signal_calibration(void)
+{
+    Pulse pulse = calibration_pulse;
+    play_pulse(pulse);
+}
 
 #endif
