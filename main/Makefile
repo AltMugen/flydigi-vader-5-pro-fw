@@ -37,9 +37,8 @@ MODULES += input/debounce input/process input/gauge input/filter input/battery i
            input/controls input/calibration input/calibration_update input/gyro_filter \
            input/stick_filter input/radius input/rebound_filter input/compensation \
            protocol/queue input/gyro input/stick input/rebound input/triggers \
-           input/rebound_messages mapping/handler mapping/requests mapping/frame input/home \
-           input/turbo input/actions input/combo input/combo_messages input/shortcuts \
-           input/remap input/mode
+           input/rebound_messages mapping/handler mapping/requests mapping/frame \
+           input/shortcuts input/remap input/mode
 MODULES += haptics/channels haptics/defaults haptics/engine haptics/pulse haptics/commands \
            haptics/stats haptics/stream haptics/bands haptics/waveform haptics/rumble \
            haptics/duty haptics/playback haptics/effects haptics/selection haptics/motor \
@@ -60,7 +59,7 @@ MODULES += lighting/presets protocol/mode_select system/events protocol/reserved
            system/factory haptics/test protocol/board_report lighting/display protocol/board \
            lighting/animation
 MODULES += system/sequence system/power_poll system/power_modes system/power_state \
-           system/requests system/power system/companion_power system/sleep system/wake \
+           system/requests system/power system/companion_power system/sleep \
            system/sleep_policy
 MODULES += mapping/version mapping/merge mapping/transform mapping/interpolate \
            mapping/engine mapping/output mapping/profiling mapping/stages mapping/index \

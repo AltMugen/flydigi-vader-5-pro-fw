@@ -17,21 +17,24 @@ enum { PAGE_SIZE = REPORT_SIZE - 12 };
 enum { IDLE, FULL, DELTA };
 enum { BEGIN, WRITE, COMMIT, ABORT, BEGIN_DELTA = 0x10, SPLICE };
 
+/* 7.2.2.8 keeps the zero-initialized transfer buffers above the stack. */
+#define PROFILE_BUFFER __attribute__((section(".profiles")))
+
 /* A3 caches one block by kind. The slot in each reply is read live, so a
  * slot change can label later pages of the old block with the new slot. */
-static uint8_t snapshot[MAPPING_CAPACITY];
-static uint8_t snapshot_valid;
+static PROFILE_BUFFER uint8_t snapshot[MAPPING_CAPACITY];
+static PROFILE_BUFFER uint8_t snapshot_valid;
 static uint8_t cached_kind = 0xff;
-static uint16_t cached_size;
+static PROFILE_BUFFER uint16_t cached_size;
 
 /* Full uploads can arrive out of order. In delta mode this buffer starts
  * with the current mapping, then each splice edits it in place. */
-static uint8_t upload[MAPPING_CAPACITY];
-static uint8_t upload_mode;
+static PROFILE_BUFFER uint8_t upload[MAPPING_CAPACITY];
+static PROFILE_BUFFER uint8_t upload_mode;
 static uint8_t upload_kind = 0xff;
-static uint16_t used, expected_size;
-static uint32_t expected_crc;
-static uint8_t notice_pending;
+static PROFILE_BUFFER uint16_t used, expected_size;
+static PROFILE_BUFFER uint32_t expected_crc;
+static PROFILE_BUFFER uint8_t notice_pending;
 
 static uint16_t read16(const uint8_t *data)
 {

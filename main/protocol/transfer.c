@@ -23,7 +23,7 @@ typedef struct {
 
 static Transfer transfer;
 static uint8_t next_id = 1;
-Upload uploads[2];
+static Upload uploads[2] __attribute__((section(".uploads")));
 
 static void build_chunk(uint8_t *frame, uint8_t id, uint16_t index,
                         const uint8_t *data, uint8_t length)

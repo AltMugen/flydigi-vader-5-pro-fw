@@ -8,6 +8,9 @@ typedef struct {
     GlobalConfig global;
 } Settings;
 
+enum { LOCAL_EDIT_BUTTON = 1, LOCAL_EDIT_TURBO, LOCAL_EDIT_GRIP, LOCAL_EDIT_STICK };
+enum { STANDARD_KEYS = 14, LOCAL_KEYS = 22 };
+
 typedef struct {
     uint8_t operation, slot, source, target;
 } LocalEdit;

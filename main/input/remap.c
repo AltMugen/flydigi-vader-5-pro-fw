@@ -7,9 +7,6 @@
 #include <string.h>
 
 enum {
-    TARGET_COUNT = 14,
-    FIRST_EXTRA = 14,
-    LAST_EXTRA = 21,
     HOLD_MS = 1500,
     GAP_MS = 80,
     NO_DIRECTION = 254,
@@ -24,7 +21,7 @@ static const uint8_t scan_order[24] = {
 };
 
 /* The two-button and three-button paths refer to the same target list. */
-extern const uint8_t remap_targets[TARGET_COUNT] __attribute__((alias("scan_order")));
+extern const uint8_t remap_targets[STANDARD_KEYS] __attribute__((alias("scan_order")));
 
 static const uint8_t shortcut_ids[24] = {
     10, 13, 11, 12, 0, 1, 6, 2, 3, 7, 4, 5,
@@ -78,7 +75,7 @@ static int extra_button(const Buttons *buttons, uint8_t *out)
 {
     uint8_t selected;
     if (scan_extra_buttons(buttons, &selected) ||
-        selected < FIRST_EXTRA || selected > LAST_EXTRA)
+        selected < STANDARD_KEYS || selected >= LOCAL_KEYS)
         return -1;
     *out = selected;
     return 0;
@@ -88,7 +85,7 @@ void remap_button(uint8_t from, uint8_t to)
 {
     LocalEdit edit;
     memset(&edit, 0, sizeof edit);
-    edit.operation = 1;
+    edit.operation = LOCAL_EDIT_BUTTON;
     edit.slot = settings()->slot;
     edit.source = from;
     edit.target = to;
@@ -142,7 +139,7 @@ static int mode_pressed(const Buttons *buttons)
 static inline int scan_target_buttons(const Buttons *buttons, const uint8_t *order, uint8_t *out)
 {
     uint8_t selected = UINT8_MAX;
-    for (unsigned i = 0; i < TARGET_COUNT; ++i) {
+    for (unsigned i = 0; i < STANDARD_KEYS; ++i) {
         uint8_t button = order[i];
         if (pressed(buttons, button)) {
             if (selected != UINT8_MAX)
@@ -216,7 +213,7 @@ static void map_direction(uint8_t from, uint8_t to)
 {
     LocalEdit edit;
     memset(&edit, 0, sizeof edit);
-    edit.operation = 4;
+    edit.operation = LOCAL_EDIT_STICK;
     edit.slot = settings()->slot;
     edit.source = from;
     edit.target = to;
@@ -297,7 +294,7 @@ static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction,
 static int match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
 {
     uint8_t target;
-    if (scan_target_buttons(buttons, scan_order, &target) || target >= TARGET_COUNT)
+    if (scan_target_buttons(buttons, scan_order, &target) || target >= STANDARD_KEYS)
         return -1;
     *from = remap_candidate;
     *to = target;
@@ -309,7 +306,7 @@ static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
     uint8_t source, target;
     if (scan_extra_buttons(buttons, &source) ||
         scan_target_buttons(buttons, remap_targets, &target) ||
-        source < FIRST_EXTRA || source > LAST_EXTRA || target >= TARGET_COUNT)
+        source < STANDARD_KEYS || source >= LOCAL_KEYS || target >= STANDARD_KEYS)
         return -1;
     *from = source;
     *to = target;

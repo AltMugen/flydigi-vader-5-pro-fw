@@ -1,9 +1,10 @@
 #include "motor.h"
 #include "waveform.h"
+#include "driver/pwm.h"
 #include <stm32f10x.h>
 #include <string.h>
 
-enum { BUFFER_LENGTH = 160, CARRIER_HZ = 60, DEFAULT_HZ = 440 };
+enum { CARRIER_HZ = 60, DEFAULT_HZ = 440 };
 
 typedef struct {
     Wave wave;
@@ -23,8 +24,6 @@ static struct {
     ToneConfig config;
     Tone channels[2];
 } tones;
-
-static uint16_t left_buffer[BUFFER_LENGTH], right_buffer[BUFFER_LENGTH];
 
 static uint32_t phase_step(uint32_t hz)
 {
@@ -97,7 +96,7 @@ int tone_init(const ToneConfig *config)
         return -1;
     if (!config->sample_rate || !config->length)
         return -2;
-    if (config->length > BUFFER_LENGTH)
+    if (config->length > PWM_BUFFER_LENGTH)
         return -3;
 
     memset(&tones, 0, sizeof tones);
@@ -106,7 +105,7 @@ int tone_init(const ToneConfig *config)
 
     for (int i = 0; i < 2; ++i) {
         Tone *tone = &tones.channels[i];
-        tone->buffer = i ? right_buffer : left_buffer;
+        tone->buffer = i ? pwm_buffers.right : pwm_buffers.left;
         tone->reload = TIM8->ARR;
         tone->length = config->length;
         memset(tone->buffer, 0, tone->length * sizeof(uint16_t));

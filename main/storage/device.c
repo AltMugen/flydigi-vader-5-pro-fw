@@ -695,9 +695,6 @@ void flush_changes(void)
         cache_schedule(cache_slot(), 0);
 }
 
-enum { EDIT_BUTTON = 1, EDIT_TURBO, EDIT_GRIP, EDIT_STICK };
-enum { STANDARD_KEYS = 14, LOCAL_KEYS = 22 };
-
 static void write_model(void)
 {
     uint8_t model = 0;
@@ -871,10 +868,10 @@ static void edit_mapping(const LocalEdit *edit)
     int rc;
 
     switch (edit->operation) {
-    case EDIT_BUTTON:
+    case LOCAL_EDIT_BUTTON:
         rc = edit_button(data, &size, limit, source, target);
         break;
-    case EDIT_TURBO: {
+    case LOCAL_EDIT_TURBO: {
         Binding binding = BINDING_NONE;
         uint8_t button = target;
         if (source >= LOCAL_KEYS) {
@@ -921,7 +918,7 @@ static void edit_mapping(const LocalEdit *edit)
         }
         break;
     }
-    case EDIT_STICK:
+    case LOCAL_EDIT_STICK:
         if (source >= LOCAL_KEYS || target >= 8) {
             trace_log("mbx F MpPatErr joy s%u t%u", source, target);
             return;
@@ -934,7 +931,7 @@ static void edit_mapping(const LocalEdit *edit)
             trace_log("mbx F MpJoy %u>d%u", source, target);
         }
         break;
-    case EDIT_GRIP:
+    case LOCAL_EDIT_GRIP:
         trace_log("mbx F MpGripReq %u", source);
         rc = mapping_set_grip(data, &size, limit, source);
         break;

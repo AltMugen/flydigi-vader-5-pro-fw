@@ -174,7 +174,7 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
         uint8_t level = data[0] > 100 ? 100 : data[0];
         /* Level edits only carry a slot and source. */
         LocalEdit edit;
-        edit.operation = 3;
+        edit.operation = LOCAL_EDIT_GRIP;
         edit.slot = settings()->slot;
         edit.source = level;
         trace_log(trace_vibration_level, level, level, edit.slot);

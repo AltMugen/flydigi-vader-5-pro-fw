@@ -74,6 +74,40 @@ def check_timer(fw):
     print("Timer saturation and rollover passed")
 
 
+def check_sleep_timers(fw):
+    # A dropped link starts a 500-tick countdown in two operating modes.
+    timer = 0x20007828
+    fw.cpu.mem_write(timer, b"\xff" * 4)
+    for mode, transport, old, new in itertools.product(range(7), range(3), range(3), range(4)):
+        fw.call(0x08028134, timer)
+        fw.call(0x0802813c, timer, mode, transport, old, new)
+        monitored = mode == 5 or (mode == 2 and transport == 1)
+        lost = old == 1 and new not in (1, 2)
+        ticks = 500 if monitored and lost else 0
+        assert fw.cpu.mem_read(timer, 4) == struct.pack("<H", ticks) + b"\xff\xff"
+
+    fw.call(0x0802813c, timer, 5, 0, 1, 0)
+    fw.call(0x08028168, timer)
+    assert fw.call(0x08028170, timer) == 0
+    fw.call(0x0802813c, timer, 2, 1, 1, 0)
+    for n in range(1, 502):
+        assert fw.call(0x08028170, timer) == (n == 500)
+
+    # Holding the sleep button spans a wrap of the 32-bit tick count.
+    button = timer + 4
+    start = 0xfffffff0
+    deadline = (start + 6000) & 0xffffffff
+    fw.call(0x080280f4, button)
+    assert fw.call(0x080280fc, button, start) == 1
+    assert fw.call(0x080280fc, button, 7) == 0
+    assert fw.call(0x08028118, button, 1, deadline - 1) == 0
+    assert fw.call(0x08028118, button, 1, deadline) == 2
+    assert fw.call(0x08028118, button, 1, deadline + 1) == 0
+    assert fw.call(0x080280fc, button, 6400) == 1
+    assert fw.call(0x08028118, button, 0, 6401) == 2
+    print("Disconnect countdown, button release and sleep timer rollover passed")
+
+
 def check_modes(fw):
     for raw in range(256):
         expected = {3: 1, 4: 2}.get(raw, raw) if 1 <= raw <= 6 else 1
@@ -155,5 +189,6 @@ if __name__ == "__main__":
     check_entry(firmware, path.with_suffix(".bin").read_bytes())
     check_states(firmware)
     check_timer(firmware)
+    check_sleep_timers(firmware)
     check_modes(firmware)
     check_commands(Firmware(elf))

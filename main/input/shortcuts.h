@@ -4,17 +4,6 @@
 #include "inputs.h"
 #include "buttons.h"
 
-typedef struct {
-    uint8_t buttons[3];
-    uint8_t count;
-    uint32_t min_ms, max_ms;
-    enum { SIMPLE_PRESS, SHORT_PRESS, LONG_PRESS } trigger;
-    void (*action)(void);
-} Shortcut;
-
-enum { SHORTCUT_COUNT = 41 };
-extern const Shortcut shortcuts[SHORTCUT_COUNT];
-
 uint8_t shortcut_button(uint8_t button);
 void remap_init(void);
 uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4],

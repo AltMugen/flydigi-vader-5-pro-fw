@@ -49,34 +49,34 @@ uint8_t hold_poll(HoldTimer *timer, uint8_t held, uint32_t now)
     return HOLD_DONE;
 }
 
-void disconnect_init(uint16_t *timer)
+void disconnect_init(DisconnectTimer *timer)
 {
     if (timer)
-        *timer = 0;
+        timer->ticks = 0;
 }
 
-void disconnect_update(uint16_t *timer, uint8_t mode, uint8_t transport,
+void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport,
                        uint8_t before, uint8_t after)
 {
     if (!timer)
         return;
     if (mode == 5 || (mode == 2 && transport == 1)) {
         if (before == 1 && after != 1 && after != 2)
-            *timer = 500;
+            timer->ticks = 500;
     }
 }
 
-void disconnect_cancel(uint16_t *timer)
+void disconnect_cancel(DisconnectTimer *timer)
 {
     if (timer)
-        *timer = 0;
+        timer->ticks = 0;
 }
 
-uint8_t disconnect_tick(uint16_t *timer)
+uint8_t disconnect_tick(DisconnectTimer *timer)
 {
-    if (!timer || !*timer)
+    if (!timer || !timer->ticks)
         return 0;
-    return --*timer == 0;
+    return --timer->ticks == 0;
 }
 
 uint32_t idle_seconds(uint8_t minutes, uint8_t linked)
