@@ -280,6 +280,32 @@ def check_gyro_filter(fw):
     print("Gyro startup, saturating correction and automatic and manual calibration passed")
 
 
+def check_stick_radius(fw):
+    # Reference pairs cover the center threshold, quadrant changes, the
+    # last-to-first sector interpolation and both signs at full deflection.
+    cases = (
+        ((0, 0, 256, 0), (0, 0, 256, 0)),
+        ((0, 257, 0, -257), (0, 522, 0, -510)),
+        ((-256, -1, -257, -1), (-256, -1, -226, 0)),
+        ((1000, 0, 1000, 0), (1645, 0, 1692, 0)),
+        ((3000, 1500, 3000, 1500), (5745, 2872, 5510, 2755)),
+        ((-12678, 8356, -12678, 8356), (-15700, 10348, -15380, 10137)),
+        ((-910, -6000, -910, -6000), (-1647, -10865, -1553, -10242)),
+        ((15000, -125, 15000, -125), (18214, -151, 18531, -154)),
+        ((26878, -1, 26878, -1), (28500, -1, 28143, -1)),
+        ((32767, 32767, -32768, -32768), (23170, 23170, -23170, -23170)),
+        ((-32768, 32767, 32767, -32768), (-23170, 23169, 23169, -23170)),
+    )
+    fw.call(0x20001540, 0)
+    fw.call(0x200012c0, 0, 0, BUFFER)
+    fw.call(0x200012c0, 1, BUFFER, 0)
+    for axes, expected in cases:
+        fw.cpu.mem_write(BUFFER, struct.pack("<4h", *axes))
+        fw.call(0x20001540, BUFFER)
+        assert struct.unpack("<4h", fw.cpu.mem_read(BUFFER, 8)) == expected
+    print("Stick center, sector interpolation and full-scale correction passed")
+
+
 def check_trigger_compensation(fw):
     def clamp(x):
         return min(32767, max(-32768, x))
@@ -358,6 +384,7 @@ if __name__ == "__main__":
     check_calibration_records(Firmware(elf))
     check_gyro_bias(Firmware(elf))
     check_gyro_filter(Firmware(elf))
+    check_stick_radius(Firmware(elf))
     check_trigger_compensation(Firmware(elf))
     check_trigger_guard(Firmware(elf))
     check_trigger_stops(Firmware(elf))

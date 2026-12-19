@@ -1,7 +1,12 @@
 /* Factory stick response at ten radial levels. Columns advance by five degrees. */
-#include <stdint.h>
+#include "stick.h"
+#include "axis_math.h"
 
-const uint16_t right_radius[10][72] = {
+enum { LEVELS = 10, SECTORS = 72, QUADRANT = SECTORS / 4 * 256, CENTER = 256 };
+
+typedef uint16_t RadiusTable[LEVELS][SECTORS];
+
+static const RadiusTable right_radius = {
     {
         1384, 1486, 1546, 1559, 1554, 1540, 1523, 1503, 1483, 1464, 1443, 1425,
         1414, 1413, 1421, 1437, 1463, 1497, 1543, 1605, 1678, 1763, 1863, 1985,
@@ -84,7 +89,7 @@ const uint16_t right_radius[10][72] = {
     },
 };
 
-const uint16_t left_radius[10][72] = {
+static const RadiusTable left_radius = {
     {
         1251, 1299, 1345, 1382, 1411, 1436, 1453, 1462, 1470, 1477, 1483, 1492,
         1505, 1519, 1537, 1564, 1596, 1631, 1678, 1741, 1821, 1916, 2024, 2146,
@@ -166,3 +171,122 @@ const uint16_t left_radius[10][72] = {
         29369, 28860, 28478, 28253, 28224, 28410, 28792, 29353, 30135, 31097, 32021, 32666,
     },
 };
+
+static inline uint16_t abs_axis(int16_t value)
+{
+    uint16_t result = value;
+    if (value < 0)
+        result = -result;
+    return result;
+}
+
+static inline uint16_t magnitude(int16_t x, int16_t y)
+{
+    uint16_t ax = abs_axis(x);
+    uint16_t ay = abs_axis(y);
+    uint32_t length = integer_sqrt((uint32_t)ax * ax + (uint32_t)ay * ay);
+    return length > UINT16_MAX ? UINT16_MAX : length;
+}
+
+/* Approximate the angle in 1/256 of a sector, starting on the positive X axis. */
+static inline uint16_t sector_angle(int16_t x, int16_t y)
+{
+    uint16_t ax = abs_axis(x);
+    uint16_t ay = abs_axis(y);
+    uint32_t sum = (uint32_t)ax + ay;
+    if (!sum)
+        return 0;
+
+    uint32_t angle = (ay * QUADRANT + sum / 2) / sum;
+    if (angle > QUADRANT)
+        angle = QUADRANT;
+
+    if (x < 0)
+        angle = y >= 0 ? QUADRANT * 2 - angle : QUADRANT * 2 + angle;
+    else if (y < 0)
+        angle = QUADRANT * 4 - angle;
+    if (__builtin_expect_with_probability(angle == SECTORS * 256, 1, 0.85))
+        angle = 0;
+    return angle;
+}
+
+static inline uint32_t level_radius(unsigned level)
+{
+    return (level * INT16_MAX + LEVELS / 2) / LEVELS;
+}
+
+static inline uint16_t radial_sample(const uint16_t *row, uint16_t angle)
+{
+    uint8_t index = angle >> 8;
+    uint8_t next = index + 1;
+    if (next == SECTORS)
+        next = 0;
+
+    unsigned a = row[index];
+    unsigned b = row[next];
+    uint32_t weight = angle & 255;
+    return (a * (256 - weight) + b * weight + 128) >> 8;
+}
+
+static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int16_t y)
+{
+    uint16_t radius = magnitude(x, y);
+    if (__builtin_expect_with_probability(radius > INT16_MAX, 1, 0.26))
+        radius = INT16_MAX;
+
+    uint16_t angle = sector_angle(x, y);
+    uint16_t sample[LEVELS];
+    for (unsigned i = 0; i < LEVELS; ++i)
+        sample[i] = radial_sample(table[i], angle);
+
+    if (__builtin_expect_with_probability(radius <= CENTER, 1, 0.255))
+        return radius;
+
+    /* The first segment runs from the origin to the second level. */
+    if (__builtin_expect_with_probability(radius <= sample[1], 1, 0.27))
+        return radius * level_radius(2) / sample[1];
+
+    /* Invert the measured curve between neighboring radii. */
+    for (uint8_t i = 2; __builtin_expect_with_probability(i < LEVELS, 1, 0.85); ++i) {
+        if (radius <= sample[i]) {
+            uint32_t base = i * INT16_MAX;
+            uint32_t low = (base + LEVELS / 2) / LEVELS;
+            uint32_t high = (base + INT16_MAX + LEVELS / 2) / LEVELS;
+            uint32_t width = sample[i] - sample[i - 1];
+            if (width)
+                low += (radius - sample[i - 1]) * (high - low) / width;
+            return low > INT16_MAX ? INT16_MAX : low;
+        }
+    }
+    return INT16_MAX;
+}
+
+/* Keep a single SRAM entry point for both sticks, including the null checks. */
+__attribute__((noinline))
+void ram_correct_radius(uint8_t stick, int16_t *x, int16_t *y)
+{
+    if (!x || !y)
+        return;
+
+    const uint16_t (*table)[SECTORS] = stick == 1 ? left_radius : right_radius;
+    uint16_t original = magnitude(*x, *y);
+    if (__builtin_expect_with_probability(original <= CENTER, 1, 0.35))
+        return;
+
+    uint16_t target = linearize_radius(table, *x, *y);
+    if (__builtin_expect_with_probability(target == original, 1, 0.23))
+        return;
+
+    int32_t sx = *x * target / original;
+    int32_t sy = *y * target / original;
+    *x = clamp_axis(sx);
+    *y = clamp_axis(sy);
+}
+
+void ram_correct_sticks(int16_t *axes)
+{
+    if (!axes)
+        return;
+    ram_correct_radius(0, axes, axes + 1);
+    ram_correct_radius(1, axes + 2, axes + 3);
+}

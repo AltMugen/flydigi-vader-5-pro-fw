@@ -458,6 +458,7 @@ SECTIONS
     .clock_start 0x20000000 : AT(_sidata + 0x0) { KEEP(*/driver/clock_init.o(.text*)) } :ram_code
     .input_filter 0x20000090 : AT(_sidata + 0x90) { KEEP(*/input/filter.o(.text.ram_filter_axes)) }
     .gyro_filter 0x20000a8c : AT(_sidata + 0xa8c) { KEEP(*/input/gyro_filter.o(.text*)) }
+    .stick_radius 0x200012c0 : AT(_sidata + 0x12c0) { KEEP(*/input/radius.o(.text*)) }
     .rebound_apply 0x20001f7c : AT(_sidata + 0x1f7c) { KEEP(*/input/rebound_apply.o(.text*)) }
     .trigger_compensation 0x20001fe8 : AT(_sidata + 0x1fe8) { KEEP(*/input/compensation.o(.text*)) }
     .queue 0x200021dc : AT(_sidata + 0x21dc) { KEEP(*/protocol/queue.o(.text*)) }
