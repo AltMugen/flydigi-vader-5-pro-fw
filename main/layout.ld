@@ -378,6 +378,7 @@ SECTIONS
         KEEP(*/mapping/curves.o(.text*))
         KEEP(*/mapping/curve_state.o(.text*))
         KEEP(*/mapping/curve.o(.text*))
+        KEEP(*/mapping/curve_profile.o(.text*))
     }
     .curve_defaults 0x0802e144 : { KEEP(*/mapping/defaults.o(.text*)) }
     .pll 0x0802e330 : { KEEP(*/driver/pll.o(.text*)) }

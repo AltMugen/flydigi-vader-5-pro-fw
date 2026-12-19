@@ -7,6 +7,7 @@ from test_command import BUFFER, Firmware
 
 MOTION = 0x20009a50
 AXES = 0x20009aac
+CURVE_INDEX = 0x20009afc
 CURVES = 0x20009b10
 LAYER = 0x2000859c
 
@@ -133,6 +134,45 @@ def check_control_points(fw):
     keys = bytes([0, 18]) + bytes([0, 255]) * 3
     assert fw.cpu.mem_read(out + 32, 15) == options + keys + b"\1"
     print("Control point bounds, ordering, gyro scaling and defaults passed")
+
+
+def check_curve_index(fw):
+    # Enable bits select curves. Only a non-default endpoint or extra knot
+    # sets a custom bit. The two motors on the controller are always present.
+    for mask in range(16):
+        for enabled, target in ((0, 2), (1, 0), (1, 2)):
+            profile = bytearray(348)
+            for bit, (curve, flag, limit) in enumerate(((0, 35, 32767), (36, 71, 32767),
+                                                       (96, 128, 1023), (156, 188, 1023))):
+                profile[flag] = (mask >> bit) & 1
+                struct.pack_into("<4HB", profile, curve, bit == 1, 0, limit, limit - (bit == 2), bit == 3)
+
+            active = enabled and target != 0
+            struct.pack_into("<4H", profile, 192, 0, 0, 4080, 32640)
+            profile[200] = mask & 1
+            options = bytes([target, 2, 1, 32])
+            profile[226:230] = options
+            profile[230:239] = bytes([0, 31, 1, 32, 0, 0, 1, 31, enabled])
+
+            motors = 3 | (mask & 12)
+            for bit, offset in enumerate((240, 264, 288, 316)):
+                profile[offset + 2:offset + 4] = b"\xff\xff"
+                if mask & (1 << bit):
+                    profile[offset + bit + 1] ^= 1
+            profile[312], profile[340] = (mask >> 2) & 1, mask >> 3
+
+            fw.cpu.mem_write(CURVES, bytes(profile))
+            fw.cpu.mem_write(CURVE_INDEX, b"?" * 20)
+            fw.call(0x0802d998)
+            flags = 16 | bool(mask) | (2 if mask & 14 else 0) | (32 if mask else 0)
+            if active:
+                flags |= 4 | ((mask & 1) << 3)
+            expected = struct.pack("<5B4s3xIBBBx", mask, mask & 14, motors, mask, enabled, options,
+                                   0x80000001 if active else 0, 13 if active else 0,
+                                   mask & 1 if active else 0, flags)
+            assert fw.cpu.mem_read(CURVE_INDEX, 20) == expected
+            assert fw.cpu.mem_read(CURVES, 348) == profile
+    print("Axis and motor masks, default endpoints, gyro gates and key indices passed")
 
 
 def check_gyro_keys(fw):
@@ -306,6 +346,7 @@ if __name__ == "__main__":
     check_slopes(Firmware(elf))
     check_expansion(Firmware(elf))
     check_control_points(Firmware(elf))
+    check_curve_index(Firmware(elf))
     check_gyro_keys(Firmware(elf))
     check_interpolation(Firmware(elf))
     check_mouse_filter(Firmware(elf))
