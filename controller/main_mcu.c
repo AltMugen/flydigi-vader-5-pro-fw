@@ -1,11 +1,24 @@
 /* Parse UART input and dispatch controller reports. */
 #include "driver.h"
-#include "app.h"
-#include "tx.h"
+#include "main_mcu.h"
+#include "host.h"
+#include "reports.h"
+#include "usb_device.h"
+#include "settings.h"
 #include "report_cache.h"
 #include "axes.h"
 #include <stdbool.h>
 #include <string.h>
+
+UartReport uart_rx_frame = {.n = 0};
+static UartReport uart_tx_frame;
+
+_attribute_ram_code_sec_ void uart_reply(u8 size, const void *data)
+{
+    uart_tx_frame.n = size;
+    memcpy(uart_tx_frame.payload, data, size);
+    uart_send_dma((u8 *)&uart_tx_frame);
+}
 
 static XReport last_xinput_report;
 u8 last_report_length;

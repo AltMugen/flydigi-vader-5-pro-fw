@@ -12,17 +12,17 @@ enum {
     PAIR_RSSI_MAX_STEP = 16
 };
 
-ReceiverSettings settings;
+static ReceiverSettings settings;
 volatile u32 receiver_id;
 u32 pairing_access_code = DEFAULT_PAIR_ID;
 u8 pairing = 1;
-u8 pair_state;
+static u8 pair_state;
 static u8 confirmations, recent_pair_rssi;
 u32 peer;
 static u32 last_id, pairing_started, smoothed_rssi;
 int (*pair_callback)(const PairPacket *);
 
-int check_id(const PairPacket *request)
+static int check_id(const PairPacket *request)
 {
     if (last_id == request->controller_token)
         pair_state = 1;

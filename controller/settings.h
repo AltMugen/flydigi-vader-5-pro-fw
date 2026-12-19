@@ -30,5 +30,10 @@ STATIC_ASSERT(tx_settings_size, sizeof(TxSettings) == 20 && offsetof(TxSettings,
 
 extern AppConfig app_config;
 extern TxSettings tx_settings;
+extern u32 paired_receiver_id, flash_peer_offset;
+
+void load_settings(void);
+int save_receiver_id(void);
+int clear_receiver_id(void);
 
 #endif

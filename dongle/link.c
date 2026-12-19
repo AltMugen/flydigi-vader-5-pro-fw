@@ -1,7 +1,7 @@
 #include "driver.h"
 #include "receiver.h"
 #include "scheduler.h"
-#include "radio.h"
+#include "radio_timing.h"
 
 /* Without an accepted frame for IDLE_LIMIT_MS the receiver restarts its
  * radio, then again after each retry interval. */

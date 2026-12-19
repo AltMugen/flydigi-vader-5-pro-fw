@@ -3,9 +3,11 @@
 
 #include "timer.h"
 #include "emi.h"
-#include "app.h"
+#include "protocol.h"
 #ifdef F5_DONGLE
 #include "receiver.h"
+#else
+#include "settings.h"
 #endif
 
 typedef enum { TONE_IDLE, TONE_START, TONE_RUNNING, TONE_RESTART } ToneState;
@@ -18,6 +20,7 @@ typedef struct {
 STATIC_ASSERT(tone_layout, sizeof(ToneTest) == 4 && offsetof(ToneTest, channel) == 1);
 
 extern ToneTest tone_test;
+void single_tone(u8 level, signed char channel);
 void read_mode(u8 *power, u8 *channel);
 u8 set_test_mode(u8 command, u8 power, u8 channel);
 

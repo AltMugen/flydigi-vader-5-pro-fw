@@ -1,8 +1,13 @@
 /* Controller startup and pairing mode. */
 #include "boot.h"
-#include "app.h"
+#include "link.h"
+#include "radio.h"
+#include "cycle.h"
+#include "host.h"
+#include "main_mcu.h"
+#include "usb_device.h"
+#include "update.h"
 #include "storage.h"
-#include "sdk_version.h"
 
 const char version_strings[] _attribute_session_(".sdk_version") =
     SDK_VERSION(B80_S2_V1.6.0) "app_sdk_Mouse_V3.2.0$$$";
@@ -54,16 +59,4 @@ int main(void)
         wd_clear();
         run_cycle();
     }
-}
-
-void begin_pairing(void)
-{
-    pairing_enabled = 1;
-    analog_write(DEEP_ANA_REG2, 1);
-}
-
-void end_pairing(void)
-{
-    pairing_enabled = 0;
-    analog_write(DEEP_ANA_REG2, 0);
 }

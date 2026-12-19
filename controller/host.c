@@ -1,8 +1,11 @@
 /* UART setup, transport selection and timed USB reports. */
 #include <string.h>
 #include "driver.h"
+#include "host.h"
+#include "main_mcu.h"
+#include "usb_hid.h"
+#include "settings.h"
 #include "feedback.h"
-#include "app.h"
 
 static DesktopPath previous_path = PATH_UNSET;
 

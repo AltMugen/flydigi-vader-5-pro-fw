@@ -1,5 +1,5 @@
 /* Receive the controller's channel requests and tune the receiver. */
-#include "radio.h"
+#include "radio_timing.h"
 #include "receiver.h"
 #include "reports.h"
 

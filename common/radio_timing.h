@@ -1,7 +1,7 @@
-#ifndef F5_RADIO_H
-#define F5_RADIO_H
+#ifndef F5_RADIO_TIMING_H
+#define F5_RADIO_TIMING_H
 #include "driver.h"
-#include "state.h"
+#include "platform.h"
 
 enum { TX_SETTLE_US = 113, RX_SETTLE_US = 85, TX_FAST_SETTLE_US = 71, RX_FAST_SETTLE_US = 55 };
 
@@ -36,6 +36,12 @@ static inline void use_access_code(u32 id, u8 tag)
     RF_ACCESS_BYTE = id;
 }
 
+/* 0: normal settle times. 1: return to normal on the next change.
+ * 2: shortened settle times. */
+extern int power_ctrl_state;
+extern volatile u32 tx_power_timer;
+
+void radio_power(void);
 void init_rx_fast_settle(void);
 void init_tx_fast_settle(void);
 

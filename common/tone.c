@@ -1,8 +1,8 @@
 /* F5 single-carrier test. The channel and power controls match B80 EMI,
  * but the F5 leaves the current modulation and radio initialization alone. */
 #include "driver.h"
-#include "app.h"
-#include "radio.h"
+#include "radio_timing.h"
+#include "test_mode.h"
 
 /* Names from the comments in the SDK's B80 emi.c. */
 #define RF_VANT REG_ADDR8(0x1225)

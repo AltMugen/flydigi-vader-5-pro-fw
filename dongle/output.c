@@ -25,14 +25,14 @@ typedef union {
 STATIC_ASSERT(host_frame_size, sizeof(HostFrame) == 36);
 HostFrame host_frame;
 
-void reconnect(void)
+static void reconnect(void)
 {
     usb_dp_pullup_en(0);
     sleep_us(RECONNECT_OFF_US);
     usb_dp_pullup_en(1);
 }
 
-void handle_rumble(void)
+static void handle_rumble(void)
 {
     if (!usb_report_len)
         return;

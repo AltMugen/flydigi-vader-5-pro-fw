@@ -1,8 +1,8 @@
 /* Append-only records for the paired receiver access ID. */
 #include <string.h>
 #include "driver.h"
-#include "app.h"
 #include "storage.h"
+#include "settings.h"
 
 u32 paired_receiver_id;
 u32 flash_peer_offset;

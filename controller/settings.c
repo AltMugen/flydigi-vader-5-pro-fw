@@ -1,6 +1,6 @@
 /* Read the controller identity, radio power and calibration settings. */
 #include "driver.h"
-#include "app.h"
+#include "settings.h"
 #include "storage.h"
 
 TxSettings tx_settings;

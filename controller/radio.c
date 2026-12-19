@@ -1,12 +1,11 @@
 /* Controller radio setup, transmission and interrupts. */
 #include "driver.h"
-#include "app.h"
-#include "tx.h"
 #include "radio.h"
+#include "link.h"
+#include "channels.h"
+#include "radio_timing.h"
 
 volatile u16 rx_window_timeouts;
-int power_ctrl_state;
-volatile u32 tx_power_timer;
 enum { PREAMBLE_LENGTH = 4, SYNC_THRESHOLD = 38 };
 volatile u32 rx_window = UNPAIRED_RX_WAIT_US;
 RxBuffer receive_buffer _attribute_aligned_(4);

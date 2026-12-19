@@ -1,13 +1,11 @@
 /* Receiver radio setup and DMA interrupts. */
 #include "driver.h"
-#include "radio.h"
+#include "radio_timing.h"
 #include "receiver.h"
 #include "test_mode.h"
 
 enum { PREAMBLE_LENGTH = 2, SYNC_THRESHOLD = 35, MAX_POWER_INDEX = 63 };
 
-int power_ctrl_state;
-volatile u32 tx_power_timer;
 TxPhase phase = TX_WAIT_REPLY;
 
 /* Each RX slot and the shared TX response are addressed directly by DMA. */

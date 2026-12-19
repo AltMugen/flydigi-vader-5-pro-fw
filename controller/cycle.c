@@ -1,17 +1,39 @@
 /* Main loop. The 16 MHz timer also drives periodic status reports. */
 #include <string.h>
 #include "driver.h"
-#include "app.h"
-#include "tx.h"
-#include "diagnostics.h"
+#include "cycle.h"
+#include "link.h"
+#include "channels.h"
 #include "radio.h"
+#include "host.h"
+#include "main_mcu.h"
+#include "reports.h"
+#include "usb_device.h"
+#include "update.h"
+#include "diagnostics.h"
 #include "test_mode.h"
+
+/* Constants for the EE/F0 link report sent over UART. */
+enum { TRANSPORT_USB = 1, TRANSPORT_RADIO = 2 };
+enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE };
+typedef enum { STATUS_UNSET, STATUS_UNSYNCED, STATUS_PAIRING, STATUS_SYNCED } ConnectionStatus;
 
 enum { NOTIFY_INTERVAL_US = 500 * 1000, WAKE_DEBOUNCE_US = 10 * 1000 };
 
 u32 system_notify_time, sample_start;
 
 static u32 channel_stats_tick;
+
+void restart_packet_counts(ControllerCountState next)
+{
+    const u8 cmd[REPORT_SIZE] = PACKET_COUNT_RESET;
+    if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
+        app_config.packet_counts = next;
+        packet_counter.sent = 0;
+        packet_counter.received = 0;
+        sample_start = clock_time();
+    }
+}
 static ConnectionStatus last_connection_status = STATUS_UNSET;
 u8 link_status_reports;
 
@@ -102,8 +124,7 @@ static inline void update_packet_counts(void)
             app_config.packet_counts = COUNTS_SEND_RESET;
         }
     } else if (app_config.packet_counts == COUNTS_SEND_RESET) {
-        u8 cmd[REPORT_SIZE] = PACKET_COUNT_RESET;
-        reset_packet_counts(cmd, COUNTS_RESTART);
+        restart_packet_counts(COUNTS_RESTART);
     }
 }
 

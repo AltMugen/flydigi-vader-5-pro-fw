@@ -1,6 +1,7 @@
 /* Score missed replies and negotiate channel changes with the receiver. */
 #include <string.h>
-#include "app.h"
+#include "channels.h"
+#include "link.h"
 
 u16 current_misses[CHANNEL_COUNT];
 static u16 rolling_misses[CHANNEL_COUNT];

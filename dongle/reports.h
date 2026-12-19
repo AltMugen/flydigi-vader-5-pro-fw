@@ -20,7 +20,7 @@ STATIC_ASSERT(input_buffer_size, sizeof(InputBuffer) == 36);
 
 extern InputBuffer input_buffer;
 extern UsbStatus usb_enabled;
-extern u8 input_ready, ef_ready, ef_data[40];
+extern u8 input_ready, ef_ready, ef_data[40], axis_filter_mode;
 extern u8 desktop_idle_frames, dirty_groups;
 extern u16 input_expiry_ticks;
 extern u8 channel_samples, version_reply_needed;
@@ -67,9 +67,7 @@ extern u8 output_frame_length, special_packet_ready, special_output_length;
 extern u16 remaining_repeats;
 
 void queue_output(u8 enabled);
-void handle_rumble(void);
 u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2);
 void service_repeat(void);
-void reconnect(void);
 
 #endif

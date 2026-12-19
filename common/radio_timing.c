@@ -2,8 +2,10 @@
  * The sequences follow the SDK's B87 rf_rx_fast_settle_init and
  * rf_tx_fast_settle_init. The B80 SDK has no such helpers. */
 #include "driver.h"
-#include "app.h"
-#include "radio.h"
+#include "radio_timing.h"
+
+int power_ctrl_state;
+volatile u32 tx_power_timer;
 
 _attribute_ram_code_sec_ void radio_power(void)
 {

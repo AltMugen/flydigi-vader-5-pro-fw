@@ -4,7 +4,7 @@
 
 | Path | Modules |
 | --- | --- |
-| Controller → radio | [UART input](controller/input.c) updates [report caches](controller/cache.c). [Frame preparation](controller/link.c) gives queued commands priority over EE and EF reports. |
+| Controller → radio | [UART input](controller/main_mcu.c) updates [report caches](controller/reports.c). [Frame preparation](controller/link.c) gives queued commands priority over EE and EF reports. |
 | Radio → USB | The [receiver ISR](dongle/radio.c) alternates two DMA slots. [Routing](dongle/route.c) splits EE into XInput on EP1 and desktop HID on EP2. EF goes to EP3. |
 | USB → radio | [USB output](dongle/output.c) submits timed commands to the [scheduler](dongle/scheduler.c). [Frame parsing](dongle/parse.c) stages each reply before transmission. |
 
@@ -42,5 +42,5 @@ when an ACK arrives after reuse.
   report. A busy EP2 leaves desktop changes pending.
 - [Vendor replies](common/update.c) normally send 64 bytes on EP4. After a
   busy endpoint the retry sends only bytes 2–6.
-- [Receiver rumble](dongle/rumble.c) queues AA/AA and BB/BB separately.
+- [Receiver rumble](dongle/feedback.c) queues AA/AA and BB/BB separately.
   The [wired controller](controller/host.c) repeats both continuously.

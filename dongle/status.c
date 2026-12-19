@@ -57,7 +57,7 @@ void check_usb(void)
     }
 }
 
-void reset_link(void)
+static void reset_link(void)
 {
     init_queues();
     remaining_repeats = 0;

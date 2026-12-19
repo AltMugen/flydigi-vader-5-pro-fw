@@ -1,8 +1,10 @@
 /* EE/EF report caches and host output reports. */
 #include <string.h>
 #include "driver.h"
-#include "app.h"
-#include "tx.h"
+#include "reports.h"
+#include "host.h"
+#include "main_mcu.h"
+#include "usb_device.h"
 #include "test_mode.h"
 
 static union {

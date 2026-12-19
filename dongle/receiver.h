@@ -48,13 +48,11 @@ STATIC_ASSERT(receiver_settings_layout,
                   offsetof(ReceiverSettings, rssi_threshold) == 12 &&
                   offsetof(ReceiverSettings, direct_id) == 17);
 
-extern ReceiverSettings settings;
 extern volatile u32 receiver_id;
 extern u32 pairing_access_code, peer;
-extern u8 pairing, pair_state;
+extern u8 pairing;
 extern int (*pair_callback)(const PairPacket *);
 
-int check_id(const PairPacket *request);
 int accept_pair(const RxSlot *rx);
 void expire_pairing(void);
 
@@ -97,7 +95,6 @@ void update_channel(u8 *data, u8 n);
 u8 channel_info(ChannelQuery item);
 u8 get_rssi(void);
 void service_link(void);
-void reset_link(void);
 void tick_link(void);
 void tick_connected(void);
 void timer_tick(void);

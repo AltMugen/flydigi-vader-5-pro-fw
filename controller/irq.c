@@ -1,6 +1,11 @@
 /* Dispatch UART, timer and radio interrupts. */
 #include "register.h"
-#include "app.h"
+#include "link.h"
+#include "radio.h"
+#include "host.h"
+#include "main_mcu.h"
+#include "reports.h"
+#include "settings.h"
 
 _attribute_ram_code_sec_ void irq_handler(void)
 {
