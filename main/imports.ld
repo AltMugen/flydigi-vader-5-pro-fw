@@ -13,7 +13,6 @@ engine_process = 0x080283ed;
 process_actions = 0x080288e9;
 rebuild_layer = 0x08028f61;
 edit_binding = 0x08029d59;
-edit_curves = 0x0802a239;
 xmul_binding = 0x0802a399;
 validate_actions = 0x0802c219;
 map_gyro = 0x0802c861;

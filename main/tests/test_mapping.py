@@ -637,6 +637,45 @@ def check_modifiers(fw):
     print("Modifier passthrough, consumed buttons and reindexing passed")
 
 
+def check_grip_curves(fw):
+    size = BUFFER + 3072
+    read, write = fw.cpu.mem_read, fw.cpu.mem_write
+
+    def edit(data, limit, want, expected=None):
+        write(BUFFER, data)
+        write(size, struct.pack("<I", len(data)))
+        assert fw.call(0x0802a610, BUFFER, size, limit, 73, limit=50000) == want & 0xffffffff
+        result = data if expected is None else expected
+        assert read(size, 4) == struct.pack("<I", len(result))
+        assert read(BUFFER, len(result)) == result
+
+    pair = b"".join(bytes([key, 12, 1, 0, 0, 255, 73]) + bytes(7) for key in (8, 9)) + b"\xff\0"
+    keep = bytes([1, 2, 3, 4])
+    old = bytes([9, 1, 5]) + keep + bytes([8, 0, 9, 0, 255, 0, 2, 0])
+    for version in range(6, 11):
+        header = b"XMUL" + bytes([version]) + bytes(19)
+        empty = header + bytes(4)
+        edit(empty, 58, 0, empty + pair)
+        width = 4 if version >= 8 else 3
+        entries = bytes([2, 1, 0, 0]) + bytes(width + 1)
+        macro = bytes([0, 0, 0, 0, 2, 0]) + bytes(2 * (width + 3))
+        zones = bytes([1, 2]) + bytes(2 * (width + 2)) + bytes(3) if version >= 7 else b""
+        layer = struct.pack("<BBHHxx", 0, 0, 1, 1) + entries + macro + zones
+        prefix = header + bytes([2, 0, 0, 0]) + layer * 2
+        for n in range(28, len(prefix)):
+            edit(prefix[:n], 2048, -4)
+        expected = prefix + keep + pair
+        edit(prefix + old, len(expected), 0, expected)
+        edit(prefix + old, len(expected) - 1, -2)
+        edit(prefix + keep + b"\x03\x0a\0", 2048, 0, expected)
+
+    edit(empty[:27], 2048, -1)
+    edit(bytes(28), 2048, -1)
+    edit(b"XMUL" + bytes([5]) + bytes(23), 2048, -3)
+    edit(empty + (bytes([1, 254]) + bytes(254)) * 8, 3000, -2)
+    print("XMUL grip insertion, replacement, capacity and truncated layers passed")
+
+
 def check_load_mapping(fw):
     config = BUFFER + 1024
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
@@ -748,5 +787,6 @@ if __name__ == "__main__":
     check_stick_zones(Firmware(elf))
     check_modifiers(Firmware(elf))
     check_load_mapping(Firmware(elf))
+    check_grip_curves(Firmware(elf))
     check_layer(Firmware(elf))
     check_layer_switch(Firmware(elf))
