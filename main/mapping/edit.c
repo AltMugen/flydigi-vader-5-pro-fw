@@ -1,5 +1,4 @@
 #include "xmul.h"
-#include "compiler.h"
 #include "layer.h"
 
 /* The two trigger lists precede the two fixed-size stick tables. The cursor
@@ -82,7 +81,7 @@ static inline int skip_macros(const uint8_t *data, unsigned size, unsigned *offs
 
 static inline int edit_header(const uint8_t *data, unsigned size)
 {
-    if (unlikely(size < XMUL_LAYERS) || memcmp(data, "XMUL", 4))
+    if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4))
         return BAD_HEADER;
     if (data[4] < 5 || data[4] > 10)
         return UNSUPPORTED;
@@ -102,6 +101,22 @@ static inline int stick_direction(uint8_t direction, uint8_t *type, int8_t *x, i
     case 7: *type = ACTION_RIGHT_STICK; *x = 127;  *y = 0;    break;
     default: return BAD_ARGUMENT;
     }
+    return 0;
+}
+
+typedef enum { EXTRAS_FIRST = 1, TAIL_FIRST } MoveOrder;
+
+static MoveOrder move_order(unsigned dest, unsigned src)
+{
+    if (dest >= src)
+        return TAIL_FIRST;
+    return EXTRAS_FIRST;
+}
+
+static _Bool has_analog_zones(uint8_t version)
+{
+    if (version >= 7)
+        return 1;
     return 0;
 }
 
@@ -128,15 +143,16 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
         return XMUL_TRUNCATED;
 
     unsigned stride = action_size(version);
-    uint16_t count = read_u16(data + XMUL_LAYERS + 2);
-    uint16_t macros = read_u16(data + XMUL_LAYERS + 4);
+    const uint8_t *layer_data = data + XMUL_LAYERS;
+    uint16_t count = layer_data[2] | layer_data[3] << 8;
+    uint16_t macros = layer_data[4] | layer_data[5] << 8;
     unsigned start = skip_activators(data, length, XMUL_MAPPINGS, count, stride + 1);
     if (count && start == XMUL_MAPPINGS)
         return XMUL_TRUNCATED;
 
     unsigned cursor = start;
     error = skip_macros(data, length, &cursor, macros, stride + 3);
-    if (EXPECT(error != 0, 0.35))
+    if (error)
         return error;
     if (version >= 7) {
         error = skip_zones(data, length, &cursor, version);
@@ -154,7 +170,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
             return XMUL_TRUNCATED;
         const uint8_t *record = &data[offset];
         uint8_t id = record[0];
-        int bytes = XMUL_ACTIVATOR + record[1] * (stride + 1);
+        unsigned bytes = XMUL_ACTIVATOR + record[1] * (stride + 1);
         if (offset + bytes > length)
             return XMUL_TRUNCATED;
         if (id != source) {
@@ -203,7 +219,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
     memcpy(scratch + used, &entry, bytes);
     used += bytes;
     ++kept;
-    if (EXPECT(kept > XMUL_MAX_ACTIVATORS, 0.05))
+    if (kept > XMUL_MAX_ACTIVATORS)
         return NO_SPACE;
 
     /* The first layer ends with its macros and optional zones. */
@@ -215,20 +231,20 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
 
     uint8_t active = kept;
     uint8_t header[XMUL_LAYER];
-    memcpy(header, data + XMUL_LAYERS, sizeof header);
+    memcpy(header, layer_data, sizeof header);
 
     unsigned new_start = XMUL_MAPPINGS + used;
     unsigned new_end = new_start + extras;
     if (new_end > new_size)
         return XMUL_TRUNCATED;
 
-    /* Move the macros and zones first only when shifting them left.
-     * Share the tail move with profiles that omit both sections. */
+    /* Preserve both spans when they slide in the same buffer. Move the
+     * macros and zones first when shifting left, the tail first otherwise. */
     if (!extras)
         goto move_tail;
     if (end > length)
         return XMUL_TRUNCATED;
-    if (EXPECT(new_end < end, 0.8)) {
+    if (move_order(new_end, end) == EXTRAS_FIRST) {
         memmove(data + new_start, data + start, extras);
         goto move_tail;
     }
@@ -255,33 +271,33 @@ int find_curves(const uint8_t *data, unsigned size, unsigned *result)
     if (data[4] < 6 || data[4] > 10)
         return UNSUPPORTED;
     uint8_t version = data[4];
-    uint16_t count = data[XMUL_GLOBAL];
-    if (EXPECT(!count, 0.50)) {
-        memcpy(result, &(unsigned){XMUL_LAYERS}, sizeof *result);
-        return 0;
-    }
-    unsigned offset = XMUL_LAYERS;
-    int stride = action_size(version);
-    for (int i = 0; i < count; ++i) {
-        unsigned payload = offset + XMUL_LAYER;
-        if (payload > size)
-            return XMUL_TRUNCATED;
-        uint16_t activators = read_u16(data + offset + 2);
-        uint16_t macros = read_u16(data + offset + 4);
-        offset = payload;
-        unsigned next = skip_activators(data, size, offset, activators, stride + 1);
-        if (next == offset && activators)
-            return XMUL_TRUNCATED;
-        offset = next;
-        if (skip_macros(data, size, &offset, macros, stride + 3))
-            return XMUL_TRUNCATED;
-        if (EXPECT(version >= 7, 0.40)) {
-            int error = skip_zones(data, size, &offset, version);
-            if (error)
-                return error;
+    uint8_t count = data[XMUL_GLOBAL];
+    if (!count) {
+        *result = XMUL_LAYERS;
+    } else {
+        unsigned offset = XMUL_LAYERS;
+        int stride = action_size(version);
+        for (int i = 0; i < count; ++i) {
+            unsigned payload = offset + XMUL_LAYER;
+            if (payload > size)
+                return XMUL_TRUNCATED;
+            uint16_t activators = read_u16(data + offset + 2);
+            uint16_t macros = read_u16(data + offset + 4);
+            offset = payload;
+            unsigned next = skip_activators(data, size, offset, activators, stride + 1);
+            if (next == offset && activators)
+                return XMUL_TRUNCATED;
+            offset = next;
+            if (skip_macros(data, size, &offset, macros, stride + 3))
+                return XMUL_TRUNCATED;
+            if (has_analog_zones(version)) {
+                int error = skip_zones(data, size, &offset, version);
+                if (error)
+                    return error;
+            }
         }
+        *result = offset;
     }
-    *result = offset;
     return 0;
 }
 
