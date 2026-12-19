@@ -1,23 +1,39 @@
-"""Exercise the system state selector and the 1 kHz software timebase."""
+"""Exercise reset, the system state selector and the 1 kHz software timebase."""
 import itertools
 import struct
 import sys
 from pathlib import Path
 
-from unicorn.arm_const import UC_ARM_REG_PC
+from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP
 
+from elf import SRAM
 from test_command import BUFFER, PACKET, Firmware
 
 BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW = range(1, 10)
 TIMEBASE = 0x20004478
 
 
-def check_entry(fw):
-    reset, = struct.unpack("<I", fw.cpu.mem_read(0x08005004, 4))
-    assert reset == 0x08010001
-    fw.cpu.emu_start(0x080051e1, reset & ~1, count=1)
-    assert fw.cpu.reg_read(UC_ARM_REG_PC) == reset & ~1
-    print("Alternate boot entry reached Reset_Handler")
+def check_entry(fw, image):
+    cpu = fw.cpu
+    stack, reset = struct.unpack_from("<II", image)
+    assert (stack, reset) == (0x2000a930, 0x08010001)
+    cpu.mem_write(0x08005000, image)
+    cpu.reg_write(UC_ARM_REG_SP, stack)
+    cpu.emu_start(0x080051e1, reset & ~1, count=1)
+    assert cpu.reg_read(UC_ARM_REG_PC) == reset & ~1
+
+    # Compare reset's copy from the binary against the ELF's SRAM sections.
+    copied, cleared = 0x43a8, 0xd94c
+    expected = cpu.mem_read(SRAM, copied)
+    cpu.mem_write(SRAM, b"\xa5" * (cleared + 4))
+    system_init = 0x080113f8
+    cpu.emu_start(reset, system_init, count=100000)
+    assert cpu.reg_read(UC_ARM_REG_PC) == system_init
+    assert cpu.reg_read(UC_ARM_REG_SP) == stack
+    assert cpu.mem_read(SRAM, copied) == expected
+    assert cpu.mem_read(SRAM + copied, cleared - copied) == bytes(cleared - copied)
+    assert cpu.mem_read(SRAM + cleared, 4) == b"\xa5" * 4
+    print("Boot entry, SRAM code and data copy, and BSS bounds passed")
 
 
 def check_states(fw):
@@ -133,9 +149,10 @@ def check_commands(fw):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    elf = Path(sys.argv[1]).read_bytes()
+    path = Path(sys.argv[1])
+    elf = path.read_bytes()
     firmware = Firmware(elf)
-    check_entry(firmware)
+    check_entry(firmware, path.with_suffix(".bin").read_bytes())
     check_states(firmware)
     check_timer(firmware)
     check_modes(firmware)
