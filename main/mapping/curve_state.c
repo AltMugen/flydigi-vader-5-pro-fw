@@ -1,5 +1,5 @@
 #include "curves.h"
-#include "compiler.h"
+#include <stdbool.h>
 
 void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry,
                         uint16_t lt, uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
@@ -56,6 +56,13 @@ void select_curve_input(KeyReader read, const MappingInput *input)
     state->active = active;
 }
 
+static bool fits_mouse_report(int32_t pixels)
+{
+    if (pixels >= INT8_MIN)
+        return pixels <= INT8_MAX;
+    return false;
+}
+
 int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position,
                     int32_t *center, uint32_t margin)
 {
@@ -88,12 +95,9 @@ int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position,
     int32_t sum = *fraction + movement;
     int32_t pixels = sum < 0 ? -((-sum) >> 8) : sum >> 8;
     *fraction = sum - pixels * 256;
-    if (EXPECT(pixels < INT8_MIN, 0.60)) {
-        pixels = INT8_MIN;
+    if (!fits_mouse_report(pixels)) {
         *fraction = 0;
-    } else if (pixels > INT8_MAX) {
-        pixels = INT8_MAX;
-        *fraction = 0;
+        pixels = pixels < 0 ? INT8_MIN : INT8_MAX;
     }
     return pixels;
 }

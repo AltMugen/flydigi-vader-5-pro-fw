@@ -1,6 +1,13 @@
 #include "scheduler.h"
-#include "compiler.h"
 #include "state.h"
+#include <stdbool.h>
+
+static bool paired_mode(uint8_t mode)
+{
+    if (mode != 2)
+        return mode == 4;
+    return true;
+}
 
 RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transport)
 {
@@ -24,9 +31,9 @@ RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transp
         return STATE_RAW;
     if (mode == 5)
         return STATE_COMPANION;
-    if (mode == 2 || EXPECT(mode == 4, 0.75))
-        return transport == 0 ? STATE_RUN : STATE_COMPANION;
-    return transport == 1 ? STATE_RUN_ALT : STATE_RUN;
+    if (!paired_mode(mode))
+        return transport == 1 ? STATE_RUN_ALT : STATE_RUN;
+    return transport == 0 ? STATE_RUN : STATE_COMPANION;
 }
 
 int can_resume(RunState from, RunState to)
