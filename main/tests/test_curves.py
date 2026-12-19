@@ -39,6 +39,59 @@ def check_action(fw):
     print("Action types, timer range, layer limits and macro references passed")
 
 
+def check_validation(fw):
+    button = bytes([0, 13, 0, 0])
+    reference = bytes([30, 241, 0, 0])
+
+    def binding(action, key=23, event=6):
+        return bytes([key, 1, 0, 0, event]) + action
+
+    def macro(action=button, start=41, end=41, mode=3):
+        return (bytes([241, mode, 0, 0, 2, 0]) +
+                struct.pack("<B4sH", 1, action, start) + struct.pack("<B4sH", 0, action, end))
+
+    def layer(index, bindings=(), macros=(), zones=bytes(4)):
+        return (struct.pack("<BBHHxx", index, 0, len(bindings), len(macros)) +
+                b"".join(bindings) + b"".join(macros) + zones)
+
+    def profile(*layers):
+        return (b"XMUL" + bytes([10, 0, 0, 0, 1]) + bytes(15) +
+                bytes([len(layers), 0, 0, 0]) + b"".join(layers) + bytes(1))
+
+    def valid(*layers):
+        payload = profile(*layers)
+        fw.cpu.mem_write(BUFFER, payload)
+        return fw.call(0x0802c218, BUFFER, len(payload))
+
+    first = layer(0, [binding(reference)], [macro()])
+    assert valid(first, layer(1))
+    assert not valid(first, layer(0))
+    assert not valid(first, layer(1, [binding(reference)]))
+    assert valid(first, layer(1, [binding(reference)], [macro()]))
+    assert not valid(layer(0, macros=[macro(), macro()]))
+    assert not valid(layer(0, macros=[macro(start=42)]))
+    assert not valid(layer(0, macros=[macro(mode=4)]))
+    for kind in (10, 20, 21, 30):
+        assert not valid(layer(0, macros=[macro(bytes([kind, 0, 1, 0]))]))
+    for key, event in ((24, 0), (0, 7)):
+        assert not valid(layer(0, [binding(button, key, event)]))
+
+    def zones(low=0, mode=2, sector=7, action=reference):
+        trigger = bytes([1, 1, low, 100]) + action
+        stick = bytes([1, mode, 1, 0, 100, sector]) + button + bytes(7 * 7)
+        return trigger + bytes(1) + stick + bytes(1)
+
+    assert not valid(layer(0, zones=zones()))
+    for invalid in (zones(low=100), zones(mode=3), zones(sector=8), zones(action=bytes([20, 0, 0, 0]))):
+        assert not valid(layer(0, macros=[macro()], zones=invalid))
+    second = layer(1, macros=[macro()], zones=zones())
+    assert valid(first, second)
+    # The decoder expects at least one byte after the final axis.
+    for size in range(len(profile(first, second))):
+        assert not fw.call(0x0802c218, BUFFER, size)
+    print("Layer boundaries, macro references, step order, trigger and stick zones passed")
+
+
 def check_slopes(fw):
     for entry, fmt, offset, maximum in ((0x0802d5e8, "B", 12, 255),
                                         (0x0802d6ac, "H", 20, 65535)):
@@ -490,6 +543,7 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     check_action(Firmware(elf))
+    check_validation(Firmware(elf))
     check_slopes(Firmware(elf))
     check_expansion(Firmware(elf))
     check_control_points(Firmware(elf))

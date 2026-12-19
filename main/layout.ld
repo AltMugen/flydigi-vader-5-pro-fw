@@ -371,8 +371,9 @@ SECTIONS
     }
     .layer_switch 0x0802be58 : { KEEP(*/mapping/layers.o(.text*)) }
     .action_validation 0x0802c04c : {
-        KEEP(*/mapping/validate.o(.text*))
+        KEEP(*/mapping/validate.o(.text.validate_action))
         KEEP(*/mapping/motion_curve.o(.text*))
+        KEEP(*/mapping/validate.o(.text*))
     }
     .motion_mapping 0x0802c560 : { KEEP(*/mapping/motion.o(.text*)) }
     .zone_actions 0x0802cb4c : { KEEP(*/mapping/zone_actions.o(.text*)) }

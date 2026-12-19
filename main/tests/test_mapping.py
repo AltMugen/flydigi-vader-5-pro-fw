@@ -961,7 +961,6 @@ def check_load_mapping(fw):
     fw.stub(0x0802eee4, lambda: 0, 0)
     fw.stub(0x0802ee14, lambda: 0, 0)
     curves_ok = False
-    fw.stub(0x0802c218, lambda data, size: 1, 2)
     fw.stub(0x0802dbf0, lambda *args: curves.append(args) or curves_ok, 3)
     fw.stub(0x08028f60, lambda index: rebuild.append(index) or 1, 1)
     fw.stub(0x0802bed0, lambda *args: reset.append(args), 5)
