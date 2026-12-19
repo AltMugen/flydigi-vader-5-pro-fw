@@ -1240,6 +1240,13 @@ static uint16_t read_live(uint8_t key, uint8_t *out, uint16_t capacity)
     return 0;
 }
 
+static bool has_record_key(const uint8_t *request)
+{
+    if (request[3] < 3)
+        return false;
+    return true;
+}
+
 /* F, R and B identify flash records, live records and whole snapshots
  * respectively in the transfer log. The reply describes the queued blob. */
 uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
@@ -1259,11 +1266,11 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
         return dispatch_blob(bytes, key, out, capacity, written, 'F');
     }
     case 0x42:
-        if (request[3] < 3)
+        if (!has_record_key(request))
             return 0xfd;
         return commit_blob(request[6]) ? 0xff : 0;
     case 0x43:
-        if (request[3] < 3)
+        if (!has_record_key(request))
             return 0xfd;
         return abort_blob(request[6]) ? 0xff : 0;
     case 0x44:
@@ -1272,21 +1279,22 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
         return retry_blob(request[6], request[7] | request[8] << 8) ? 0xff : 0;
     case 0x46: {
         uint16_t limit = 0;
-        if (EXPECT(request[3] < 3, 0.49))
-            return 0xfd;
-        uint8_t *data = blob_buffer(&limit);
-        if (!data)
-            return 0xff;
-        uint8_t key = request[6];
-        uint16_t bytes = read_live(key, data, limit);
-        return dispatch_blob(bytes, key, out, capacity, written, 'R');
+        if (has_record_key(request)) {
+            uint8_t *data = blob_buffer(&limit);
+            if (!data)
+                return 0xff;
+            uint8_t key = request[6];
+            uint16_t bytes = read_live(key, data, limit);
+            return dispatch_blob(bytes, key, out, capacity, written, 'R');
+        }
+        return 0xfd;
     }
     case 0x47: {
         uint16_t limit = 0;
-        if (request[3] < 3)
+        if (!has_record_key(request))
             return 0xfd;
         uint8_t *data = blob_buffer(&limit);
-        if (unlikely(!data))
+        if (!data)
             return 0xff;
         uint8_t key = request[6];
         uint16_t bytes = read_current(key, data, limit);

@@ -182,7 +182,7 @@ static inline uint16_t abs_axis(int16_t value)
     return result;
 }
 
-static inline uint16_t magnitude(int16_t x, int16_t y)
+static inline uint32_t magnitude(int16_t x, int16_t y)
 {
     uint16_t ax = abs_axis(x);
     uint16_t ay = abs_axis(y);
@@ -207,8 +207,6 @@ static inline uint16_t sector_angle(int16_t x, int16_t y)
         angle = y >= 0 ? QUADRANT * 2 - angle : QUADRANT * 2 + angle;
     else if (y < 0)
         angle = QUADRANT * 4 - angle;
-    if (likely(angle == SECTORS * 256))
-        angle = 0;
     return angle;
 }
 
@@ -230,13 +228,30 @@ static inline uint16_t radial_sample(const uint16_t *row, uint16_t angle)
     return (a * (256 - weight) + b * weight + 128) >> 8;
 }
 
+static inline _Bool at_center(uint16_t radius)
+{
+    if (radius <= CENTER)
+        return 1;
+    return 0;
+}
+
+static inline _Bool outside_axis_range(uint16_t radius)
+{
+    if (radius > INT16_MAX)
+        return 1;
+    return 0;
+}
+
 static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int16_t y)
 {
     uint16_t radius = magnitude(x, y);
-    if (EXPECT(radius > INT16_MAX, 0.26))
+    if (outside_axis_range(radius))
         radius = INT16_MAX;
 
     uint16_t angle = sector_angle(x, y);
+    if (angle == SECTORS * 256)
+        angle = 0;
+
     uint16_t sample[LEVELS];
     for (unsigned i = 0; i < LEVELS; ++i)
         sample[i] = radial_sample(table[i], angle);
@@ -272,7 +287,7 @@ RAM_CODE void correct_radius(uint8_t stick, int16_t *x, int16_t *y)
 
     const uint16_t (*table)[SECTORS] = stick == 1 ? left_radius : right_radius;
     uint16_t original = magnitude(*x, *y);
-    if (EXPECT(original <= CENTER, 0.35))
+    if (at_center(original))
         return;
 
     uint16_t target = linearize_radius(table, *x, *y);
