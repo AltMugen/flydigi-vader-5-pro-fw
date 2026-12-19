@@ -17,8 +17,7 @@ def copy_sources(folder, names):
 
 
 def clean_build(app):
-    names = ["Makefile", "boot.link", "tools/image-crc.c", "tools/toolchain.env",
-             f"{TARGET}/target.mk"]
+    names = ["Makefile", "tools/image-crc.c", "tools/toolchain.env", f"{TARGET}/target.mk"]
     for directory in ("common", TARGET):
         sources = (ROOT / directory).iterdir()
         names.extend(p.relative_to(ROOT) for p in sources if p.suffix in {".c", ".h"})
@@ -39,7 +38,6 @@ def clean_build(app):
         "TARGET=" + TARGET,
         "F5_SDK=" + SDK.as_posix(),
         "F5_BIN=" + TOOL.as_posix(),
-        "PYTHON=disabled",
     ]
     subprocess.run([*cmd, "all"], cwd=app, env=env, check=True)
     subprocess.run([*cmd, "-q", "all"], cwd=app, env=env, check=True)

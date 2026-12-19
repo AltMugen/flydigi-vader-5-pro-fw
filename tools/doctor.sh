@@ -27,8 +27,6 @@ elif [ "$(sha256 "$lib")" != "$F5_SDK_LIB_SHA256" ]; then
     missing "Telink SDK $F5_SDK_VERSION in $F5_SDK" "It holds a different SDK version: libdriver_b80.a does not match."
 elif ! grep -q '^#define PACKAGE_TYPE[[:space:]]*FLASH_PACKAGE' "$calibration"; then
     missing "SDK built for the flash package" "Set PACKAGE_TYPE to FLASH_PACKAGE in $calibration"
-elif ! cmp -s boot.link "$F5_SDK/project/tlsr_tc32/B80/boot.link"; then
-    missing "boot.link equal to the SDK's" "Compare it with $F5_SDK/project/tlsr_tc32/B80/boot.link"
 else
     ok "Telink SDK $F5_SDK_VERSION in $F5_SDK"
 fi
@@ -53,13 +51,18 @@ else
     if "$PYTHON" -c 'import capstone, unicorn' 2>/dev/null; then
         ok "capstone and unicorn"
     else
-        optional "capstone and unicorn" "$PYTHON -m pip install -r tests/requirements.txt. The check targets need them."
+        optional "capstone and unicorn" "Run make venv. The check targets need them."
     fi
 fi
 if "$CLANG_TIDY" --version >/dev/null 2>&1; then
     ok "clang-tidy: $CLANG_TIDY"
 else
     optional "clang-tidy: $CLANG_TIDY" "Install it, or pass CLANG_TIDY=. make lint needs it."
+fi
+if "$CLANG_FORMAT" --version >/dev/null 2>&1; then
+    ok "clang-format: $CLANG_FORMAT"
+else
+    optional "clang-format: $CLANG_FORMAT" "Install it, or pass CLANG_FORMAT=. make format needs it."
 fi
 
 exit $failed
