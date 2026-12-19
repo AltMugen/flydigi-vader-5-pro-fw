@@ -24,8 +24,12 @@ typedef struct {
 } MotionOptions;
 
 typedef struct {
+    uint8_t x, y;
+} MotionInversion;
+
+typedef struct {
     Curve curve;
-    uint8_t invert_x, invert_y;
+    MotionInversion invert;
     MotionOptions options;
     MotionKey keys[4];
     _Bool enabled;
@@ -85,7 +89,6 @@ _Static_assert(sizeof(CurveState) == 80, "analog state");
 extern CurveProfile curves;
 extern CurveIndex curve_index;
 extern CurveState axes;
-extern const uint8_t curve_lengths[10];
 
 typedef _Bool (*KeyReader)(const MappingInput *input, uint8_t key);
 

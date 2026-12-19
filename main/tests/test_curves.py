@@ -136,6 +136,55 @@ def check_control_points(fw):
     print("Control point bounds, ordering, gyro scaling and defaults passed")
 
 
+def check_curve_records(fw):
+    def record(tag, payload):
+        return bytes([tag, len(payload)]) + payload
+
+    def load(data):
+        fw.cpu.mem_write(BUFFER, b"hdr" + data)
+        assert fw.call(0x0802dbf0, BUFFER, 3, len(data) + 3, limit=90000)
+        return bytes(fw.cpu.mem_read(CURVES, 348))
+
+    assert not fw.call(0x0802dbf0, 0, 0, 4)
+    assert not fw.call(0x0802dbf0, BUFFER, 3, 3)
+    end = b"\xff\0"
+    defaults = load(end)
+    raw = bytes([4, 6, 240, 238, 2, 15, 39, 101, 210, 0, 0])
+    stick = record(1, raw + b"\x07")
+    gates = bytes([0, 5, 1, 6, 0, 7, 1, 8])
+    motion = raw + bytes([3, 1]) + gates + bytes([3, 2, 17])
+    for length in range(25):
+        profile = load(record(5, motion[:length]))
+        if length not in (15, 21, 23, 24):
+            assert profile == defaults
+            continue
+        selectors = [3, 2] if length >= 23 else [1, 2]
+        keys = gates if length >= 21 else gates[:2] + b"\0\xff" * 3
+        assert profile[224:230] == bytes([1, 1, 1, *selectors, 17 if length == 24 else 32])
+        assert profile[230:239] == keys + b"\1"
+        assert struct.unpack("<IB", fw.cpu.mem_read(CURVE_INDEX + 12, 5)) == (
+            (0x1e0, 15) if length >= 21 else (32, 1))
+
+    motors = b"".join(record(tag, b"\1" + raw) for tag in range(6, 10))
+    profile = load(stick + record(2, raw + b"\x02") + record(3, raw) + record(4, raw)
+                   + record(5, motion) + motors + end)
+    assert profile[32:36] == b"\1\1\1\1" and profile[68:72] == b"\0\1\0\1"
+    for offset in (72, 132, 240, 264, 288, 316):
+        assert profile[offset:offset + 9] == raw[:9]
+    assert fw.cpu.mem_read(CURVE_INDEX, 4) == bytes([15] * 4)
+
+    # Empty records preserve the previous value. A truncated record ends
+    # the scan, but the preceding records still take effect.
+    left = load(stick)
+    assert left != defaults
+    assert load(record(34, raw) + stick + record(1, bytes(12))) == left
+    assert load(end + stick) == defaults
+    for stop in range(len(stick)):
+        assert load(stick + record(2, raw + b"\x07")[:stop]) == left
+    assert load(stick + record(1, raw + b"\x02"))[32:36] == b"\0\1\0\1"
+    print("Curve records, four motion formats, empty, duplicate and truncated data passed")
+
+
 def check_curve_index(fw):
     # Enable bits select curves. Only a non-default endpoint or extra knot
     # sets a custom bit. The two motors on the controller are always present.
@@ -347,6 +396,7 @@ if __name__ == "__main__":
     check_expansion(Firmware(elf))
     check_control_points(Firmware(elf))
     check_curve_index(Firmware(elf))
+    check_curve_records(Firmware(elf))
     check_gyro_keys(Firmware(elf))
     check_interpolation(Firmware(elf))
     check_mouse_filter(Firmware(elf))

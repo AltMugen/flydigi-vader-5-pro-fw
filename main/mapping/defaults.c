@@ -31,8 +31,8 @@ void init_rt_curve(TriggerCurve *rt)
 void init_motion_curve(GyroCurve *gyro)
 {
     gyro->enabled = 1;
-    gyro->invert_x = 0;
-    gyro->invert_y = 0;
+    gyro->invert.x = 0;
+    gyro->invert.y = 0;
     const MotionOptions options = {.target = 2, .axis_x = 1, .axis_y = 2, .margin = 32};
     memcpy(&gyro->options, &options, sizeof(options));
 

@@ -1,6 +1,8 @@
 #include "mapping.h"
 #include "engine.h"
 
+const uint32_t empty_output = 0;
+
 void select_feedback(const FeedbackSources *sources, Feedback *out)
 {
     if (!sources || !out)
