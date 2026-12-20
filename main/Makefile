@@ -83,8 +83,27 @@ $(LAYOUT): tests/layout.c FORCE
 	$(CC) $(CFLAGS) $(WARNINGS) -Istorage -I$(EF_DIR)/inc -S $< -o - | sed -n 's/^@layout //p' > $@
 
 .PHONY: check
-check: $(BIN) $(LAYOUT)
+check: $(BIN) $(LAYOUT) native
 	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done
+
+# Tests of code that touches no hardware, built for the machine that runs
+# make and run there with the sanitizers on. Each test names the firmware
+# sources it links; whatever those need from other modules the test defines.
+HOSTCC ?= cc
+HOSTFLAGS ?= -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Werror \
+             -fsanitize=address,undefined -fno-sanitize-recover=all
+NATIVE := $(OUT)/native
+NATIVE_TESTS := $(patsubst tests/native/test_%.c,$(NATIVE)/test_%,$(wildcard tests/native/test_*.c))
+INPUT_ALONE := $(wildcard input/*.c) tests/native/trace.c tests/native/board.c
+$(NATIVE)/test_shortcuts: input/shortcuts.c input/remap.c
+$(NATIVE)/test_calibration: $(INPUT_ALONE)
+$(NATIVE)/test_%: tests/native/test_%.c FORCE
+	@mkdir -p $(@D)
+	@$(HOSTCC) $(HOSTFLAGS) -I. $(filter %.c,$^) -lm -o $@
+
+.PHONY: native
+native: $(NATIVE_TESTS)
+	@set -e; for test in $(NATIVE_TESTS); do $$test; done
 
 # The layering of the directories, GCC's static analyzer, then clang-tidy with
 # the project's checks. clang reads
