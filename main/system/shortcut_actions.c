@@ -21,6 +21,26 @@ static uint8_t mode_switch;
 static uint8_t reset_pending;
 static uint16_t reset_delay;
 
+/* The mode a Menu + D-pad chord selects: only with the switch at Bluetooth
+ * and off the cable. Up is Flashplay, right is Bluetooth, left is nothing. */
+static uint8_t shortcut_mode(uint8_t direction, uint8_t selector, uint8_t transport)
+{
+    if (selector != SWITCH_AT_BLUETOOTH || transport == TRANSPORT_CABLE)
+        return 0;
+    if (direction == 0)
+        return CONNECTION_FLASHPLAY;
+    return direction == 2 ? CONNECTION_BLUETOOTH : 0;
+}
+
+static int can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link)
+{
+    if (link != LINK_CONNECTED)
+        return 0;
+    if (transport == TRANSPORT_CABLE)
+        return mode >= CONNECTION_DONGLE && mode <= CONNECTION_BLUETOOTH_ALIAS;
+    return mode == CONNECTION_DONGLE && transport == TRANSPORT_WIRELESS;
+}
+
 static void menu_home(void)
 {
     uint8_t mode = link_state()->mode;

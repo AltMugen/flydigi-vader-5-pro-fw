@@ -1,12 +1,6 @@
 #include "inputs.h"
 #include "battery.h"
 #include "filter.h"
-#include "driver/delay.h"
-#include "protocol/companion.h"
-#include "protocol/modes.h"
-#include "system/power.h"
-#include "system/settings.h"
-#include "system/status.h"
 #include <stdbool.h>
 
 static struct {
@@ -14,7 +8,6 @@ static struct {
     AxisFilter axes;
     Debounce button;
     uint8_t candidate, repeats, mode, changes;
-    uint8_t last_link, was_charging;
     BatteryGauge gauge;
     uint8_t last_level;
     uint32_t last_sample;
@@ -27,8 +20,6 @@ void input_filters_init(void)
     axis_filter_init(&filters.axes);
     battery_debounce_init(&filters.button);
     battery_gauge_init(&filters.gauge);
-    filters.last_link = UINT8_MAX;
-    filters.was_charging = UINT8_MAX;
     filters.last_level = UINT8_MAX;
     filters.candidate = 0;
     filters.repeats = 0;
@@ -46,8 +37,12 @@ void override_battery(uint16_t mv, uint8_t enabled)
     filters.override_pending = 1;
 }
 
-static void smooth_axes(Inputs *inputs)
+void smooth_inputs(Inputs *inputs)
 {
+    if (filters.override_pending) {
+        filters.override_pending = 0;
+        battery_set_voltage(filters.override_mv, filters.override_enabled);
+    }
     int32_t raw[6] = {inputs->axes.ly, inputs->axes.lx, inputs->axes.ry,
                       inputs->axes.rx, inputs->axes.lt, inputs->axes.rt};
     uint32_t values[6];
@@ -61,58 +56,26 @@ static void smooth_axes(Inputs *inputs)
     inputs->axes_valid = 1;
 }
 
-static void update_companion(const CompanionInput *status)
+bool sample_battery(Inputs *inputs, uint32_t now, uint8_t charging, uint8_t percent, bool *changed)
 {
-    if (status->valid) {
-        uint8_t charging = status->power != 0;
-        if (filters.was_charging != charging) {
-            filters.was_charging = charging;
-            LinkState link = *link_state();
-            link.charging = charging;
-            update_record(0x80, &link, sizeof link, 0);
-            status_charging(charging);
-        }
-    }
-    if (status->valid)
-        companion_status(status->active, status->power, status->link);
-}
-
-static void update_battery(Inputs *inputs)
-{
-    uint32_t now = ticks();
-    if (now - filters.last_sample >= 1000) {
-        filters.last_sample = now;
-        uint16_t mv = battery_voltage(battery_read_mv());
-        uint8_t level = battery_bars(&filters.gauge, mv, link_state()->charging);
-        inputs->battery_mv = mv;
-        inputs->battery_step = filters.gauge.step;
-        inputs->battery_level = level;
-        inputs->battery_valid = 1;
-        status_battery_level(1);
-        if (filters.last_level != level) {
-            filters.last_level = level;
-            LinkState link = *link_state();
-            link.percent = level;
-            update_record(0x80, &link, sizeof link, 0);
-            status_percent(level);
-        }
-    } else {
-        inputs->battery_level = link_state()->percent;
+    *changed = false;
+    if (now - filters.last_sample < 1000) {
+        inputs->battery_level = percent;
         inputs->battery_valid = filters.gauge.count != 0;
+        return false;
     }
-}
-
-static void notify_switch(uint8_t mode)
-{
-    int target = mode_for_switch(mode, link_state()->mode);
-
-    /* The first stable reading initializes the switch without announcing a change. */
-    uint8_t previous = filters.mode;
-    filters.mode = mode;
-    if (previous != UINT8_MAX) {
-        ++filters.changes;
-        notify_mode_change(target);
+    filters.last_sample = now;
+    uint16_t mv = battery_voltage(battery_read_mv());
+    uint8_t level = battery_bars(&filters.gauge, mv, charging);
+    inputs->battery_mv = mv;
+    inputs->battery_step = filters.gauge.step;
+    inputs->battery_level = level;
+    inputs->battery_valid = 1;
+    if (filters.last_level != level) {
+        filters.last_level = level;
+        *changed = true;
     }
+    return true;
 }
 
 static bool debounce_mode(void)
@@ -122,31 +85,30 @@ static bool debounce_mode(void)
     return true;
 }
 
-static void update_mode(uint8_t mode)
+bool debounce_switch(uint8_t position)
 {
-    if (mode) {
-        if (filters.candidate != mode) {
-            filters.candidate = mode;
-            filters.repeats = 1;
-        } else if (!debounce_mode()) {
-            return;
-        }
-
-        if (filters.repeats >= 8 && filters.mode != mode)
-            notify_switch(mode);
+    if (!position)
+        return false;
+    if (filters.candidate != position) {
+        filters.candidate = position;
+        filters.repeats = 1;
+    } else if (!debounce_mode()) {
+        return false;
     }
+    if (filters.repeats < 8 || filters.mode == position)
+        return false;
+
+    /* The first stable reading sets the position without announcing a change. */
+    uint8_t previous = filters.mode;
+    filters.mode = position;
+    if (previous == UINT8_MAX)
+        return false;
+    ++filters.changes;
+    return true;
 }
 
-void process_inputs(Inputs *inputs)
+void count_inputs(Inputs *inputs)
 {
-    if (filters.override_pending) {
-        filters.override_pending = 0;
-        battery_set_voltage(filters.override_mv, filters.override_enabled);
-    }
-    smooth_axes(inputs);
-    update_companion(&inputs->companion);
-    update_mode(inputs->switches.mode);
-    update_battery(inputs);
     inputs->sequence = ++filters.sequence;
 }
 

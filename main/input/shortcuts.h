@@ -73,7 +73,5 @@ typedef struct {
 
 void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
                       const ShortcutHandlers *handlers);
-uint8_t shortcut_mode(uint8_t direction, uint8_t selector, uint8_t transport);
-int can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link);
 
 #endif

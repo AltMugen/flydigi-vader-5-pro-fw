@@ -15,13 +15,6 @@ haptics/stream.c driver/delay.h
 haptics/triggers.c driver/motors.h
 haptics/triggers.c driver/pins.h
 input/inputs.h driver/board.h
-input/mode.c system/status.h
-input/process.c driver/delay.h
-input/process.c protocol/companion.h
-input/process.c protocol/modes.h
-input/process.c system/power.h
-input/process.c system/settings.h
-input/process.c system/status.h
 lighting/display.c driver/delay.h
 lighting/display.c driver/monitor.h
 lighting/display.c driver/pins.h
