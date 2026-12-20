@@ -27,7 +27,7 @@ enum {
 };
 
 /* One animation and one set of colours waiting for the board. send_*()
- * copies the data in, lights_update() sends one of them per pass. */
+ * copies the data in, display_poll() sends one of them per pass. */
 static struct {
     bool animation_pending;
     uint16_t animation_size;
@@ -230,7 +230,7 @@ static bool process_uploads(void)
     return false;
 }
 
-void lights_update(Inputs *inputs)
+void display_poll(Inputs *inputs)
 {
     CompanionInput *input = inputs ? &inputs->companion : NULL;
     update_feedback(input, (CompanionFeedback){0});

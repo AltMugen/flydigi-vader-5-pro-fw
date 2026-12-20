@@ -18,7 +18,7 @@ bool check_wake_input(void);
 bool startup_indicator(void);
 /* One pass of the exchange with the board: a pairing request, an upload, or
  * the display and the board's report. */
-void lights_update(Inputs *inputs);
+void display_poll(Inputs *inputs);
 /* Keep an animation or a set of colours for a later pass to send. False
  * when there is no data or it does not fit. */
 bool send_animation(const void *data, uint16_t length);

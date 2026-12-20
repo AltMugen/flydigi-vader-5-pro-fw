@@ -278,14 +278,14 @@ def check_lights(fw):
         fw.cpu.mem_write(PACKET, b"!" * field("Inputs.output") + pending + b"\1")
         for ok in (False, True):
             calls.clear()
-            fw.call(sym("lights_update"), PACKET)
+            fw.call(sym("display_poll"), PACKET)
             # The failed send consumes the outgoing report. The next poll only reads.
             assert calls == ["display", "tx", None if ok else pending, "rx" if ok else 2]
             state = report[1:8] + b"\1\1" + feedback if ok else b"!" * 8 + bytes(3)
             assert fw.cpu.mem_read(PACKET, field("Inputs.switches")) == state + bytes([enabled]) + pending + b"\0"
             assert not fw.cpu.mem_read(DISPLAY_VALID, 1)[0]
     calls.clear()
-    fw.call(sym("lights_update"), 0)
+    fw.call(sym("display_poll"), 0)
     assert calls == ["display"]
     print("One-shot board output, feedback gating and input validity passed")
 
@@ -301,12 +301,12 @@ def check_pairing_wait(fw):
         calls.clear()
         now = start = 0xffffff00
         fw.call(sym("request_pairing_display"))
-        fw.call(sym("lights_update"), 0)
+        fw.call(sym("display_poll"), 0)
         assert calls == [2]
         for delay in (899, 900, 909, 910, 2999, 3000, 3001):
             calls.clear()
             now = start + delay
-            fw.call(sym("lights_update"), 0)
+            fw.call(sym("display_poll"), 0)
             if delay > (900 if ready else 3000):
                 assert calls == ["display"]
             else:

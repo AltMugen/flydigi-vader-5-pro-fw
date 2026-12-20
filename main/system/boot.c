@@ -145,7 +145,7 @@ static void enter_state(void)
     enter_first(next);
     if (next == STATE_READY)
         return;
-    lights_update(0);
+    display_poll(0);
     bool quick = boot.reason == BOOT_QUICK;
     if ((device_status()->active || quick) && device_status()->transport != TRANSPORT_INJECTED) {
         if (quick)

@@ -26,7 +26,7 @@ def check_boot(fw):
     fw.stub(sym("status_power"), lambda v: events.append(("power", v)), 1)
     fw.stub(sym("set_state"), lambda v: events.append(("state", v)), 1)
     fw.stub(sym("pins_power_down"), lambda: events.append("sleep"), 0)
-    fw.stub(sym("lights_update"), lambda: events.append("lights"), 0)
+    fw.stub(sym("display_poll"), lambda: events.append("lights"), 0)
     fw.stub(sym("indicate_now"), lambda: events.append("now"), 0)
     fw.stub(sym("indicate_after"), lambda ms: events.append(ms), 1)
     fw.stub(sym("watchdog_init"), lambda: events.append("watchdog"), 0)
@@ -64,7 +64,7 @@ def check_boot(fw):
 def check_dispatch(fw):
     events = []
     for addr in (sym("monitor_init"), sym("monitor_mode"), sym("load_settings"), sym("watchdog_feed"), sym("update_state"), sym("link_watch_update"),
-                 sym("lights_update"), sym("imu_sample"), sym("controls_sample"), sym("device_update"), sym("power_update"), sym("sequence_update"),
+                 sym("display_poll"), sym("imu_sample"), sym("controls_sample"), sym("device_update"), sym("power_update"), sym("sequence_update"),
                  sym("process_inputs"), sym("save_inputs"), sym("dock_update"), sym("indication_update"), sym("calibration_update"), sym("shortcuts_update"),
                  sym("haptics_update")):
         fw.stub(addr, lambda: None, 0)

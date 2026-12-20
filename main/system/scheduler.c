@@ -170,7 +170,7 @@ void scheduler_step(void)
         update_state();
         if (current_state() != STATE_BOOT && current_state() != STATE_READY) {
             link_watch_update();
-            lights_update(inputs);
+            display_poll(inputs);
             imu_sample(inputs);
             controls_sample(inputs);
         }
