@@ -103,7 +103,7 @@ void devices_init(void)
     controls_init();
     grip_motor_init();
     transport_init();
-    feedback_init();
+    dock_init();
 }
 
 void services_init(void)

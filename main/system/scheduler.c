@@ -65,7 +65,7 @@ static void run_wired(Inputs *inputs, uint16_t elapsed)
     save_inputs(inputs);
     protocol_update(inputs);
     reports_update();
-    feedback_update(elapsed);
+    dock_update(elapsed);
     indication_update(elapsed);
     device_update(inputs);
     power_update(inputs);
@@ -83,7 +83,7 @@ static void run_companion(Inputs *inputs, uint16_t elapsed)
     haptics_update(inputs, elapsed, device_status()->active);
     save_inputs(inputs);
     companion_reports_update(inputs);
-    feedback_update(elapsed);
+    dock_update(elapsed);
     indication_update(elapsed);
     device_update(inputs);
     power_update(inputs);
@@ -98,7 +98,7 @@ static void run_raw(Inputs *inputs, uint16_t elapsed)
     shortcuts_step(elapsed, inputs);
     save_inputs(inputs);
     companion_reports_update(inputs);
-    feedback_update(elapsed);
+    dock_update(elapsed);
     indication_update(elapsed);
     device_update(inputs);
     power_update(inputs);
@@ -126,7 +126,7 @@ static void run_sleep(Inputs *inputs, uint16_t elapsed)
     save_inputs(inputs);
     device_update(inputs);
     power_update(inputs);
-    feedback_update(elapsed);
+    dock_update(elapsed);
     indication_update(elapsed);
 }
 

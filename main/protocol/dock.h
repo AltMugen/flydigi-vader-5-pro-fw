@@ -16,16 +16,4 @@ bool next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *le
 void handle_dock_status(const uint8_t *data, uint8_t size);
 void handle_dock_colors(const uint8_t *data, uint8_t size);
 
-/* The names boot.c and the scheduler still call dock_init() and dock_update()
- * by. */
-static inline void feedback_init(void)
-{
-    dock_init();
-}
-
-static inline void feedback_update(uint32_t elapsed)
-{
-    dock_update(elapsed);
-}
-
 #endif
