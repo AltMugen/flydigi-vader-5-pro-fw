@@ -702,7 +702,7 @@ static void trigger_profile(uint8_t requested)
         config.mode = mode;
         status_mode(mode);
         save_record(KEY_MODE, &config.mode, sizeof(config.mode));
-        restart_pairing_after(320);
+        request_pairing_reboot(320);
     }
 }
 

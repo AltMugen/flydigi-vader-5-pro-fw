@@ -96,7 +96,7 @@ def check_requests(fw):
     fw.call(sym("process_power_requests"))
     assert events == [("sleep", 1)]
 
-    fw.call(sym("restart_pairing_after"), 600)
+    fw.call(sym("request_pairing_reboot"), 600)
     assert fw.call(sym("reboot_pending")) == 1
     now = (now + 599) & 0xffffffff
     fw.call(sym("process_power_requests"))
@@ -119,7 +119,7 @@ def check_mode_switch(fw, ready):
     fw.stub(sym("display_ready"), lambda mode, seq: ready and seq == 123 and mode == 0, 2)
     fw.stub(sym("queue_mode_switch"), lambda mode: events.append(("mode", mode)), 1)
     fw.stub(sym("mute_output"), lambda flag: events.append(("mute", flag)), 1)
-    fw.stub(sym("power_cut"), lambda: events.append("off"), 0)
+    fw.stub(sym("board_power_off"), lambda: events.append("off"), 0)
     fw.stub(sym("save_sleep_state"), lambda state: events.append(("store", state)), 1)
     fw.stub(sym("settings_busy"), lambda: 0, 0)
     for address, label in [(sym("clear_output"), "clear"), (sym("play_pulse"), "pulse"),

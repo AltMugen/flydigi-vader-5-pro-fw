@@ -5,6 +5,7 @@
 #include "driver/board.h"
 #include "settings.h"
 #include "driver/delay.h"
+#include "driver/pins.h"
 #include "haptics/pulse.h"
 #include "haptics/motor.h"
 #include "protocol/transport.h"
@@ -37,6 +38,13 @@ void request_pairing_reboot(uint32_t ms)
     deadline = ms;
 }
 
+/* Sets the pins for pairing at once and restarts on the next pass. */
+void restart_pairing(void)
+{
+    set_pin_mode(PIN_STATE_ACTIVE);
+    request_reboot();
+}
+
 uint8_t reboot_pending(void)
 {
     return reboot;
@@ -66,7 +74,7 @@ void process_power_requests(void)
         }
         if (pairing) {
             pairing = 0;
-            enable_pairing_pin();
+            set_pin_mode(PIN_STATE_ACTIVE);
         }
         if (!settings_busy()) {
             if (resume_pending())

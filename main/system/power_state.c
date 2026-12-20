@@ -104,9 +104,9 @@ static bool mode_switch_poll(void)
     if (!display_ready(DISPLAY_OFF, display_sequence) && (int32_t)(ticks() - deadline) < 0)
         return true;
     waiting_display = 0;
-    power_cut();
+    board_power_off();
     remember_resume();
-    reboot_after(MODE_SWITCH_REBOOT_MS);
+    request_reboot_after(MODE_SWITCH_REBOOT_MS);
     return true;
 }
 
