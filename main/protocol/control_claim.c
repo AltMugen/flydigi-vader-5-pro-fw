@@ -13,21 +13,34 @@ enum {
 
 static ControlClaim claim;
 
+/* Who drives the outputs, as the answer to CMD_GET_CONTROL and unasked when it
+ * changes. */
+typedef struct {
+    uint8_t claimed;
+    uint8_t unknown[3]; /* always zero */
+    uint8_t allowed;    /* the setting lets a program claim them */
+} ControlState;
+
+_Static_assert(sizeof(ControlState) == 5, "control state");
+
+static ControlState control_state(void)
+{
+    return (ControlState){.claimed = claim.claimed, .allowed = settings()->global.third_party != 0};
+}
+
 int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    uint8_t state[5] = {0};
-    state[0] = claim.claimed;
-    state[4] = settings()->global.third_party != 0;
-    build_reply(CMD_GET_CONTROL, 0, state, sizeof(state), reply);
-    return REPORT_SIZE;
+    ControlState state = control_state();
+    return reply_data(CMD_GET_CONTROL, &state, sizeof(state), reply);
 }
 
 int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 2 || !data || claim.claimed)
         return 0;
-    if (data[1] <= 1) {
-        claim.dinput = data[1] != 0;
+    uint8_t enabled = data[1]; /* the byte before it is not read */
+    if (enabled <= 1) {
+        claim.dinput = enabled != 0;
         trace_log("0x11 dinput=%u", claim.dinput);
     }
     return 0;
@@ -54,14 +67,13 @@ static inline void release_control(void)
 
 int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    uint8_t result[2] = {0};
-    if (!size || !data) {
-        build_reply(CMD_SET_CONTROL, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
+    if (!size || !data)
+        return reply_status(CMD_SET_CONTROL, REPLY_BAD_LENGTH, reply);
+    uint8_t result[2] = {0}; /* whether it was done, and a byte that stays zero */
+    bool take = data[0] != 0;
     const uint8_t *name = data + 1;
     uint8_t length = size - 1;
-    if (!data[0]) {
+    if (!take) {
         if (!claim.claimed || matches_owner(name, length)) {
             release_control();
             result[0] = 1;
@@ -80,8 +92,7 @@ int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
             result[0] = 1;
         }
     }
-    build_reply(CMD_SET_CONTROL, 0, result, sizeof(result), reply);
-    return REPORT_SIZE;
+    return reply_data(CMD_SET_CONTROL, result, sizeof(result), reply);
 }
 
 bool third_party_active(void)
@@ -129,12 +140,10 @@ void control_tick(void)
 
 bool control_notice(uint8_t *reply)
 {
-    uint8_t state[5] = {0};
     if (!reply || !claim.changed)
         return false;
     claim.changed = false;
-    state[0] = claim.claimed;
-    state[4] = settings()->global.third_party != 0;
-    build_reply(CMD_DINPUT_REPORTS, 0, state, sizeof(state), reply);
+    ControlState state = control_state();
+    build_reply(CMD_DINPUT_REPORTS, REPLY_OK, &state, sizeof(state), reply);
     return true;
 }
