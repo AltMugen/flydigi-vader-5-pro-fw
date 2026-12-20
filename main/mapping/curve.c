@@ -9,13 +9,15 @@ void calc_slopes8(Curve8 *curve)
     if (!curve)
         return;
 
-    uint8_t count = curve->count + 2;
+    /* A curve holds two points, whatever its count says. */
+    uint8_t points = curve->count > 2 ? 2 : curve->count;
+    uint8_t count = points + 2;
     uint8_t x[4] = {curve->start.x, 0, 0, 0};
     uint8_t y[4] = {curve->start.y, 0, 0, 0};
-    if (curve->count) {
+    if (points) {
         x[1] = curve->points[0].x;
         y[1] = curve->points[0].y;
-        if (curve->count > 1) {
+        if (points > 1) {
             x[2] = curve->points[1].x;
             y[2] = curve->points[1].y;
             x[3] = curve->end.x;
@@ -43,13 +45,15 @@ void calc_slopes(Curve *curve)
     if (!curve)
         return;
 
-    uint8_t count = curve->count + 2;
+    /* A curve holds two points, whatever its count says. */
+    uint8_t points = curve->count > 2 ? 2 : curve->count;
+    uint8_t count = points + 2;
     uint16_t x[4] = {curve->start.x, 0, 0, 0};
     uint16_t y[4] = {curve->start.y, 0, 0, 0};
-    if (curve->count) {
+    if (points) {
         x[1] = curve->points[0].x;
         y[1] = curve->points[0].y;
-        if (curve->count > 1) {
+        if (points > 1) {
             x[2] = curve->points[1].x;
             y[2] = curve->points[1].y;
             x[3] = curve->end.x;

@@ -98,11 +98,12 @@ def check_slopes(fw):
                                         (sym("calc_slopes"), "H", 20, 65535)):
         fw.call(entry, 0)
         middle = maximum // 2
-        for count in range(3):
+        # A count above two still means two points, and nothing past the slopes moves.
+        for count in (0, 1, 2, 3, 255):
             for low, high in ((0, maximum), (200, 50), (9, 9), (1, middle)):
                 for first in (0, 1, 8, middle, maximum):
                     for second in (low, first, maximum):
-                        controls = [(first, maximum), (second, 0)][:count]
+                        controls = [(first, maximum), (second, 0)][:min(count, 2)]
                         points = [(low, 0), *controls, (high, maximum)]
                         expected = [0, 0, 0]
                         for i, ((x, y), (x2, y2)) in enumerate(zip(points, points[1:])):
@@ -119,7 +120,7 @@ def check_slopes(fw):
                         fw.call(entry, BUFFER)
                         struct.pack_into("<3I", data, offset, *expected)
                         assert fw.cpu.mem_read(BUFFER, len(data)) == data
-    print("Signed Q16 slopes, repeated points and unused segments passed")
+    print("Signed Q16 slopes, repeated points, unused segments and point limit passed")
 
 
 def check_expansion(fw):
