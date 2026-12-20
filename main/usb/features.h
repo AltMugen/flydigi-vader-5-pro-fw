@@ -1,13 +1,16 @@
 #ifndef MAIN_USB_FEATURES_H
 #define MAIN_USB_FEATURES_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Bytes in each feature report after its ID. */
 enum { POSITION_SIZE = 8, CHUNK_SIZE = 62, RECORD_SIZE = 12, ERASE_SIZE = 4, RESET_SIZE = 4 };
 
-/* Carries out one direction of a feature report on the bytes after its ID. */
-typedef uint8_t (*HidFeature)(uint8_t *data);
+/* Carries out one direction of a feature report on the bytes after its ID and
+ * returns whether it could. The host is not told: it reads the position or
+ * the image back. */
+typedef bool (*HidFeature)(uint8_t *data);
 extern HidFeature hid_features[8];
 
 /* A report that the host only sends has this in place of a get handler. */

@@ -264,7 +264,7 @@ def check_image(fw):
             events.clear()
             fw.cpu.mem_write(slot, b"\xff" * 64)
             status[:] = [4] * fail + ([5] if fail <= words else [])
-            assert fw.call(sym("image_write"), 1, 2, BUFFER + 1, length) == (fail <= words)
+            assert fw.call(sym("image_write"), 1, 2, BUFFER + 1, length) == (fail > words)
             count = min(fail, words)
             assert not status and not read(fw, control) & 1
             assert events == ["unlock", *flags, "ready"] + ["program"] * count + ["lock"]
@@ -273,7 +273,7 @@ def check_image(fw):
     for result in (4, 5):
         events.clear()
         status[:] = [result] + ([4] * 6 if result == 4 else [])
-        assert fw.call(sym("image_metadata"), 1, BUFFER + 1, 12) == (result != 4)
+        assert fw.call(sym("image_metadata"), 1, BUFFER + 1, 12) == (result == 4)
         expected = ["unlock", *flags, metadata]
         if result == 4:
             expected += flags + ["program"] * 6
@@ -281,7 +281,7 @@ def check_image(fw):
         assert events == expected + ["lock"] and not status
     events.clear()
     status[:] = [4, 4]
-    assert not fw.call(sym("image_erase"), 1, 0x800, 0x800)
+    assert fw.call(sym("image_erase"), 1, 0x800, 0x800)
     assert events == ["unlock", *flags, slot, slot + 0x1000, "lock"]
 
     # The host chooses the offset and the size. Nothing outside the slot is touched:
@@ -289,16 +289,16 @@ def check_image(fw):
     size, wrap = 0x40000, 2**32 - (slot - 0x08005000)
     events.clear()
     for offset, length in ((wrap, 60), (size - 58, 60), (size + 1, 0)):
-        assert fw.call(sym("image_write"), 1, offset, BUFFER + 1, length)
+        assert not fw.call(sym("image_write"), 1, offset, BUFFER + 1, length)
     for offset, length in ((wrap, 0x1000), (size - 0x1000, 0x1001), (size + 1, 0), (0, size + 1)):
-        assert fw.call(sym("image_erase"), 1, offset, length)
+        assert not fw.call(sym("image_erase"), 1, offset, length)
     assert not events
     status[:] = [4]
-    assert not fw.call(sym("image_erase"), 1, size - 0x1000, 0x1000)
+    assert fw.call(sym("image_erase"), 1, size - 0x1000, 0x1000)
     assert events == ["unlock", *flags, slot + size - 0x1000, "lock"]
     events.clear()
     status[:] = [4] * 31
-    assert not fw.call(sym("image_write"), 1, size - 60, BUFFER + 1, 60)
+    assert fw.call(sym("image_write"), 1, size - 60, BUFFER + 1, 60)
     assert fw.cpu.mem_read(slot + size - 60, 60) == payload[:60]
 
     # Report 2 carries at most 60 bytes, and reads stay inside the slot too.
@@ -307,7 +307,7 @@ def check_image(fw):
     fw.cpu.mem_write(BUFFER, struct.pack("<IB3x", 0, 0))
     fw.call(set_position, BUFFER)
     fw.cpu.mem_write(BUFFER, struct.pack("<H", 61) + payload[:62])
-    assert fw.call(write_image, BUFFER) and not events
+    assert not fw.call(write_image, BUFFER) and not events
     for offset, count in ((size - 60, 60), (size - 59, 0), (wrap, 0)):
         fw.cpu.mem_write(BUFFER, struct.pack("<IB3x", offset, 0))
         fw.call(set_position, BUFFER)

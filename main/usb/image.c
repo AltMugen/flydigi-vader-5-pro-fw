@@ -21,10 +21,10 @@ bool image_contains(ImageSlot slot, uint32_t offset, uint32_t size)
     return offset <= length && size <= length - offset;
 }
 
-int image_erase(ImageSlot slot, uint32_t offset, uint32_t size)
+bool image_erase(ImageSlot slot, uint32_t offset, uint32_t size)
 {
     if (!image_contains(slot, offset, size))
-        return 1;
+        return false;
     uint32_t start = image_regions[slot]->start + offset;
     uint32_t page = start & ~PAGE_MASK;
     /* The last page is included even at an exact page boundary, as the
@@ -34,24 +34,24 @@ int image_erase(ImageSlot slot, uint32_t offset, uint32_t size)
         last = image_regions[slot]->last;
     FLASH_Unlock();
     clear_flags();
-    int error = 0;
+    bool done = true;
     while (page <= last) {
         FLASH_Status status = FLASH_ErasePage(page);
         if (status != FLASH_COMPLETE) {
-            error = 1;
+            done = false;
             break;
         }
         page += PAGE_MASK + 1;
     }
     FLASH_Lock();
-    return error;
+    return done;
 }
 
-static inline int program(uint32_t address, const uint8_t *source, uint32_t size)
+static inline bool program(uint32_t address, const uint8_t *source, uint32_t size)
 {
     volatile uint16_t *dest = (volatile uint16_t *)address;
     uint32_t end = address + size;
-    int error = 0;
+    bool done = true;
 
     /* Flash takes whole halfwords, even for an odd byte count. The HID
        payload may start on an odd SRAM address (Cortex-M3 LDRH). */
@@ -61,13 +61,13 @@ static inline int program(uint32_t address, const uint8_t *source, uint32_t size
         source += 2;
         FLASH_Status status = FLASH_WaitForLastOperation(WRITE_TIMEOUT);
         if (status != FLASH_COMPLETE) {
-            error = 1;
+            done = false;
             break;
         }
         ++dest;
     }
     FLASH->CR &= ~(uint32_t)FLASH_CR_PG;
-    return error;
+    return done;
 }
 
 static bool begin_write(void)
@@ -80,28 +80,28 @@ static bool begin_write(void)
     return true;
 }
 
-int image_write(ImageSlot slot, uint32_t offset, const uint8_t *source, uint32_t size)
+bool image_write(ImageSlot slot, uint32_t offset, const uint8_t *source, uint32_t size)
 {
     if (!image_contains(slot, offset, size))
-        return 1;
+        return false;
     uint32_t address = image_regions[slot]->start + offset;
-    int error = 1;
+    bool done = false;
     if (begin_write())
-        error = program(address, source, size);
+        done = program(address, source, size);
     FLASH_Lock();
-    return error;
+    return done;
 }
 
-int image_metadata(ImageSlot slot, const uint8_t *source, uint32_t size)
+bool image_metadata(ImageSlot slot, const uint8_t *source, uint32_t size)
 {
     uint32_t address = image_regions[slot]->metadata;
-    int error = 1;
+    bool done = false;
     FLASH_Unlock();
     clear_flags();
     if (FLASH_ErasePage(address) == FLASH_COMPLETE) {
         clear_flags();
-        error = program(address, source, size);
+        done = program(address, source, size);
     }
     FLASH_Lock();
-    return error;
+    return done;
 }

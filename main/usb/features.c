@@ -18,41 +18,41 @@ static struct {
     uint8_t reserved[3];
 } transfer;
 
-static uint8_t reset_device(uint8_t *data)
+static bool reset_device(uint8_t *data)
 {
     __DSB();
     NVIC_SystemReset();
-    return 0;
+    return true;
 }
 
-static uint8_t read_position(uint8_t *data)
+static bool read_position(uint8_t *data)
 {
     memcpy(data, &transfer, sizeof transfer);
-    return 0;
+    return true;
 }
 
-static uint8_t set_position(uint8_t *data)
+static bool set_position(uint8_t *data)
 {
     memcpy(&transfer, data, sizeof transfer);
-    return 0;
+    return true;
 }
 
-static uint8_t read_image(uint8_t *data)
+static bool read_image(uint8_t *data)
 {
     uint32_t offset = transfer.offset;
     uint16_t count = image_contains(IMAGE_SPARE, offset, CHUNK) ? CHUNK : 0;
     memcpy(data, &count, sizeof count);
     if (!count)
-        return 1;
+        return false;
     memcpy(data + 2, (const uint8_t *)(image_regions[IMAGE_SPARE]->start + offset), CHUNK);
     transfer.offset = offset + CHUNK;
-    return 0;
+    return true;
 }
 
-static uint8_t read_metadata(uint8_t *data)
+static bool read_metadata(uint8_t *data)
 {
     memcpy(data, (const void *)regions[SLOT_SPARE].metadata, METADATA_SIZE);
-    return 0;
+    return true;
 }
 
 static inline uint16_t chunk_size(const uint8_t *data)
@@ -62,36 +62,36 @@ static inline uint16_t chunk_size(const uint8_t *data)
     return size;
 }
 
-static uint8_t write_image(uint8_t *data)
+static bool write_image(uint8_t *data)
 {
     /* The report carries CHUNK bytes; a larger count would read past it. */
     uint16_t size = chunk_size(data);
     if (size > CHUNK)
-        return 1;
+        return false;
     transfer.busy = 1;
-    int error = image_write(IMAGE_SPARE, transfer.offset, data + 2, size);
-    if (!error)
+    bool done = image_write(IMAGE_SPARE, transfer.offset, data + 2, size);
+    if (done)
         transfer.offset += size;
     transfer.busy = 0;
-    return error;
+    return done;
 }
 
-static uint8_t write_metadata(uint8_t *data)
+static bool write_metadata(uint8_t *data)
 {
     transfer.busy = 1;
-    int error = image_metadata(IMAGE_SPARE, data, METADATA_SIZE);
+    bool done = image_metadata(IMAGE_SPARE, data, METADATA_SIZE);
     transfer.busy = 0;
-    return error;
+    return done;
 }
 
-static uint8_t erase_image(uint8_t *data)
+static bool erase_image(uint8_t *data)
 {
     transfer.busy = 1;
     uint32_t size;
     memcpy(&size, data, sizeof size);
-    int error = image_erase(IMAGE_SPARE, transfer.offset, size);
+    bool done = image_erase(IMAGE_SPARE, transfer.offset, size);
     transfer.busy = 0;
-    return error;
+    return done;
 }
 
 enum {
