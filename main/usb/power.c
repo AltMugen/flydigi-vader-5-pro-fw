@@ -1,4 +1,5 @@
 #include "usb/power.h"
+#include "usb/device.h"
 #include "usb/io.h"
 
 const bool usb_allow_suspend = true;
@@ -18,12 +19,10 @@ static volatile struct {
 UsbResult usb_power_on(void)
 {
     USB_CONTROL = USB_FORCE_RESET;
-    usb_interrupt_mask = 0;
-    USB_CONTROL = 0;
+    usb_set_interrupts(0);
     (void)USB_STATUS;
     usb_set_status(0);
-    usb_interrupt_mask = USB_RESET | USB_SUSPEND | USB_WAKEUP;
-    USB_CONTROL = usb_interrupt_mask;
+    usb_set_interrupts(USB_RESET | USB_SUSPEND | USB_WAKEUP);
     return USB_OK;
 }
 

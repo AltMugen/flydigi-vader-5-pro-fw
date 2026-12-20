@@ -19,12 +19,19 @@ const UsbCallback usb_out_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
 uint8_t usb_serial[26] = {26, 3, 'M', 0, 'H', 0, ' ', 0, ' ', 0, ' ', 0};
 volatile uint16_t usb_irq;
 volatile uint8_t usb_frames;
+/* The interrupt sources that are enabled in the controller. */
+static uint16_t enabled_sources;
+
+void usb_set_interrupts(uint16_t sources)
+{
+    enabled_sources = sources;
+    USB_CONTROL = sources;
+}
 
 void usb_enable_interrupts(void)
 {
     USB_STATUS = 0;
-    usb_interrupt_mask = USB_IRQ_MASK;
-    USB_CONTROL = usb_interrupt_mask;
+    usb_set_interrupts(USB_IRQ_MASK);
 }
 
 static void hex_string(uint32_t value, uint8_t *dest, uint8_t digits)
@@ -77,7 +84,7 @@ void usb_hardware_init(void)
  * handler refreshes it. */
 static inline bool pending(uint16_t flag)
 {
-    return usb_irq & flag & usb_interrupt_mask;
+    return usb_irq & flag & enabled_sources;
 }
 
 void usb_interrupt(void)

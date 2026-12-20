@@ -102,8 +102,6 @@ typedef struct {
 } UsbDescriptor;
 
 extern UsbDevice *usb_device;
-/* The interrupt sources that are enabled in the controller. */
-extern uint16_t usb_interrupt_mask;
 
 /* Whom the request in progress addresses. The type bits stay in the value, so
  * a class or a vendor request never compares equal to a plain USB_DEVICE,

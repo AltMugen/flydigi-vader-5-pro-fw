@@ -7,7 +7,6 @@
 #include <stddef.h>
 
 UsbDevice *usb_device;
-uint16_t usb_interrupt_mask;
 static UsbDevice device;
 /* Set when a response is shorter than the host asked for and ends on a packet
  * boundary. Only a zero-length packet tells the host that it is complete. */

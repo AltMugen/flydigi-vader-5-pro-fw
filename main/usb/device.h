@@ -14,6 +14,9 @@ extern uint8_t usb_serial[26];
 
 void usb_hardware_init(void);
 void usb_interrupt(void);
+/* Enables exactly these interrupt sources in the controller. The other bits of
+ * the control register are cleared: its resets and low power. */
+void usb_set_interrupts(uint16_t sources);
 void usb_enable_interrupts(void);
 void usb_read_serial(void);
 
