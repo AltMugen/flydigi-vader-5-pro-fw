@@ -287,7 +287,32 @@ def check_mapped_actions(fw):
         assert read(held + field("HeldOutputs.force_lt"), 1)[0] == 1
     assert apply(release, 44, 0)
     assert read(held + field("HeldOutputs.analog.left_trigger"), 2) == bytes(2) and read(held + field("HeldOutputs.force_lt"), 1)[0] == 0
-    print("Shared keys, modifier counts, keyboard capacity, mouse and mapped triggers passed")
+
+    # A media key holds its code; a release leaves 255 behind.
+    media, has_media = held + field("HeldOutputs.media"), held + field("HeldOutputs.has_media")
+    assert apply(press, 3, 0x42) and read(media, 1) == b"\x42" and read(has_media, 1) == b"\1"
+    assert apply(release, 3, 0x42) and read(media, 1) == b"\xff" and read(has_media, 1) == b"\0"
+
+    # Each analog action holds its values while pressed, and a stick or a
+    # trigger takes over its axis. A release clears them, and that of a move
+    # also drops the remainder of the mouse.
+    analog, flags = held + field("HeldOutputs.analog"), held + field("HeldOutputs.has_analog")
+    sums = BUFFER + field("MappingRuntime.mouse_x")
+    layout = "<7bxHH2B"  # move x and y, scroll, both sticks, both triggers, motion
+    x, y, trigger = -75, 76, 181 * 4
+    for kind, values, force in [(40, {0: x, 1: y}, None), (41, {2: x}, None),
+                                (42, {3: x, 4: y}, 0), (43, {5: x, 6: y}, 1),
+                                (44, {7: trigger}, 2), (45, {8: trigger}, 3),
+                                (46, {9: x & 255, 10: y}, None)]:
+        assert apply(press, kind, x & 255, y)
+        assert struct.unpack(layout, read(analog, 14)) == tuple(values.get(i, 0) for i in range(11))
+        assert read(flags, 6) == bytes([1, 0] + [int(i == force) for i in range(4)])
+        fw.cpu.mem_write(sums, struct.pack("<hh", 5, -6))
+        assert apply(release, kind, x & 255, y)
+        assert read(analog, 14) == bytes(14) and read(flags, 6) == bytes(6)
+        assert read(sums, 4) == (bytes(4) if kind == 40 else struct.pack("<hh", 5, -6))
+    assert not apply(release, 30, 0)
+    print("Shared keys, modifier counts, keyboard capacity, mouse, media and analog actions passed")
 
 
 def check_activation(fw):
