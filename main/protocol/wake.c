@@ -1,4 +1,4 @@
-#include "wake.h"
+#include "protocol/wake.h"
 #include <string.h>
 
 uint8_t wake_checksum(const uint8_t *data, uint16_t size)
@@ -27,15 +27,15 @@ void wake_exchange(const uint8_t *request, uint8_t size, uint8_t *reply, uint8_t
 }
 
 /* Takes a numbered notice (scan, pairing, connected...) and reports it sent. */
-int send_indication(uint8_t code)
+bool send_indication(uint8_t code)
 {
-    return 1;
+    return true;
 }
 
 /* Offers the colours to show; they are not read. */
-int indication_available(const void *frame)
+bool indication_available(const void *frame)
 {
-    return 1;
+    return true;
 }
 
 /* Byte 10 of the host's snapshot. */
