@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
-from elf import sym
+from elf import field, sym
 
 USB = 0x40005c00
 PMA = 0x40006000
@@ -62,24 +62,24 @@ def check_descriptors(fw):
     assert fw.cpu.mem_read(SERIAL + 2, 24).decode("utf-16-le") == "0FFEEDDC9876"
 
     fw.call(sym("hid_reset"))
-    assert read(fw, DEVICE + 9, 1) == 0xc0
+    assert read(fw, DEVICE + field("UsbDevice.features"), 1) == 0xc0
     assert read(fw, USB + 0x4c) == 0x80
     assert read(fw, PMA) == 32 and read(fw, PMA + 8) == 96
     assert read(fw, PMA + 12) == 0x8400
     for i, length in enumerate((4, 18, 44, 26, 9)):
-        write(fw, DEVICE + 3, i, 1)
+        write(fw, DEVICE + field("UsbDevice.value.low"), i, 1)
         assert fw.call(sym("hid_get_string"), 0) == 0
-        assert read(fw, DEVICE + 16, 2) == length
+        assert read(fw, DEVICE + field("UsbDevice.transfer.remaining"), 2) == length
         descriptor = fw.call(sym("hid_get_string"), length)
         kind = 3 if i < 4 else 0x21
         assert fw.cpu.mem_read(descriptor, 2) == bytes((length, kind))
         if i == 2:
             assert fw.cpu.mem_read(descriptor + 2, length - 2).decode("utf-16-le") == "MH Offline Downloader"
-    write(fw, DEVICE + 3, 5, 1)
+    write(fw, DEVICE + field("UsbDevice.value.low"), 5, 1)
     assert fw.call(sym("hid_get_string"), 1) == 0
-    write(fw, DEVICE + 18, 64, 2)
+    write(fw, DEVICE + field("UsbDevice.transfer.offset"), 64, 2)
     assert fw.call(sym("hid_get_report_descriptor"), 0) == 0
-    assert read(fw, DEVICE + 16, 2) == 39
+    assert read(fw, DEVICE + field("UsbDevice.transfer.remaining"), 2) == 39
     assert fw.call(sym("hid_get_report_descriptor"), 39) == sym("hid_report_descriptor") + 64
     print("USB serial, reset, string indices and split HID descriptor passed")
 
@@ -90,9 +90,9 @@ def check_status(fw):
         return fw.call(sym("usb_get_status"), 2)
 
     assert fw.call(sym("usb_get_status"), 0) == 0
-    assert read(fw, DEVICE + 16, 2) == 2
+    assert read(fw, DEVICE + field("UsbDevice.transfer.remaining"), 2) == 2
     for flags in range(256):
-        write(fw, DEVICE + 9, flags, 1)
+        write(fw, DEVICE + field("UsbDevice.features"), flags, 1)
         expected = ((flags & 0x20) >> 4) | ((flags & 0x40) >> 6)
         assert read(fw, status(0), 2) == expected
     assert read(fw, status(1), 2) == 0
@@ -102,13 +102,13 @@ def check_status(fw):
             for tx in range(4):
                 write(fw, USB + ep * 4, ep | rx << 12 | tx << 4)
                 for direction, bits in ((0, rx), (0x80, tx)):
-                    write(fw, DEVICE + 5, direction | ep, 1)
+                    write(fw, DEVICE + field("UsbDevice.index.low"), direction | ep, 1)
                     assert read(fw, status(2), 2) == (bits == 1)
     print("USB GET_STATUS device flags, interfaces and both endpoint directions passed")
 
 
 def check_setup(fw):
-    state = DEVICE + 8
+    state = DEVICE + field("UsbDevice.state")
     fw.call(sym("hid_reset"))
 
     def setup(kind, request, value=0, index=0, length=0):
@@ -161,7 +161,7 @@ def check_setup(fw):
 
 
 def check_control(fw):
-    state, transfer = DEVICE + 8, DEVICE + 16
+    state, transfer = DEVICE + field("UsbDevice.state"), DEVICE + field("UsbDevice.transfer")
     ep0_tx, ep0_rx = sym("ep0_tx"), sym("ep0_rx")
     fw.call(sym("hid_reset"))
     for count in (0, 1, 8):
@@ -188,7 +188,7 @@ def check_control(fw):
         assert not fw.call(sym("usb_control_out"))
         size = min(length, 64)
         assert read(fw, transfer, 2) == length - size
-        assert read(fw, transfer + 2, 2) == 4 + size
+        assert read(fw, transfer + field("UsbTransfer.offset"), 2) == 4 + size
         assert read(fw, state, 1) == (6 if length <= 64 else 5 if length < 128 else 3)
         padded = (size + 1) & ~1
         assert fw.cpu.mem_read(REPORT, 64) == payload[:padded].ljust(64, b"\xcc")
@@ -204,7 +204,7 @@ def check_control(fw):
 
 
 def check_control_in(fw):
-    state, transfer = DEVICE + 8, DEVICE + 16
+    state, transfer = DEVICE + field("UsbDevice.state"), DEVICE + field("UsbDevice.transfer")
     need_zero, ep0_tx = sym("usb_need_zero"), sym("ep0_tx")
     fw.call(sym("hid_reset"))
     for length in (1, 63, 64, 65, 103):
@@ -221,7 +221,7 @@ def check_control_in(fw):
             assert fw.cpu.mem_read(BUFFER, size) == fw.cpu.mem_read(sym("hid_report_descriptor") + offset, size)
             offset += size
             assert read(fw, transfer, 2) == length - offset
-            assert read(fw, transfer + 2, 2) == offset
+            assert read(fw, transfer + field("UsbTransfer.offset"), 2) == offset
             assert read(fw, state, 1) == (4 if offset == length else 2)
         if length == 64:
             assert not fw.call(sym("usb_control_in"))

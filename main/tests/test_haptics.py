@@ -420,16 +420,16 @@ def check_profiles(fw):
         for enabled, record in enumerate((profile, custom)):
             fw.cpu.mem_write(custom_grip + side, bytes([enabled]))
             fw.cpu.mem_write(custom_trigger + side, bytes([enabled]))
-            index = 23 + 2 * side
+            index = field("HapticProfile.grips") + side * field("GripEffect")
             for status in (0, -1):
                 fw.call(load_grip, side, BUFFER)
                 assert calls.pop(0) == (side, record[index], record[index + 1])
                 assert calls == (["refresh"] if status == 0 else [])
                 calls.clear()
-            index = 1 + 11 * side
-            effect = record[index], record[index + 1:index + 11]
+            index = field("HapticProfile.triggers") + side * field("TriggerEffect")
+            effect = record[index], record[index + 1:index + field("TriggerEffect")]
             for preset in range(6):
-                fw.cpu.mem_write(BUFFER + 27 + side * 2, bytes([preset]))
+                fw.cpu.mem_write(BUFFER + field("HapticProfile.presets") + side * field("TriggerPreset"), bytes([preset]))
                 fw.call(load_trigger, side, BUFFER)
                 expected = effect if enabled else presets.get(preset, effect)
                 assert calls == [(side, *expected)]
@@ -443,7 +443,7 @@ def check_motor_commands(fw):
     payload = bytes(range(100, 112))
     calls = []
     fw.cpu.mem_write(BUFFER, profile)
-    fw.cpu.mem_write(BUFFER + 65, b"\x03")
+    fw.cpu.mem_write(BUFFER + 64 + field("Settings.slot"), b"\x03")
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
     fw.stub(sym("settings"), lambda: BUFFER + 64, 0)
     fw.stub(sym("override_effect"), lambda *args: calls.append(args), 4)
@@ -477,8 +477,11 @@ def check_motor_commands(fw):
                     expected = bytearray(profile)
                     expected[0], expected[-1] = 2, 0
                     for i in ([side] if side < 2 else [0, 1]):
-                        pos = 23 + i * 2 if group else 1 + i * 11
-                        width = 1 if group else 10
+                        if group:
+                            pos = field("HapticProfile.grips") + i * field("GripEffect")
+                        else:
+                            pos = field("HapticProfile.triggers") + i * field("TriggerEffect")
+                        width = (field("GripEffect") if group else field("TriggerEffect")) - 1
                         expected[pos] = mode
                         params = payload[:min(length, width)]
                         expected[pos + 1:pos + 1 + width] = params.ljust(width, b"\0")
@@ -524,8 +527,11 @@ def check_overrides(fw):
                 enabled = bytearray(8)
                 for side in sides:
                     enabled[side + (0 if group else 4)] = int(size != 0)
-                    start = 23 + 2 * side if group else 1 + 11 * side
-                    length = 2 if group else 11
+                    if group:
+                        start = field("HapticProfile.grips") + side * field("GripEffect")
+                    else:
+                        start = field("HapticProfile.triggers") + side * field("TriggerEffect")
+                    length = field("GripEffect") if group else field("TriggerEffect")
                     record = bytes([mode]) + data[:size] if size else b""
                     expected[start:start + length] = record[:length].ljust(length, b"\0")
                 assert fw.cpu.mem_read(overrides, 32) == expected
@@ -576,8 +582,8 @@ def check_update(fw):
         fw.call(sym("haptics_update"), BUFFER, ms, limit=20000)
 
     now = 0
-    fw.cpu.mem_write(link + 3, b"\x01")
-    fw.cpu.mem_write(BUFFER + 90, bytes([31, 63]))
+    fw.cpu.mem_write(link + field("LinkState.charging"), b"\x01")
+    fw.cpu.mem_write(BUFFER + field("Inputs.controls.lt"), bytes([31, 63]))
     fw.cpu.mem_write(engine + field("HapticEngine.grip"), bytes([1, 0, 0, 2]))
     for streaming in (0, 1):
         for left in range(6):
@@ -588,11 +594,11 @@ def check_update(fw):
             if streaming:
                 enabled.add(3)
             for dt in (0, 1, 7, 8, 9):
-                fw.cpu.mem_write(BUFFER + 122, b"\xff\xff")
+                fw.cpu.mem_write(BUFFER + field("Inputs.controls.mapped.lt"), b"\xff\xff")
                 update(dt)
                 modes = (left if left in enabled else 0, right if right in enabled else 0, 1, 2)
                 assert frames == [modes] * min(dt, 8)
-                assert fw.cpu.mem_read(BUFFER + 122, 2) == bytes([
+                assert fw.cpu.mem_read(BUFFER + field("Inputs.controls.mapped.lt"), 2) == bytes([
                     32 if left in (1, 4) else 255, 65 if right in (1, 4) else 255,
                 ])
     # 300 ms have elapsed. Sampling is capped, the statistics timer uses real time.
@@ -612,7 +618,7 @@ def check_update(fw):
     update(7)
     # On a repeat the duration counter already ticks down on the rising edge.
     assert levels == [(40, 50), (0, 0), (0, 0), (40, 50), (0, 0), (0, 0), (0, 0)]
-    fw.cpu.mem_write(link + 3, b"\0")
+    fw.cpu.mem_write(link + field("LinkState.charging"), b"\0")
     update(1)
     assert not frames and levels[-1] == "stop"
     print("Motor frame limit, trigger mapping, pulse playback and pause wraparound passed")

@@ -3,7 +3,10 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import sym
+from elf import field, sym
+
+MAIN_VERSION = field("DeviceInfo.main_version")
+SERIAL = field("DeviceInfo.serial")
 
 
 def frame(command, payload):
@@ -18,14 +21,14 @@ def check_identity(fw):
         assert fw.cpu.mem_read(tx, 32) == expected
         fw.cpu.mem_write(rx, bytes(reply))
 
-    info = bytes(range(59))
+    info = bytes(range(field("DeviceInfo")))
     fw.cpu.mem_write(PACKET, info)
     fw.stub(sym("device_info"), lambda: PACKET, 0)
     fw.stub(sym("board_transfer"), transfer, 3)
-    version = PACKET + 13
-    serial = PACKET + 46
+    version = PACKET + MAIN_VERSION
+    serial = PACKET + SERIAL
     for present in (False, True):
-        expected = frame(0x23, info[13:15] + b"\x42" + info[46:] if present else b"")
+        expected = frame(0x23, info[MAIN_VERSION:MAIN_VERSION + 2] + b"\x42" + info[SERIAL:] if present else b"")
         for ready in (0, 1, 2):
             reply = frame(0x23, bytes([4, 7, ready]))
             assert fw.call(sym("identify_board"), version if present else 0, BUFFER, 66) == 1
@@ -103,7 +106,7 @@ def check_icons(fw):
     fw.stub(sym("board_display"), display, 1)
     accepted = True
     remote_power = 0
-    fw.cpu.mem_write(BUFFER + 10, b"\x01")
+    fw.cpu.mem_write(BUFFER + field("DeviceStatus.battery_level"), b"\x01")
     for mode, icon in enumerate((1, 1, 1, 2, 2, 3, 4, 1)):
         for companion in (0, 2):
             for transport in (0, 1, 2):
@@ -120,7 +123,7 @@ def check_icons(fw):
     displays.clear()
     fw.call(sym("update_display"), 0)
     assert not displays
-    fw.cpu.mem_write(BUFFER + 10, b"\0")
+    fw.cpu.mem_write(BUFFER + field("DeviceStatus.battery_level"), b"\0")
     accepted = False
     fw.call(sym("update_display"), 0)
     accepted = True
@@ -176,14 +179,14 @@ def check_poll(fw):
 
 def check_output_modes(fw):
     def probe(previous, version, model):
-        assert previous == PACKET + 13 and model == 10
+        assert previous == PACKET + MAIN_VERSION and model == 10
         if waits.count(10) != failures:
             return 0
         fw.cpu.mem_write(version, b"\x07\x31")
         return 1
 
     def select(group, action, serial, length):
-        assert serial == PACKET + 46 and length == 13
+        assert serial == PACKET + SERIAL and length == 13
         selections.append((group, action))
 
     waits, selections, pins, versions = [], [], [], []
@@ -254,17 +257,17 @@ def check_lights(fw):
     for mode, flags, power in ((1, 0, 0), (2, 1, 0), (3, 0, 1), (4, 0, 0)):
         enabled = mode in (1, 2, 3)
         feedback = report[8:] if enabled and not flags and not power else b"\0\0"
-        fw.cpu.mem_write(BUFFER + 11, bytes([flags]))
+        fw.cpu.mem_write(BUFFER + field("DeviceStatus.flags"), bytes([flags]))
         fw.cpu.mem_write(sym("output_mode"), bytes([mode]))
         fw.cpu.mem_write(sym("display_valid"), b"\1")
-        fw.cpu.mem_write(PACKET, b"!" * 12 + pending + b"\1")
+        fw.cpu.mem_write(PACKET, b"!" * field("Inputs.output") + pending + b"\1")
         for ok in (False, True):
             calls.clear()
             fw.call(sym("lights_update"), PACKET)
             # The failed send consumes the outgoing report. The next poll only reads.
             assert calls == ["display", "tx", None if ok else pending, "rx" if ok else 2]
             state = report[1:8] + b"\1\1" + feedback if ok else b"!" * 8 + bytes(3)
-            assert fw.cpu.mem_read(PACKET, 37) == state + bytes([enabled]) + pending + b"\0"
+            assert fw.cpu.mem_read(PACKET, field("Inputs.switches")) == state + bytes([enabled]) + pending + b"\0"
             assert not fw.cpu.mem_read(sym("display_valid"), 1)[0]
     calls.clear()
     fw.call(sym("lights_update"), 0)
@@ -329,7 +332,7 @@ def check_startup(fw):
     waits, updates, versions = [], [], []
 
     def probe(main, out, model):
-        assert main == PACKET + 13 and model == 42
+        assert main == PACKET + MAIN_VERSION and model == 42
         versions.append(1)
         fw.cpu.mem_write(out, b"\x03\x19")
         return int(len(versions) > failures)

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
-from elf import sym
+from elf import field, sym
 
 TABLE = sym("shortcuts")
 HOME = 1 << 27
@@ -42,7 +42,8 @@ def check_shortcuts(fw):
     fw.call(sym("shortcuts_init"), limit=10000)
 
     def step(mask, elapsed):
-        fw.cpu.mem_write(BUFFER + 76, struct.pack("<IB", mask, 1))
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons"), struct.pack("<I", mask))
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), b"\x01")
         fw.call(sym("shortcuts_update"), elapsed, BUFFER, limit=20000)
 
     def sequence(steps, expected):
@@ -72,7 +73,7 @@ def check_shortcuts(fw):
     events.clear()
     step(HOME, 10)
     # Starting a real local binding cancels the pending Home tap.
-    fw.cpu.mem_write(BUFFER + 256 + 42, b"\x01")
+    fw.cpu.mem_write(BUFFER + 256 + field("Settings.global.local_mapping"), b"\x01")
     step((1 << 25) | (1 << 16) | (1 << 4), 10)
     step(0, 1)
     assert not events
@@ -99,7 +100,7 @@ def check_remapping(fw):
     fw.stub(sym("request_edit"), lambda p: edits.append(bytes(fw.cpu.mem_read(p, 4))), 1)
     fw.stub(sym("notify_mapping"), lambda: replies.append("report"), 0)
     fw.stub(sym("play_pulse"), lambda a, b, c: replies.append((a, b, c & 0xff)), 3)
-    fw.cpu.mem_write(BUFFER + 257, b"\x02")
+    fw.cpu.mem_write(BUFFER + 256 + field("Settings.slot"), b"\x02")
 
     def step(mask, ms, axes=(0, 0, 0, 0), valid=True):
         fw.cpu.mem_write(BUFFER, struct.pack("<I4h", mask, *axes))
@@ -113,7 +114,7 @@ def check_remapping(fw):
         assert step(0, 1) == 0
 
     assert step(mode | first | button_a, 1500) == 0 and not edits
-    fw.cpu.mem_write(BUFFER + 256 + 42, b"\x01")
+    fw.cpu.mem_write(BUFFER + 256 + field("Settings.global.local_mapping"), b"\x01")
     for i in range(8):
         chord = mode | (first << i) | button_a
         assert step(chord, 1499) == 1 and not edits
@@ -143,10 +144,10 @@ def check_turbo(fw):
     fw.stub(sym("settings"), lambda: BUFFER, 0)
     fw.stub(sym("trace_log"), lambda: None, 0)
     fw.stub(sym("request_edit"), lambda p: requests.append(bytes(fw.cpu.mem_read(p, 4))), 1)
-    fw.cpu.mem_write(BUFFER + 1, b"\x03")
+    fw.cpu.mem_write(BUFFER + field("Settings.slot"), b"\x03")
     targets = (9, 8, 255, 255, 5, 4, 3, 2, 1, 0, 12, 11, 13, 10)
     for enabled in (0, 1):
-        fw.cpu.mem_write(BUFFER + 42, bytes((enabled,)))
+        fw.cpu.mem_write(BUFFER + field("Settings.global.local_mapping"), bytes((enabled,)))
         requests.clear()
         for index in range(14):
             fw.call(sym("toggle_turbo_thr") + index * 8)
@@ -165,7 +166,7 @@ def check_slots(fw):
     fw.stub(sym("play_pulse"), lambda pattern: pulses.append(pattern), 1)
     fw.stub(sym("request_slot"), lambda source, slot: slots.append((source, slot)), 2)
     for enabled in (0, 1):
-        fw.cpu.mem_write(BUFFER + 6, bytes((enabled,)))
+        fw.cpu.mem_write(BUFFER + field("Settings.global.quick_switch"), bytes((enabled,)))
         for handler in (sym("slot_a"), sym("slot_b"), sym("slot_x"), sym("slot_y")):
             fw.call(handler)
         assert slots == ([(0, n) for n in range(4)] if enabled else [])

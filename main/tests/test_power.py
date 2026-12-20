@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import sym
+from elf import field, sym
 
 
 def check_policy(fw):
@@ -169,9 +169,10 @@ def check_companion_power(fw):
         power = 0xf0 | after
         fw.call(sym("companion_status"), mode, power, after)
         expected = bytearray(raw)
-        expected[3], expected[5] = bool(mode), bool(after)
+        expected[field("LinkState.charging")] = bool(mode)
+        expected[field("LinkState.battery_low")] = bool(after)
         assert saved == [expected]
-        assert fw.cpu.mem_read(status + 5, 2) == bytes((bool(mode), bool(after)))
+        assert fw.cpu.mem_read(status + field("DeviceStatus.charging"), 2) == bytes((bool(mode), bool(after)))
         assert fw.call(sym("companion_power")) == after
         assert fw.call(sym("companion_powered")) == (after in (1, 2))
         assert fw.call(sym("companion_mode")) == after
@@ -197,10 +198,10 @@ def check_battery(fw):
     fw.stub(sym("begin_sleep"), sleeps.append, 1)
 
     def second(level):
-        fw.cpu.mem_write(BUFFER + 70, bytes([level]))
-        fw.cpu.mem_write((sym("timebase") + 5), b"\x01")
+        fw.cpu.mem_write(BUFFER + field("Inputs.battery_level"), bytes([level]))
+        fw.cpu.mem_write(sym("timebase") + field("Timebase.second"), b"\x01")
         fw.call(sym("power_update"), BUFFER)
-        assert fw.cpu.mem_read((sym("timebase") + 5), 1) == b"\0"
+        assert fw.cpu.mem_read(sym("timebase") + field("Timebase.second"), 1) == b"\0"
         return fw.call(sym("power_level"))
 
     fw.call(sym("power_init"))
@@ -237,7 +238,7 @@ def check_polling(fw):
         return 1
 
     def stats(out):
-        fw.cpu.mem_write(out + 4, accepted.to_bytes(4, "little"))
+        fw.cpu.mem_write(out + field("TransportStats.accepted"), accepted.to_bytes(4, "little"))
 
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("peek_frame"), peek, 1)

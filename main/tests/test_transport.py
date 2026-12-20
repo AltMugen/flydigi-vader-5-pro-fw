@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import sym
+from elf import field, sym
 
 RX_QUEUE = sym("rx_queue")
 SERIAL_WRITE = sym("serial_write")
@@ -193,7 +193,7 @@ def check_trace(fw):
     read = sym("trace_read")
     fw.call(sym("trace_log"), BUFFER, 99)
     assert fw.call(read, 0, PACKET, 32) == 0
-    fw.cpu.mem_write(BUFFER + 128 + 47, b"\x01\x00")
+    fw.cpu.mem_write(BUFFER + 128 + field("Settings.global.trace_flags"), b"\x01\x00")
     fw.call(sym("trace_init"))
     for i in range(35):
         fw.call(sym("trace_log"), BUFFER, i, limit=20000)

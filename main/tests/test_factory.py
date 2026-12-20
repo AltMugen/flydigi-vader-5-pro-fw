@@ -4,7 +4,7 @@ import struct
 import sys
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import sym
+from elf import field, sym
 
 
 def request(fw, handler, cmd, payload):
@@ -29,7 +29,7 @@ def check_control(fw):
 
     config = fw.call(sym("settings"))
     assert control(1, b"A") == 0
-    fw.cpu.mem_write(config + 49, b"\1")
+    fw.cpu.mem_write(config + field("Settings.global.third_party"), b"\1")
     request(fw, sym("set_dinput"), 0x11, b"\0\1")
     assert [fw.call(sym("dinput_due")) for _ in range(21)] == ([1] + [0] * 9) * 2 + [1]
     assert control(1, b"APP") == 1
@@ -64,9 +64,9 @@ def check_factory(fw):
         return request(fw, sym("factory_command"), 0xfa, bytes(data))
 
     def mouse(held, x, y, valid=1):
-        fw.cpu.mem_write(BUFFER + 79, bytes([held]))
-        fw.cpu.mem_write(BUFFER + 94, struct.pack("<hh", x, y))
-        fw.cpu.mem_write(BUFFER + 106, bytes([valid]))
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons.bytes[3]"), bytes([held]))
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.gyro"), struct.pack("<hh", x, y))
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.imu_valid"), bytes([valid]))
         fw.call(sym("test_update"), 1, BUFFER)
         active = fw.call(sym("read_test_mouse"), PACKET, PACKET + 2, PACKET + 4)
         assert fw.call(sym("test_mouse_active")) == active

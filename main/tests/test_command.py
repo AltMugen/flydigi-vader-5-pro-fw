@@ -8,7 +8,7 @@ from pathlib import Path
 import unicorn as uc
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_SP
 
-from elf import SRAM, sections, sym
+from elf import SRAM, field, sections, sym
 
 END = 0x08000400
 PACKET = SRAM + 0x10000
@@ -142,7 +142,7 @@ def check_diagnostics(fw):
     cpu.mem_write(sym("trace_flags"), b"\x34\x12")
     send(0x30, b"\6", b"\6\0\x34\x12")
     for flag in (0, 1, 255):
-        cpu.mem_write(BUFFER + 64 + 46, bytes([flag]))
+        cpu.mem_write(BUFFER + 64 + field("Settings.global.suppress_trace"), bytes([flag]))
         send(0x30, b"\7", bytes([7, 0, 2 if flag else 0]))
     send(0x33, b"", b"\xfe")
     send(0x34, b"", b"\0\0\xfe")

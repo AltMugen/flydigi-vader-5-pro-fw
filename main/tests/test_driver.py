@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
-from elf import sym
+from elf import field, sym
 
 RCC = 0x40021000
 CFGR = RCC + 4
@@ -311,8 +311,8 @@ def check_monitor(fw):
         addr = fw.call(sym("monitor_report"))
         expected = (1, 1, 4) if mode else (0, 0, 0)
         for i in range(3):
-            assert struct.unpack("<3I", fw.cpu.mem_read(addr + i * 24, 12)) == expected
-        assert fw.cpu.mem_read(addr + 76, 1)[0] == (0, 1, 3, 3)[mode]
+            assert struct.unpack("<3I", fw.cpu.mem_read(addr + i * field("ChannelReport"), 12)) == expected
+        assert fw.cpu.mem_read(addr + field("MonitorReport.flags"), 1)[0] == (0, 1, 3, 3)[mode]
 
     start = 0xffffff00
     fw.call(sym("monitor_mode"), 1)
@@ -332,12 +332,12 @@ def check_monitor(fw):
         now = (start + second * 1000) & 0xffffffff
         fw.call(sym("monitor_update"), now - 1)
         addr = fw.call(sym("monitor_report"))
-        assert struct.unpack("<I", fw.cpu.mem_read(addr + 72, 4))[0] == second - 1
+        assert struct.unpack("<I", fw.cpu.mem_read(addr + field("MonitorReport.seconds"), 4))[0] == second - 1
         fw.call(sym("monitor_update"), now)
         addr = fw.call(sym("monitor_report"))
-        assert struct.unpack("<3I6H", fw.cpu.mem_read(addr + 24, 24)) == expected
-        assert struct.unpack("<I", fw.cpu.mem_read(addr + 72, 4))[0] == second
-        assert fw.cpu.mem_read(addr + 48, 24) == bytes(24)
+        assert struct.unpack("<3I6H", fw.cpu.mem_read(addr + field("MonitorReport.channels[1]"), field("ChannelReport"))) == expected
+        assert struct.unpack("<I", fw.cpu.mem_read(addr + field("MonitorReport.seconds"), 4))[0] == second
+        assert fw.cpu.mem_read(addr + field("MonitorReport.channels[2]"), field("ChannelReport")) == bytes(field("ChannelReport"))
     print("Link monitor modes, errors, rates, peaks and timer wrap passed")
 
 

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
-from elf import sym
+from elf import field, sym
 
 CHECK, SEAL = sym("check_mapping"), sym("seal_mapping")
 ACTIVE, DIRTY, SLOT, SIZE = sym("cache_active"), sym("cache_dirty"), sym("cache_slot"), sym("cache_size")
@@ -253,7 +253,7 @@ def check_snapshots(fw):
     fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
     fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
     fw.stub(SCHEDULE, lambda *args: events.append(args), 2)
-    fw.cpu.mem_write((sym("config") + 1), b"\2")
+    fw.cpu.mem_write(sym("config") + field("Settings.slot"), b"\2")
     fw.cpu.mem_write(BUFFER, bytes(range(256)))
     for args in ((lighting, 0, 8), (lighting, BUFFER, 0), (lighting, BUFFER, 257),
                  (mapping, BUFFER, 16), (3, BUFFER, 32)):

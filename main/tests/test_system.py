@@ -6,7 +6,7 @@ from pathlib import Path
 
 from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP
 
-from elf import SRAM, sym
+from elf import SRAM, field, sym
 from test_command import BUFFER, PACKET, Firmware
 
 BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW = range(1, 10)
@@ -69,9 +69,9 @@ def check_states(fw):
 def check_timer(fw):
     fw.cpu.mem_write(TIMEBASE, struct.pack("<H", 65530))
     for tick in range(1, 2002):
-        fw.cpu.mem_write(TIMEBASE + 2, bytes(4))
+        fw.cpu.mem_write(TIMEBASE + field("Timebase.ms5"), bytes(4))
         fw.call(sym("timebase_tick"))
-        elapsed, *flags = struct.unpack("<H4B", fw.cpu.mem_read(TIMEBASE, 6))
+        elapsed, *flags = struct.unpack("<H4B", fw.cpu.mem_read(TIMEBASE, field("Timebase")))
         assert elapsed == min(65535, 65530 + tick)
         assert flags == [tick % period == 0 for period in (5, 10, 500, 1000)]
     print("Timer saturation and rollover passed")
@@ -169,7 +169,9 @@ def check_commands(fw):
     assert run(0x3f, 2) == [(hooks[1], (255,))]
     for i in range(49):
         assert not run(4, 5)
-    assert run(4, 5) == [(128, bytes(9) + b"\1\0", 0)]
+    saved = bytearray(field("LinkState"))
+    saved[field("LinkState.flags")] = 1
+    assert run(4, 5) == [(128, saved, 0)]
     for i in range(50):
         assert not run(4, 5)
     fw.call(sym("set_dry_run"), 1)

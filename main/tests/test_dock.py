@@ -4,7 +4,7 @@ import struct
 import sys
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import sym
+from elf import field, sym
 
 
 def frame(command, payload):
@@ -51,8 +51,8 @@ def check_dock(fw):
         assert cpu.mem_read(PACKET + 2 + length, 36 - length) == b"!" * (36 - length)
         return kind, cpu.mem_read(PACKET + 2, length)
 
-    cpu.mem_write(link + 5, b"\1\0\7")
-    cpu.mem_write(link + 10, b"\4")
+    cpu.mem_write(link + field("LinkState.battery_low"), b"\1\0\7")
+    cpu.mem_write(link + field("LinkState.extra"), b"\4")
     packet = frame(1, b"\2\3\1")
     for malformed in (packet[:4], packet[:-1], bytes(65), packet[:-1] + b"\0"):
         receive(malformed)
@@ -62,7 +62,7 @@ def check_dock(fw):
     fw.call(sym("feedback_update"), 0)
     assert sent == [frame(1, b"\7\1\4")]
     assert stats() == (1, 6, 1, 1, 3, 1, 1, 1, 0, 0, 0, 8, 1, 1)
-    assert cpu.mem_read(status + 7, 2) == b"\1\1"
+    assert cpu.mem_read(status + field("DeviceStatus.cable"), 2) == b"\1\1"
     assert event() == (2, b"\1\2\3\1")
     assert event() is None
 
@@ -79,8 +79,8 @@ def check_dock(fw):
     assert event() is None
     fw.call(sym("feedback_update"), 1)
     assert event() == (2, bytes(4))
-    assert cpu.mem_read(status + 7, 2) == bytes(2)
-    assert cpu.mem_read(link + 6, 1) == b"\0"
+    assert cpu.mem_read(status + field("DeviceStatus.cable"), 2) == bytes(2)
+    assert cpu.mem_read(link + field("LinkState.cable"), 1) == b"\0"
 
     for i in range(3):
         fw.call(sym("post_dock_status"), 1, i, 0, 1)

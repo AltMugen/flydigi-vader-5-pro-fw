@@ -6,7 +6,7 @@ from pathlib import Path
 
 from test_command import Firmware, BUFFER
 from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW, TIMEBASE
-from elf import sym
+from elf import field, sym
 
 
 def check_boot(fw):
@@ -87,7 +87,7 @@ def check_dispatch(fw):
         events.clear()
         fw.cpu.mem_write(TIMEBASE, struct.pack("<H4B", elapsed, 1, 1, 1, 1))
         fw.call(sym("scheduler_step"))
-        assert fw.cpu.mem_read(TIMEBASE, 6) == bytes([0, 0, 0, 0, 1, 1])
+        assert fw.cpu.mem_read(TIMEBASE, field("Timebase")) == bytes([0, 0, 0, 0, 1, 1])
         if not elapsed:
             assert not events
             continue

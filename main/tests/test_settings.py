@@ -4,7 +4,7 @@ import struct
 import sys
 
 from test_command import BUFFER, Firmware, exchange
-from elf import literal, sym
+from elf import field, literal, sym
 
 GET, SET = sym("ef_get_env_blob"), sym("ef_set_env_blob")
 MODEL, STICKS = literal(b"f5.device_id_for_ip"), literal(b"fdg_stick_cal")
@@ -57,8 +57,8 @@ def check_load(fw):
         return int(key == 22 + active and missing)
 
     def save(key, data, size):
-        assert (key, data, size) == (31, config + 2, 80)
-        events.append(("save", fw.cpu.mem_read(data + 43, 1)[0]))
+        assert (key, data, size) == (31, config + field("Settings.global"), 80)
+        events.append(("save", fw.cpu.mem_read(data + field("GlobalConfig.stick_bits"), 1)[0]))
         return 0
 
     fw.stub(sym("load_record"), read, 3)
@@ -83,8 +83,8 @@ def check_load(fw):
             resolution = legacy_bits[bits]
         fw.call(sym("load_settings"), limit=10000)
         assert fw.cpu.mem_read(config, 2) == bytes([mode, active])
-        assert fw.cpu.mem_read(config + 45, 1) == bytes([resolution])
-        assert fw.cpu.mem_read(link + 8, 1) == b"\x05"
+        assert fw.cpu.mem_read(config + field("Settings.global.stick_bits"), 1) == bytes([resolution])
+        assert fw.cpu.mem_read(link + field("LinkState.battery_step"), 1) == b"\x05"
         assert fw.cpu.mem_read(sym("saved_targets"), 8) == b"\xff" * 8
         expected = [30, 21, 31]
         if resolution != bits:
@@ -230,7 +230,7 @@ def check_record_updates(fw):
             if key in (21, 31):
                 expected.append("mapping")
             if key == 21:
-                assert fw.cpu.mem_read(config + 1, 1) == b"\x04"
+                assert fw.cpu.mem_read(config + field("Settings.slot"), 1) == b"\x04"
             if key == 30:
                 assert fw.cpu.mem_read(config, 1) == fw.cpu.mem_read(link, 1) == b"\x02"
             expected.append((key, BUFFER, 1, 70))
@@ -242,7 +242,7 @@ def check_record_updates(fw):
     update(3, 0, 65535, 0)
     assert events == [(2, 65535)]
     for key, address, capacity in ((1, sticks, 60), (2, gyro, 16), (22, audio, 32),
-                                   (31, config + 2, 80), (128, link, 11), (130, device, 59)):
+                                   (31, config + field("Settings.global"), 80), (128, link, field("LinkState")), (130, device, 59)):
         for size in (0, capacity - 1, capacity, capacity + 1):
             old = b"!" * capacity
             fw.cpu.mem_write(address, old)
@@ -288,7 +288,7 @@ def check_resets(fw):
         slot = mask % 7
         active = slot if slot < 4 else 0
         version, missing = (1 if mask == 0xfe else 2), mask == 0x80
-        fw.cpu.mem_write(config + 1, bytes([slot]))
+        fw.cpu.mem_write(config + field("Settings.slot"), bytes([slot]))
         keys = [1, 2, 31, 12 + active, 22 + active, 19, 3 + active, 12 + active]
         writes = bytearray()
         for key in keys:
@@ -316,7 +316,7 @@ def check_resets(fw):
             expected.append(("refresh", 255))
             slot = active
         assert events == expected
-        assert fw.cpu.mem_read(config + 1, 1)[0] == slot
+        assert fw.cpu.mem_read(config + field("Settings.slot"), 1)[0] == slot
         for i, key in enumerate(keys):
             if key in cancelled:
                 writes[16 * i + 12] = 0
@@ -326,7 +326,7 @@ def check_resets(fw):
 
 def check_options(fw):
     events = []
-    address = fw.call(sym("settings")) + 2
+    address = fw.call(sym("settings")) + field("Settings.global")
     fw.call(sym("register_settings_commands"))
 
     def save(key, data, size, delay):
@@ -373,7 +373,7 @@ def check_device(fw, values):
     config = fw.call(sym("settings"))
     for model, slot in ((b"", 0), (b"\0", 3), (b"\xff", 4), (b"\x90", 255)):
         values[MODEL] = model
-        fw.cpu.mem_write(config + 1, bytes([slot]))
+        fw.cpu.mem_write(config + field("Settings.slot"), bytes([slot]))
         fw.call(sym("device_init"))
         identity = fw.cpu.mem_read(fw.call(sym("device_info")), 59)
         assert identity[0] == (0x90 if model == b"\x90" else 0x82)
@@ -382,7 +382,7 @@ def check_device(fw, values):
         assert identity[21:26] == bytes([0, 5, 4, 1, 0x27])
         assert identity[26:46] == b"F5".ljust(20, b"\0")
         assert identity[46:] == bytes([20, 32]) + uid[1:]
-        assert fw.cpu.mem_read(config + 1, 1)[0] == (slot if slot < 4 else 0)
+        assert fw.cpu.mem_read(config + field("Settings.slot"), 1)[0] == (slot if slot < 4 else 0)
     print("Device identity, firmware version and slot passed")
 
 
@@ -436,7 +436,9 @@ def check_changes(fw):
         fw.call(sym("request_slot"), i, i % 4)
     queued = fw.cpu.mem_read(QUEUE, 451)
     for i in range(16):
-        assert queued[28*i] == 1 and queued[28*i + 20:28*i + 22] == bytes([i, i % 4])
+        change = queued[field("Change") * i:field("Change") * (i + 1)]
+        source = field("Change.source")
+        assert change[field("Change.operation")] == 1 and change[source:source + 2] == bytes([i, i % 4])
     assert queued[448:] == bytes([0, 0, 16])
     fw.call(sym("request_reset"), 255)
     assert fw.cpu.mem_read(QUEUE, 451) == queued
@@ -508,7 +510,7 @@ def check_updates(fw):
     fw.call(SCHEDULE, 21, 0, 1, 2)
     fw.call(update, 0)
     assert not events
-    fw.cpu.mem_write(config + 1, b"\x02")
+    fw.cpu.mem_write(config + field("Settings.slot"), b"\x02")
     fw.call(update, 0)
     fw.call(update, 0)
     assert events == [(21, b"\x02")]
@@ -573,12 +575,12 @@ def check_local_edits(fw):
 def check_pairing(fw):
     config = fw.call(sym("settings"))
     live = fw.call(sym("link_state"))
-    states = config + 50
+    states = config + field("Settings.global.pairing")
     updates = []
 
     def update(key, src, size, delay):
         assert (key, size, delay) == (31, 80, 0)
-        fw.cpu.mem_write(config + 2, bytes(fw.cpu.mem_read(src, size)))
+        fw.cpu.mem_write(config + field("Settings.global"), bytes(fw.cpu.mem_read(src, size)))
         updates.append(bytes(fw.cpu.mem_read(states, 4)))
 
     hook = fw.stub(sym("update_record"), update, 4)

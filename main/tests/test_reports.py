@@ -4,7 +4,13 @@ import struct
 import sys
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import literal, sym
+from elf import field, literal, sym
+
+
+def span(name, size):
+    """The bytes of a struct image that start at a field."""
+    start = field(name)
+    return slice(start, start + size)
 
 
 def check_keyboard(fw):
@@ -47,7 +53,8 @@ def check_key_events(fw):
 
     def sample(buttons, lt=0, rt=0):
         notices.clear()
-        fw.cpu.mem_write(BUFFER + 76, struct.pack("<I10xBB", buttons, lt, rt))
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons"), struct.pack("<I", buttons))
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.lt"), bytes([lt, rt]))
         fw.call(sym("report_key_events"), BUFFER)
         return notices
 
@@ -71,13 +78,13 @@ def check_input_frames(fw):
     config = BUFFER + 160
     fw.stub(sym("settings"), lambda: config, 0)
     fw.stub(sym("raw_axes_enabled"), lambda: raw, 0)
-    data = bytearray(148)
+    data = bytearray(field("Inputs"))
     sticks = (-32768, -1, 0, 32767)
-    data[40:48] = struct.pack("<4H", 0, 1, 2048, 4095)
-    data[54:66] = struct.pack("<6h", -32768, 32767, 27, -23, -4, 0)
-    data[82:90] = struct.pack("<4h", *sticks)
-    data[114:124] = struct.pack("<4hBB", *sticks[::-1], 0x55, 0xaa)
-    data[128] = 1
+    data[span("Inputs.axes", 8)] = struct.pack("<4H", 0, 1, 2048, 4095)
+    data[span("Inputs.gyro", 12)] = struct.pack("<6h", -32768, 32767, 27, -23, -4, 0)
+    data[span("Inputs.controls.sticks", 8)] = struct.pack("<4h", *sticks)
+    data[span("Inputs.controls.mapped.sticks", 10)] = struct.pack("<4hBB", *sticks[::-1], 0x55, 0xaa)
+    data[field("Inputs.controls.mapped.valid")] = 1
 
     def check(entry, expected):
         fw.cpu.mem_write(BUFFER, bytes(data))
@@ -89,28 +96,31 @@ def check_input_frames(fw):
 
     for raw in (0, 1, 255):
         for level in range(256):
-            data[38:40] = bytes([level & 1, level & 2])
-            data[76:80] = bytes([level, 0x41, 0xc3, 0x18])
-            data[90:92] = bytes([level, 255 - level])
+            data[span("Inputs.left_analog", 2)] = bytes([level & 1, level & 2])
+            data[span("Inputs.controls.buttons", 4)] = bytes([level, 0x41, 0xc3, 0x18])
+            data[span("Inputs.controls.lt", 2)] = bytes([level, 255 - level])
             out = bytearray(32)
             out[:3] = b"\x5a\xa5\xef"
-            out[3:11] = data[40:48] if raw else data[82:90]
-            out[11:15] = data[76:80]
+            out[3:11] = data[span("Inputs.axes", 8)] if raw else data[span("Inputs.controls.sticks", 8)]
+            out[11:15] = data[span("Inputs.controls.buttons", 4)]
             out[12] |= (level > 64) << 4 | (255 - level > 64) << 5
-            out[15:17] = data[90:92]
-            out[17:29] = data[54:66]
-            out[30] = bool(raw) | (not data[39]) << 1 | (not data[38]) << 2
+            out[15:17] = data[span("Inputs.controls.lt", 2)]
+            out[17:29] = data[span("Inputs.gyro", 12)]
+            analog = data[span("Inputs.left_analog", 2)]
+            out[30] = bool(raw) | (not analog[1]) << 1 | (not analog[0]) << 2
             check(sym("build_dinput"), out)
 
     for home in (0, 1, 2):
-        fw.cpu.mem_write(config + 54, bytes([home]))
+        fw.cpu.mem_write(config + field("Settings.global.xinput_home"), bytes([home]))
         for flags in range(32):
             for bit in range(16):
-                data[76:80] = bytes([0, 0, flags * 7, 8 | (bit & 3)])
-                data[112:114] = struct.pack("<H", 1 << bit)
+                buttons = bytes([0, 0, flags * 7, 8 | (bit & 3)])
+                data[span("Inputs.controls.buttons", 4)] = buttons
+                data[span("Inputs.controls.mapped.buttons", 2)] = struct.pack("<H", 1 << bit)
                 dx = -32768 if bit & 2 else 0
                 dy = 32767 if bit & 4 else 0
-                data[130:144] = struct.pack("<6BhhbBH", flags, 7, 9, 11, 12, bit & 1, dx, dy, -3, 5, 0x1234)
+                keyboard = struct.pack("<6BhhbBH", flags, 7, 9, 11, 12, bit & 1, dx, dy, -3, 5, 0x1234)
+                data[span("Inputs.controls.keyboard", len(keyboard))] = keyboard
                 keys = 1 << (12, 13, 14, 15, 8, 9, 5, 4, 6, 7, 0, 1, 2, 3, 16, 16)[bit]
                 if home == 1 and not bit & 1:
                     keys |= 1 << 10
@@ -118,23 +128,23 @@ def check_input_frames(fw):
                 out[:4] = b"\x5a\xa5\xee\x10"
                 out[4] = 1 | (flags & 0x1e)
                 out[5:7] = struct.pack("<H", keys & 0xffff)
-                out[7] = data[78] >> 2 | (data[79] & 3) << 6
-                out[9:11] = data[122:124]
-                out[11:19] = data[114:122]
+                out[7] = buttons[2] >> 2 | (buttons[3] & 3) << 6
+                out[9:11] = data[span("Inputs.controls.mapped.lt", 2)]
+                out[11:19] = data[span("Inputs.controls.mapped.sticks", 8)]
                 if flags & 2:
-                    out[8] = data[140]
-                    out[19:24] = data[135:140]
-                    if data[135] and not (dx or dy):
+                    out[8] = data[field("Inputs.controls.keyboard.wheel")]
+                    out[19:24] = data[span("Inputs.controls.keyboard.mouse_buttons", 5)]
+                    if data[field("Inputs.controls.keyboard.mouse_buttons")] and not (dx or dy):
                         out[11:19] = bytes(8)
                 if flags & 4:
-                    out[24:28] = data[131:135]
+                    out[24:28] = data[span("Inputs.controls.keyboard.modifiers", 4)]
                 if flags & 8:
-                    out[28] = data[141]
+                    out[28] = data[field("Inputs.controls.keyboard.consumer_keys")]
                 if flags & 16:
-                    out[29:31] = data[142:144]
+                    out[29:31] = data[span("Inputs.controls.keyboard.system_keys", 2)]
                 check(sym("build_xinput"), out)
 
-    fw.cpu.mem_write(BUFFER + 128, b"\0")
+    fw.cpu.mem_write(BUFFER + field("Inputs.controls.mapped.valid"), b"\0")
     fw.cpu.mem_write(PACKET, b"!" * 32)
     assert fw.call(sym("build_xinput"), PACKET, BUFFER) == 0
     for entry in (sym("build_xinput"), sym("build_dinput")):
@@ -145,9 +155,9 @@ def check_input_frames(fw):
 
 
 def check_snapshots(fw):
-    data = bytearray(range(148))
-    data[128] = 0  # Do not update the legacy report.
-    data[54:66] = struct.pack("<6h", -2, -1, 0, 1, 2, -32768)
+    data = bytearray(range(field("Inputs")))
+    data[field("Inputs.controls.mapped.valid")] = 0  # Do not update the legacy report.
+    data[span("Inputs.gyro", 12)] = struct.pack("<6h", -2, -1, 0, 1, 2, -32768)
     fw.cpu.mem_write(BUFFER, bytes(data))
     fw.call(sym("save_inputs"), BUFFER)
 
@@ -163,8 +173,9 @@ def check_snapshots(fw):
         return fw.cpu.mem_read(PACKET, length)
 
     for i in range(257):
-        assert read(0x13, 14) == struct.pack("<H", i) + data[54:66]
-        assert read(0x11, 24) == data[82:92] + data[94:106] + bytes([3, i & 255])
+        assert read(0x13, 14) == struct.pack("<H", i) + data[span("Inputs.gyro", 12)]
+        controls = data[span("Inputs.controls.sticks", 10)] + data[span("Inputs.controls.gyro", 12)]
+        assert read(0x11, 24) == controls + bytes([3, i & 255])
     assert read(0x17, 8) == bytes(8)
     assert read(0x14, 8) == bytes(8)
     assert read(0x12, 24) == bytes(24)
@@ -223,16 +234,16 @@ def check_companion_output(fw):
     def report(mode, keys=0, raw=0, lt=0, rt=0, flags=0, home=1, valid=True):
         events.clear()
         fw.cpu.mem_write(link, bytes([mode, 0, 0, 0, 0, 0, 0, 67, 0, flags]))
-        fw.cpu.mem_write(settings + 54, bytes([home]))
-        state = bytearray(148)
-        struct.pack_into("<6h", state, 54, -234, 123, -456, 1, 2, 3)
-        struct.pack_into("<IBx4hBBB", state, 76, raw, valid, -32768, 0, 32767, -1, lt, rt, valid)
-        struct.pack_into("<6hB", state, 94, 4, 5, 6, 7, 8, 9, 1)
-        struct.pack_into("<H4hBB4xB", state, 112, keys, 0, -32768, -1, 32767, lt, rt, valid)
+        fw.cpu.mem_write(settings + field("Settings.global.xinput_home"), bytes([home]))
+        state = bytearray(field("Inputs"))
+        struct.pack_into("<6h", state, field("Inputs.gyro"), -234, 123, -456, 1, 2, 3)
+        struct.pack_into("<IBx4hBBB", state, field("Inputs.controls.buttons"), raw, valid, -32768, 0, 32767, -1, lt, rt, valid)
+        struct.pack_into("<6hB", state, field("Inputs.controls.gyro"), 4, 5, 6, 7, 8, 9, 1)
+        struct.pack_into("<H4hBB4xB", state, field("Inputs.controls.mapped"), keys, 0, -32768, -1, 32767, lt, rt, valid)
         fw.cpu.mem_write(BUFFER, bytes(state))
         fw.call(sym("companion_reports_update"), BUFFER)
         assert events == ([4, 4] if valid and not flags else [])
-        expected = fw.cpu.mem_read(BUFFER + 12, 25)
+        expected = fw.cpu.mem_read(BUFFER + field("Inputs.output"), 25)
         assert expected[24] == valid
         return expected[:24]
 
@@ -262,11 +273,12 @@ def check_companion(fw):
     device = fw.call(sym("device_info"))
     settings = fw.call(sym("settings"))
     link = fw.call(sym("link_state"))
-    original = bytes(range(59))
+    original = bytes(range(field("DeviceInfo")))
+    radio = field("DeviceInfo.radio_version")
     fw.cpu.mem_write(device, original)
 
     def save(key, data, size, delay):
-        assert key == 0x82 and size == 59 and delay == 0
+        assert key == 0x82 and size == field("DeviceInfo") and delay == 0
         records.append(bytes(fw.cpu.mem_read(data, size)))
 
     fw.stub(sym("update_record"), save, 4)
@@ -287,7 +299,7 @@ def check_companion(fw):
     handle(3, 1, accepted=False)
     assert handle(4, 1)[4:31] == bytes(27)
     for bits in range(16):
-        fw.cpu.mem_write(settings + 45, bytes([bits]))
+        fw.cpu.mem_write(settings + field("Settings.global.stick_bits"), bytes([bits]))
         code = {8: 1, 9: 4, 10: 2, 11: 5, 12: 3}.get(bits, bits if 1 <= bits <= 5 else 2)
         assert handle(6, 1)[4] == code
 
@@ -300,7 +312,7 @@ def check_companion(fw):
                     accepted = valid and (source == 1 or (companion_mode != 2 and mode in (1, 3)))
                     handle(0xf0, source, state, accepted)
                     if valid:
-                        assert records.pop() == original[:19] + b"\x12\x34" + original[21:]
+                        assert records.pop() == original[:radio] + b"\x12\x34" + original[radio + 2:]
                     if accepted:
                         assert requests.pop() == (source - 1, 1 if source == 1 else state)
                     assert not records and not requests
@@ -344,7 +356,7 @@ def check_priority(fw):
 def check_controller(fw):
     cpu = fw.cpu
     state = BUFFER + 160
-    cpu.mem_write(state + 3, b"\1")
+    cpu.mem_write(state + field("LinkState.charging"), b"\1")
     fw.stub(sym("link_state"), lambda: state, 0)
     fw.stub(sym("power_state"), lambda: power, 0)
     fw.stub(sym("ticks"), lambda: now, 0)
@@ -392,19 +404,19 @@ def check_controller(fw):
 
     slots = 0
     fw.call(sym("set_output"), 5, 6)
-    assert cpu.mem_read(BUFFER + 67, 2) == bytes(2)
+    assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
     now = 1500
     fw.call(sym("set_output"), 5, 6)
     for _ in range(99):
         fw.call(sym("protocol_update"), BUFFER)
-        assert cpu.mem_read(BUFFER + 67, 2) == bytes((5, 6))
+        assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes((5, 6))
     fw.call(sym("protocol_update"), BUFFER)
-    assert cpu.mem_read(BUFFER + 67, 2) == bytes(2)
+    assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
     for charging, power in ((0, 0), (1, 1)):
-        cpu.mem_write(state + 3, bytes([charging]))
+        cpu.mem_write(state + field("LinkState.charging"), bytes([charging]))
         fw.call(sym("set_output"), 5, 6)
         fw.call(sym("protocol_update"), BUFFER)
-        assert cpu.mem_read(BUFFER + 67, 2) == bytes(2)
+        assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
     print("Frame priority, queue limits, idle notices and feedback timeout passed")
 
 
@@ -423,12 +435,12 @@ def check_reserved(fw):
 
 
 def check_legacy(fw):
-    raw = bytearray(range(148))
-    controls = raw[112:124]
-    feedback = raw[124:126] + raw[107:109]
+    raw = bytearray(range(field("Inputs")))
+    controls = raw[span("Inputs.controls.mapped", 12)]
+    feedback = raw[span("Inputs.controls.mapped.left", 2)] + raw[span("Inputs.controls.left", 2)]
 
     def update(flags, key=0, buttons=0, consumer=0, system=0, dx=0, dy=0):
-        raw[130:144] = struct.pack("<6BhhbBH", flags, 9, key, 0, 0, buttons,
+        raw[span("Inputs.controls.keyboard", 14)] = struct.pack("<6BhhbBH", flags, 9, key, 0, 0, buttons,
                                    dx, dy, 0, consumer, system)
         fw.cpu.mem_write(BUFFER, bytes(raw))
         fw.call(sym("save_inputs"), BUFFER)
@@ -560,15 +572,15 @@ def check_identity(fw):
         assert frame[5:31] == expected.ljust(26, b"\0")
         assert frame[31] == sum(frame[2:31]) & 255
 
-    identity = bytearray(59)
+    identity = bytearray(field("DeviceInfo"))
     identity[0] = 0x82
-    identity[13:19] = bytes.fromhex("287201020304")
-    identity[22:26] = bytes.fromhex("05040127")
-    identity[46:] = bytes(range(13))
+    identity[span("DeviceInfo.main_version", 6)] = bytes.fromhex("287201020304")
+    identity[span("DeviceInfo.revision", 4)] = bytes.fromhex("05040127")
+    identity[span("DeviceInfo.serial", 13)] = bytes(range(13))
     fw.cpu.mem_write(info, bytes(identity))
     read(sym("get_product"), 15, b"\x82F5")
     read(sym("get_serial"), 4, bytes(range(13)))
-    identity[26:46] = b"x" * 20
+    identity[span("DeviceInfo.name", 20)] = b"x" * 20
     fw.cpu.mem_write(info, bytes(identity))
     read(sym("get_product"), 15, b"\x82" + b"x" * 20)
     for mode in range(1, 7):
@@ -576,7 +588,7 @@ def check_identity(fw):
         for radio in (0, 1, minimum - 1, minimum, 0xffff):
             for transport in (0, 1, 2, 15):
                 calls.clear()
-                fw.cpu.mem_write(info + 19, struct.pack("<H", radio))
+                fw.cpu.mem_write(info + field("DeviceInfo.radio_version"), struct.pack("<H", radio))
                 fw.cpu.mem_write(link, bytes([mode, transport, 0, 0, 0, 2, 0, 99, 5]))
                 result = bytearray(25)
                 result[0:2] = bytes([0x82, transport if transport < 3 else 1])

@@ -8,7 +8,7 @@ from test_command import Firmware, exchange
 from test_lighting import preset, stored
 from test_settings import mock_storage
 from test_storage import STORAGE_KEY
-from elf import sym
+from elf import field, sym
 
 LIGHTING, MAPPING = 4, 5
 GET_SNAPSHOT, SET_SNAPSHOT = sym("get_snapshot"), sym("set_snapshot")
@@ -27,7 +27,7 @@ def check_slots(fw):
         notifications.append(fw.cpu.mem_read(frame, 32))
 
     config = bytes(range(80))
-    fw.cpu.mem_write(fw.call(sym("settings")) + 2, config)
+    fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.global"), config)
     fw.stub(sym("mapping_header"), header, 2)
     fw.stub(sym("request_slot"), lambda source, slot: changes.append((source, slot)), 2)
     fw.stub(sym("post_frame"), send, 3)
@@ -217,7 +217,7 @@ if __name__ == "__main__":
     check_profile_tasks(Firmware(elf))
     firmware = Firmware(elf)
     firmware.stub(sym("trace_log"), lambda: None, 0)
-    firmware.cpu.mem_write(firmware.call(sym("settings")) + 1, bytes([SLOT]))
+    firmware.cpu.mem_write(firmware.call(sym("settings")) + field("Settings.slot"), bytes([SLOT]))
     firmware.call(sym("register_profile_commands"))
     check_slots(firmware)
     profiles = {}

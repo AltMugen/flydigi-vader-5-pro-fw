@@ -5,7 +5,7 @@ import struct
 import sys
 
 from test_command import BUFFER, Firmware
-from elf import sym
+from elf import field, sym
 
 DECODE = sym("decode_lighting")
 OUT = BUFFER + 128
@@ -88,7 +88,7 @@ def check_indication(fw):
             notices.clear()
             charging, mode = divmod(new, 6)
             fw.call(sym("set_indication"), charging, mode)
-            assert fw.cpu.mem_read(link + 10, 1) == bytes([mode])
+            assert fw.cpu.mem_read(link + field("LinkState.extra"), 1) == bytes([mode])
             expected = [25 if charging and old < 6 else 24]
             if mode in (1, 5):
                 expected.append(5)
@@ -103,7 +103,7 @@ def check_indication(fw):
         return displays[0]
 
     fw.call(sym("indication_init"))
-    fw.cpu.mem_write(link, bytes(11))
+    fw.cpu.mem_write(link, bytes(field("LinkState")))
     notices.clear()
     fw.call(sym("post_dock_status"), 1, 1, 0, 0)
     assert step(1999) == ("set", 3)
@@ -122,7 +122,7 @@ def check_indication(fw):
     step()
     assert colors == [frame[6:]]
 
-    fw.cpu.mem_write(link + 3, b"\x01")
+    fw.cpu.mem_write(link + field("LinkState.charging"), b"\x01")
     fw.call(sym("post_dock_status"), 1, 0, 0, 1)
     assert step() == ("set", 0)
     assert notices[-2:] == [25, 5]
