@@ -66,7 +66,7 @@ void clear_turbo(MappingRuntime *rt)
 
 void add_turbo_owner(uint8_t key, uint16_t interval, MappingRuntime *rt, uint8_t source)
 {
-    if (mapping_config.version < 10 || source >= 64) {
+    if (mapping_config.version < 10 || source >= OWNER_LIMIT) {
         start_turbo(key, interval, rt);
         return;
     }
@@ -113,7 +113,7 @@ static void stop_turbo(MappingRuntime *rt, uint8_t key)
 
 void remove_turbo_owner(uint8_t key, MappingRuntime *rt, uint8_t source)
 {
-    if (mapping_config.version >= 10 && source < 64) {
+    if (mapping_config.version >= 10 && source < OWNER_LIMIT) {
         for (int i = 0; i < 2; ++i) {
             Turbo *turbo = &rt->turbo[i];
             if (turbo->phase && turbo->button == key && !release_last_owner(turbo, source))

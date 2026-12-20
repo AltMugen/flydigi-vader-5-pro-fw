@@ -123,7 +123,7 @@ void start_macro(const MappingConfig *config, MappingRuntime *rt, uint8_t id, ui
         return;
 
     /* XMUL v10 allows multiple sources to share a running sequence. */
-    if (config->version >= 10 && source < 64) {
+    if (config->version >= 10 && source < OWNER_LIMIT) {
         uint64_t owner = UINT64_C(1) << source;
         if (player->active) {
             player->owners |= owner;
@@ -271,7 +271,7 @@ void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *
 
 void remove_macro_owner(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source)
 {
-    if (config->version >= 10 && source < 64) {
+    if (config->version >= 10 && source < OWNER_LIMIT) {
         for (int i = 0; i < 4; ++i) {
             MacroPlayer *player = &rt->players[i];
             if (player->active && player->id == id) {

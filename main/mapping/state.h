@@ -18,6 +18,19 @@ typedef struct {
     const uint8_t *layers[XMUL_MAX_LAYERS];
 } MappingConfig;
 
+/* A macro or a turbo stays on while any of its owners holds it. An owner is
+ * one bit of the 64-bit `owners` mask: the keys come first, then the zones of
+ * each trigger, then the zones of each stick. A source at or past OWNER_LIMIT
+ * is not counted. */
+typedef enum {
+    OWNER_KEYS = 0,
+    OWNER_LEFT_TRIGGER = KEY_COUNT,
+    OWNER_RIGHT_TRIGGER = OWNER_LEFT_TRIGGER + 4,
+    OWNER_LEFT_STICK = OWNER_RIGHT_TRIGGER + 4,
+    OWNER_RIGHT_STICK = OWNER_LEFT_STICK + 8,
+    OWNER_LIMIT = 64
+} OwnerBase;
+
 typedef struct {
     uint32_t since;
     uint8_t gesture, edge, down, latched;
