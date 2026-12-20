@@ -34,13 +34,10 @@ static inline void layout_input(void)
     OFFSET(Inputs, switches);
     OFFSET(LinkState, mode);
     SIZE(Rebound);
-    OFFSET(Rebound, active);
-    OFFSET(Rebound, crossing_radius);
-    OFFSET(Rebound, crossing_speed);
-    OFFSET(Rebound, radius_sq);
     OFFSET(Rebound, stick);
     SIZE(ReboundStick);
     OFFSET(ReboundStick, active);
+    OFFSET(ReboundStick, radius_sq);
     OFFSET(ReboundStick, release_ms);
     OFFSET(Settings, global.local_mapping);
     OFFSET(Settings, global.quick_switch);

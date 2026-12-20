@@ -232,19 +232,18 @@ def check_rebound(fw):
         fw.call(sym("rebound_apply"), BUFFER, axes, ms)
         return struct.unpack("<4h", fw.cpu.mem_read(axes, 8))
 
-    def pair(name):
-        return struct.unpack("<2i", fw.cpu.mem_read(BUFFER + field("Rebound." + name), 8))
+    def gates():
+        sticks = (BUFFER + field("Rebound.stick") + i * field("ReboundStick") for i in range(2))
+        return tuple(fw.cpu.mem_read(s + field("ReboundStick.active"), 1)[0] for s in sticks)
 
     fw.call(sym("rebound_init"), BUFFER)
     assert sample((16000, 0, 0, -16000)) == (16000, 0, 0, -16000)
     # Left skips across the center between samples. Right lands inside it.
     assert sample((-16000, 0, 0, -100)) == (-250, 0, 0, -2)
-    assert pair("crossing_radius") == (0, 100)
-    assert pair("crossing_speed") == (49053, 32587)
+    assert gates() == (1, 1)
     sample((0, 0, 0, 0), 6)
     sample((0, 0, 0, 0), 2)
-    # Both gates just closed. The exported flags describe the sample just processed.
-    assert pair("active") == (1, 1)
+    # Both gates just closed.
     for index in range(2):
         stick = BUFFER + field("Rebound.stick") + index * field("ReboundStick")
         assert fw.cpu.mem_read(stick + field("ReboundStick.active"), 2) == bytes(2)
@@ -252,16 +251,17 @@ def check_rebound(fw):
 
     for value in (128, 512, 2048, 8192):
         assert sample((8192, 0, 0, -8192), 8) == (value, 0, 0, -value)
-        assert pair("active") == (0, 0)
+        assert gates() == (0, 0)
 
     fw.call(sym("rebound_init"), BUFFER)
     sample((7200, 0, 0, -7200), 10)
     slow = (-7200, 0, 0, -80)
     assert sample(slow, 10) == slow
-    assert pair("active") == (0, 0)
+    assert gates() == (0, 0)
     fw.call(sym("rebound_init"), BUFFER)
     sample((-32768, -32768, 0, 0), 0)
-    assert pair("radius_sq") == (0x7fffffff, 0)
+    radius = BUFFER + field("Rebound.stick") + field("ReboundStick.radius_sq")
+    assert fw.cpu.mem_read(radius, 4) == struct.pack("<i", 0x7fffffff)
     print("Stick crossings, rebound suppression, release ramp and radius saturation passed")
 
 

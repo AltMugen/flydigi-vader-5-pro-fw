@@ -21,12 +21,10 @@ typedef struct {
     int32_t free_x, free_y;
     int32_t speed;
     uint32_t last_speed;
-    int32_t crossing_radius, crossing_speed;
 } ReboundStick;
 
 typedef struct {
     ReboundStick stick[2];
-    int32_t radius_sq[2], active[2], speed[2], crossing_radius[2], crossing_speed[2];
 } Rebound;
 
 typedef struct {
@@ -82,8 +80,8 @@ void stick_apply_radius(uint8_t left, uint8_t right, int16_t *axes);
 
 void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, uint16_t ms);
 void rebound_init(Rebound *rebound);
-void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, int32_t *gated,
-                    const char *label, uint16_t ms);
+void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, const char *label,
+                    uint16_t ms);
 void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms);
 void correct_radius(uint8_t stick, int16_t *x, int16_t *y);
 void compensate_left(uint8_t travel, int16_t *x, int16_t *y);

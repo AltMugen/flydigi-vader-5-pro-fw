@@ -37,11 +37,6 @@ static inline uint32_t estimate_nonzero(uint32_t square)
     return next * next <= square ? next : root;
 }
 
-static inline uint32_t estimate_root(uint32_t square)
-{
-    return square ? estimate_nonzero(square) : 0;
-}
-
 static inline unsigned percent(uint16_t radius)
 {
     return ((unsigned)radius * 100 + INT16_MAX / 2) / INT16_MAX;
@@ -95,20 +90,15 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
 {
     *crossing = 0;
     if (square <= CENTER_SQ && previous > CENTER_SQ) {
-        stick->crossing_speed = 0;
-        stick->crossing_radius = (int32_t)estimate_root((uint32_t)square);
         *crossing = 1;
         return 'C';
     }
-    stick->crossing_radius = 0;
-    stick->crossing_speed = 0;
     if (previous > CENTER_SQ && square > CENTER_SQ) {
         int cross_x = changed_sign(stick->x, x);
         int cross_y = changed_sign(stick->y, y);
         if (cross_x || cross_y) {
             uint32_t nearest = closest_square(stick->x, stick->y, x, y);
             if (nearest <= CENTER_SQ) {
-                stick->crossing_radius = nearest ? (int32_t)estimate_nonzero(nearest) : 0;
                 *crossing = 1;
                 return 'X';
             }
@@ -129,7 +119,6 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
         return 0;
     }
     int32_t speed = (int32_t)(stick->last_speed + stick->speed);
-    stick->crossing_speed = speed;
     if (!stick->last_speed) {
         if (trace_flags & 1)
             trace_output("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius),
@@ -355,8 +344,8 @@ static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *ou
     release_tick(stick, ms);
 }
 
-RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, int32_t *gated,
-                             const char *label, uint16_t ms)
+RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, const char *label,
+                             uint16_t ms)
 {
     int x = *out_x, y = *out_y;
     int32_t previous = stick->radius_sq;
@@ -427,26 +416,12 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     stick->radius_sq = square;
     stick->x = (int16_t)x;
     stick->y = (int16_t)y;
-    *gated = active;
 }
 
 RAM_CODE void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms)
 {
     if (!rebound || !axes)
         return;
-    int32_t left = 0, right = 0;
-
-    rebound_filter(&rebound->stick[0], axes, axes + 1, &left, left_label, ms);
-    rebound_filter(&rebound->stick[1], axes + 2, axes + 3, &right, right_label, ms);
-
-    rebound->radius_sq[0] = rebound->stick[0].radius_sq;
-    rebound->radius_sq[1] = rebound->stick[1].radius_sq;
-    rebound->active[0] = left;
-    rebound->active[1] = right;
-    rebound->speed[0] = rebound->stick[0].speed;
-    rebound->speed[1] = rebound->stick[1].speed;
-    rebound->crossing_radius[0] = rebound->stick[0].crossing_radius;
-    rebound->crossing_radius[1] = rebound->stick[1].crossing_radius;
-    rebound->crossing_speed[0] = rebound->stick[0].crossing_speed;
-    rebound->crossing_speed[1] = rebound->stick[1].crossing_speed;
+    rebound_filter(&rebound->stick[0], axes, axes + 1, left_label, ms);
+    rebound_filter(&rebound->stick[1], axes + 2, axes + 3, right_label, ms);
 }
