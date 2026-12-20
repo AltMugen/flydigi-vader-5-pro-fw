@@ -6,8 +6,6 @@
 typedef struct {
     uint8_t type, press, release, sustained, gap;
     uint8_t gain, start_gain, end_gain, effect, release_effect;
-    uint16_t length;
-    uint8_t samples[800];
 } TriggerProgram;
 
 void motor_init(void);
