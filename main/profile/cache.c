@@ -153,37 +153,39 @@ static int upgrade(uint16_t *size)
     return MAP_OK;
 }
 
+/* The cache holds nothing usable: no slot owns it. */
+static int cache_drop(int status)
+{
+    cache.slot = -1;
+    cache.size = 0;
+    return status;
+}
+
+/* The checked and upgraded bytes in the cache become the mapping of `slot`. */
+static int cache_adopt(uint8_t slot, uint16_t size)
+{
+    cache.slot = slot;
+    cache.size = size;
+    cache.dirty = 0;
+    return MAP_OK;
+}
+
 int cache_load(uint8_t slot)
 {
     uint16_t size = read_blob(KEY_MAPPING + slot, cache.data, sizeof(cache.data));
     if (!size || check_mapping(cache.data, size)) {
         const uint8_t *fallback = default_mapping(&size);
-        if (!fallback || !size || size > sizeof(cache.data) || check_mapping(fallback, size)) {
-            cache.slot = -1;
-            cache.size = 0;
-            return MAP_MISSING;
-        }
+        if (!fallback || !size || size > sizeof(cache.data) || check_mapping(fallback, size))
+            return cache_drop(MAP_MISSING);
         memcpy(cache.data, fallback, size);
-        if (upgrade(&size)) {
-            cache.slot = -1;
-            cache.size = 0;
-            return MAP_CONVERSION;
-        }
-        cache.slot = slot;
-        cache.size = size;
-        cache.dirty = 0;
-        return MAP_OK;
+        if (upgrade(&size))
+            return cache_drop(MAP_CONVERSION);
+        return cache_adopt(slot, size);
     }
     int status = upgrade(&size);
-    if (status) {
-        cache.slot = -1;
-        cache.size = 0;
-        return status;
-    }
-    cache.slot = slot;
-    cache.size = size;
-    cache.dirty = 0;
-    return MAP_OK;
+    if (status)
+        return cache_drop(status);
+    return cache_adopt(slot, size);
 }
 
 int cache_select(uint8_t slot)
