@@ -318,6 +318,60 @@ def check_image(fw):
     print("Emulated flash halfwords, timeouts, metadata and erase boundary passed")
 
 
+def check_update(fw, binary):
+    # Send this very image through the loader the way the flasher does: rewind, erase
+    # for the image's length, write 60-byte chunks, read them back, write the record.
+    slot, size, metadata = 0x08040000, 0x40000, 0x08004000
+    fw.cpu.mem_map(slot, size + 0x1000)
+    fw.cpu.mem_protect(metadata, 0x1000)
+    fw.cpu.mem_map(0x40022000, 0x1000)
+    fw.cpu.mem_write(slot, b"\x5a" * (size + 0x1000))
+    erased = []
+
+    def erase(address):
+        erased.append(address)
+        fw.cpu.mem_write(address, b"\xff" * 0x1000)
+        return 4
+
+    for name in ("FLASH_Unlock", "FLASH_Lock"):
+        fw.stub(sym(name), lambda: None, 0)
+    fw.stub(sym("FLASH_ClearFlag"), lambda flags: None, 1)
+    fw.stub(sym("FLASH_ErasePage"), erase, 1)
+    fw.stub(sym("FLASH_WaitForLastOperation"), lambda timeout: 4, 1)
+    buffer, pending = sym("hid_report_buffer"), sym("hid_pending_request")
+
+    def send(report):
+        fw.cpu.mem_write(buffer, report)
+        write(fw, pending, 9, 1)
+        fw.call(sym("hid_status_in"))
+
+    def get(index):
+        fw.call(read(fw, sym("hid_features") + 4 * index) & ~1, buffer + 1)
+        return bytes(fw.cpu.mem_read(buffer + 1, 62))
+
+    rewind = bytes([1]) + bytes(8)
+    send(rewind)
+    send(bytes([4]) + struct.pack("<I", len(binary)))
+    pages = -(-len(binary) // 0x1000)
+    # The erase includes the page that starts where the image ends, as the factory loader does.
+    assert erased in ([slot + 0x1000 * i for i in range(pages + extra)] for extra in (0, 1))
+    for at in range(0, len(binary), 60):
+        chunk = binary[at:at + 60]
+        send(bytes([2, len(chunk), 0]) + chunk.ljust(60, b"\0"))
+    send(rewind)
+    for at in range(0, len(binary), 60):
+        reply = get(3)
+        assert reply[:2] == bytes([60, 0]) and reply[2:].startswith(binary[at:at + 60]), hex(at)
+    record = struct.pack("<3I", 0xa5a5a5a5, 0x12345678, len(binary))
+    send(bytes([3]) + record)
+    assert get(5)[:12] == record and erased[-1] == metadata
+    assert fw.cpu.mem_read(slot, len(binary)) == binary
+    # Nothing but the slot and its record was erased, and the page after the slot is intact.
+    assert all(slot <= page < slot + size for page in erased[:-1])
+    assert fw.cpu.mem_read(slot + size, 0x1000) == b"\x5a" * 0x1000
+    print(f"Loader session with this {len(binary)}-byte image: erase, write, readback and record passed")
+
+
 def check_resume(fw):
     # Simulate a reset flag during suspend. The bus is memory-backed,
     # so separate endpoint values also detect a wrong register stride.
@@ -349,4 +403,5 @@ if __name__ == "__main__":
     check_control(initialize(image))
     check_control_in(initialize(image))
     check_image(initialize(image))
+    check_update(initialize(image), Path(sys.argv[1]).with_suffix(".bin").read_bytes())
     check_resume(initialize(image))
