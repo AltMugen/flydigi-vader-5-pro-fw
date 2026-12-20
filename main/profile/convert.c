@@ -196,20 +196,20 @@ int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsign
                     unsigned *written)
 {
     if (!source || !written || length < 8)
-        return -1;
+        return CONVERT_MALFORMED;
     if (memcmp(source, "XMUL", 4) != 0)
-        return -1;
+        return CONVERT_MALFORMED;
     uint8_t version = source[4];
     if (source[5] || source[6] || source[7])
-        return -1;
+        return CONVERT_MALFORMED;
     if (version < 6 || version > 9) {
         *written = length;
-        return 0;
+        return CONVERT_UNCHANGED;
     }
 
     Converter cursor = {.data = (uint8_t *)source, .size = length, .version = version};
     if (!layers(&cursor))
-        return -1;
+        return CONVERT_MALFORMED;
 
     unsigned pos = cursor.pos;
     unsigned offset = 0;
@@ -217,24 +217,24 @@ int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsign
     int terminated = 0;
     while (pos < length) {
         if (length - pos < 2)
-            return -1;
+            return CONVERT_MALFORMED;
         uint8_t type = source[pos];
         uint8_t n = source[pos + 1];
         if (n + 2u > length - pos)
-            return -1;
+            return CONVERT_MALFORMED;
         if (type == END_MAPPING) {
             if (n || pos + 2 != length)
-                return -1;
+                return CONVERT_MALFORMED;
             terminated = 1;
             break;
         }
         if (type == LEGACY_GYRO) {
             if (size || (n != 15 && n != 21 && n != 23 && n != 24))
-                return -1;
+                return CONVERT_MALFORMED;
             offset = pos;
             size = n;
         } else if (type >= TILT_TO_STICK && type <= LAYER_MASK) {
-            return -1;
+            return CONVERT_MALFORMED;
         }
         pos += n + 2;
     }
@@ -243,18 +243,18 @@ int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsign
      * legacy mapping with no end tag is returned unchanged. */
     if (!size || source[offset + 14] != 1) {
         *written = length;
-        return 0;
+        return CONVERT_UNCHANGED;
     }
     if (!terminated)
-        return -1;
+        return CONVERT_MALFORMED;
 
     TiltRecord record;
     if (!convert_gyro(source + offset + 2, size, &record))
-        return -2;
+        return CONVERT_BAD_GYRO;
 
     unsigned needed = length + cursor.growth + TILT_SIZE - size;
     if (length > capacity || needed > capacity)
-        return -3;
+        return CONVERT_NO_ROOM;
     if (out != NULL) {
         memmove(out, source, length);
         memmove(out + offset + sizeof(record), out + offset + 2 + size, length - 2 - offset - size);
@@ -267,5 +267,5 @@ int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsign
         out[4] = 10;
     }
     *written = needed;
-    return 1;
+    return CONVERT_UPGRADED;
 }

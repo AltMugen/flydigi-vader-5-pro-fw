@@ -39,7 +39,7 @@ int validate_mapping(const uint8_t *data, uint16_t size)
     int rc = convert_mapping(data + MAPPING_HEADER, size - MAPPING_HEADER, NULL, MAPPING_PAYLOAD,
                              &length);
     if (rc < 0)
-        return rc == -2 ? MAP_CONVERSION : MAP_SIZE;
+        return rc == CONVERT_BAD_GYRO ? MAP_CONVERSION : MAP_SIZE;
     return MAP_OK;
 }
 
@@ -145,8 +145,8 @@ static int upgrade(uint16_t *size)
     uint8_t *payload = cache.data + MAPPING_HEADER;
     int rc = convert_mapping(payload, *size - MAPPING_HEADER, payload, MAPPING_PAYLOAD, &length);
     if (rc < 0)
-        return rc == -2 ? MAP_CONVERSION : MAP_SIZE;
-    if (rc == 1) {
+        return rc == CONVERT_BAD_GYRO ? MAP_CONVERSION : MAP_SIZE;
+    if (rc == CONVERT_UPGRADED) {
         seal_mapping(cache.data, length);
         *size = length + MAPPING_HEADER;
     }
