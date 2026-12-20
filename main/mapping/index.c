@@ -27,23 +27,6 @@ void index_modifiers(void)
     }
 }
 
-int check_config(const uint8_t *data, uint32_t size)
-{
-    if (size < 16)
-        return 0;
-    if (memcmp(data, "XMUL", 4) != 0)
-        return 0;
-    uint8_t version = data[4];
-    if (version < 5 || version > 10)
-        return 0;
-    if (version == 10) {
-        if (data[5] || data[6] || data[7])
-            return 0;
-        return validate_actions(data, size);
-    }
-    return 1;
-}
-
 static uint8_t next_trigger;
 static TriggerZone trigger_zones[32][4];
 
