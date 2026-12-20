@@ -1,18 +1,18 @@
-#include "power.h"
+#include "system/power_state.h"
 #include "system/battery_state.h"
 #include "system/mode_switch.h"
-#include "driver/board.h"
-#include "settings.h"
+#include "system/modes.h"
+#include "system/power.h"
+#include "system/reboot.h"
 #include "system/sleep.h"
-#include "sleep_policy.h"
-#include "status.h"
-#include "driver/timebase.h"
+#include "system/sleep_policy.h"
+#include "system/status.h"
+#include "driver/board.h"
 #include "driver/delay.h"
+#include "driver/timebase.h"
 #include "haptics/motor.h"
 #include "haptics/pulse.h"
 #include "protocol/output.h"
-#include "display/display.h"
-#include "display/indication.h"
 #include "storage/sleep.h"
 
 enum {
@@ -20,12 +20,22 @@ enum {
     STANDBY_EXIT_DELAY_MS = 200,
     /* What the display board is given to wake before it is talked to. */
     DISPLAY_WAKE_DELAY_MS = 20,
+    /* In place of the PowerState last acted on: act on the next one. */
+    NO_POWER_STATE = UINT8_MAX,
 };
 
-/* device_power is the PowerState the rest of the firmware is told;
- * previous_power is the one stop_controller() last acted on. */
-static uint8_t device_power, previous_power, suspending;
-static uint8_t was_connected;
+static struct {
+    /* What the rest of the firmware is told. */
+    PowerState told;
+    /* The PowerState stop_controller() was last called for, or
+     * NO_POWER_STATE after power_normal(). */
+    uint8_t acted_on;
+    /* Standby is being left: the pins are parked and a restart or sleep is
+     * on its way, so the rest of power_update() is skipped. */
+    bool suspending;
+    /* DeviceStatus.connected was set the last time its cable was. */
+    bool was_connected;
+} power;
 
 void stop_effects(void)
 {
@@ -35,9 +45,9 @@ void stop_effects(void)
 }
 
 /* Shuts the outputs and the board down when the new PowerState is standby. */
-static void stop_controller(PowerState power)
+static void stop_controller(PowerState next)
 {
-    if (power != DEVICE_STANDBY)
+    if (next != DEVICE_STANDBY)
         return;
     clear_output();
     play_pulse((Pulse){.type = PULSE_CANCEL});
@@ -47,7 +57,7 @@ static void stop_controller(PowerState power)
 
 uint8_t power_state(void)
 {
-    return device_power;
+    return power.told;
 }
 
 void power_idle(void)
@@ -57,7 +67,7 @@ void power_idle(void)
 
 void power_normal(void)
 {
-    previous_power = UINT8_MAX;
+    power.acted_on = NO_POWER_STATE;
 }
 
 void power_init(void)
@@ -65,31 +75,32 @@ void power_init(void)
     battery_state_init();
     init_sleep();
     if (battery_state() == POWER_SLEEP) {
-        device_power = DEVICE_RESUMING;
-        previous_power = DEVICE_RESUMING;
+        power.told = DEVICE_RESUMING;
+        power.acted_on = DEVICE_RESUMING;
         status_power(DEVICE_RESUMING);
     } else {
         set_battery_state(POWER_ACTIVE);
     }
-    suspending = 0;
+    power.suspending = false;
     mode_switch_init();
-    was_connected = 0;
+    power.was_connected = false;
     status_power(DEVICE_ON);
 }
 
-static inline void update_standby(Inputs *inputs)
+/* Asks the sleep policy whether the controller belongs in standby, and shuts
+ * it down when that is new. */
+static void update_standby(void)
 {
-    uint8_t inactive = controller_inactive();
-    uint8_t charging = device_status()->charging;
-    uint8_t cable = device_status()->cable;
-    uint8_t connected = device_status()->connected;
-    PowerState next =
-        low_power_needed(!!cable, !!connected, inactive ^ 1, charging) ? DEVICE_STANDBY : DEVICE_ON;
-    if (previous_power != next) {
+    const DeviceStatus *status = device_status();
+    bool active = !controller_inactive();
+    PowerState next = low_power_needed(status->cable, status->connected, active, status->charging)
+                          ? DEVICE_STANDBY
+                          : DEVICE_ON;
+    if (power.acted_on != next) {
         stop_controller(next);
-        previous_power = next;
+        power.acted_on = next;
     }
-    device_power = next;
+    power.told = next;
     status_power(next);
 }
 
@@ -97,27 +108,27 @@ static inline void update_standby(Inputs *inputs)
  * whether it did. */
 static bool standby_poll(const Inputs *inputs)
 {
-    uint8_t home = inputs ? inputs->controls.buttons.home : 0;
-    uint8_t cable = device_status()->cable;
-    uint8_t charging = device_status()->charging;
+    bool home = inputs ? inputs->controls.buttons.home : false;
+    bool cable = device_status()->cable;
+    bool charging = device_status()->charging;
     if (cable)
-        was_connected = device_status()->connected != 0;
-    if (just_unplugged(was_connected, cable, charging)) {
+        power.was_connected = device_status()->connected != 0;
+    if (just_unplugged(power.was_connected, cable, charging)) {
         cancel_disconnect();
-        was_connected = 0;
+        power.was_connected = false;
         return false;
     }
-    uint8_t action = wake_action(device_power == DEVICE_STANDBY, cable, charging, home);
-    if (!action)
+    StandbyExit action = wake_action(power.told == DEVICE_STANDBY, cable, charging, home);
+    if (action == STANDBY_STAY)
         return false;
-    suspending = 1;
+    power.suspending = true;
     pins_standby();
     delay_ms(STANDBY_EXIT_DELAY_MS);
     if (action == STANDBY_RESTART) {
         save_sleep_state(SAVED_QUICK);
         request_reboot();
     } else {
-        suspending = 0;
+        power.suspending = false;
         begin_sleep(SLEEP_UNPLUGGED);
     }
     return true;
@@ -133,11 +144,11 @@ static void second_tick(const Inputs *inputs)
     battery_state_update(inputs->battery_level);
 }
 
-void power_update(Inputs *inputs)
+void power_update(const Inputs *inputs)
 {
     process_power_requests();
     if (device_status()->cable && device_status()->connected) {
-        was_connected = 1;
+        power.was_connected = true;
         cancel_disconnect();
     }
     if (mode_switch_poll())
@@ -147,12 +158,12 @@ void power_update(Inputs *inputs)
     if (battery_state() == POWER_SLEEP)
         return;
     disconnect_poll();
-    if (battery_state() == POWER_SLEEP || suspending)
+    if (battery_state() == POWER_SLEEP || power.suspending)
         return;
     if (standby_poll(inputs))
         return;
 
-    update_standby(inputs);
+    update_standby();
     activity_update(inputs);
     second_tick(inputs);
 }
