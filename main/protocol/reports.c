@@ -1,6 +1,6 @@
 #include "protocol/reports.h"
 #include "base/buttons.h"
-#include "base/bytes.h"
+#include "base/side.h"
 #include "base/wire.h"
 #include "mapping/pad_keys.h"
 #include "protocol/companion.h"
@@ -153,45 +153,62 @@ bool build_xinput(uint8_t *frame, const Inputs *inputs)
     return true;
 }
 
+/* The whole CMD_DINPUT frame. */
+typedef struct __attribute__((packed)) {
+    uint8_t sync[2], command;
+    int16_t sticks[STICK_AXES];
+    uint8_t buttons[4]; /* Buttons.bytes */
+    uint8_t lt, rt;
+    int16_t gyro[3], accel[3];
+    uint8_t unused;
+    uint8_t flags; /* DINPUT_ bits */
+    uint8_t checksum;
+} DInputFrame;
+
+_Static_assert(sizeof(DInputFrame) == REPORT_SIZE, "DInput frame");
+_Static_assert(offsetof(DInputFrame, gyro) == 17 && offsetof(DInputFrame, flags) == 30,
+               "DInput fields");
+
+enum { DINPUT_RAW_AXES = 1, DINPUT_RT_DIGITAL = 2, DINPUT_LT_DIGITAL = 4 };
+
+/* A trigger is also a button once its travel is past this. */
+enum { DINPUT_TRIGGER_TRAVEL = 64 };
+
 bool build_dinput(uint8_t *frame, const Inputs *inputs)
 {
     if (!frame || !inputs)
         return false;
     const Controls *controls = &inputs->controls;
     const RawSample *sample = &inputs->raw;
-    bool raw = factory_raw_axes();
-    int16_t lx = (int16_t)(raw ? sample->axes.lx : controls->sticks[0]);
-    int16_t ly = (int16_t)(raw ? sample->axes.ly : controls->sticks[1]);
-    int16_t rx = (int16_t)(raw ? sample->axes.rx : controls->sticks[2]);
-    int16_t ry = (int16_t)(raw ? sample->axes.ry : controls->sticks[3]);
     memset(frame, 0, REPORT_SIZE);
     start_frame(frame, CMD_DINPUT);
-    put_le16(frame + 3, (uint16_t)lx);
-    put_le16(frame + 5, (uint16_t)ly);
-    put_le16(frame + 7, (uint16_t)rx);
-    put_le16(frame + 9, (uint16_t)ry);
-    frame[11] = controls->buttons.bytes[0];
-    frame[12] = controls->buttons.bytes[1];
-    frame[13] = controls->buttons.bytes[2];
-    frame[14] = controls->buttons.bytes[3];
-    frame[15] = controls->lt;
-    frame[16] = controls->rt;
-    if (controls->lt > 64)
-        frame[12] |= 0x10;
-    if (controls->rt > 64)
-        frame[12] |= 0x20;
-    put_le16(frame + 17, (uint16_t)sample->gyro[0]);
-    put_le16(frame + 19, (uint16_t)sample->gyro[1]);
-    put_le16(frame + 21, (uint16_t)sample->gyro[2]);
-    put_le16(frame + 23, (uint16_t)sample->accel[0]);
-    put_le16(frame + 25, (uint16_t)sample->accel[1]);
-    put_le16(frame + 27, (uint16_t)sample->accel[2]);
-    uint8_t flags = raw ? 1 : 0;
-    if (!controls->rt_analog)
-        flags |= 2;
+    DInputFrame *report = (DInputFrame *)frame;
+
+    if (factory_raw_axes()) {
+        report->sticks[AXIS_LX] = (int16_t)sample->axes.lx;
+        report->sticks[AXIS_LY] = (int16_t)sample->axes.ly;
+        report->sticks[AXIS_RX] = (int16_t)sample->axes.rx;
+        report->sticks[AXIS_RY] = (int16_t)sample->axes.ry;
+        report->flags |= DINPUT_RAW_AXES;
+    } else {
+        memcpy(report->sticks, controls->sticks, sizeof report->sticks);
+    }
+
+    Buttons buttons = controls->buttons;
+    if (controls->lt > DINPUT_TRIGGER_TRAVEL)
+        buttons.lt = 1;
+    if (controls->rt > DINPUT_TRIGGER_TRAVEL)
+        buttons.rt = 1;
+    memcpy(report->buttons, buttons.bytes, sizeof report->buttons);
+    report->lt = controls->lt;
+    report->rt = controls->rt;
     if (!controls->lt_analog)
-        flags |= 4;
-    frame[30] = flags;
-    frame[REPORT_SIZE - 1] = frame_checksum(frame);
+        report->flags |= DINPUT_LT_DIGITAL;
+    if (!controls->rt_analog)
+        report->flags |= DINPUT_RT_DIGITAL;
+
+    memcpy(report->gyro, sample->gyro, sizeof report->gyro);
+    memcpy(report->accel, sample->accel, sizeof report->accel);
+    finish_frame(frame);
     return true;
 }
