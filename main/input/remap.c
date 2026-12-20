@@ -211,13 +211,8 @@ static bool hold_extra(uint8_t from, uint8_t direction, int elapsed)
 {
     bool pushed = direction != NO_DIRECTION;
     if (remap_candidate != from) {
+        remap_init();
         remap_candidate = from;
-        remap_source = NO_KEY;
-        remap_target = NO_KEY;
-        remap_held_ms = 0;
-        remap_gap_ms = 0;
-        remap_applied = 0;
-        remap_direction = UINT8_MAX;
         report(REMAP_CANDIDATE, from, from);
     }
     if (remap_direction != direction) {
