@@ -2,8 +2,14 @@
 #include "base/trace.h"
 #include <string.h>
 
-static StickRecord stick_data;
-static GyroRecord gyro_data;
+/* The records as they were last handed over to be kept. The write to flash
+ * may come after calibration_save() returns and reads the record then, so
+ * each has a place here that outlives the call. */
+static struct {
+    StickRecord sticks;
+    GyroRecord gyro;         /* from the end of a session */
+    GyroRecord learned_gyro; /* from a bias learned at rest */
+} saved;
 
 int valid_stick_record(const StickRecord *record)
 {
@@ -46,25 +52,27 @@ void calibration_init(void)
 
 void save_stick_calibration(void)
 {
-    memset(&stick_data, 0, sizeof stick_data);
-    stick_data.signature = STICK_SIGNATURE;
+    memset(&saved.sticks, 0, sizeof saved.sticks);
+    saved.sticks.signature = STICK_SIGNATURE;
     const AxisLimits *limits = stick_limits(&calibration.sticks);
-    memcpy(stick_data.minimum, limits->minimum, sizeof stick_data.minimum);
-    memcpy(stick_data.maximum, limits->maximum, sizeof stick_data.maximum);
-    memcpy(stick_data.center, limits->center, sizeof stick_data.center);
+    memcpy(saved.sticks.minimum, limits->minimum, sizeof saved.sticks.minimum);
+    memcpy(saved.sticks.maximum, limits->maximum, sizeof saved.sticks.maximum);
+    memcpy(saved.sticks.center, limits->center, sizeof saved.sticks.center);
     const TriggerRange *trigger = trigger_ranges(&calibration.sticks);
-    stick_data.lt_min = trigger[LEFT].minimum;
-    stick_data.lt_max = trigger[LEFT].maximum;
-    stick_data.rt_min = trigger[RIGHT].minimum;
-    stick_data.rt_max = trigger[RIGHT].maximum;
-    if (stick_data.signature != STICK_SIGNATURE || !valid_stick_record(&stick_data)) {
+    saved.sticks.lt_min = trigger[LEFT].minimum;
+    saved.sticks.lt_max = trigger[LEFT].maximum;
+    saved.sticks.rt_min = trigger[RIGHT].minimum;
+    saved.sticks.rt_max = trigger[RIGHT].maximum;
+    if (saved.sticks.signature != STICK_SIGNATURE || !valid_stick_record(&saved.sticks)) {
         trace_log("cal stick invalid");
         return;
     }
-    calibration_save(CALIBRATION_STICKS, &stick_data, sizeof stick_data);
+    calibration_save(CALIBRATION_STICKS, &saved.sticks, sizeof saved.sticks);
 }
 
-void calibration_write_gyro(GyroRecord *record, uint16_t revision)
+/* Fills a gyro record with the current bias and the given revision and
+ * hands it over to be kept. */
+static void write_gyro(GyroRecord *record, uint16_t revision)
 {
     memset(record, 0, sizeof *record);
     record->signature = GYRO_SIGNATURE;
@@ -77,5 +85,18 @@ void calibration_write_gyro(GyroRecord *record, uint16_t revision)
 void save_gyro_calibration(void)
 {
     const GyroRecord *old = gyro_record();
-    calibration_write_gyro(&gyro_data, old->signature == GYRO_SIGNATURE ? old->revision : 0);
+    write_gyro(&saved.gyro, old->signature == GYRO_SIGNATURE ? old->revision : 0);
+}
+
+/* A bias learned at rest raises the record's revision, up to its limit. */
+void save_learned_bias(void)
+{
+    const GyroRecord *old = gyro_record();
+    uint16_t revision = 1;
+    if (old->signature == GYRO_SIGNATURE) {
+        revision = old->revision;
+        if (revision != UINT16_MAX)
+            ++revision;
+    }
+    write_gyro(&saved.learned_gyro, revision);
 }

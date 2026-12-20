@@ -32,12 +32,7 @@ int valid_stick_record(const StickRecord *record);
 void calibration_init(void);
 void save_stick_calibration(void);
 void save_gyro_calibration(void);
-
-/* Fills a gyro record with the current bias and the given revision and hands
- * it over to be kept. The record must outlive the call, because the write
- * to flash may come later and reads it then. For the two calibration sources
- * only. */
-void calibration_write_gyro(GyroRecord *record, uint16_t revision);
+void save_learned_bias(void);
 
 /* How a request to end a factory run went. The host gets it as the status
  * of the reply, so the values are those of the protocol's reply statuses. */

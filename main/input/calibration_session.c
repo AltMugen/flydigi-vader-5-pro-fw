@@ -33,7 +33,6 @@ typedef enum {
  * byte of its own and not a bit of a mask, so that setting one is a single
  * store and cannot lose another. */
 static volatile bool requested[REQUEST_COUNT];
-static GyroRecord learned_bias;
 
 void request_calibration(void)
 {
@@ -347,19 +346,6 @@ static inline void process_axes(Inputs *inputs, uint16_t ms, const CalibrationOp
     out->axes_valid = 1;
 }
 
-/* A bias learned at rest raises the record's revision, up to its limit. */
-static inline void store_bias(void)
-{
-    const GyroRecord *old = gyro_record();
-    uint16_t revision = 1;
-    if (old->signature == GYRO_SIGNATURE) {
-        revision = old->revision;
-        if (revision != UINT16_MAX)
-            ++revision;
-    }
-    calibration_write_gyro(&learned_bias, revision);
-}
-
 static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)
 {
     int16_t gyro[3], accel[3], out_gyro[3], out_accel[3];
@@ -371,7 +357,7 @@ static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)
     gyro_process(&calibration.gyro, gyro, accel, out_gyro, out_accel, ms);
     if (gyro_take_change(&calibration.gyro) && !calibration.gyro_saved) {
         calibration.gyro_saved = 1;
-        store_bias();
+        save_learned_bias();
     }
 
     GyroRecord record = {0};
