@@ -390,18 +390,15 @@ def check_profiles(fw):
     custom_grip, custom_trigger, overrides = sym("custom_grip"), sym("custom_trigger"), sym("overrides")
     calls = []
 
-    def grip(side, is_grip, mode, data):
-        assert is_grip == 1
-        calls.append((side, mode, fw.cpu.mem_read(data, 1)[0]))
-        return status
-
-    def trigger(side, mode, data, size):
+    def channel(side, is_grip, mode, data, size):
+        if is_grip:
+            calls.append((side, mode, fw.cpu.mem_read(data, 1)[0]))
+            return status
         calls.append((side, mode, bytes(fw.cpu.mem_read(data, size))))
         return 0
 
-    fw.stub(sym("set_channel"), grip, 4)
+    fw.stub(sym("set_channel"), channel, 5)
     fw.stub(sym("refresh_stream_gains"), lambda: calls.append("refresh"), 0)
-    fw.stub(sym("set_effect"), trigger, 4)
     profile = bytes(range(32))
     custom = bytes(range(32, 64))
     fw.cpu.mem_write(BUFFER, profile)
@@ -432,7 +429,7 @@ def check_profiles(fw):
                 fw.cpu.mem_write(BUFFER + field("HapticProfile.presets") + side * field("TriggerPreset"), bytes([preset]))
                 fw.call(load_trigger, side, BUFFER)
                 expected = effect if enabled else presets.get(preset, effect)
-                assert calls == [(side, *expected)]
+                assert calls == [(side, *expected), "refresh"]
                 calls.clear()
     print("Grip levels, trigger presets and per-side overrides passed")
 
