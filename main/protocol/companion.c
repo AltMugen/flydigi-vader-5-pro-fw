@@ -139,7 +139,7 @@ static void map_buttons(Buttons *buttons, uint32_t keys)
 
 static bool swap_faces(Buttons *buttons, uint8_t mode)
 {
-    if (mode == 5) {
+    if (mode == CONNECTION_SWITCH) {
         const uint32_t faces = (1u << GP_A) | (1u << GP_B) | (1u << GP_X) | (1u << GP_Y);
         uint32_t swap = buttons->mask & faces;
         buttons->mask &= ~faces;
@@ -172,7 +172,7 @@ void companion_reports_update(Inputs *inputs)
         return;
     const Controls *controls = &inputs->controls;
     const MappedControls *mapped = &controls->mapped;
-    if (mode == 6) {
+    if (mode == CONNECTION_FLASHPLAY) {
         if (!controls->axes_valid && !controls->buttons_valid)
             return;
     } else if (!mapped->valid) {
@@ -189,7 +189,7 @@ void companion_reports_update(Inputs *inputs)
 
     /* Raw reports flag any trigger travel. Mapped reports use the midpoint. */
     Buttons raw = controls->buttons;
-    if (mode == 6) {
+    if (mode == CONNECTION_FLASHPLAY) {
         Buttons buttons = raw;
         store_sticks(&out, controls->sticks);
         out.lt = controls->lt;
