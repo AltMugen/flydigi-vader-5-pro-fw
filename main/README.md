@@ -80,8 +80,18 @@ to review.
 
 ## Conventions
 
-New and reworked code follows these. Older code is being brought to them a
-module at a time, so not every file does yet.
+New and reworked code follows these. Every module has been brought to them
+once. What is known to remain:
+
+- `mapping/` and `usb/` share variables between their own files through
+  `extern` in their headers (6).
+- Some command parsers in `protocol/`, mostly
+  [injection.c](protocol/injection.c), still read a frame as `data[7]` (7).
+- A few dozen functions are longer than 40 lines (8).
+- Some base names are used in two directories, such as `device` in `system/`
+  and `usb/` (3).
+- Code and fields that the factory image has and this firmware does not use are
+  still there, under a comment that says "kept from the factory image" (9).
 
 1. **One `.c`, one `.h` of the same name.** A header declares only what its
    `.c` defines. The exception is a port: a core or `base` header declares
