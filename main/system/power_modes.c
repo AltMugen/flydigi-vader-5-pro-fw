@@ -9,13 +9,22 @@
 #include "protocol/output.h"
 #include <stddef.h>
 
-const PowerMode power_modes[6] = {
-    {0},
-    {0},
-    {NULL, begin_radio_update, radio_update_poll, 1},
-    {NULL, begin_main_update, NULL, 0},
-    {NULL, select_wake, wake_poll, 1},
-    {enter_shutdown, select_off, shutdown_poll, 1},
+/* What each service sequence does: prepare and enter run once, poll is asked
+ * until it says the sequence is done, and restart tells whether the controller
+ * restarts then. A sequence without poll ends only by the timeout. */
+const PowerMode power_modes[SEQUENCE_OFF + 1] = {
+    [SEQUENCE_NONE] = {0},
+    [SEQUENCE_WAIT] = {0},
+    [SEQUENCE_RADIO_UPDATE] = {.enter = begin_radio_update,
+                               .poll = radio_update_poll,
+                               .restart = 1},
+    [SEQUENCE_MAIN_UPDATE] = {.enter = begin_main_update},
+    /* Kept from the factory image, unused: nothing starts SEQUENCE_WAKE. */
+    [SEQUENCE_WAKE] = {.enter = select_wake, .poll = wake_poll, .restart = 1},
+    [SEQUENCE_OFF] = {.prepare = enter_shutdown,
+                      .enter = select_off,
+                      .poll = shutdown_poll,
+                      .restart = 1},
 };
 
 static uint8_t mode, stage;
