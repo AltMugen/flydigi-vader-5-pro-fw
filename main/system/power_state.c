@@ -23,13 +23,15 @@ enum {
     LOW_BATTERY_LEVEL = 2,
 };
 
-static uint8_t low_power, previous_power, suspending, switching, waiting_display;
+/* device_power is the PowerState the rest of the firmware is told;
+ * previous_power is the one stop_controller() last acted on. */
+static uint8_t device_power, previous_power, suspending, switching, waiting_display;
 static uint32_t deadline, display_sequence;
 static uint8_t was_connected, shutdown_seconds;
 
 uint8_t power_state(void)
 {
-    return low_power;
+    return device_power;
 }
 
 void power_idle(void)
@@ -64,7 +66,7 @@ void power_init(void)
     power_level_init();
     init_sleep();
     if (power_level() == POWER_SLEEP) {
-        low_power = DEVICE_RESUMING;
+        device_power = DEVICE_RESUMING;
         previous_power = DEVICE_RESUMING;
         status_power(DEVICE_RESUMING);
     } else {
@@ -118,12 +120,13 @@ static inline void update_standby(Inputs *inputs)
     uint8_t charging = device_status()->charging;
     uint8_t cable = device_status()->cable;
     uint8_t connected = device_status()->connected;
-    uint8_t next = low_power_needed(!!cable, !!connected, inactive ^ 1, charging) != 0;
+    PowerState next =
+        low_power_needed(!!cable, !!connected, inactive ^ 1, charging) ? DEVICE_STANDBY : DEVICE_ON;
     if (previous_power != next) {
         stop_controller(next);
         previous_power = next;
     }
-    low_power = next;
+    device_power = next;
     status_power(next);
 }
 
@@ -157,7 +160,7 @@ static bool standby_poll(const Inputs *inputs)
         was_connected = 0;
         return false;
     }
-    uint8_t action = wake_action(low_power == DEVICE_STANDBY, cable, charging, home);
+    uint8_t action = wake_action(device_power == DEVICE_STANDBY, cable, charging, home);
     if (!action)
         return false;
     suspending = 1;

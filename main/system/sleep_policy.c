@@ -16,9 +16,9 @@ enum {
     SECONDS_PER_MINUTE = 60,
 };
 
-uint8_t wake_action(uint8_t low_power, uint8_t cable, uint8_t charging, uint8_t home)
+uint8_t wake_action(uint8_t standby, uint8_t cable, uint8_t charging, uint8_t home)
 {
-    if (!low_power)
+    if (!standby)
         return STANDBY_STAY;
     if (home)
         return STANDBY_RESTART;

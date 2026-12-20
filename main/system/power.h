@@ -6,7 +6,8 @@
 void power_init(void);
 void power_update(Inputs *inputs);
 void power_idle(void);
-void stop_controller(uint8_t low);
+/* Shuts the outputs and the board down when the new PowerState is standby. */
+void stop_controller(uint8_t power);
 void power_normal(void);
 void notify_mode_change(uint8_t mode);
 

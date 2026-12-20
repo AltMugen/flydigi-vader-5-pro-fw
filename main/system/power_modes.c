@@ -76,9 +76,9 @@ const PowerMode *power_mode(uint8_t index)
     return index <= SEQUENCE_OFF ? &power_modes[index] : NULL;
 }
 
-void stop_controller(uint8_t low)
+void stop_controller(uint8_t power)
 {
-    if (low != 1)
+    if (power != DEVICE_STANDBY)
         return;
     clear_output();
     play_pulse((Pulse){.type = 1});

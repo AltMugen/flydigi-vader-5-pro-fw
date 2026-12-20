@@ -19,7 +19,7 @@ enum { HOLD_IDLE, HOLD_STARTED, HOLD_DONE };
 enum { STANDBY_STAY, STANDBY_RESTART, STANDBY_SLEEP };
 enum { POWER_BOOT = 1, POWER_ACTIVE, POWER_LOW, POWER_CRITICAL, POWER_SLEEP };
 
-uint8_t wake_action(uint8_t low_power, uint8_t cable, uint8_t charging, uint8_t home);
+uint8_t wake_action(uint8_t standby, uint8_t cable, uint8_t charging, uint8_t home);
 uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t charging);
 uint8_t low_power_needed(uint8_t cable, uint8_t connected, uint8_t active, uint8_t charging);
 void hold_init(HoldTimer *timer);
