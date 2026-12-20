@@ -46,15 +46,15 @@ typedef struct {
     uint32_t remaining_ms; /* until a session nobody ends is cancelled */
     /* The lowest and highest raw reading of each trigger in this session. */
     uint16_t lt_min, lt_max, rt_min, rt_max;
-    uint8_t coverage;         /* Coverage bits */
-    uint8_t center_logged[4]; /* the trace has shown this axis's new center */
+    uint8_t coverage;      /* Coverage bits */
+    bool center_logged[4]; /* the trace has shown this axis's new center */
     /* The gyro bias from before the session, for a session that is
      * cancelled. accel is always zero: gyro_offsets() fills it so. */
     int16_t bias[3], accel[3];
     /* The same for a factory run, which starts the gyro from no bias, and
      * whether there was a bias at all. */
     int16_t saved_bias[3], saved_accel[3];
-    uint8_t had_bias;
+    bool had_bias;
     /* Set by the request functions and taken by the update. Each request is
      * a byte of its own and not a bit of a mask, so that setting one is a
      * single store and cannot lose another. */
@@ -69,11 +69,11 @@ typedef struct {
     GyroCalibration gyro;
     TriggerGuard guard;
     TriggerStops stops;
-    uint8_t gyro_saved; /* the first bias learned at rest has been saved */
+    bool gyro_saved; /* the first bias learned at rest has been saved */
     /* The buttons of the previous sample, to tell activity by a change, and
      * whether there was a previous sample. */
     uint32_t previous_buttons;
-    uint8_t buttons_seen;
+    bool buttons_seen;
 } AxisState;
 
 extern AxisState axis_state;
@@ -92,8 +92,7 @@ void request_calibration_cancel(void);
 
 /* What the caller tells each update: two settings that shape the sticks. */
 typedef struct {
-    uint8_t auto_center;
-    bool clamp_left, clamp_right;
+    bool auto_center, clamp_left, clamp_right;
 } CalibrationOptions;
 
 void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationOptions *options);

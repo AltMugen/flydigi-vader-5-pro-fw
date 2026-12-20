@@ -11,7 +11,7 @@ static struct {
     GyroRecord learned_gyro; /* from a bias learned at rest */
 } saved;
 
-int valid_stick_record(const StickRecord *record)
+bool valid_stick_record(const StickRecord *record)
 {
     for (unsigned i = 0; i < 4; ++i) {
         int32_t center = record->center[i];
@@ -20,13 +20,13 @@ int valid_stick_record(const StickRecord *record)
         int32_t lower_span = center - low;
         int32_t upper_span = high - center;
         if (center < 5000 || center > 25000)
-            return 0;
+            return false;
         if (center <= low || center >= high)
-            return 0;
+            return false;
         if (lower_span < 1000 || upper_span < 1000)
-            return 0;
+            return false;
     }
-    return 1;
+    return true;
 }
 
 void calibration_init(void)
@@ -35,9 +35,9 @@ void calibration_init(void)
     trigger_guard_init(&axis_state.guard);
     trigger_stops_init(&axis_state.stops);
     gyro_reset(&axis_state.gyro);
-    axis_state.gyro_saved = 0;
+    axis_state.gyro_saved = false;
     calibration_session_init();
-    axis_state.buttons_seen = 0;
+    axis_state.buttons_seen = false;
 
     const StickRecord *stick = stick_record();
     if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {

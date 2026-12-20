@@ -193,17 +193,17 @@ static inline void end_factory(void)
 
     const StickRun *run = stick_run(&axis_state.sticks);
     uint8_t mask = 0;
-    int complete = 1;
+    bool complete = true;
     if ((session.coverage & COVERED_ALL) != COVERED_ALL)
-        complete = 0;
+        complete = false;
     for (uint8_t i = 0; i < 4; ++i) {
         if (run->centered[i])
             mask |= 1 << i;
         else
-            complete = 0;
+            complete = false;
     }
 
-    uint8_t gyro_ok = gyro_complete(&axis_state.gyro);
+    bool gyro_ok = gyro_complete(&axis_state.gyro);
     gyro_end(&axis_state.gyro);
     uint8_t error = FACTORY_ERROR_NONE;
     if (complete && gyro_ok) {
@@ -248,15 +248,15 @@ static inline int trigger_position(int value, int finish, int start)
 {
     enum { LOWER_MARGIN = 3400, UPPER_MARGIN = 800 };
     int low, high;
-    int inverted;
+    bool inverted;
     if (finish <= start) {
         low = finish;
         high = start;
-        inverted = 0;
+        inverted = false;
     } else {
         low = start;
         high = finish;
-        inverted = 1;
+        inverted = true;
     }
 
     int span = high - low;
@@ -339,7 +339,7 @@ static inline void process_axes(Inputs *inputs, uint16_t ms, const CalibrationOp
     out->axes_valid = 1;
 }
 
-static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)
+static inline bool process_motion(Inputs *inputs, uint16_t ms)
 {
     int16_t gyro[3], accel[3], out_gyro[3], out_accel[3];
     for (unsigned i = 0; i < 3; ++i)
@@ -349,7 +349,7 @@ static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)
 
     gyro_process(&axis_state.gyro, gyro, accel, out_gyro, out_accel, ms);
     if (gyro_take_change(&axis_state.gyro) && !axis_state.gyro_saved) {
-        axis_state.gyro_saved = 1;
+        axis_state.gyro_saved = true;
         save_learned_bias();
     }
 
@@ -374,22 +374,22 @@ static inline uint16_t axis_distance(int16_t value)
     return magnitude;
 }
 
-static inline int detect_activity(const Controls *out)
+static inline bool detect_activity(const Controls *out)
 {
     if (out->buttons_valid) {
         uint32_t buttons = out->buttons.mask;
         if (!axis_state.buttons_seen || buttons != axis_state.previous_buttons) {
             axis_state.previous_buttons = buttons;
-            axis_state.buttons_seen = 1;
-            return 1;
+            axis_state.buttons_seen = true;
+            return true;
         }
     }
     if (out->axes_valid) {
         if (axis_distance(out->sticks[0]) > 24576 || axis_distance(out->sticks[1]) > 24576 ||
             axis_distance(out->sticks[2]) > 24576 || axis_distance(out->sticks[3]) > 24576)
-            return 1;
+            return true;
     }
-    return 0;
+    return false;
 }
 
 static inline void update_coverage(uint16_t ms)
@@ -423,7 +423,7 @@ static inline void update_coverage(uint16_t ms)
     for (unsigned i = 0; i < 4; ++i) {
         if (run->centered[i] && !session.center_logged[i]) {
             trace_log("cvg%u %d", i, stick_limits(&axis_state.sticks)->center[i]);
-            session.center_logged[i] = 1;
+            session.center_logged[i] = true;
         }
     }
 }

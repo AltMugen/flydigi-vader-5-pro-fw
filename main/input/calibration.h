@@ -28,7 +28,7 @@ _Static_assert(sizeof(StickRecord) == 60 && sizeof(GyroRecord) == 16, "calibrati
 const StickRecord *stick_record(void);
 const GyroRecord *gyro_record(void);
 void publish_gyro(const GyroRecord *record);
-int valid_stick_record(const StickRecord *record);
+bool valid_stick_record(const StickRecord *record);
 void calibration_init(void);
 void save_stick_calibration(void);
 void save_gyro_calibration(void);
