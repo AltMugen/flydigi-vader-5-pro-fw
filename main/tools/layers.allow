@@ -39,10 +39,6 @@ input/process.c system/status.h
 input/radius.c startup/ram_code.h
 input/rebound_filter.c protocol/log.h
 input/rebound_filter.c startup/ram_code.h
-input/remap.c haptics/pulse.h
-input/remap.c protocol/log.h
-input/remap.c protocol/profiles.h
-input/remap.c system/settings.h
 input/stick_filter.c startup/ram_code.h
 lighting/display.c driver/delay.h
 lighting/display.c driver/monitor.h

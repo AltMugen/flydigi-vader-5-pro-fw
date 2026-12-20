@@ -12,8 +12,8 @@ typedef struct {
 } Shortcut;
 
 /* Tap actions fire on release. The firmware checks only the upper time limit. */
-#define TAP      2, 400, SHORT_PRESS
-#define HOLD(ms) ms, UINT32_MAX, LONG_PRESS
+#define TAP      2, 400, TRIGGER_TAP
+#define HOLD(ms) ms, UINT32_MAX, TRIGGER_HOLD
 
 static const Shortcut shortcuts[] = {
     {{GP_SELECT, GP_START, GP_MENU}, 3, HOLD(5000), SHORTCUT_FACTORY_RESET, 0},
@@ -93,12 +93,12 @@ void shortcuts_init(void)
     remap_init();
 }
 
-static ShortcutSink sink;
+static const ShortcutHandlers *sinks;
 
 static inline void run_shortcut(const Shortcut *key, unsigned index)
 {
     ShortcutEvent event = {index, key->trigger, key->action, key->argument};
-    sink(&event);
+    sinks->shortcut(&event);
 }
 
 static inline int hold_elapsed(Press *press, const Shortcut *key, uint32_t elapsed)
@@ -120,8 +120,8 @@ static void reset_hold(Press *press)
 static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
 {
     const Shortcut *key = &shortcuts[i];
-    if (key->trigger != SIMPLE_PRESS) {
-        if (key->trigger == LONG_PRESS) {
+    if (key->trigger != TRIGGER_SIMPLE) {
+        if (key->trigger == TRIGGER_HOLD) {
             if (hold_elapsed(press, key, elapsed))
                 run_shortcut(key, i);
         } else {
@@ -139,7 +139,7 @@ static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
 
 static void on_release(Press *press, const Shortcut *key, unsigned i, uint8_t count)
 {
-    if (key->trigger == SIMPLE_PRESS || key->trigger == LONG_PRESS) {
+    if (key->trigger == TRIGGER_SIMPLE || key->trigger == TRIGGER_HOLD) {
         reset_hold(press);
     } else {
         if (press->pressed) {
@@ -164,7 +164,8 @@ static void update_press(int i, uint8_t pressed, uint8_t count, uint32_t elapsed
     press->pressed = pressed;
 }
 
-void shortcuts_update(uint32_t elapsed, Inputs *inputs, ShortcutSink on_shortcut)
+void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
+                      const ShortcutHandlers *handlers)
 {
     if (!inputs || !inputs->controls.buttons_valid) {
         memset(combos.press, 0, sizeof combos.press);
@@ -172,7 +173,7 @@ void shortcuts_update(uint32_t elapsed, Inputs *inputs, ShortcutSink on_shortcut
         return;
     }
 
-    sink = on_shortcut;
+    sinks = handlers;
     uint32_t mask = inputs->controls.buttons.mask;
     uint8_t count = __builtin_popcount(mask);
     int16_t sticks[4] = {
@@ -181,8 +182,8 @@ void shortcuts_update(uint32_t elapsed, Inputs *inputs, ShortcutSink on_shortcut
         inputs->controls.sticks[2],
         inputs->controls.sticks[3],
     };
-    if (remap_update(&inputs->controls.buttons, sticks, inputs->controls.axes_valid,
-                     (int)elapsed)) {
+    if (remap_update(&inputs->controls.buttons, sticks, inputs->controls.axes_valid, (int)elapsed,
+                     local_mapping, sinks->remap)) {
         memset(combos.press, 0, sizeof combos.press);
         combos.previous_count = count;
         return;

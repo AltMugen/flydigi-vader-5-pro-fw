@@ -3,11 +3,32 @@
 
 #include "inputs.h"
 #include "buttons.h"
+#include <stdbool.h>
 
 uint8_t shortcut_button(uint8_t button);
+
+/* The keys a local mapping can name: the standard ones, then the extra ones. */
+enum { STANDARD_KEYS = 14, LOCAL_KEYS = 22 };
+
+/* Local remapping: Mode held with an extra button and a target. A binding is
+ * reported once the hold is complete; the other kinds only trace progress. */
+typedef enum {
+    REMAP_IGNORED,   /* local mapping is off */
+    REMAP_CANDIDATE, /* an extra button was picked */
+    REMAP_HOLD,      /* a pair is being held */
+    REMAP_BUTTON,    /* bind the extra button to a key */
+    REMAP_STICK,     /* bind the extra button to a stick direction */
+} RemapKind;
+
+typedef struct {
+    uint8_t kind, from, to;
+} RemapEvent;
+
+typedef void (*RemapSink)(const RemapEvent *event);
+
 void remap_init(void);
-void remap_button(uint8_t from, uint8_t to);
-uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed);
+uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed,
+                     bool enabled, RemapSink on_remap);
 void shortcuts_init(void);
 
 /* What a chord asks for. The argument is the GP_ button of the two turbo
@@ -32,7 +53,7 @@ typedef enum {
     SHORTCUT_MENU_HOME,
 } ShortcutAction;
 
-typedef enum { SIMPLE_PRESS, SHORT_PRESS, LONG_PRESS } ShortcutTrigger;
+typedef enum { TRIGGER_SIMPLE, TRIGGER_TAP, TRIGGER_HOLD } ShortcutTrigger;
 
 typedef struct {
     uint8_t index; /* the row of the shortcut table */
@@ -41,10 +62,17 @@ typedef struct {
     uint8_t argument;
 } ShortcutEvent;
 
-/* This module only recognises chords. It hands each one to the caller, which
- * decides what the controller does about it. */
+/* This module only recognises chords and remapping gestures. It hands each
+ * one to the caller, which decides what the controller does about it. */
 typedef void (*ShortcutSink)(const ShortcutEvent *event);
-void shortcuts_update(uint32_t elapsed, Inputs *inputs, ShortcutSink on_shortcut);
+
+typedef struct {
+    ShortcutSink shortcut;
+    RemapSink remap;
+} ShortcutHandlers;
+
+void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
+                      const ShortcutHandlers *handlers);
 uint8_t shortcut_mode(uint8_t direction, uint8_t selector, uint8_t transport);
 int can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link);
 

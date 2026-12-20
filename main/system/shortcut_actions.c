@@ -9,6 +9,7 @@
 #include "input/shortcuts.h"
 #include "lighting/display.h"
 #include "protocol/log.h"
+#include "protocol/profiles.h"
 #include "protocol/signals.h"
 #include <stdbool.h>
 #include <string.h>
@@ -107,9 +108,9 @@ static void select_slot(uint8_t slot)
 static void on_shortcut(const ShortcutEvent *event)
 {
     static const char *const messages[] = {
-        [SIMPLE_PRESS] = "mbx Co Simple %u",
-        [SHORT_PRESS] = "mbx Co Short %u",
-        [LONG_PRESS] = "mbx Co Trig %u",
+        [TRIGGER_SIMPLE] = "mbx Co Simple %u",
+        [TRIGGER_TAP] = "mbx Co Short %u",
+        [TRIGGER_HOLD] = "mbx Co Trig %u",
     };
     trace_log(messages[event->trigger], event->index);
 
@@ -165,6 +166,46 @@ static void on_shortcut(const ShortcutEvent *event)
     }
 }
 
+/* A completed remapping gesture becomes an edit of the current slot, a
+ * notice to the host and a pulse; the rest is traced on request. */
+static void on_remap(const RemapEvent *event)
+{
+    bool traced = (trace_flags >> 3) & 1;
+    uint8_t slot = settings()->slot;
+    uint8_t from = event->from, to = event->to;
+    switch (event->kind) {
+        case REMAP_IGNORED:
+            if (traced)
+                trace_output("mbx Co LocalOff s%u", from);
+            return;
+        case REMAP_CANDIDATE:
+            if (traced)
+                trace_output("mbx Co LocalCand s%u", from);
+            return;
+        case REMAP_HOLD:
+            if (traced)
+                trace_output("mbx Co LocalHold s%u %u>%u", slot, from, to);
+            return;
+        default:
+            break;
+    }
+
+    bool stick = event->kind == REMAP_STICK;
+    LocalEdit edit;
+    memset(&edit, 0, sizeof edit);
+    edit.operation = stick ? LOCAL_EDIT_STICK : LOCAL_EDIT_BUTTON;
+    edit.slot = slot;
+    edit.source = from;
+    edit.target = to;
+    if (traced)
+        trace_output(stick ? "mbx Co LocalJoy s%u %u>d%u" : "mbx Co LocalMap s%u %u>%u", slot, from,
+                     to);
+    request_edit(&edit);
+    notify_mapping();
+    Pulse pulse = {0, 128, 128, 200, 200, 2};
+    play_pulse(pulse);
+}
+
 void shortcuts_step(uint32_t elapsed, Inputs *inputs)
 {
     if (reset_pending) {
@@ -178,5 +219,6 @@ void shortcuts_step(uint32_t elapsed, Inputs *inputs)
     }
     bool valid = inputs && inputs->controls.buttons_valid;
     mode_switch = valid ? inputs->switches.mode : 0;
-    shortcuts_update(elapsed, inputs, on_shortcut);
+    static const ShortcutHandlers handlers = {on_shortcut, on_remap};
+    shortcuts_update(elapsed, inputs, settings()->global.local_mapping, &handlers);
 }

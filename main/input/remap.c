@@ -1,10 +1,6 @@
 #include "shortcuts.h"
-#include "haptics/pulse.h"
-#include "protocol/log.h"
-#include "protocol/profiles.h"
-#include "system/settings.h"
 #include <stdbool.h>
-#include <string.h>
+#include <stddef.h>
 
 enum {
     HOLD_MS = 1500,
@@ -34,9 +30,12 @@ static uint32_t remap_held_ms;
 static uint16_t remap_gap_ms;
 static uint8_t remap_applied;
 
-static int remap_trace_enabled(void)
+static RemapSink sink;
+
+static void report(RemapKind kind, uint8_t from, uint8_t to)
 {
-    return (trace_flags >> 3) & 1;
+    RemapEvent event = {kind, from, to};
+    sink(&event);
 }
 
 static inline uint8_t lookup_button(uint8_t button)
@@ -76,20 +75,6 @@ static int extra_button(const Buttons *buttons, uint8_t *out)
         return -1;
     *out = selected;
     return 0;
-}
-
-void remap_button(uint8_t from, uint8_t to)
-{
-    LocalEdit edit;
-    memset(&edit, 0, sizeof edit);
-    edit.operation = LOCAL_EDIT_BUTTON;
-    edit.slot = settings()->slot;
-    edit.source = from;
-    edit.target = to;
-    if (remap_trace_enabled())
-        trace_output("mbx Co LocalMap s%u %u>%u", edit.slot, from, to);
-    request_edit(&edit);
-    notify_mapping();
 }
 
 uint8_t shortcut_button(uint8_t button)
@@ -199,25 +184,11 @@ static int single_direction(const int16_t *sticks, uint8_t valid, uint8_t *out)
     return 0;
 }
 
-static void acknowledge(void)
+/* The hold is complete: tell the caller once and wait for the release. */
+static void apply(RemapKind kind, uint8_t from, uint8_t to)
 {
-    Pulse pulse = {0, 128, 128, 200, 200, 2};
-    play_pulse(pulse);
+    report(kind, from, to);
     remap_applied = 1;
-}
-
-static void map_direction(uint8_t from, uint8_t to)
-{
-    LocalEdit edit;
-    memset(&edit, 0, sizeof edit);
-    edit.operation = LOCAL_EDIT_STICK;
-    edit.slot = settings()->slot;
-    edit.source = from;
-    edit.target = to;
-    if (remap_trace_enabled())
-        trace_output("mbx Co LocalJoy s%u %u>d%u", edit.slot, from, to);
-    request_edit(&edit);
-    notify_mapping();
 }
 
 static int mapping_changed(uint8_t from, uint8_t to)
@@ -232,8 +203,7 @@ static inline void begin_hold(uint8_t from, uint8_t to)
     remap_held_ms = 0;
     remap_gap_ms = 0;
     remap_applied = 0;
-    if (remap_trace_enabled())
-        trace_output("mbx Co LocalHold s%u %u>%u", settings()->slot, from, to);
+    report(REMAP_HOLD, from, to);
 }
 
 static void continue_hold(uint8_t from, uint8_t to, int elapsed)
@@ -241,10 +211,8 @@ static void continue_hold(uint8_t from, uint8_t to, int elapsed)
     remap_gap_ms = 0;
     if (!remap_applied) {
         remap_held_ms += elapsed;
-        if (remap_held_ms >= HOLD_MS) {
-            remap_button(from, to);
-            acknowledge();
-        }
+        if (remap_held_ms >= HOLD_MS)
+            apply(REMAP_BUTTON, from, to);
     }
 }
 
@@ -266,8 +234,7 @@ static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction, int sta
         remap_gap_ms = 0;
         remap_applied = 0;
         remap_direction = UINT8_MAX;
-        if (remap_trace_enabled() == 1)
-            trace_output("mbx Co LocalCand s%u", from);
+        report(REMAP_CANDIDATE, from, from);
     }
     if (remap_direction != direction) {
         remap_direction = direction;
@@ -278,10 +245,9 @@ static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction, int sta
         remap_held_ms += elapsed;
         if (remap_held_ms >= HOLD_MS) {
             if (status == 0)
-                map_direction(from, axis);
+                apply(REMAP_STICK, from, axis);
             else
-                remap_button(from, from);
-            acknowledge();
+                apply(REMAP_BUTTON, from, from);
         }
     }
     return status == 0;
@@ -308,21 +274,22 @@ static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
     return 0;
 }
 
-uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed)
+uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed,
+                     bool enabled, RemapSink on_remap)
 {
     if (!buttons) {
         remap_init();
         return 0;
     }
 
+    sink = on_remap;
     uint8_t from, to;
-    if (!settings()->global.local_mapping) {
+    if (!enabled) {
         if (mode_pressed(buttons)) {
             if (button_count(buttons) >= 2 && extra_button(buttons, &from) == 0 &&
                 remap_ignored != from) {
                 remap_ignored = from;
-                if (remap_trace_enabled())
-                    trace_output("mbx Co LocalOff s%u", from);
+                report(REMAP_IGNORED, from, from);
             }
         } else {
             remap_ignored = UINT8_MAX;

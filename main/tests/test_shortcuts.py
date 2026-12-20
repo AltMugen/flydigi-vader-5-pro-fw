@@ -49,16 +49,20 @@ def check_shortcuts(fw):
         events.append(index)
 
     fw.stub(sink, record, 1)
+    handlers = BUFFER + 600
+    fw.cpu.mem_write(handlers, struct.pack("<2I", sink | 1, sym("on_remap") | 1))
+    local = BUFFER + 256 + field("Settings.global.local_mapping")
     fw.call(sym("shortcuts_init"), limit=10000)
 
     def step(mask, elapsed):
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons"), struct.pack("<I", mask))
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), b"\x01")
-        fw.call(sym("shortcuts_update"), elapsed, BUFFER, sink | 1, limit=20000)
+        fw.call(sym("shortcuts_update"), elapsed, BUFFER, fw.cpu.mem_read(local, 1)[0], handlers,
+                limit=20000)
 
     def sequence(steps, expected):
         events.clear()
-        fw.call(sym("shortcuts_update"), 1, 0, sink | 1, limit=10000)
+        fw.call(sym("shortcuts_update"), 1, 0, 0, handlers, limit=10000)
         for mask, elapsed in steps:
             step(mask, elapsed)
         step(0, 1)
@@ -116,7 +120,9 @@ def check_remapping(fw):
 
     def step(mask, ms, axes=(0, 0, 0, 0), valid=True):
         fw.cpu.mem_write(BUFFER, struct.pack("<I4h", mask, *axes))
-        return fw.call(sym("remap_update"), BUFFER, BUFFER + 4, valid, ms, limit=5000)
+        enabled = fw.cpu.mem_read(BUFFER + 256 + field("Settings.global.local_mapping"), 1)[0]
+        return fw.call(sym("remap_update"), BUFFER, BUFFER + 4, valid, ms, enabled,
+                       sym("on_remap") | 1, limit=5000)
 
     def expect(operation, source, target):
         assert edits == [bytes((operation, 2, source, target))]
