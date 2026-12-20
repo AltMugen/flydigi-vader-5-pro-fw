@@ -20,6 +20,5 @@ void check_boot_reason(uint8_t wake);
 uint8_t take_resume_flag(void);
 uint8_t take_quick_flag(void);
 void resume_boot(uint8_t wake);
-void boot_poll(void);
 
 #endif

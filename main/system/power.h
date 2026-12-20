@@ -10,7 +10,6 @@ void stop_controller(uint8_t low);
 void power_normal(void);
 void notify_mode_change(uint8_t mode, uint8_t previous, uint8_t current);
 
-void companion_power_init(void);
 uint8_t companion_powered(void);
 uint8_t charging_inactive(const Inputs *inputs);
 void watch_power_input(const Inputs *inputs);

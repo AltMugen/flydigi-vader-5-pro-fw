@@ -112,7 +112,6 @@ void init_local_right(FeedbackCurves *feedback);
 void init_grip_left(FeedbackCurves *feedback);
 void init_grip_right(FeedbackCurves *feedback);
 void init_feedback_curves(FeedbackCurves *feedback);
-void curve_tick(CurveState *state);
 void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, uint16_t lt, uint16_t rt,
                         const AxisPair *gyro, uint8_t left, uint8_t right, uint8_t local_left,
                         uint8_t local_right, uint32_t time);

@@ -83,8 +83,6 @@ uint8_t companion_mode(void)
     return link_code;
 }
 
-void companion_power_init(void) {}
-
 uint8_t charging_inactive(const Inputs *inputs)
 {
     return link_state()->startup == 1 || !link_state()->charging;

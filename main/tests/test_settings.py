@@ -67,7 +67,6 @@ def check_load(fw):
     fw.stub(sym("load_calibration"), lambda: events.append("calibrate"), 0)
     fw.stub(sym("reset_record"), lambda key, out, n: events.append(("reset", key, n)), 3)
     fw.stub(sym("init_pairing"), lambda: events.append("init"), 0)
-    fw.stub(sym("pairing_start"), lambda: events.append("pair"), 0)
 
     legacy_bits = (10, 8, 10, 12, 12, 12, 9, 11)
     for bits in range(256):
@@ -93,7 +92,7 @@ def check_load(fw):
         expected.extend(["calibrate", 22 + active])
         if version != 2 or missing:
             expected.append(("reset", 22 + active, 32))
-        assert events == expected + ["init", "pair"]
+        assert events == expected + ["init"]
     print("Boot mode, stick resolution migration and haptic profile fallback passed")
 
 

@@ -323,7 +323,6 @@ void load_settings(void)
     if (read_setting(key, &haptics, sizeof(haptics)) || haptics.version != 2)
         reset_record(key, &haptics, sizeof(haptics));
     init_pairing();
-    pairing_start();
 }
 
 void request_slot(uint8_t source, uint8_t slot)
@@ -1106,8 +1105,6 @@ void device_update(Inputs *inputs)
     apply_changes();
     tick_pending_writes();
     cache_tick(1);
-    if (power_state() != 1)
-        pairing_tick();
     process_config_requests();
 }
 

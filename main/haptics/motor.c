@@ -4,11 +4,8 @@
 
 void motor_init(void)
 {
-    trigger_motor_init();
     grip_motor_init();
 }
-
-void motor_update(uint16_t elapsed) {}
 
 void stop_effects(void)
 {

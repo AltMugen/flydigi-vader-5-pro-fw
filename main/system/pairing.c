@@ -42,10 +42,6 @@ void init_pairing(void)
     set_link(0);
 }
 
-void pairing_start(void) {}
-
-void pairing_tick(void) {}
-
 uint8_t mode_pairing(uint8_t mode)
 {
     uint8_t slot = pairing_slot(mode);

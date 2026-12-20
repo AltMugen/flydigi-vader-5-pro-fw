@@ -159,5 +159,3 @@ void resume_boot(uint8_t wake)
         enter_standby();
     }
 }
-
-void boot_poll(void) {}

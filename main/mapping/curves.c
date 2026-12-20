@@ -20,7 +20,6 @@ int curves_init(void)
 void reset_curves(void)
 {
     memset(&axes.gyro, 0, sizeof axes.gyro);
-    reset_curve_filter();
 }
 
 static inline int16_t read_axis(const MappingInput *input, uint8_t axis)

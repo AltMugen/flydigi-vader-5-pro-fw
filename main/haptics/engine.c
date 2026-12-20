@@ -34,7 +34,6 @@ void haptics_init(void)
     tone_status();
     effects_init();
     rumble_init();
-    ranges_init();
     memset(&overrides, 0, sizeof overrides);
     overrides.version = 2;
     memset(custom_trigger, 0, sizeof custom_trigger);

@@ -68,7 +68,6 @@ void power_init(void)
     } else {
         set_power_level(POWER_ACTIVE);
     }
-    companion_power_init();
     suspending = 0;
     switching = 0;
     waiting_display = 0;

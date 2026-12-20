@@ -11,9 +11,7 @@ typedef struct {
 } TriggerProgram;
 
 void motor_init(void);
-void motor_update(uint16_t elapsed);
 void stop_effects(void);
-void trigger_motor_init(void);
 void load_trigger_program(uint8_t side, const TriggerProgram *program);
 void trigger_reset(uint8_t side);
 void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t count);
@@ -29,7 +27,6 @@ void silence_grips(void);
 
 void effects_init(void);
 void rumble_init(void);
-void ranges_init(void);
 void configure_trigger_wave(uint8_t side, uint8_t mode, uint8_t level, uint8_t threshold);
 void configure_grip_wave(uint8_t side, uint8_t mode, uint8_t level);
 void render_rumble(uint8_t mask, uint8_t left, uint8_t right, uint8_t lt, uint8_t rt,

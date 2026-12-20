@@ -73,12 +73,10 @@ void services_init(void)
     calibration_init();
     shortcuts_init();
     protocol_init();
-    companion_reports_init();
     device_init();
     haptics_init();
     test_init();
     indication_init();
-    scheduler_init();
     power_init();
     sequence_init();
     watchdog_feed();

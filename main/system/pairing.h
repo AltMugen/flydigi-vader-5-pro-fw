@@ -6,8 +6,6 @@
 enum { PAIRED = 1, PAIR_REQUESTED = 2 };
 
 void init_pairing(void);
-void pairing_start(void);
-void pairing_tick(void);
 uint8_t mode_pairing(uint8_t mode);
 void mark_paired(void);
 void reset_mode_pairing(uint8_t mode);

@@ -11,8 +11,6 @@ void show_pairing(void)
     request_pairing_display();
 }
 
-void companion_reports_init(void) {}
-
 static void map_buttons(Buttons *buttons, uint32_t keys)
 {
     buttons->up = keys >> 10;

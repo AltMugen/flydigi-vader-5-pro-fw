@@ -6,7 +6,6 @@
 enum { STAGE_NORMAL, STAGE_SEQUENCE, STAGE_FACTORY };
 
 void scheduler_bind(void);
-void scheduler_init(void);
 void scheduler_step(void);
 void scheduler_run(void);
 void set_startup_stage(uint8_t next);

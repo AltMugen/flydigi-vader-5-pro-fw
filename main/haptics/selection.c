@@ -19,8 +19,6 @@ const EffectRange short_effects[6] = {
     {91, 150, 101, 255, 6, 220}, {151, 255, 1, 100, 1, 230}, {151, 255, 101, 255, 6, 255},
 };
 
-void ranges_init(void) {}
-
 static const EffectRange *find_range(const EffectRange *ranges, unsigned count, uint8_t x,
                                      uint8_t y)
 {

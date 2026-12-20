@@ -23,7 +23,6 @@ void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, uint16_t
     axes.local_left = local_left;
     axes.local_right = local_right;
     axes.time = time;
-    curve_tick(&axes);
 }
 
 void select_curve_input(KeyReader read, const MappingInput *input)

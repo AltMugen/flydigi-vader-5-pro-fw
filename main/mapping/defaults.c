@@ -101,5 +101,3 @@ void default_curves(CurveProfile *profile)
     init_motion_curve(&profile->gyro);
     init_feedback_curves(&profile->feedback);
 }
-
-void curve_tick(CurveState *state) {}

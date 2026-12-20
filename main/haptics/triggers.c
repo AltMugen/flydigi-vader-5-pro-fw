@@ -26,8 +26,6 @@ static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t r
     }
 }
 
-void trigger_motor_init(void) {}
-
 void load_trigger_program(uint8_t side, const TriggerProgram *program)
 {
     load_effect(side, program);

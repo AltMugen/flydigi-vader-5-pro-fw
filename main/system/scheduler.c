@@ -48,9 +48,7 @@ static void run_gamepad(uint16_t elapsed, int companion, int raw)
     indication_update(elapsed);
     device_update(&inputs);
     power_update(&inputs);
-    boot_poll();
     sequence_update(&inputs);
-    motor_update(elapsed);
 }
 
 void set_startup_stage(uint8_t next)
@@ -71,8 +69,6 @@ uint8_t startup_stage(void)
 {
     return stage;
 }
-
-void scheduler_init(void) {}
 
 void scheduler_bind(void)
 {
@@ -144,7 +140,6 @@ void scheduler_step(void)
                 reports_update(elapsed);
                 device_update(&inputs);
                 power_update(&inputs);
-                boot_poll();
                 break;
             case STATE_SEQUENCE: {
                 device_update(&inputs);
