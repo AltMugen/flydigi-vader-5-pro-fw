@@ -169,10 +169,10 @@ def check_companion_power(fw):
         power = 0xf0 | after
         fw.call(sym("companion_status"), mode, power, after)
         expected = bytearray(raw)
-        expected[field("LinkState.charging")] = bool(mode)
-        expected[field("LinkState.battery_low")] = bool(after)
+        expected[field("LinkState.active")] = bool(mode)
+        expected[field("LinkState.charging")] = bool(after)
         assert saved == [expected]
-        assert fw.cpu.mem_read(status + field("DeviceStatus.charging"), 2) == bytes((bool(mode), bool(after)))
+        assert fw.cpu.mem_read(status + field("DeviceStatus.active"), 2) == bytes((bool(mode), bool(after)))
         assert fw.call(sym("companion_power")) == after
         assert fw.call(sym("companion_powered")) == (after in (1, 2))
         assert fw.call(sym("companion_mode")) == after

@@ -1,27 +1,27 @@
 #include "status.h"
 #include "sleep_policy.h"
 
-uint8_t wake_action(uint8_t low_power, uint8_t cable, uint8_t low, uint8_t home)
+uint8_t wake_action(uint8_t low_power, uint8_t cable, uint8_t charging, uint8_t home)
 {
     if (!low_power)
         return POWER_KEEP;
     if (home)
         return POWER_QUICK_START;
-    if (!cable && !low)
+    if (!cable && !charging)
         return POWER_STANDBY;
     return POWER_KEEP;
 }
 
-uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t low)
+uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t charging)
 {
-    return was_connected && !cable && !low;
+    return was_connected && !cable && !charging;
 }
 
-uint8_t low_power_needed(uint8_t cable, uint8_t connected, uint8_t active, uint8_t low)
+uint8_t low_power_needed(uint8_t cable, uint8_t connected, uint8_t active, uint8_t charging)
 {
     if (cable && connected)
         return 1;
-    return !active && low;
+    return !active && charging;
 }
 
 void hold_init(HoldTimer *timer)
@@ -98,11 +98,11 @@ uint8_t saved_state(uint8_t reason)
     return reason == SLEEP_USER ? SAVED_WAKE : SAVED_IDLE;
 }
 
-uint8_t standby_needed(uint8_t state, uint8_t low)
+uint8_t standby_needed(uint8_t state, uint8_t charging)
 {
     if (state == SAVED_IDLE || state == SAVED_UNPLUGGED)
         return 1;
-    return state == SAVED_WAKE && !low;
+    return state == SAVED_WAKE && !charging;
 }
 
 static uint8_t level;

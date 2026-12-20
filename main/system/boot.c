@@ -98,8 +98,7 @@ static void enter_state(void)
 {
     status_refresh();
     const LinkState *link = link_state();
-    uint8_t power =
-        pending_resume || ((link->startup == 1 || !link->charging) && link->battery_low);
+    uint8_t power = pending_resume || ((link->startup == 1 || !link->active) && link->charging);
     if (power_state() == 2)
         power = 2;
     status_power(power);
@@ -108,7 +107,7 @@ static void enter_state(void)
     if (next == STATE_READY)
         return;
     lights_update(0);
-    if ((link_state()->charging || quick) && link_state()->transport != TRANSPORT_INJECTED) {
+    if ((link_state()->active || quick) && link_state()->transport != TRANSPORT_INJECTED) {
         if (quick)
             indicate_now();
         else
@@ -132,7 +131,7 @@ void boot_step(void)
             step = CHECK_WAKE;
             break;
         case CHECK_WAKE:
-            if (resume && !link_state()->battery_low && check_wake_input()) {
+            if (resume && !link_state()->charging && check_wake_input()) {
                 set_resume_flag(0);
                 resume = 0;
                 pending_resume = 0;

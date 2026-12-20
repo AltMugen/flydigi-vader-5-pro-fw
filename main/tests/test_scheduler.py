@@ -29,16 +29,16 @@ def check_boot(fw):
     fw.stub(sym("watchdog_init"), lambda: events.append("watchdog"), 0)
 
     for flags in itertools.product(range(2), repeat=8):
-        wake, resume, quick, pressed, low, charging, startup, accepted = flags
+        wake, resume, quick, pressed, charging, active, startup, accepted = flags
         for state, power, transport in [(RUN, 0, 1), (SLEEP, 1, 2), (READY, 2, 0)]:
             fw.cpu.mem_write(sym("boot.c:quick"), bytes([quick, resume, wake]))
-            fw.cpu.mem_write(BUFFER, bytes([0, transport, 0, charging, startup, low]))
+            fw.cpu.mem_write(BUFFER, bytes([0, transport, 0, active, startup, charging]))
             events.clear()
             fw.call(sym("wait_for_startup"))
             expected = [100, 100] if (wake or resume) and not quick else []
-            cancel = resume and pressed and not low
+            cancel = resume and pressed and not charging
             pending = resume and not cancel
-            level = pending or (low and (startup or not charging))
+            level = pending or (charging and (startup or not active))
             expected.append(("power", 2 if power == 2 else level))
             if state == SLEEP:
                 expected.append("sleep")
@@ -49,7 +49,7 @@ def check_boot(fw):
                 if transport != 2:
                     if quick or cancel:
                         expected.append("now")
-                    elif charging:
+                    elif active:
                         expected.append(500)
             assert events == expected + ["watchdog"], (flags, state, events)
     print("768 boot and wake paths passed")

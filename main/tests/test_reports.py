@@ -356,7 +356,7 @@ def check_priority(fw):
 def check_controller(fw):
     cpu = fw.cpu
     state = BUFFER + 160
-    cpu.mem_write(state + field("LinkState.charging"), b"\1")
+    cpu.mem_write(state + field("LinkState.active"), b"\1")
     fw.stub(sym("link_state"), lambda: state, 0)
     fw.stub(sym("power_state"), lambda: power, 0)
     fw.stub(sym("ticks"), lambda: now, 0)
@@ -412,8 +412,8 @@ def check_controller(fw):
         assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes((5, 6))
     fw.call(sym("protocol_update"), BUFFER)
     assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
-    for charging, power in ((0, 0), (1, 1)):
-        cpu.mem_write(state + field("LinkState.charging"), bytes([charging]))
+    for active, power in ((0, 0), (1, 1)):
+        cpu.mem_write(state + field("LinkState.active"), bytes([active]))
         fw.call(sym("set_output"), 5, 6)
         fw.call(sym("protocol_update"), BUFFER)
         assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)

@@ -61,7 +61,7 @@ void clear_output(void)
 static void update_output(Inputs *inputs)
 {
     current = inputs;
-    if (!link_state()->charging || power_state() == 1)
+    if (!link_state()->active || power_state() == 1)
         clear_output();
     if (timeout && !--timeout) {
         left = 0;

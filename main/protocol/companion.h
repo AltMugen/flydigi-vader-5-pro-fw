@@ -12,6 +12,6 @@ void send_resolution(void);
 uint8_t handle_companion(uint8_t *frame);
 uint8_t companion_mode(void);
 uint8_t companion_power(void);
-void companion_status(uint8_t charging, uint8_t power, uint8_t link);
+void companion_status(uint8_t active, uint8_t power, uint8_t link);
 
 #endif

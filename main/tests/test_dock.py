@@ -51,7 +51,7 @@ def check_dock(fw):
         assert cpu.mem_read(PACKET + 2 + length, 36 - length) == b"!" * (36 - length)
         return kind, cpu.mem_read(PACKET + 2, length)
 
-    cpu.mem_write(link + field("LinkState.battery_low"), b"\1\0\7")
+    cpu.mem_write(link + field("LinkState.charging"), b"\1\0\7")
     cpu.mem_write(link + field("LinkState.extra"), b"\4")
     packet = frame(1, b"\2\3\1")
     for malformed in (packet[:4], packet[:-1], bytes(65), packet[:-1] + b"\0"):

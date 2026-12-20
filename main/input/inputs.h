@@ -30,7 +30,7 @@ typedef struct {
 
 typedef struct {
     uint8_t buttons[4];
-    uint8_t power, link, status, charging, valid;
+    uint8_t power, link, status, active, valid;
     CompanionFeedback feedback;
     uint8_t feedback_enabled;
 } CompanionInput;

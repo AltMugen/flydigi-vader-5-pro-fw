@@ -94,5 +94,5 @@ void apply_pairing(uint8_t transport, uint8_t state)
 uint32_t battery_status(void)
 {
     const LinkState *s = link_state();
-    return (uint8_t)((s->percent & 15) | (s->battery_low << 4));
+    return (uint8_t)((s->percent & 15) | (s->charging << 4));
 }

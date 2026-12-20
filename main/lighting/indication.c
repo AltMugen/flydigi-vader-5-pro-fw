@@ -48,7 +48,7 @@ static struct {
 
 static int profile_active(const LinkState *state)
 {
-    if (!state->charging && state->battery_low)
+    if (!state->active && state->charging)
         return 0;
     return state->link == LINK_CONNECTED || (on_dongle(state->mode) && !state->transport);
 }
@@ -334,30 +334,30 @@ static void read_dock_events(void)
     }
 }
 
-static void show_charging(int active, uint8_t low)
+static void show_charging(int docked, uint8_t charging)
 {
     const DockState *dock = &status.dock;
 
-    if (active > 0) {
+    if (docked > 0) {
         if (dock->connected)
             set_indication(1, IND_DOCK_CONNECTED);
         else if (dock->first || dock->second)
             set_indication(1, IND_DOCK_CHARGING);
         else
             set_indication(1, IND_CHARGING);
-    } else if (low && link_state()->transport) {
+    } else if (charging && link_state()->transport) {
         set_indication(0, IND_CHARGING_LOW);
     } else {
         set_indication(0, IND_CHARGING);
     }
 }
 
-static uint8_t update_charging(uint8_t charging, uint8_t low)
+static uint8_t update_charging(uint8_t active, uint8_t charging)
 {
     uint8_t result = UINT8_MAX;
 
-    if (charging) {
-        show_charging(status.dock.active, low);
+    if (active) {
+        show_charging(status.dock.active, charging);
         result = 0;
     }
     return result;
@@ -366,17 +366,17 @@ static uint8_t update_charging(uint8_t charging, uint8_t low)
 static void update_dock(void)
 {
     const DockState *dock = &status.dock;
+    uint8_t active = link_state()->active;
     uint8_t charging = link_state()->charging;
-    uint8_t low = link_state()->battery_low;
 
-    if (update_charging(charging, low) == 0)
+    if (update_charging(active, charging) == 0)
         return;
 
     if (dock->active && dock->connected) {
         set_indication(0, IND_DOCK_CONNECTED);
     } else if (dock->active && (dock->first || dock->second)) {
         set_indication(0, IND_DOCK_LIGHTS);
-    } else if (low) {
+    } else if (charging) {
         set_indication(0, IND_IDLE);
     }
 }

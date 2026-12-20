@@ -39,14 +39,14 @@ void status_link(uint8_t link)
         status.link = link;
 }
 
+void status_active(uint8_t active)
+{
+    status.active = active;
+}
+
 void status_charging(uint8_t charging)
 {
     status.charging = charging;
-}
-
-void status_battery_low(uint8_t low)
-{
-    status.battery_low = low;
 }
 
 void status_cable(uint8_t cable)
@@ -82,8 +82,8 @@ void status_refresh(void)
     status_startup(startup_stage());
     status_power(power_state());
     status_link(state->link);
+    status_active(state->active);
     status_charging(state->charging);
-    status_battery_low(state->battery_low);
     status_cable(state->cable);
     status_percent(state->percent);
     status_flags(state->flags);

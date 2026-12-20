@@ -45,21 +45,21 @@ static void update_pairing(uint8_t link)
     }
 }
 
-static void update_power_flags(uint8_t charging)
+static void update_power_flags(uint8_t active)
 {
     LinkState state = *link_state();
-    state.charging = charging != 0;
-    state.battery_low = power_code != 0;
+    state.active = active != 0;
+    state.charging = power_code != 0;
     update_record(UPDATE_LINK, &state, sizeof state, 0);
+    status_active(state.active);
     status_charging(state.charging);
-    status_battery_low(state.battery_low);
 }
 
-void companion_status(uint8_t charging, uint8_t power, uint8_t link)
+void companion_status(uint8_t active, uint8_t power, uint8_t link)
 {
     power_code = power & 15;
     link_code = link;
-    update_power_flags(charging);
+    update_power_flags(active);
     update_pairing(link);
     previous_link = link;
 }
@@ -79,7 +79,7 @@ uint8_t companion_mode(void)
     return link_code;
 }
 
-uint8_t charging_inactive(void)
+uint8_t controller_inactive(void)
 {
-    return link_state()->startup == 1 || !link_state()->charging;
+    return link_state()->startup == 1 || !link_state()->active;
 }

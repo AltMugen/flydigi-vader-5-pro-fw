@@ -122,7 +122,7 @@ def check_indication(fw):
     step()
     assert colors == [frame[6:]]
 
-    fw.cpu.mem_write(link + field("LinkState.charging"), b"\x01")
+    fw.cpu.mem_write(link + field("LinkState.active"), b"\x01")
     fw.call(sym("post_dock_status"), 1, 0, 0, 1)
     assert step() == ("set", 0)
     assert notices[-2:] == [25, 5]

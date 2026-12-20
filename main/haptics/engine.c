@@ -337,7 +337,7 @@ static void report_motors(void)
 void haptics_update(Inputs *inputs, uint32_t elapsed)
 {
     process_pulses();
-    if (!link_state()->charging) {
+    if (!link_state()->active) {
         cancel_pulse();
         return;
     }

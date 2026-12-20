@@ -14,7 +14,7 @@
 #include <string.h>
 
 typedef struct {
-    uint8_t status, charging, power, link, buttons[4];
+    uint8_t status, active, power, link, buttons[4];
 } WakeReport;
 
 typedef struct {
@@ -111,7 +111,7 @@ static uint8_t board_indicator(void)
     const LinkState *s = link_state();
     if (s->startup == 1)
         return 0;
-    if (!s->charging && (s->battery_low || s->cable))
+    if (!s->active && (s->charging || s->cable))
         return 0;
     if (display_set && forced && display_mode == DISPLAY_TRANSITION)
         return 1;
@@ -120,7 +120,7 @@ static uint8_t board_indicator(void)
     if (!s->transport)
         return 1;
     /* The remote path samples the power flags again after querying the board. */
-    if (!s->charging && (s->battery_low || s->cable))
+    if (!s->active && (s->charging || s->cable))
         return 0;
     return 1;
 }
@@ -128,10 +128,10 @@ static uint8_t board_indicator(void)
 static uint8_t battery_icon(void)
 {
     const LinkState *s = link_state();
-    uint8_t power = s->battery_low;
+    uint8_t power = s->charging;
     uint8_t remote = companion_power();
     uint8_t level = s->percent & 15;
-    if (s->startup != 1 && s->charging && s->transport != TRANSPORT_INJECTED)
+    if (s->startup != 1 && s->active && s->transport != TRANSPORT_INJECTED)
         power = 0;
     else if (remote == 1 || remote == 2)
         power = remote;
@@ -182,7 +182,7 @@ static int poll_board(WakeReport *wake)
     monitor_received(0);
     handle_pairing_code(report.pairing);
     wake->status = report.status;
-    wake->charging = board_indicator();
+    wake->active = board_indicator();
     wake->power = report.power;
     wake->link = report.link;
     for (unsigned i = 0; i < 4; ++i)
@@ -238,7 +238,7 @@ int check_wake_input(void)
         if (!ok)
             return 0;
         if (wake.power || wake.link) {
-            companion_status(wake.charging, wake.power, wake.link);
+            companion_status(wake.active, wake.power, wake.link);
             return 0;
         }
         delay_ms(20);
@@ -305,10 +305,10 @@ int startup_indicator(void)
             delay_ms(20);
             continue;
         }
-        uint16_t key = wake.charging << 8 | (wake.power & 15) << 4 | (wake.link & 15);
+        uint16_t key = wake.active << 8 | (wake.power & 15) << 4 | (wake.link & 15);
         if (key == last) {
             if (++matches >= 5) {
-                companion_status(wake.charging, wake.power, wake.link);
+                companion_status(wake.active, wake.power, wake.link);
                 return ok;
             }
         } else {
@@ -576,7 +576,7 @@ static uint8_t exchange_input(Inputs *inputs)
         input->power = report.power;
         input->link = report.link;
         input->status = report.status;
-        input->charging = board_indicator();
+        input->active = board_indicator();
         update_feedback(input, report.feedback);
         return 1;
     }

@@ -14,7 +14,7 @@ static struct {
     AxisFilter axes;
     Debounce button;
     uint8_t candidate, repeats, mode, changes;
-    uint8_t last_link, last_power;
+    uint8_t last_link, was_charging;
     BatteryGauge gauge;
     uint8_t last_level;
     uint32_t last_sample;
@@ -28,7 +28,7 @@ void input_filters_init(void)
     battery_debounce_init(&filters.button);
     battery_gauge_init(&filters.gauge);
     filters.last_link = UINT8_MAX;
-    filters.last_power = UINT8_MAX;
+    filters.was_charging = UINT8_MAX;
     filters.last_level = UINT8_MAX;
     filters.candidate = 0;
     filters.repeats = 0;
@@ -64,17 +64,17 @@ static void smooth_axes(Inputs *inputs)
 static void update_companion(const CompanionInput *status)
 {
     if (status->valid) {
-        uint8_t power = status->power != 0;
-        if (filters.last_power != power) {
-            filters.last_power = power;
+        uint8_t charging = status->power != 0;
+        if (filters.was_charging != charging) {
+            filters.was_charging = charging;
             LinkState link = *link_state();
-            link.battery_low = power;
+            link.charging = charging;
             update_record(0x80, &link, sizeof link, 0);
-            status_battery_low(power);
+            status_charging(charging);
         }
     }
     if (status->valid)
-        companion_status(status->charging, status->power, status->link);
+        companion_status(status->active, status->power, status->link);
 }
 
 static void update_battery(Inputs *inputs)
@@ -83,7 +83,7 @@ static void update_battery(Inputs *inputs)
     if (now - filters.last_sample >= 1000) {
         filters.last_sample = now;
         uint16_t mv = battery_voltage(battery_read_mv());
-        uint8_t level = battery_bars(&filters.gauge, mv, link_state()->battery_low);
+        uint8_t level = battery_bars(&filters.gauge, mv, link_state()->charging);
         inputs->battery_mv = mv;
         inputs->battery_step = filters.gauge.step;
         inputs->battery_level = level;

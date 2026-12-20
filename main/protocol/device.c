@@ -76,7 +76,7 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     info[0] = device->model;
     link_state(); /* The release samples the link twice before reading battery state. */
     info[1] = connection_type();
-    info[6] = (link_state()->battery_step & 31) | (link_state()->battery_low << 5);
+    info[6] = (link_state()->battery_step & 31) | (link_state()->charging << 5);
     info[7] = (device->revision[0] & 15) | (device->revision[1] << 4);
     info[8] = device->revision[2];
     put_version(info + 10, device->main_version);

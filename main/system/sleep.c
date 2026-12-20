@@ -154,7 +154,7 @@ uint8_t take_quick_flag(void)
 
 void resume_boot(uint8_t wake)
 {
-    if (wake && standby_needed(SAVED_WAKE, link_state()->battery_low)) {
+    if (wake && standby_needed(SAVED_WAKE, link_state()->charging)) {
         save_sleep_state(SAVED_RESUME);
         enter_standby();
     }

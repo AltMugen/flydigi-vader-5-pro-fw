@@ -136,14 +136,14 @@ def check_icons(fw):
     fw.cpu.mem_write(sym("display_mode"), b"\x01")
     fw.cpu.mem_write(sym("display.c:forced"), b"\x01\x01")
     remote_power = 2
-    for startup, charging, low, cable, transport, enabled, battery in (
+    for startup, active, charging, cable, transport, enabled, battery in (
             (0, 0, 0, 0, 1, 1, 0x26),
             (1, 1, 0, 0, 1, 0, 0x26),
             (0, 0, 1, 0, 1, 0, 0x26),
             (0, 0, 0, 1, 1, 0, 0x26),
             (0, 1, 1, 1, 1, 1, 0x02),
             (0, 1, 1, 1, 2, 1, 0x26)):
-        fw.cpu.mem_write(PACKET, bytes([2, transport, 3, charging, startup, low, cable, 6]))
+        fw.cpu.mem_write(PACKET, bytes([2, transport, 3, active, startup, charging, cable, 6]))
         fw.call(sym("update_display"), 1)
         assert displays[-1][2:] == bytes([enabled, battery, 1])
     print("Transport, link and battery icons and display retries passed")

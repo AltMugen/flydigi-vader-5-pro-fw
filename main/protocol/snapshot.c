@@ -49,7 +49,7 @@ static void companion_status_bytes(uint8_t *out, const Inputs *inputs)
 {
     if (inputs) {
         out[0] = inputs->companion.valid;
-        out[1] = inputs->companion.charging;
+        out[1] = inputs->companion.active;
         out[2] = inputs->companion.power;
         out[3] = inputs->companion.link;
     }
@@ -138,9 +138,9 @@ static uint8_t read_power(uint8_t *out, uint8_t capacity)
         return 0;
     memset(out, 0, 8);
     out[0] = link_state()->percent;
-    out[1] = link_state()->battery_low;
-    out[2] = link_state()->charging;
-    out[3] = in ? in->companion.charging : 0xff;
+    out[1] = link_state()->charging;
+    out[2] = link_state()->active;
+    out[3] = in ? in->companion.active : 0xff;
     out[4] = reboot_pending();
     out[5] = settings_busy() != 0;
     return 8;
@@ -187,7 +187,7 @@ static uint8_t read_inputs(uint8_t *out, uint8_t capacity)
     analog(out + 16, &in->battery_mv);
     out[18] = in->battery_step;
     out[19] = in->battery_level;
-    out[20] = link_state()->battery_low;
+    out[20] = link_state()->charging;
     out[21] = in->switches.mode;
     out[22] = stable_mode();
     out[23] = mode_changes();

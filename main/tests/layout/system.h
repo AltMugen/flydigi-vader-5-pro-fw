@@ -18,7 +18,7 @@ static inline void layout_system(void)
     OFFSET(DeviceInfo, serial);
     OFFSET(DeviceStatus, battery_level);
     OFFSET(DeviceStatus, cable);
-    OFFSET(DeviceStatus, charging);
+    OFFSET(DeviceStatus, active);
     OFFSET(DeviceStatus, flags);
     SIZE(Inputs);
     OFFSET(Inputs, axes);
@@ -46,9 +46,9 @@ static inline void layout_system(void)
     OFFSET(Inputs, output);
     OFFSET(Inputs, switches);
     SIZE(LinkState);
-    OFFSET(LinkState, battery_low);
-    OFFSET(LinkState, cable);
     OFFSET(LinkState, charging);
+    OFFSET(LinkState, cable);
+    OFFSET(LinkState, active);
     OFFSET(LinkState, extra);
     OFFSET(LinkState, flags);
     OFFSET(MonitorReport, channels[1]);

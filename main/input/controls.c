@@ -16,7 +16,7 @@ static struct {
     uint8_t buttons[4];
     uint8_t mode, present;
     RawAxes axes;
-    uint8_t valid, link, power, charging;
+    uint8_t valid, link, power, active;
 } overrides;
 
 static struct {
@@ -69,7 +69,7 @@ void override_controls(uint8_t flags, const uint8_t *values, uint8_t size)
         overrides.valid = values[18];
         overrides.link = values[19];
         overrides.power = values[20];
-        overrides.charging = values[21];
+        overrides.active = values[21];
     }
 }
 
@@ -100,7 +100,7 @@ static inline void apply_overrides(Inputs *inputs)
         inputs->companion.valid = overrides.valid != 0;
         inputs->companion.link = overrides.link;
         inputs->companion.power = overrides.power;
-        inputs->companion.charging = overrides.charging;
+        inputs->companion.active = overrides.active;
     }
     if (overrides.flags & OVERRIDE_BUTTONS) {
         for (unsigned i = 0; i < 4; ++i)

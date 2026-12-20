@@ -582,7 +582,7 @@ def check_update(fw):
         fw.call(sym("haptics_update"), BUFFER, ms, limit=20000)
 
     now = 0
-    fw.cpu.mem_write(link + field("LinkState.charging"), b"\x01")
+    fw.cpu.mem_write(link + field("LinkState.active"), b"\x01")
     fw.cpu.mem_write(BUFFER + field("Inputs.controls.lt"), bytes([31, 63]))
     fw.cpu.mem_write(engine + field("HapticEngine.grip"), bytes([1, 0, 0, 2]))
     for streaming in (0, 1):
@@ -618,7 +618,7 @@ def check_update(fw):
     update(7)
     # On a repeat the duration counter already ticks down on the rising edge.
     assert levels == [(40, 50), (0, 0), (0, 0), (40, 50), (0, 0), (0, 0), (0, 0)]
-    fw.cpu.mem_write(link + field("LinkState.charging"), b"\0")
+    fw.cpu.mem_write(link + field("LinkState.active"), b"\0")
     update(1)
     assert not frames and levels[-1] == "stop"
     print("Motor frame limit, trigger mapping, pulse playback and pause wraparound passed")

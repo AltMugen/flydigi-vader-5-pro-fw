@@ -37,14 +37,17 @@ static inline bool on_bluetooth(uint8_t mode)
     return mode == CONNECTION_BLUETOOTH || mode == CONNECTION_BLUETOOTH_ALIAS;
 }
 
+/* active is set while the controller is switched on and clear while it only
+ * shows that it is charging; charging is set while the display board reports
+ * power from the cable or the dock. */
 typedef struct {
-    uint8_t mode, transport, link, charging, startup;
-    uint8_t battery_low, cable, percent, battery_step, flags, extra;
+    uint8_t mode, transport, link, active, startup;
+    uint8_t charging, cable, percent, battery_step, flags, extra;
 } LinkState;
 
 typedef struct {
     uint8_t mode, transport, startup, power, link;
-    uint8_t charging, battery_low, cable, connected, percent;
+    uint8_t active, charging, cable, connected, percent;
     uint8_t battery_level, flags;
 } DeviceStatus;
 
@@ -60,8 +63,8 @@ void status_transport(uint8_t transport);
 void status_startup(uint8_t stage);
 void status_power(uint8_t power);
 void status_link(uint8_t link);
+void status_active(uint8_t active);
 void status_charging(uint8_t charging);
-void status_battery_low(uint8_t low);
 void status_cable(uint8_t cable);
 void status_connected(uint8_t connected);
 void status_percent(uint8_t percent);

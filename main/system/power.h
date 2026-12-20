@@ -11,7 +11,7 @@ void power_normal(void);
 void notify_mode_change(uint8_t mode);
 
 uint8_t companion_powered(void);
-uint8_t charging_inactive(void);
+uint8_t controller_inactive(void);
 
 /* What command 0x1f and three button chords ask for. Both update modes end in
  * a restart: the radio's when its chip answers again, Main's when the loader
