@@ -7,16 +7,16 @@ const XmulHeader *xmul_open(const uint8_t *data, unsigned size)
     return (const XmulHeader *)data;
 }
 
-_Bool take_layer(Cursor *cursor, LayerHeader *header)
+bool take_layer(Cursor *cursor, LayerHeader *header)
 {
     const XmulLayer *stored = (const XmulLayer *)take(cursor, sizeof(XmulLayer));
     if (!stored)
-        return 0;
+        return false;
     header->id = stored->id;
     header->mode = stored->mode;
     header->activators = stored->activators;
     header->macros = stored->macros;
-    return 1;
+    return true;
 }
 
 const uint8_t *take_activator(Cursor *cursor, unsigned version)
@@ -35,47 +35,47 @@ const uint8_t *take_macro(Cursor *cursor, unsigned version)
     return record;
 }
 
-static _Bool take_trigger(Cursor *cursor, unsigned version, TriggerSection *section)
+static bool take_trigger(Cursor *cursor, unsigned version, TriggerSection *section)
 {
     TriggerSection found = {0};
     const uint8_t *enabled = take(cursor, 1);
     if (!enabled)
-        return 0;
+        return false;
     found.enabled = *enabled;
     if (found.enabled) {
         const uint8_t *count = take(cursor, 1);
         if (!count)
-            return 0;
+            return false;
         found.count = *count;
         if (found.count && found.count <= XMUL_MAX_TRIGGER_ZONES) {
             found.zones = take(cursor, found.count * (action_size(version) + 2));
             if (!found.zones)
-                return 0;
+                return false;
         }
     }
     if (section)
         *section = found;
-    return 1;
+    return true;
 }
 
-static _Bool take_stick(Cursor *cursor, unsigned version, StickSection *section)
+static bool take_stick(Cursor *cursor, unsigned version, StickSection *section)
 {
     StickSection found = {0};
     const uint8_t *enabled = take(cursor, 1);
     if (!enabled)
-        return 0;
+        return false;
     found.enabled = *enabled;
     if (found.enabled) {
         found.table = take(cursor, 2 + XMUL_STICK_ZONES * (action_size(version) + 3));
         if (!found.table)
-            return 0;
+            return false;
     }
     if (section)
         *section = found;
-    return 1;
+    return true;
 }
 
-_Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones)
+bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones)
 {
     return take_trigger(cursor, version, zones ? &zones->trigger[0] : NULL) &&
            take_trigger(cursor, version, zones ? &zones->trigger[1] : NULL) &&

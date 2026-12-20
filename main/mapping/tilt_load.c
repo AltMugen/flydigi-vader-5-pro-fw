@@ -49,12 +49,12 @@ _Static_assert(sizeof(StoredMask) == 3, "layer mask record");
 
 enum { MASK_BITS = 15 };
 
-static int setup_gyro_curve(const uint8_t *data, Curve *curve)
+static bool setup_gyro_curve(const uint8_t *data, Curve *curve)
 {
     const StoredCurve *stored = (const StoredCurve *)data;
     Curve8 raw = {0};
     if (stored->count > CURVE_POINTS_MAX || stored->start.x >= stored->end.x)
-        return 0;
+        return false;
     raw.start = stored->start;
     raw.end = stored->end;
     raw.count = stored->count;
@@ -62,7 +62,7 @@ static int setup_gyro_curve(const uint8_t *data, Curve *curve)
     for (uint8_t i = 0; i < raw.count; ++i) {
         raw.points[i] = stored->points[i];
         if (raw.points[i].x < previous || raw.points[i].x > raw.end.x)
-            return 0;
+            return false;
         previous = raw.points[i].x;
     }
     expand_stick_curve(&raw, curve);
@@ -73,7 +73,7 @@ static int setup_gyro_curve(const uint8_t *data, Curve *curve)
     if (raw.count > 1)
         curve->points[1].y = raw.points[1].y << 8;
     calc_slopes(curve);
-    return 1;
+    return true;
 }
 
 static bool load_tilt(const uint8_t *item, unsigned length, MotionMapping *config)
@@ -173,13 +173,13 @@ static bool load_records(const uint8_t *data, uint32_t offset, uint32_t size, ui
 }
 
 /* Versions without motion mappings load as a mapping with none. */
-int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint32_t version,
-                       uint8_t layers)
+bool load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint32_t version,
+                        uint8_t layers)
 {
     MotionMapping config = {0};
     if (xmul_has_motion_mappings(version) && !load_records(data, offset, size, layers, &config))
-        return 0;
+        return false;
     motion_mapping = config;
     reset_gyro_mapping();
-    return 1;
+    return true;
 }

@@ -14,7 +14,7 @@ static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers
             return action[1] < 8;
         case ACTION_TURBO: {
             if (action[1] >= 14)
-                return 0;
+                return false;
             uint16_t interval = read_u16(action + 2);
             return interval && interval <= UINT16_MAX / 10;
         }
@@ -23,7 +23,7 @@ static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers
             return !zone && action[1] < layers;
         case ACTION_MACRO:
             used[action[1] >> 3] |= 1u << (action[1] & 7);
-            return 1;
+            return true;
         case ACTION_MEDIA:
         case ACTION_MOVE:
         case ACTION_SCROLL:
@@ -32,9 +32,9 @@ static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers
         case ACTION_LEFT_TRIGGER:
         case ACTION_RIGHT_TRIGGER:
         case ACTION_MOTION:
-            return 1;
+            return true;
         default:
-            return 0;
+            return false;
     }
 }
 
@@ -151,19 +151,19 @@ static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
 /* The last version validates the complete set of references in each layer
  * before loading any bindings, and its actions are always four bytes wide.
  * Something must follow the layers: the list of mappings that ends the blob. */
-int validate_actions(const uint8_t *data, uint32_t size)
+bool validate_actions(const uint8_t *data, uint32_t size)
 {
     if (size < sizeof(XmulHeader))
-        return 0;
+        return false;
     const XmulHeader *header = (const XmulHeader *)data;
     if (header->slot_count != 1 || !header->layers || header->layers > XMUL_MAX_LAYERS)
-        return 0;
+        return false;
 
     uint8_t layers = header->layers;
     Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
     for (uint8_t id = 0; id < layers; ++id)
         if (!validate_layer(&cursor, id, layers))
-            return 0;
+            return false;
     return cursor.at < cursor.end;
 }
 
@@ -171,20 +171,20 @@ int validate_actions(const uint8_t *data, uint32_t size)
  * blob that ends there. The loader asks for the whole header afterwards. */
 enum { CHECKED_HEADER = offsetof(XmulHeader, policy) };
 
-int check_config(const uint8_t *data, uint32_t size)
+bool check_config(const uint8_t *data, uint32_t size)
 {
     if (size < CHECKED_HEADER)
-        return 0;
+        return false;
     if (memcmp(data, XMUL_MAGIC, sizeof(XMUL_MAGIC) - 1) != 0)
-        return 0;
+        return false;
     uint8_t version = data[offsetof(XmulHeader, version)];
     if (!xmul_supported(version))
-        return 0;
+        return false;
     if (xmul_is_strict(version)) {
         const uint8_t *high = data + offsetof(XmulHeader, version_high);
         if (high[0] || high[1] || high[2])
-            return 0;
+            return false;
         return validate_actions(data, size);
     }
-    return 1;
+    return true;
 }

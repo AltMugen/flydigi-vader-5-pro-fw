@@ -296,15 +296,15 @@ static bool expand_layer(Cursor *cursor, unsigned version)
     return true;
 }
 
-static int rebuild_layer(uint8_t id)
+static bool rebuild_layer(uint8_t id)
 {
     if (id >= mapping_config.layer_count)
-        return 0;
+        return false;
 
     const uint8_t *data = mapping_config.layers[id];
     if (!data) {
         clear_layer();
-        return 1;
+        return true;
     }
     Cursor cursor = {data, CONFIG_END};
     return expand_layer(&cursor, mapping_config.version);
@@ -330,18 +330,17 @@ static bool read_header(MappingConfig *config, const uint8_t *data, uint32_t siz
     return true;
 }
 
-static int apply_config(MappingConfig *config)
+static bool apply_config(MappingConfig *config)
 {
     mapping_config = *config;
-    int ok = rebuild_layer(0);
-    if (!ok)
-        return 0;
+    if (!rebuild_layer(0))
+        return false;
     if (!layer.shift_key)
         layer.shift_key = KEY_COUNT;
     index_modifiers();
     reset_actions(config, &runtime, NULL, NULL, 0);
     reset_curves();
-    return ok;
+    return true;
 }
 
 static bool too_many_layers(uint8_t count)
@@ -376,12 +375,12 @@ static bool layer_fits(Cursor *cursor, unsigned version)
 
 /* The caller's configuration is usually the live one, so it changes only
  * after the whole blob has been checked. */
-int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
+bool load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
 {
     if (!live || !data)
-        return 0;
+        return false;
     if (!check_config(data, size))
-        return 0;
+        return false;
 
     MappingConfig parsed;
     MappingConfig *config = &parsed;
@@ -395,7 +394,7 @@ int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
 
     uint8_t layers;
     if (!read_header(config, data, size, &layers))
-        return 0;
+        return false;
     unsigned offset = XMUL_LAYERS;
 
     switch (layers) {
@@ -409,14 +408,14 @@ int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
         default:
             config->layer_count = layers;
             if (too_many_layers(layers))
-                return 0;
+                return false;
             config->address = (uintptr_t)data;
 
             Cursor cursor = cursor_at(data + offset, size - offset);
             for (uint8_t i = 0; i < layers; ++i) {
                 config->layers[i] = cursor.at;
                 if (!layer_fits(&cursor, config->version))
-                    return 0;
+                    return false;
             }
             offset = cursor.at - data;
             config->size = offset;
@@ -424,21 +423,16 @@ int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
     }
 
     if (!load_gyro_mappings(data, offset, size, config->version, config->layer_count))
-        return 0;
+        return false;
     if (xmul_has_curves(config->version) && offset < size) {
         if (!load_curves(data, offset, size) && xmul_is_strict(config->version))
-            return 0;
+            return false;
     }
     *live = parsed;
     return apply_config(live);
 }
 
-int select_layer(uint8_t id)
+bool select_layer(uint8_t id)
 {
-    if (id >= mapping_config.layer_count)
-        return 0;
-    int ok = rebuild_layer(id);
-    if (!ok)
-        return 0;
-    return ok;
+    return rebuild_layer(id);
 }

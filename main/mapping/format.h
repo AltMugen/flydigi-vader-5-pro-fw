@@ -201,13 +201,13 @@ const XmulHeader *xmul_open(const uint8_t *data, unsigned size);
 /* A layer is its header, the activators, the macros and, from version 7,
  * the zones, in that order. Each of these returns NULL or false when the
  * blob ends inside the record. */
-_Bool take_layer(Cursor *cursor, LayerHeader *header);
+bool take_layer(Cursor *cursor, LayerHeader *header);
 /* Source, binding count and two unused bytes, then the bindings. */
 const uint8_t *take_activator(Cursor *cursor, unsigned version);
 /* The six-byte macro header, then the steps. */
 const uint8_t *take_macro(Cursor *cursor, unsigned version);
 /* `zones` may be NULL to step over the section. */
-_Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);
+bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);
 
 /* Step over a whole layer. */
 bool skip_layer(Cursor *cursor, unsigned version);
