@@ -3,6 +3,7 @@
  * blocks, so that the address sanitizer sees any read past their end. */
 #include "base/crc.h"
 #include "lighting/animation.h"
+#include "lighting/decode.h"
 #include "lighting/record.h"
 #include <assert.h>
 #include <stdio.h>

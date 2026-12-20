@@ -1,7 +1,8 @@
-#include "animation.h"
+#include "lighting/decode.h"
 #include "base/bytes.h"
 #include "base/crc.h"
-#include "record.h"
+#include "lighting/animation.h"
+#include "lighting/record.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
