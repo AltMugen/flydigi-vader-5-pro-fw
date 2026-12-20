@@ -1,6 +1,11 @@
 #include "record.h"
 #include <stddef.h>
 
+/* The two models that start in a solid colour of their own. Which editions of
+ * the controller report these numbers is not known, so they carry the name of
+ * their colour. */
+enum { ORANGE_MODEL = 0x90, CORAL_MODEL = 0x91 };
+
 /* These model-specific presets are bare LGHT records. */
 typedef struct {
     LightHeader header;
@@ -8,20 +13,37 @@ typedef struct {
     uint16_t checksum;
 } SolidLighting;
 
-static const SolidLighting orange = {
-    {{'L', 'G', 'H', 'T'}, 2, 6, 0x0137}, 1, 255, 30, 0, 100, 0, 0x0182};
+/* The header's checksum is the sum of the bytes in front of it, the one that
+ * closes the record is the sum of the body's bytes. */
+enum {
+    SOLID_MODE = 1,
+    SOLID_BODY_SIZE = 6,
+    FULL_BRIGHTNESS = 100,
+    HEADER_SUM = 'L' + 'G' + 'H' + 'T' + 2 + SOLID_BODY_SIZE,
+};
 
-static const SolidLighting coral = {
-    {{'L', 'G', 'H', 'T'}, 2, 6, 0x0137}, 1, 255, 54, 60, 100, 0, 0x01d6};
+#define SOLID_LIGHTING(r, g, b)                                                                    \
+    {                                                                                              \
+        .header = {{'L', 'G', 'H', 'T'}, 2, SOLID_BODY_SIZE, HEADER_SUM},                          \
+        .mode = SOLID_MODE,                                                                        \
+        .red = (r),                                                                                \
+        .green = (g),                                                                              \
+        .blue = (b),                                                                               \
+        .brightness = FULL_BRIGHTNESS,                                                             \
+        .checksum = SOLID_MODE + (r) + (g) + (b) + FULL_BRIGHTNESS,                                \
+    }
+
+static const SolidLighting orange = SOLID_LIGHTING(255, 30, 0);
+static const SolidLighting coral = SOLID_LIGHTING(255, 54, 60);
 
 const void *model_lighting(uint8_t model, uint16_t *size)
 {
-    if (model == 0x90) {
+    if (model == ORANGE_MODEL) {
         if (size)
             *size = sizeof(orange);
         return &orange;
     }
-    if (model == 0x91) {
+    if (model == CORAL_MODEL) {
         if (size)
             *size = sizeof(coral);
         return &coral;

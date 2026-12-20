@@ -21,6 +21,10 @@ typedef struct {
     uint16_t checksum;
 } DefaultLighting;
 
+/* The common default: the moving gradient, wrapped as a stored record. The
+ * CRC is crc16 over everything after it, the header's checksum is the sum of
+ * the header bytes in front of it, and the last one is the sum of the body,
+ * 5 + 80 + 50. */
 #define DEFAULT_LIGHTING                                                                           \
     {                                                                                              \
         .length = sizeof(DefaultLighting),                                                         \
