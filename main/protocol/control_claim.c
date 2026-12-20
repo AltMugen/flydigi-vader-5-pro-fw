@@ -54,7 +54,7 @@ int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 
 int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (size < 2 || !data || claim.claimed)
+    if (size < 2 || claim.claimed)
         return 0;
     uint8_t enabled = data[1]; /* the byte before it is not read */
     if (enabled <= 1) {
@@ -85,7 +85,7 @@ static inline void release_control(void)
 
 int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (!size || !data)
+    if (!size)
         return reply_status(CMD_SET_CONTROL, REPLY_BAD_LENGTH, reply);
     uint8_t result[2] = {0}; /* whether it was done, and a byte that stays zero */
     bool take = data[0] != 0;

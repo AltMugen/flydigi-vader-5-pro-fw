@@ -28,8 +28,11 @@ def check_control(fw):
         return response[2]
 
     config = fw.call(sym("settings"))
+    assert request(fw, sym("set_control"), 0x1c, b"")[:3] == b"\0\0\2"
     assert control(1, b"A") == 0
     fw.cpu.mem_write(config + field("Settings.global.third_party"), b"\1")
+    assert request(fw, sym("set_dinput"), 0x11, b"\1") is None
+    assert not fw.call(sym("dinput_due"))
     request(fw, sym("set_dinput"), 0x11, b"\0\1")
     assert [fw.call(sym("dinput_due")) for _ in range(21)] == ([1] + [0] * 9) * 2 + [1]
     assert control(1, b"APP") == 1
