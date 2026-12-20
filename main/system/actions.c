@@ -48,7 +48,7 @@ void leave_run(DeviceStatus *s)
 {
     report_stop();
     route_wireless();
-    if (s->power == 1)
+    if (s->power == DEVICE_STANDBY)
         return;
     select_output(0);
 }
@@ -166,7 +166,7 @@ void finish_sleep(DeviceStatus *s)
 
 void leave_io(DeviceStatus *s)
 {
-    if (s->power == 1)
+    if (s->power == DEVICE_STANDBY)
         return;
     select_output(0);
 }

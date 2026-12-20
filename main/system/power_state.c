@@ -50,9 +50,9 @@ void power_init(void)
     power_level_init();
     init_sleep();
     if (power_level() == POWER_SLEEP) {
-        low_power = 2;
-        previous_power = 2;
-        status_power(2);
+        low_power = DEVICE_RESUMING;
+        previous_power = DEVICE_RESUMING;
+        status_power(DEVICE_RESUMING);
     } else {
         set_power_level(POWER_ACTIVE);
     }
@@ -62,7 +62,7 @@ void power_init(void)
     deadline = 0;
     display_sequence = 0;
     was_connected = 0;
-    status_power(0);
+    status_power(DEVICE_ON);
 }
 
 static inline void check_battery(uint8_t level)
@@ -143,12 +143,12 @@ void power_update(Inputs *inputs)
     if (cable)
         was_connected = device_status()->connected != 0;
     if (!just_unplugged(was_connected, cable, charging)) {
-        uint8_t action = wake_action(low_power == 1, cable, charging, home);
+        uint8_t action = wake_action(low_power == DEVICE_STANDBY, cable, charging, home);
         if (action) {
             suspending = 1;
             pins_standby();
             delay_ms(200);
-            if (action == POWER_QUICK_START) {
+            if (action == STANDBY_RESTART) {
                 save_sleep_state(SAVED_QUICK);
                 request_reboot();
             } else {

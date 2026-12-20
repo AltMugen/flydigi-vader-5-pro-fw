@@ -10,11 +10,11 @@ static bool paired_mode(uint8_t mode)
 
 RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transport)
 {
-    if (stage > STAGE_FACTORY || power > 2 || mode < CONNECTION_DONGLE || mode > CONNECTION_LAST ||
-        transport > TRANSPORT_INJECTED)
+    if (stage > STAGE_FACTORY || power > DEVICE_RESUMING || mode < CONNECTION_DONGLE ||
+        mode > CONNECTION_LAST || transport > TRANSPORT_INJECTED)
         return STATE_BOOT;
 
-    if (power == 1) {
+    if (power == DEVICE_STANDBY) {
         if (stage == STAGE_FACTORY)
             return STATE_FACTORY;
         return stage == STAGE_SEQUENCE ? STATE_SEQUENCE : STATE_SLEEP;
@@ -25,7 +25,7 @@ RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transp
         return STATE_FACTORY;
     if (stage == STAGE_SEQUENCE)
         return STATE_SEQUENCE;
-    if (power == 2)
+    if (power == DEVICE_RESUMING)
         return STATE_READY;
     if (mode == CONNECTION_FLASHPLAY)
         return STATE_RAW;

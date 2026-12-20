@@ -61,7 +61,7 @@ void clear_output(void)
 static void update_output(Inputs *inputs)
 {
     current = inputs;
-    if (!link_state()->active || power_state() == 1)
+    if (!link_state()->active || power_state() == DEVICE_STANDBY)
         clear_output();
     if (timeout && !--timeout) {
         left = 0;
@@ -284,7 +284,7 @@ void protocol_update(Inputs *inputs)
 
     if (send_depth(0) > 0 || priority_pending())
         return;
-    if (power_state() == 1 || !idle(transfer))
+    if (power_state() == DEVICE_STANDBY || !idle(transfer))
         return;
 
     uint8_t changes[REPORT_SIZE];

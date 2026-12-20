@@ -45,6 +45,10 @@ typedef struct {
     uint8_t charging, cable, percent, battery_step, flags, extra;
 } LinkState;
 
+/* DeviceStatus.power. In standby the controller is off and only charges; it
+ * is resuming from the moment it wakes from sleep until it is ready. */
+enum { DEVICE_ON, DEVICE_STANDBY, DEVICE_RESUMING };
+
 typedef struct {
     uint8_t mode, transport, startup, power, link;
     uint8_t active, charging, cable, connected, percent;

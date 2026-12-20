@@ -99,8 +99,8 @@ static void enter_state(void)
     status_refresh();
     const LinkState *link = link_state();
     uint8_t power = pending_resume || ((link->startup == 1 || !link->active) && link->charging);
-    if (power_state() == 2)
-        power = 2;
+    if (power_state() == DEVICE_RESUMING)
+        power = DEVICE_RESUMING;
     status_power(power);
     RunState next = requested_state();
     init_mode(next);

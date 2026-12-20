@@ -60,7 +60,7 @@ static int set_motor(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *re
 
 static void rumble(uint8_t left, uint8_t right)
 {
-    if (power_state() == 1 || !link_state()->active) {
+    if (power_state() == DEVICE_STANDBY || !link_state()->active) {
         clear_output();
         return;
     }

@@ -553,7 +553,7 @@ static inline void update_feedback(CompanionInput *input, CompanionFeedback feed
     uint8_t enabled = 0;
     if (output_mode >= 1 && output_mode <= 3) {
         enabled = 1;
-        if (device_status()->flags || power_state() == 1)
+        if (device_status()->flags || power_state() == DEVICE_STANDBY)
             feedback = (CompanionFeedback){0};
     } else {
         feedback = (CompanionFeedback){0};

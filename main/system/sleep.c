@@ -44,7 +44,7 @@ void reset_sleep_timer(void)
 void activity_update(const Inputs *inputs)
 {
     if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport ||
-        power_state() == 1 || !timeout)
+        power_state() == DEVICE_STANDBY || !timeout)
         return;
     if (inputs && inputs->changed)
         reload();
@@ -75,7 +75,7 @@ void begin_sleep(uint8_t reason)
 void inactivity_tick(void)
 {
     if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport ||
-        power_state() == 1 || !timeout)
+        power_state() == DEVICE_STANDBY || !timeout)
         return;
 
     if (remaining)

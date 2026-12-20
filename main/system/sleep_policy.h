@@ -13,7 +13,9 @@ typedef struct {
 } DisconnectTimer;
 
 enum { HOLD_IDLE, HOLD_STARTED, HOLD_DONE };
-enum { POWER_KEEP, POWER_QUICK_START, POWER_STANDBY };
+/* How standby ends: the Home button restarts the controller, and taking it
+ * off the charger puts it to sleep. */
+enum { STANDBY_STAY, STANDBY_RESTART, STANDBY_SLEEP };
 enum { SLEEP_IDLE, SLEEP_USER, SLEEP_BATTERY, SLEEP_LINK, SLEEP_UNPLUGGED };
 enum { SAVED_IDLE = 1, SAVED_WAKE, SAVED_UNPLUGGED, SAVED_RESUME, SAVED_QUICK };
 enum { POWER_BOOT = 1, POWER_ACTIVE, POWER_LOW, POWER_CRITICAL, POWER_SLEEP };

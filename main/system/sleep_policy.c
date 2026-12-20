@@ -4,12 +4,12 @@
 uint8_t wake_action(uint8_t low_power, uint8_t cable, uint8_t charging, uint8_t home)
 {
     if (!low_power)
-        return POWER_KEEP;
+        return STANDBY_STAY;
     if (home)
-        return POWER_QUICK_START;
+        return STANDBY_RESTART;
     if (!cable && !charging)
-        return POWER_STANDBY;
-    return POWER_KEEP;
+        return STANDBY_SLEEP;
+    return STANDBY_STAY;
 }
 
 uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t charging)
