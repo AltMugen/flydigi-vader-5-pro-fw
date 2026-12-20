@@ -137,17 +137,11 @@ static bool edit_grip(MappingPatch *patch, uint8_t level)
     return patch_ok(xmul_set_grip(patch->data, &patch->size, patch->limit, level));
 }
 
-/* One long pulse says turbo is on, two short ones that it is off. */
-static void confirm_turbo(bool on)
-{
-    if (on) {
-        Pulse feedback = {0, 128, 128, 200, 0, 1};
-        request_pulse(feedback);
-    } else {
-        Pulse feedback = {0, 128, 128, 200, 250, 2};
-        request_pulse(feedback);
-    }
-}
+/* One pulse says turbo is on, two that it is off. */
+static const Pulse turbo_on_pulse = {
+    .type = PULSE_CUSTOM, .left = 128, .right = 128, .on_ms = 200, .off_ms = 0, .repeat = 1};
+static const Pulse turbo_off_pulse = {
+    .type = PULSE_CUSTOM, .left = 128, .right = 128, .on_ms = 200, .off_ms = 250, .repeat = 2};
 
 void edit_mapping(const LocalEdit *edit)
 {
@@ -197,5 +191,5 @@ void edit_mapping(const LocalEdit *edit)
     notify_mapping();
     enqueue_mapping();
     if (edit->operation == LOCAL_EDIT_TURBO)
-        confirm_turbo(turbo_on);
+        request_pulse(turbo_on ? turbo_on_pulse : turbo_off_pulse);
 }

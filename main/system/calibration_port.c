@@ -6,6 +6,9 @@
 
 /* What input/calibration.h asks the rest of the firmware for. */
 
+static const Pulse calibration_pulse = {
+    .type = PULSE_CUSTOM, .left = 64, .right = 64, .on_ms = 300, .off_ms = 0, .repeat = 1};
+
 void calibration_indicate(bool active)
 {
     indicate_calibration(active);
@@ -13,8 +16,7 @@ void calibration_indicate(bool active)
 
 void calibration_cue(void)
 {
-    Pulse pulse = {0, 64, 64, 300, 0, 1};
-    request_pulse(pulse);
+    request_pulse(calibration_pulse);
 }
 
 void calibration_save_sticks(const StickRecord *record)

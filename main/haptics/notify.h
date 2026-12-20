@@ -17,10 +17,13 @@ typedef enum {
     PULSE_SHORT
 } PulseType;
 
+/* The levels of the two grips for on_ms, and silence for off_ms between two
+ * of them. */
 typedef struct {
-    uint8_t type, left, right; /* a PulseType and the grip levels */
+    uint8_t type; /* a PulseType */
+    uint8_t left, right;
     uint16_t on_ms, off_ms;
-    uint8_t repeat;
+    uint8_t repeat; /* how many pulses; 0 goes on until a cancel */
 } Pulse;
 
 /* The levels on the grips now and how long they stay. Every pulse ends up

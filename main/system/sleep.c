@@ -25,6 +25,10 @@ enum {
     CLEAR_DELAY_MS = 10,
 };
 
+/* The sleep button is held and its countdown has begun. */
+static const Pulse sleep_pulse = {
+    .type = PULSE_CUSTOM, .left = 200, .right = 200, .on_ms = 200, .off_ms = 0, .repeat = 1};
+
 static struct {
     /* The idle timer, in seconds: what it starts from, 0 when the sleep
      * setting turns it off, and what is left. */
@@ -115,8 +119,7 @@ void disconnect_poll(void)
 void request_sleep(void)
 {
     if (hold_start(&sleep_state.button, ticks()) == HOLD_STARTED)
-        request_pulse(
-            (Pulse){.type = PULSE_CUSTOM, .left = 200, .right = 200, .on_ms = 200, .repeat = 1});
+        request_pulse(sleep_pulse);
 }
 
 void poll_sleep_button(bool held)
