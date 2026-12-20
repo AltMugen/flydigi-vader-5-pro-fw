@@ -3,20 +3,26 @@
 The tests run the linked images in an emulator on the host. They need no
 controller, no receiver and no factory files.
 
+This page is about the tests of the two Telink images in `tests/`. The main
+MCU's are in `main/tests/`, and [its README](../main/README.md) describes them.
+
 ## What to run
 
 | Command | Checks | Needs |
 | --- | --- | --- |
-| `make verify` | Headers, CRCs, memory layout and DMA buffers of both images | Python |
-| `make -j4 check-both` | Every test on both images, then the two images against each other | Python with the test packages |
+| `make -j4 check-all` | What `check-both` and `check-main` do | Python with the test packages |
+| `make check-main` | The main MCU's image, and its arithmetic built for the host | The same |
+| `make verify` | Headers, CRCs, memory layout and DMA buffers of both Telink images | Python |
+| `make -j4 check-both` | Every test on both Telink images, then the two images against each other | Python with the test packages |
 | `make check-controller`, `make check-dongle` | Every test on one image | The same |
 | `make test T=update TARGET=dongle` | One test file on one image | The same |
 | `make lint-both` | clang-tidy with the checks in [.clang-tidy](../.clang-tidy) | clang-tidy |
+| `make lint-main` | GCC's static analyzer and clang-tidy on `main/` | clang-tidy |
 | `make format-check` | That clang-format would change nothing | clang-format |
 
 `make venv` installs the test packages, see
-[building](building.md#python-for-the-tests). Run `make -j4 check-both`,
-`make lint-both` and `make format-check` before a commit.
+[building](building.md#python-for-the-tests). Run `make -j4 check-all`,
+`make lint-both lint-main` and `make format-check` before a commit.
 
 ## How the tests work
 
@@ -94,8 +100,8 @@ The emulator has no clock and no peripherals. These are outside it:
 ## On hardware
 
 A change that can affect any of the above needs a controller and a receiver.
-The [README](../README.md#status) records what has been tried with both
-images installed:
+The [README](../README.md#status) records what has been tried. With both Telink
+images installed that is:
 
 - Input.
 - Rumble.

@@ -4,15 +4,18 @@
 
 ```sh
 make format
-make -j4 check-both
-make lint-both
+make -j4 check-all
+make lint-both lint-main
 ```
 
 All three must pass. [Testing](docs/testing.md) says what they cover. A change
-to interrupt code, the radio, USB or the update also needs a run on hardware,
-because the emulator cannot see timing.
+to interrupt code, the radio, USB, power or the update also needs a run on
+hardware, because the emulator cannot see timing.
 
 ## Code
+
+These rules hold everywhere, and `main/` has
+[more of its own](main/README.md#conventions).
 
 - **Names instead of numbers.** Registers, pins, timing constants and command
   bytes have names. A number whose meaning is unknown gets a comment that says
@@ -24,8 +27,8 @@ because the emulator cannot see timing.
   that module's header.
 - **Shared state is taken with interrupts off.** See
   [architecture](docs/architecture.md#interrupts-and-shared-state).
-- **RAM functions are not `static`**, and interrupt code does not gain new
-  calls into flash. See [architecture](docs/architecture.md#code-in-ram).
+- **RAM functions of the Telink images are not `static`**, and interrupt code
+  does not gain new calls into flash. See [architecture](docs/architecture.md#code-in-ram).
 - **Nothing unused.** Code and state that nothing reads are removed, not
   kept for later.
 - **Comments say why.** What the code does should be clear from its names.

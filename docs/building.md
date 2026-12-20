@@ -1,29 +1,36 @@
 # Building
 
-The build needs the Telink B80 SDK, Telink's TC32 compiler, GNU Make, a POSIX
-shell and a host C compiler. Telink ships the compiler for Linux x86-64 and
-Windows x86-64 only. Python is needed for the tests, not for the images.
+The two Telink images need the Telink B80 SDK and Telink's TC32 compiler, which
+exists for Linux x86-64 and Windows x86-64 only. The main MCU's image needs Arm
+GCC, ST's peripheral library and EasyFlash. Its setup covers Linux x86-64; on
+Windows, build it in WSL. All three need GNU Make, a POSIX shell and a host C
+compiler. Python is needed for the tests, not for the images.
 
 Keep the checkout in a path without spaces.
 
 ## Setup
 
 [tools/toolchain.env](../tools/toolchain.env) pins the SDK revision, the
-compiler archives and their SHA-256. The setup scripts download exactly those,
-check them and unpack them into `work/toolchain`, which git ignores. Running a
-script again keeps what is already there.
+compiler archives and their SHA-256, and
+[main/tools/setup.sh](../main/tools/setup.sh) does the same for the main MCU.
+The setup scripts download exactly those, check them and unpack them into
+`work/toolchain`, which git ignores. Running a script again keeps what is
+already there.
 
 ### Linux
 
 ```sh
-sudo apt install build-essential git curl xz-utils
+sudo apt install build-essential git curl xz-utils python3-venv
 git clone https://github.com/savely-krasovsky/flydigi-vader-5-pro-fw.git
 cd flydigi-vader-5-pro-fw
 tools/setup.sh
-make -j4 both
+make -j4 images
 ```
 
 ### Windows
+
+These steps build the two Telink images. For all three, follow the Linux steps
+in WSL.
 
 Install [Git for Windows](https://git-scm.com/download/win) first. It supplies
 the shell the Makefile runs its commands in. Then, in PowerShell:
@@ -51,6 +58,7 @@ passes its arguments on. Everywhere this documentation says `make`, use
 | Check `libdriver_b80.a` against the pinned hash | The images link this library as shipped |
 | Set `PACKAGE_TYPE` to `FLASH_PACKAGE` in the SDK's `calibration.h` | Both chips are the flash package of the B80. The SDK defaults to OTP |
 | Download and check the TC32 compiler | `work/toolchain/tc32/bin` |
+| Linux: download and check Arm GCC 12.3.1, EasyFlash and STM32F10x StdPeriph 3.5.0 | `gcc12`, `EasyFlash` and `STM32F10x` in `work/toolchain` |
 | Windows: download and check LLVM-MinGW | `work/toolchain/llvm-mingw` |
 
 `make doctor` reports whether each piece is in place and what to do about one
@@ -60,23 +68,30 @@ that is not. It does not change anything.
 
 | Command | Result |
 | --- | --- |
+| `make -j4 images` | All three images |
+| `make main` | `out/main/main.bin` |
 | `make -j4 both` | `out/controller/F5-RF-dev.bin` and `out/dongle/F5-Dongle-dev.bin` |
-| `make controller`, `make dongle` | One image |
+| `make controller`, `make dongle` | One Telink image |
+| `make -j4 dist` | The files of a release in `out/dist`: the three images, their checksums and the licenses |
 | `make inspect TARGET=dongle` | Also a disassembly `.lst` and `symbols.txt` in the build directory |
-| `make clean` | Removes `out/controller` and `out/dongle` whole |
+| `make clean` | Removes the build directories of all three images and `out/dist` |
 
-The last line of a build prints the size and CRC of the image. `make help`
+`main/` has a Makefile of its own, which the targets above run. `make` inside
+`main/` works too and puts its output into `main/out`.
+
+The last line of a Telink build prints the size and CRC of the image. `make help`
 lists every target.
 
 [tools/image-crc.c](../tools/image-crc.c) turns the linked binary into the
 image on the host: it pads the binary to 16 bytes, writes the final length
-into the boot header and appends a CRC-32.
+into the boot header and appends a CRC-32. The main MCU's image is the linked
+binary as it is.
 
 ## Settings
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `TARGET` | `controller` | The image a per-target goal works on, or `dongle` |
+| `TARGET` | `controller` | The Telink image a per-target goal works on, or `dongle` |
 | `OUT` | `out` | Where the build directories go. Use a fresh one after changing the SDK or compiler |
 | `F5_TOOLS` | `work/toolchain` | Where the setup scripts installed the tools |
 | `F5_SDK` | `$(F5_TOOLS)/sdk/3.6.1` | SDK root |

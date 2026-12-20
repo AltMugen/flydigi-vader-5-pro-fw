@@ -43,6 +43,18 @@ else
     missing "host C compiler: $HOSTCC" "Install one, or pass HOSTCC=. It builds tools/image-crc.c."
 fi
 
+# main/Makefile looks in the same two places.
+echo "To build the main MCU's firmware:"
+for part in gcc12/bin/arm-none-eabi-gcc EasyFlash/easyflash STM32F10x/Libraries; do
+    if [ -e "$F5_TOOLS/$part" ]; then
+        ok "${part%%/*} in $F5_TOOLS"
+    elif [ -e "../$part" ]; then
+        ok "${part%%/*} next to the checkout"
+    else
+        optional "${part%%/*} in $F5_TOOLS" "Run tools/setup.sh. It needs Linux x86-64; on Windows use WSL."
+    fi
+done
+
 echo "To run the tests and the linter:"
 if ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
     optional "Python 3.10 or later: $PYTHON" "Install it, or pass PYTHON=. make verify and the check targets need it."

@@ -1,13 +1,18 @@
 # Main MCU, Flydigi Vader 5 Pro 7.2.2.8
 .DELETE_ON_ERROR:
 
-CROSS ?= arm-none-eabi-
+# tools/setup.sh installs the compiler and the libraries here. Copies next to
+# the checkout, where older versions of it put them, are found as well.
+F5_TOOLS ?= ../work/toolchain
+installed = $(firstword $(wildcard $(addsuffix /$(1),$(F5_TOOLS) ../..)) $(F5_TOOLS)/$(1))
+GCC12 := $(wildcard $(call installed,gcc12/bin))
+CROSS ?= $(if $(GCC12),$(abspath $(GCC12))/)arm-none-eabi-
 CC := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
 PYTHON ?= python3
 OUT ?= out
-EF_DIR ?= ../../EasyFlash/easyflash
-ST_DIR ?= ../../STM32F10x/Libraries
+EF_DIR ?= $(call installed,EasyFlash/easyflash)
+ST_DIR ?= $(call installed,STM32F10x/Libraries)
 CMSIS := $(ST_DIR)/CMSIS/CM3
 SPL := $(ST_DIR)/STM32F10x_StdPeriph_Driver
 CPU := -mcpu=cortex-m3 -mthumb

@@ -1,7 +1,12 @@
 #!/bin/sh
-# Install the pinned ARM build inputs alongside the checkout. Linux x86-64.
+# Install the Arm compiler and the libraries of the main MCU's firmware for
+# Linux x86-64. They go to work/toolchain, or to F5_TOOLS if set. Whatever is
+# already there is kept, so the script can be run again.
 set -eu
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")/../.."
+tools=${F5_TOOLS:-work/toolchain}
+mkdir -p "$tools"
+cd "$tools"
 
 fetch() {
     dir=$1
@@ -9,10 +14,14 @@ fetch() {
         echo "Using $dir"
         return
     fi
-    curl -fL "$2" -o "$dir.tar.gz"
+    curl -fL --retry 3 "$2" -o "$dir.tar.gz"
     echo "$3  $dir.tar.gz" | sha256sum -c -
-    mkdir "$dir"
-    tar -xzf "$dir.tar.gz" -C "$dir" --strip-components=1
+    # Unpack under another name, so that a broken run leaves nothing to reuse.
+    rm -rf "$dir.part"
+    mkdir "$dir.part"
+    tar -xzf "$dir.tar.gz" -C "$dir.part" --strip-components=1
+    mv "$dir.part" "$dir"
+    rm "$dir.tar.gz"
 }
 
 gcc=https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download
