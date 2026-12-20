@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
-from elf import sym
+from elf import field, sym
 
 
 def check_counters(fw):
@@ -548,11 +548,11 @@ def check_reload(fw):
     grips = [("grip", side, BUFFER) for side in (0, 1)]
     expected = {1: triggers, 2: grips + [("preview", 24, 26)], 255: triggers + grips}
     for group in range(256):
-        fw.cpu.mem_write((sym("engine") + 1634), bytes(4))
+        fw.cpu.mem_write((sym("engine") + field("HapticEngine.left")), bytes(4))
         fw.call(sym("reload_effects"), group)
         assert calls == expected.get(group, [])
         calls.clear()
-        preview = fw.cpu.mem_read((sym("engine") + 1634), 4)
+        preview = fw.cpu.mem_read((sym("engine") + field("HapticEngine.left")), 4)
         assert preview == (struct.pack("<BBH", 24, 26, 50) if group == 2 else bytes(4))
     print("All haptic reload groups and the 50 ms grip preview passed")
 
@@ -578,12 +578,12 @@ def check_update(fw):
     now = 0
     fw.cpu.mem_write(link + 3, b"\x01")
     fw.cpu.mem_write(BUFFER + 90, bytes([31, 63]))
-    fw.cpu.mem_write(engine + 1628, bytes([1, 0, 0, 2]))
+    fw.cpu.mem_write(engine + field("HapticEngine.grip"), bytes([1, 0, 0, 2]))
     for streaming in (0, 1):
         for left in range(6):
             right = 5 - left
             fw.cpu.mem_write(engine, bytes([left]))
-            fw.cpu.mem_write(engine + 814, bytes([right]))
+            fw.cpu.mem_write(engine + field("TriggerChannel"), bytes([right]))
             enabled = {1, 2, 4}
             if streaming:
                 enabled.add(3)
@@ -600,8 +600,8 @@ def check_update(fw):
     assert not reports
     update(1)
     assert len(reports) == 1
-    fw.cpu.mem_write(engine + 1662, b"\x01")
-    fw.cpu.mem_write(engine + 1664, struct.pack("<I", 0xffffff80))
+    fw.cpu.mem_write(engine + field("HapticEngine.paused"), b"\x01")
+    fw.cpu.mem_write(engine + field("HapticEngine.pause_start"), struct.pack("<I", 0xffffff80))
     now = 122
     update(1)
     assert not frames

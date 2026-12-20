@@ -71,3 +71,15 @@ def literal(text):
              for at in range(len(data)) if data.startswith(text + b"\0", at)]
     assert len(found) == 1, text
     return found[0]
+
+
+_layout = None
+
+
+def field(name):
+    """Offset of "Struct.field", or size of "Struct", from layout.c."""
+    global _layout
+    if _layout is None:
+        rows = Path(sys.argv[1]).with_name("layout.txt").read_text().split("\n")
+        _layout = {key: int(value) for key, value in (row.split() for row in rows if row)}
+    return _layout[name]

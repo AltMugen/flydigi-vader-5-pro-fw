@@ -88,8 +88,15 @@ $(OUT)/%.o: %.S Makefile
 
 -include $(OBJECTS:.o=.d)
 
+# The tests name struct fields; this lists each field's offset beside the ELF.
+LAYOUT := $(OUT)/layout.txt
+.PHONY: FORCE
+$(LAYOUT): tests/layout.c FORCE
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(WARNINGS) -Istorage -I$(EF_DIR)/inc -S $< -o - | sed -n 's/^@layout //p' > $@
+
 .PHONY: check
-check: $(BIN)
+check: $(BIN) $(LAYOUT)
 	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done
 
 # GCC's static analyzer, then clang-tidy with the project's checks. The PLL

@@ -17,7 +17,8 @@ make check
 `verify` checks what the boot code and a later update need from the image: its
 size, the vector table, the SRAM bounds, and the update slots and report
 handlers of the USB loader. `check` runs the emulator tests, which need Python
-3.10+ and `unicorn==2.1.4`. The tests find code and data by ELF symbol.
+3.10+ and `unicorn==2.1.4`. The tests find code and data by ELF symbol, and
+struct fields by the offsets that `tests/layout.c` lists from the headers.
 `make lint` runs GCC's static analyzer and clang-tidy with the project's
 checks; pass `CLANG_TIDY=` to name another binary. The project's sources build
 with `-Wall -Wextra -Werror`.
