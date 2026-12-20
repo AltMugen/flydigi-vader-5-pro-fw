@@ -101,11 +101,13 @@ static bool read_wake_frames(uint8_t *version)
     for (uint8_t i = 0; i < WAKE_FRAMES; ++i) {
         if (!peek_frame(frame))
             break;
-        if (has_sync(frame) && frame[2] == CMD_INPUT && frame[3] == INPUT_LINK_STATUS &&
-            (frame[6] || frame[7])) {
+        bool link_status =
+            has_sync(frame) && frame[2] == CMD_INPUT && frame[3] == INPUT_LINK_STATUS;
+        const uint8_t *radio_version = frame + 6;
+        if (link_status && (radio_version[0] || radio_version[1])) {
             found = true;
             if (version)
-                memcpy(version, frame + 6, 2);
+                memcpy(version, radio_version, 2);
         }
         poll_frame(NULL);
     }
