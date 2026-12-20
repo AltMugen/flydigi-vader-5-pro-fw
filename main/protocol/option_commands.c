@@ -1,3 +1,4 @@
+#include "protocol/handlers.h"
 #include "protocol/command.h"
 #include "base/util.h"
 #include "protocol/output.h"
@@ -92,7 +93,7 @@ static bool change_setting(uint8_t key, const uint8_t *data, uint8_t size)
     return true;
 }
 
-static int set_options(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int set_options(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size)
         return reply_status(CMD_OPTIONS, REPLY_BAD_LENGTH, reply);
@@ -102,9 +103,4 @@ static int set_options(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *
         return reply_status(CMD_OPTIONS, REPLY_BAD_LENGTH, reply);
     uint8_t result[2] = {REPLY_OK, key};
     return reply_data(CMD_OPTIONS, result, sizeof(result), reply);
-}
-
-void register_settings_commands(void)
-{
-    register_command(CMD_OPTIONS, set_options);
 }

@@ -1,3 +1,4 @@
+#include "protocol/handlers.h"
 #include "protocol/command.h"
 #include "protocol/trace.h"
 #include "system/device.h"
@@ -6,7 +7,7 @@
 #include <string.h>
 #include <stddef.h>
 
-static int get_product(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
+int get_product(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
 {
     const DeviceInfo *device = device_info();
     uint8_t info[21];
@@ -19,7 +20,7 @@ static int get_product(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_
     return reply_data(CMD_PRODUCT, info, sizeof(info), reply);
 }
 
-static int get_serial(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
+int get_serial(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
 {
     const DeviceInfo *device = device_info();
     uint8_t serial[sizeof(device->serial)];
@@ -27,7 +28,7 @@ static int get_serial(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t
     return reply_data(CMD_SERIAL, serial, sizeof(serial), reply);
 }
 
-static int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
+int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
 {
     enum { GLOBAL_VERSION = 22, LIGHTING_VERSION = 10 };
     uint8_t versions[6];
@@ -66,7 +67,7 @@ static void put_version(uint8_t *out, const uint8_t *bytes)
     out[1] = version;
 }
 
-static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
+int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
 {
     const DeviceInfo *device = device_info();
     uint8_t info[25];
@@ -98,12 +99,4 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     if (chip)
         trace_log("VER WARN %s %04X<min%04X", chip, radio, minimum);
     return reply_data(CMD_DEVICE_INFO, info, sizeof(info), reply);
-}
-
-void register_device_commands(void)
-{
-    register_command(CMD_DEVICE_INFO, get_versions);
-    register_command(CMD_SERIAL, get_serial);
-    register_command(CMD_PROTOCOL_VERSIONS, get_protocol_versions);
-    register_command(CMD_PRODUCT, get_product);
 }

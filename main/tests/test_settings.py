@@ -341,7 +341,6 @@ def check_resets(fw):
 def check_options(fw):
     events = []
     address = fw.call(sym("settings")) + field("Settings.global")
-    fw.call(sym("register_settings_commands"))
 
     def save(key, data, size, delay):
         assert (key, size, delay) == (31, 80, 10000)

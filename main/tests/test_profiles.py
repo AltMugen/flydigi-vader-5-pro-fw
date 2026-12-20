@@ -176,7 +176,6 @@ def check_profile_tasks(fw):
     fw.stub(sym("read_mode_switch"), lambda: 0, 0)  # mode switch
     fw.stub(sym("reset_reason"), lambda: 0, 0)  # reset reason
     fw.stub(sym("read_uid"), lambda uid: fw.cpu.mem_write(uid, bytes(12)), 1)
-    fw.call(sym("init_commands"))  # init_commands
     fw.call(sym("device_init"))  # device_init
     fw.call(sym("load_settings"), limit=100000)  # load_settings
     tick()
@@ -218,7 +217,6 @@ if __name__ == "__main__":
     firmware = Firmware(elf)
     firmware.stub(sym("trace_log"), lambda: None, 0)
     firmware.cpu.mem_write(firmware.call(sym("settings")) + field("Settings.slot"), bytes([SLOT]))
-    firmware.call(sym("register_profile_commands"))
     check_slots(firmware)
     profiles = {}
 

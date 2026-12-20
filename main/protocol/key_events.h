@@ -4,7 +4,6 @@
 #include "input/inputs.h"
 
 void key_events_init(void);
-void register_key_events(void);
 void report_key_events(const Inputs *inputs);
 
 #endif

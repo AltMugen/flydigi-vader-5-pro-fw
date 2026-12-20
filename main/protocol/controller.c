@@ -33,8 +33,6 @@ void protocol_init(void)
 {
     trace_init();
     key_events_init();
-    register_key_events();
-    init_commands();
 }
 
 void set_output(uint8_t l, uint8_t r)

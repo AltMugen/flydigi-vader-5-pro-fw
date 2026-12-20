@@ -1,23 +1,41 @@
-#include "command.h"
+#include "protocol/command.h"
+#include "base/util.h"
 #include "protocol/diagnostic_commands.h"
+#include "protocol/handlers.h"
 #include <string.h>
 
 typedef struct {
     uint8_t command;
-    CommandHandler handle;
+    Handler *handle;
 } Command;
 
-static Command handlers[64];
-static uint8_t count;
-
-void register_command(uint8_t command, CommandHandler handler)
-{
-    if (!handler || count >= 64)
-        return;
-    handlers[count].command = command;
-    handlers[count].handle = handler;
-    ++count;
-}
+/* Every command the host may send outside the diagnostic range, and what
+ * answers it. */
+static const Command commands[] = {
+    {CMD_KEY_EVENTS, key_command},
+    {CMD_DEVICE_INFO, get_versions},
+    {CMD_SERIAL, get_serial},
+    {CMD_PROTOCOL_VERSIONS, get_protocol_versions},
+    {CMD_PRODUCT, get_product},
+    {CMD_GET_CONTROL, get_control},
+    {CMD_DINPUT_REPORTS, set_dinput},
+    {CMD_VIBRATION, set_rumble},
+    {CMD_SET_CONTROL, set_control},
+    {CMD_HAPTIC_MODE, set_motor},
+    {CMD_HAPTIC_STREAM, timed_feedback},
+    {CMD_REBOOT, reboot},
+    {CMD_POWER_OFF, power_off},
+    {CMD_SERVICE, service_sequence},
+    {CMD_OPTIONS, set_options},
+    {PROFILE_LIST, profile_list},
+    {PROFILE_SELECT, profile_select},
+    {PROFILE_READ, profile_read},
+    {PROFILE_WRITE, profile_write},
+    {PROFILE_SAVE, profile_save},
+    {PROFILE_RESET, profile_reset},
+    {CMD_FACTORY, factory_command},
+    {CMD_MODEL, change_model},
+};
 
 int dispatch_command(const uint8_t *request, uint8_t *reply)
 {
@@ -30,9 +48,9 @@ int dispatch_command(const uint8_t *request, uint8_t *reply)
     const uint8_t *payload;
     if (parse_request(request, &command, &payload, &size) != 0)
         return 0;
-    for (unsigned i = 0; i < count; ++i) {
-        if (handlers[i].command == command)
-            return handlers[i].handle(command, payload, size, reply);
+    for (unsigned i = 0; i < ARRAY_SIZE(commands); ++i) {
+        if (commands[i].command == command)
+            return commands[i].handle(command, payload, size, reply);
     }
     return 0;
 }
@@ -79,14 +97,4 @@ int reply_data(uint8_t command, const void *payload, uint8_t size, uint8_t *repl
 {
     build_reply(command, REPLY_OK, payload, size, reply);
     return REPORT_SIZE;
-}
-
-void init_commands(void)
-{
-    register_device_commands();
-    register_output_commands();
-    register_power_commands();
-    register_settings_commands();
-    register_profile_commands();
-    register_test_commands();
 }

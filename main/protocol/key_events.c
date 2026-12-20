@@ -1,5 +1,6 @@
 #include "protocol/key_events.h"
 #include "protocol/command.h"
+#include "protocol/handlers.h"
 #include "protocol/trace.h"
 #include "input/buttons.h"
 #include <stdbool.h>
@@ -14,7 +15,7 @@ static struct {
     uint8_t previous[4]; /* the buttons of the last pass, as the bytes of their mask */
 } key_events;
 
-static int key_command(uint8_t command, const uint8_t *data, uint8_t size, uint8_t *reply)
+int key_command(uint8_t command, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     char text[MAX_REQUEST];
     memset(text, 0, sizeof(text));
@@ -42,11 +43,6 @@ void key_events_init(void)
     key_events.initialized = false;
     key_events.left_pressed = false;
     key_events.right_pressed = false;
-}
-
-void register_key_events(void)
-{
-    register_command(CMD_KEY_EVENTS, key_command);
 }
 
 static uint32_t event_mask(const Controls *controls)

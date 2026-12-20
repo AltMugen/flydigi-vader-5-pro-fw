@@ -5,6 +5,7 @@
 #include "mapping/format.h"
 #include "profile/current.h"
 #include "protocol/command.h"
+#include "protocol/handlers.h"
 #include "protocol/profile_upload.h"
 #include "protocol/transport.h"
 #include "system/change_queue.h"
@@ -13,15 +14,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-
-enum {
-    PROFILE_LIST = 0xa1,
-    PROFILE_SELECT = 0xa2,
-    PROFILE_READ = 0xa3,
-    PROFILE_WRITE = 0xa4,
-    PROFILE_SAVE = 0xa7,
-    PROFILE_RESET = 0xaf
-};
 
 enum { PAGE_SIZE = REPORT_SIZE - 12 };
 /* The first payload byte of PROFILE_READ and of PROFILE_WRITE. */
@@ -110,7 +102,7 @@ static int write_reply(WriteOp op, ReplyStatus status, uint8_t kind, BlockDigest
     return REPORT_SIZE;
 }
 
-static int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size)
         return reply_status(PROFILE_RESET, REPLY_BAD_LENGTH, reply);
@@ -122,7 +114,7 @@ static int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
     return reply_status(PROFILE_RESET, REPLY_OK, reply);
 }
 
-static int profile_save(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int profile_save(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 2)
         return reply_status(PROFILE_SAVE, REPLY_BAD_LENGTH, reply);
@@ -164,13 +156,13 @@ static void profile_reply(uint8_t *reply)
     build_reply(PROFILE_LIST, REPLY_OK, checksums, sizeof(checksums), reply);
 }
 
-static int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     profile_reply(reply);
     return REPORT_SIZE;
 }
 
-static int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     uint8_t checksums[CHECKSUM_LIST_SIZE];
     if (!size)
@@ -306,7 +298,7 @@ static int abort_upload(uint8_t *reply)
 /* Every operation has one payload size or a smallest one, and a chunk, a
  * splice and a commit need a transfer of the right mode. A request that does
  * not fit is answered as a bad length and leaves the transfer as it was. */
-static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     UploadMode mode = profile_upload()->mode;
     switch (size ? data[0] : NO_OPERATION) {
@@ -394,7 +386,7 @@ static bool ensure_snapshot(uint8_t kind, uint8_t index)
     return true;
 }
 
-static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size >= 4 && data[0] == READ_PAGE) {
         uint8_t kind = data[1];
@@ -424,16 +416,6 @@ static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t 
         return REPORT_SIZE;
     }
     return reply_status(PROFILE_READ, REPLY_BAD_LENGTH, reply);
-}
-
-void register_profile_commands(void)
-{
-    register_command(PROFILE_LIST, profile_list);
-    register_command(PROFILE_SELECT, profile_select);
-    register_command(PROFILE_READ, profile_read);
-    register_command(PROFILE_WRITE, profile_write);
-    register_command(PROFILE_SAVE, profile_save);
-    register_command(PROFILE_RESET, profile_reset);
 }
 
 void notify_mapping(void)

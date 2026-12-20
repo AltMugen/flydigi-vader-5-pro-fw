@@ -1,6 +1,7 @@
 #include "protocol/factory_commands.h"
 #include "input/calibration.h"
 #include "protocol/command.h"
+#include "protocol/handlers.h"
 #include "protocol/trace.h"
 #include "protocol/transport.h"
 #include "system/device.h"
@@ -17,7 +18,7 @@ static struct {
     uint8_t model_command;
 } factory_commands;
 
-static int change_model(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int change_model(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size != 1)
         return reply_status(CMD_MODEL, REPLY_BAD_LENGTH, reply);
@@ -39,7 +40,7 @@ static int test_reply(uint8_t *reply, uint8_t op, uint8_t value)
     return reply_data(CMD_FACTORY, result, sizeof(result), reply);
 }
 
-static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size)
         return test_error(reply, REPLY_BAD_LENGTH);
@@ -99,12 +100,6 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
         default:
             return test_error(reply, REPLY_UNKNOWN);
     }
-}
-
-void register_test_commands(void)
-{
-    register_command(CMD_FACTORY, factory_command);
-    register_command(CMD_MODEL, change_model);
 }
 
 bool raw_axes_enabled(void)

@@ -1,5 +1,6 @@
 #include "output.h"
 #include "command.h"
+#include "protocol/handlers.h"
 #include "protocol/trace.h"
 #include "haptics/commands.h"
 #include "system/settings.h"
@@ -14,7 +15,7 @@ static uint16_t timeout, interval, timed_reports;
 static uint8_t reports;
 static uint8_t first = 1;
 
-static int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     uint8_t state[5] = {0};
     state[0] = claimed;
@@ -23,7 +24,7 @@ static int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *
     return REPORT_SIZE;
 }
 
-static int timed_feedback(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int timed_feedback(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 25)
         return 0;
@@ -35,7 +36,7 @@ static int timed_feedback(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_
     return 0;
 }
 
-static int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 2 || !data || claimed)
         return 0;
@@ -46,7 +47,7 @@ static int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *r
     return 0;
 }
 
-static int set_motor(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int set_motor(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 3) {
         build_reply(CMD_HAPTIC_MODE, 2, NULL, 0, reply);
@@ -67,7 +68,7 @@ static void rumble(uint8_t left, uint8_t right)
     set_output(left, right);
 }
 
-static int set_rumble(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int set_rumble(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 4)
         return 0;
@@ -102,7 +103,7 @@ static inline void release_control(void)
     changed = 1;
 }
 
-static int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
+int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     uint8_t result[2] = {0};
     if (!size || !data) {
@@ -132,16 +133,6 @@ static int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *
     }
     build_reply(CMD_SET_CONTROL, 0, result, sizeof(result), reply);
     return REPORT_SIZE;
-}
-
-void register_output_commands(void)
-{
-    register_command(CMD_GET_CONTROL, get_control);
-    register_command(CMD_DINPUT_REPORTS, set_dinput);
-    register_command(CMD_VIBRATION, set_rumble);
-    register_command(CMD_SET_CONTROL, set_control);
-    register_command(CMD_HAPTIC_MODE, set_motor);
-    register_command(CMD_HAPTIC_STREAM, timed_feedback);
 }
 
 uint8_t third_party_active(void)
