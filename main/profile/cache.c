@@ -5,6 +5,18 @@
 #include "storage/records.h"
 #include <string.h>
 
+/* A mapping record as flash keeps it. */
+typedef struct __attribute__((packed)) {
+    uint16_t size; /* of the whole record */
+    uint16_t crc;  /* CRC-16 of the payload */
+    uint8_t payload[];
+} MappingRecord;
+
+_Static_assert(sizeof(MappingRecord) == MAPPING_HEADER, "mapping record envelope");
+
+/* The shortest record that has an envelope and the XMUL magic. */
+enum { MAGIC_SIZE = sizeof(XMUL_MAGIC) - 1, MAPPING_MIN = MAPPING_HEADER + MAGIC_SIZE };
+
 typedef struct {
     int16_t slot;
     uint16_t size;
@@ -20,15 +32,14 @@ static MappingCache cache = {.slot = -1};
 
 MapStatus check_mapping(const uint8_t *data, uint16_t size)
 {
-    if (!data || size < 8 || size > MAPPING_CAPACITY)
+    if (!data || size < MAPPING_MIN || size > MAPPING_CAPACITY)
         return MAP_SIZE;
-    uint16_t length = data[0] | data[1] << 8;
-    if (length != size)
+    const MappingRecord *record = (const void *)data;
+    if (record->size != size)
         return MAP_SIZE;
-    if (data[4] != 'X' || data[5] != 'M' || data[6] != 'U' || data[7] != 'L')
+    if (memcmp(record->payload, XMUL_MAGIC, MAGIC_SIZE) != 0)
         return MAP_INVALID;
-    uint16_t crc = data[2] | data[3] << 8;
-    return crc == crc16(data + MAPPING_HEADER, size - MAPPING_HEADER) ? MAP_OK : MAP_INVALID;
+    return record->crc == crc16(record->payload, size - MAPPING_HEADER) ? MAP_OK : MAP_INVALID;
 }
 
 MapStatus validate_mapping(const uint8_t *data, uint16_t size)
@@ -137,12 +148,9 @@ void seal_mapping(uint8_t *data, uint16_t length)
 {
     if (!data)
         return;
-    uint16_t size = length + MAPPING_HEADER;
-    data[0] = size;
-    data[1] = size >> 8;
-    uint16_t crc = crc16(data + MAPPING_HEADER, length);
-    data[2] = crc;
-    data[3] = crc >> 8;
+    MappingRecord *record = (void *)data;
+    record->size = length + MAPPING_HEADER;
+    record->crc = crc16(record->payload, length);
 }
 
 static MapStatus upgrade(uint16_t *size)
