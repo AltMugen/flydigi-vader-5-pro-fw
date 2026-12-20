@@ -50,6 +50,63 @@ static int test_reply(uint8_t *reply, uint8_t op, uint8_t value)
     return reply_data(CMD_FACTORY, result, sizeof(result), reply);
 }
 
+static int leave_factory(uint8_t *reply)
+{
+    if (factory_commands.model_command)
+        return test_error(reply, REPLY_UNAVAILABLE);
+    factory_set_raw_axes(false);
+    request_calibration_cancel();
+    factory_mouse_reset();
+    set_startup_stage(STAGE_NORMAL);
+    trace_log("mbx U FA exit");
+    return test_reply(reply, FACTORY_EXIT, 0);
+}
+
+static int calibrate(uint8_t length, uint8_t value, uint8_t *reply)
+{
+    if (!length)
+        return test_error(reply, REPLY_BAD_LENGTH);
+    if (value != CALIBRATION_BEGIN && value != CALIBRATION_END)
+        return test_error(reply, REPLY_BAD_VALUE);
+    if (startup_stage() != STAGE_FACTORY)
+        return test_error(reply, REPLY_UNAVAILABLE);
+    factory_queue_command(FACTORY_CALIBRATE, value);
+    if (value == CALIBRATION_END)
+        return 0; /* process_signals() answers with the result */
+    return test_reply(reply, FACTORY_CALIBRATE, value);
+}
+
+/* FACTORY_LED and FACTORY_RAW_AXES: a value for factory.c to act on. */
+static int queue_value(uint8_t op, uint8_t length, uint8_t value, uint8_t *reply)
+{
+    if (!length)
+        return test_error(reply, REPLY_BAD_LENGTH);
+    if (op == FACTORY_LED && value > LAST_TEST_COLOR)
+        return test_error(reply, REPLY_BAD_VALUE);
+    factory_queue_command(op, value);
+    return test_reply(reply, op, value);
+}
+
+static int change_test_model(uint8_t size, uint8_t model, uint8_t *reply)
+{
+    if (size != 2)
+        return test_error(reply, REPLY_BAD_LENGTH);
+    if (startup_stage() != STAGE_FACTORY || factory_commands.model_command || model_pending())
+        return test_error(reply, REPLY_UNAVAILABLE);
+    factory_commands.model_command = CMD_FACTORY;
+    request_model(model);
+    return 0;
+}
+
+static int drive_motors(const uint8_t *data, uint8_t size, uint8_t *reply)
+{
+    const MotorsRequest *motors = (const MotorsRequest *)data;
+    if (size < sizeof *motors)
+        return test_error(reply, REPLY_BAD_LENGTH);
+    factory_queue_motors(motors->left, motors->right, motors->lt, motors->rt);
+    return 0;
+}
+
 int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size)
@@ -63,52 +120,19 @@ int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *rep
             trace_log("mbx U FA enter");
             return test_reply(reply, op, 0);
         case FACTORY_EXIT:
-            if (factory_commands.model_command)
-                return test_error(reply, REPLY_UNAVAILABLE);
-            factory_set_raw_axes(false);
-            request_calibration_cancel();
-            factory_mouse_reset();
-            set_startup_stage(STAGE_NORMAL);
-            trace_log("mbx U FA exit");
-            return test_reply(reply, op, 0);
+            return leave_factory(reply);
         case FACTORY_CALIBRATE:
-            if (!length)
-                return test_error(reply, REPLY_BAD_LENGTH);
-            if (value != CALIBRATION_BEGIN && value != CALIBRATION_END)
-                return test_error(reply, REPLY_BAD_VALUE);
-            if (startup_stage() != STAGE_FACTORY)
-                return test_error(reply, REPLY_UNAVAILABLE);
-            factory_queue_command(op, value);
-            if (value == CALIBRATION_END)
-                return 0; /* process_signals() answers with the result */
-            return test_reply(reply, op, value);
+            return calibrate(length, value, reply);
         case FACTORY_LED:
         case FACTORY_RAW_AXES:
-            if (!length)
-                return test_error(reply, REPLY_BAD_LENGTH);
-            if (op == FACTORY_LED && value > LAST_TEST_COLOR)
-                return test_error(reply, REPLY_BAD_VALUE);
-            factory_queue_command(op, value);
-            return test_reply(reply, op, value);
+            return queue_value(op, length, value, reply);
         case FACTORY_RESET:
             factory_queue_command(op, 0);
             return test_reply(reply, op, 0);
         case FACTORY_MODEL:
-            if (size != 2)
-                return test_error(reply, REPLY_BAD_LENGTH);
-            if (startup_stage() != STAGE_FACTORY || factory_commands.model_command ||
-                model_pending())
-                return test_error(reply, REPLY_UNAVAILABLE);
-            factory_commands.model_command = CMD_FACTORY;
-            request_model(value);
-            return 0;
-        case FACTORY_MOTORS: {
-            const MotorsRequest *motors = (const MotorsRequest *)data;
-            if (size < sizeof *motors)
-                return test_error(reply, REPLY_BAD_LENGTH);
-            factory_queue_motors(motors->left, motors->right, motors->lt, motors->rt);
-            return 0;
-        }
+            return change_test_model(size, value, reply);
+        case FACTORY_MOTORS:
+            return drive_motors(data, size, reply);
         default:
             return test_error(reply, REPLY_UNKNOWN);
     }
