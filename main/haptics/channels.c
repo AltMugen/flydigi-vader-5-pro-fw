@@ -34,7 +34,7 @@ static const uint8_t min_length[2][TRIGGER_MODES] = {
     },
 };
 
-int check_parameters(bool grip, uint8_t mode, uint8_t length)
+HapticStatus check_parameters(bool grip, uint8_t mode, uint8_t length)
 {
     if (mode >= (grip ? GRIP_MODES : TRIGGER_MODES))
         return HAPTIC_BAD_MODE;
@@ -43,13 +43,15 @@ int check_parameters(bool grip, uint8_t mode, uint8_t length)
     return HAPTIC_OK;
 }
 
-static int set_channel(Side side, bool grip, uint8_t mode, const uint8_t *data, uint8_t size)
+/* Not inlined: the emulator tests put their own in its place. */
+__attribute__((noinline)) static HapticStatus set_channel(Side side, bool grip, uint8_t mode,
+                                                          const uint8_t *data, uint8_t size)
 {
     if (side >= SIDES)
         return HAPTIC_BAD_CHANNEL;
     if (grip && mode == GRIP_STREAM && !channels.grip_stream)
         return HAPTIC_UNAVAILABLE;
-    int status = check_parameters(grip, mode, size);
+    HapticStatus status = check_parameters(grip, mode, size);
     if (status)
         return status;
     if (grip) {
@@ -117,9 +119,9 @@ static int set_channel(Side side, bool grip, uint8_t mode, const uint8_t *data, 
             refresh_stream_gains();
             break;
         case TRIGGER_EFFECT: {
-            int result = player_select(side, data[0], data[1], data[2], data[3]);
-            if (result)
-                return result;
+            PlayerStatus selected = player_select(side, data[0], data[1], data[2], data[3]);
+            if (selected != PLAYER_OK)
+                return (HapticStatus)selected; /* the number goes to the host as it is */
             channel->mode = TRIGGER_EFFECT;
             memcpy(channel->parameters, data, 4);
             break;
@@ -147,16 +149,14 @@ bool parse_channel(uint8_t channel, Target *target)
     return (target->grip || !group) && which <= HAPTIC_BOTH;
 }
 
-/* The first side that refuses the effect ends the call, so a refusal on the
- * right leaves the left changed. */
-static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters,
-                               uint8_t size)
+HapticStatus set_channel_mode(uint8_t channel, uint8_t mode, const uint8_t *parameters,
+                              uint8_t size)
 {
     Target target;
     if (!parse_channel(channel, &target))
         return HAPTIC_BAD_CHANNEL;
     for (uint8_t i = 0; i < target.count; ++i) {
-        int result = set_channel(target.sides[i], target.grip, mode, parameters, size);
+        HapticStatus result = set_channel(target.sides[i], target.grip, mode, parameters, size);
         if (result)
             return result;
     }
@@ -164,10 +164,10 @@ static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *par
     return HAPTIC_OK;
 }
 
-static inline int apply_grip(Side side, const HapticProfile *profile)
+void load_grip(Side side, const HapticProfile *profile)
 {
     if (side >= SIDES || !profile)
-        return HAPTIC_BAD_CHANNEL;
+        return;
 
     uint8_t target = side ? HAPTIC_GRIP | HAPTIC_RIGHT : HAPTIC_GRIP | HAPTIC_LEFT;
     uint8_t mode;
@@ -179,12 +179,7 @@ static inline int apply_grip(Side side, const HapticProfile *profile)
         mode = profile->grips[side].mode;
         level = &profile->grips[side].level;
     }
-    return apply_effect(target, mode, level, 1);
-}
-
-void load_grip(Side side, const HapticProfile *profile)
-{
-    apply_grip(side, profile);
+    set_channel_mode(target, mode, level, 1);
 }
 
 /* The effect that a profile's trigger preset stands for. A type that has
@@ -200,10 +195,10 @@ static const Preset presets[] = {
     [4] = {TRIGGER_EFFECT, 4, {0, 180, 20, 1}},
 };
 
-static inline int apply_trigger(Side side, const HapticProfile *profile)
+void load_trigger(Side side, const HapticProfile *profile)
 {
     if (side >= SIDES || !profile)
-        return HAPTIC_BAD_CHANNEL;
+        return;
 
     const TriggerEffect *effect = &profile->triggers[side];
     uint8_t type = profile->presets[side].type;
@@ -211,23 +206,14 @@ static inline int apply_trigger(Side side, const HapticProfile *profile)
         effect = &channels.overrides.triggers[side];
     } else if (type < ARRAY_SIZE(presets) && presets[type].size) {
         const Preset *preset = &presets[type];
-        return set_effect(side, preset->mode, preset->parameters, preset->size);
+        set_channel_mode(side, preset->mode, preset->parameters, preset->size);
+        return;
     }
-    return set_effect(side, effect->mode, effect->parameters, sizeof effect->parameters);
-}
-
-void load_trigger(Side side, const HapticProfile *profile)
-{
-    apply_trigger(side, profile);
-}
-
-int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size)
-{
-    return apply_effect(channel, mode, parameters, size);
+    set_channel_mode(side, effect->mode, effect->parameters, sizeof effect->parameters);
 }
 
 /* Goes back to what the profile says on each side of the target. */
-static int clear_override(const Target *target)
+static void clear_override(const Target *target)
 {
     const HapticProfile *profile = haptic_profile();
     for (uint8_t i = 0; i < target->count; ++i) {
@@ -245,19 +231,18 @@ static int clear_override(const Target *target)
             load_trigger(side, profile);
         }
     }
-    return HAPTIC_OK;
 }
 
 /* An override is kept only once the channel has taken the effect. */
-static int override_grip(uint8_t channel, const Target *target, uint8_t mode,
-                         const uint8_t *parameters, uint8_t size)
+static HapticStatus override_grip(uint8_t channel, const Target *target, uint8_t mode,
+                                  const uint8_t *parameters, uint8_t size)
 {
     if (mode != GRIP_STREAM)
         return HAPTIC_BAD_MODE;
     if (!parameters || check_parameters(true, mode, size) != HAPTIC_OK)
         return HAPTIC_TOO_SHORT;
 
-    int result = set_effect(channel, mode, parameters, size);
+    HapticStatus result = set_channel_mode(channel, mode, parameters, size);
     if (result)
         return result;
 
@@ -270,15 +255,15 @@ static int override_grip(uint8_t channel, const Target *target, uint8_t mode,
     return HAPTIC_OK;
 }
 
-static int override_trigger(uint8_t channel, const Target *target, uint8_t mode,
-                            const uint8_t *parameters, uint8_t size)
+static HapticStatus override_trigger(uint8_t channel, const Target *target, uint8_t mode,
+                                     const uint8_t *parameters, uint8_t size)
 {
     if (mode != TRIGGER_STREAM && mode != TRIGGER_EFFECT)
         return HAPTIC_BAD_MODE;
     if (!parameters || check_parameters(false, mode, size) != HAPTIC_OK)
         return HAPTIC_TOO_SHORT;
 
-    int result = set_effect(channel, mode, parameters, size);
+    HapticStatus result = set_channel_mode(channel, mode, parameters, size);
     if (result)
         return result;
 
@@ -295,13 +280,16 @@ static int override_trigger(uint8_t channel, const Target *target, uint8_t mode,
 }
 
 /* Mode 0 ends an override, whichever motors the channel names. */
-int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size)
+HapticStatus override_channel_mode(uint8_t channel, uint8_t mode, const uint8_t *parameters,
+                                   uint8_t size)
 {
     Target target;
     if (!parse_channel(channel, &target))
         return HAPTIC_BAD_CHANNEL;
-    if (!mode)
-        return clear_override(&target);
+    if (!mode) {
+        clear_override(&target);
+        return HAPTIC_OK;
+    }
     if (target.grip)
         return override_grip(channel, &target, mode, parameters, size);
     return override_trigger(channel, &target, mode, parameters, size);

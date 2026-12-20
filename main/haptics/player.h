@@ -22,7 +22,7 @@ typedef struct {
 } TriggerProgram;
 
 /* Why player_select() loaded nothing. channels.c passes the number on next to
- * its HapticError codes, and the host's trace prints it. */
+ * its HapticStatus codes, and the host's trace prints it. */
 typedef enum {
     PLAYER_OK = 0,
     PLAYER_BAD_SIDE = -1, /* not HAPTIC_LEFT, HAPTIC_RIGHT or HAPTIC_BOTH */

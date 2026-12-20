@@ -124,8 +124,8 @@ int set_motor(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
         build_reply(CMD_HAPTIC_MODE, 2, NULL, 0, reply);
         return REPORT_SIZE;
     }
-    int rc = motor_control(data, size);
+    HapticStatus rc = motor_control(data, size);
     trace_log("MOT53 area=%u target=%02X mode=%u rc=%d", data[0], data[1], data[2], rc);
-    build_reply(CMD_HAPTIC_MODE, rc != 0, NULL, 0, reply);
+    build_reply(CMD_HAPTIC_MODE, rc != HAPTIC_OK, NULL, 0, reply);
     return REPORT_SIZE;
 }

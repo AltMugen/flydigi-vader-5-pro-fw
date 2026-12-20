@@ -1,5 +1,4 @@
 #include "haptics/commands.h"
-#include "haptics/channels.h"
 #include "haptics/haptics.h"
 #include "haptics/notify.h"
 #include "haptics/required.h"
@@ -9,7 +8,13 @@
 #include "base/motors.h"
 #include <string.h>
 
-int motor_control(const uint8_t *data, uint8_t size)
+/* The first byte of command 0x53: what the mode is for. */
+enum {
+    AREA_PROFILE = 0, /* the selected slot's profile, which is edited and saved */
+    AREA_OVERRIDE = 1 /* until the host ends it or the controller restarts */
+};
+
+HapticStatus motor_control(const uint8_t *data, uint8_t size)
 {
     if (!data || size < 3)
         return HAPTIC_BAD_CHANNEL;
@@ -20,12 +25,12 @@ int motor_control(const uint8_t *data, uint8_t size)
      * reads it. Only an override refuses it. */
     Target target;
     (void)parse_channel(channel, &target);
-    int status = check_parameters(target.grip, mode, length);
+    HapticStatus status = check_parameters(target.grip, mode, length);
     if (status)
         return status;
-    if (area == 1)
-        return override_effect(channel, mode, parameters, length);
-    if (area)
+    if (area == AREA_OVERRIDE)
+        return override_channel_mode(channel, mode, parameters, length);
+    if (area != AREA_PROFILE)
         return HAPTIC_UNAVAILABLE;
 
     uint8_t group = target.grip ? UPDATE_GRIPS : UPDATE_TRIGGERS;

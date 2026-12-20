@@ -13,9 +13,9 @@
  * motors. */
 enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };
 
-/* Why an effect was not taken. The functions that give one return int,
- * because a PlayerStatus of player_select() is passed on among them, and the
- * host's trace prints the number. */
+/* Whether a mode was taken, or why not. The host's trace prints the number. A
+ * refusal of player_select() is passed on with its own number, so -1 to -3 in
+ * TRIGGER_EFFECT can also be a PlayerStatus. */
 typedef enum {
     HAPTIC_OK = 0,
     HAPTIC_BAD_CHANNEL = -1, /* no such motor, or no command to read one from */
@@ -23,7 +23,7 @@ typedef enum {
     HAPTIC_TOO_SHORT = -3,   /* the mode needs more parameter bytes than came */
     HAPTIC_UNAVAILABLE = -4, /* no grip stream in this build, or no such storage area */
     HAPTIC_NOT_STORED = -5   /* a mode a profile cannot keep */
-} HapticError;
+} HapticStatus;
 
 typedef enum { GRIP_OFF, GRIP_WAVE, GRIP_STREAM } GripMode;
 
@@ -54,10 +54,10 @@ typedef struct {
 } GripChannel;
 
 typedef struct {
-    /* What plays now. set_effect() writes them. */
+    /* What plays now. set_channel_mode() writes them. */
     TriggerChannel trigger[SIDES];
     GripChannel grip[SIDES];
-    /* What a host set with override_effect(), in the shape of a profile, and
+    /* What a host set with override_channel_mode(), in the shape of a profile, and
      * the sides that play it instead of the profile. */
     HapticProfile overrides;
     bool custom_trigger[SIDES], custom_grip[SIDES];
@@ -80,14 +80,23 @@ bool parse_channel(uint8_t channel, Target *target);
 
 /* HAPTIC_BAD_MODE when the group has no such mode, HAPTIC_TOO_SHORT when the
  * mode reads more parameter bytes than length. */
-int check_parameters(bool grip, uint8_t mode, uint8_t length);
+HapticStatus check_parameters(bool grip, uint8_t mode, uint8_t length);
 
 /* Every channel plays its start-up mode and no override is set. */
 void channels_init(void);
+/* Put a channel in the mode its profile names, or in the host's override when
+ * it has one. */
 void load_grip(Side side, const HapticProfile *profile);
 void load_trigger(Side side, const HapticProfile *profile);
-int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
-int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
+/* Puts the channels a command's channel byte names in a mode, a TriggerMode or
+ * a GripMode, until the profile is loaded again. The first side that refuses
+ * ends the call, so a refusal on the right leaves the left changed. */
+HapticStatus set_channel_mode(uint8_t channel, uint8_t mode, const uint8_t *parameters,
+                              uint8_t size);
+/* The same, and kept across a reload of the profile until mode 0 ends it. Only
+ * the stream modes and TRIGGER_EFFECT can be overrides. */
+HapticStatus override_channel_mode(uint8_t channel, uint8_t mode, const uint8_t *parameters,
+                                   uint8_t size);
 TriggerMode trigger_mode(Side side);
 GripMode grip_mode(Side side);
 uint32_t trigger_threshold(Side side);

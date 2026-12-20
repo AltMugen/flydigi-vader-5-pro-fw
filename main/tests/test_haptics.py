@@ -304,7 +304,7 @@ def check_motor_test(fw):
         return fw.call(sym("motor_test_command"), op, level)
 
     effects, gains, grips = [], [], []
-    fw.stub(sym("set_effect"), lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
+    fw.stub(sym("set_channel_mode"), lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
     fw.stub(sym("motor_stream_set_gains"), lambda *args: gains.append(args), 4)
     grip_stream = 0
     fw.stub(sym("has_grip_stream"), lambda: grip_stream, 0)
@@ -442,7 +442,7 @@ def check_motor_commands(fw):
     fw.cpu.mem_write(BUFFER, profile)
     fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.slot"), b"\x03")
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
-    fw.stub(sym("override_effect"), lambda *args: calls.append(args), 4)
+    fw.stub(sym("override_channel_mode"), lambda *args: calls.append(args), 4)
     fw.stub(sym("refresh_haptics"), lambda group: calls.append(group), 1)
 
     def save(key, address, size, delay):
@@ -514,7 +514,7 @@ def check_overrides(fw):
     fw.cpu.mem_write(BUFFER + 32, data)
 
     def apply(channel, mode, size, address=BUFFER + 32):
-        return fw.call(sym("override_effect"), channel, mode, address, size)
+        return fw.call(sym("override_channel_mode"), channel, mode, address, size)
 
     for channel in range(256):
         if channel not in (0, 1, 2, 16, 17, 18):

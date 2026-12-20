@@ -45,8 +45,8 @@ static void test_channels(void)
 {
     uint8_t triggers[4] = {0, 5, 64, 0};
     uint8_t grips[2] = {64, 0};
-    set_effect(HAPTIC_BOTH, TRIGGER_STREAM, triggers, sizeof triggers);
-    set_effect(HAPTIC_GRIP | HAPTIC_BOTH, GRIP_STREAM, grips, sizeof grips);
+    set_channel_mode(HAPTIC_BOTH, TRIGGER_STREAM, triggers, sizeof triggers);
+    set_channel_mode(HAPTIC_GRIP | HAPTIC_BOTH, GRIP_STREAM, grips, sizeof grips);
 }
 
 /* Drives the grips straight, past grips.c, unless they take their samples from
