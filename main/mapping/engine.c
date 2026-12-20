@@ -10,6 +10,12 @@
 /* What the engine runs with until a mapping is loaded. */
 enum { DEFAULT_VERSION = 5, DEFAULT_HOLD_MS = 300, DEFAULT_DOUBLE_MS = 200 };
 
+/* What the engine works on. Only this file names the three; every stage gets
+ * the ones it needs as arguments. */
+static MappingRuntime runtime;       /* what the keys and their actions carry between samples */
+static MappingConfig mapping_config; /* the loaded blob; load_mapping() replaces it */
+static MappingLayer layer;           /* the layer in use, expanded from the blob */
+
 static bool ready; /* engine_reset() has run; nothing steps or loads before it */
 
 /* Put the runtime, the configuration and the expanded layer back to what they
@@ -25,7 +31,7 @@ void engine_reset(void)
     mapping_config.double_ms = DEFAULT_DOUBLE_MS;
     mapping_config.layer_count = 1;
     mapping_config.slot_count = 1;
-    clear_layer();
+    clear_layer(&layer);
     ready = true;
     reset_buttons(&runtime, &mapping_config);
     curves_init();
@@ -90,10 +96,10 @@ MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t 
     /* One sample, in order: sample the keys, shape the axes with the curves,
      * run the action stages (sources, bindings, events, layer switch, timers,
      * suppression, merge; see process_actions()), then map the tilt. */
-    sample_keys(input);
-    apply_curves(input, out, elapsed);
-    process_actions(input, out, elapsed);
-    tilt_apply(input, out, elapsed);
+    sample_keys(&runtime, input);
+    process_curves(&runtime, input, out, elapsed);
+    process_actions(&runtime, &mapping_config, &layer, input, out, elapsed);
+    tilt_apply(&runtime, input, out, elapsed);
     return MAPPING_OK;
 }
 
@@ -105,7 +111,8 @@ MappingStatus engine_load(const uint8_t *data, uint32_t size)
         return MAPPING_NO_DATA;
     if (!size)
         return MAPPING_EMPTY;
-    return load_mapping(&mapping_config, data, size) ? MAPPING_OK : MAPPING_REFUSED;
+    return load_mapping(&runtime, &mapping_config, &layer, data, size) ? MAPPING_OK
+                                                                       : MAPPING_REFUSED;
 }
 
 static const MappingVersion version = {1, 10, "Oct 30 2026 17:00:56", "standard", 16, 4};

@@ -4,8 +4,6 @@
 #include "mapping/tilt.h"
 #include "mapping/zones.h"
 
-MappingRuntime runtime;
-
 /* An analog trigger counts as a key. It has separate press and release
  * thresholds, on the 10-bit scale of MappingInput. */
 enum { TRIGGER_PRESS = 560, TRIGGER_RELEASE = 464 };

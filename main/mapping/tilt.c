@@ -1,5 +1,4 @@
 #include "mapping/tilt.h"
-#include "mapping/config.h"
 #include "mapping/curves.h"
 #include "mapping/runtime.h"
 #include "base/axis_math.h"
@@ -63,16 +62,16 @@ void tilt_configure(const TiltMapping *mapping)
 
 enum { MASK_LT = 1, MASK_RT = 2, MASK_LEFT = 4, MASK_RIGHT = 8 };
 
-void mask_axes(FrameResult *out)
+void mask_axes(const MappingLayer *layer, FrameResult *out)
 {
-    uint8_t mask = layer.id < 4 ? tilt_mapping.suppressed[layer.id] : 0;
-    if (!layer.triggers[LEFT].enabled || !layer.triggers[LEFT].count)
+    uint8_t mask = layer->id < 4 ? tilt_mapping.suppressed[layer->id] : 0;
+    if (!layer->triggers[LEFT].enabled || !layer->triggers[LEFT].count)
         mask &= ~MASK_LT;
-    if (!layer.triggers[RIGHT].enabled || !layer.triggers[RIGHT].count)
+    if (!layer->triggers[RIGHT].enabled || !layer->triggers[RIGHT].count)
         mask &= ~MASK_RT;
-    if (!layer.sticks[LEFT].enabled || !layer.sticks[LEFT].count)
+    if (!layer->sticks[LEFT].enabled || !layer->sticks[LEFT].count)
         mask &= ~MASK_LEFT;
-    if (!layer.sticks[RIGHT].enabled || !layer.sticks[RIGHT].count)
+    if (!layer->sticks[RIGHT].enabled || !layer->sticks[RIGHT].count)
         mask &= ~MASK_RIGHT;
     if (tilt_mapping.mouse_enabled && tilt_mapping.exclusive)
         mask |= tilt_mapping.mouse_stick ? MASK_RIGHT : MASK_LEFT;
@@ -103,13 +102,13 @@ static bool has_tilt(void)
     return false;
 }
 
-static bool tilt_active(const MappingInput *input)
+static bool tilt_active(MappingRuntime *rt, const MappingInput *input)
 {
     if (!tilt_mapping.gated)
         return true;
     bool active = false;
     for (uint8_t i = 0; i < tilt_mapping.key_count; ++i) {
-        bool down = button_down(&runtime, input, tilt_mapping.key[i]);
+        bool down = button_down(rt, input, tilt_mapping.key[i]);
         if (tilt_mapping.toggle[i]) {
             if (down && !tilt_state.previous[i])
                 tilt_state.latched[i] = !tilt_state.latched[i];
@@ -150,9 +149,9 @@ static unsigned apply_left_tilt(int16_t *axes, int32_t x, int32_t y)
     return 0;
 }
 
-void tilt_apply(const MappingInput *input, FrameResult *out, uint32_t elapsed)
+void tilt_apply(MappingRuntime *rt, const MappingInput *input, FrameResult *out, uint32_t elapsed)
 {
-    if (has_tilt() && tilt_active(input)) {
+    if (has_tilt() && tilt_active(rt, input)) {
         int32_t x = tilt_deflection(input, tilt_mapping.axis_x, tilt_mapping.invert & 1);
         int32_t y = tilt_deflection(input, tilt_mapping.axis_y, (tilt_mapping.invert >> 1) & 1);
         unsigned offset = apply_left_tilt(out->sticks, x, y);

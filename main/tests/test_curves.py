@@ -307,12 +307,12 @@ def check_gyro_keys(fw):
     previous = [0] * 4
     latched = [0] * 4
 
-    def key_down(address, code):
-        assert address == BUFFER
+    def key_down(runtime, address, code):
+        assert (runtime, address) == (BUFFER + 64, BUFFER)
         calls.append(code)
         return int(code in pressed)
 
-    fw.stub(0x08000440, key_down, 2)
+    fw.stub(0x08000440, key_down, 3)
     fw.cpu.mem_write(state, bytes(9))
 
     def step(enable=1, target=2, reader=0x08000441, samples=BUFFER):
@@ -333,7 +333,7 @@ def check_gyro_keys(fw):
                 else:
                     active |= down
                 previous[i] = down
-        fw.call(sym("select_curve_input"), reader, samples)
+        fw.call(sym("select_curve_input"), reader, BUFFER + 64, samples)
         assert calls == expected
         assert fw.cpu.mem_read(state, 9) == bytes([active, *latched, *previous])
 
@@ -472,7 +472,7 @@ def check_feedback(fw):
 
 
 def check_motion_output(fw):
-    frame, out = BUFFER, BUFFER + 64
+    frame, out, runtime = BUFFER, BUFFER + 64, sym("runtime")
     sticks = out + field("FrameResult.sticks")
     samples = []
 
@@ -493,7 +493,7 @@ def check_motion_output(fw):
             fw.cpu.mem_write(frame + field("MappingInput.buttons"), struct.pack("<I", buttons))
             axes = [10, -10, 20, -20]
             fw.cpu.mem_write(sticks, struct.pack("<4h", *axes))
-            fw.call(sym("tilt_apply"), frame, out, 1)
+            fw.call(sym("tilt_apply"), runtime, frame, out, 1)
             if active:
                 axes[2 * stick:2 * stick + 2] = [32767, -32768]
             assert list(struct.unpack("<4h", fw.cpu.mem_read(sticks, 8))) == axes
@@ -502,7 +502,7 @@ def check_motion_output(fw):
     def move(x, y, elapsed, expected):
         fw.cpu.mem_write(frame + field("MappingInput.sticks"), struct.pack("<4h", 0, 0, x, y))
         fw.cpu.mem_write(out, bytes(field("FrameResult")))
-        fw.call(sym("tilt_apply"), frame, out, elapsed)
+        fw.call(sym("tilt_apply"), runtime, frame, out, elapsed)
         assert struct.unpack("<bb", fw.cpu.mem_read(out + field("FrameResult.extra.mouse.dx"), 2)) == expected
         assert fw.cpu.mem_read(out + field("FrameResult.extra.has_mouse"), 1)[0] == any(expected)
 
@@ -555,7 +555,7 @@ def check_motion(fw):
     fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.enabled"), b"\1")
     fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.options.target"), b"\1")
     fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.stick_x"), struct.pack("<hh", -11, 12))
-    fw.call(sym("mask_axes"), output)
+    fw.call(sym("mask_axes"), LAYER, output)
     assert struct.unpack("<4hHHH", fw.cpu.mem_read(output, 14)) == (-11, 12, 0, 0, 5, 0, 0)
     assert load(end, version=9)
     assert not fw.call(sym("tilt_mapped"))

@@ -1,9 +1,9 @@
 #ifndef MAIN_MAPPING_LAYER_INDEX_H
 #define MAIN_MAPPING_LAYER_INDEX_H
 
-#include "mapping/action.h"
+#include "mapping/layer.h"
 
-void index_modifiers(void);
-void index_layer(const Action *action);
+void index_modifiers(MappingLayer *layer);
+void index_layer(MappingLayer *layer, const Action *action);
 
 #endif

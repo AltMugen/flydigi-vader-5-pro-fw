@@ -5,11 +5,15 @@
 #include "mapping/runtime_state.h"
 #include <stdbool.h>
 
-extern MappingConfig mapping_config;
-extern MappingLayer layer;
+void clear_layer(MappingLayer *layer);
 
-void clear_layer(void);
-bool load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size);
-bool select_layer(uint8_t id);
+/* Checks the blob, replaces the configuration, expands the base layer and
+ * clears what the old mapping held. A blob that fails its checks changes
+ * neither the configuration nor the layer. The blob is not copied. */
+bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, const uint8_t *data,
+                  uint32_t size);
+
+/* Expands a layer of the loaded blob in place of the one in use. */
+bool select_layer(const MappingConfig *config, MappingLayer *layer, uint8_t id);
 
 #endif

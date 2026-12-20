@@ -1,5 +1,4 @@
 #include "mapping/layer_index.h"
-#include "mapping/config.h"
 #include <stdbool.h>
 
 static inline bool consumes_key(const Activator *key)
@@ -13,17 +12,17 @@ static inline bool consumes_key(const Activator *key)
     return false;
 }
 
-void index_modifiers(void)
+void index_modifiers(MappingLayer *layer)
 {
-    layer.consumed = 0;
+    layer->consumed = 0;
     for (int i = 0; i < KEY_COUNT; ++i)
-        layer.keys[i].consumed = 0;
+        layer->keys[i].consumed = 0;
 
-    for (unsigned i = 0; i < layer.activator_count; ++i) {
-        const Activator *key = &layer.activators[i];
+    for (unsigned i = 0; i < layer->activator_count; ++i) {
+        const Activator *key = &layer->activators[i];
         if (consumes_key(key) && key->source < KEY_COUNT) {
-            layer.keys[key->source].consumed = 1;
-            layer.consumed |= 1u << key->source;
+            layer->keys[key->source].consumed = 1;
+            layer->consumed |= 1u << key->source;
         }
     }
 }
@@ -115,8 +114,8 @@ static uint32_t action_bit(int type)
     }
 }
 
-void index_layer(const Action *action)
+void index_layer(MappingLayer *layer, const Action *action)
 {
-    layer.actions |= action_bit(action->type);
-    layer.features |= action_features(action->type);
+    layer->actions |= action_bit(action->type);
+    layer->features |= action_features(action->type);
 }

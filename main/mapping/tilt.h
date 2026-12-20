@@ -3,6 +3,8 @@
 
 #include "mapping/curve.h"
 #include "mapping/engine_io.h"
+#include "mapping/layer.h"
+#include "mapping/runtime_state.h"
 #include <stdbool.h>
 
 typedef struct {
@@ -22,7 +24,7 @@ typedef struct {
 void tilt_configure(const TiltMapping *mapping);
 bool tilt_mapped(void);
 void tilt_reset(void);
-void mask_axes(FrameResult *out);
-void tilt_apply(const MappingInput *input, FrameResult *out, uint32_t elapsed);
+void mask_axes(const MappingLayer *layer, FrameResult *out);
+void tilt_apply(MappingRuntime *rt, const MappingInput *input, FrameResult *out, uint32_t elapsed);
 
 #endif

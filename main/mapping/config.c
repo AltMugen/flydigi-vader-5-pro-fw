@@ -4,29 +4,22 @@
 #include "mapping/curves.h"
 #include "mapping/layer_index.h"
 #include "mapping/layers.h"
-#include "mapping/runtime.h"
 #include "mapping/tilt_load.h"
 #include "mapping/validate.h"
 #include <stdbool.h>
 
-MappingConfig mapping_config;
-MappingLayer layer;
-
-void clear_layer(void)
+void clear_layer(MappingLayer *layer)
 {
-    memset(&layer, 0, sizeof layer);
-    layer.shift_key = KEY_COUNT;
-    memset(layer.activators, 0, sizeof layer.activators);
-    memset(layer.macros, 0, sizeof layer.macros);
-    memset((void *)layer.macro_index, 0, sizeof layer.macro_index);
+    memset(layer, 0, sizeof *layer);
+    layer->shift_key = KEY_COUNT;
+    memset(layer->activators, 0, sizeof layer->activators);
+    memset(layer->macros, 0, sizeof layer->macros);
+    memset((void *)layer->macro_index, 0, sizeof layer->macro_index);
     for (int i = 0; i < KEY_COUNT; ++i) {
-        layer.keys[i].flags = 0;
-        layer.keys[i].consumed = 0;
+        layer->keys[i].flags = 0;
+        layer->keys[i].consumed = 0;
     }
 }
-
-/* The loader keeps the original blob for as long as the slot is active. */
-#define CONFIG_END ((const uint8_t *)(mapping_config.size + mapping_config.address))
 
 static void read_bindings(Activator *key, const uint8_t *record, unsigned width)
 {
@@ -40,7 +33,7 @@ static void read_bindings(Activator *key, const uint8_t *record, unsigned width)
     }
 }
 
-static void read_macro(Macro *macro, const uint8_t *record, unsigned width)
+static void read_macro(MappingLayer *layer, Macro *macro, const uint8_t *record, unsigned width)
 {
     memset(macro, 0, sizeof *macro);
     macro->id = record[0];
@@ -53,7 +46,7 @@ static void read_macro(Macro *macro, const uint8_t *record, unsigned width)
         macro->steps[i].event = step[0];
         memcpy(&macro->steps[i].action, step + 1, width);
         macro->steps[i].time = read_u16(step + 1 + width);
-        index_layer(&macro->steps[i].action);
+        index_layer(layer, &macro->steps[i].action);
     }
 }
 
@@ -78,76 +71,76 @@ static void read_stick(StickZones *stick, const StickSection *section, unsigned 
     }
 }
 
-static void mark_event(uint8_t when, uint8_t source, uint32_t bit)
+static void mark_event(MappingLayer *layer, uint8_t when, uint8_t source, uint32_t bit)
 {
     switch (when) {
         case ON_HOLD:
-            layer.hold |= bit;
-            layer.features |= FEATURE_KEYS;
-            layer.keys[source].hold = 1;
+            layer->hold |= bit;
+            layer->features |= FEATURE_KEYS;
+            layer->keys[source].hold = 1;
             break;
         case ON_PRESS:
         case ON_RELEASE:
-            layer.edge |= bit;
-            layer.features |= FEATURE_KEYS;
-            layer.keys[source].edge = 1;
+            layer->edge |= bit;
+            layer->features |= FEATURE_KEYS;
+            layer->keys[source].edge = 1;
             break;
         case ON_TAP:
         case ON_LONG_PRESS:
         case ON_DOUBLE_PRESS:
-            layer.gesture |= bit;
-            layer.features |= FEATURE_KEYS | FEATURE_GESTURES;
-            layer.keys[source].gesture = 1;
+            layer->gesture |= bit;
+            layer->features |= FEATURE_KEYS | FEATURE_GESTURES;
+            layer->keys[source].gesture = 1;
             if (when == ON_LONG_PRESS)
-                layer.keys[source].long_press = 1;
+                layer->keys[source].long_press = 1;
             else if (when == ON_DOUBLE_PRESS)
-                layer.keys[source].double_press = 1;
+                layer->keys[source].double_press = 1;
             break;
         case ON_TOGGLE:
-            layer.toggle |= bit;
-            layer.features |= FEATURE_KEYS;
-            layer.keys[source].toggle = 1;
+            layer->toggle |= bit;
+            layer->features |= FEATURE_KEYS;
+            layer->keys[source].toggle = 1;
             break;
         default:
             break;
     }
 }
 
-static void index_zones(void)
+static void index_zones(MappingLayer *layer)
 {
     for (Side side = LEFT; side < SIDES; ++side) {
-        const TriggerZones *trigger = &layer.triggers[side];
+        const TriggerZones *trigger = &layer->triggers[side];
         if (trigger->enabled && trigger->count) {
-            layer.features |= FEATURE_TRIGGERS;
+            layer->features |= FEATURE_TRIGGERS;
             for (uint8_t i = 0; i < trigger->count; ++i)
-                index_layer(&trigger->zones[i].action);
+                index_layer(layer, &trigger->zones[i].action);
         }
     }
     for (Side side = LEFT; side < SIDES; ++side) {
-        const StickZones *stick = &layer.sticks[side];
+        const StickZones *stick = &layer->sticks[side];
         if (stick->enabled && stick->count) {
-            layer.features |= FEATURE_STICKS;
+            layer->features |= FEATURE_STICKS;
             for (uint8_t i = 0; i < stick->count && i < XMUL_STICK_ZONES; ++i)
-                index_layer(&stick->zones[i].action);
+                index_layer(layer, &stick->zones[i].action);
         }
     }
 }
 
-static void reset_index(void)
+static void reset_index(MappingLayer *layer)
 {
-    layer.mapped = 0;
-    layer.consumed = 0;
-    memset(layer.keys, 0, sizeof layer.keys);
-    memset(layer.triggers, 0, sizeof layer.triggers);
-    memset(layer.sticks, 0, sizeof layer.sticks);
+    layer->mapped = 0;
+    layer->consumed = 0;
+    memset(layer->keys, 0, sizeof layer->keys);
+    memset(layer->triggers, 0, sizeof layer->triggers);
+    memset(layer->sticks, 0, sizeof layer->sticks);
 
-    layer.hold = 0;
-    layer.edge = 0;
-    layer.gesture = 0;
-    layer.toggle = 0;
-    layer.special = 0;
-    layer.actions = 0;
-    layer.features = 0;
+    layer->hold = 0;
+    layer->edge = 0;
+    layer->gesture = 0;
+    layer->toggle = 0;
+    layer->special = 0;
+    layer->actions = 0;
+    layer->features = 0;
 }
 
 static bool has_special_action(const Action *action)
@@ -173,19 +166,19 @@ static bool has_special_action(const Action *action)
     }
 }
 
-static void index_key(const Activator *key)
+static void index_key(MappingLayer *layer, const Activator *key)
 {
     unsigned source = key->source;
     if (source >= KEY_COUNT)
         return;
     uint32_t bit = 1u << source;
-    layer.mapped |= bit;
+    layer->mapped |= bit;
     for (uint8_t i = 0; i < key->count; ++i) {
         const BindingAction *binding = &key->bindings[i];
-        index_layer(&binding->action);
+        index_layer(layer, &binding->action);
         if (has_special_action(&binding->action))
-            layer.special |= bit;
-        mark_event(binding->when, source, bit);
+            layer->special |= bit;
+        mark_event(layer, binding->when, source, bit);
     }
 }
 
@@ -211,40 +204,40 @@ static void read_trigger(TriggerZones *trigger, const TriggerSection *section, u
 /* Only one layer is expanded at a time. Changing layers replays the slot
  * from the addresses collected by load_mapping(), which has already
  * refused a layer that does not fit. */
-static bool expand_layer(Cursor *cursor, unsigned version)
+static bool expand_layer(MappingLayer *layer, Cursor *cursor, unsigned version)
 {
     LayerHeader header;
     if (!take_layer(cursor, &header))
         return false;
     if (header.activators > XMUL_MAX_ACTIVATORS || header.macros > XMUL_MAX_MACROS)
         return false;
-    layer.id = header.id;
-    layer.mode = header.mode;
-    layer.activator_count = header.activators;
-    layer.macro_count = header.macros;
+    layer->id = header.id;
+    layer->mode = header.mode;
+    layer->activator_count = header.activators;
+    layer->macro_count = header.macros;
 
     unsigned width = action_size(version);
-    reset_index();
+    reset_index(layer);
 
-    memset(layer.activators, 0, sizeof layer.activators);
+    memset(layer->activators, 0, sizeof layer->activators);
     for (uint16_t i = 0; i < header.activators; ++i) {
         const uint8_t *record = take_activator(cursor, version);
         if (!record || record[1] > XMUL_MAX_BINDINGS)
             return false;
-        read_bindings(&layer.activators[i], record, width);
-        index_key(&layer.activators[i]);
+        read_bindings(&layer->activators[i], record, width);
+        index_key(layer, &layer->activators[i]);
     }
 
-    memset(layer.macros, 0, sizeof layer.macros);
-    memset((void *)layer.macro_index, 0, sizeof layer.macro_index);
+    memset(layer->macros, 0, sizeof layer->macros);
+    memset((void *)layer->macro_index, 0, sizeof layer->macro_index);
     for (uint16_t i = 0; i < header.macros; ++i) {
         const uint8_t *record = take_macro(cursor, version);
         if (!record || record[4] > XMUL_MAX_STEPS)
             return false;
-        layer.features |= FEATURE_MACROS;
-        layer.actions |= 1u << 6;
-        read_macro(&layer.macros[i], record, width);
-        layer.macro_index[i] = &layer.macros[i];
+        layer->features |= FEATURE_MACROS;
+        layer->actions |= 1u << 6;
+        read_macro(layer, &layer->macros[i], record, width);
+        layer->macro_index[i] = &layer->macros[i];
     }
 
     if (xmul_has_zones(version)) {
@@ -252,28 +245,28 @@ static bool expand_layer(Cursor *cursor, unsigned version)
         if (!take_zones(cursor, version, &zones))
             return false;
         for (Side side = LEFT; side < SIDES; ++side)
-            read_trigger(&layer.triggers[side], &zones.trigger[side], width);
+            read_trigger(&layer->triggers[side], &zones.trigger[side], width);
         for (Side side = LEFT; side < SIDES; ++side)
-            read_stick(&layer.sticks[side], &zones.stick[side], width);
+            read_stick(&layer->sticks[side], &zones.stick[side], width);
     }
 
-    index_zones();
-    index_modifiers();
+    index_zones(layer);
+    index_modifiers(layer);
     return true;
 }
 
-static bool rebuild_layer(uint8_t id)
+bool select_layer(const MappingConfig *config, MappingLayer *layer, uint8_t id)
 {
-    if (id >= mapping_config.layer_count)
+    if (id >= config->layer_count)
         return false;
 
-    const uint8_t *data = mapping_config.layers[id];
+    const uint8_t *data = config->layers[id];
     if (!data) {
-        clear_layer();
+        clear_layer(layer);
         return true;
     }
-    Cursor cursor = {data, CONFIG_END};
-    return expand_layer(&cursor, mapping_config.version);
+    Cursor cursor = {data, (const uint8_t *)(config->address + config->size)};
+    return expand_layer(layer, &cursor, config->version);
 }
 
 /* Copy what the engine keeps of the header. The engine takes the version as
@@ -296,15 +289,14 @@ static bool read_header(MappingConfig *config, const uint8_t *data, uint32_t siz
     return true;
 }
 
-static bool apply_config(MappingConfig *config)
+static bool apply_config(MappingRuntime *rt, const MappingConfig *config, MappingLayer *layer)
 {
-    mapping_config = *config;
-    if (!rebuild_layer(0))
+    if (!select_layer(config, layer, 0))
         return false;
-    if (!layer.shift_key)
-        layer.shift_key = KEY_COUNT;
-    index_modifiers();
-    reset_actions(&runtime, config, NULL, false);
+    if (!layer->shift_key)
+        layer->shift_key = KEY_COUNT;
+    index_modifiers(layer);
+    reset_actions(rt, config, NULL, false);
     reset_curves();
     return true;
 }
@@ -339,9 +331,10 @@ static bool layer_fits(Cursor *cursor, unsigned version)
     return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
 }
 
-/* The caller's configuration is usually the live one, so it changes only
- * after the whole blob has been checked. */
-bool load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
+/* The caller's configuration is the live one, so it changes only after the
+ * whole blob has been checked. */
+bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, const uint8_t *data,
+                  uint32_t size)
 {
     if (!live || !data)
         return false;
@@ -395,10 +388,5 @@ bool load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
             return false;
     }
     *live = parsed;
-    return apply_config(live);
-}
-
-bool select_layer(uint8_t id)
-{
-    return rebuild_layer(id);
+    return apply_config(rt, live, layer);
 }

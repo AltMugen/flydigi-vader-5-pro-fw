@@ -3,8 +3,6 @@
 
 #include "mapping/runtime_state.h"
 
-extern MappingRuntime runtime;
-
 bool button_down(MappingRuntime *rt, const MappingInput *input, uint8_t key);
 uint32_t button_mask(MappingRuntime *rt, const MappingInput *input);
 void runtime_init(MappingRuntime *rt);

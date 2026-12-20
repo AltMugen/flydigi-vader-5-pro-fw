@@ -358,12 +358,13 @@ def check_macros(fw):
 
 
 def check_engine(fw):
-    runtime, config = sym("runtime"), sym("mapping_config")
+    runtime, config, layer = sym("runtime"), sym("mapping_config"), sym("layer")
     calls = []
     fw.stub(sym("tilt_reset"), lambda: None, 0)
-    fw.stub(sym("clear_layer"), lambda: calls.append("clear"), 0)
+    fw.stub(sym("clear_layer"), lambda target: calls.append("clear" if target == layer else target), 1)
     fw.stub(sym("curves_init"), lambda: calls.append("curves"), 0)
-    fw.stub(sym("load_mapping"), lambda cfg, data, size: int(size == 24 and cfg == config), 3)
+    fw.stub(sym("load_mapping"),
+            lambda *args: int(args == (runtime, config, layer, BUFFER, 24)), 5)
     assert fw.call(sym("engine_load"), BUFFER, 24) == 1
     for _ in range(2):
         fw.call(sym("engine_init"), limit=8000)
@@ -378,7 +379,7 @@ def check_engine(fw):
         assert fw.call(sym("engine_load"), data, size) == expected
     for keys in [0x123, 0x45000, 0x45001, 0]:
         fw.cpu.mem_write(BUFFER + 8, struct.pack("<I", keys))
-        fw.call(sym("sample_keys"), BUFFER)
+        fw.call(sym("sample_keys"), runtime, BUFFER)
         assert fw.cpu.mem_read(runtime + field("MappingRuntime.keys[0].down"), 24 * field("ButtonState"))[::field("ButtonState")] == bytes((keys >> i) & 1 for i in range(24))
 
     size = field("HeldOutputs")
@@ -464,9 +465,9 @@ def check_engine_step(fw):
     calls = []
     mapped = 0
     fw.stub(sym("tilt_mapped"), lambda: mapped, 0)
-    fw.stub(sym("sample_keys"), lambda data: calls.append(("keys", data)), 1)
-    for address, stage in [(sym("apply_curves"), "curves"), (sym("process_actions"), "actions"), (sym("tilt_apply"), "tilt")]:
-        fw.stub(address, lambda *args, stage=stage: calls.append((stage, *args)), 3)
+    config, layer = sym("mapping_config"), sym("layer")
+    for name, count in [("sample_keys", 2), ("process_curves", 4), ("process_actions", 6), ("tilt_apply", 4)]:
+        fw.stub(sym(name), lambda *args, name=name: calls.append((name, *args)), count)
 
     def tick(address, active):
         calls.clear()
@@ -475,9 +476,10 @@ def check_engine_step(fw):
         assert fw.call(step, frame, result, 17) == 0
         fw.cpu.mem_write(address, b"\0")
         if active:
-            assert calls == [("keys", frame)] + [
-                (stage, frame, result, 17) for stage in ("curves", "actions", "tilt")
-            ]
+            assert calls == [("sample_keys", runtime, frame),
+                             ("process_curves", runtime, frame, result, 17),
+                             ("process_actions", runtime, config, layer, frame, result, 17),
+                             ("tilt_apply", runtime, frame, result, 17)]
         else:
             assert not calls and fw.cpu.mem_read(result, 66) == bytes(66)
 
@@ -541,7 +543,7 @@ def check_action_stages(fw):
         if offset is not None:
             fw.cpu.mem_write(runtime + offset, b"\1")
         calls.clear()
-        fw.call(sym("process_actions"), BUFFER, BUFFER + 64, 17)
+        fw.call(sym("process_actions"), runtime, config, layer, BUFFER, BUFFER + 64, 17)
         assert calls == (expected + " mask merge").split(), calls
 
     changed = 0
@@ -786,14 +788,15 @@ def check_layer_switch(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     selected = []
 
-    def select(index):
+    def select(config, target, index):
+        assert (config, target) == (BUFFER, layer)
         selected.append(index)
         return index != 3
 
     def switch():
-        return fw.call(sym("switch_layer"), runtime, BUFFER, BUFFER + 1344, out, limit=10000)
+        return fw.call(sym("switch_layer"), runtime, BUFFER, layer, out, limit=10000)
 
-    fw.stub(sym("select_layer"), select, 1)
+    fw.stub(sym("select_layer"), select, 3)
     for event, leave_edge in ((20, 3), (21, 1)):
         selected.clear()
         # Ignore unrelated and invalid entries. Layer 3 fails to load, so try layer 2.
@@ -835,7 +838,7 @@ def check_modifiers(fw):
             write(entry + 3 + 5 * j, bytes([kind]))
     for count, used in [(len(inputs), {5, 23}), (3, {5}), (0, set())]:
         write(layer + field("MappingLayer.activator_count"), struct.pack("<H", count))
-        fw.call(sym("index_modifiers"))
+        fw.call(sym("index_modifiers"), layer)
         assert read(layer + field("MappingLayer.consumed"), 4) == struct.pack("<I", sum(1 << n for n in used))
         assert read(keys, 24) == bytes(255 if n in used else 191 for n in range(24))
 
@@ -848,7 +851,7 @@ def check_modifiers(fw):
         category, feature = flags.get(kind, (0, 0))
         write(layer + field("MappingLayer.actions"), struct.pack("<IB", 0x80000000, 2))
         write(BUFFER, bytes([kind]))
-        fw.call(sym("index_layer"), BUFFER)
+        fw.call(sym("index_layer"), layer, BUFFER)
         assert read(layer + field("MappingLayer.actions"), 5) == struct.pack("<IB", 0x80000000 | category, 2 | feature)
     print("Modifier passthrough, consumed buttons and action feature masks passed")
 
@@ -997,7 +1000,7 @@ def check_grip_curves(fw):
 
 
 def check_load_mapping(fw):
-    config, layer = BUFFER + 1024, sym("layer")
+    runtime, config, layer = sym("runtime"), BUFFER + 1024, sym("layer")
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
     curves, reset = [], []
     curves_ok = False
@@ -1008,7 +1011,7 @@ def check_load_mapping(fw):
     def load(payload):
         write(BUFFER, payload)
         write(config, b"?" * 48)
-        return fw.call(sym("load_mapping"), config, BUFFER, len(payload), limit=80000)
+        return fw.call(sym("load_mapping"), runtime, config, layer, BUFFER, len(payload), limit=80000)
 
     for version in range(5, 10):
         width = 3 if version < 8 else 4
@@ -1048,10 +1051,10 @@ def check_load_mapping(fw):
         assert not curves and not reset
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
-        assert reset == [(sym("runtime"), config, 0, 0)]
+        assert reset == [(runtime, config, 0, 0)]
         expected = header[:20] + struct.pack("<B3x6I", 2, BUFFER, len(data),
                                              BUFFER + 28, BUFFER + 28 + len(first), 0, 0)
-        assert read(config, 48) == expected == read(sym("mapping_config"), 48)
+        assert read(config, 48) == expected
         # Reloading a different layer must discard the expanded keys and macros.
         padded = action.ljust(4, b"\0")
         assert read(layer, 6) == struct.pack("<BBHH", 0, 0, 1, 1)
@@ -1061,12 +1064,12 @@ def check_load_mapping(fw):
         if version >= 7:
             assert read(layer + field("MappingLayer.triggers"), 20) == bytes([1, 3]) + (bytes([2, 10]) + padded) * 3
             assert read(layer + field("MappingLayer.sticks"), 17) == bytes([1, 0, 2]) + (bytes([10, 90, 4]) + padded) * 2
-        assert fw.call(sym("select_layer"), 1, limit=80000)
+        assert fw.call(sym("select_layer"), config, layer, 1, limit=80000)
         assert read(layer, 6) == bytes([1]) + bytes(5)
         assert read(layer + field("MappingLayer.activators"), 27) == bytes(27)
         assert read(layer + field("MappingLayer.macros"), 262) == bytes(262)
-        assert not fw.call(sym("select_layer"), 2)
-        assert fw.call(sym("select_layer"), 0, limit=80000)
+        assert not fw.call(sym("select_layer"), config, layer, 2)
+        assert fw.call(sym("select_layer"), config, layer, 0, limit=80000)
         assert read(layer + field("MappingLayer.activators"), 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
         assert load(header + bytes(4))
         assert read(config + field("MappingConfig.layer_count"), 28) == struct.pack("<B3xII16x", 1, BUFFER, 28)
@@ -1083,7 +1086,7 @@ def check_load_mapping(fw):
     assert not reset
     curves_ok = True
     assert load(packet + b"\xff\0")
-    assert reset == [(sym("runtime"), config, 0, 0)]
+    assert reset == [(runtime, config, 0, 0)]
     print("XMUL layer switching, action widths, macros, zones and truncated records passed")
 
 
@@ -1091,7 +1094,7 @@ def check_layer(fw):
     layer = sym("layer")
     size = field("MappingLayer")
     fw.cpu.mem_write(layer, b"\xff" * size)
-    fw.call(sym("clear_layer"), limit=80000)
+    fw.call(sym("clear_layer"), layer, limit=80000)
     assert fw.cpu.mem_read(layer, size) == bytes(6) + b"\x18" + bytes(size - 7)
 
     fw.cpu.mem_write(BUFFER, b"XMUL" + bytes(12))

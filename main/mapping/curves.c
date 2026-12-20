@@ -59,13 +59,6 @@ void curves_gyro_stick(Side side, int16_t axes[2])
     }
 }
 
-/* The gyro keys are read from the engine's runtime, which keeps the trigger
- * hysteresis. */
-static bool key_down(const MappingInput *input, uint8_t key)
-{
-    return button_down(&runtime, input, key);
-}
-
 static inline int16_t read_axis(const MappingInput *input, uint8_t axis)
 {
     if (axis == 1)
@@ -101,7 +94,8 @@ static void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, u
     curve_state.time = time;
 }
 
-void process_curves(const MappingInput *input, FrameResult *out, uint32_t elapsed)
+void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out,
+                    uint32_t elapsed)
 {
     if (!curve_pass.ready)
         curves_init();
@@ -117,11 +111,12 @@ void process_curves(const MappingInput *input, FrameResult *out, uint32_t elapse
                        input->lt, input->rt, gyro, input->left, input->right, input->local_left,
                        input->local_right, curve_pass.time);
     if (curve_index.gyro)
-        select_curve_input(key_down, input);
+        select_curve_input(button_down, rt, input);
     transform_axes(&curves, &curve_state, out);
 }
 
-void select_curve_input(KeyReader read, const MappingInput *input)
+/* A trigger that gates the gyro counts as a key, and rt keeps its hysteresis. */
+void select_curve_input(KeyReader read, MappingRuntime *rt, const MappingInput *input)
 {
     const GyroCurve *gyro = &curves.gyro;
     GyroState *state = &curve_state.gyro;
@@ -136,7 +131,7 @@ void select_curve_input(KeyReader read, const MappingInput *input)
         bool down = false;
         bool valid = read && input && key->key != UINT8_MAX && key->key < KEY_COUNT;
         if (valid)
-            down = read(input, key->key);
+            down = read(rt, input, key->key);
 
         if (key->mode == 1) {
             if (down && !state->previous[i])
