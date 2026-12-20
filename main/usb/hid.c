@@ -1,7 +1,6 @@
 #include "usb/hid.h"
 #include "usb/descriptors.h"
 #include "usb/device.h"
-#include "usb/features.h"
 #include "usb/io.h"
 #include "usb/power.h"
 #include "usb/reports.h"
@@ -29,14 +28,6 @@ void hid_set_address(void)
 
 void hid_status_out(void) {}
 
-/* The control code reads a length of 0xffff as a deferred request and then
- * answers no further SETUP packet, so a host could lock endpoint 0 with one
- * request. No report is longer than the buffer it is exchanged through. */
-static bool fits_buffer(void)
-{
-    return usb_device->length <= sizeof hid_report_buffer;
-}
-
 UsbResult hid_data_setup(uint8_t request)
 {
     UsbCopy copy = NULL;
@@ -47,25 +38,7 @@ UsbResult hid_data_setup(uint8_t request)
         else if (usb_device->value.high == HID_DESCRIPTOR)
             copy = hid_get_descriptor;
     } else if (target == (USB_CLASS | USB_INTERFACE)) {
-        const FeatureReport *report = feature_report(usb_device->value.low);
-        switch (request) {
-            case GET_REPORT:
-                if (report && report->get != NO_FEATURE && fits_buffer()) {
-                    hid_features[report->get](hid_report_buffer + 1);
-                    copy = hid_get_report;
-                }
-                break;
-            case SET_REPORT:
-                /* A report shorter than its descriptor says would leave the
-                 * handler reading what the previous report left behind. */
-                if (report && fits_buffer() && usb_device->length > report->size) {
-                    hid_pending_request = SET_REPORT;
-                    copy = hid_set_report;
-                }
-                break;
-            default:
-                break;
-        }
+        copy = hid_report_request(request);
     }
     if (!copy)
         return USB_UNSUPPORTED;

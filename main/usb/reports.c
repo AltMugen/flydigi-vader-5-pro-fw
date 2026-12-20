@@ -5,8 +5,10 @@
 #include "usb/standard.h"
 #include <stddef.h>
 
-uint8_t hid_report_buffer[128];
-uint8_t hid_pending_request;
+/* A feature report in either direction: its ID, then its bytes. */
+static uint8_t hid_report_buffer[128];
+/* SET_REPORT while a report from the host waits for its status stage. */
+static uint8_t hid_pending_request;
 
 uint8_t *hid_get_device(uint16_t size)
 {
@@ -48,7 +50,7 @@ void hid_status_in(void)
 
 /* A report travels through hid_report_buffer in either direction, and its
  * length is the one the host asked for. */
-static uint8_t *report_data(uint16_t size)
+static uint8_t *hid_report_data(uint16_t size)
 {
     if (!size) {
         usb_device->transfer.remaining = usb_device->length;
@@ -57,12 +59,29 @@ static uint8_t *report_data(uint16_t size)
     return hid_report_buffer;
 }
 
-uint8_t *hid_set_report(uint16_t size)
+/* No report is longer than the buffer. The control code reads a length of
+ * 0xffff as a deferred request and then answers no further SETUP packet, so a
+ * host could lock endpoint 0 with one request. */
+UsbCopy hid_report_request(uint8_t request)
 {
-    return report_data(size);
-}
+    const FeatureReport *report = feature_report(usb_device->value.low);
+    if (!report || usb_device->length > sizeof hid_report_buffer)
+        return NULL;
 
-uint8_t *hid_get_report(uint16_t size)
-{
-    return report_data(size);
+    switch (request) {
+        case GET_REPORT:
+            if (report->get == NO_FEATURE)
+                return NULL;
+            hid_features[report->get](hid_report_buffer + 1);
+            return hid_report_data;
+        case SET_REPORT:
+            /* A report shorter than its descriptor says would leave the
+             * handler reading what the previous report left behind. */
+            if (usb_device->length <= report->size)
+                return NULL;
+            hid_pending_request = SET_REPORT;
+            return hid_report_data;
+        default:
+            return NULL;
+    }
 }

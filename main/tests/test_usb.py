@@ -184,7 +184,7 @@ def check_control(fw):
     for length in (0, 1, 2, 62, 63, 64, 65, 127, 128):
         fw.cpu.mem_write(REPORT, b"\xcc" * 64)
         write(fw, state, 3 if length >= 64 else 5, 1)
-        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 4, 64, sym("hid_set_report") | 1))
+        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 4, 64, sym("hid_report_data") | 1))
         assert not fw.call(sym("usb_control_out"))
         size = min(length, 64)
         assert read(fw, transfer, 2) == length - size
