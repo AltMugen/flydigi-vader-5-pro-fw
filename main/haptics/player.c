@@ -300,6 +300,10 @@ bool player_render(const uint8_t travel[SIDES], uint8_t out[SIDES][STEP_SAMPLES]
     return result;
 }
 
+/* The type and the side that player_select() takes. */
+enum { EFFECT_SUSTAINED, EFFECT_SHORT };
+enum { BOTH_SIDES = SIDES }; /* HAPTIC_BOTH */
+
 /* TRIGGER_EFFECT: the waveform and gain for each pair of input ranges. */
 typedef struct {
     uint8_t min_x, max_x, min_y, max_y;
@@ -332,60 +336,38 @@ static const WaveformRange *find_range(const WaveformRange *ranges, unsigned cou
     return NULL;
 }
 
-static bool select_sustained(const WaveformRange *range, uint8_t *waveform, uint8_t *gain,
-                             int *release)
-{
-    if (!range)
-        return false;
-    *waveform = range->waveform;
-    *gain = range->gain;
-    *release = UINT8_MAX;
-    return true;
-}
-
 PlayerStatus player_select(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t press)
 {
-    if (side > 2)
+    if (side > BOTH_SIDES)
         return PLAYER_BAD_SIDE;
-    if (type > 1)
+    if (type != EFFECT_SUSTAINED && type != EFFECT_SHORT)
         return PLAYER_BAD_TYPE;
 
-    uint8_t waveform, gain, sustained;
-    int release;
-    if (type == 0) {
-        const WaveformRange *range =
-            find_range(sustained_ranges, ARRAY_SIZE(sustained_ranges), x, y);
-        if (!select_sustained(range, &waveform, &gain, &release))
-            return PLAYER_NO_RANGE;
-        sustained = 1;
+    bool sustained = type == EFFECT_SUSTAINED;
+    const WaveformRange *range =
+        sustained ? find_range(sustained_ranges, ARRAY_SIZE(sustained_ranges), x, y)
+                  : find_range(short_ranges, ARRAY_SIZE(short_ranges), x, press ? press : 1);
+    if (!range)
+        return PLAYER_NO_RANGE;
+
+    uint8_t release = UINT8_MAX;
+    if (!sustained)
+        release = press > RELEASE_HYSTERESIS ? press - RELEASE_HYSTERESIS : 0;
+    const TriggerProgram program = {
+        .press = press,
+        .release = release,
+        .sustained = sustained,
+        .gain = range->gain / 4,
+        .start_gain = GAIN_UNITY,
+        .end_gain = GAIN_UNITY,
+        .waveform = range->waveform,
+        .release_waveform = UINT8_MAX, /* none */
+    };
+    if (side == BOTH_SIDES) {
+        player_load(LEFT, &program);
+        player_load(RIGHT, &program);
     } else {
-        const WaveformRange *range =
-            find_range(short_ranges, ARRAY_SIZE(short_ranges), x, press ? press : 1);
-        if (!range)
-            return PLAYER_NO_RANGE;
-        waveform = range->waveform;
-        gain = range->gain;
-        release = press > 10 ? press - 10 : 0;
-        sustained = 0;
-    }
-
-    TriggerProgram program;
-    program.type = 0;
-    program.press = press;
-    program.release = release;
-    program.sustained = sustained;
-    program.gap = 0;
-    program.gain = gain / 4;
-    program.start_gain = 64;
-    program.end_gain = 64;
-    program.waveform = waveform;
-    program.release_waveform = UINT8_MAX;
-
-    if (side != 2) {
         player_load(side, &program);
-        return PLAYER_OK;
     }
-    player_load(LEFT, &program);
-    player_load(RIGHT, &program);
     return PLAYER_OK;
 }
