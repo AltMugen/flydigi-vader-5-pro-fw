@@ -1,5 +1,5 @@
 #include "mapping/engine.h"
-#include "mapping/buttons.h"
+#include "mapping/button_states.h"
 #include "mapping/config.h"
 #include "mapping/curves.h"
 #include "mapping/pass.h"

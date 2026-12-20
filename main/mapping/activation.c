@@ -1,6 +1,6 @@
 #include "mapping/activation.h"
-#include "mapping/actions.h"
-#include "mapping/events.h"
+#include "mapping/event_queue.h"
+#include "mapping/held_actions.h"
 #include "mapping/turbo.h"
 
 enum { PULSE_MS = 20 };

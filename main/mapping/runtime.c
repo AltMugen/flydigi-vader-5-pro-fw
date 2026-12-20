@@ -1,6 +1,6 @@
 #include "mapping/runtime.h"
-#include "mapping/buttons.h"
-#include "mapping/events.h"
+#include "mapping/button_states.h"
+#include "mapping/event_queue.h"
 #include "mapping/tilt.h"
 #include "mapping/zones.h"
 

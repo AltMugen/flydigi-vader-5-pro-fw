@@ -1,5 +1,5 @@
-#ifndef MAIN_MAPPING_ACTIONS_H
-#define MAIN_MAPPING_ACTIONS_H
+#ifndef MAIN_MAPPING_HELD_ACTIONS_H
+#define MAIN_MAPPING_HELD_ACTIONS_H
 
 #include "mapping/action.h"
 #include "mapping/runtime_state.h"

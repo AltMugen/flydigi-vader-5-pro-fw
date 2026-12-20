@@ -1,6 +1,6 @@
-#include "mapping/events.h"
-#include "mapping/actions.h"
+#include "mapping/event_queue.h"
 #include "mapping/activation.h"
+#include "mapping/held_actions.h"
 #include "mapping/macros.h"
 
 enum { MAX_EVENTS = 32 };

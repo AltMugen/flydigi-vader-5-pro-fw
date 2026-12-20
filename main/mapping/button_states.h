@@ -1,5 +1,5 @@
-#ifndef MAIN_MAPPING_BUTTONS_H
-#define MAIN_MAPPING_BUTTONS_H
+#ifndef MAIN_MAPPING_BUTTON_STATES_H
+#define MAIN_MAPPING_BUTTON_STATES_H
 
 #include "mapping/layer.h"
 #include "mapping/runtime_state.h"

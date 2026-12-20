@@ -1,4 +1,4 @@
-#include "mapping/actions.h"
+#include "mapping/held_actions.h"
 #include <stdbool.h>
 
 /* Multiple mappings can hold the same key or modifier. */

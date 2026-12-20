@@ -1,5 +1,5 @@
 #include "mapping/turbo.h"
-#include "mapping/actions.h"
+#include "mapping/held_actions.h"
 #include <stdbool.h>
 
 /* Turbo.interval counts units of 10 ms; the button is down for one interval

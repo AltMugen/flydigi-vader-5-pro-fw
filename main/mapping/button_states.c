@@ -1,4 +1,4 @@
-#include "mapping/buttons.h"
+#include "mapping/button_states.h"
 
 enum { LONG_PRESS_MS = 300 };
 

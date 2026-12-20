@@ -1,6 +1,6 @@
 #include "mapping/activators.h"
 #include "mapping/activation.h"
-#include "mapping/buttons.h"
+#include "mapping/button_states.h"
 
 void handle_edge(MappingRuntime *rt, const MappingConfig *config, const Activator *key,
                  ButtonState *state, uint16_t elapsed)

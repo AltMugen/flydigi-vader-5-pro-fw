@@ -1,5 +1,5 @@
-#ifndef MAIN_MAPPING_EVENTS_H
-#define MAIN_MAPPING_EVENTS_H
+#ifndef MAIN_MAPPING_EVENT_QUEUE_H
+#define MAIN_MAPPING_EVENT_QUEUE_H
 
 #include "mapping/layer.h"
 #include "mapping/runtime_state.h"
