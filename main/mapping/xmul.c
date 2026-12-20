@@ -5,8 +5,6 @@
 #include "mapping/keys.h"
 #include <stdbool.h>
 
-enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
-
 static int sign_of(int value)
 {
     return (value > 0) - (value < 0);
@@ -91,22 +89,22 @@ static Binding summarize(const KeyBindings *seen, uint8_t *target)
 }
 
 /* Only the first layer is read. */
-int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *binding,
-                 uint8_t *target)
+XmulError xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *binding,
+                       uint8_t *target)
 {
     if (!data || !binding || source >= KEY_COUNT)
-        return BAD_ARGUMENT;
+        return XMUL_BAD_ARGUMENT;
     *binding = BINDING_NONE;
     if (target)
         *target = UINT8_MAX;
 
     const XmulHeader *xmul = xmul_open(data, size);
     if (!xmul)
-        return BAD_HEADER;
+        return XMUL_BAD_HEADER;
     if (!xmul_supported(xmul->version))
-        return UNSUPPORTED;
+        return XMUL_UNSUPPORTED;
     if (!xmul->layers)
-        return 0;
+        return XMUL_OK;
 
     Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
     LayerHeader header;
@@ -126,31 +124,33 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
     *binding = summarize(&seen, &found);
     if (target)
         *target = found;
-    return 0;
+    return XMUL_OK;
 }
 
 /* The tags of the two grip motor curves, as load_curves() numbers them, and
  * the flag that turns such a curve on. */
 enum { GRIP_LEFT_TAG = 8, GRIP_RIGHT_TAG = 9, GRIP_CURVE_ON = 1 };
 
-int xmul_set_grip(uint8_t *data, unsigned *size, unsigned limit, uint8_t level)
+XmulError xmul_set_grip(uint8_t *data, unsigned *size, unsigned limit, uint8_t level)
 {
     return edit_curves(data, size, limit, GRIP_LEFT_TAG, GRIP_RIGHT_TAG, GRIP_CURVE_ON, level,
                        level);
 }
 
-int xmul_set_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t target,
-                    uint8_t flags)
+XmulError xmul_set_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
+                          uint8_t target, uint8_t flags)
 {
     return edit_binding(data, size, limit, source, EDIT_BUTTON, target, flags);
 }
 
-int xmul_set_turbo(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t target)
+XmulError xmul_set_turbo(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
+                         uint8_t target)
 {
     return edit_binding(data, size, limit, source, EDIT_TURBO, target, 0);
 }
 
-int xmul_set_stick(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t axis)
+XmulError xmul_set_stick(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
+                         uint8_t axis)
 {
     return edit_binding(data, size, limit, source, EDIT_STICK, axis, 0);
 }

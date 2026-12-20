@@ -32,6 +32,17 @@ enum {
 
 #define XMUL_MAGIC "XMUL"
 
+/* Why a query or an edit of a blob was refused. The values reach the trace
+ * as numbers. */
+typedef enum {
+    XMUL_OK = 0,
+    XMUL_BAD_HEADER = -1,   /* too short for a header, or no magic */
+    XMUL_NO_SPACE = -2,     /* the result does not fit the blob or the scratch buffer */
+    XMUL_UNSUPPORTED = -3,  /* a version, or a blob, that has nothing to edit */
+    XMUL_TRUNCATED = -4,    /* the blob ends inside a record */
+    XMUL_BAD_ARGUMENT = -5, /* a key, a direction or a pointer out of range */
+} XmulError;
+
 /* The global header and the header of the first slot, as the blob stores
  * them. */
 typedef struct __attribute__((packed)) {
@@ -186,7 +197,5 @@ _Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);
 
 /* Step over a whole layer. */
 bool skip_layer(Cursor *cursor, unsigned version);
-
-enum { XMUL_TRUNCATED = -4 };
 
 #endif

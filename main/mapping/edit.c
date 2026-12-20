@@ -5,7 +5,6 @@
 #include "mapping/layer.h"
 #include <stdbool.h>
 
-enum { BAD_HEADER = -1, NO_SPACE = -2, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
 enum { SCRATCH_SIZE = 2048 };
 
 /* Where an edit assembles the records it keeps. Edits run one at a time
@@ -120,21 +119,21 @@ static void write_activator(uint8_t *out, unsigned bytes, uint8_t source, uint8_
 
 /* Replace all bindings for one source in the first layer. Preserve the
  * following macro and zone records, then all subsequent layers and curves. */
-int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
-                 uint8_t target, uint8_t flags)
+XmulError edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
+                       uint8_t target, uint8_t flags)
 {
     if (source >= KEY_COUNT)
-        return BAD_ARGUMENT;
+        return XMUL_BAD_ARGUMENT;
     if (kind == EDIT_STICK && target >= STICK_DIRECTIONS)
-        return BAD_ARGUMENT;
+        return XMUL_BAD_ARGUMENT;
 
     unsigned length = *size;
     const XmulHeader *xmul = xmul_open(data, length);
     if (!xmul)
-        return BAD_HEADER;
+        return XMUL_BAD_HEADER;
     uint8_t version = xmul->version;
     if (!xmul_supported(version) || !xmul->layers)
-        return UNSUPPORTED;
+        return XMUL_UNSUPPORTED;
 
     FirstLayer first;
     if (!locate_first_layer(data, length, version, &first))
@@ -142,44 +141,44 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
 
     Kept kept = {0};
     if (!keep_other_sources(&first, version, source, &kept))
-        return NO_SPACE;
+        return XMUL_NO_SPACE;
     unsigned added = XMUL_ACTIVATOR + 1 + action_size(version);
     if (kept.used + added > sizeof scratch)
-        return NO_SPACE;
+        return XMUL_NO_SPACE;
     write_activator(scratch + kept.used, added, source, kind, target, flags);
     kept.used += added;
     if (++kept.count > XMUL_MAX_ACTIVATORS)
-        return NO_SPACE;
+        return XMUL_NO_SPACE;
 
     /* Everything after the old activators slides to sit after the new ones:
      * the layer's macros and zones, the other layers and the curves. */
     unsigned moved = length - first.extras;
     unsigned new_size = XMUL_MAPPINGS + kept.used + moved;
     if (new_size > limit)
-        return NO_SPACE;
+        return XMUL_NO_SPACE;
     memmove(data + XMUL_MAPPINGS + kept.used, data + first.extras, moved);
 
     put_le16(data + XMUL_LAYERS + offsetof(XmulLayer, activators), kept.count);
     memcpy(data + XMUL_MAPPINGS, scratch, kept.used);
     *size = new_size;
-    return 0;
+    return XMUL_OK;
 }
 
 /* The curve records start where the last layer ends. */
-static int find_curves(const uint8_t *data, unsigned size, unsigned *result)
+static XmulError find_curves(const uint8_t *data, unsigned size, unsigned *result)
 {
     const XmulHeader *xmul = xmul_open(data, size);
     if (!xmul)
-        return BAD_HEADER;
+        return XMUL_BAD_HEADER;
     if (!xmul_supported(xmul->version) || !xmul_has_curves(xmul->version))
-        return UNSUPPORTED;
+        return XMUL_UNSUPPORTED;
 
     Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
     for (unsigned i = 0; i < xmul->layers; ++i)
         if (!skip_layer(&cursor, xmul->version))
             return XMUL_TRUNCATED;
     *result = cursor.at - data;
-    return 0;
+    return XMUL_OK;
 }
 
 /* The curves are a list of records, each a tag, a length and that many
@@ -241,14 +240,14 @@ static inline unsigned copy_curves(const uint8_t *curves, unsigned available, ui
     return used;
 }
 
-int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id, uint8_t right_id,
-                uint8_t field, uint8_t left, uint8_t right)
+XmulError edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id,
+                      uint8_t right_id, uint8_t field, uint8_t left, uint8_t right)
 {
     if (!data || !size)
-        return BAD_ARGUMENT;
+        return XMUL_BAD_ARGUMENT;
     unsigned offset = 0;
     unsigned original = *size;
-    int error = find_curves(data, original, &offset);
+    XmulError error = find_curves(data, original, &offset);
     if (error)
         return error;
 
@@ -256,8 +255,8 @@ int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id, 
     unsigned available = offset <= original ? original - offset : 0;
     unsigned used = copy_curves(curves, available, scratch, left_id, right_id, field, left, right);
     if (!used || offset + used > limit)
-        return NO_SPACE;
+        return XMUL_NO_SPACE;
     memcpy(curves, scratch, used);
     *size = offset + used;
-    return 0;
+    return XMUL_OK;
 }
