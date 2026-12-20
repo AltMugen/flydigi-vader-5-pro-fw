@@ -27,6 +27,70 @@ static bool read_direction(uint8_t type, int x, int y, uint8_t *direction)
     return false;
 }
 
+/* What the bindings of one key amount to. A key can have several activators
+ * and each of them several actions; every class of action remembers the last
+ * valid target it saw. */
+typedef struct {
+    bool found, turbo, button, stick, other;
+    uint8_t turbo_id, button_id, direction;
+} KeyBindings;
+
+static void note_action(const uint8_t *action, KeyBindings *seen)
+{
+    uint8_t type = action[0];
+    unsigned key = action[1];
+    if (type == ACTION_TURBO) {
+        seen->turbo = true;
+        if (key < GAMEPAD_KEYS)
+            seen->turbo_id = key;
+    } else if (type == ACTION_BUTTON) {
+        seen->button = true;
+        if (key < GAMEPAD_KEYS)
+            seen->button_id = key;
+    } else if (type == ACTION_LEFT_STICK || type == ACTION_RIGHT_STICK) {
+        int8_t x = (int8_t)key, y = (int8_t)action[2];
+        if (read_direction(type, x, y, &seen->direction))
+            seen->stick = true;
+        else
+            seen->other = true;
+    } else {
+        seen->other = true;
+    }
+}
+
+/* Each binding is the event it answers and then the action. */
+static void note_activator(const uint8_t *activator, unsigned version, KeyBindings *seen)
+{
+    unsigned stride = action_size(version) + 1;
+    unsigned actions = activator[1];
+    for (unsigned i = 0; i < actions; ++i)
+        note_action(activator + XMUL_ACTIVATOR + 1 + i * stride, seen);
+    seen->found = true;
+}
+
+/* Turbo wins over a button, a button over a stick direction, and anything
+ * else is reported without a target. */
+static Binding summarize(const KeyBindings *seen, uint8_t *target)
+{
+    *target = UINT8_MAX;
+    if (!seen->found)
+        return BINDING_NONE;
+    if (seen->turbo) {
+        *target = seen->turbo_id;
+        return BINDING_TURBO;
+    }
+    if (seen->button) {
+        *target = seen->button_id;
+        return BINDING_BUTTON;
+    }
+    if (seen->stick) {
+        *target = seen->direction;
+        return BINDING_STICK;
+    }
+    return seen->other ? BINDING_OTHER : BINDING_NONE;
+}
+
+/* Only the first layer is read. */
 int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *binding,
                  uint8_t *target)
 {
@@ -43,67 +107,25 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
         return UNSUPPORTED;
     if (!xmul->layers)
         return 0;
-    uint8_t version = xmul->version;
-    uint8_t stride = action_size(version) + 1;
+
     Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
     LayerHeader header;
     if (!take_layer(&cursor, &header))
         return XMUL_TRUNCATED;
-    int8_t turbo = 0, button = 0, stick = 0, other = 0, found = 0;
-    uint8_t turbo_id = UINT8_MAX, button_id = UINT8_MAX, direction = UINT8_MAX;
 
+    KeyBindings seen = {.turbo_id = UINT8_MAX, .button_id = UINT8_MAX, .direction = UINT8_MAX};
     for (uint16_t i = 0; i < header.activators; ++i) {
-        const uint8_t *activator = take_activator(&cursor, version);
+        const uint8_t *activator = take_activator(&cursor, xmul->version);
         if (!activator)
             return XMUL_TRUNCATED;
-        uint8_t id = activator[0];
-        unsigned actions = activator[1];
-
-        if (id == source) {
-            for (uint8_t j = 0; j < actions; ++j) {
-                const uint8_t *action = activator + XMUL_ACTIVATOR + 1 + j * stride;
-                uint8_t type = action[0];
-                unsigned key = action[1];
-                if (type == ACTION_TURBO) {
-                    turbo = 1;
-                    if (key < GAMEPAD_KEYS)
-                        turbo_id = key;
-                } else if (type == ACTION_BUTTON) {
-                    button = 1;
-                    if (key < GAMEPAD_KEYS)
-                        button_id = key;
-                } else if (type == ACTION_LEFT_STICK || type == ACTION_RIGHT_STICK) {
-                    int8_t x = (int8_t)key, y = (int8_t)action[2];
-                    if (read_direction(type, x, y, &direction))
-                        stick = 1;
-                    else
-                        other = 1;
-                } else {
-                    other = 1;
-                }
-            }
-            found = 1;
-        }
+        if (activator[0] == source)
+            note_activator(activator, xmul->version, &seen);
     }
 
-    /* Each class remembers its last valid ID, even across activators. */
-    if (!found) {
-        *binding = BINDING_NONE;
-    } else if (turbo > 0) {
-        *binding = BINDING_TURBO;
-        if (target)
-            *target = turbo_id;
-    } else if (button) {
-        *binding = BINDING_BUTTON;
-        if (target)
-            *target = button_id;
-    } else if (stick) {
-        *binding = BINDING_STICK;
-        if (target)
-            *target = direction;
-    } else {
-        *binding = other ? BINDING_OTHER : BINDING_NONE;
-    }
+    uint8_t found;
+    *binding = summarize(&seen, &found);
+    if (target)
+        *target = found;
     return 0;
 }
 
