@@ -50,7 +50,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
                 return test_error(reply, REPLY_UNAVAILABLE);
             raw_axes = 0;
             request_calibration_cancel();
-            reset_test_mouse();
+            factory_mouse_reset();
             set_startup_stage(STAGE_NORMAL);
             trace_log("mbx U FA exit");
             return test_reply(reply, op, 0);
@@ -61,7 +61,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
                 return test_error(reply, REPLY_BAD_VALUE);
             if (startup_stage() != STAGE_FACTORY)
                 return test_error(reply, REPLY_UNAVAILABLE);
-            queue_test(op, value);
+            factory_queue_command(op, value);
             if (value == 2)
                 return 0;
             return test_reply(reply, op, value);
@@ -71,10 +71,10 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
                 return test_error(reply, REPLY_BAD_LENGTH);
             if (op == FACTORY_LED && value > 4)
                 return test_error(reply, REPLY_BAD_VALUE);
-            queue_test(op, value);
+            factory_queue_command(op, value);
             return test_reply(reply, op, value);
         case FACTORY_RESET:
-            queue_test(op, 0);
+            factory_queue_command(op, 0);
             return test_reply(reply, op, 0);
         case FACTORY_MODEL:
             if (size != 2)
@@ -87,7 +87,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
         case FACTORY_MOTORS:
             if (length < 4)
                 return test_error(reply, REPLY_BAD_LENGTH);
-            queue_motor_test(value, data[2], data[3], data[4]);
+            factory_queue_motors(value, data[2], data[3], data[4]);
             return 0;
         default:
             return test_error(reply, REPLY_UNKNOWN);

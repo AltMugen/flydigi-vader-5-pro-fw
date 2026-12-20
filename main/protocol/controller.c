@@ -148,7 +148,7 @@ static void send_neutral(uint8_t *frame, uint8_t claimed, uint8_t dinput)
 static void send_mouse(uint8_t *frame)
 {
     int16_t x, y;
-    read_test_mouse(NULL, &x, &y);
+    factory_mouse_read(NULL, &x, &y);
     Inputs mouse;
     memset(&mouse, 0, sizeof(mouse));
     mouse.controls.mapped.valid = 1;
@@ -161,7 +161,7 @@ static void send_mouse(uint8_t *frame)
 
 static void send_input(Inputs *inputs, uint8_t *frame, uint8_t claimed, uint8_t dinput)
 {
-    if (test_mouse_active()) {
+    if (factory_mouse_active()) {
         send_mouse(frame);
         return;
     }

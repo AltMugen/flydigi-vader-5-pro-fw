@@ -67,9 +67,9 @@ def check_factory(fw):
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons.bytes[3]"), bytes([held]))
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.gyro"), struct.pack("<hh", x, y))
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.imu_valid"), bytes([valid]))
-        fw.call(sym("test_update"), 1, BUFFER)
-        active = fw.call(sym("read_test_mouse"), PACKET, PACKET + 2, PACKET + 4)
-        assert fw.call(sym("test_mouse_active")) == active
+        fw.call(sym("factory_update"), 1, BUFFER)
+        active = fw.call(sym("factory_mouse_read"), PACKET, PACKET + 2, PACKET + 4)
+        assert fw.call(sym("factory_mouse_active")) == active
         return struct.unpack("<Bxhh", fw.cpu.mem_read(PACKET, 6))
 
     fw.stub(sym("motor_test_active"), lambda: 1, 0)

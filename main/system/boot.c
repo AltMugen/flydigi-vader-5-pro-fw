@@ -76,7 +76,7 @@ void services_init(void)
     protocol_init();
     device_init();
     haptics_init();
-    test_init();
+    factory_init();
     indication_init();
     power_init();
     sequence_init();

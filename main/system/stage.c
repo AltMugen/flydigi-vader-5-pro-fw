@@ -31,7 +31,7 @@ StartupStage startup_stage(void)
 static void apply_stage(StartupStage old, StartupStage now)
 {
     if (old == STAGE_FACTORY && now != STAGE_FACTORY)
-        test_end();
+        factory_exit();
     if (old == STAGE_SEQUENCE && now != STAGE_SEQUENCE)
         sequence_end();
     switch (now) {
@@ -42,7 +42,7 @@ static void apply_stage(StartupStage old, StartupStage now)
             sequence_begin(stage.sequence);
             break;
         case STAGE_FACTORY:
-            test_begin();
+            factory_enter();
             break;
         default:
             break;

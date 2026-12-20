@@ -101,7 +101,7 @@ static void run_factory(uint16_t elapsed)
     process_inputs(&inputs);
     calibrate(elapsed);
     shortcuts_step(elapsed, &inputs);
-    test_update(elapsed, &inputs);
+    factory_update(elapsed, &inputs);
     save_inputs(&inputs);
     protocol_update(&inputs);
     haptics_update(&inputs, elapsed, device_status()->active);
