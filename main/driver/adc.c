@@ -1,4 +1,4 @@
-#include "adc.h"
+#include "driver/adc.h"
 #include <stm32f10x_adc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>

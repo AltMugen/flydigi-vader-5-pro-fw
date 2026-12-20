@@ -1,5 +1,5 @@
 #include "base/motors.h"
-#include "pwm.h"
+#include "driver/pwm.h"
 #include <stdbool.h>
 
 static volatile uint32_t trigger_produced, trigger_consumed;
