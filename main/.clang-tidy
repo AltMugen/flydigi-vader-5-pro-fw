@@ -16,4 +16,8 @@ Checks: >
 # - DeprecatedOrUnsafeBufferHandling: it asks for the C11 Annex K functions,
 #   which newlib does not have.
 # - unused-parameters: handlers that share a table share its signature.
-HeaderFilterRegex: '.*'
+# The headers of every directory of main/, which the compiler names from inside
+# main/ as ./driver/adc.h and an IDE in full. A new directory has to be added.
+# STM32F10x and EasyFlash stay out even where an IDE does not treat them as
+# system headers.
+HeaderFilterRegex: '(^|main/)(\./)?(base|startup|driver|system|usb|storage|profile|display|input|haptics|lighting|mapping|protocol)/(spl/)?[^/]+\.h$'
