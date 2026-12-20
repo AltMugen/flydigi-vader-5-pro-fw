@@ -9,8 +9,6 @@ extern const UsbCallback usb_in_handlers[7], usb_out_handlers[7];
 extern volatile uint16_t usb_irq;
 /* Counts start-of-frame interrupts. Kept from the factory image, unused. */
 extern volatile uint8_t usb_frames;
-/* The serial number string descriptor, filled in from the unique device ID. */
-extern uint8_t usb_serial[26];
 
 void usb_hardware_init(void);
 void usb_interrupt(void);
@@ -18,6 +16,5 @@ void usb_interrupt(void);
  * the control register are cleared: its resets and low power. */
 void usb_set_interrupts(uint16_t sources);
 void usb_enable_interrupts(void);
-void usb_read_serial(void);
 
 #endif

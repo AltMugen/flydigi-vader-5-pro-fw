@@ -12,4 +12,7 @@ extern const UsbRequests hid_requests;
 extern const UsbProperties hid_properties;
 extern const UsbLimits usb_limits;
 
+/* Puts the unique device ID into the serial number string descriptor. */
+void usb_read_serial(void);
+
 #endif

@@ -1,6 +1,5 @@
 /* Offline downloader HID interface and string descriptors. */
 #include "usb/descriptors.h"
-#include "usb/device.h"
 #include "usb/features.h"
 #include "usb/hid.h"
 #include "usb/reports.h"
@@ -42,6 +41,31 @@ const uint8_t product_descriptor[44] = {
     44,  3, 'M', 0, 'H', 0, ' ', 0, 'O', 0, 'f', 0, 'f', 0, 'l', 0, 'i', 0, 'n', 0, 'e', 0,
     ' ', 0, 'D', 0, 'o', 0, 'w', 0, 'n', 0, 'l', 0, 'o', 0, 'a', 0, 'd', 0, 'e', 0, 'r', 0,
 };
+
+/* The serial number string descriptor. usb_read_serial() fills it in. */
+static uint8_t usb_serial[26] = {26, 3, 'M', 0, 'H', 0, ' ', 0, ' ', 0, ' ', 0};
+
+static void hex_string(uint32_t value, uint8_t *dest, uint8_t digits)
+{
+    for (uint8_t i = 0; i < digits; ++i) {
+        uint8_t digit = value >> 28;
+        dest[2 * i] = digit < 10 ? '0' + digit : 'A' + digit - 10;
+        dest[2 * i + 1] = 0;
+        value <<= 4;
+    }
+}
+
+void usb_read_serial(void)
+{
+    /* 96-bit unique device ID. */
+    const uint32_t *uid = (const uint32_t *)0x1ffff7e8u;
+    uint32_t middle = uid[1];
+    uint32_t id = uid[0] + uid[2];
+    if (id) {
+        hex_string(id, usb_serial + 2, 8);
+        hex_string(middle, usb_serial + 18, 4);
+    }
+}
 
 const UsbLimits usb_limits = {1, 1};
 

@@ -16,7 +16,6 @@ const UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
 const UsbCallback usb_out_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
                                          usb_noop, usb_noop, usb_noop};
 
-uint8_t usb_serial[26] = {26, 3, 'M', 0, 'H', 0, ' ', 0, ' ', 0, ' ', 0};
 volatile uint16_t usb_irq;
 volatile uint8_t usb_frames;
 /* The interrupt sources that are enabled in the controller. */
@@ -32,28 +31,6 @@ void usb_enable_interrupts(void)
 {
     USB_STATUS = 0;
     usb_set_interrupts(USB_IRQ_MASK);
-}
-
-static void hex_string(uint32_t value, uint8_t *dest, uint8_t digits)
-{
-    for (uint8_t i = 0; i < digits; ++i) {
-        uint8_t digit = value >> 28;
-        dest[2 * i] = digit < 10 ? '0' + digit : 'A' + digit - 10;
-        dest[2 * i + 1] = 0;
-        value <<= 4;
-    }
-}
-
-void usb_read_serial(void)
-{
-    /* 96-bit unique device ID. */
-    const uint32_t *uid = (const uint32_t *)0x1ffff7e8u;
-    uint32_t middle = uid[1];
-    uint32_t id = uid[0] + uid[2];
-    if (id) {
-        hex_string(id, usb_serial + 2, 8);
-        hex_string(middle, usb_serial + 18, 4);
-    }
 }
 
 void usb_hardware_init(void)
