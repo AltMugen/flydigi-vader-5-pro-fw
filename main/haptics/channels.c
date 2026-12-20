@@ -6,6 +6,9 @@
 #include "base/util.h"
 #include <string.h>
 
+/* The travel below which a trigger that plays a host's stream is silent. */
+enum { STREAM_THRESHOLD = 6 };
+
 static ChannelState channels;
 
 static void refresh_stream_gains(void)
@@ -22,7 +25,7 @@ static void refresh_stream_gains(void)
 static const uint8_t min_length[2][TRIGGER_MODES] = {
     {
         [TRIGGER_OFF] = 0,
-        [TRIGGER_PROGRAM] = 10,
+        [TRIGGER_PROGRAM] = sizeof(TriggerProgram),
         [TRIGGER_WAVE] = 3,
         [TRIGGER_STREAM] = 2,
         [TRIGGER_EFFECT] = 4,
@@ -43,6 +46,88 @@ HapticStatus check_parameters(bool grip, uint8_t mode, uint8_t length)
     return HAPTIC_OK;
 }
 
+static HapticStatus set_grip(Side side, GripMode mode, const uint8_t *data)
+{
+    GripChannel *channel = &channels.grip[side];
+    switch (mode) {
+        case GRIP_OFF:
+            channel->mode = GRIP_OFF;
+            break;
+        case GRIP_WAVE:
+            channel->mode = GRIP_WAVE;
+            channel->gain = data[0];
+            break;
+        case GRIP_STREAM:
+            channel->mode = GRIP_STREAM;
+            channel->gain = GAIN_UNITY;
+            channel->flags = data[1];
+            refresh_stream_gains();
+            break;
+        default:
+            return HAPTIC_BAD_MODE;
+    }
+    grips_enable_rumble(side, mode == GRIP_WAVE);
+    return HAPTIC_OK;
+}
+
+/* The parameters of TRIGGER_PROGRAM are a TriggerProgram. One that plays once
+ * has to let go above its press point, so a release point further down than
+ * that is moved. */
+static TriggerProgram read_program(const uint8_t *data)
+{
+    TriggerProgram program;
+    memcpy(&program, data, sizeof program);
+    if (!program.sustained && program.release >= program.press)
+        program.release =
+            program.press > RELEASE_HYSTERESIS ? program.press - RELEASE_HYSTERESIS : 0;
+    return program;
+}
+
+static HapticStatus set_trigger(Side side, TriggerMode mode, const uint8_t *data, uint8_t size)
+{
+    TriggerChannel *channel = &channels.trigger[side];
+    switch (mode) {
+        case TRIGGER_OFF:
+            channel->mode = TRIGGER_OFF;
+            player_reset(side);
+            break;
+        case TRIGGER_PROGRAM:
+            channel->mode = TRIGGER_PROGRAM;
+            channel->program = read_program(data);
+            player_load(side, &channel->program);
+            break;
+        case TRIGGER_WAVE:
+            channel->mode = TRIGGER_WAVE;
+            channel->start = data[0];
+            channel->gain = data[1];
+            channel->threshold = data[2];
+            player_reset(side);
+            break;
+        case TRIGGER_STREAM:
+            channel->mode = TRIGGER_STREAM;
+            channel->start = STREAM_THRESHOLD;
+            channel->gain = GAIN_UNITY;
+            channel->threshold = size >= 3 ? data[2] : 0;
+            channel->flags = size >= 4 ? data[3] : 0;
+            player_reset(side);
+            motor_stream_set_thresholds(STREAM_THRESHOLD, STREAM_THRESHOLD);
+            refresh_stream_gains();
+            break;
+        case TRIGGER_EFFECT: {
+            PlayerStatus selected = player_select(side, data[0], data[1], data[2], data[3]);
+            if (selected != PLAYER_OK)
+                return (HapticStatus)selected; /* the number goes to the host as it is */
+            channel->mode = TRIGGER_EFFECT;
+            memcpy(channel->parameters, data, sizeof channel->parameters);
+            break;
+        }
+        default:
+            return HAPTIC_BAD_MODE;
+    }
+    motor_stream_enable(side, mode == TRIGGER_STREAM);
+    return HAPTIC_OK;
+}
+
 /* Not inlined: the emulator tests put their own in its place. */
 __attribute__((noinline)) static HapticStatus set_channel(Side side, bool grip, uint8_t mode,
                                                           const uint8_t *data, uint8_t size)
@@ -54,83 +139,7 @@ __attribute__((noinline)) static HapticStatus set_channel(Side side, bool grip, 
     HapticStatus status = check_parameters(grip, mode, size);
     if (status)
         return status;
-    if (grip) {
-        GripChannel *channel = &channels.grip[side];
-        switch (mode) {
-            case GRIP_OFF:
-                channel->mode = GRIP_OFF;
-                break;
-            case GRIP_WAVE:
-                channel->mode = GRIP_WAVE;
-                channel->gain = data[0];
-                break;
-            case GRIP_STREAM:
-                channel->mode = GRIP_STREAM;
-                channel->gain = GAIN_UNITY;
-                channel->flags = data[1];
-                refresh_stream_gains();
-                break;
-            default:
-                return HAPTIC_BAD_MODE;
-        }
-        grips_enable_rumble(side, mode == GRIP_WAVE);
-        return HAPTIC_OK;
-    }
-    TriggerChannel *channel = &channels.trigger[side];
-    switch (mode) {
-        case TRIGGER_OFF:
-            channel->mode = TRIGGER_OFF;
-            player_reset(side);
-            break;
-        case TRIGGER_PROGRAM: {
-            channel->mode = TRIGGER_PROGRAM;
-            TriggerProgram program = {0};
-            program.type = data[0];
-            program.press = data[1];
-            program.release = data[2];
-            program.sustained = data[3];
-            program.gap = data[4];
-            program.gain = data[5];
-            program.start_gain = data[6];
-            program.end_gain = data[7];
-            program.waveform = data[8];
-            program.release_waveform = data[9];
-            if (!program.sustained && program.release >= program.press)
-                program.release =
-                    program.press > RELEASE_HYSTERESIS ? program.press - RELEASE_HYSTERESIS : 0;
-            channel->program = program;
-            player_load(side, &program);
-            break;
-        }
-        case TRIGGER_WAVE:
-            channel->mode = TRIGGER_WAVE;
-            memcpy(channel->parameters, data, 2);
-            channel->threshold = data[2];
-            player_reset(side);
-            break;
-        case TRIGGER_STREAM:
-            channel->mode = TRIGGER_STREAM;
-            channel->start = 6;
-            channel->gain = GAIN_UNITY;
-            channel->threshold = size >= 3 ? data[2] : 0;
-            channel->flags = size >= 4 ? data[3] : 0;
-            player_reset(side);
-            motor_stream_set_thresholds(6, 6);
-            refresh_stream_gains();
-            break;
-        case TRIGGER_EFFECT: {
-            PlayerStatus selected = player_select(side, data[0], data[1], data[2], data[3]);
-            if (selected != PLAYER_OK)
-                return (HapticStatus)selected; /* the number goes to the host as it is */
-            channel->mode = TRIGGER_EFFECT;
-            memcpy(channel->parameters, data, 4);
-            break;
-        }
-        default:
-            return HAPTIC_BAD_MODE;
-    }
-    motor_stream_enable(side, mode == TRIGGER_STREAM);
-    return HAPTIC_OK;
+    return grip ? set_grip(side, mode, data) : set_trigger(side, mode, data, size);
 }
 
 bool parse_channel(uint8_t channel, Target *target)

@@ -21,6 +21,8 @@ typedef struct {
     uint8_t gain, start_gain, end_gain, waveform, release_waveform;
 } TriggerProgram;
 
+_Static_assert(sizeof(TriggerProgram) == 10, "trigger program size");
+
 /* Why player_select() loaded nothing. channels.c passes the number on next to
  * its HapticStatus codes, and the host's trace prints it. */
 typedef enum {
