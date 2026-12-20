@@ -6,6 +6,7 @@
 #include "protocol/command.h"
 #include "protocol/diagnostic_commands.h"
 #include "protocol/dock.h"
+#include "protocol/dock_serial.h"
 #include "protocol/input_snapshot.h"
 #include "protocol/keyboard.h"
 #include "protocol/transport.h"

@@ -1,8 +1,9 @@
-#include "command.h"
-#include "dock.h"
-#include "checksum.h"
-#include "driver/serial.h"
+#include "protocol/dock_serial.h"
 #include "driver/board.h"
+#include "driver/serial.h"
+#include "protocol/checksum.h"
+#include "protocol/command.h"
+#include "protocol/dock.h"
 #include <string.h>
 
 static uint8_t frame[64];
