@@ -46,7 +46,7 @@ static bool link_ready(uint8_t link)
  * this one, UINT8_MAX until there has been one. */
 static void update_pairing(uint8_t link)
 {
-    uint8_t mode = device_status()->mode;
+    ConnectionMode mode = device_status()->mode;
     if (on_bluetooth(mode)) {
         if (companion.previous_link == UINT8_MAX) {
             if (link_ready(link))

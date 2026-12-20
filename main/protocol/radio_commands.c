@@ -1,4 +1,5 @@
 #include "protocol/radio_commands.h"
+#include "base/util.h"
 #include "haptics/profile.h"
 #include "protocol/command.h"
 #include "protocol/signals.h"
@@ -14,9 +15,16 @@ enum {
     FLAG_COMMANDS = 50 /* every 50th RADIO_CMD_LINK_FLAGS is looked at */
 };
 
-/* Received mode IDs start at 1. Unassigned IDs have no transition. */
-static const uint8_t mode_lookup[52] = {
-    1, 2, 3, 4, 5, 6, [16] = 1, [18] = 5, [32] = 1, 3, [48] = 2, 4, 5, 6,
+/* The mode each received ID stands for, from ID 1 on. An ID that is not
+ * assigned leaves the mode alone. */
+static const ConnectionMode mode_lookup[] = {
+    [0] = CONNECTION_DONGLE,       [1] = CONNECTION_BLUETOOTH,
+    [2] = CONNECTION_DONGLE_ALIAS, [3] = CONNECTION_BLUETOOTH_ALIAS,
+    [4] = CONNECTION_SWITCH,       [5] = CONNECTION_FLASHPLAY,
+    [16] = CONNECTION_DONGLE,      [18] = CONNECTION_SWITCH,
+    [32] = CONNECTION_DONGLE,      [33] = CONNECTION_DONGLE_ALIAS,
+    [48] = CONNECTION_BLUETOOTH,   [49] = CONNECTION_BLUETOOTH_ALIAS,
+    [50] = CONNECTION_SWITCH,      [51] = CONNECTION_FLASHPLAY,
 };
 
 /* The payload of RADIO_CMD_VERSION. */
@@ -42,9 +50,9 @@ bool dry_run(void)
 
 static bool valid_mode(uint8_t index)
 {
-    if (index >= sizeof mode_lookup)
+    if (index >= ARRAY_SIZE(mode_lookup))
         return false;
-    return mode_lookup[index] != 0;
+    return mode_lookup[index] != CONNECTION_NONE;
 }
 
 static void set_mode(const uint8_t *data, uint8_t size)
@@ -77,7 +85,7 @@ static void set_mode(const uint8_t *data, uint8_t size)
         trace_log("mbx L Mode raw%02X bad", raw);
         return;
     }
-    uint8_t mode = mode_lookup[index];
+    ConnectionMode mode = mode_lookup[index];
     if (radio.dry) {
         if (radio.mode_seen && radio.last_mode == raw)
             return;

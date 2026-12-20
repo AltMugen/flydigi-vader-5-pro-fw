@@ -25,7 +25,7 @@ void silence_outputs(void)
     play_pulse((Pulse){.type = PULSE_CANCEL});
 }
 
-static bool is_wired(uint8_t mode, uint8_t transport)
+static bool is_wired(ConnectionMode mode, Transport transport)
 {
     switch (mode) {
         case CONNECTION_DONGLE:
@@ -39,7 +39,7 @@ static bool is_wired(uint8_t mode, uint8_t transport)
     }
 }
 
-static OutputMode link_output(uint8_t mode, uint8_t transport)
+static OutputMode link_output(ConnectionMode mode, Transport transport)
 {
     if (transport == TRANSPORT_INJECTED)
         return OUTPUT_OFF;

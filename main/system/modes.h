@@ -13,8 +13,9 @@
  * shortcut in the Bluetooth position swaps between the two Bluetooth modes.
  * Modes 3 and 4 are accepted from the host and stored as modes 1 and 2. */
 typedef enum {
-    CONNECTION_DONGLE = 1, /* the 2.4 GHz receiver, or the cable */
-    CONNECTION_BLUETOOTH,  /* pairs as an Xbox Wireless Controller */
+    CONNECTION_NONE,      /* only an answer: no mode was asked for */
+    CONNECTION_DONGLE,    /* the 2.4 GHz receiver, or the cable */
+    CONNECTION_BLUETOOTH, /* pairs as an Xbox Wireless Controller */
     CONNECTION_DONGLE_ALIAS,
     CONNECTION_BLUETOOTH_ALIAS,
     CONNECTION_SWITCH,    /* the NS position */
@@ -29,12 +30,12 @@ typedef enum { TRANSPORT_CABLE, TRANSPORT_WIRELESS, TRANSPORT_INJECTED } Transpo
 /* Without a peer, connected, or paired with a peer that is not answering yet. */
 typedef enum { LINK_SEARCHING, LINK_CONNECTED, LINK_UNSYNCED } LinkStatus;
 
-static inline bool on_dongle(uint8_t mode)
+static inline bool on_dongle(ConnectionMode mode)
 {
     return mode == CONNECTION_DONGLE || mode == CONNECTION_DONGLE_ALIAS;
 }
 
-static inline bool on_bluetooth(uint8_t mode)
+static inline bool on_bluetooth(ConnectionMode mode)
 {
     return mode == CONNECTION_BLUETOOTH || mode == CONNECTION_BLUETOOTH_ALIAS;
 }

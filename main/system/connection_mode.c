@@ -1,7 +1,6 @@
 #include "system/connection_mode.h"
-#include "system/modes.h"
 
-uint8_t normalize_mode(uint8_t mode)
+ConnectionMode normalize_mode(uint8_t mode)
 {
     if (mode < CONNECTION_DONGLE || mode > CONNECTION_LAST)
         return CONNECTION_DONGLE;
@@ -12,15 +11,15 @@ uint8_t normalize_mode(uint8_t mode)
     return mode;
 }
 
-ModeChange resolve_mode(uint8_t current, uint8_t requested)
+ModeChange resolve_mode(ConnectionMode current, uint8_t requested)
 {
     if (requested < CONNECTION_DONGLE || requested > CONNECTION_LAST)
-        return (ModeChange){0, MODE_INVALID};
-    uint8_t mode = normalize_mode(requested);
+        return (ModeChange){CONNECTION_NONE, MODE_INVALID};
+    ConnectionMode mode = normalize_mode(requested);
     return (ModeChange){mode, mode == current ? MODE_SAME : MODE_CHANGED};
 }
 
-uint8_t mode_for_switch(SwitchPosition position, uint8_t current)
+ConnectionMode mode_for_switch(SwitchPosition position, ConnectionMode current)
 {
     switch (position) {
         case SWITCH_AT_DONGLE:

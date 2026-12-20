@@ -51,12 +51,11 @@ static void read_setting(uint8_t key, void *data, uint16_t size)
     load_record(key, data, size);
 }
 
-static uint8_t boot_mode(void)
+static ConnectionMode boot_mode(void)
 {
-    uint8_t mode = 1;
-    read_setting(KEY_MODE, &mode, sizeof(mode));
-    mode = normalize_mode(mode);
-    uint8_t preferred = mode;
+    uint8_t stored = CONNECTION_DONGLE;
+    read_setting(KEY_MODE, &stored, sizeof(stored));
+    ConnectionMode preferred = normalize_mode(stored);
     return mode_for_switch(read_mode_switch(), preferred);
 }
 
@@ -304,7 +303,7 @@ static void reset_settings(uint8_t mask)
 static void change_mode(ChangeOp operation, uint8_t requested)
 {
     ModeChange change = resolve_mode(device_status()->mode, requested);
-    uint8_t mode = change.mode;
+    ConnectionMode mode = change.mode;
     if (change.status == MODE_INVALID) {
         if (operation == SET_MODE)
             trace_log("mbx F Mode rej p%u", requested);
@@ -331,7 +330,7 @@ static void change_mode(ChangeOp operation, uint8_t requested)
 /* kept from the factory image, unused: nothing queues SET_TRIGGER_PROFILE */
 static void trigger_profile(uint8_t requested)
 {
-    uint8_t mode = normalize_mode(requested);
+    ConnectionMode mode = normalize_mode(requested);
     if ((mode == CONNECTION_DONGLE || mode == CONNECTION_BLUETOOTH) &&
         device_status()->mode != mode) {
         trace_log("mbx F TpProf p%u", mode);

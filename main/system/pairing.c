@@ -6,7 +6,7 @@
 /* A mode that pairs has a place in GlobalConfig.pairing. */
 enum { NO_PAIRING_SLOT = 0xff };
 
-static uint8_t pairing_slot(uint8_t mode)
+static uint8_t pairing_slot(ConnectionMode mode)
 {
     switch (mode) {
         case CONNECTION_BLUETOOTH:
@@ -45,7 +45,7 @@ void init_pairing(void)
     status_link(LINK_SEARCHING);
 }
 
-uint8_t mode_pairing(uint8_t mode)
+PairingState mode_pairing(ConnectionMode mode)
 {
     uint8_t slot = pairing_slot(mode);
     if (slot == NO_PAIRING_SLOT)
@@ -67,7 +67,7 @@ void mark_paired(void)
     }
 }
 
-void reset_mode_pairing(uint8_t mode)
+void reset_mode_pairing(ConnectionMode mode)
 {
     uint8_t slot = pairing_slot(mode);
     if (slot == NO_PAIRING_SLOT)
@@ -87,7 +87,7 @@ void apply_pairing(uint8_t transport, uint8_t state)
     if (transport > TRANSPORT_INJECTED || state > 3)
         return;
     if (!transport) {
-        uint8_t mode = device_status()->mode;
+        ConnectionMode mode = device_status()->mode;
         if (mode >= CONNECTION_DONGLE && mode <= CONNECTION_BLUETOOTH_ALIAS)
             state = LINK_CONNECTED;
     }

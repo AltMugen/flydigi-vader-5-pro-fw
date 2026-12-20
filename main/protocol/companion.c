@@ -122,7 +122,7 @@ static void map_buttons(Buttons *buttons, uint32_t keys)
 }
 
 /* A Switch has A and B, and X and Y, the other way round. */
-static void swap_faces(Buttons *buttons, uint8_t mode)
+static void swap_faces(Buttons *buttons, ConnectionMode mode)
 {
     if (mode != CONNECTION_SWITCH)
         return;
@@ -150,7 +150,7 @@ static void queue_report(Inputs *inputs, CompanionOutput *out)
 
 void companion_reports_update(Inputs *inputs)
 {
-    uint8_t mode = device_status()->mode;
+    ConnectionMode mode = device_status()->mode;
     if (!inputs)
         return;
     const Controls *controls = &inputs->controls;

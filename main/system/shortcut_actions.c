@@ -37,16 +37,16 @@ static ShortcutActions actions;
 
 /* The mode a Menu + D-pad chord selects: only with the switch at Bluetooth
  * and off the cable. Up is Flashplay, right is Bluetooth, left is nothing. */
-static uint8_t shortcut_mode(uint8_t direction, SwitchPosition selector, uint8_t transport)
+static ConnectionMode shortcut_mode(uint8_t direction, SwitchPosition selector, Transport transport)
 {
     if (selector != SWITCH_AT_BLUETOOTH || transport == TRANSPORT_CABLE)
-        return 0;
+        return CONNECTION_NONE;
     if (direction == 0)
         return CONNECTION_FLASHPLAY;
-    return direction == 2 ? CONNECTION_BLUETOOTH : 0;
+    return direction == 2 ? CONNECTION_BLUETOOTH : CONNECTION_NONE;
 }
 
-static bool can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link)
+static bool can_send_menu_home(ConnectionMode mode, Transport transport, LinkStatus link)
 {
     if (link != LINK_CONNECTED)
         return false;
@@ -57,10 +57,8 @@ static bool can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link)
 
 static void menu_home(void)
 {
-    uint8_t mode = device_status()->mode;
-    uint8_t transport = device_status()->transport;
-    uint8_t link = device_status()->link;
-    if (can_send_menu_home(mode, transport, link))
+    const DeviceStatus *s = device_status();
+    if (can_send_menu_home(s->mode, s->transport, s->link))
         signal_menu_home();
 }
 
@@ -86,25 +84,27 @@ static void toggle_turbo(uint8_t button, bool extra)
 
 static void select_mode(uint8_t direction)
 {
-    uint8_t mode = shortcut_mode(direction, actions.mode_switch, device_status()->transport);
-    if (mode && mode != device_status()->mode)
+    ConnectionMode mode = shortcut_mode(direction, actions.mode_switch, device_status()->transport);
+    if (mode != CONNECTION_NONE && mode != device_status()->mode)
         request_mode(mode);
 }
 
-static inline uint8_t pairing_target(void)
+/* The mode whose pairing the chord clears, or CONNECTION_NONE when the radio
+ * chip keeps it. */
+static inline ConnectionMode pairing_target(void)
 {
-    uint8_t mode = device_status()->mode;
+    ConnectionMode mode = device_status()->mode;
     if (actions.mode_switch == SWITCH_AT_BLUETOOTH)
         return mode == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
     if (!on_dongle(mode) && device_status()->transport)
         return mode;
-    return 0;
+    return CONNECTION_NONE;
 }
 
 static void clear_pairing(void)
 {
-    uint8_t target = pairing_target();
-    if (target) {
+    ConnectionMode target = pairing_target();
+    if (target != CONNECTION_NONE) {
         reset_mode_pairing(target);
         if (target != device_status()->mode)
             request_mode(target);

@@ -34,7 +34,7 @@ void mode_switch_init(void)
     change.display_sequence = 0;
 }
 
-void notify_mode_change(uint8_t mode)
+void notify_mode_change(ConnectionMode mode)
 {
     if (change.switching)
         return;

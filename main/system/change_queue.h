@@ -2,6 +2,7 @@
 #define MAIN_CHANGE_QUEUE_H
 
 #include "system/local_edit.h"
+#include "system/modes.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -44,8 +45,8 @@ bool change_queue_take(Change *change);
 void request_slot(uint8_t source, uint8_t slot);
 void request_reset(uint8_t mask);
 void request_edit(const LocalEdit *edit);
-void request_mode(uint8_t mode);
-void request_mode_switch(uint8_t mode);
+void request_mode(ConnectionMode mode);
+void request_mode_switch(ConnectionMode mode);
 void request_pairing(uint8_t radio, uint8_t state);
 
 #endif

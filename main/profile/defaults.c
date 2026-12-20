@@ -1,5 +1,7 @@
 #include "profile/defaults.h"
 #include "profile/global_config.h"
+#include "system/modes.h"
+#include "system/pairing.h"
 #include <stddef.h>
 
 /* The factory mapping as it sits in flash: one XMUL v8 slot with an empty
@@ -37,12 +39,12 @@ static const GlobalConfig global = {
     .auto_center = 1,
     .report_hz = 1000,
     .stick_bits = 10,
-    .pairing = {2, 2, 2},
+    .pairing = {PAIR_REQUESTED, PAIR_REQUESTED, PAIR_REQUESTED},
     .reserved_pairing = 2,
     .xinput_home = 1,
 };
 
-static const uint8_t mode = 1;
+static const uint8_t mode = CONNECTION_DONGLE;
 static const uint8_t slot = 0;
 static const uint8_t audio[32] = {
     2, 2, 0, 64, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 64, 1, 0, 0, 0, 0, 0, 0, 0, 1, 64, 1, 64,

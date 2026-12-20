@@ -63,12 +63,12 @@ void request_pairing(uint8_t radio, uint8_t state)
     enqueue(PAIR_RADIO, radio, state);
 }
 
-void request_mode(uint8_t mode)
+void request_mode(ConnectionMode mode)
 {
     enqueue(SET_MODE, 0, mode);
 }
 
-void request_mode_switch(uint8_t mode)
+void request_mode_switch(ConnectionMode mode)
 {
     enqueue(SWITCH_MODE, 0, mode);
 }

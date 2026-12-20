@@ -11,8 +11,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* The host reads it whole as CURRENT_SETTINGS, so the layout stays. */
 typedef struct {
-    uint8_t mode, slot;
+    uint8_t mode; /* a ConnectionMode */
+    uint8_t slot;
     GlobalConfig global;
 } Settings;
 
