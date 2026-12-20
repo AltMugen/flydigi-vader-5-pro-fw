@@ -18,9 +18,6 @@ static void update_companion(const CompanionInput *status)
     uint8_t charging = status->power != 0;
     if (was_charging != charging) {
         was_charging = charging;
-        LinkState link = *link_state();
-        link.charging = charging;
-        update_record(UPDATE_LINK, &link, sizeof link, 0);
         status_charging(charging);
     }
     companion_status(status->active, status->power, status->link);
@@ -29,15 +26,12 @@ static void update_companion(const CompanionInput *status)
 static void update_battery(Inputs *inputs)
 {
     bool changed;
-    if (!sample_battery(inputs, ticks(), link_state()->charging, link_state()->percent, &changed))
+    if (!sample_battery(inputs, ticks(), device_status()->charging, device_status()->percent,
+                        &changed))
         return;
     status_battery_level(1);
-    if (changed) {
-        LinkState link = *link_state();
-        link.percent = inputs->battery_level;
-        update_record(UPDATE_LINK, &link, sizeof link, 0);
+    if (changed)
         status_percent(inputs->battery_level);
-    }
 }
 
 void process_inputs(Inputs *inputs)
@@ -46,7 +40,7 @@ void process_inputs(Inputs *inputs)
     update_companion(&inputs->companion);
     uint8_t position = inputs->switches.mode;
     if (debounce_switch(position))
-        notify_mode_change(mode_for_switch(position, link_state()->mode));
+        notify_mode_change(mode_for_switch(position, device_status()->mode));
     update_battery(inputs);
     count_inputs(inputs);
 }

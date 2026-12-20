@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import field, sym
+from elf import field, status, sym
 
 MAIN_VERSION = field("DeviceInfo.main_version")
 SERIAL = field("DeviceInfo.serial")
@@ -99,19 +99,17 @@ def check_icons(fw):
         displays.append(bytes(fw.cpu.mem_read(state, 5)))
         return accepted
 
-    fw.stub(sym("link_state"), lambda: PACKET, 0)
-    fw.stub(sym("device_status"), lambda: BUFFER, 0)
+    fw.stub(sym("device_status"), lambda: PACKET, 0)
     fw.stub(sym("companion_mode"), lambda: companion, 0)
     fw.stub(sym("companion_power"), lambda: remote_power, 0)
     fw.stub(sym("board_display"), display, 1)
     accepted = True
     remote_power = 0
-    fw.cpu.mem_write(BUFFER + field("DeviceStatus.battery_level"), b"\x01")
     for mode, icon in enumerate((1, 1, 1, 2, 2, 3, 4, 1)):
         for companion in (0, 2):
             for transport in (0, 1, 2):
-                state = bytes([mode, transport, 3, 0, 0, 0, 0, 0x26])
-                fw.cpu.mem_write(PACKET, state)
+                fw.cpu.mem_write(PACKET, status(mode=mode, transport=transport, link=3,
+                                                percent=0x26, battery_level=1))
                 fw.call(sym("update_display"), 1)
                 direct = mode in (1, 3)
                 local = not transport or (direct and companion == 2)
@@ -123,7 +121,7 @@ def check_icons(fw):
     displays.clear()
     fw.call(sym("update_display"), 0)
     assert not displays
-    fw.cpu.mem_write(BUFFER + field("DeviceStatus.battery_level"), b"\0")
+    fw.cpu.mem_write(PACKET + field("DeviceStatus.battery_level"), b"\0")
     accepted = False
     fw.call(sym("update_display"), 0)
     accepted = True
@@ -143,7 +141,9 @@ def check_icons(fw):
             (0, 0, 0, 1, 1, 0, 0x26),
             (0, 1, 1, 1, 1, 1, 0x02),
             (0, 1, 1, 1, 2, 1, 0x26)):
-        fw.cpu.mem_write(PACKET, bytes([2, transport, 3, active, startup, charging, cable, 6]))
+        fw.cpu.mem_write(PACKET, status(mode=2, transport=transport, link=3, active=active,
+                                        resume=startup, charging=charging, cable=cable,
+                                        percent=6))
         fw.call(sym("update_display"), 1)
         assert displays[-1][2:] == bytes([enabled, battery, 1])
     print("Transport, link and battery icons and display retries passed")
@@ -156,7 +156,7 @@ def check_poll(fw):
         return ok
 
     events = []
-    fw.stub(sym("link_state"), lambda: PACKET, 0)
+    fw.stub(sym("device_status"), lambda: PACKET, 0)
     fw.stub(sym("companion_mode"), lambda: companion, 0)
     fw.stub(sym("board_exchange"), transfer, 3)
     fw.stub(sym("monitor_sent"), lambda port: events.append(("tx", port)), 1)
@@ -164,7 +164,7 @@ def check_poll(fw):
     fw.stub(sym("monitor_error"), lambda port, err: events.append((err, port)), 2)
     for mode, transport, companion, slow in ((1, 1, 2, 0), (1, 1, 1, 1), (2, 0, 1, 0),
                                              (2, 1, 2, 1), (3, 0, 2, 1)):
-        fw.cpu.mem_write(PACKET, bytes([mode, transport, 1, 0, 0, 0, 0]))
+        fw.cpu.mem_write(PACKET, status(mode=mode, transport=transport, link=1))
         for ok in (0, 1):
             events.clear()
             fw.cpu.mem_write(sym("display_valid"), b"\1")
@@ -192,7 +192,7 @@ def check_output_modes(fw):
     waits, selections, pins, versions = [], [], [], []
     fw.cpu.mem_write(PACKET, bytes([10]))
     fw.stub(sym("device_info"), lambda: PACKET, 0)
-    fw.stub(sym("link_state"), lambda: BUFFER, 0)
+    fw.stub(sym("device_status"), lambda: BUFFER, 0)
     fw.stub(sym("mode_pairing"), lambda mode: pairing, 1)
     fw.stub(sym("board_version"), probe, 3)
     fw.stub(sym("save_board_version"), lambda p: versions.append(bytes(fw.cpu.mem_read(p, 2))), 1)
@@ -205,7 +205,7 @@ def check_output_modes(fw):
     for mode, group in enumerate((2, 2, 1, 4, 5), 1):
         for link, pairing in ((2, 2), (5, 2), (6, 2), (6, 1), (1, 2)):
             failures = 300 if link == 1 else 2
-            fw.cpu.mem_write(BUFFER, bytes([link]))
+            fw.cpu.mem_write(BUFFER, status(mode=link))
             fw.cpu.mem_write(sym("pairing_wait"), b"\0")
             fw.call(sym("select_output"), mode, limit=20000)
             assert pins == [("mode", 3 if mode <= 3 else 0), ("power", 0),
@@ -244,8 +244,7 @@ def check_lights(fw):
         fw.cpu.mem_write(rx, report)
         return ok
 
-    fw.cpu.mem_write(BUFFER, b"\x02")
-    fw.stub(sym("link_state"), lambda: BUFFER, 0)
+    fw.cpu.mem_write(BUFFER, status(mode=2))
     fw.stub(sym("device_status"), lambda: BUFFER, 0)
     fw.stub(sym("power_state"), lambda: power, 0)
     fw.stub(sym("board_indicator"), lambda: 1, 0)

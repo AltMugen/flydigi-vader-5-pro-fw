@@ -24,7 +24,7 @@ static int uninitialized(uint8_t value)
 
 void init_pairing(void)
 {
-    set_link_mode(settings()->mode);
+    status_mode(settings()->mode);
     {
         GlobalConfig config = settings()->global;
         uint8_t changed = 0;
@@ -37,8 +37,8 @@ void init_pairing(void)
         if (changed)
             update_record(KEY_GLOBAL, &config, sizeof(config), 0);
     }
-    set_transport(TRANSPORT_WIRELESS);
-    set_link(LINK_SEARCHING);
+    status_transport(TRANSPORT_WIRELESS);
+    status_link(LINK_SEARCHING);
 }
 
 uint8_t mode_pairing(uint8_t mode)
@@ -52,7 +52,7 @@ uint8_t mode_pairing(uint8_t mode)
 
 void mark_paired(void)
 {
-    uint8_t slot = pairing_slot(link_state()->mode);
+    uint8_t slot = pairing_slot(device_status()->mode);
     if (slot == 0xff)
         return;
     GlobalConfig config = settings()->global;
@@ -75,7 +75,7 @@ void reset_mode_pairing(uint8_t mode)
 
 void reset_current_pairing(void)
 {
-    reset_mode_pairing(link_state()->mode);
+    reset_mode_pairing(device_status()->mode);
 }
 
 void apply_pairing(uint8_t transport, uint8_t state)
@@ -83,16 +83,16 @@ void apply_pairing(uint8_t transport, uint8_t state)
     if (transport > TRANSPORT_INJECTED || state > 3)
         return;
     if (!transport) {
-        uint8_t mode = link_state()->mode;
+        uint8_t mode = device_status()->mode;
         if (mode >= CONNECTION_DONGLE && mode <= CONNECTION_BLUETOOTH_ALIAS)
             state = LINK_CONNECTED;
     }
-    set_transport(transport);
-    set_link(state);
+    status_transport(transport);
+    status_link(state);
 }
 
 uint32_t battery_status(void)
 {
-    const LinkState *s = link_state();
+    const DeviceStatus *s = device_status();
     return (uint8_t)((s->percent & 15) | (s->charging << 4));
 }

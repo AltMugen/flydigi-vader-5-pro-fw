@@ -4,7 +4,7 @@ import struct
 import sys
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import field, literal, sym
+from elf import field, literal, status, sym
 
 
 def span(name, size):
@@ -225,7 +225,7 @@ def check_polling(fw):
 
 
 def check_companion_output(fw):
-    link = fw.call(sym("link_state"))
+    link = fw.call(sym("device_status"))
     settings = fw.call(sym("settings"))
     events = []
     fw.stub(sym("display_event_pending"), lambda: int(len(events) < 2), 0)
@@ -233,7 +233,7 @@ def check_companion_output(fw):
 
     def report(mode, keys=0, raw=0, lt=0, rt=0, flags=0, home=1, valid=True):
         events.clear()
-        fw.cpu.mem_write(link, bytes([mode, 0, 0, 0, 0, 0, 0, 67, 0, flags]))
+        fw.cpu.mem_write(link, status(mode=mode, percent=67, flags=flags))
         fw.cpu.mem_write(settings + field("Settings.global.xinput_home"), bytes([home]))
         state = bytearray(field("Inputs"))
         struct.pack_into("<6h", state, field("Inputs.gyro"), -234, 123, -456, 1, 2, 3)
@@ -272,7 +272,7 @@ def check_companion(fw):
     records, requests = [], []
     device = fw.call(sym("device_info"))
     settings = fw.call(sym("settings"))
-    link = fw.call(sym("link_state"))
+    link = fw.call(sym("device_status"))
     original = bytes(range(field("DeviceInfo")))
     radio = field("DeviceInfo.radio_version")
     fw.cpu.mem_write(device, original)
@@ -304,7 +304,7 @@ def check_companion(fw):
         assert handle(6, 1)[4] == code
 
     for mode in range(5):
-        fw.cpu.mem_write(link, bytes([mode]))
+        fw.cpu.mem_write(link, status(mode=mode))
         for companion_mode in (1, 2):
             for source in range(4):
                 for state in range(4):
@@ -356,8 +356,8 @@ def check_priority(fw):
 def check_controller(fw):
     cpu = fw.cpu
     state = BUFFER + 160
-    cpu.mem_write(state + field("LinkState.active"), b"\1")
-    fw.stub(sym("link_state"), lambda: state, 0)
+    cpu.mem_write(state + field("DeviceStatus.active"), b"\1")
+    fw.stub(sym("device_status"), lambda: state, 0)
     fw.stub(sym("power_state"), lambda: power, 0)
     fw.stub(sym("ticks"), lambda: now, 0)
     for address in (sym("control_tick"), sym("send_model_result"), sym("peek_frame"), sym("process_signals"), sym("transfer_tick")):
@@ -413,7 +413,7 @@ def check_controller(fw):
     fw.call(sym("protocol_update"), BUFFER)
     assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
     for active, power in ((0, 0), (1, 1)):
-        cpu.mem_write(state + field("LinkState.active"), bytes([active]))
+        cpu.mem_write(state + field("DeviceStatus.active"), bytes([active]))
         fw.call(sym("set_output"), 5, 6)
         fw.call(sym("protocol_update"), BUFFER)
         assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
@@ -561,7 +561,7 @@ def check_website_shortcut(fw):
 
 def check_identity(fw):
     info = fw.call(sym("device_info"))
-    link = fw.call(sym("link_state"))
+    link = fw.call(sym("device_status"))
     calls = []
     fw.stub(sym("trace_log"), lambda fmt, chip, found, minimum: calls.append((found, minimum)), 4)
 
@@ -589,7 +589,8 @@ def check_identity(fw):
             for transport in (0, 1, 2, 15):
                 calls.clear()
                 fw.cpu.mem_write(info + field("DeviceInfo.radio_version"), struct.pack("<H", radio))
-                fw.cpu.mem_write(link, bytes([mode, transport, 0, 0, 0, 2, 0, 99, 5]))
+                fw.cpu.mem_write(link, status(mode=mode, transport=transport, charging=2,
+                                              percent=99, battery_step=5))
                 result = bytearray(25)
                 result[0:2] = bytes([0x82, transport if transport < 3 else 1])
                 result[6:9] = b"\x45\x45\x01"

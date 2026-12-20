@@ -43,9 +43,9 @@ static int can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link)
 
 static void menu_home(void)
 {
-    uint8_t mode = link_state()->mode;
-    uint8_t transport = link_state()->transport;
-    uint8_t link = link_state()->link;
+    uint8_t mode = device_status()->mode;
+    uint8_t transport = device_status()->transport;
+    uint8_t link = device_status()->link;
     if (can_send_menu_home(mode, transport, link))
         signal_menu_home();
 }
@@ -72,17 +72,17 @@ static void toggle_turbo(uint8_t button, bool extra)
 
 static void select_mode(uint8_t direction)
 {
-    uint8_t mode = shortcut_mode(direction, mode_switch, link_state()->transport);
-    if (mode && mode != link_state()->mode)
+    uint8_t mode = shortcut_mode(direction, mode_switch, device_status()->transport);
+    if (mode && mode != device_status()->mode)
         request_mode(mode);
 }
 
 static inline uint8_t pairing_target(void)
 {
-    uint8_t mode = link_state()->mode;
+    uint8_t mode = device_status()->mode;
     if (mode_switch == SWITCH_AT_BLUETOOTH)
         return mode == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
-    if (!on_dongle(mode) && link_state()->transport)
+    if (!on_dongle(mode) && device_status()->transport)
         return mode;
     return 0;
 }
@@ -92,11 +92,11 @@ static void clear_pairing(void)
     uint8_t target = pairing_target();
     if (target) {
         reset_mode_pairing(target);
-        if (target != link_state()->mode)
+        if (target != device_status()->mode)
             request_mode(target);
         else
             show_pairing();
-    } else if (on_dongle(link_state()->mode) || !link_state()->transport) {
+    } else if (on_dongle(device_status()->mode) || !device_status()->transport) {
         signal_pairing();
     } else {
         reset_current_pairing();

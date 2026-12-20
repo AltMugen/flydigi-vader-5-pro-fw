@@ -18,6 +18,19 @@
 /* What the host can read back: whole live structures, single records as
  * they are in use, and single records as flash holds them. */
 
+/* The link record as a host reads it. */
+static uint16_t read_link(uint8_t *out, uint16_t capacity)
+{
+    const DeviceStatus *s = device_status();
+    const uint8_t record[] = {s->mode,         s->transport, s->link,  s->active,
+                              s->resume,       s->charging,  s->cable, s->percent,
+                              s->battery_step, s->flags,     s->extra};
+    if (capacity < sizeof record)
+        return 0;
+    memcpy(out, record, sizeof record);
+    return sizeof record;
+}
+
 /* GPA6 RAM IDs select complete snapshots. Flash keys identify individual
  * records and include a slot number for mapping, lighting and motors. */
 static uint16_t read_current(CurrentRecord kind, uint8_t *out, uint16_t capacity)
@@ -28,10 +41,7 @@ static uint16_t read_current(CurrentRecord kind, uint8_t *out, uint16_t capacity
 
     switch (kind) {
         case CURRENT_LINK:
-            if (capacity < sizeof(LinkState))
-                break;
-            memcpy(out, link_state(), sizeof(LinkState));
-            return sizeof(LinkState);
+            return read_link(out, capacity);
         case CURRENT_SETTINGS:
             if (capacity < sizeof(Settings))
                 break;

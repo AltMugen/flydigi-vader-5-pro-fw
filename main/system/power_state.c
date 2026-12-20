@@ -102,8 +102,8 @@ static inline void check_battery(uint8_t level)
 static inline void update_standby(Inputs *inputs)
 {
     uint8_t inactive = controller_inactive();
-    uint8_t charging = link_state()->charging;
-    uint8_t cable = link_state()->cable;
+    uint8_t charging = device_status()->charging;
+    uint8_t cable = device_status()->cable;
     uint8_t connected = device_status()->connected;
     uint8_t next = low_power_needed(!!cable, !!connected, inactive ^ 1, charging) != 0;
     if (previous_power != next) {
@@ -117,7 +117,7 @@ static inline void update_standby(Inputs *inputs)
 void power_update(Inputs *inputs)
 {
     process_power_requests();
-    if (link_state()->cable && device_status()->connected) {
+    if (device_status()->cable && device_status()->connected) {
         was_connected = 1;
         cancel_disconnect();
     }
@@ -139,8 +139,8 @@ void power_update(Inputs *inputs)
         return;
 
     uint8_t home = inputs ? inputs->controls.buttons.home : 0;
-    uint8_t cable = link_state()->cable;
-    uint8_t charging = link_state()->charging;
+    uint8_t cable = device_status()->cable;
+    uint8_t charging = device_status()->charging;
     if (cable)
         was_connected = device_status()->connected != 0;
     if (!just_unplugged(was_connected, cable, charging)) {

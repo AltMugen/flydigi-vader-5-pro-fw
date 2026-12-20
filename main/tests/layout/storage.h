@@ -14,8 +14,6 @@ static inline void layout_storage(void)
     OFFSET(Inputs, controls.buttons.bytes[3]);
     OFFSET(Inputs, controls.gyro);
     OFFSET(Inputs, controls.imu_valid);
-    SIZE(LinkState);
-    OFFSET(LinkState, battery_step);
     OFFSET(Settings, global);
     OFFSET(Settings, global.pairing);
     OFFSET(Settings, global.stick_bits);

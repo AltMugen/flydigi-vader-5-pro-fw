@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import field, sym
+from elf import field, status, sym
 
 
 def check_policy(fw):
@@ -148,31 +148,25 @@ def check_mode_switch(fw, ready):
 
 
 def check_companion_power(fw):
-    link = fw.call(sym("link_state"))
-    status = fw.call(sym("device_status"))
-    saved, requests = [], []
-
-    def update(kind, data, size, delay):
-        assert (kind, size, delay) == (0x80, 11, 0)
-        saved.append(fw.cpu.mem_read(data, size))
-
-    fw.stub(sym("update_record"), update, 4)
+    link = fw.call(sym("device_status"))
+    requests = []
     fw.stub(sym("request_pairing"), lambda radio, state: requests.append((radio, state)), 2)
     for mode, transport, before, after in itertools.product(
             range(6), range(3), (255, 0, 1, 2, 3), range(4)):
-        raw = bytes([mode, transport]) + bytes(range(2, 11))
-        fw.cpu.mem_write(link, raw)
+        # Every other field holds a value of its own, to show it is left alone.
+        raw = bytearray(range(100, 100 + field("DeviceStatus")))
+        raw[field("DeviceStatus.mode")] = mode
+        raw[field("DeviceStatus.transport")] = transport
+        fw.cpu.mem_write(link, bytes(raw))
         fw.call(sym("companion_status"), 0, 0, before)
         requests.clear()
-        saved.clear()
 
         power = 0xf0 | after
         fw.call(sym("companion_status"), mode, power, after)
         expected = bytearray(raw)
-        expected[field("LinkState.active")] = bool(mode)
-        expected[field("LinkState.charging")] = bool(after)
-        assert saved == [expected]
-        assert fw.cpu.mem_read(status + field("DeviceStatus.active"), 2) == bytes((bool(mode), bool(after)))
+        expected[field("DeviceStatus.active")] = bool(mode)
+        expected[field("DeviceStatus.charging")] = bool(after)
+        assert fw.cpu.mem_read(link, len(raw)) == expected
         assert fw.call(sym("companion_power")) == after
         assert fw.call(sym("companion_powered")) == (after in (1, 2))
         assert fw.call(sym("companion_mode")) == after

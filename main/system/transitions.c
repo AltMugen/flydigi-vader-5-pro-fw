@@ -29,7 +29,7 @@ int transition(RunState from, RunState to)
         return 1;
 
     const Transition *old = from != STATE_NONE ? &transitions[from] : 0;
-    DeviceStatus *s = device_status();
+    const DeviceStatus *s = device_status();
     if (old && old->leave)
         old->leave(s);
     const Transition *next = &transitions[to];

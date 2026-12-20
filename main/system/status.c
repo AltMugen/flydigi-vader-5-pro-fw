@@ -1,42 +1,46 @@
-#include "scheduler.h"
 #include "status.h"
-#include <string.h>
+#include "scheduler.h"
 
 static DeviceStatus status;
 
-DeviceStatus *device_status(void)
+const DeviceStatus *device_status(void)
 {
     return &status;
 }
 
-void status_mode(uint8_t mode)
-{
-    if (status.mode != mode)
-        status.mode = mode;
-}
-
 void status_transport(uint8_t transport)
 {
-    if (status.transport != transport)
-        status.transport = transport;
+    status.transport = transport & 15;
 }
 
-void status_startup(uint8_t stage)
+void status_connected(uint8_t connected)
 {
-    if (status.startup != stage)
-        status.startup = stage;
+    status.connected = connected != 0;
 }
 
-void status_power(uint8_t power)
+void status_mode(uint8_t mode)
 {
-    if (status.power != power)
-        status.power = power;
+    status.mode = mode;
 }
 
 void status_link(uint8_t link)
 {
-    if (status.link != link)
-        status.link = link;
+    status.link = link;
+}
+
+void status_stage(uint8_t stage)
+{
+    status.stage = stage;
+}
+
+void status_power(uint8_t power)
+{
+    status.power = power;
+}
+
+void status_resume(uint8_t resume)
+{
+    status.resume = resume;
 }
 
 void status_active(uint8_t active)
@@ -54,14 +58,14 @@ void status_cable(uint8_t cable)
     status.cable = cable;
 }
 
-void status_connected(uint8_t connected)
-{
-    status.connected = connected != 0;
-}
-
 void status_percent(uint8_t percent)
 {
     status.percent = percent;
+}
+
+void status_battery_step(uint8_t step)
+{
+    status.battery_step = step;
 }
 
 void status_battery_level(uint8_t level)
@@ -74,24 +78,15 @@ void status_flags(uint8_t flags)
     status.flags = flags;
 }
 
-void status_refresh(void)
+void status_extra(uint8_t extra)
 {
-    const LinkState *state = link_state();
-    status_mode(state->mode);
-    status_transport(state->transport);
-    status_startup(startup_stage());
-    status_power(power_state());
-    status_link(state->link);
-    status_active(state->active);
-    status_charging(state->charging);
-    status_cable(state->cable);
-    status_percent(state->percent);
-    status_flags(state->flags);
+    status.extra = extra;
 }
 
-void status_init(void)
+/* The startup stage and the power state have their own owners; this copies
+ * what they hold now. */
+void status_refresh(void)
 {
-    memset(&status, 0, sizeof(status));
-    status_refresh();
-    status_battery_level(0);
+    status_stage(startup_stage());
+    status_power(power_state());
 }

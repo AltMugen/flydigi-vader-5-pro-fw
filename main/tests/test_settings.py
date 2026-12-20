@@ -4,7 +4,7 @@ import struct
 import sys
 
 from test_command import BUFFER, Firmware, exchange
-from elf import field, literal, sym
+from elf import field, literal, status, sym
 
 GET, SET = sym("ef_get_env_blob"), sym("ef_set_env_blob")
 MODEL, STICKS = literal(b"f5.device_id_for_ip"), literal(b"fdg_stick_cal")
@@ -37,7 +37,7 @@ def mock_storage(fw):
 def check_load(fw):
     events = []
     config = fw.call(sym("settings"))
-    link = fw.call(sym("link_state"))
+    link = fw.call(sym("device_status"))
 
     def read(key, out, size):
         if key == 30:
@@ -84,7 +84,7 @@ def check_load(fw):
         fw.call(sym("load_settings"), limit=10000)
         assert fw.cpu.mem_read(config, 2) == bytes([mode, active])
         assert fw.cpu.mem_read(config + field("Settings.global.stick_bits"), 1) == bytes([resolution])
-        assert fw.cpu.mem_read(link + field("LinkState.battery_step"), 1) == b"\x05"
+        assert fw.cpu.mem_read(link + field("DeviceStatus.battery_step"), 1) == b"\x05"
         assert fw.cpu.mem_read(sym("saved_targets"), 8) == b"\xff" * 8
         expected = [30, 21, 31]
         if resolution != bits:
@@ -192,7 +192,7 @@ def check_queries(fw):
 
 
 def check_record_updates(fw):
-    config, link = fw.call(sym("settings")), fw.call(sym("link_state"))
+    config, link = fw.call(sym("settings")), fw.call(sym("device_status"))
     sticks, gyro, audio = sym("sticks"), sym("gyro"), sym("haptics")
     device = fw.call(sym("device_info"))
     events = []
@@ -242,7 +242,7 @@ def check_record_updates(fw):
     update(3, 0, 65535, 0)
     assert events == [(2, 65535)]
     for key, address, capacity in ((1, sticks, 60), (2, gyro, 16), (22, audio, 32),
-                                   (31, config + field("Settings.global"), 80), (128, link, field("LinkState")), (130, device, 59)):
+                                   (31, config + field("Settings.global"), 80), (130, device, 59)):
         for size in (0, capacity - 1, capacity, capacity + 1):
             old = b"!" * capacity
             fw.cpu.mem_write(address, old)
@@ -461,7 +461,7 @@ def check_changes(fw):
 
 
 def check_updates(fw):
-    config, link = fw.call(sym("settings")), fw.call(sym("link_state"))
+    config, link = fw.call(sym("settings")), fw.call(sym("device_status"))
     update = sym("device_update")
     events = []
 
@@ -576,7 +576,7 @@ def check_local_edits(fw):
 
 def check_pairing(fw):
     config = fw.call(sym("settings"))
-    live = fw.call(sym("link_state"))
+    live = fw.call(sym("device_status"))
     states = config + field("Settings.global.pairing")
     updates = []
 
@@ -613,6 +613,22 @@ def check_pairing(fw):
     print("Pairing migration and per-mode state isolation passed")
 
 
+def check_link_record(fw):
+    # A host reads the link record as these eleven bytes in this order, wherever
+    # the firmware keeps the values.
+    order = ("mode", "transport", "link", "active", "resume", "charging", "cable", "percent",
+             "battery_step", "flags", "extra")
+    values = {name: 0x21 + i for i, name in enumerate(order)}
+    fw.cpu.mem_write(fw.call(sym("device_status")),
+                     status(stage=0xee, power=0xee, connected=0xee, battery_level=0xee, **values))
+    for capacity in (0, 10, 11, 64):
+        fw.cpu.mem_write(BUFFER, b"!" * 64)
+        size = fw.call(sym("get_snapshot"), 0, BUFFER, capacity)
+        assert size == (11 if capacity >= 11 else 0)
+        assert fw.cpu.mem_read(BUFFER, 64) == bytes(range(0x21, 0x21 + size)).ljust(64, b"!")
+    print("Link record layout for the host passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -631,3 +647,4 @@ if __name__ == "__main__":
     check_pairing(firmware)
     check_updates(Firmware(elf))
     check_local_edits(Firmware(elf))
+    check_link_record(Firmware(elf))

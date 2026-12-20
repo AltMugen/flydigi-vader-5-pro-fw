@@ -97,8 +97,8 @@ static int init_mode(RunState next)
 static void enter_state(void)
 {
     status_refresh();
-    const LinkState *link = link_state();
-    uint8_t power = pending_resume || ((link->startup == 1 || !link->active) && link->charging);
+    const DeviceStatus *link = device_status();
+    uint8_t power = pending_resume || ((link->resume == 1 || !link->active) && link->charging);
     if (power_state() == DEVICE_RESUMING)
         power = DEVICE_RESUMING;
     status_power(power);
@@ -107,7 +107,7 @@ static void enter_state(void)
     if (next == STATE_READY)
         return;
     lights_update(0);
-    if ((link_state()->active || quick) && link_state()->transport != TRANSPORT_INJECTED) {
+    if ((device_status()->active || quick) && device_status()->transport != TRANSPORT_INJECTED) {
         if (quick)
             indicate_now();
         else
@@ -131,8 +131,8 @@ void boot_step(void)
             step = CHECK_WAKE;
             break;
         case CHECK_WAKE:
-            if (resume && !link_state()->charging && check_wake_input()) {
-                set_resume_flag(0);
+            if (resume && !device_status()->charging && check_wake_input()) {
+                status_resume(0);
                 resume = 0;
                 pending_resume = 0;
                 quick = 1;
@@ -158,7 +158,7 @@ void wait_for_startup(void)
     step = CHECK_INPUT;
     attempts = 0;
     pending_resume = resume;
-    set_resume_flag(wake || resume);
+    status_resume(wake || resume);
     while (step != RUNNING) {
         watchdog_feed();
         boot_step();

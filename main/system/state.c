@@ -12,7 +12,7 @@ static uint8_t active_state;
 RunState requested_state(void)
 {
     const DeviceStatus *s = device_status();
-    return select_state(s->startup, s->power, s->mode, s->transport);
+    return select_state(s->stage, s->power, s->mode, s->transport);
 }
 
 void check_link(void)

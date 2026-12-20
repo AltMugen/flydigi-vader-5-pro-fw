@@ -6,14 +6,14 @@ from pathlib import Path
 
 from test_command import Firmware, BUFFER
 from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW, TIMEBASE
-from elf import field, sym
+from elf import field, status, sym
 
 
 def check_boot(fw):
     events = []
-    for addr in (sym("watchdog_feed"), sym("status_refresh"), sym("set_resume_flag"), sym("resume_boot")):
+    for addr in (sym("watchdog_feed"), sym("status_refresh"), sym("status_resume"), sym("resume_boot")):
         fw.stub(addr, lambda: None, 0)
-    fw.stub(sym("link_state"), lambda: BUFFER, 0)
+    fw.stub(sym("device_status"), lambda: BUFFER, 0)
     fw.stub(sym("power_state"), lambda: power, 0)
     fw.stub(sym("requested_state"), lambda: state, 0)
     fw.stub(sym("transition"), lambda old, new: accepted, 2)
@@ -32,7 +32,8 @@ def check_boot(fw):
         wake, resume, quick, pressed, charging, active, startup, accepted = flags
         for state, power, transport in [(RUN, 0, 1), (SLEEP, 1, 2), (READY, 2, 0)]:
             fw.cpu.mem_write(sym("boot.c:quick"), bytes([quick, resume, wake]))
-            fw.cpu.mem_write(BUFFER, bytes([0, transport, 0, active, startup, charging]))
+            fw.cpu.mem_write(BUFFER, status(transport=transport, active=active, resume=startup,
+                                            charging=charging))
             events.clear()
             fw.call(sym("wait_for_startup"))
             expected = [100, 100] if (wake or resume) and not quick else []

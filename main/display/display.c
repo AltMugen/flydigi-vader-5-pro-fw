@@ -76,12 +76,12 @@ static void save_board_version(const uint8_t version[2])
     }
 }
 
-static bool direct_mode(const LinkState *s)
+static bool direct_mode(const DeviceStatus *s)
 {
     return on_dongle(s->mode);
 }
 
-static uint8_t display_transport(const LinkState *s)
+static uint8_t display_transport(const DeviceStatus *s)
 {
     if (direct_mode(s) && (!s->transport || companion_mode() == 2))
         return 0;
@@ -90,7 +90,7 @@ static uint8_t display_transport(const LinkState *s)
 
 static uint8_t transport_icon(void)
 {
-    const LinkState *s = link_state();
+    const DeviceStatus *s = device_status();
     uint8_t transport = display_transport(s);
     uint8_t group = 0x10;
     if (transport)
@@ -99,7 +99,7 @@ static uint8_t transport_icon(void)
     return group | (index < 4 ? button_leds[index] : 1);
 }
 
-static uint8_t link_icon(const LinkState *s)
+static uint8_t link_icon(const DeviceStatus *s)
 {
     uint8_t transport = display_transport(s);
     if (!transport && on_dongle(s->mode))
@@ -109,8 +109,8 @@ static uint8_t link_icon(const LinkState *s)
 
 static uint8_t board_indicator(void)
 {
-    const LinkState *s = link_state();
-    if (s->startup == 1)
+    const DeviceStatus *s = device_status();
+    if (s->resume == 1)
         return 0;
     if (!s->active && (s->charging || s->cable))
         return 0;
@@ -128,11 +128,11 @@ static uint8_t board_indicator(void)
 
 static uint8_t battery_icon(void)
 {
-    const LinkState *s = link_state();
+    const DeviceStatus *s = device_status();
     uint8_t power = s->charging;
     uint8_t remote = companion_power();
     uint8_t level = s->percent & 15;
-    if (s->startup != 1 && s->active && s->transport != TRANSPORT_INJECTED)
+    if (s->resume != 1 && s->active && s->transport != TRANSPORT_INJECTED)
         power = 0;
     else if (remote == 1 || remote == 2)
         power = remote;
@@ -146,7 +146,7 @@ static void update_display(uint8_t force)
 {
     BoardDisplay state;
     state.transport = transport_icon();
-    state.link = link_icon(link_state());
+    state.link = link_icon(device_status());
     state.enabled = board_indicator();
     state.battery = battery_icon();
     state.mode = display_set ? display_mode : DISPLAY_PROFILE;
@@ -161,7 +161,7 @@ static void update_display(uint8_t force)
 
 static uint8_t slow_receive(void)
 {
-    const LinkState *s = link_state();
+    const DeviceStatus *s = device_status();
     if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH) {
         uint8_t transport = display_transport(s);
         if (!transport)
@@ -342,14 +342,14 @@ static int read_board_version(void)
     return ok;
 }
 
-static bool wants_pairing(const LinkState *s, uint8_t mode)
+static bool wants_pairing(const DeviceStatus *s, uint8_t mode)
 {
     return s->mode == mode && mode_pairing(s->mode) == PAIR_REQUESTED;
 }
 
 static bool match_pairing(void)
 {
-    const LinkState *s = link_state();
+    const DeviceStatus *s = device_status();
     switch (output_mode) {
         case 1:
             return wants_pairing(s, 2);

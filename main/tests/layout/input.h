@@ -32,7 +32,6 @@ static inline void layout_input(void)
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, gyro);
     OFFSET(Inputs, switches);
-    OFFSET(LinkState, mode);
     SIZE(Rebound);
     OFFSET(Rebound, stick);
     SIZE(ReboundStick);

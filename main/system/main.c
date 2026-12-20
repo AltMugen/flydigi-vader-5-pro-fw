@@ -7,7 +7,7 @@ int main(void)
 {
     board_init();
     devices_init();
-    status_init();
+    status_refresh();
     services_init();
     wait_for_startup();
     scheduler_run();

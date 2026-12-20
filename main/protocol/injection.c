@@ -325,9 +325,7 @@ static uint8_t inject_power(uint8_t op, const uint8_t *data, uint8_t size, uint8
             if (!data || !size)
                 return INVALID;
             uint8_t percent = data[0] > 10 ? 10 : data[0];
-            LinkState state = *link_state();
-            state.percent = percent;
-            update_record(UPDATE_LINK, &state, sizeof(state), 0);
+            status_percent(percent);
             return 0;
         }
         default:
@@ -337,9 +335,7 @@ static uint8_t inject_power(uint8_t op, const uint8_t *data, uint8_t size, uint8
 
 static inline void indicate_status(uint8_t value)
 {
-    LinkState status = *link_state();
-    status.extra = value;
-    update_record(UPDATE_LINK, &status, sizeof(status), 0);
+    status_extra(value);
 }
 
 static uint8_t inject_status(uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,

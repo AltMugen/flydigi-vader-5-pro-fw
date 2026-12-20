@@ -21,7 +21,7 @@ static uint8_t resume, quick;
 static inline void reload(void)
 {
     uint8_t minutes = settings()->global.sleep_minutes;
-    timeout = idle_seconds(minutes, link_state()->link == LINK_CONNECTED);
+    timeout = idle_seconds(minutes, device_status()->link == LINK_CONNECTED);
     remaining = timeout;
 }
 
@@ -44,7 +44,7 @@ void reset_sleep_timer(void)
 
 void activity_update(const Inputs *inputs)
 {
-    if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport ||
+    if (power_level() == POWER_SLEEP || startup_stage() || !device_status()->transport ||
         power_state() == DEVICE_STANDBY || !timeout)
         return;
     if (inputs && inputs->changed)
@@ -75,7 +75,7 @@ void begin_sleep(uint8_t reason)
 
 void inactivity_tick(void)
 {
-    if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport ||
+    if (power_level() == POWER_SLEEP || startup_stage() || !device_status()->transport ||
         power_state() == DEVICE_STANDBY || !timeout)
         return;
 
@@ -155,7 +155,7 @@ uint8_t take_quick_flag(void)
 
 void resume_boot(uint8_t wake)
 {
-    if (wake && standby_needed(SAVED_WAKE, link_state()->charging)) {
+    if (wake && standby_needed(SAVED_WAKE, device_status()->charging)) {
         save_sleep_state(SAVED_RESUME);
         enter_standby();
     }

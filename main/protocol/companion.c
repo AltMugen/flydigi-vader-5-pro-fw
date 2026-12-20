@@ -98,7 +98,7 @@ uint8_t handle_companion(uint8_t *frame)
         } else {
             if (frame[4] == 2 && companion_mode() == 2)
                 return 0;
-            if (!on_dongle(link_state()->mode))
+            if (!on_dongle(device_status()->mode))
                 return 0;
             radio = 1;
         }
@@ -162,14 +162,14 @@ static void store_sticks(CompanionOutput *out, const int16_t *axes)
 
 static void queue_report(Inputs *inputs, CompanionOutput *out)
 {
-    out->percent = link_state()->percent;
+    out->percent = device_status()->percent;
     inputs->output = *out;
     inputs->output_ready = 1;
 }
 
 void companion_reports_update(Inputs *inputs)
 {
-    uint8_t mode = link_state()->mode;
+    uint8_t mode = device_status()->mode;
     if (!inputs)
         return;
     const Controls *controls = &inputs->controls;
@@ -183,7 +183,7 @@ void companion_reports_update(Inputs *inputs)
 
     CompanionOutput out;
     memset(&out, 0, sizeof out);
-    if (link_state()->flags) {
+    if (device_status()->flags) {
         memset(out.axes, 127, sizeof out.axes);
         queue_report(inputs, &out);
         return;
@@ -215,7 +215,7 @@ void companion_reports_update(Inputs *inputs)
         uint32_t keys = mapped->buttons;
         Buttons buttons = raw;
         map_buttons(&buttons, keys);
-        if (link_state()->mode == CONNECTION_BLUETOOTH &&
+        if (device_status()->mode == CONNECTION_BLUETOOTH &&
             (settings()->global.xinput_home != 1 || (raw.mask & (1u << GP_MENU))))
             buttons.home = 0;
         swap_faces(&buttons, mode);

@@ -112,7 +112,7 @@ def check_battery(fw):
 def check_mode_switch(fw):
     events = []
     fw.stub(sym("ticks"), lambda: 0, 0)
-    fw.stub(sym("link_state"), lambda: BUFFER, 0)
+    fw.stub(sym("device_status"), lambda: BUFFER, 0)
     fw.stub(sym("notify_mode_change"), lambda target: events.append(target), 1)
     fw.call(sym("input_filters_init"))
 
@@ -129,7 +129,7 @@ def check_mode_switch(fw):
     assert fw.call(sym("stable_mode")) == 1 and not events
     previous = 1
     for link_mode in (6, 0, 2, 5):
-        fw.cpu.mem_write(BUFFER + field("LinkState.mode"), bytes([link_mode]))
+        fw.cpu.mem_write(BUFFER + field("DeviceStatus.mode"), bytes([link_mode]))
         for mode in (2, 3, 4, 5, 6, 7, 1):
             sample(mode, 7)
             sample(0, 2)  # A missing sample preserves the pending count.

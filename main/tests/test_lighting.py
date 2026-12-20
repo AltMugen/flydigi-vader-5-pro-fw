@@ -79,7 +79,7 @@ def check_rejections(fw):
 def check_indication(fw):
     notices, displays, colors = [], [], []
     now, ready = 0xfffffff0, False
-    link = fw.call(sym("link_state"))
+    link = fw.call(sym("device_status"))
     fw.stub(sym("send_indication"), notices.append, 1)
     fw.stub(sym("set_display"), lambda mode: displays.append(("set", mode)), 1)
     fw.stub(sym("force_display"), lambda mode: displays.append(("force", mode)), 1)
@@ -111,7 +111,7 @@ def check_indication(fw):
             notices.clear()
             charging, mode = divmod(new, 6)
             fw.call(sym("set_indication"), charging, mode)
-            assert fw.cpu.mem_read(link + field("LinkState.extra"), 1) == bytes([mode])
+            assert fw.cpu.mem_read(link + field("DeviceStatus.extra"), 1) == bytes([mode])
             expected = [25 if charging and old < 6 else 24]
             if mode in (1, 5):
                 expected.append(5)
@@ -126,7 +126,7 @@ def check_indication(fw):
         return displays[0]
 
     fw.call(sym("indication_init"))
-    fw.cpu.mem_write(link, bytes(field("LinkState")))
+    fw.cpu.mem_write(link, bytes(field("DeviceStatus")))
     notices.clear()
     dock_events.append((2, bytes([1, 1, 0, 0])))
     assert step(1999) == ("set", 3)
@@ -143,7 +143,7 @@ def check_indication(fw):
     step()
     assert colors == [frame[6:]]
 
-    fw.cpu.mem_write(link + field("LinkState.active"), b"\x01")
+    fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\x01")
     dock_events.append((2, bytes([1, 0, 0, 1])))
     assert step() == ("set", 0)
     assert notices[-2:] == [25, 5]

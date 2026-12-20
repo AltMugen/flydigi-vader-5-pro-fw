@@ -6,7 +6,7 @@ from pathlib import Path
 
 from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP
 
-from elf import SRAM, field, sym
+from elf import SRAM, field, status, sym
 from test_command import BUFFER, PACKET, Firmware
 
 BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW = range(1, 10)
@@ -132,10 +132,11 @@ def check_commands(fw):
     traces = []
     fw.stub(sym("trace_log"), lambda: traces.append(1), 0)
     fw.stub(sym("settings"), lambda: BUFFER + 128, 0)
-    fw.stub(sym("link_state"), lambda: BUFFER + 256, 0)
+    fw.stub(sym("device_status"), lambda: BUFFER + 256, 0)
     fw.stub(sym("request_edit"), lambda addr: actions.append(('edit', bytes(fw.cpu.mem_read(addr, 3)))), 1)
     fw.stub(sym("update_record"), lambda key, data, size, delay: actions.append(
         (key, bytes(fw.cpu.mem_read(data, size)), delay)), 4)
+    fw.stub(sym("status_flags"), lambda flags: actions.append((sym("status_flags"), (flags,))), 1)
 
     def run(cmd, *data):
         actions.clear()
@@ -155,12 +156,12 @@ def check_commands(fw):
         expected = [(hooks[2], (modes[raw],))] if raw in modes else []
         assert run(0x31, raw) == expected
     for mode, transport in itertools.product(range(7), range(3)):
-        fw.cpu.mem_write(BUFFER + 256, bytes([mode, transport]))
+        fw.cpu.mem_write(BUFFER + 256, status(mode=mode, transport=transport))
         if mode in (1, 3) or not transport:
             assert run(0x31, 0) == [(hooks[4], ())]
         else:
             assert run(0x31, 0) == [(hooks[5], ()), (hooks[6], ())]
-    fw.cpu.mem_write(BUFFER + 256, bytes(2))
+    fw.cpu.mem_write(BUFFER + 256, status())
     for left, right in itertools.product(range(7), repeat=2):
         events = [(hooks[3], (0, left)), (hooks[3], (1, right))]
         assert run(0x35, left, right) == (events if left < 6 and right < 6 else [])
@@ -170,9 +171,7 @@ def check_commands(fw):
     assert run(0x3f, 2) == [(hooks[1], (255,))]
     for i in range(49):
         assert not run(4, 5)
-    saved = bytearray(field("LinkState"))
-    saved[field("LinkState.flags")] = 1
-    assert run(4, 5) == [(128, saved, 0)]
+    assert run(4, 5) == [(sym("status_flags"), (1,))]
     for i in range(50):
         assert not run(4, 5)
     fw.call(sym("set_dry_run"), 1)

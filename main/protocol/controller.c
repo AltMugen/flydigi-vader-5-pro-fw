@@ -61,7 +61,7 @@ void clear_output(void)
 static void update_output(Inputs *inputs)
 {
     current = inputs;
-    if (!link_state()->active || power_state() == DEVICE_STANDBY)
+    if (!device_status()->active || power_state() == DEVICE_STANDBY)
         clear_output();
     if (timeout && !--timeout) {
         left = 0;
@@ -294,7 +294,7 @@ void protocol_update(Inputs *inputs)
         uint8_t frame[REPORT_SIZE];
         uint8_t claimed = third_party_active();
         uint8_t dinput = dinput_due();
-        if (link_state()->flags)
+        if (device_status()->flags)
             send_neutral(frame, claimed, dinput);
         else
             send_input(inputs, frame, claimed, dinput);

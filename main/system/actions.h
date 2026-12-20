@@ -3,8 +3,8 @@
 
 #include "status.h"
 
-typedef int Check(DeviceStatus *status);
-typedef void Notify(DeviceStatus *status);
+typedef int Check(const DeviceStatus *status);
+typedef void Notify(const DeviceStatus *status);
 
 Check prepare_boot, prepare_factory, prepare_sequence, prepare_sleep;
 Check prepare_ready, prepare_run, prepare_companion, prepare_raw;

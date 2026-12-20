@@ -50,7 +50,7 @@ static int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t si
 
 static uint8_t connection_type(void)
 {
-    uint8_t transport = link_state()->transport;
+    uint8_t transport = device_status()->transport;
     if (!transport)
         return 0;
     return transport == TRANSPORT_INJECTED ? 2 : 1;
@@ -76,9 +76,8 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     uint8_t info[25];
     memset(info, 0, sizeof(info));
     info[0] = device->model;
-    link_state(); /* The release samples the link twice before reading battery state. */
     info[1] = connection_type();
-    info[6] = (link_state()->battery_step & 31) | (link_state()->charging << 5);
+    info[6] = (device_status()->battery_step & 31) | (device_status()->charging << 5);
     info[7] = (device->revision[0] & 15) | (device->revision[1] << 4);
     info[8] = device->revision[2];
     put_version(info + 10, device->main_version);
@@ -88,7 +87,7 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     info[24] = device->features;
 
     int16_t radio = (int16_t)read_version(device->radio_version);
-    int tl = on_dongle(link_state()->mode);
+    int tl = on_dongle(device_status()->mode);
     const char *chip = NULL;
     uint16_t minimum = 0;
     if (!tl) {

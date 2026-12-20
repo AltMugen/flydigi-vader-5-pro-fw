@@ -97,7 +97,7 @@ static uint8_t read_runtime(uint8_t *out, uint8_t capacity)
     out[5] = send_depth(1);
     out[6] = send_capacity(0);
     out[7] = send_capacity(1);
-    out[8] = link_state()->cable;
+    out[8] = device_status()->cable;
     out[9] = dock_active();
     out[10] = peripheral_status();
     out[11] = stats.rx_depth;
@@ -119,10 +119,10 @@ static uint8_t read_radio(uint8_t *out, uint8_t capacity)
     if (capacity < 12)
         return 0;
     memset(out, 0, 12);
-    out[0] = link_state()->link == LINK_UNSYNCED;
-    out[1] = link_state()->link;
-    out[2] = link_state()->mode;
-    out[3] = link_state()->transport;
+    out[0] = device_status()->link == LINK_UNSYNCED;
+    out[1] = device_status()->link;
+    out[2] = device_status()->mode;
+    out[3] = device_status()->transport;
     companion_status_bytes(out + 4, in);
     out[8] = pairing_code();
     out[9] = pairing_enabled();
@@ -137,9 +137,9 @@ static uint8_t read_power(uint8_t *out, uint8_t capacity)
     if (capacity < 8)
         return 0;
     memset(out, 0, 8);
-    out[0] = link_state()->percent;
-    out[1] = link_state()->charging;
-    out[2] = link_state()->active;
+    out[0] = device_status()->percent;
+    out[1] = device_status()->charging;
+    out[2] = device_status()->active;
     out[3] = in ? in->companion.active : 0xff;
     out[4] = reboot_pending();
     out[5] = settings_busy() != 0;
@@ -187,7 +187,7 @@ static uint8_t read_inputs(uint8_t *out, uint8_t capacity)
     analog(out + 16, &in->battery_mv);
     out[18] = in->battery_step;
     out[19] = in->battery_level;
-    out[20] = link_state()->charging;
+    out[20] = device_status()->charging;
     out[21] = in->switches.mode;
     out[22] = stable_mode();
     out[23] = mode_changes();
@@ -209,7 +209,7 @@ static uint8_t read_dock_stats(uint8_t *out, uint8_t capacity)
     memset(out, 0, 24);
     DockStats stats;
     dock_stats(&stats);
-    out[0] = link_state()->cable;
+    out[0] = device_status()->cable;
     out[1] = dock_active();
     out[2] = stats.pending;
     out[3] = 0x1e;
@@ -235,8 +235,8 @@ static uint8_t read_dock(uint8_t *out, uint8_t capacity)
     DockStats stats;
     dock_stats(&stats);
     out[0] = 0;
-    out[1] = link_state()->transport == TRANSPORT_CABLE;
-    out[0] = link_state()->cable;
+    out[1] = device_status()->transport == TRANSPORT_CABLE;
+    out[0] = device_status()->cable;
     out[2] = dock_active();
     out[3] = stats.pending;
     out[4] = stats.accepted;

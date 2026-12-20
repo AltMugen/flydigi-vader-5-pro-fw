@@ -83,3 +83,11 @@ def field(name):
         rows = Path(sys.argv[1]).with_name("layout.txt").read_text().split("\n")
         _layout = {key: int(value) for key, value in (row.split() for row in rows if row)}
     return _layout[name]
+
+
+def status(**values):
+    """Bytes of a DeviceStatus with the named fields set and the rest zero."""
+    record = bytearray(field("DeviceStatus"))
+    for name, value in values.items():
+        record[field("DeviceStatus." + name)] = value
+    return bytes(record)

@@ -31,10 +31,7 @@ static uint8_t output_divider;
 
 void update_link_flags(uint8_t flags)
 {
-    LinkState link = *link_state();
-    link.flags = flags != 0;
-    update_record(UPDATE_LINK, &link, sizeof link, 0);
-    status_flags(link.flags);
+    status_flags(flags != 0);
 }
 
 void set_dry_run(uint8_t enabled)
@@ -73,7 +70,7 @@ static void set_mode(const uint8_t *data, uint8_t size)
             trace_log("mbx L Mode raw00 pair dry1");
         } else {
             trace_log("mbx L Mode raw00 pair dry0");
-            if (on_dongle(link_state()->mode) || !link_state()->transport) {
+            if (on_dongle(device_status()->mode) || !device_status()->transport) {
                 signal_pairing();
             } else {
                 reset_current_pairing();

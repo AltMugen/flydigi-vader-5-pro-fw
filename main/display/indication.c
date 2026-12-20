@@ -46,7 +46,7 @@ static struct {
     uint32_t until, sequence, deadline;
 } status;
 
-static int profile_active(const LinkState *state)
+static int profile_active(const DeviceStatus *state)
 {
     if (!state->active && state->charging)
         return 0;
@@ -105,9 +105,7 @@ static void set_indication(uint8_t charging, uint8_t mode)
         return;
 
     uint8_t started = status.charging != charging && charging;
-    LinkState state = *link_state();
-    state.extra = mode;
-    update_record(UPDATE_LINK, &state, sizeof state, 0);
+    status_extra(mode);
 
     if (notify_mode(mode, started)) {
         indicate_pairing();
@@ -119,7 +117,7 @@ static void set_indication(uint8_t charging, uint8_t mode)
 
 static void update_animation(void)
 {
-    const LinkState *state = link_state();
+    const DeviceStatus *state = device_status();
     uint8_t mode = status.mode;
     if (!profile_active(state) || dock_lights(mode) || status.override || status.transition) {
         status.loaded = 0;
@@ -345,7 +343,7 @@ static void show_charging(int docked, uint8_t charging)
             set_indication(1, IND_DOCK_CHARGING);
         else
             set_indication(1, IND_CHARGING);
-    } else if (charging && link_state()->transport) {
+    } else if (charging && device_status()->transport) {
         set_indication(0, IND_CHARGING_LOW);
     } else {
         set_indication(0, IND_CHARGING);
@@ -366,8 +364,8 @@ static uint8_t update_charging(uint8_t active, uint8_t charging)
 static void update_dock(void)
 {
     const DockState *dock = &status.dock;
-    uint8_t active = link_state()->active;
-    uint8_t charging = link_state()->charging;
+    uint8_t active = device_status()->active;
+    uint8_t charging = device_status()->charging;
 
     if (update_charging(active, charging) == 0)
         return;
@@ -383,7 +381,7 @@ static void update_dock(void)
 
 static void update_display(void)
 {
-    const LinkState *state = link_state();
+    const DeviceStatus *state = device_status();
     uint8_t mode = status.mode;
 
     if (status.muted) {

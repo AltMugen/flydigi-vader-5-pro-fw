@@ -40,7 +40,6 @@ enum {
 
 static SettingsManager manager;
 
-static LinkState link;
 static Settings config;
 static DeviceInfo device;
 static HapticProfile haptics;
@@ -188,7 +187,7 @@ void load_settings(void)
     manager.loading = true;
     mapping_pending = true;
     local_edit_init();
-    link.battery_step = 5;
+    status_battery_step(5);
 
     config.mode = boot_mode();
     config.slot = boot_slot();
@@ -262,29 +261,6 @@ uint8_t mapping_header(uint8_t slot, uint8_t *out)
                                                                                 : 0;
 }
 
-void set_link_mode(uint8_t mode)
-{
-    link.mode = mode;
-    status_mode(mode);
-}
-
-void set_transport(uint8_t transport)
-{
-    link.transport = transport & 15;
-    status_transport(link.transport);
-}
-
-void set_link(uint8_t state)
-{
-    link.link = state;
-    status_link(state);
-}
-
-LinkState *link_state(void)
-{
-    return &link;
-}
-
 Settings *settings(void)
 {
     return &config;
@@ -293,13 +269,6 @@ Settings *settings(void)
 DeviceInfo *device_info(void)
 {
     return &device;
-}
-
-void set_resume_flag(uint8_t startup)
-{
-    LinkState next = link;
-    next.startup = startup;
-    link = next;
 }
 
 void request_model(uint8_t model)
@@ -476,7 +445,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
         case KEY_MODE:
             if (data && has_bytes(sizeof(config.mode), size)) {
                 config.mode = normalize_mode(*bytes);
-                link.mode = config.mode;
+                status_mode(config.mode);
             }
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
@@ -497,10 +466,6 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
                 schedule_write(key, data, size, delay);
             break;
         }
-        case UPDATE_LINK:
-            if (data && size <= sizeof(link))
-                memcpy(&link, data, size);
-            break;
         case UPDATE_DEVICE:
             if (data && size <= sizeof(device))
                 memcpy(&device, data, size);
@@ -735,7 +700,7 @@ static void reset_settings(uint8_t mask)
 
 static void change_mode(ChangeOp operation, uint8_t requested)
 {
-    ModeChange change = resolve_mode(link.mode, requested);
+    ModeChange change = resolve_mode(device_status()->mode, requested);
     uint8_t mode = change.mode;
     if (change.status == MODE_INVALID) {
         if (operation == SET_MODE)
@@ -752,7 +717,6 @@ static void change_mode(ChangeOp operation, uint8_t requested)
         if (operation == SET_MODE)
             trace_log("mbx F Mode p%u", mode);
         config.mode = mode;
-        link.mode = mode;
         status_mode(mode);
         if (operation == SET_MODE) {
             save_record(KEY_MODE, &config.mode, sizeof(config.mode));
@@ -764,10 +728,10 @@ static void change_mode(ChangeOp operation, uint8_t requested)
 static void trigger_profile(uint8_t requested)
 {
     uint8_t mode = normalize_mode(requested);
-    if ((mode == CONNECTION_DONGLE || mode == CONNECTION_BLUETOOTH) && link.mode != mode) {
+    if ((mode == CONNECTION_DONGLE || mode == CONNECTION_BLUETOOTH) &&
+        device_status()->mode != mode) {
         trace_log("mbx F TpProf p%u", mode);
         config.mode = mode;
-        link.mode = mode;
         status_mode(mode);
         save_record(KEY_MODE, &config.mode, sizeof(config.mode));
         restart_pairing_after(320);
@@ -832,8 +796,8 @@ void device_update(Inputs *inputs)
     if (manager.loading)
         manager.loading = false;
     if (inputs && inputs->battery_valid) {
-        link.percent = inputs->battery_level;
-        link.battery_step = inputs->battery_step;
+        status_percent(inputs->battery_level);
+        status_battery_step(inputs->battery_step);
     }
     if (mapping_pending)
         load_initial_profile();

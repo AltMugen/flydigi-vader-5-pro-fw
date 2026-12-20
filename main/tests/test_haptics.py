@@ -565,7 +565,7 @@ def check_reload(fw):
 def check_update(fw):
     frames, levels, reports = [], [], []
     engine = sym("engine")
-    link = fw.call(sym("link_state"))
+    link = fw.call(sym("device_status"))
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
     fw.stub(sym("update_triggers"), lambda: None, 0)
@@ -578,11 +578,11 @@ def check_update(fw):
 
     def update(ms):
         frames.clear()
-        active = fw.cpu.mem_read(link + field("LinkState.active"), 1)[0]
+        active = fw.cpu.mem_read(link + field("DeviceStatus.active"), 1)[0]
         fw.call(sym("haptics_update"), BUFFER, ms, active, limit=20000)
 
     now = 0
-    fw.cpu.mem_write(link + field("LinkState.active"), b"\x01")
+    fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\x01")
     fw.cpu.mem_write(BUFFER + field("Inputs.controls.lt"), bytes([31, 63]))
     fw.cpu.mem_write(engine + field("HapticEngine.grip"), bytes([1, 0, 0, 2]))
     for streaming in (0, 1):
@@ -618,7 +618,7 @@ def check_update(fw):
     update(7)
     # On a repeat the duration counter already ticks down on the rising edge.
     assert levels == [(40, 50), (0, 0), (0, 0), (40, 50), (0, 0), (0, 0), (0, 0)]
-    fw.cpu.mem_write(link + field("LinkState.active"), b"\0")
+    fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\0")
     update(1)
     assert not frames and levels[-1] == "stop"
     print("Motor frame limit, trigger mapping, pulse playback and pause wraparound passed")

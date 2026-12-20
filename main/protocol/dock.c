@@ -44,9 +44,6 @@ static void set_dock_cable(uint8_t cable)
     if (dock.cable == cable)
         return;
     dock.cable = cable;
-    LinkState state = *link_state();
-    state.cable = cable;
-    update_record(UPDATE_LINK, &state, sizeof state, 0);
     status_cable(cable);
 }
 
@@ -79,7 +76,7 @@ void handle_dock_status(const uint8_t *data, uint8_t size)
     uint8_t reply[3];
     reply[0] = battery & 15;
     reply[1] = (battery >> 4) & 15;
-    reply[2] = link_state()->extra;
+    reply[2] = device_status()->extra;
     send_dock_frame(DOCK_STATUS, reply, sizeof reply);
     keep_alive();
     dock.connected = !!data[2];
@@ -100,7 +97,7 @@ void handle_dock_colors(const uint8_t *data, uint8_t size)
         dock.lights[i].green = data[2 + i * 3];
         dock.lights[i].blue = data[3 + i * 3];
     }
-    uint8_t mode = link_state()->extra;
+    uint8_t mode = device_status()->extra;
     if (mode == 4 || mode == 5)
         colors_pending = 1;
 }

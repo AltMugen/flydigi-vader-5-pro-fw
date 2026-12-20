@@ -8,19 +8,19 @@
 #include "driver/pins.h"
 #include "haptics/pulse.h"
 
-int prepare_run(DeviceStatus *s)
+int prepare_run(const DeviceStatus *s)
 {
     return 1;
 }
 
-void leave_boot(DeviceStatus *s) {}
+void leave_boot(const DeviceStatus *s) {}
 
-void finish_run(DeviceStatus *s)
+void finish_run(const DeviceStatus *s)
 {
     post_link_ready();
 }
 
-int start_boot(DeviceStatus *s)
+int start_boot(const DeviceStatus *s)
 {
     transport_init();
     route_wireless();
@@ -28,7 +28,7 @@ int start_boot(DeviceStatus *s)
     return 1;
 }
 
-int start_factory(DeviceStatus *s)
+int start_factory(const DeviceStatus *s)
 {
     route_wired();
     select_output(5);
@@ -36,7 +36,7 @@ int start_factory(DeviceStatus *s)
     return 1;
 }
 
-int prepare_boot(DeviceStatus *s)
+int prepare_boot(const DeviceStatus *s)
 {
     set_board_power(0);
     set_pin_mode(2);
@@ -44,7 +44,7 @@ int prepare_boot(DeviceStatus *s)
     return 1;
 }
 
-void leave_run(DeviceStatus *s)
+void leave_run(const DeviceStatus *s)
 {
     transport_init();
     route_wireless();
@@ -53,9 +53,9 @@ void leave_run(DeviceStatus *s)
     select_output(0);
 }
 
-void leave_ready(DeviceStatus *s) {}
+void leave_ready(const DeviceStatus *s) {}
 
-int prepare_ready(DeviceStatus *s)
+int prepare_ready(const DeviceStatus *s)
 {
     return 1;
 }
@@ -96,7 +96,7 @@ static uint8_t output_mode(uint8_t mode, uint8_t transport)
     }
 }
 
-static inline void configure_link(DeviceStatus *s)
+static inline void configure_link(const DeviceStatus *s)
 {
     if (wired_mode(s->mode, s->transport))
         route_wired();
@@ -105,97 +105,97 @@ static inline void configure_link(DeviceStatus *s)
     select_output(output_mode(s->mode, s->transport));
 }
 
-int start_run(DeviceStatus *s)
+int start_run(const DeviceStatus *s)
 {
     configure_link(s);
     transport_init();
     return 1;
 }
 
-int start_ready(DeviceStatus *s)
+int start_ready(const DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_companion(DeviceStatus *s)
+int prepare_companion(const DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_raw(DeviceStatus *s)
+int prepare_raw(const DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_factory(DeviceStatus *s)
+int prepare_factory(const DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_sequence(DeviceStatus *s)
+int prepare_sequence(const DeviceStatus *s)
 {
     return 1;
 }
 
-int start_sequence(DeviceStatus *s)
+int start_sequence(const DeviceStatus *s)
 {
     return 1;
 }
 
-int prepare_sleep(DeviceStatus *s)
+int prepare_sleep(const DeviceStatus *s)
 {
     return 1;
 }
 
-int start_sleep(DeviceStatus *s)
+int start_sleep(const DeviceStatus *s)
 {
     return 1;
 }
 
-void leave_sleep(DeviceStatus *s) {}
+void leave_sleep(const DeviceStatus *s) {}
 
-void leave_sequence(DeviceStatus *s) {}
+void leave_sequence(const DeviceStatus *s) {}
 
-void leave_factory(DeviceStatus *s) {}
+void leave_factory(const DeviceStatus *s) {}
 
-void finish_sleep(DeviceStatus *s)
+void finish_sleep(const DeviceStatus *s)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});
 }
 
-void leave_io(DeviceStatus *s)
+void leave_io(const DeviceStatus *s)
 {
     if (s->power == DEVICE_STANDBY)
         return;
     select_output(0);
 }
 
-void finish_factory(DeviceStatus *s)
+void finish_factory(const DeviceStatus *s)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});
 }
 
-void finish_boot(DeviceStatus *s)
+void finish_boot(const DeviceStatus *s)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});
 }
 
-void finish_sequence(DeviceStatus *s)
+void finish_sequence(const DeviceStatus *s)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});
 }
 
-void finish_ready(DeviceStatus *s)
+void finish_ready(const DeviceStatus *s)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});
 }
 
-int start_io(DeviceStatus *s)
+int start_io(const DeviceStatus *s)
 {
     configure_link(s);
     return 1;
