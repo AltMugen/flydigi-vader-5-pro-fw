@@ -1,7 +1,5 @@
 #include "protocol/companion.h"
 #include "display/board_output.h"
-#include "display/board_pairing.h"
-#include "display/display.h"
 #include "input/buttons.h"
 #include "mapping/keys.h"
 #include "protocol/command.h"
@@ -102,11 +100,6 @@ bool handle_companion(uint8_t *frame)
     }
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
     return true;
-}
-
-void show_pairing(void)
-{
-    request_pairing_display();
 }
 
 /* The mapped buttons are numbered as in mapping/keys.h. */

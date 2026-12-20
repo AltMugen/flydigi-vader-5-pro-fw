@@ -34,8 +34,6 @@ typedef struct {
     bool valid;
 } DisplayState;
 
-/* Defined in protocol/companion.c. */
-void show_pairing(void);
 /* Asks for a display mode; update_display() sends it on a later pass. */
 void set_display(DisplayMode mode);
 void force_display(DisplayMode mode);

@@ -1,6 +1,7 @@
 #include "protocol/injection.h"
 #include "base/bytes.h"
 #include "base/util.h"
+#include "display/board_pairing.h"
 #include "display/display.h"
 #include "display/indication.h"
 #include "haptics/profile.h"
@@ -122,7 +123,7 @@ static uint8_t inject_mode(uint8_t op, const DiagnosticCall *call)
     const uint8_t *data = call->data;
     switch (op) {
         case OP_SHOW_PAIRING:
-            show_pairing();
+            request_pairing_display();
             return 0;
         case OP_REQUEST_PAIRING:
             if (!data || call->size < 2 || data[0] > LAST_PAIRING_RADIO ||

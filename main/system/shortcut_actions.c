@@ -1,5 +1,5 @@
 #include "system/shortcut_actions.h"
-#include "display/display.h"
+#include "display/board_pairing.h"
 #include "haptics/pulse.h"
 #include "input/calibration.h"
 #include "input/shortcuts.h"
@@ -109,7 +109,7 @@ static void clear_pairing(void)
         if (target != device_status()->mode)
             request_mode(target);
         else
-            show_pairing();
+            request_pairing_display();
     } else if (on_dongle(device_status()->mode) || !device_status()->transport) {
         signal_pairing();
     } else {
