@@ -1,5 +1,5 @@
-#ifndef MAIN_CONTROLLER_H
-#define MAIN_CONTROLLER_H
+#ifndef MAIN_PROTOCOL_H
+#define MAIN_PROTOCOL_H
 
 #include "input/inputs.h"
 

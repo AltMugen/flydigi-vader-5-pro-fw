@@ -20,8 +20,8 @@
 #include "display/indication.h"
 #include "mapping/mapping.h"
 #include "protocol/companion.h"
-#include "protocol/controller.h"
 #include "protocol/dock.h"
+#include "protocol/protocol.h"
 #include "protocol/transport.h"
 #include "storage/sleep.h"
 
