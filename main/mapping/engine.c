@@ -80,6 +80,9 @@ int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed)
         memset(out, 0, sizeof *out);
         return 0;
     }
+    /* One sample, in order: sample the keys, shape the axes with the curves,
+     * run the action stages (sources, bindings, events, layer switch, timers,
+     * suppression, merge; see process_actions()), then map the tilt. */
     sample_keys(input);
     apply_curves(input, out, elapsed);
     process_actions(input, out, elapsed);

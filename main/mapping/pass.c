@@ -31,16 +31,17 @@ void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapse
     process_curves(input, out, elapsed);
 }
 
-static inline void poll_sources(const MappingInput *input, MappingResult *out, uint16_t elapsed,
-                                bool keys, bool zones)
-{
-    if (keys)
-        update_buttons(&mapping_config, &runtime, runtime.time);
-    if (zones)
-        update_zones(&mapping_config, &runtime, input, out, elapsed);
-}
+/* What one sample has to look at. Each flag opens one or more stages of
+ * process_actions(), so an idle controller costs only the merge. */
+typedef struct {
+    bool keys;    /* a bound key is down, has just changed or is in mid-gesture */
+    bool zones;   /* the layer binds trigger or stick zones */
+    bool shifted; /* a shift or toggle layer is on and watches the key that leaves it */
+    bool queued;  /* events were waiting before this sample */
+    bool timers;  /* a macro or a turbo is running */
+} PassWork;
 
-static inline bool macros_active(void)
+static bool macros_active(void)
 {
     for (uint8_t i = 0; i < 4; ++i) {
         const MacroPlayer *player = &runtime.players[i];
@@ -50,54 +51,82 @@ static inline bool macros_active(void)
     return false;
 }
 
+static bool timers_running(void)
+{
+    return macros_active() || runtime.turbo[0].phase || runtime.turbo[1].phase;
+}
+
+static PassWork find_work(void)
+{
+    PassWork work = {0};
+    bool timed = layer.features & (FEATURE_TURBO | FEATURE_MACROS);
+
+    work.shifted = layer.id && layer.mode && layer.shift_key < KEY_COUNT;
+    if (work.shifted || layer.enabled.keys)
+        work.keys = runtime.buttons || runtime.pending || runtime.changed;
+    work.zones = layer.features & (FEATURE_TRIGGERS | FEATURE_STICKS);
+    work.queued = runtime.events.count;
+    if (timed)
+        work.timers = timers_running();
+    return work;
+}
+
+static bool needs_action_pass(const PassWork *work)
+{
+    return work->zones || work->keys || work->queued || work->shifted || work->timers;
+}
+
+/* The layer has just changed: evaluate the held keys again under the new
+ * bindings. The events that asked for the change are dropped so that they
+ * cannot switch a second time. */
+static void rebind_held_keys(const MappingInput *input, MappingResult *out, uint16_t elapsed)
+{
+    clear_events(&runtime.events);
+    sample_keys(input);
+    update_buttons(&mapping_config, &runtime, runtime.time);
+    execute_mappings(&mapping_config, &runtime, input, &runtime.events, elapsed);
+    clear_layer_events(&runtime.events);
+    run_events(&runtime.events, &runtime, out, elapsed);
+}
+
+/* The action stages of one sample, in the order they depend on each other.
+ * engine_step() runs the key sampling and the curves before this and the tilt
+ * mapping after it. */
 void process_actions(const MappingInput *input, MappingResult *out, uint16_t elapsed)
 {
-    uint8_t features = layer.features;
-    bool has_keys = layer.enabled.keys;
-    bool timed = features & (FEATURE_TURBO | FEATURE_MACROS);
-    bool modifier = false;
-    if (layer.id && layer.mode && layer.shift_key < KEY_COUNT)
-        modifier = true;
-    uint8_t keys = 0;
-    if (modifier || has_keys)
-        keys = runtime.buttons || runtime.pending || runtime.changed;
-    uint8_t queued = runtime.events.count;
-    bool timers = false;
-    if (timed)
-        timers = macros_active() || runtime.turbo[0].phase || runtime.turbo[1].phase;
+    PassWork work = find_work();
 
-    bool zones = features & (FEATURE_TRIGGERS | FEATURE_STICKS);
-    if (zones || keys || queued || modifier || timers) {
-        poll_sources(input, out, elapsed, keys, zones);
-
-        if (keys)
-            execute_mappings(&mapping_config, &runtime, input, &runtime.events, elapsed);
-
-        /* Version 10 also delivers events created by this sample. */
-        if (queued || (mapping_config.version >= 10 && runtime.events.count))
-            run_events(&runtime.events, &runtime, out, elapsed);
-
-        int changed = 0;
-        if (queued || modifier)
-            changed = switch_layer(&mapping_config, &runtime, &runtime.events, input, out);
-
-        /* Re-evaluate held keys using the new bindings before ticking timers. */
-        if (changed) {
-            clear_events(&runtime.events);
-            sample_keys(input);
+    if (needs_action_pass(&work)) {
+        /* Sources: key edges and gestures, then the trigger and stick zones. */
+        if (work.keys)
             update_buttons(&mapping_config, &runtime, runtime.time);
-            execute_mappings(&mapping_config, &runtime, input, &runtime.events, elapsed);
-            clear_layer_events(&runtime.events);
-            run_events(&runtime.events, &runtime, out, elapsed);
-        }
+        if (work.zones)
+            update_zones(&mapping_config, &runtime, input, out, elapsed);
 
-        if (timers || (mapping_config.version >= 10 &&
-                       (macros_active() || runtime.turbo[1].phase || runtime.turbo[0].phase))) {
+        /* Bindings: the key states queue their actions as events. */
+        if (work.keys)
+            execute_mappings(&mapping_config, &runtime, input, &runtime.events, elapsed);
+
+        /* Events. Version 10 also delivers events created by this sample. */
+        if (work.queued || (mapping_config.version >= 10 && runtime.events.count))
+            run_events(&runtime.events, &runtime, out, elapsed);
+
+        /* Layer switch, before the timers so that they tick under the new bindings. */
+        bool changed = false;
+        if (work.queued || work.shifted)
+            changed = switch_layer(&mapping_config, &runtime, &runtime.events, input, out);
+        if (changed)
+            rebind_held_keys(input, out, elapsed);
+
+        /* Timers. Version 10 also ticks a macro or turbo started by this sample. */
+        if (work.timers || (mapping_config.version >= 10 && timers_running())) {
             run_macros(&mapping_config, &runtime, out, elapsed);
             run_turbo(&runtime, elapsed);
         }
     }
 
+    /* Suppress the axes that zones or the tilt mouse have taken over, then
+     * merge the held actions into the frame. */
     mask_axes(out);
     merge_actions(&runtime, out);
 }
