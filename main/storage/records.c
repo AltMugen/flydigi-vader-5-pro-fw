@@ -5,6 +5,16 @@
 #include <stdbool.h>
 #include <string.h>
 
+uint16_t read_named(const char *name, void *out, uint16_t capacity)
+{
+    return ef_get_env_blob(name, out, capacity, NULL);
+}
+
+bool write_named(const char *name, const void *data, uint16_t size)
+{
+    return ef_set_env_blob(name, data, size) == EF_NO_ERR;
+}
+
 static int copy_default(void *out, uint16_t capacity, const void *(*get)(uint16_t *size))
 {
     uint16_t size = 0;

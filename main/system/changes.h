@@ -1,8 +1,8 @@
 #ifndef MAIN_CHANGES_H
 #define MAIN_CHANGES_H
 
-#include "records.h"
-#include "system/settings.h"
+#include "settings.h"
+#include "storage/records.h"
 #include <stdbool.h>
 
 typedef enum {

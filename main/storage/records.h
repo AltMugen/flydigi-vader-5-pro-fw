@@ -2,6 +2,7 @@
 #define MAIN_RECORDS_H
 
 #include "keys.h"
+#include <stdbool.h>
 
 typedef enum {
     KEY_STICKS = 1,
@@ -14,6 +15,11 @@ typedef enum {
     KEY_GLOBAL,
     KEY_FACTORY_STICKS
 } RecordId;
+
+/* Records kept under a name of their own, outside the numbered table: the
+ * calibration and the model. read_named() returns the stored size. */
+uint16_t read_named(const char *name, void *out, uint16_t capacity);
+bool write_named(const char *name, const void *data, uint16_t size);
 
 uint16_t read_blob(uint8_t index, void *out, uint16_t capacity);
 int write_blob(uint8_t index, const void *data, uint16_t size);

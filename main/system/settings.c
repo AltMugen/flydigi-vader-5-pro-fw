@@ -1,7 +1,7 @@
-#include "cache.h"
+#include "storage/cache.h"
 #include "changes.h"
-#include "current.h"
-#include "records.h"
+#include "storage/current.h"
+#include "storage/records.h"
 #include "haptics/profile.h"
 #include "haptics/pulse.h"
 #include "input/calibration.h"
@@ -16,13 +16,12 @@
 #include "protocol/signals.h"
 #include "protocol/transfer.h"
 #include "driver/board.h"
-#include "system/device.h"
-#include "system/pairing.h"
-#include "system/power.h"
-#include "system/scheduler.h"
-#include "system/settings.h"
-#include "system/status.h"
-#include <easyflash.h>
+#include "device.h"
+#include "pairing.h"
+#include "power.h"
+#include "scheduler.h"
+#include "settings.h"
+#include "status.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -52,11 +51,11 @@ static bool mapping_pending, mapping_failed;
 
 static void load_calibration(void)
 {
-    if (ef_get_env_blob(STICK_KEY, &sticks, sizeof(sticks), NULL) != sizeof(sticks) &&
-        ef_get_env_blob(FACTORY_STICK_KEY, &sticks, sizeof(sticks), NULL) != sizeof(sticks))
+    if (read_named(STICK_KEY, &sticks, sizeof(sticks)) != sizeof(sticks) &&
+        read_named(FACTORY_STICK_KEY, &sticks, sizeof(sticks)) != sizeof(sticks))
         memset(&sticks, 0, sizeof(sticks));
 
-    if (ef_get_env_blob(IMU_KEY, &gyro, sizeof(gyro), NULL) != sizeof(gyro))
+    if (read_named(IMU_KEY, &gyro, sizeof(gyro)) != sizeof(gyro))
         memset(&gyro, 0, sizeof(gyro));
     live_gyro = gyro;
 }
@@ -424,7 +423,7 @@ void device_init(void)
     {
         uint8_t model = 0;
         device.model = VADER_5_PRO;
-        if (ef_get_env_blob(DEVICE_ID_KEY, &model, 1, NULL) != 1 || !model || model == 0xff)
+        if (read_named(DEVICE_ID_KEY, &model, 1) != 1 || !model || model == 0xff)
             model = VADER_5_PRO;
         device.model = model;
     }
@@ -713,12 +712,12 @@ static void write_model(void)
     if (model_request.state != ID_WRITING)
         return;
 
-    if (ef_set_env_blob(DEVICE_ID_KEY, &model_request.requested, 1) != EF_NO_ERR) {
+    if (!write_named(DEVICE_ID_KEY, &model_request.requested, 1)) {
         model_request.state = ID_FAILED;
         model_request.model = device.model;
         return;
     }
-    if (ef_get_env_blob(DEVICE_ID_KEY, &model, 1, NULL) != 1 || model != model_request.requested) {
+    if (read_named(DEVICE_ID_KEY, &model, 1) != 1 || model != model_request.requested) {
         model_request.state = ID_FAILED;
         model_request.model = device.model;
         return;
@@ -1120,11 +1119,11 @@ static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
     size_t size;
     switch (key) {
         case KEY_STICKS:
-            return ef_get_env_blob(STICK_KEY, out, capacity, NULL);
+            return read_named(STICK_KEY, out, capacity);
         case KEY_IMU:
-            return ef_get_env_blob(IMU_KEY, out, capacity, NULL);
+            return read_named(IMU_KEY, out, capacity);
         case KEY_FACTORY_STICKS:
-            return ef_get_env_blob(FACTORY_STICK_KEY, out, capacity, NULL);
+            return read_named(FACTORY_STICK_KEY, out, capacity);
         case KEY_MAPPING ... KEY_LIGHTING - 1:
         case KEY_LIGHTING ... KEY_SLOT - 1:
             size = read_blob(key, out, capacity);
@@ -1138,13 +1137,13 @@ static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
             const StorageKey *entry = storage_key(key);
             if (!entry)
                 return 0;
-            size = ef_get_env_blob(entry->name, out, capacity, NULL);
+            size = read_named(entry->name, out, capacity);
             if (size)
                 return size;
             return read_default(key, out, capacity);
         }
         case KEY_GLOBAL: {
-            size = ef_get_env_blob(global_key, out, capacity, NULL);
+            size = read_named(global_key, out, capacity);
             if (size >= sizeof(config.global))
                 return sizeof(config.global);
             uint16_t len = 0;
@@ -1155,7 +1154,7 @@ static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
             return len;
         }
         case KEY_MODE:
-            size = ef_get_env_blob(mode_key, out, capacity, NULL);
+            size = read_named(mode_key, out, capacity);
             if (size)
                 return size;
             *out = config.mode;
