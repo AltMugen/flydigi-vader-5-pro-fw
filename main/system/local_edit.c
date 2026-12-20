@@ -1,4 +1,5 @@
 #include "system/local_edit.h"
+#include "system/live_records.h"
 #include "system/settings.h"
 #include "base/trace.h"
 #include "haptics/pulse.h"

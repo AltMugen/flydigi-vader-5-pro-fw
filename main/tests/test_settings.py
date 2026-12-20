@@ -159,10 +159,10 @@ def check_queries(fw):
     live = {1: bytes(range(60)), 2: bytes(range(16)), 5: b"mapping", 14: b"lights",
             21: b"\x02", 24: bytes(range(32)), 30: b"\x06", 31: bytes(range(80))}
     saved[21] = live[21]
-    fw.cpu.mem_write(sym("config"), live[30] + live[21] + live[31])
-    fw.cpu.mem_write(sym("sticks"), live[1])
-    fw.cpu.mem_write(sym("live_gyro"), live[2])
-    fw.cpu.mem_write(sym("haptics"), live[24])
+    fw.cpu.mem_write(fw.call(sym("settings")), live[30] + live[21] + live[31])
+    fw.cpu.mem_write(fw.call(sym("stick_record")), live[1])
+    fw.cpu.mem_write(fw.call(sym("published_gyro")), live[2])
+    fw.cpu.mem_write(fw.call(sym("haptic_profile")), live[24])
     fw.cpu.mem_write(BUFFER + 512, live[5])
     fw.cpu.mem_write(BUFFER + 544, live[14])
     fw.stub(sym("cache_size"), lambda: len(live[5]), 0)
@@ -193,7 +193,7 @@ def check_queries(fw):
 
 def check_record_updates(fw):
     config, link = fw.call(sym("settings")), fw.call(sym("device_status"))
-    sticks, gyro, audio = sym("sticks"), sym("gyro"), sym("haptics")
+    sticks, gyro, audio = (fw.call(sym(name)) for name in ("stick_record", "gyro_record", "haptic_profile"))
     device = fw.call(sym("device_info"))
     events = []
     fw.stub(sym("write_queue_schedule"), lambda *args: events.append(args), 4)
@@ -463,12 +463,13 @@ def check_changes(fw):
         fw.call(SCHEDULE, key, BUFFER, 8, 100)
     fw.call(SCHEDULE, 31, BUFFER, 1, 0)
     fw.call(SCHEDULE, 24, BUFFER, 1, 25)
+    audio = fw.call(sym("haptic_profile"))
     for i in range(8):
         record = fw.cpu.mem_read(WRITES + i * 16, 16)
-        assert struct.unpack("<B3xIHHB3x", record) == (22 + i, sym("haptics"), 32, 25 if i == 2 else 100, 1)
+        assert struct.unpack("<B3xIHHB3x", record) == (22 + i, audio, 32, 25 if i == 2 else 100, 1)
     fw.call(FLUSH)
     fw.call(FLUSH)
-    assert saves == [(i, sym("haptics"), 32) for i in range(22, 30)]
+    assert saves == [(i, audio, 32) for i in range(22, 30)]
     print("Settings queue overflow, delayed save coalescing and flushing passed")
 
 

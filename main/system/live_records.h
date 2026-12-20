@@ -1,0 +1,28 @@
+#ifndef MAIN_LIVE_RECORDS_H
+#define MAIN_LIVE_RECORDS_H
+
+#include "input/calibration.h"
+#include <stdint.h>
+
+/* The stick and gyro calibration and the selected slot's haptic profile as
+ * they are in use, and the one place where a changed record is put into use
+ * and queued for flash. haptics/profile.h and input/calibration.h declare the
+ * getters their modules read these through. */
+
+/* Read the record from flash into its live copy, or the default when flash
+ * has none. */
+void load_calibration(void);
+void load_lighting(uint8_t slot);
+void load_haptics(uint8_t slot);
+
+const GyroRecord *published_gyro(void);
+
+/* Puts a record into use and queues its write to flash after `delay` passes
+ * of the device task; UINT16_MAX means it is not written. `key` is a
+ * RecordId. */
+void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay);
+void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay);
+/* Hands the cached mapping to the mapping engine. */
+void enqueue_mapping(void);
+
+#endif

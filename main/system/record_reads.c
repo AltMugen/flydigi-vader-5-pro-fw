@@ -1,4 +1,5 @@
 #include "system/device.h"
+#include "system/live_records.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include "lighting/record.h"
