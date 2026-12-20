@@ -97,7 +97,7 @@ static void flush(uint8_t slot)
 {
     if (cache.slot < 0 || !cache.size)
         return;
-    if (write_blob(KEY_MAPPING + slot, cache.data, cache.size) == 0) {
+    if (write_blob(KEY_MAPPING + slot, cache.data, cache.size)) {
         cache.dirty = false;
         cache.pending.delay = 0;
     }

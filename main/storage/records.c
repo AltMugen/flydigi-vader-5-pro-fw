@@ -26,18 +26,18 @@ uint16_t read_blob(uint8_t index, void *out, uint16_t capacity)
     return ef_get_env_blob(key->name, out, capacity, NULL);
 }
 
-int write_blob(uint8_t index, const void *data, uint16_t size)
+bool write_blob(uint8_t index, const void *data, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
     if (!key || !data)
-        return -1;
-    return ef_set_env_blob(key->name, data, size) == EF_NO_ERR ? 0 : -2;
+        return false;
+    return ef_set_env_blob(key->name, data, size) == EF_NO_ERR;
 }
 
-int delete_blob(uint8_t index)
+bool delete_blob(uint8_t index)
 {
     const StorageKey *key = storage_key(index);
     if (!key || !key->name)
-        return -1;
-    return ef_del_env(key->name) == EF_NO_ERR ? 0 : -2;
+        return false;
+    return ef_del_env(key->name) == EF_NO_ERR;
 }

@@ -12,17 +12,18 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The cache file also holds the record checks; its flash calls find nothing. */
+/* The cache file also holds the record checks; its flash calls find
+ * nothing and store nothing. */
 uint16_t read_blob(uint8_t index, void *out, uint16_t capacity)
 {
     (void)index, (void)out, (void)capacity;
     return 0;
 }
 
-int write_blob(uint8_t index, const void *data, uint16_t size)
+bool write_blob(uint8_t index, const void *data, uint16_t size)
 {
     (void)index, (void)data, (void)size;
-    return 0;
+    return true;
 }
 
 /* A gesture names its target by the bit it sets in the report, in this

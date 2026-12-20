@@ -26,7 +26,8 @@ uint16_t read_named(const char *name, void *out, uint16_t capacity);
 bool write_named(const char *name, const void *data, uint16_t size);
 
 uint16_t read_blob(uint8_t index, void *out, uint16_t capacity);
-int write_blob(uint8_t index, const void *data, uint16_t size);
-int delete_blob(uint8_t index);
+/* False when the index names no record or flash refuses the change. */
+bool write_blob(uint8_t index, const void *data, uint16_t size);
+bool delete_blob(uint8_t index);
 
 #endif

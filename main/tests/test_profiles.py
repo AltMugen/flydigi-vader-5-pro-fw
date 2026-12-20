@@ -79,7 +79,7 @@ def check_write(fw, records):
     def save(kind, data, size, policy):
         assert policy == SAVE_LATER
         writes.append((kind, bytes(fw.cpu.mem_read(data, size))))
-        return int(reject)
+        return int(not reject)
 
     fw.stub(SET_SNAPSHOT, save, 4)
 

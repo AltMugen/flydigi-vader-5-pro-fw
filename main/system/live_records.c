@@ -179,16 +179,16 @@ static bool update_lighting(const uint8_t *data, uint16_t size, SavePolicy save)
     return true;
 }
 
-uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save)
+bool set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save)
 {
     if (!data || !size)
-        return 1;
+        return false;
     switch (kind) {
         case CURRENT_MAPPING:
-            return !update_mapping(data, size, save);
+            return update_mapping(data, size, save);
         case CURRENT_LIGHTING:
-            return !update_lighting(data, size, save);
+            return update_lighting(data, size, save);
         default:
-            return 1;
+            return false;
     }
 }

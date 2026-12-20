@@ -134,7 +134,7 @@ def check_cache(fw):
 
     def write_blob(key, data, size):
         writes.append((key, bytes(fw.cpu.mem_read(data, size))))
-        return 0
+        return 1
 
     hook = fw.stub(WRITE_BLOB, write_blob, 3)
     assert fw.call(ACTIVE) == 0 and fw.call(RESIZE, 0, 10) == 2
@@ -259,11 +259,11 @@ def check_snapshots(fw):
     fw.cpu.mem_write(BUFFER, bytes(range(256)))
     for args in ((lighting, 0, 8), (lighting, BUFFER, 0), (lighting, BUFFER, 257),
                  (mapping, BUFFER, 16), (3, BUFFER, 32)):
-        assert fw.call(set_snapshot, *args, SAVE_NOW) == 1
+        assert fw.call(set_snapshot, *args, SAVE_NOW) == 0
     assert not events
 
     for policy, delay in ((SAVE_NOW, 0), (SAVE_LATER, 10000), (SAVE_NEVER, None)):
-        assert fw.call(set_snapshot, lighting, BUFFER, 256, policy) == 0
+        assert fw.call(set_snapshot, lighting, BUFFER, 256, policy) == 1
         assert events.pop(0) == "ready"
         if delay is not None:
             # The write is queued from the live copy, not from the caller's bytes.
@@ -275,12 +275,12 @@ def check_snapshots(fw):
 
     # No format upgrade is needed for the factory v8 mapping.
     default = fw.call(sym("default_mapping"), 0)
-    assert fw.call(set_snapshot, mapping, default, 182, SAVE_NOW, limit=30000) == 0
+    assert fw.call(set_snapshot, mapping, default, 182, SAVE_NOW, limit=30000) == 1
     assert events == [(0, 0), "mapping"]
     events.clear()
     fw.cpu.mem_write(sym("cache"), struct.pack("<h", 2))
     for policy, writes in ((SAVE_LATER, [(2, 10000)]), (SAVE_NEVER, [])):
-        assert fw.call(set_snapshot, mapping, default, 182, policy, limit=30000) == 0
+        assert fw.call(set_snapshot, mapping, default, 182, policy, limit=30000) == 1
         assert events == [(2, fw.call(DATA), 182), *writes, "mapping"]
         events.clear()
     assert fw.call(get_snapshot, mapping, BUFFER, 182) == 182

@@ -93,7 +93,7 @@ bool profile_upload_commit(BlockDigest announced, BlockDigest *held)
     if (announced.size != upload.expected.size || announced.crc != upload.expected.crc ||
         announced.size != held->size || announced.crc != held->crc)
         return fail();
-    if (set_snapshot(upload.kind, upload.data, announced.size, SAVE_LATER))
+    if (!set_snapshot(upload.kind, upload.data, announced.size, SAVE_LATER))
         return fail();
     upload.mode = UPLOAD_IDLE;
     return true;

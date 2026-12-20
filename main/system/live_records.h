@@ -5,6 +5,7 @@
 #include "profile/global_config.h"
 #include "profile/save_policy.h"
 #include "system/record_reads.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 /* The stick and gyro calibration and the selected slot's haptic profile as
@@ -29,8 +30,8 @@ void update_gyro(const GyroRecord *record);
  * them too, and saves them. */
 void update_global(const GlobalConfig *config, SavePolicy save);
 /* Puts a mapping or a lighting record into use for the selected slot and saves
- * it. Not zero when the kind or the bytes are refused. */
-uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save);
+ * it. False when the kind or the bytes are refused, and then nothing changed. */
+bool set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save);
 /* Hands the cached mapping to the mapping engine. */
 void enqueue_mapping(void);
 
