@@ -5,7 +5,7 @@
 #include "haptics/player.h"
 #include "haptics/required.h"
 #include "haptics/stats.h"
-#include "haptics/stream.h"
+#include "haptics/motor_stream.h"
 #include "haptics/triggers.h"
 #include "base/clock.h"
 #include "base/motors.h"
@@ -40,13 +40,13 @@ void test_grips(uint8_t left, uint8_t right)
 
 void reset_stream_inputs(void)
 {
-    set_stream_thresholds(0, 0);
-    set_stream_inputs(0, 0);
+    motor_stream_set_thresholds(0, 0);
+    motor_stream_set_inputs(0, 0);
 }
 
 void test_stream_gains(uint8_t lt, uint8_t rt, uint8_t left, uint8_t right)
 {
-    set_stream_gains(lt, rt, left, right);
+    motor_stream_set_gains(lt, rt, left, right);
 }
 
 void stop_test_motors(void)
@@ -100,13 +100,13 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
     }
 
     Controls *controls = &inputs->controls;
-    set_stream_inputs(controls->lt, controls->rt);
+    motor_stream_set_inputs(controls->lt, controls->rt);
     if (engine.paused == 1) {
         if (ticks() - engine.pause_start <= 250)
             return;
         engine.paused = 0;
     }
-    stream_tick();
+    motor_stream_tick();
 
     /* Catch up at most eight 1 ms frames, two samples per motor per frame. */
     uint8_t steps = elapsed > 8 ? 8 : elapsed;

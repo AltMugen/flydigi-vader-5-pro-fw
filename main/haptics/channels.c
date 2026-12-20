@@ -1,7 +1,7 @@
 #include "haptics/channels.h"
 #include "haptics/grips.h"
 #include "haptics/required.h"
-#include "haptics/stream.h"
+#include "haptics/motor_stream.h"
 #include "haptics/units.h"
 #include "base/util.h"
 #include <string.h>
@@ -10,7 +10,7 @@ static ChannelState channels;
 
 static void refresh_stream_gains(void)
 {
-    set_stream_gains(
+    motor_stream_set_gains(
         channels.trigger[0].mode == TRIGGER_STREAM ? channels.trigger[0].gain : GAIN_UNITY,
         channels.trigger[1].mode == TRIGGER_STREAM ? channels.trigger[1].gain : GAIN_UNITY,
         channels.grip[0].mode == GRIP_STREAM ? channels.grip[0].gain : GAIN_UNITY,
@@ -113,7 +113,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             channel->threshold = size >= 3 ? data[2] : 0;
             channel->flags = size >= 4 ? data[3] : 0;
             player_reset(side);
-            set_stream_thresholds(6, 6);
+            motor_stream_set_thresholds(6, 6);
             refresh_stream_gains();
             break;
         case TRIGGER_EFFECT: {
@@ -127,7 +127,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
         default:
             return HAPTIC_BAD_MODE;
     }
-    enable_trigger_stream(side, mode == TRIGGER_STREAM);
+    motor_stream_enable(side, mode == TRIGGER_STREAM);
     return HAPTIC_OK;
 }
 

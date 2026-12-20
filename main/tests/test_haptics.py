@@ -174,14 +174,14 @@ def check_stream_packets(fw):
 
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("triggers_write"), capture("triggers"), 3)
-    fw.call(sym("set_stream_thresholds"), 12, 25)
-    fw.call(sym("set_stream_gains"), *gains)
+    fw.call(sym("motor_stream_set_thresholds"), 12, 25)
+    fw.call(sym("motor_stream_set_gains"), *gains)
     for flags in range(256):
         sides = flags & 3
         positions = [row[flags % len(row)] for row in inputs]
-        fw.call(sym("set_stream_inputs"), *positions)
-        fw.call(sym("enable_trigger_stream"), 0, flags & 32)
-        fw.call(sym("enable_trigger_stream"), 1, flags & 64)
+        fw.call(sym("motor_stream_set_inputs"), *positions)
+        fw.call(sym("motor_stream_enable"), 0, flags >> 5 & 1)
+        fw.call(sym("motor_stream_enable"), 1, flags >> 6 & 1)
         enabled = (flags & 4 and flags & 32 and sides in (0, 2),
                    flags & 4 and flags & 64 and sides in (1, 2), flags & 8, flags & 16)
         count = 16 if flags & 128 else 8
@@ -200,16 +200,16 @@ def check_stream_packets(fw):
                 previous[i] = level
             expected.append(bytes(samples) if enabled[i] else None)
         fw.cpu.mem_write(BUFFER, bytes([flags]) + payload)
-        fw.call(sym("stream_motor_packet"), BUFFER)
+        fw.call(sym("motor_stream_play"), BUFFER)
         # The grip samples in a packet are not played: the grips take levels.
         assert writes == [("triggers", count if any(enabled[:2]) else 0, expected[:2])]
         writes.clear()
         now += 49
-        fw.call(sym("stream_tick"))
+        fw.call(sym("motor_stream_tick"))
         assert fw.call(sym("motor_stream_active")) == 1
         if flags % 23 == 0:
             now += 1
-            fw.call(sym("stream_tick"))
+            fw.call(sym("motor_stream_tick"))
             assert fw.call(sym("motor_stream_active")) == 0
             previous = [128] * 4
     print("All 256 motor stream flags, interpolation, end stops and 50 ms timeout passed")

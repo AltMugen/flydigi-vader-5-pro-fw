@@ -28,13 +28,4 @@ static inline void attenuate(uint8_t *samples, uint32_t percent, unsigned count)
     }
 }
 
-static inline void attenuate_triggers(uint8_t *left, uint8_t *right, uint8_t lt, uint8_t rt,
-                                      unsigned count)
-{
-    uint32_t lg = end_stop_gain(lt);
-    uint32_t rg = end_stop_gain(rt);
-    attenuate(left, lg, count);
-    attenuate(right, rg, count);
-}
-
 #endif

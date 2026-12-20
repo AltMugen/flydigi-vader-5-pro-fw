@@ -4,7 +4,7 @@
 #include "haptics/notify.h"
 #include "haptics/required.h"
 #include "haptics/stats.h"
-#include "haptics/stream.h"
+#include "haptics/motor_stream.h"
 #include "haptics/units.h"
 #include "base/motors.h"
 #include <string.h>
@@ -67,7 +67,7 @@ void timed_motor(const uint8_t *data)
     uint8_t flags = data[0];
     if (((flags >> 2) | (flags >> 3) | (flags >> 4)) & 1) {
         count_motor_packet(true);
-        stream_motor_packet(data);
+        motor_stream_play(data);
     } else {
         count_motor_packet(false);
     }

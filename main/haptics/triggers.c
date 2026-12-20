@@ -3,7 +3,7 @@
 #include "haptics/triggers.h"
 #include "haptics/attenuation.h"
 #include "haptics/channels.h"
-#include "haptics/stream.h"
+#include "haptics/motor_stream.h"
 #include "haptics/units.h"
 #include "base/motors.h"
 #include <stddef.h>
