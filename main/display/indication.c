@@ -9,7 +9,8 @@
 #include "system/status.h"
 #include <string.h>
 
-enum {
+/* What the lights stand for. Also kept in DeviceStatus.extra. */
+typedef enum {
     IND_IDLE,
     IND_DOCK_CONNECTED,
     IND_CHARGING,
@@ -17,9 +18,27 @@ enum {
     IND_DOCK_CHARGING,
     IND_DOCK_LIGHTS,
     IND_UNSET
-};
+} IndicationMode;
 
-enum { OVERRIDE_NONE, OVERRIDE_SET, OVERRIDE_CLEAR };
+/* What send_indication() is given. */
+typedef enum {
+    CODE_CONNECTED = 5,
+    CODE_DISCONNECTED = 6,
+    CODE_LINK_READY = 11,
+    CODE_LINK = 12,
+    CODE_SCAN = 24,
+    CODE_PAIRING = 25
+} IndicationCode;
+
+typedef enum { OVERRIDE_NONE, OVERRIDE_SET, OVERRIDE_CLEAR } OverrideCommand;
+
+enum {
+    DOCK_DEBOUNCE_MS = 2000,   /* a dock that just appeared shows as idle this long */
+    TRANSITION_MS = 1600,      /* how long indicate_now() shows the transition */
+    TRANSITION_LOCK_MS = 4000, /* how long transition_busy() holds after indicate_now() */
+    REFRESH_PASSES = 3,        /* written to status.refresh; only zero or not is read */
+    REFRESH_DELAY = 2          /* passes of indication_update() before the colours go out */
+};
 
 static const uint8_t display_for_mode[IND_UNSET] = {
     [IND_IDLE] = DISPLAY_IDLE,          [IND_DOCK_CONNECTED] = DISPLAY_OFF,
@@ -142,41 +161,41 @@ void indication_init(void)
 
 void indicate_scan(void)
 {
-    send_indication(24);
+    send_indication(CODE_SCAN);
 }
 
 void indicate_pairing(void)
 {
-    status.refresh = 3;
-    status.defer = 2;
-    send_indication(25);
+    status.refresh = REFRESH_PASSES;
+    status.defer = REFRESH_DELAY;
+    send_indication(CODE_PAIRING);
 }
 
 void indicate_disconnected(void)
 {
-    send_indication(6);
+    send_indication(CODE_DISCONNECTED);
 }
 
 void indicate_connected(void)
 {
-    send_indication(5);
+    send_indication(CODE_CONNECTED);
 }
 
 void post_link_ready(void)
 {
     status.reload = 1;
-    send_indication(11);
+    send_indication(CODE_LINK_READY);
 }
 
 void indicate_link(void)
 {
-    send_indication(12);
+    send_indication(CODE_LINK);
 }
 
 void refresh_indication(void)
 {
-    status.refresh = 3;
-    status.defer = 2;
+    status.refresh = REFRESH_PASSES;
+    status.defer = REFRESH_DELAY;
     indication_available(status.frame);
 }
 
@@ -193,10 +212,10 @@ void indicate_now(void)
 {
     uint32_t now = ticks();
     status.locked = 1;
-    status.deadline = now + 4000;
+    status.deadline = now + TRANSITION_LOCK_MS;
     status.transition = 0;
     status.pending = 1;
-    status.duration = 1600;
+    status.duration = TRANSITION_MS;
     status.sequence = start_display(DISPLAY_TRANSITION);
 }
 
@@ -309,8 +328,8 @@ static void read_dock_events(void)
         if (type == DOCK_LIGHTS) {
             memcpy(status.frame, data, size < sizeof data ? size : sizeof data);
             if (dock_lights(status.mode)) {
-                status.refresh = 3;
-                status.defer = 2;
+                status.refresh = REFRESH_PASSES;
+                status.defer = REFRESH_DELAY;
             }
             indication_available(status.frame);
         } else if (type == DOCK_CONNECTION && size >= 4) {
@@ -318,7 +337,7 @@ static void read_dock_events(void)
             uint8_t second = data[2], connected = data[3];
 
             if (!dock->active && active) {
-                dock->debounce = 2000;
+                dock->debounce = DOCK_DEBOUNCE_MS;
             } else if (clear_detached_dock(dock, active)) {
                 continue;
             }
