@@ -13,7 +13,7 @@
 #include <stddef.h>
 
 /* The payload of FACTORY_MOTORS. */
-typedef struct {
+typedef struct __attribute__((packed)) {
     uint8_t op;
     uint8_t left, right, lt, rt;
 } MotorsRequest;
