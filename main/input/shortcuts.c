@@ -6,9 +6,9 @@ typedef struct {
     uint8_t buttons[3];
     uint8_t count;
     uint32_t min_ms, max_ms;
-    uint8_t trigger; /* ShortcutTrigger */
-    uint8_t action;  /* ShortcutAction */
-    uint8_t argument;
+    ShortcutTrigger trigger;
+    ShortcutAction action;
+    uint8_t argument; /* see ShortcutAction */
 } Shortcut;
 
 /* Tap actions fire on release. The firmware checks only the upper time limit. */
