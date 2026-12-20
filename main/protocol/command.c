@@ -46,7 +46,7 @@ int dispatch_command(const uint8_t *request, uint8_t *reply)
 
     uint8_t command, size;
     const uint8_t *payload;
-    if (parse_request(request, &command, &payload, &size) != 0)
+    if (!parse_request(request, &command, &payload, &size))
         return 0;
     for (unsigned i = 0; i < ARRAY_SIZE(commands); ++i) {
         if (commands[i].command == command)
@@ -55,22 +55,22 @@ int dispatch_command(const uint8_t *request, uint8_t *reply)
     return 0;
 }
 
-int parse_request(const uint8_t *frame, uint8_t *command, const uint8_t **payload,
-                  uint8_t *payload_size)
+bool parse_request(const uint8_t *frame, uint8_t *command, const uint8_t **payload,
+                   uint8_t *payload_size)
 {
     if (!has_sync(frame))
-        return -1;
+        return false;
     if (frame_checksum(frame) != frame[REPORT_SIZE - 1])
-        return -1;
+        return false;
 
     /* Wire length includes the command and length fields. */
     uint8_t size = frame[3] - 2;
     if (size > MAX_REQUEST)
-        return -1;
+        return false;
     *command = frame[2];
     *payload_size = size;
     *payload = frame + 4;
-    return 0;
+    return true;
 }
 
 void build_reply(uint8_t command, uint8_t status, const void *payload, uint8_t size, uint8_t *reply)

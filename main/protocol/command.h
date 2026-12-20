@@ -87,8 +87,10 @@ typedef enum {
     DIAGNOSTIC_NOT_READY = 0xff /* nothing to answer with yet */
 } DiagnosticStatus;
 
-int parse_request(const uint8_t *frame, uint8_t *command, const uint8_t **payload,
-                  uint8_t *payload_size);
+/* Whether frame is a well-formed request. If it is, the three outputs are
+ * set; if not, they are left alone. */
+bool parse_request(const uint8_t *frame, uint8_t *command, const uint8_t **payload,
+                   uint8_t *payload_size);
 
 int dispatch_command(const uint8_t *request, uint8_t *reply);
 void build_reply(uint8_t command, uint8_t status, const void *payload, uint8_t size,
