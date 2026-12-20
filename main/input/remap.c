@@ -1,12 +1,28 @@
 #include "shortcuts.h"
+#include "base/axis_math.h"
 #include <stdbool.h>
 #include <stddef.h>
 
 enum {
     HOLD_MS = 1500,
     GAP_MS = 80,
-    NO_DIRECTION = 254,
+    NO_KEY = UINT8_MAX, /* in place of a key of a local mapping */
 };
+
+/* The directions of one stick, in the order a stick binding numbers them. The
+ * right stick's directions follow the left stick's four. */
+typedef enum {
+    DIRECTION_UP,
+    DIRECTION_DOWN,
+    DIRECTION_LEFT,
+    DIRECTION_RIGHT,
+    DIRECTIONS_PER_STICK,
+    NO_DIRECTION = 254, /* no stick is pushed, or the push is not clear */
+} Direction;
+
+/* A push counts when its own axis reaches 90% of full deflection and the
+ * other axis stays below 30%. */
+enum { PUSH_MIN = 29490, CROSS_MAX = 9830 };
 
 /* Shortcut order differs from the bit order in the input report.
  * The two trigger positions are unused for local remapping. */
@@ -17,15 +33,16 @@ static const uint8_t scan_order[24] = {
 };
 
 static const uint8_t shortcut_ids[24] = {
-    10,        13,        11, 12, 0,  1,  6,  2,  3,  7,  4,  5,
-    UINT8_MAX, UINT8_MAX, 8,  9,  14, 15, 16, 17, 18, 19, 20, 21,
+    10, 13, 11, 12, 0, 1, 6, 2, 3, 7, 4, 5, NO_KEY, NO_KEY, 8, 9, 14, 15, 16, 17, 18, 19, 20, 21,
 };
 
-static uint8_t remap_source = UINT8_MAX;
-static uint8_t remap_target = UINT8_MAX;
-static uint8_t remap_candidate = UINT8_MAX;
+static uint8_t remap_source = NO_KEY;
+static uint8_t remap_target = NO_KEY;
+static uint8_t remap_candidate = NO_KEY;
+/* The direction the candidate is held with: one of the eight, NO_DIRECTION, or
+ * UINT8_MAX before the first look at the sticks. */
 static uint8_t remap_direction = UINT8_MAX;
-static uint8_t remap_ignored = UINT8_MAX;
+static uint8_t remap_ignored = NO_KEY;
 static uint32_t remap_held_ms;
 static uint16_t remap_gap_ms;
 static uint8_t remap_applied;
@@ -40,7 +57,7 @@ static void report(RemapKind kind, uint8_t from, uint8_t to)
 
 static inline uint8_t lookup_button(uint8_t button)
 {
-    return button < 24 ? shortcut_ids[button] : UINT8_MAX;
+    return button < 24 ? shortcut_ids[button] : NO_KEY;
 }
 
 static inline int pressed(const Buttons *buttons, uint16_t button)
@@ -56,15 +73,15 @@ static inline int pressed(const Buttons *buttons, uint16_t button)
 enum { STANDARD_FIRST = 0, STANDARD_END = STANDARD_KEYS, EXTRA_FIRST = 16, EXTRA_END = 24 };
 
 /* Looks at the positions of scan_order from first up to end. Gives the key of
- * the one pressed button, or UINT8_MAX when none is pressed; fails when more than
- * one is. */
+ * the one pressed button, or NO_KEY when none is pressed; fails when more than one
+ * is. */
 static bool one_pressed(const Buttons *buttons, unsigned first, unsigned end, uint8_t *out)
 {
-    uint8_t selected = UINT8_MAX;
+    uint8_t selected = NO_KEY;
     for (unsigned i = first; i < end; ++i) {
         uint8_t button = scan_order[i];
         if (pressed(buttons, button)) {
-            if (selected != UINT8_MAX)
+            if (selected != NO_KEY)
                 return false;
             selected = lookup_button(button);
         }
@@ -90,9 +107,9 @@ uint8_t shortcut_button(uint8_t button)
 
 void remap_init(void)
 {
-    remap_source = UINT8_MAX;
-    remap_target = UINT8_MAX;
-    remap_candidate = UINT8_MAX;
+    remap_source = NO_KEY;
+    remap_target = NO_KEY;
+    remap_candidate = NO_KEY;
     remap_held_ms = 0;
     remap_gap_ms = 0;
     remap_applied = 0;
@@ -101,7 +118,7 @@ void remap_init(void)
 
 static int in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elapsed)
 {
-    if (remap_target != UINT8_MAX && !extra_button(buttons, from) && *from == remap_source) {
+    if (remap_target != NO_KEY && !extra_button(buttons, from) && *from == remap_source) {
         if ((uint32_t)remap_gap_ms + elapsed <= UINT16_MAX) {
             remap_gap_ms += elapsed;
             return remap_gap_ms <= GAP_MS;
@@ -124,42 +141,29 @@ static int mode_pressed(const Buttons *buttons)
     return 1;
 }
 
-static int stick_direction(int16_t x, int16_t y, uint8_t base, uint8_t *out)
+static Direction stick_direction(int16_t x, int16_t y)
 {
-    uint16_t ax = x < 0 ? -x : x;
-    uint16_t ay = y < 0 ? -y : y;
-    /* The main axis must reach 90%, the other must stay below 30%. */
-    if (ay >= 29490 && ax < 9830) {
-        if (y > 0)
-            *out = base;
-        else
-            *out = base + 1;
-        return 0;
-    }
-    if (ax >= 29490 && ay < 9830) {
-        if (x > 0)
-            *out = base + 3;
-        else
-            *out = base + 2;
-        return 0;
-    }
-    return -1;
+    uint16_t ax = abs16(x);
+    uint16_t ay = abs16(y);
+    if (ay >= PUSH_MIN && ax < CROSS_MAX)
+        return y > 0 ? DIRECTION_UP : DIRECTION_DOWN;
+    if (ax >= PUSH_MIN && ay < CROSS_MAX)
+        return x > 0 ? DIRECTION_RIGHT : DIRECTION_LEFT;
+    return NO_DIRECTION;
 }
 
-static int single_direction(const int16_t *sticks, uint8_t valid, uint8_t *out)
+/* The direction of a stick binding when exactly one stick is pushed clearly. */
+static uint8_t single_direction(const int16_t *sticks, uint8_t valid)
 {
     if (!sticks || !valid)
-        return -1;
-    uint8_t left = UINT8_MAX, right = UINT8_MAX;
-    int l = stick_direction(sticks[0], sticks[1], 0, &left);
-    int r = stick_direction(sticks[2], sticks[3], 4, &right);
-    if (!l && r)
-        *out = left;
-    else if (l && !r)
-        *out = right;
-    else
-        return -1;
-    return 0;
+        return NO_DIRECTION;
+    Direction left = stick_direction(sticks[0], sticks[1]);
+    Direction right = stick_direction(sticks[2], sticks[3]);
+    if (left != NO_DIRECTION && right == NO_DIRECTION)
+        return left;
+    if (left == NO_DIRECTION && right != NO_DIRECTION)
+        return DIRECTIONS_PER_STICK + right;
+    return NO_DIRECTION;
 }
 
 /* The hold is complete: tell the caller once and wait for the release. */
@@ -201,13 +205,15 @@ static void hold_buttons(uint8_t from, uint8_t to, int elapsed)
     continue_hold(from, to, elapsed);
 }
 
-/* Holding the extra button alone restores its own binding. */
-static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction, int status, int elapsed)
+/* Holding the extra button alone restores its own binding; holding it with
+ * one stick pushed binds it to that direction. */
+static bool hold_extra(uint8_t from, uint8_t direction, int elapsed)
 {
+    bool pushed = direction != NO_DIRECTION;
     if (remap_candidate != from) {
         remap_candidate = from;
-        remap_source = UINT8_MAX;
-        remap_target = UINT8_MAX;
+        remap_source = NO_KEY;
+        remap_target = NO_KEY;
         remap_held_ms = 0;
         remap_gap_ms = 0;
         remap_applied = 0;
@@ -222,13 +228,13 @@ static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction, int sta
     if (!remap_applied) {
         remap_held_ms += elapsed;
         if (remap_held_ms >= HOLD_MS) {
-            if (status == 0)
-                apply(REMAP_STICK, from, axis);
+            if (pushed)
+                apply(REMAP_STICK, from, direction);
             else
                 apply(REMAP_BUTTON, from, from);
         }
     }
-    return status == 0;
+    return pushed;
 }
 
 static int match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
@@ -271,13 +277,13 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
                 report(REMAP_IGNORED, from, from);
             }
         } else {
-            remap_ignored = UINT8_MAX;
+            remap_ignored = NO_KEY;
         }
         remap_init();
         return 0;
     }
 
-    remap_ignored = UINT8_MAX;
+    remap_ignored = NO_KEY;
     if (!pressed(buttons, GP_MODE)) {
         remap_init();
         return 0;
@@ -289,10 +295,7 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
     uint8_t count = __builtin_popcount(buttons->mask);
     if (mode_plus_one(count)) {
         if (!extra_button(buttons, &from)) {
-            uint8_t axis = UINT8_MAX;
-            int status = single_direction(sticks, valid, &axis);
-            uint8_t direction = status == 0 ? axis : NO_DIRECTION;
-            return hold_extra(from, axis, direction, status, elapsed);
+            return hold_extra(from, single_direction(sticks, valid), elapsed);
         }
         waiting_for_target = true;
     } else if (count == 3) {
@@ -305,7 +308,7 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
     }
 
     if (waiting_for_target) {
-        if (remap_candidate != UINT8_MAX && match_candidate(buttons, &from, &to) == 0) {
+        if (remap_candidate != NO_KEY && match_candidate(buttons, &from, &to) == 0) {
             if (mapping_changed(from, to))
                 begin_hold(from, to);
             continue_hold(from, to, elapsed);
