@@ -9,7 +9,9 @@
 #include "mapping/turbo.h"
 #include "mapping/zones.h"
 
-enum { LAYER_HELD = 1, LAYER_TOGGLE = 2 };
+/* MappingLayer.mode of a layer other than the base one: left when its key is
+ * released, or when the key is pressed again. */
+typedef enum { LAYER_HELD = 1, LAYER_TOGGLE = 2 } LayerMode;
 
 static int change_layer(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source,
                         _Bool held)

@@ -32,12 +32,16 @@ typedef enum {
 } OwnerBase;
 
 typedef struct {
-    uint32_t since;
-    uint8_t gesture, edge, down, latched;
+    uint32_t since;  /* when the current press or gesture began */
+    uint8_t gesture; /* a Gesture from buttons.h */
+    uint8_t edge;    /* an Edge from buttons.h */
+    uint8_t down;    /* the key as sampled */
+    uint8_t latched; /* a toggle binding is on */
 } ButtonState;
 
 typedef struct {
-    uint8_t id, active;
+    uint8_t id;
+    uint8_t active; /* a PlayerState from macros.c */
     uint16_t elapsed;
     _Bool stopping;
     uint8_t source;
@@ -47,7 +51,8 @@ typedef struct {
 } MacroPlayer;
 
 typedef struct {
-    uint8_t button, phase;
+    uint8_t button;
+    uint8_t phase; /* a TurboPhase from turbo.c */
     uint16_t remaining;
     uint64_t owners;
     uint16_t interval;
