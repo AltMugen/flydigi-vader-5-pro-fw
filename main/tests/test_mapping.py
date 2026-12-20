@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
-from elf import sym
+from elf import field, sym
 
 INPUTS = BUFFER + 512
 CONTROLS = INPUTS + 76
@@ -23,9 +23,9 @@ def check_requests(fw):
     fw.call(sym("mapping_init"))
     for count in (2, 5, 3, 4):
         for slot in range(count):
-            fw.call(sym("mapping_enqueue"), slot, BUFFER + slot * 32, 10 + slot)
+            fw.call(sym("mapping_enqueue"), slot, BUFFER + slot * field("MacroPlayer"), 10 + slot)
         fw.call(sym("mapping_update"), 1, 0)
-        assert calls == [(BUFFER + slot * 32 + 4, 6 + slot) for slot in range(min(4, count))]
+        assert calls == [(BUFFER + slot * field("MacroPlayer") + 4, 6 + slot) for slot in range(min(4, count))]
         calls.clear()
     fw.call(sym("mapping_enqueue"), 1, 0, 64)
     fw.call(sym("mapping_enqueue"), 2, BUFFER, 4)
@@ -117,18 +117,18 @@ def check_buttons(fw):
 def check_gestures(fw):
     config, runtime, layer = BUFFER, BUFFER + 64, sym("layer")
     key = 17
-    state = runtime + 8 * key
+    state = runtime + key * field("ButtonState")
     bit = 1 << key
-    fw.cpu.mem_write(config + 12, struct.pack("<HH", 600, 150))
-    fw.cpu.mem_write(layer + 8, struct.pack("<I", bit))
-    fw.cpu.mem_write(layer + 0x142c + key, b"\x34")  # Gestures, long and double press
+    fw.cpu.mem_write(config + field("MappingConfig.hold_ms"), struct.pack("<HH", 600, 150))
+    fw.cpu.mem_write(layer + field("MappingLayer.mapped"), struct.pack("<I", bit))
+    fw.cpu.mem_write(layer + field("MappingLayer.keys") + key, b"\x34")  # Gestures, long and double press
 
     def sample(time, down, gesture, changed=1, pending=True):
-        fw.cpu.mem_write(runtime + 220, struct.pack("<I", bit if down else 0))
-        fw.cpu.mem_write(state + 6, bytes([down]))
+        fw.cpu.mem_write(runtime + field("MappingRuntime.buttons"), struct.pack("<I", bit if down else 0))
+        fw.cpu.mem_write(state + field("ButtonState.down"), bytes([down]))
         assert fw.call(sym("update_buttons"), config, runtime, time & 0xffffffff) == changed
-        assert fw.cpu.mem_read(state + 4, 1)[0] == gesture
-        assert fw.cpu.mem_read(runtime + 228, 4) == struct.pack("<I", bit if pending else 0)
+        assert fw.cpu.mem_read(state + field("ButtonState.gesture"), 1)[0] == gesture
+        assert fw.cpu.mem_read(runtime + field("MappingRuntime.pending"), 4) == struct.pack("<I", bit if pending else 0)
 
     # The tap timeout counts from the first press, including across timer wrap.
     start = 0xffffffc0
@@ -270,7 +270,7 @@ def check_activation(fw):
         fw.cpu.mem_write(action, bytes((kind, code, value, 0)))
         fw.cpu.mem_write(queue, bytes(258))
         fw.call(sym("activate_action"), BUFFER, runtime, action, queue, 7, pulse, 1)
-        count = fw.cpu.mem_read(queue + 256, 1)[0]
+        count = fw.cpu.mem_read(queue + field("ActionQueue.count"), 1)[0]
         return list(struct.iter_unpack("<BBBxHBB", fw.cpu.mem_read(queue, count * 8)))
 
     assert activate(0, 4) == [(2, 4, 7, 20, 0, 0)]
@@ -289,11 +289,11 @@ def check_activation(fw):
 
 def check_macros(fw):
     config, runtime, macro = BUFFER, BUFFER + 64, BUFFER + 1024
-    player, out, layer = runtime + 232, runtime + 666, sym("layer")
+    player, out, layer = runtime + field("MappingRuntime.players"), runtime + field("MappingRuntime.result"), sym("layer")
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
-    write(config + 4, struct.pack("<I", 10))
-    write(layer + 4, struct.pack("<H", 1))
-    write(layer + 0x13ec, struct.pack("<I", macro))
+    write(config + field("MappingConfig.version"), struct.pack("<I", 10))
+    write(layer + field("MappingLayer.macro_count"), struct.pack("<H", 1))
+    write(layer + field("MappingLayer.macro_index"), struct.pack("<I", macro))
 
     def start(mode, steps, source=17):
         write(macro, struct.pack("<BBHBB", 7, mode, 20, len(steps), 0))
@@ -304,9 +304,9 @@ def check_macros(fw):
 
     def tick(elapsed, state, held, keys=0):
         fw.call(sym("run_macros"), config, runtime, out, elapsed)
-        assert read(player + 1, 1)[0] == state
-        assert struct.unpack("<I", read(player + 8, 4))[0] == held
-        assert read(out + 24, 1)[0] == keys
+        assert read(player + field("MacroPlayer.active"), 1)[0] == state
+        assert struct.unpack("<I", read(player + field("MacroPlayer.held"), 4))[0] == held
+        assert read(out + field("MappingResult.keyboard.count"), 1)[0] == keys
 
     # A zero-duration button press remains visible for exactly one frame.
     start(0, [(0, 0, 0, 5)])
@@ -319,7 +319,7 @@ def check_macros(fw):
     tick(8, 2, 4)
     tick(5, 2, 4, 1)
     fw.call(sym("start_macro"), config, runtime, 7, 42)
-    assert struct.unpack("<Q", read(player + 16, 8))[0] == (1 << 42) | (1 << 17)
+    assert struct.unpack("<Q", read(player + field("MacroPlayer.owners"), 8))[0] == (1 << 42) | (1 << 17)
     fw.call(sym("remove_macro_owner"), config, runtime, 7, 17)
     tick(3, 2, 0, 1)
     tick(2, 3, 0)
@@ -359,7 +359,7 @@ def check_engine(fw):
     for keys in [0x123, 0x45000, 0x45001, 0]:
         fw.cpu.mem_write(BUFFER + 8, struct.pack("<I", keys))
         fw.call(sym("sample_keys"), BUFFER)
-        assert fw.cpu.mem_read(runtime + 6, 24 * 8)[::8] == bytes((keys >> i) & 1 for i in range(24))
+        assert fw.cpu.mem_read(runtime + field("MappingRuntime.keys[0].down"), 24 * field("ButtonState"))[::field("ButtonState")] == bytes((keys >> i) & 1 for i in range(24))
 
     fw.cpu.mem_write(BUFFER, b"\xcc" * 66)
     fw.call(sym("clear_result"), BUFFER)
@@ -462,18 +462,20 @@ def check_engine_step(fw):
             assert not calls and fw.cpu.mem_read(result, 66) == bytes(66)
 
     # Accelerometer samples alone do not wake the engine.
-    fw.cpu.mem_write(runtime + 768, struct.pack("<I", 0xfffffff8))
+    fw.cpu.mem_write(runtime + field("MappingRuntime.time"), struct.pack("<I", 0xfffffff8))
     for byte in range(32):
         tick(frame + byte, byte not in range(22, 28))
-    assert struct.unpack("<I", fw.cpu.mem_read(runtime + 768, 4))[0] == 32 * 17 - 8
+    assert struct.unpack("<I", fw.cpu.mem_read(runtime + field("MappingRuntime.time"), 4))[0] == 32 * 17 - 8
     for key in range(24):
-        for field in range(4, 8):
-            tick(runtime + key * 8 + field, True)
-        tick(runtime + 192 + key, True)
+        for name in ("gesture", "edge", "down", "latched"):
+            tick(runtime + key * field("ButtonState") + field(f"ButtonState.{name}"), True)
+        tick(runtime + field("MappingRuntime.holds") + key, True)
     for slot in range(4):
-        tick(runtime + 233 + slot * 32, True)
-        tick(runtime + 236 + slot * 32, True)
-    for offset in (361, 385, 664, *range(722, 731)):
+        tick(runtime + field("MappingRuntime.players[0].active") + slot * field("MacroPlayer"), True)
+        tick(runtime + field("MappingRuntime.players[0].stopping") + slot * field("MacroPlayer"), True)
+    flags = field("MappingRuntime.result.has_keyboard")
+    for offset in (field("MappingRuntime.turbo[0].phase"), field("MappingRuntime.turbo[1].phase"),
+                   field("MappingRuntime.events.count"), *range(flags, flags + 9)):
         tick(runtime + offset, True)
     mapped = 1
     tick(frame + 22, True)
@@ -482,7 +484,7 @@ def check_engine_step(fw):
 
 def check_action_stages(fw):
     runtime, layer, config = sym("runtime"), sym("layer"), sym("mapping_config")
-    events = runtime + 408
+    events = runtime + field("MappingRuntime.events")
     calls = []
 
     def zones(cfg, rt, frame, result, elapsed):
@@ -490,7 +492,7 @@ def check_action_stages(fw):
         calls.append("zones")
         # A zone can both enqueue an event and start a macro on this tick.
         fw.cpu.mem_write(events + 256, b"\1")
-        fw.cpu.mem_write(runtime + 233, b"\1")
+        fw.cpu.mem_write(runtime + field("MappingRuntime.players[0].active"), b"\1")
 
     def switch():
         calls.append("switch")
@@ -500,7 +502,7 @@ def check_action_stages(fw):
         calls.append("bindings")
         if "clear" in calls:
             # Replaying a held button in the new layer can start turbo.
-            fw.cpu.mem_write(runtime + 385, b"\1")
+            fw.cpu.mem_write(runtime + field("MappingRuntime.turbo[1].phase"), b"\1")
 
     fw.stub(sym("update_zones"), zones, 5)
     fw.stub(sym("switch_layer"), switch, 0)
@@ -512,9 +514,9 @@ def check_action_stages(fw):
         fw.stub(address, lambda name=name: calls.append(name), 0)
 
     def tick(expected, *, version=9, features=0, offset=None, modifier=False):
-        fw.cpu.mem_write(config + 4, struct.pack("<I", version))
+        fw.cpu.mem_write(config + field("MappingConfig.version"), struct.pack("<I", version))
         fw.cpu.mem_write(layer, bytes([1, int(modifier)]))
-        fw.cpu.mem_write(layer + 40, bytes([features]))
+        fw.cpu.mem_write(layer + field("MappingLayer.features"), bytes([features]))
         fw.cpu.mem_write(runtime, bytes(776))
         if offset is not None:
             fw.cpu.mem_write(runtime + offset, b"\1")
@@ -539,7 +541,7 @@ def check_action_stages(fw):
     changed = 1
     replay = "switch clear buttons bindings filter events"
     tick(replay, modifier=True)
-    assert fw.cpu.mem_read(runtime + 2 * 8 + 6, 1) == b"\1"
+    assert fw.cpu.mem_read(runtime + 2 * field("ButtonState") + field("ButtonState.down"), 1) == b"\1"
     tick(replay + " macros turbo", modifier=True, version=10)
     tick("buttons zones bindings " + replay, modifier=True, features=65, offset=220)
     tick("buttons zones bindings events " + replay + " macros turbo",
@@ -549,7 +551,7 @@ def check_action_stages(fw):
 
 def check_merge(fw):
     runtime, layer = sym("runtime"), sym("layer")
-    actions = runtime + 666
+    actions = runtime + field("MappingRuntime.result")
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
     write(runtime, bytes(776))
     write(layer, bytes(44))
@@ -560,20 +562,20 @@ def check_merge(fw):
         return read(BUFFER, 66)
 
     # Plain buttons skip the extra reports. Mask consumed and non-gamepad bits.
-    write(runtime + 220, struct.pack("<I", 0x10003))
-    write(layer + 12, struct.pack("<I", 1))
+    write(runtime + field("MappingRuntime.buttons"), struct.pack("<I", 0x10003))
+    write(layer + field("MappingLayer.consumed"), struct.pack("<I", 1))
     assert merge()[8:10] == b"\2\0"
 
     # A binding and an active macro can hold additional buttons.
-    write(runtime + 216, struct.pack("<I", 4))
-    write(layer + 40, b"\x10")
-    write(runtime + 233, b"\1")
-    write(runtime + 240, struct.pack("<I", 8))
-    write(runtime + 272, struct.pack("<I", 16))
+    write(runtime + field("MappingRuntime.held"), struct.pack("<I", 4))
+    write(layer + field("MappingLayer.features"), b"\x10")
+    write(runtime + field("MappingRuntime.players[0].active"), b"\1")
+    write(runtime + field("MappingRuntime.players[0].held"), struct.pack("<I", 8))
+    write(runtime + field("MappingRuntime.players[1].held"), struct.pack("<I", 16))
     assert merge()[8:10] == b"\x0e\0"
 
     # The curve stage has already contributed mouse movement and rumble.
-    write(layer + 36, struct.pack("<I", 0x78e))
+    write(layer + field("MappingLayer.actions"), struct.pack("<I", 0x78e))
     write(BUFFER + 26, b"\1")
     write(BUFFER + 34, struct.pack("<bbb", 120, -120, 7))
     write(BUFFER + 52, bytes([15, 90, 3, 4]))
@@ -602,10 +604,10 @@ def check_timers(fw):
     for delta, down, pending in [(9, 0, 4), (1, 1, 3), (0, 1, 3), (25, 0, 2)]:
         fw.call(sym("run_events"), queue, BUFFER, 0, delta)
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", down << 5)
-        assert fw.cpu.mem_read(queue + 256, 1)[0] == pending
+        assert fw.cpu.mem_read(queue + field("ActionQueue.count"), 1)[0] == pending
     assert fw.cpu.mem_read(queue, 16)[::8] == bytes([20, 21])
 
-    fw.cpu.mem_write((sym("mapping_config") + 4), struct.pack("<I", 10))
+    fw.cpu.mem_write((sym("mapping_config") + field("MappingConfig.version")), struct.pack("<I", 10))
     for source in [0, 63, 31, 0]:
         fw.call(sym("add_turbo_owner"), 3, 0, BUFFER, source)
     owners, = struct.unpack("<Q", fw.cpu.mem_read(BUFFER + 368, 8))
@@ -621,7 +623,7 @@ def check_timers(fw):
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", 40 if remaining else 32)
     fw.call(sym("remove_turbo_owner"), 5, BUFFER, 64)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
-    fw.cpu.mem_write((sym("mapping_config") + 4), struct.pack("<I", 9))
+    fw.cpu.mem_write((sym("mapping_config") + field("MappingConfig.version")), struct.pack("<I", 9))
     fw.call(sym("add_turbo_owner"), 3, 1, BUFFER, 2)
     fw.call(sym("remove_turbo_owner"), 3, BUFFER, 5)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
@@ -652,11 +654,11 @@ def check_zone_sizes(fw):
 def check_trigger_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     rt, out, triggers = BUFFER, BUFFER + 800, BUFFER + 960
-    bindings = sym("layer") + 5188
-    version = (sym("mapping_config") + 4)
+    bindings = sym("layer") + field("MappingLayer.lt_enabled")
+    version = (sym("mapping_config") + field("MappingConfig.version"))
 
     def scan(left, right=0):
-        write(out + 10, struct.pack("<HH", left, right))
+        write(out + field("MappingResult.lt"), struct.pack("<HH", left, right))
         fw.call(sym("update_zones"), 0, rt, 0, out, 4, limit=8000)
 
     # Move from zone 0 to 1 and back. A held zone must not press the key twice.
@@ -665,8 +667,8 @@ def check_trigger_zones(fw):
     for value, active, buttons in [(23, 0, 0), (44, 1, 128), (340, 1, 128), (1023, 2, 512),
                                    (1023, 2, 512), (300, 1, 128), (0, 0, 0)]:
         scan(value)
-        assert read(rt + 762, 1)[0] == active
-        assert read(rt + 216, 4) == struct.pack("<I", buttons)
+        assert read(rt + field("MappingRuntime.zones.trigger_active"), 1)[0] == active
+        assert read(rt + field("MappingRuntime.held"), 4) == struct.pack("<I", buttons)
 
     # Two trigger zones can share one turbo channel starting with XMUL 10.
     write(triggers, bytes([6, 255, 10, 7, 25, 0]))
@@ -676,14 +678,14 @@ def check_trigger_zones(fw):
         for left, right, mask in [(900, 0, 1), (900, 800, 17), (0, 900, 16), (0, 0, 0)]:
             scan(left, right)
             owners = mask << 24 if v == 10 else 0
-            assert read(rt + 368, 8) == struct.pack("<Q", owners)
+            assert read(rt + field("MappingRuntime.turbo[0].owners"), 8) == struct.pack("<Q", owners)
     print("Trigger transitions, hysteresis, shared turbo owners and releases passed")
 
 
 def check_stick_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     rt, out, sticks = BUFFER, BUFFER + 800, BUFFER + 960
-    bindings = sym("layer") + 5188
+    bindings = sym("layer") + field("MappingLayer.lt_enabled")
 
     def scan(x, y, right=0):
         write(out, struct.pack("<4h", x, y, 0, right))
@@ -695,28 +697,28 @@ def check_stick_zones(fw):
     for x, y, mask, dx, dy in [(20000, 0, 2, 70, -80), (20000, 20000, 3, 127, -128),
                                (0, 20000, 1, 90, -90), (0, 0, 0, 0, 0)]:
         scan(x, y)
-        assert read(rt + 764, 2) == struct.pack("<H", mask)
-        assert read(rt + 704, 2) == struct.pack("<bb", dx, dy)
-        assert read(rt + 725, 1)[0] == bool(mask)
+        assert read(rt + field("MappingRuntime.zones.stick_active"), 2) == struct.pack("<H", mask)
+        assert read(rt + field("MappingRuntime.result.analog.move_x"), 2) == struct.pack("<bb", dx, dy)
+        assert read(rt + field("MappingRuntime.result.has_analog"), 1)[0] == bool(mask)
 
     # Releasing movement clears fractional pixels but preserves other analog actions.
     for flag in (706, 716, 717, 727, 728, 729, 730):
         scan(20000, 0)
-        write(rt + 750, struct.pack("<hh", 10, -20))
+        write(rt + field("MappingRuntime.mouse_x"), struct.pack("<hh", 10, -20))
         write(rt + flag, b"\x01")
         scan(0, 0)
-        assert read(rt + 750, 4) == bytes(4)
-        assert read(rt + 704, 2) == bytes(2)
-        assert read(rt + 725, 1) == b"\x01"
+        assert read(rt + field("MappingRuntime.mouse_x"), 4) == bytes(4)
+        assert read(rt + field("MappingRuntime.result.analog.move_x"), 2) == bytes(2)
+        assert read(rt + field("MappingRuntime.result.has_analog"), 1) == b"\x01"
         write(rt + flag, b"\x00")
 
     # Left and right sticks use separate slots even when sharing one turbo action.
-    write((sym("mapping_config") + 4), struct.pack("<I", 10))
+    write((sym("mapping_config") + field("MappingConfig.version")), struct.pack("<I", 10))
     write(sticks, bytes([0, 1, 1, 255, 0, 10, 7, 25, 0]))
     write(bindings + 24, struct.pack("<B3xI", 1, sticks))
     for left, right, mask in [(20000, 0, 1), (20000, 20000, 257), (0, 20000, 256), (0, 0, 0)]:
         scan(0, left, right)
-        assert read(rt + 368, 8) == struct.pack("<Q", mask << 32)
+        assert read(rt + field("MappingRuntime.turbo[0].owners"), 8) == struct.pack("<Q", mask << 32)
     print("Stick zone overlap, movement saturation, release and turbo ownership passed")
 
 
@@ -757,7 +759,7 @@ def check_geometry(fw):
 
 def check_layer_switch(fw):
     layer, runtime, queue = sym("layer"), BUFFER + 64, BUFFER + 1024
-    state, out = runtime + 8 * 13, BUFFER + 1408
+    state, out = runtime + 13 * field("ButtonState"), BUFFER + 1408
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     selected = []
 
@@ -774,44 +776,44 @@ def check_layer_switch(fw):
         # Ignore unrelated and invalid entries. Layer 3 fails to load, so try layer 2.
         entries = [(1, 2), (event, 4), (event, 0), (event, 3), (event, 2), (event, 1)]
         write(queue, b"".join(struct.pack("<BBB5x", kind, code, 13) for kind, code in entries))
-        write(queue + 256, bytes([len(entries)]))
-        write(state + 4, bytes([1, 1, 1, 1]))
+        write(queue + field("ActionQueue.count"), bytes([len(entries)]))
+        write(state + field("ButtonState.gesture"), bytes([1, 1, 1, 1]))
         write(out, b"\xff" * 66)
         assert switch() == 1
         assert selected == [3, 2]
         assert read(layer, 2) == bytes([2, event - 19])
-        assert read(layer + 6, 1)[0] == 13
-        assert read(queue + 256, 1)[0] == 0
+        assert read(layer + field("MappingLayer.shift_key"), 1)[0] == 13
+        assert read(queue + field("ActionQueue.count"), 1)[0] == 0
         assert read(out, 14) == b"\xff" * 14
-        assert read(out + 14, 23) == bytes(23) and read(out + 37, 1)[0] == 0xff
-        assert read(out + 56, 9) == bytes(9)
+        assert read(out + field("MappingResult.keyboard"), 23) == bytes(23) and read(out + field("MappingResult.media"), 1)[0] == 0xff
+        assert read(out + field("MappingResult.has_keyboard"), 9) == bytes(9)
         # The caller must sample the physical keys again after changing layers.
         assert read(state, 8) == bytes(8)
         for edge in (0, 2, 4 - leave_edge, leave_edge):
-            write(state + 5, bytes([edge]))
+            write(state + field("ButtonState.edge"), bytes([edge]))
             assert switch() == (edge == leave_edge)
         assert selected == [3, 2, 0]
-        assert read(layer, 1)[0] == 0 and read(layer + 6, 1)[0] == 24
+        assert read(layer, 1)[0] == 0 and read(layer + field("MappingLayer.shift_key"), 1)[0] == 24
     print("Held and toggled layers, failed selection, queue and button reset passed")
 
 
 def check_modifiers(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     layer = sym("layer")
-    keys = layer + 5164
+    keys = layer + field("MappingLayer.keys")
 
     # A pure shift, layer change or motion modifier must leave the source visible.
     inputs = [(1, [20]), (2, [21, 46]), (5, [20, 0]), (6, []), (23, [10]), (24, [1]), (5, [46])]
     write(keys, bytes([255]) * 24)
     for i, (source, actions) in enumerate(inputs):
-        entry = layer + 44 + 27 * i
+        entry = layer + field("MappingLayer.activators") + i * field("Activator")
         write(entry, bytes([source, len(actions)]))
         for j, kind in enumerate(actions):
             write(entry + 3 + 5 * j, bytes([kind]))
     for count, used in [(len(inputs), {5, 23}), (3, {5}), (0, set())]:
-        write(layer + 2, struct.pack("<H", count))
+        write(layer + field("MappingLayer.activator_count"), struct.pack("<H", count))
         fw.call(sym("index_modifiers"))
-        assert read(layer + 12, 4) == struct.pack("<I", sum(1 << n for n in used))
+        assert read(layer + field("MappingLayer.consumed"), 4) == struct.pack("<I", sum(1 << n for n in used))
         assert read(keys, 24) == bytes(255 if n in used else 191 for n in range(24))
 
     # Collect both action categories and the engine stages required for each type.
@@ -821,10 +823,10 @@ def check_modifiers(fw):
              for i, (types, feature) in enumerate(groups) for kind in types}
     for kind in range(256):
         category, feature = flags.get(kind, (0, 0))
-        write(layer + 36, struct.pack("<IB", 0x80000000, 2))
+        write(layer + field("MappingLayer.actions"), struct.pack("<IB", 0x80000000, 2))
         write(BUFFER, bytes([kind]))
         fw.call(sym("index_layer"), BUFFER)
-        assert read(layer + 36, 5) == struct.pack("<IB", 0x80000000 | category, 2 | feature)
+        assert read(layer + field("MappingLayer.actions"), 5) == struct.pack("<IB", 0x80000000 | category, 2 | feature)
     print("Modifier passthrough, consumed buttons and action feature masks passed")
 
 
@@ -1011,22 +1013,22 @@ def check_load_mapping(fw):
         # Reloading a different layer must discard the expanded keys and macros.
         padded = action.ljust(4, b"\0")
         assert read(layer, 6) == struct.pack("<BBHH", 0, 0, 1, 1)
-        assert read(layer + 8, 8) == struct.pack("<II", 1 << 5, 1 << 5)
-        assert read(layer + 44, 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
-        assert read(layer + 908, 14) == macro[:6] + b"\x01" + padded + b"\0\x03\x02"
+        assert read(layer + field("MappingLayer.mapped"), 8) == struct.pack("<II", 1 << 5, 1 << 5)
+        assert read(layer + field("MappingLayer.activators"), 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
+        assert read(layer + field("MappingLayer.macros"), 14) == macro[:6] + b"\x01" + padded + b"\0\x03\x02"
         if version >= 7:
-            lt, left = struct.unpack("<I12xI", read(layer + 5192, 20))
+            lt, left = struct.unpack("<I12xI", read(layer + field("MappingLayer.lt"), 20))
             assert read(lt, 18) == (bytes([2, 10]) + padded) * 3
             assert read(left, 16) == bytes([0, 2]) + (bytes([10, 90, 4]) + padded) * 2
         assert fw.call(sym("select_layer"), 1, limit=80000)
         assert read(layer, 6) == bytes([1]) + bytes(5)
-        assert read(layer + 44, 27) == bytes(27)
-        assert read(layer + 908, 262) == bytes(262)
+        assert read(layer + field("MappingLayer.activators"), 27) == bytes(27)
+        assert read(layer + field("MappingLayer.macros"), 262) == bytes(262)
         assert not fw.call(sym("select_layer"), 2)
         assert fw.call(sym("select_layer"), 0, limit=80000)
-        assert read(layer + 44, 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
+        assert read(layer + field("MappingLayer.activators"), 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
         assert load(header + bytes(4))
-        assert read(config + 20, 28) == struct.pack("<B3xII16x", 1, BUFFER, 28)
+        assert read(config + field("MappingConfig.layer_count"), 28) == struct.pack("<B3xII16x", 1, BUFFER, 28)
         curves.clear()
         reset.clear()
 
