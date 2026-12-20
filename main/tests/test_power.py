@@ -192,7 +192,7 @@ def check_battery(fw):
     fw.stub(sym("begin_sleep"), sleeps.append, 1)
 
     def second(level):
-        fw.cpu.mem_write(BUFFER + field("Inputs.battery_level"), bytes([level]))
+        fw.cpu.mem_write(BUFFER + field("Inputs.battery.level"), bytes([level]))
         fw.cpu.mem_write(sym("timebase") + field("Timebase.due[TIMEBASE_SECOND]"), b"\x01")
         fw.call(sym("power_update"), BUFFER)
         assert fw.cpu.mem_read(sym("timebase") + field("Timebase.due[TIMEBASE_SECOND]"), 1) == b"\0"

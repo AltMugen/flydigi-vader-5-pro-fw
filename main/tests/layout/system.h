@@ -61,7 +61,7 @@ static inline void layout_system(void)
     OFFSET(Indication, test);
     OFFSET(Indication, transition.duration);
     SIZE(Inputs);
-    OFFSET(Inputs, battery_level);
+    OFFSET(Inputs, battery.level);
     OFFSET(Inputs, controls.buttons);
     OFFSET(Inputs, controls.gyro);
     OFFSET(Inputs, controls.keyboard);

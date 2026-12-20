@@ -112,6 +112,15 @@ typedef struct {
     uint8_t imu_valid;
 } RawSample;
 
+/* From sample_battery(), which process_inputs() calls. It measures once a
+ * second. */
+typedef struct {
+    uint16_t mv;   /* at the last measurement */
+    uint8_t step;  /* 0 to 10 on the voltage curve, at the last measurement */
+    uint8_t level; /* 0 to 5; between measurements a copy of the stored one */
+    uint8_t valid; /* it has been measured */
+} BatteryReading;
+
 typedef struct {
     CompanionInput companion;
     CompanionOutput output;
@@ -120,9 +129,7 @@ typedef struct {
     uint8_t left_analog, right_analog;
     RawSample raw;
     uint8_t feedback_left, feedback_right, feedback_active;
-    uint8_t battery_level, battery_valid;
-    uint16_t battery_mv;
-    uint8_t battery_step;
+    BatteryReading battery;
     Controls controls;
     uint8_t changed, sequence;
 } Inputs;

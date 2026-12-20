@@ -410,9 +410,9 @@ static void process_config_requests(void)
 void settings_update(Inputs *inputs)
 {
     state.loading = false;
-    if (inputs && inputs->battery_valid) {
-        status_percent(inputs->battery_level);
-        status_battery_step(inputs->battery_step);
+    if (inputs && inputs->battery.valid) {
+        status_percent(inputs->battery.level);
+        status_battery_step(inputs->battery.step);
     }
     if (state.mapping_pending)
         load_initial_profile();

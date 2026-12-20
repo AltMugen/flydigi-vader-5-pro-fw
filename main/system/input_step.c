@@ -31,15 +31,15 @@ static void update_companion(const CompanionInput *status)
     companion_status(status->active, status->power, status->link);
 }
 
-static void update_battery(Inputs *inputs)
+static void update_battery(BatteryReading *battery)
 {
     bool changed;
-    if (!sample_battery(inputs, ticks(), device_status()->charging, device_status()->percent,
+    if (!sample_battery(battery, ticks(), device_status()->charging, device_status()->percent,
                         &changed))
         return;
     status_battery_level(true);
     if (changed)
-        status_percent(inputs->battery_level);
+        status_percent(battery->level);
 }
 
 void process_inputs(Inputs *inputs)
@@ -50,6 +50,6 @@ void process_inputs(Inputs *inputs)
     SwitchPosition position = inputs->switches.mode;
     if (debounce_switch(position))
         notify_mode_change(mode_for_switch(position, device_status()->mode));
-    update_battery(inputs);
+    update_battery(&inputs->battery);
     inputs->sequence = count_sample();
 }

@@ -271,9 +271,9 @@ static uint8_t read_inputs(uint8_t *out, uint8_t capacity)
     s.ry = in->raw.axes.ry;
     s.lt = in->raw.axes.lt;
     s.rt = in->raw.axes.rt;
-    s.battery_mv = in->battery_mv;
-    s.battery_step = in->battery_step;
-    s.battery_level = in->battery_level;
+    s.battery_mv = in->battery.mv;
+    s.battery_step = in->battery.step;
+    s.battery_level = in->battery.level;
     s.charging = device_status()->charging;
     s.mode_switch = in->switches.mode;
     s.stable_mode = stable_mode();

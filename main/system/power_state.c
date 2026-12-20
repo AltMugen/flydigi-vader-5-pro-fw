@@ -134,7 +134,7 @@ static void second_tick(const Inputs *inputs)
     if (!timebase_take(TIMEBASE_SECOND))
         return;
     inactivity_tick();
-    battery_state_update(inputs->battery_level);
+    battery_state_update(inputs->battery.level);
 }
 
 void power_update(const Inputs *inputs)

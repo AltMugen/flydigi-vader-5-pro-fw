@@ -45,7 +45,8 @@ void smooth_axes(RawAxes *axes)
     axes->rt = values[5];
 }
 
-bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent, bool *changed)
+bool sample_battery(BatteryReading *reading, uint32_t now, bool charging, uint8_t percent,
+                    bool *changed)
 {
     if (filters.override_pending) {
         filters.override_pending = false;
@@ -53,17 +54,17 @@ bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent
     }
     *changed = false;
     if (now - filters.last_sample < 1000) {
-        inputs->battery_level = percent;
-        inputs->battery_valid = filters.gauge.count != 0;
+        reading->level = percent;
+        reading->valid = filters.gauge.count != 0;
         return false;
     }
     filters.last_sample = now;
     uint16_t mv = battery_voltage(read_battery());
     uint8_t level = battery_bars(&filters.gauge, mv, charging);
-    inputs->battery_mv = mv;
-    inputs->battery_step = filters.gauge.step;
-    inputs->battery_level = level;
-    inputs->battery_valid = 1;
+    reading->mv = mv;
+    reading->step = filters.gauge.step;
+    reading->level = level;
+    reading->valid = 1;
     if (filters.last_level != level) {
         filters.last_level = level;
         *changed = true;
