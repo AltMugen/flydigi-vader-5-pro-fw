@@ -1,4 +1,5 @@
-#include "zones.h"
+#include "mapping/geometry.h"
+#include "mapping/zones.h"
 #include <stdlib.h>
 
 uint16_t zone_threshold(uint16_t value, uint16_t previous, uint16_t margin, uint16_t maximum)

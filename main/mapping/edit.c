@@ -1,5 +1,6 @@
-#include "xmul.h"
-#include "layer.h"
+#include "mapping/edit.h"
+#include "mapping/format.h"
+#include "mapping/layer.h"
 #include <stdbool.h>
 
 enum { BAD_HEADER = -1, NO_SPACE = -2, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };

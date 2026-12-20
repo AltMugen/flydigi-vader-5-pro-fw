@@ -2,6 +2,7 @@
 #define MAIN_MAPPING_TILT_H
 
 #include "mapping/curve.h"
+#include "mapping/io.h"
 
 typedef struct {
     uint8_t tilt_enabled;
@@ -14,5 +15,10 @@ typedef struct {
 
 /* Written by the loader in tilt_load.c, read by tilt.c. */
 extern MotionMapping motion_mapping;
+
+int gyro_mapped(void);
+void reset_gyro_mapping(void);
+void mask_axes(MappingResult *out);
+void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 
 #endif

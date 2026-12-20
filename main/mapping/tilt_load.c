@@ -1,5 +1,7 @@
-#include "tilt.h"
-#include "layer.h"
+#include "mapping/tilt_load.h"
+#include "mapping/format.h"
+#include "mapping/keys.h"
+#include "mapping/tilt.h"
 
 static int setup_gyro_curve(const uint8_t *data, Curve *curve)
 {

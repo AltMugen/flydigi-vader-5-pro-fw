@@ -1,4 +1,5 @@
-#include "layer.h"
+#include "mapping/buttons.h"
+#include "mapping/config.h"
 
 void reset_button(ButtonState *button)
 {

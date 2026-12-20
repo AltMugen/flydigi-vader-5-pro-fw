@@ -1,8 +1,9 @@
 #ifndef MAIN_MAPPING_CURVES_H
 #define MAIN_MAPPING_CURVES_H
 
-#include "curve.h"
-#include "runtime.h"
+#include "mapping/curve.h"
+#include "mapping/format.h"
+#include "mapping/io.h"
 
 typedef struct {
     _Bool invert_x, invert_y, clamp, enabled;
@@ -96,10 +97,9 @@ extern CurveState axes;
 
 typedef _Bool (*KeyReader)(const MappingInput *input, uint8_t key);
 
-int load_curves(const uint8_t *data, uint32_t offset, uint32_t size);
+int curves_init(void);
 void reset_curves(void);
 void default_curves(CurveProfile *profile);
-void index_curves(void);
 void init_lt_curve(TriggerCurve *lt);
 void init_rt_curve(TriggerCurve *rt);
 void init_motion_curve(GyroCurve *gyro);
@@ -108,8 +108,8 @@ void init_local_right(FeedbackCurves *feedback);
 void init_grip_left(FeedbackCurves *feedback);
 void init_grip_right(FeedbackCurves *feedback);
 void init_feedback_curves(FeedbackCurves *feedback);
+int process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 void select_curve_input(KeyReader read, const MappingInput *input);
-void transform_axes(MappingResult *out);
 int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t *center,
                     uint32_t margin);
 

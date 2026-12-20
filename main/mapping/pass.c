@@ -1,4 +1,16 @@
-#include "zones.h"
+#include "mapping/pass.h"
+#include "mapping/activators.h"
+#include "mapping/buttons.h"
+#include "mapping/config.h"
+#include "mapping/curves.h"
+#include "mapping/events.h"
+#include "mapping/layers.h"
+#include "mapping/macros.h"
+#include "mapping/merge.h"
+#include "mapping/runtime.h"
+#include "mapping/tilt.h"
+#include "mapping/turbo.h"
+#include "mapping/zones.h"
 #include <stdbool.h>
 
 void sample_keys(const MappingInput *input)

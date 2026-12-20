@@ -28,24 +28,6 @@ enum {
     XMUL_MAX_STEPS = 32
 };
 
-enum {
-    ACTION_BUTTON = 0,
-    ACTION_KEY = 1,
-    ACTION_MOUSE = 2,
-    ACTION_MEDIA = 3,
-    ACTION_TURBO = 10,
-    ACTION_SHIFT = 20,
-    ACTION_LAYER = 21,
-    ACTION_MACRO = 30,
-    ACTION_MOVE = 40,
-    ACTION_SCROLL = 41,
-    ACTION_LEFT_STICK = 42,
-    ACTION_RIGHT_STICK = 43,
-    ACTION_LEFT_TRIGGER = 44,
-    ACTION_RIGHT_TRIGGER = 45,
-    ACTION_MOTION = 46
-};
-
 enum { LEGACY_GYRO = 5, TILT_TO_STICK = 33, STICK_TO_MOUSE, LAYER_MASK, END_MAPPING = 255 };
 
 typedef struct {
@@ -121,11 +103,5 @@ const uint8_t *take_macro(Cursor *cursor, unsigned version);
 _Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);
 
 enum { XMUL_TRUNCATED = -4 };
-
-enum { EDIT_BUTTON, EDIT_TURBO, EDIT_STICK };
-int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id, uint8_t right_id,
-                uint8_t field, uint8_t left, uint8_t right);
-int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
-                 uint8_t target, uint8_t flags);
 
 #endif

@@ -1,4 +1,8 @@
-#include "zones.h"
+#include "mapping/zones.h"
+#include "mapping/activation.h"
+#include "mapping/config.h"
+#include "mapping/curves.h"
+#include "mapping/geometry.h"
 #include <stdlib.h>
 #include <stdbool.h>
 

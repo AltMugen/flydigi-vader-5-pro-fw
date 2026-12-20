@@ -1,6 +1,6 @@
-#include "mapping.h"
-#include "engine.h"
-#include "format.h"
+#include "mapping/mapping.h"
+#include "mapping/engine.h"
+#include "mapping/format.h"
 #include "base/trace.h"
 
 static uint8_t loaded;

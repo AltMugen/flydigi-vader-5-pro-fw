@@ -1,6 +1,11 @@
-#include "engine.h"
-#include "hid_report.h"
-#include "runtime.h"
+#include "mapping/engine.h"
+#include "mapping/buttons.h"
+#include "mapping/config.h"
+#include "mapping/curves.h"
+#include "mapping/hid_report.h"
+#include "mapping/pass.h"
+#include "mapping/runtime.h"
+#include "mapping/tilt.h"
 #include "base/buttons.h"
 #include <stdbool.h>
 

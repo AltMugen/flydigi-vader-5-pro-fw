@@ -1,7 +1,10 @@
 #ifndef MAIN_MAPPING_LAYER_H
 #define MAIN_MAPPING_LAYER_H
 
-#include "runtime.h"
+#include "mapping/action.h"
+#include "mapping/format.h"
+#include "mapping/keys.h"
+#include <stdint.h>
 
 enum { ON_HOLD, ON_TAP, ON_LONG_PRESS, ON_DOUBLE_PRESS, ON_PRESS, ON_RELEASE, ON_TOGGLE };
 
@@ -93,37 +96,5 @@ typedef struct {
     uint8_t right_enabled;
     const StickZones *right;
 } MappingLayer;
-
-static inline void update_pending(MappingRuntime *rt, uint8_t source, const ButtonState *state)
-{
-    if (!state->down && !(state->gesture || state->edge || state->latched))
-        rt->pending &= ~(1u << source);
-    else
-        rt->pending |= (1u << source);
-}
-
-extern MappingLayer layer;
-int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint32_t version,
-                       uint8_t layers);
-int check_config(const uint8_t *data, uint32_t size);
-int validate_actions(const uint8_t *data, uint32_t size);
-int select_layer(uint8_t id);
-void index_modifiers(void);
-void index_layer(const Action *action);
-const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t width);
-/* One handler per activator kind. Each queues the actions its key state calls for. */
-void handle_edge(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                 ButtonState *state, ActionQueue *queue, uint16_t elapsed);
-void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                    ButtonState *state, ActionQueue *queue, uint16_t elapsed);
-void handle_toggle(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                   ButtonState *state, ActionQueue *queue, uint16_t elapsed);
-void handle_hold(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                 ButtonState *state, ActionQueue *queue, uint16_t elapsed);
-void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResult *out,
-                   ActionQueue *queue, uint8_t keep_down);
-int switch_layer(const MappingConfig *config, MappingRuntime *rt, ActionQueue *queue,
-                 const MappingInput *input, MappingResult *out);
-const MappingLayer *active_layer(const MappingConfig *config, const MappingRuntime *rt);
 
 #endif

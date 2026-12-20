@@ -1,4 +1,7 @@
-#include "layer.h"
+#include "mapping/activators.h"
+#include "mapping/activation.h"
+#include "mapping/buttons.h"
+#include "mapping/layers.h"
 
 void handle_edge(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
                  ButtonState *state, ActionQueue *queue, uint16_t elapsed)

@@ -1,4 +1,5 @@
-#include "curves.h"
+#include "mapping/transform.h"
+#include "mapping/curves.h"
 #include "base/axis_math.h"
 #include "base/ram_code.h"
 #include <stdbool.h>

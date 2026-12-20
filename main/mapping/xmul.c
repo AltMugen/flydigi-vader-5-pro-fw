@@ -1,5 +1,8 @@
-#include "xmul.h"
-#include "runtime.h"
+#include "mapping/xmul.h"
+#include "mapping/action.h"
+#include "mapping/edit.h"
+#include "mapping/format.h"
+#include "mapping/keys.h"
 #include <errno.h>
 #include <stdbool.h>
 

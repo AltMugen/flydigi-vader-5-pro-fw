@@ -1,4 +1,4 @@
-#include "hid_report.h"
+#include "mapping/hid_report.h"
 #include <stdbool.h>
 
 static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;

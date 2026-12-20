@@ -1,6 +1,7 @@
-#include "tilt.h"
-#include "layer.h"
-#include "curves.h"
+#include "mapping/tilt.h"
+#include "mapping/config.h"
+#include "mapping/curves.h"
+#include "mapping/runtime.h"
 #include "base/axis_math.h"
 #include <stdbool.h>
 #include <stdlib.h>

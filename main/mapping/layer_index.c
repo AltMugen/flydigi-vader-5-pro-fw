@@ -1,4 +1,5 @@
-#include "layer.h"
+#include "mapping/layer_index.h"
+#include "mapping/config.h"
 #include <stdbool.h>
 
 static inline bool consumes_key(const Activator *key)

@@ -1,4 +1,13 @@
-#include "layer.h"
+#include "mapping/layers.h"
+#include "mapping/actions.h"
+#include "mapping/buttons.h"
+#include "mapping/config.h"
+#include "mapping/events.h"
+#include "mapping/macros.h"
+#include "mapping/runtime.h"
+#include "mapping/tilt.h"
+#include "mapping/turbo.h"
+#include "mapping/zones.h"
 
 enum { LAYER_HELD = 1, LAYER_TOGGLE = 2 };
 

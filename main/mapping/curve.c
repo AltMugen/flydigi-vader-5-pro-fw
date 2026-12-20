@@ -1,4 +1,4 @@
-#include "curve.h"
+#include "mapping/curve.h"
 #include "base/ram_code.h"
 
 /* Each intermediate point adds one segment. Repeated x values have zero

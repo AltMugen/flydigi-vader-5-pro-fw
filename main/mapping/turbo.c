@@ -1,4 +1,6 @@
-#include "runtime.h"
+#include "mapping/turbo.h"
+#include "mapping/actions.h"
+#include "mapping/config.h"
 #include <stdbool.h>
 
 enum { TURBO_IDLE, TURBO_DOWN, TURBO_UP };

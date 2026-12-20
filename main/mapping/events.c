@@ -1,4 +1,8 @@
-#include "runtime.h"
+#include "mapping/events.h"
+#include "mapping/actions.h"
+#include "mapping/activation.h"
+#include "mapping/config.h"
+#include "mapping/macros.h"
 
 enum { MAX_EVENTS = 32 };
 

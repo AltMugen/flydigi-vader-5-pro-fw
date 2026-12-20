@@ -1,4 +1,5 @@
-#include "curves.h"
+#include "mapping/curve_profile.h"
+#include "mapping/curves.h"
 #include <string.h>
 
 /* Interior points may share an x coordinate, but must stay in

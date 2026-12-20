@@ -1,4 +1,6 @@
-#include "layer.h"
+#include "mapping/validate.h"
+#include "mapping/format.h"
+#include "mapping/layer.h"
 #include <stdbool.h>
 
 static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers, bool zone)

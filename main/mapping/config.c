@@ -1,5 +1,11 @@
-#include "layer.h"
-#include "curves.h"
+#include "mapping/config.h"
+#include "mapping/curve_profile.h"
+#include "mapping/curves.h"
+#include "mapping/layer_index.h"
+#include "mapping/layers.h"
+#include "mapping/runtime.h"
+#include "mapping/tilt_load.h"
+#include "mapping/validate.h"
 #include <stdbool.h>
 
 MappingConfig mapping_config;

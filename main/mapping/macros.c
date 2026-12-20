@@ -1,4 +1,6 @@
-#include "layer.h"
+#include "mapping/macros.h"
+#include "mapping/activation.h"
+#include "mapping/layers.h"
 
 enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY };
 enum { MACRO_ONCE, MACRO_REPEAT, MACRO_FINISH_REPEAT, MACRO_HOLD };

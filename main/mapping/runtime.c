@@ -1,4 +1,8 @@
-#include "runtime.h"
+#include "mapping/runtime.h"
+#include "mapping/buttons.h"
+#include "mapping/events.h"
+#include "mapping/tilt.h"
+#include "mapping/zones.h"
 
 MappingRuntime runtime;
 

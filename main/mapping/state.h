@@ -1,0 +1,74 @@
+#ifndef MAIN_MAPPING_STATE_H
+#define MAIN_MAPPING_STATE_H
+
+#include "mapping/format.h"
+#include "mapping/io.h"
+#include "mapping/keys.h"
+#include <stdint.h>
+
+typedef struct {
+    uint8_t magic[4];
+    uint32_t version;
+    uint8_t slot_count, options[3];
+    uint16_t hold_ms, double_ms;
+    uint8_t policy[4];
+    uint8_t layer_count;
+    uintptr_t address;
+    uint32_t size;
+    const uint8_t *layers[XMUL_MAX_LAYERS];
+} MappingConfig;
+
+typedef struct {
+    uint32_t since;
+    uint8_t gesture, edge, down, latched;
+} ButtonState;
+
+typedef struct {
+    uint8_t id, active;
+    uint16_t elapsed;
+    _Bool stopping;
+    uint8_t source;
+    uint32_t held;
+    uint64_t owners;
+    uint8_t next;
+} MacroPlayer;
+
+typedef struct {
+    uint8_t button, phase;
+    uint16_t remaining;
+    uint64_t owners;
+    uint16_t interval;
+} Turbo;
+
+typedef struct {
+    uint8_t type, code, source;
+    uint16_t delay;
+    uint8_t action, value;
+} ActionEvent;
+
+typedef struct {
+    ActionEvent items[32];
+    uint8_t count;
+} ActionQueue;
+
+typedef struct {
+    uint16_t triggers[2], sticks[2];
+    uint8_t trigger_active[2];
+    uint16_t stick_active[2];
+} ZoneState;
+
+typedef struct {
+    ButtonState keys[KEY_COUNT];
+    uint8_t holds[KEY_COUNT];
+    uint32_t held, buttons, changed, pending;
+    MacroPlayer players[4];
+    Turbo turbo[2];
+    ActionQueue events;
+    MappingResult result;
+    uint8_t key_refs[10], modifier_refs[8];
+    int16_t mouse_x, mouse_y;
+    ZoneState zones;
+    uint32_t time;
+} MappingRuntime;
+
+#endif
