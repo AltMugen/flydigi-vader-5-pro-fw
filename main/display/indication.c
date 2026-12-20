@@ -7,6 +7,7 @@
 #include "lighting/record.h"
 #include "system/settings.h"
 #include "system/status.h"
+#include <stddef.h>
 #include <string.h>
 
 /* What the lights stand for. Also kept in DeviceStatus.extra. */
@@ -36,7 +37,7 @@ enum {
     DOCK_DEBOUNCE_MS = 2000,   /* a dock that just appeared shows as idle this long */
     TRANSITION_MS = 1600,      /* how long indicate_now() shows the transition */
     TRANSITION_LOCK_MS = 4000, /* how long transition_busy() holds after indicate_now() */
-    REFRESH_PASSES = 3,        /* written to status.refresh; only zero or not is read */
+    REFRESH_PASSES = 3,        /* what a waiting refresh holds; only zero or not is read */
     REFRESH_DELAY = 2          /* passes of indication_update() before the colours go out */
 };
 
@@ -46,24 +47,67 @@ static const uint8_t display_for_mode[IND_UNSET] = {
     [IND_DOCK_CHARGING] = DISPLAY_DOCK, [IND_DOCK_LIGHTS] = DISPLAY_DOCK,
 };
 
+/* What the dock last reported: whether it is there, what sits in it, and
+ * the colours it asked for. read_dock_events() fills it. */
 typedef struct {
     uint8_t active, connected, second, first;
-    uint16_t debounce;
+    uint16_t debounce; /* ms left of DOCK_DEBOUNCE_MS; indication_update() counts it down */
+    uint8_t frame[36]; /* twelve colours, of which the controller shows the last ten */
 } DockState;
 
-static struct {
+typedef struct {
+    uint8_t mode;     /* IndicationMode last given to set_indication() */
+    uint8_t charging; /* its other argument; tracks the dock only */
     DockState dock;
-    uint8_t mode, charging; /* Charging here tracks the dock only. */
-    uint8_t frame[36];
-    uint8_t test;
-    Color colors[LED_COUNT];
-    uint8_t refresh;
-    uint8_t transition, pending, locked, calibration, reserved, muted;
-    uint8_t override, command, requested;
-    uint8_t reload, loaded;
-    uint16_t defer, duration;
-    uint32_t until, sequence, deadline;
-} status;
+
+    /* The factory test's colours, from test_color() until the next pass sends them. */
+    struct {
+        uint8_t pending;
+        Color colors[LED_COUNT];
+    } test;
+
+    uint8_t muted; /* mute_output(): the display stays off */
+
+    /* The transition display. indicate_after() and indicate_now() set
+     * pending and ask the board for it; once the board shows it (its frame
+     * counter moved on from sequence) it is active for duration ms, until
+     * the tick in until. indicate_now() also sets locked, which
+     * transition_busy() reports up to the tick in deadline. */
+    struct {
+        uint32_t sequence, until, deadline;
+        uint8_t pending, active;
+        uint16_t duration;
+        uint8_t locked;
+    } transition;
+
+    /* A display mode the host asked for. The request waits in command
+     * (OverrideCommand) and requested for the next pass, which sets active. */
+    struct {
+        uint8_t active, command, requested;
+    } override;
+
+    /* The profile's animation: loaded says the board has it, reload asks to
+     * send it again after the link came up. */
+    struct {
+        uint8_t reload, loaded;
+    } animation;
+
+    uint8_t calibration; /* indicate_calibration() */
+    uint8_t reserved;    /* kept from the factory image, never set */
+
+    /* The dock's colours go to the board defer passes after they are asked
+     * for; pending holds REFRESH_PASSES while they wait. */
+    struct {
+        uint8_t pending;
+        uint16_t defer;
+    } refresh;
+} Indication;
+
+/* tests/test_injection.py reads these two through their offset. */
+_Static_assert(offsetof(Indication, test) == 44, "test colours moved");
+_Static_assert(offsetof(Indication, transition.duration) == 90, "transition duration moved");
+
+static Indication status;
 
 static int profile_active(const DeviceStatus *state)
 {
@@ -138,14 +182,15 @@ static void update_animation(void)
 {
     const DeviceStatus *state = device_status();
     uint8_t mode = status.mode;
-    if (!profile_active(state) || dock_lights(mode) || status.override || status.transition) {
-        status.loaded = 0;
+    if (!profile_active(state) || dock_lights(mode) || status.override.active ||
+        status.transition.active) {
+        status.animation.loaded = 0;
         return;
     }
-    if (!status.reload && status.loaded)
+    if (!status.animation.reload && status.animation.loaded)
         return;
-    status.reload = 0;
-    status.loaded = 1;
+    status.animation.reload = 0;
+    status.animation.loaded = 1;
     const uint8_t *data = lighting_data();
     uint16_t size = lighting_size();
     Animation animation;
@@ -166,8 +211,8 @@ void indicate_scan(void)
 
 void indicate_pairing(void)
 {
-    status.refresh = REFRESH_PASSES;
-    status.defer = REFRESH_DELAY;
+    status.refresh.pending = REFRESH_PASSES;
+    status.refresh.defer = REFRESH_DELAY;
     send_indication(CODE_PAIRING);
 }
 
@@ -183,7 +228,7 @@ void indicate_connected(void)
 
 void post_link_ready(void)
 {
-    status.reload = 1;
+    status.animation.reload = 1;
     send_indication(CODE_LINK_READY);
 }
 
@@ -194,34 +239,34 @@ void indicate_link(void)
 
 void refresh_indication(void)
 {
-    status.refresh = REFRESH_PASSES;
-    status.defer = REFRESH_DELAY;
-    indication_available(status.frame);
+    status.refresh.pending = REFRESH_PASSES;
+    status.refresh.defer = REFRESH_DELAY;
+    indication_available(status.dock.frame);
 }
 
 void indicate_after(uint16_t delay)
 {
-    status.locked = 0;
-    status.transition = 0;
-    status.pending = 1;
-    status.duration = delay ? delay : 1;
-    status.sequence = start_display(DISPLAY_TRANSITION);
+    status.transition.locked = 0;
+    status.transition.active = 0;
+    status.transition.pending = 1;
+    status.transition.duration = delay ? delay : 1;
+    status.transition.sequence = start_display(DISPLAY_TRANSITION);
 }
 
 void indicate_now(void)
 {
     uint32_t now = ticks();
-    status.locked = 1;
-    status.deadline = now + TRANSITION_LOCK_MS;
-    status.transition = 0;
-    status.pending = 1;
-    status.duration = TRANSITION_MS;
-    status.sequence = start_display(DISPLAY_TRANSITION);
+    status.transition.locked = 1;
+    status.transition.deadline = now + TRANSITION_LOCK_MS;
+    status.transition.active = 0;
+    status.transition.pending = 1;
+    status.transition.duration = TRANSITION_MS;
+    status.transition.sequence = start_display(DISPLAY_TRANSITION);
 }
 
 int transition_busy(void)
 {
-    return status.locked && (int32_t)(ticks() - status.deadline) < 0;
+    return status.transition.locked && (int32_t)(ticks() - status.transition.deadline) < 0;
 }
 
 void indicate_calibration(uint8_t active)
@@ -249,13 +294,13 @@ void override_indication(uint8_t mode)
 {
     if (mode > DISPLAY_CALIBRATION || mode == DISPLAY_IDLE)
         return;
-    status.requested = mode;
-    status.command = OVERRIDE_SET;
+    status.override.requested = mode;
+    status.override.command = OVERRIDE_SET;
 }
 
 void clear_indication(void)
 {
-    status.command = OVERRIDE_CLEAR;
+    status.override.command = OVERRIDE_CLEAR;
 }
 
 static void test_rgb(uint8_t color, uint8_t *red, uint8_t *green, uint8_t *blue)
@@ -294,11 +339,11 @@ void test_color(uint8_t color)
     uint8_t red, blue, green;
     test_rgb(color, &red, &green, &blue);
     for (unsigned i = 0; i < LED_COUNT; ++i) {
-        status.colors[i].red = red;
-        status.colors[i].green = green;
-        status.colors[i].blue = blue;
+        status.test.colors[i].red = red;
+        status.test.colors[i].green = green;
+        status.test.colors[i].blue = blue;
     }
-    status.test = 1;
+    status.test.pending = 1;
 }
 
 static _Bool clear_detached_dock(DockState *dock, uint8_t active)
@@ -322,16 +367,16 @@ static void read_dock_events(void)
 {
     DockState *dock = &status.dock;
     while (dock_active()) {
-        uint8_t type, size, data[sizeof status.frame];
+        uint8_t type, size, data[sizeof status.dock.frame];
         if (!next_dock_event(&type, data, sizeof data, &size))
             break;
         if (type == DOCK_LIGHTS) {
-            memcpy(status.frame, data, size < sizeof data ? size : sizeof data);
+            memcpy(status.dock.frame, data, size < sizeof data ? size : sizeof data);
             if (dock_lights(status.mode)) {
-                status.refresh = REFRESH_PASSES;
-                status.defer = REFRESH_DELAY;
+                status.refresh.pending = REFRESH_PASSES;
+                status.refresh.defer = REFRESH_DELAY;
             }
-            indication_available(status.frame);
+            indication_available(status.dock.frame);
         } else if (type == DOCK_CONNECTION && size >= 4) {
             uint8_t active = data[0], first = data[1];
             uint8_t second = data[2], connected = data[3];
@@ -407,8 +452,8 @@ static void update_display(void)
         force_display(DISPLAY_OFF);
         return;
     }
-    if (status.override) {
-        force_display(status.requested);
+    if (status.override.active) {
+        force_display(status.override.requested);
         return;
     }
     if (status.calibration || status.reserved) {
@@ -416,22 +461,22 @@ static void update_display(void)
         return;
     }
 
-    if (status.pending) {
-        if (!display_ready(DISPLAY_TRANSITION, status.sequence)) {
+    if (status.transition.pending) {
+        if (!display_ready(DISPLAY_TRANSITION, status.transition.sequence)) {
             force_display(DISPLAY_TRANSITION);
             return;
         }
-        status.transition = 1;
-        status.pending = 0;
-        status.until = ticks() + status.duration;
+        status.transition.active = 1;
+        status.transition.pending = 0;
+        status.transition.until = ticks() + status.transition.duration;
     }
-    if (status.transition) {
-        if ((int32_t)(ticks() - status.until) < 0) {
+    if (status.transition.active) {
+        if ((int32_t)(ticks() - status.transition.until) < 0) {
             force_display(DISPLAY_TRANSITION);
             return;
         }
-        status.transition = 0;
-        status.locked = 0;
+        status.transition.active = 0;
+        status.transition.locked = 0;
     }
 
     if (mode == IND_DOCK_CONNECTED) {
@@ -443,7 +488,7 @@ static void update_display(void)
         return;
     }
     if (profile_active(state)) {
-        status.transition = 0;
+        status.transition.active = 0;
         set_display(DISPLAY_PROFILE);
     } else {
         if (mode == IND_UNSET)
@@ -454,26 +499,26 @@ static void update_display(void)
 
 static void send_test_colors(void)
 {
-    if (!status.test)
+    if (!status.test.pending)
         return;
-    status.test = 0;
-    send_colors(status.colors, sizeof status.colors);
+    status.test.pending = 0;
+    send_colors(status.test.colors, sizeof status.test.colors);
 }
 
 static void apply_override(void)
 {
-    switch (status.command) {
+    switch (status.override.command) {
         case OVERRIDE_SET:
-            status.override = 1;
+            status.override.active = 1;
             break;
         case OVERRIDE_CLEAR:
-            status.override = 0;
-            status.requested = DISPLAY_PROFILE;
+            status.override.active = 0;
+            status.override.requested = DISPLAY_PROFILE;
             break;
         default:
             break;
     }
-    status.command = OVERRIDE_NONE;
+    status.override.command = OVERRIDE_NONE;
 }
 
 static DockState *pending_connection(int remaining)
@@ -485,7 +530,7 @@ static DockState *pending_connection(int remaining)
 
 static int frame_delay(void)
 {
-    return status.refresh ? status.defer : -1;
+    return status.refresh.pending ? status.refresh.defer : -1;
 }
 
 static void refresh_dock_colors(void)
@@ -495,12 +540,12 @@ static void refresh_dock_colors(void)
     if (delay < 0)
         return;
     if (delay) {
-        status.defer = delay - 1;
+        status.refresh.defer = delay - 1;
     } else {
         /* The controller takes the last ten colors of the 12-LED frame. */
-        send_colors(status.frame + 2 * sizeof(Color), sizeof status.colors);
-        status.refresh = 0;
-        status.defer = 0;
+        send_colors(status.dock.frame + 2 * sizeof(Color), sizeof status.test.colors);
+        status.refresh.pending = 0;
+        status.refresh.defer = 0;
     }
 }
 
