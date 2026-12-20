@@ -201,7 +201,7 @@ extern MappingConfig mapping_config;
 
 int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed);
 void clear_layer(void);
-int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size);
+int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size);
 int curves_init(void);
 int gyro_mapped(void);
 void merge_actions(MappingRuntime *rt, MappingResult *out);

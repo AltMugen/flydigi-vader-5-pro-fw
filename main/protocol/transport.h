@@ -11,7 +11,7 @@ typedef struct {
 } TransportStats;
 
 uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending);
-int peek_frame(uint8_t *out);
+int peek_frame(uint8_t *frame);
 int poll_frame(uint8_t *out);
 int send_depth(uint8_t priority);
 int send_capacity(uint8_t priority);

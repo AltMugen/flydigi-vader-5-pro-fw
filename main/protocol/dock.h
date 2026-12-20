@@ -17,7 +17,7 @@ void feedback_init(void);
 void feedback_update(uint32_t elapsed);
 uint8_t dock_active(void);
 int next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length);
-void dock_stats(DockStats *stats);
+void dock_stats(DockStats *out);
 
 /* Between dock.c and the serial framing in dock_serial.c. */
 void dock_serial_init(void);

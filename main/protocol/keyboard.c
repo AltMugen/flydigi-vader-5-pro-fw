@@ -1,5 +1,3 @@
-#include "keyboard.h"
-
 /* HID press/release sequence for https://space_station.flydigi.com/ */
 #include "keyboard.h"
 #include "driver/delay.h"
