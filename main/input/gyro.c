@@ -31,7 +31,7 @@ void gyro_load(GyroCalibration *gyro, const int16_t *bias, const int16_t *accel)
     if (!gyro || !bias)
         return;
     for (unsigned i = 0; i < 3; ++i)
-        gyro->bias_q8[i] = bias[i] * 256;
+        gyro->bias_q8[i] = bias[i] * GYRO_ONE;
     gyro->ready = 1;
 }
 
@@ -97,7 +97,8 @@ static inline void startup(GyroCalibration *gyro, const int16_t *raw, uint16_t m
     ++gyro->startup_count;
     if (gyro->startup_count >= SKIP_SAMPLES + STARTUP_SAMPLES) {
         for (unsigned i = 0; i < 3; ++i)
-            gyro->bias_q8[i] = (int32_t)((int64_t)gyro->startup_sum[i] * 256 / STARTUP_SAMPLES);
+            gyro->bias_q8[i] =
+                (int32_t)((int64_t)gyro->startup_sum[i] * GYRO_ONE / STARTUP_SAMPLES);
         gyro->ready = 1;
     }
 }
@@ -120,7 +121,7 @@ static inline void update_bias(GyroCalibration *gyro)
         limit = 512;
     int32_t bias[3];
     for (unsigned i = 0; i < 3; ++i) {
-        int32_t average = (int32_t)((int64_t)gyro->sum[i] * 256 / gyro->count);
+        int32_t average = (int32_t)((int64_t)gyro->sum[i] * GYRO_ONE / gyro->count);
         int16_t rounded = gyro_round(average);
         uint16_t absolute = rounded < 0 ? -rounded : rounded;
         if (absolute >= limit)

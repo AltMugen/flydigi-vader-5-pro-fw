@@ -11,11 +11,16 @@ typedef struct {
     uint8_t ready, changed, reported, calibrating, complete;
 } GyroCalibration;
 
+/* The bias is held in gyro counts with GYRO_Q fractional bits, so that an
+ * average over many samples keeps what a whole count would lose. */
+enum { GYRO_Q = 8, GYRO_ONE = 1 << GYRO_Q };
+
+/* Back to whole counts, rounding half away from zero. */
 static inline int16_t gyro_round(int32_t value)
 {
     if (value >= 0)
-        return (int16_t)((value + 128) >> 8);
-    return (int16_t)-((128 - value) >> 8);
+        return (int16_t)((value + GYRO_ONE / 2) >> GYRO_Q);
+    return (int16_t)-((GYRO_ONE / 2 - value) >> GYRO_Q);
 }
 
 void gyro_reset(GyroCalibration *gyro);
