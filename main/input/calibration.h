@@ -1,6 +1,9 @@
 #ifndef MAIN_CALIBRATION_H
 #define MAIN_CALIBRATION_H
 
+/* Includes the session's header for the files outside input/ that reach
+ * calibration_update() and the session's state through this one. */
+#include "input/calibration_session.h"
 #include "input/gyro.h"
 #include "input/inputs.h"
 #include "input/stick.h"
@@ -20,40 +23,7 @@ typedef struct {
     int16_t bias[3], accel[3];
 } GyroRecord;
 
-/* Which controls have shown enough travel during a session, one bit each.
- * The axes come in the order of the sticks array: bit n is axis n. */
-typedef enum {
-    COVERED_LX = 1 << 0,
-    COVERED_LY = 1 << 1,
-    COVERED_RX = 1 << 2,
-    COVERED_RY = 1 << 3,
-    COVERED_LT = 1 << 4,
-    COVERED_RT = 1 << 5,
-    COVERED_ALL = 0x3f
-} Coverage;
-
-typedef struct {
-    StickCalibration sticks;
-    GyroCalibration gyro;
-    uint16_t lt_min, lt_max, rt_min, rt_max;
-    uint8_t active;
-    uint32_t remaining_ms;
-    int16_t bias[3], accel[3];
-    uint8_t coverage; /* Coverage bits */
-    uint8_t factory, had_bias;
-    int16_t saved_bias[3], saved_accel[3];
-    uint8_t center_logged[4];
-    uint32_t previous_buttons;
-    uint8_t buttons_seen;
-    TriggerGuard guard;
-    TriggerStops stops;
-    uint8_t gyro_saved;
-} Calibration;
-
 _Static_assert(sizeof(StickRecord) == 60 && sizeof(GyroRecord) == 16, "calibration records");
-
-extern Calibration calibration;
-extern volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
 
 const StickRecord *stick_record(void);
 const GyroRecord *gyro_record(void);
@@ -81,14 +51,6 @@ void calibration_end_session(void);
  * to flash may come later and reads it then. For the two calibration sources
  * only. */
 void calibration_write_gyro(GyroRecord *record, uint16_t revision);
-
-/* What the caller tells each update: two settings that shape the sticks. */
-typedef struct {
-    uint8_t auto_center;
-    bool clamp_left, clamp_right;
-} CalibrationOptions;
-
-void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationOptions *options);
 
 /* How a request to end a factory run went. The host gets it as the status
  * of the reply, so the values are those of the protocol's reply statuses. */
