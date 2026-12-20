@@ -1,5 +1,6 @@
 #include "control.h"
 #include "io.h"
+#include <stdbool.h>
 
 volatile uint16_t ep0_rx, ep0_tx;
 static uint8_t usb_endpoint;
@@ -27,15 +28,18 @@ void usb_transfer_irq(void)
 {
     volatile uint16_t status = 0;
     while ((usb_irq = USB_STATUS) & USB_TRANSFER) {
-        /* Scan the endpoint registers in order. IN wins if both sides completed. */
+        /* Scan the endpoint registers in order. IN wins if both sides completed.
+         * The controller's own direction flag stands when no register reports a
+         * packet. */
+        bool out = usb_irq & USB_DIRECTION;
         for (unsigned i = 0; i < 8; ++i) {
             uint32_t ep = USB_EP(i);
             if (ep & EP_DONE) {
                 usb_endpoint = i;
                 if (ep & EP_RX_DONE)
-                    usb_irq |= USB_DIRECTION;
+                    out = true;
                 if (ep & EP_TX_DONE)
-                    usb_irq &= ~USB_DIRECTION;
+                    out = false;
                 break;
             }
         }
@@ -45,7 +49,7 @@ void usb_transfer_irq(void)
             ep0_tx = ep0_rx & EP_TX_STATUS;
             ep0_rx &= EP_RX_STATUS;
             set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, EP_RX_NAK | EP_TX_NAK);
-            if (!(usb_irq & USB_DIRECTION)) {
+            if (!out) {
                 acknowledge_in(0);
                 usb_control_in();
                 restore_control();
