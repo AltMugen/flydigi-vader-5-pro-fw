@@ -11,7 +11,6 @@
 #include "input/calibration_session.h"
 #include "input/motion.h"
 #include "input/sample.h"
-#include "mapping/curves.h"
 #include "mapping/mapping.h"
 #include "protocol/companion.h"
 #include "protocol/dock.h"
@@ -30,6 +29,7 @@
 #include "system/stage.h"
 #include "system/state.h"
 #include "system/status.h"
+#include <stddef.h>
 
 enum {
     /* A pass that took longer counts as this long. */
@@ -54,8 +54,8 @@ static void update_controls(Inputs *inputs, uint16_t elapsed)
     if (inputs->axes_valid) {
         AxisOptions options = {
             .auto_center = settings()->global.auto_center,
-            .clamp_left = curves.left.options.clamp,
-            .clamp_right = curves.right.options.clamp,
+            .clamp_left = mapping_clamps_stick(LEFT),
+            .clamp_right = mapping_clamps_stick(RIGHT),
             .calibrating = calibration_active(),
         };
         TriggerValues triggers = axes_update(elapsed, &inputs->axes, &options, controls);

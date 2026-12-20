@@ -1,5 +1,6 @@
 #include "mapping/mapping.h"
 #include "mapping/action.h"
+#include "mapping/curves.h"
 #include "mapping/engine.h"
 #include "mapping/format.h"
 #include "base/trace.h"
@@ -81,6 +82,12 @@ void mapping_drain(void)
         if (!request.action)
             mapping_reload(&request);
     }
+}
+
+bool mapping_clamps_stick(Side side)
+{
+    const StickCurve *stick = side == LEFT ? &curves.left : &curves.right;
+    return stick->options.clamp;
 }
 
 static void select_feedback(const FeedbackSources *sources, Feedback *out)
