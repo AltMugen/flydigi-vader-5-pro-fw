@@ -1,5 +1,5 @@
 #include "stick.h"
-#include "startup/ram_code.h"
+#include "base/ram_code.h"
 #include <stdbool.h>
 
 static inline void sample_axis(StickCalibration *cal, unsigned i, int32_t value)

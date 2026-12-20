@@ -1,12 +1,14 @@
 """Check that Main's directories include each other only downwards.
 
+    base      base                    names every layer shares, no code
     board     startup driver          registers, pins, clocks
     core      input mapping haptics   arithmetic over plain data
               lighting
     services  storage usb             flash records, the update loader
     app       system protocol         state machines, commands, the scheduler
 
-A board file may include board files. A core directory includes nothing but
+Anything may include base, and base includes none of the others. A board
+file may include board files. A core directory includes nothing but
 itself: it works on what it is given and returns what it found, so it builds
 and runs without the controller. Services include the board. The app layer
 includes everything and is the only place where modules meet.
@@ -20,6 +22,7 @@ import sys
 from pathlib import Path
 
 LAYERS = {
+    "base": ("base",),
     "board": ("startup", "driver"),
     "core": ("input", "mapping", "haptics", "lighting"),
     "services": ("storage", "usb"),
@@ -31,12 +34,12 @@ HARDWARE = ("stm32f10x", "mh2113.h", "core_cm3", "easyflash", "ef_")
 
 
 def allowed(source, target):
-    if source == target:
+    if source == target or target == "base":
         return True
     layer = LAYER[source]
     if layer == "app":
         return True
-    if layer == "core":
+    if layer in ("core", "base"):
         return False
     return target == "hardware" or LAYER.get(target) == "board"
 

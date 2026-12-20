@@ -1,6 +1,6 @@
 #include "curves.h"
 #include "input/axis_math.h"
-#include "startup/ram_code.h"
+#include "base/ram_code.h"
 #include <stdbool.h>
 
 enum MotionTarget { MOTION_LEFT = 1, MOTION_RIGHT, MOTION_MOUSE };

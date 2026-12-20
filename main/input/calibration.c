@@ -1,6 +1,6 @@
 #include "calibration.h"
 #include "lighting/indication.h"
-#include "protocol/log.h"
+#include "base/trace.h"
 #include "system/settings.h"
 #include <string.h>
 

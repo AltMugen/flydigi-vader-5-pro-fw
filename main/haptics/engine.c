@@ -5,7 +5,7 @@
 #include "waveform.h"
 #include "driver/delay.h"
 #include "driver/motors.h"
-#include "protocol/log.h"
+#include "base/trace.h"
 #include "system/device.h"
 #include "system/status.h"
 #include <stdbool.h>

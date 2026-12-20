@@ -2,10 +2,10 @@
 #include "inputs.h"
 #include "lighting/indication.h"
 #include "mapping/curves.h"
-#include "protocol/log.h"
+#include "base/trace.h"
 #include "protocol/signals.h"
 #include "system/settings.h"
-#include "startup/ram_code.h"
+#include "base/ram_code.h"
 #include <string.h>
 
 static const uint8_t axis_mask[4] = {1, 2, 4, 8};

@@ -1,5 +1,5 @@
 #include "changes.h"
-#include "protocol/log.h"
+#include "base/trace.h"
 #include <string.h>
 
 static uint8_t save_type, save_key, save_pending;

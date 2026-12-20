@@ -1,6 +1,6 @@
 #include "stick.h"
-#include "protocol/log.h"
-#include "startup/ram_code.h"
+#include "base/trace.h"
+#include "base/ram_code.h"
 
 static const char right_label[] = "R";
 static const char left_label[] = "L";

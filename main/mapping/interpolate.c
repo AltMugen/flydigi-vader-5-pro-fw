@@ -1,5 +1,5 @@
 #include "curve.h"
-#include "startup/ram_code.h"
+#include "base/ram_code.h"
 
 static inline uint8_t insert_control_points(uint8_t *x, uint8_t *y, const Curve8 *curve)
 {

@@ -1,7 +1,7 @@
 /* Correct the stick offsets induced by the two trigger magnets. */
 #include "stick.h"
 #include "axis_math.h"
-#include "startup/ram_code.h"
+#include "base/ram_code.h"
 
 static inline int shift_axis(uint8_t travel, int scale, int offset)
 {

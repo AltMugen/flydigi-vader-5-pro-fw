@@ -10,7 +10,7 @@
 #include "mapping/xmul.h"
 #include "protocol/diagnostics.h"
 #include "protocol/events.h"
-#include "protocol/log.h"
+#include "base/trace.h"
 #include "protocol/modes.h"
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
