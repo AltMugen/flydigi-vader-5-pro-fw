@@ -28,6 +28,9 @@ enum {
 _Static_assert(AT_AXES + sizeof(RawAxes) == AT_COMPANION_VALID,
                "the axes fill the payload up to the companion state");
 
+/* Scans without a companion packet that still report its last buttons. */
+enum { COMPANION_HOLD_SCANS = 5 };
+
 /* The lines of ButtonPins that the scan reads. */
 enum { LEVEL_HOME = 0, LEVEL_PRESENT = 3 };
 
@@ -128,7 +131,7 @@ static inline void sample_buttons(Inputs *inputs)
         memcpy(inputs->controls.buttons.bytes, inputs->companion.buttons, 4);
         return;
     }
-    if (previous.valid && previous.missed < 5) {
+    if (previous.valid && previous.missed < COMPANION_HOLD_SCANS) {
         ++previous.missed;
         memcpy(inputs->controls.buttons.bytes, previous.buttons, 4);
         return;
@@ -150,7 +153,7 @@ void controls_sample(Inputs *inputs)
     inputs->switches.present = pins.level[LEVEL_PRESENT] != 0;
     inputs->switches.mode = read_mode_switch();
 
-    /* Hold the last companion packet through five missed scans. */
+    /* Hold the last companion packet through the scans that miss one. */
     sample_buttons(inputs);
     inputs->controls.buttons.home = pressed;
     inputs->controls.buttons_valid = 1;
