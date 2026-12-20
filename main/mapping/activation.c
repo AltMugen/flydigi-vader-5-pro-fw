@@ -31,8 +31,6 @@ static void init_release(ActionEvent *event, uint8_t source, uint8_t type, uint8
 
 static void schedule_release(ActionQueue *queue, const Action *action, uint8_t source)
 {
-    if (!queue)
-        return;
     if (action->type != ACTION_BUTTON) {
         ActionEvent event;
         switch (action->type) {
@@ -61,10 +59,11 @@ static void schedule_release(ActionQueue *queue, const Action *action, uint8_t s
 }
 
 void activate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
-                     ActionQueue *queue, uint8_t source, _Bool pulse, uint16_t elapsed)
+                     uint8_t source, _Bool pulse, uint16_t elapsed)
 {
     if (!config || !rt || !action)
         return;
+    ActionQueue *queue = &rt->events;
     if (press_action(rt, action)) {
         if (pulse)
             schedule_release(queue, action, source);
@@ -77,22 +76,15 @@ void activate_action(const MappingConfig *config, MappingRuntime *rt, const Acti
             break;
         }
         case ACTION_SHIFT:
-            if (queue)
-                add_event(queue, EVENT_SHIFT, action->target, source);
+            add_event(queue, EVENT_SHIFT, action->target, source);
             break;
         case ACTION_LAYER:
-            if (queue)
-                add_event(queue, EVENT_LAYER, action->target, source);
+            add_event(queue, EVENT_LAYER, action->target, source);
             break;
         case ACTION_MACRO:
-            if (queue) {
-                if (pulse) {
-                    add_event(queue, EVENT_START_MACRO, action->target, source);
-                    schedule_action(queue, EVENT_STOP_MACRO, action->target, source, PULSE_MS);
-                } else {
-                    add_event(queue, EVENT_START_MACRO, action->target, source);
-                }
-            }
+            add_event(queue, EVENT_START_MACRO, action->target, source);
+            if (pulse)
+                schedule_action(queue, EVENT_STOP_MACRO, action->target, source, PULSE_MS);
             break;
         default:
             break;
@@ -100,7 +92,7 @@ void activate_action(const MappingConfig *config, MappingRuntime *rt, const Acti
 }
 
 void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
-                       ActionQueue *queue, uint8_t source)
+                       uint8_t source)
 {
     if (!config || !rt || !action)
         return;
@@ -111,8 +103,7 @@ void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Ac
             remove_turbo_owner(action->code, rt, source);
             break;
         case ACTION_MACRO:
-            if (queue)
-                add_event(queue, EVENT_STOP_MACRO, action->target, source);
+            add_event(&rt->events, EVENT_STOP_MACRO, action->target, source);
             break;
         default:
             break;

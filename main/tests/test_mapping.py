@@ -162,9 +162,9 @@ def check_gestures(fw):
 
 def check_gesture_bindings(fw):
     actions = []
-    fw.stub(sym("activate_action"), lambda *args: actions.append(("press", *args)), 7)
-    fw.stub(sym("deactivate_action"), lambda *args: actions.append(("release", *args)), 5)
-    key, state, queue = BUFFER + 64, BUFFER + 96, BUFFER + 128
+    fw.stub(sym("activate_action"), lambda *args: actions.append(("press", *args)), 6)
+    fw.stub(sym("deactivate_action"), lambda *args: actions.append(("release", *args)), 4)
+    key, state = BUFFER + 64, BUFFER + 96
     config, runtime = BUFFER, BUFFER + 256
     # An unrelated binding comes first. Duplicate gestures take the first match.
     codes = [5, 3, 1, 2, 3]
@@ -174,13 +174,13 @@ def check_gesture_bindings(fw):
         for gesture in range(12):
             actions.clear()
             fw.cpu.mem_write(state + 4, bytes([gesture]))
-            fw.call(sym("handle_gesture"), config, runtime, key, state, queue, 273)
+            fw.call(sym("handle_gesture"), config, runtime, key, state, 273)
             when = {3: 2, 6: 1, 7: 3, 9: 2, 10: 3}.get(gesture)
             if when not in codes[:count]:
                 assert not actions
                 continue
             action = key + 3 + codes.index(when) * 5
-            args = (config, runtime, action, queue, 17)
+            args = (config, runtime, action, 17)
             if gesture in (9, 10):
                 assert actions == [("release", *args)]
             else:
@@ -267,12 +267,13 @@ def check_mapped_actions(fw):
 
 
 def check_activation(fw):
-    runtime, action, queue = BUFFER + 16, BUFFER + 800, BUFFER + 832
+    config, runtime, action = sym("mapping_config"), BUFFER, BUFFER + 1024
+    queue = runtime + field("MappingRuntime.events")
 
     def activate(kind, code, value=0, pulse=True):
         fw.cpu.mem_write(action, bytes((kind, code, value, 0)))
         fw.cpu.mem_write(queue, bytes(258))
-        fw.call(sym("activate_action"), BUFFER, runtime, action, queue, 7, pulse, 1)
+        fw.call(sym("activate_action"), config, runtime, action, 7, pulse, 1)
         count = fw.cpu.mem_read(queue + field("ActionQueue.count"), 1)[0]
         return list(struct.iter_unpack("<BBBxHBB", fw.cpu.mem_read(queue, count * 8)))
 
@@ -600,12 +601,12 @@ def check_merge(fw):
 
 
 def check_timers(fw):
-    queue = BUFFER + 408
-    held = BUFFER + 216
+    queue = BUFFER + field("MappingRuntime.events")
+    held = BUFFER + field("MappingRuntime.held")
     for kind, delay in [(1, 10), (2, 30), (20, 0), (21, 0)]:
         assert fw.call(sym("schedule_action"), queue, kind, 5, 1, delay)
     for delta, down, pending in [(9, 0, 4), (1, 1, 3), (0, 1, 3), (25, 0, 2)]:
-        fw.call(sym("run_events"), queue, BUFFER, 0, delta)
+        fw.call(sym("run_events"), BUFFER, 0, delta)
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", down << 5)
         assert fw.cpu.mem_read(queue + field("ActionQueue.count"), 1)[0] == pending
     assert fw.cpu.mem_read(queue, 16)[::8] == bytes([20, 21])
@@ -758,7 +759,8 @@ def check_geometry(fw):
 
 
 def check_layer_switch(fw):
-    layer, runtime, queue = sym("layer"), BUFFER + 64, BUFFER + 1024
+    layer, runtime = sym("layer"), BUFFER + 64
+    queue = runtime + field("MappingRuntime.events")
     state, out = runtime + 13 * field("ButtonState"), BUFFER + 1408
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     selected = []
@@ -768,7 +770,7 @@ def check_layer_switch(fw):
         return index != 3
 
     def switch():
-        return fw.call(sym("switch_layer"), BUFFER, runtime, queue, BUFFER + 1344, out, limit=10000)
+        return fw.call(sym("switch_layer"), BUFFER, runtime, BUFFER + 1344, out, limit=10000)
 
     fw.stub(sym("select_layer"), select, 1)
     for event, leave_edge in ((20, 3), (21, 1)):
@@ -979,7 +981,7 @@ def check_load_mapping(fw):
     curves, reset = [], []
     curves_ok = False
     fw.stub(sym("load_curves"), lambda *args: curves.append(args) or curves_ok, 3)
-    fw.stub(sym("reset_actions"), lambda *args: reset.append(args), 5)
+    fw.stub(sym("reset_actions"), lambda *args: reset.append(args), 4)
     fw.stub(sym("reset_curves"), lambda: None, 0)
 
     def load(payload):
@@ -1025,7 +1027,7 @@ def check_load_mapping(fw):
         assert not curves and not reset
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
-        assert reset == [(config, sym("runtime"), 0, 0, 0)]
+        assert reset == [(config, sym("runtime"), 0, 0)]
         expected = header[:20] + struct.pack("<B3x6I", 2, BUFFER, len(data),
                                              BUFFER + 28, BUFFER + 28 + len(first), 0, 0)
         assert read(config, 48) == expected == read(sym("mapping_config"), 48)
@@ -1060,7 +1062,7 @@ def check_load_mapping(fw):
     assert not reset
     curves_ok = True
     assert load(packet + b"\xff\0")
-    assert reset == [(config, sym("runtime"), 0, 0, 0)]
+    assert reset == [(config, sym("runtime"), 0, 0)]
     print("XMUL layer switching, action widths, macros, zones and truncated records passed")
 
 

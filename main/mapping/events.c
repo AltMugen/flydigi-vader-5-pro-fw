@@ -84,10 +84,11 @@ void clear_layer_events(ActionQueue *queue)
     queue->count = used;
 }
 
-void run_events(ActionQueue *queue, MappingRuntime *rt, MappingResult *out, uint32_t elapsed)
+void run_events(MappingRuntime *rt, MappingResult *out, uint32_t elapsed)
 {
-    if (!queue || !rt)
+    if (!rt)
         return;
+    ActionQueue *queue = &rt->events;
     for (uint8_t i = 0; i < queue->count; ++i) {
         ActionEvent *event = &queue->items[i];
         if (event->delay == UINT16_MAX)

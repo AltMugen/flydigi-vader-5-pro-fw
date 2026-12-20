@@ -20,6 +20,6 @@ int append_event(ActionQueue *queue, const ActionEvent *event);
 void clear_events(ActionQueue *queue);
 int schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source, uint16_t delay);
 void clear_layer_events(ActionQueue *queue);
-void run_events(ActionQueue *queue, MappingRuntime *rt, MappingResult *out, uint32_t elapsed);
+void run_events(MappingRuntime *rt, MappingResult *out, uint32_t elapsed);
 
 #endif

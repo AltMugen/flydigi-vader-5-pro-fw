@@ -60,7 +60,7 @@ static inline bool timed_action(const Action *action)
 static void zone_enter(MappingRuntime *rt, const Action *action, uint8_t source)
 {
     if (mapping_config.version >= 10 && timed_action(action))
-        activate_action(&mapping_config, rt, action, &rt->events, source, 0, 0);
+        activate_action(&mapping_config, rt, action, source, 0, 0);
     else
         press_macro_action(rt, action);
 }
@@ -68,7 +68,7 @@ static void zone_enter(MappingRuntime *rt, const Action *action, uint8_t source)
 static void zone_leave(MappingRuntime *rt, const Action *action, uint8_t source)
 {
     if (mapping_config.version >= 10 && timed_action(action))
-        deactivate_action(&mapping_config, rt, action, &rt->events, source);
+        deactivate_action(&mapping_config, rt, action, source);
     else
         release_macro_action(rt, action);
 }

@@ -37,7 +37,7 @@ const MappingLayer *active_layer(const MappingConfig *config, const MappingRunti
 }
 
 void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResult *out,
-                   ActionQueue *queue, uint8_t keep_down)
+                   uint8_t keep_down)
 {
     if (!config || !rt)
         return;
@@ -66,10 +66,7 @@ void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResul
         }
     }
     reset_buttons(config, rt);
-    if (queue)
-        clear_events(queue);
-    else
-        clear_events(&rt->events);
+    clear_events(&rt->events);
 }
 
 static inline _Bool should_leave_layer(const MappingRuntime *rt)
@@ -80,9 +77,9 @@ static inline _Bool should_leave_layer(const MappingRuntime *rt)
     return button_edge(&rt->keys[layer.shift_key], edge);
 }
 
-static inline _Bool apply_layer_events(const MappingConfig *config, MappingRuntime *rt,
-                                       ActionQueue *queue)
+static inline _Bool apply_layer_events(const MappingConfig *config, MappingRuntime *rt)
 {
+    const ActionQueue *queue = &rt->events;
     for (int i = 0;; ++i) {
         if (i >= queue->count)
             return 0;
@@ -95,15 +92,15 @@ static inline _Bool apply_layer_events(const MappingConfig *config, MappingRunti
     }
 }
 
-int switch_layer(const MappingConfig *config, MappingRuntime *rt, ActionQueue *queue,
-                 const MappingInput *input, MappingResult *out)
+int switch_layer(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
+                 MappingResult *out)
 {
     int changed = 0;
     if (should_leave_layer(rt))
         changed = change_layer(config, rt, 0, KEY_COUNT, 0);
     else if (!layer.id)
-        changed = apply_layer_events(config, rt, queue);
+        changed = apply_layer_events(config, rt);
     if (changed)
-        reset_actions(config, rt, out, queue, 1);
+        reset_actions(config, rt, out, 1);
     return changed;
 }

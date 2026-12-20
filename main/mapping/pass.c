@@ -84,9 +84,9 @@ static void rebind_held_keys(const MappingInput *input, MappingResult *out, uint
     clear_events(&runtime.events);
     sample_keys(input);
     update_buttons(&mapping_config, &runtime, runtime.time);
-    execute_mappings(&mapping_config, &runtime, input, &runtime.events, elapsed);
+    execute_mappings(&mapping_config, &runtime, input, elapsed);
     clear_layer_events(&runtime.events);
-    run_events(&runtime.events, &runtime, out, elapsed);
+    run_events(&runtime, out, elapsed);
 }
 
 /* The action stages of one sample, in the order they depend on each other.
@@ -105,16 +105,16 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
 
         /* Bindings: the key states queue their actions as events. */
         if (work.keys)
-            execute_mappings(&mapping_config, &runtime, input, &runtime.events, elapsed);
+            execute_mappings(&mapping_config, &runtime, input, elapsed);
 
         /* Events. Version 10 also delivers events created by this sample. */
         if (work.queued || (mapping_config.version >= 10 && runtime.events.count))
-            run_events(&runtime.events, &runtime, out, elapsed);
+            run_events(&runtime, out, elapsed);
 
         /* Layer switch, before the timers so that they tick under the new bindings. */
         bool changed = false;
         if (work.queued || work.shifted)
-            changed = switch_layer(&mapping_config, &runtime, &runtime.events, input, out);
+            changed = switch_layer(&mapping_config, &runtime, input, out);
         if (changed)
             rebind_held_keys(input, out, elapsed);
 

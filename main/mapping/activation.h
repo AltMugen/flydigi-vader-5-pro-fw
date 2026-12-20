@@ -7,8 +7,8 @@
 int press_macro_action(MappingRuntime *rt, const Action *action);
 int release_macro_action(MappingRuntime *rt, const Action *action);
 void activate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
-                     ActionQueue *queue, uint8_t source, _Bool pulse, uint16_t elapsed);
+                     uint8_t source, _Bool pulse, uint16_t elapsed);
 void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
-                       ActionQueue *queue, uint8_t source);
+                       uint8_t source);
 
 #endif

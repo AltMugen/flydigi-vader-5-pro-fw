@@ -4,20 +4,20 @@
 #include "mapping/layers.h"
 
 void handle_edge(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                 ButtonState *state, ActionQueue *queue, uint16_t elapsed)
+                 ButtonState *state, uint16_t elapsed)
 {
     if (button_edge(state, EDGE_PRESS)) {
         for (int i = 0; i < key->count; ++i) {
             const BindingAction *binding = &key->bindings[i];
             if (binding->when == ON_PRESS)
-                activate_action(config, rt, &binding->action, queue, key->source, 1, elapsed);
+                activate_action(config, rt, &binding->action, key->source, 1, elapsed);
         }
     }
     if (button_edge(state, EDGE_RELEASE)) {
         for (int i = 0; i < key->count; ++i) {
             const BindingAction *binding = &key->bindings[i];
             if (binding->when == ON_RELEASE)
-                activate_action(config, rt, &binding->action, queue, key->source, 1, elapsed);
+                activate_action(config, rt, &binding->action, key->source, 1, elapsed);
         }
     }
 }
@@ -32,15 +32,15 @@ static const Action *find_binding(const Activator *key, uint8_t when)
 }
 
 static void release_binding(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                            ActionQueue *queue, int when)
+                            int when)
 {
     const Action *action = find_binding(key, when);
     if (action)
-        deactivate_action(config, rt, action, queue, key->source);
+        deactivate_action(config, rt, action, key->source);
 }
 
 void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                    ButtonState *state, ActionQueue *queue, uint16_t elapsed)
+                    ButtonState *state, uint16_t elapsed)
 {
     const Action *action;
     uint8_t source = key->source;
@@ -48,23 +48,23 @@ void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activ
         case SINGLE_TAP:
             action = find_binding(key, ON_TAP);
             if (action)
-                activate_action(config, rt, action, queue, source, 1, elapsed);
+                activate_action(config, rt, action, source, 1, elapsed);
             break;
         case LONG_PRESS:
             action = find_binding(key, ON_LONG_PRESS);
             if (action)
-                activate_action(config, rt, action, queue, source, 0, elapsed);
+                activate_action(config, rt, action, source, 0, elapsed);
             break;
         case LONG_RELEASE:
-            release_binding(config, rt, key, queue, ON_LONG_PRESS);
+            release_binding(config, rt, key, ON_LONG_PRESS);
             break;
         case DOUBLE_PRESS:
             action = find_binding(key, ON_DOUBLE_PRESS);
             if (action)
-                activate_action(config, rt, action, queue, source, 0, elapsed);
+                activate_action(config, rt, action, source, 0, elapsed);
             break;
         case DOUBLE_RELEASE:
-            release_binding(config, rt, key, queue, ON_DOUBLE_PRESS);
+            release_binding(config, rt, key, ON_DOUBLE_PRESS);
             break;
         default:
             break;
@@ -72,9 +72,9 @@ void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activ
 }
 
 void handle_toggle(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                   ButtonState *state, ActionQueue *queue, uint16_t elapsed)
+                   ButtonState *state, uint16_t elapsed)
 {
-    if (!config || !rt || !key || !state || !queue)
+    if (!config || !rt || !key || !state)
         return;
     if (!button_edge(state, EDGE_PRESS))
         return;
@@ -83,37 +83,37 @@ void handle_toggle(const MappingConfig *config, MappingRuntime *rt, const Activa
         if (binding->when == ON_TOGGLE) {
             if (state->latched) {
                 state->latched = 0;
-                deactivate_action(config, rt, &binding->action, queue, key->source);
+                deactivate_action(config, rt, &binding->action, key->source);
             } else {
                 state->latched = 1;
-                activate_action(config, rt, &binding->action, queue, key->source, 0, elapsed);
+                activate_action(config, rt, &binding->action, key->source, 0, elapsed);
             }
         }
     }
 }
 
 void handle_hold(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
-                 ButtonState *state, ActionQueue *queue, uint16_t elapsed)
+                 ButtonState *state, uint16_t elapsed)
 {
-    if (!config || !rt || !key || !state || !queue)
+    if (!config || !rt || !key || !state)
         return;
     if (button_edge(state, EDGE_PRESS)) {
         for (int i = 0; i < key->count; ++i) {
             const BindingAction *binding = &key->bindings[i];
             if (binding->when == ON_HOLD)
-                activate_action(config, rt, &binding->action, queue, key->source, 0, elapsed);
+                activate_action(config, rt, &binding->action, key->source, 0, elapsed);
         }
     } else if (button_edge(state, EDGE_RELEASE)) {
         for (int i = 0; i < key->count; ++i) {
             const BindingAction *binding = &key->bindings[i];
             if (binding->when == ON_HOLD)
-                deactivate_action(config, rt, &binding->action, queue, key->source);
+                deactivate_action(config, rt, &binding->action, key->source);
         }
     }
 }
 
 void execute_mappings(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
-                      ActionQueue *queue, uint16_t elapsed)
+                      uint16_t elapsed)
 {
     if (!config || !rt || !input)
         return;
@@ -127,13 +127,13 @@ void execute_mappings(const MappingConfig *config, MappingRuntime *rt, const Map
         if (!state->gesture && !state->edge && !state->down)
             continue;
         if (current->keys[source].hold)
-            handle_hold(config, rt, key, state, queue, elapsed);
+            handle_hold(config, rt, key, state, elapsed);
         if (current->keys[source].edge)
-            handle_edge(config, rt, key, state, queue, elapsed);
+            handle_edge(config, rt, key, state, elapsed);
         if (current->keys[source].gesture)
-            handle_gesture(config, rt, key, state, queue, elapsed);
+            handle_gesture(config, rt, key, state, elapsed);
         if (current->keys[source].toggle)
-            handle_toggle(config, rt, key, state, queue, elapsed);
+            handle_toggle(config, rt, key, state, elapsed);
         update_pending(rt, source, state);
     }
 }

@@ -304,7 +304,7 @@ static bool apply_config(MappingConfig *config)
     if (!layer.shift_key)
         layer.shift_key = KEY_COUNT;
     index_modifiers();
-    reset_actions(config, &runtime, NULL, NULL, 0);
+    reset_actions(config, &runtime, NULL, 0);
     reset_curves();
     return true;
 }
