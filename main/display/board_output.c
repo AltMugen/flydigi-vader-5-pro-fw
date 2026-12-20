@@ -47,10 +47,10 @@ OutputMode board_output_mode(void)
     return output.mode;
 }
 
-static bool select_board(uint8_t mode, uint8_t action)
+static bool select_board(uint8_t group, BoardAction action)
 {
     const DeviceInfo *info = device_info();
-    return board_select(mode, action, &info->serial, sizeof info->serial);
+    return board_select(group, action, &info->serial, sizeof info->serial);
 }
 
 static bool read_board_version(void)
@@ -62,7 +62,7 @@ static bool read_board_version(void)
     return ok;
 }
 
-static bool wants_pairing(const DeviceStatus *s, uint8_t mode)
+static bool wants_pairing(const DeviceStatus *s, ConnectionMode mode)
 {
     return s->mode == mode && mode_pairing(s->mode) == PAIR_REQUESTED;
 }
@@ -82,7 +82,7 @@ static bool match_pairing(void)
     }
 }
 
-static inline void finish_output(uint8_t mode, uint8_t group)
+static inline void finish_output(OutputMode mode, uint8_t group)
 {
     output.mode = mode;
     board_pairing_begin(mode != OUTPUT_WIRED);
@@ -95,7 +95,7 @@ static inline void finish_output(uint8_t mode, uint8_t group)
     }
 }
 
-static void probe_output(uint8_t mode, uint8_t group, uint16_t attempts)
+static void probe_output(OutputMode mode, uint8_t group, uint16_t attempts)
 {
     for (uint16_t i = 0; i < attempts; ++i) {
         if (read_board_version()) {
@@ -126,7 +126,7 @@ static const struct {
 };
 
 /* The group the board is told to select for an output other than OUTPUT_OFF. */
-static uint8_t output_group(uint8_t mode)
+static uint8_t output_group(OutputMode mode)
 {
     return strip_leds[mode - 1];
 }
@@ -141,7 +141,7 @@ static void begin_shutdown(void)
     output.shutdown.stage = SHUTDOWN_SETTLE;
 }
 
-static void reset_display(uint8_t mode)
+static void reset_display(OutputMode mode)
 {
     set_power_mode(output_setup[mode].power_mode);
 
