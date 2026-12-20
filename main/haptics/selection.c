@@ -1,11 +1,15 @@
 /* Select the sample and gain for each pair of input ranges. */
-#include "waveform.h"
 #include "motor.h"
 #include "base/util.h"
 #include <stdbool.h>
 #include <stddef.h>
 
-const EffectRange sustained_effects[21] = {
+typedef struct {
+    uint8_t min_x, max_x, min_y, max_y;
+    uint8_t effect, gain;
+} EffectRange;
+
+static const EffectRange sustained_effects[21] = {
     {1, 50, 1, 7, 8, 150},      {1, 50, 8, 13, 7, 180},      {1, 50, 14, 19, 0, 180},
     {1, 50, 20, 40, 4, 170},    {1, 50, 41, 70, 5, 150},     {1, 50, 71, 160, 2, 30},
     {1, 50, 161, 255, 3, 50},   {51, 100, 1, 7, 8, 215},     {51, 100, 8, 13, 7, 215},
@@ -15,7 +19,7 @@ const EffectRange sustained_effects[21] = {
     {101, 255, 41, 70, 5, 255}, {101, 255, 71, 160, 2, 120}, {101, 255, 161, 255, 3, 100},
 };
 
-const EffectRange short_effects[6] = {
+static const EffectRange short_effects[6] = {
     {1, 90, 1, 100, 1, 190},     {1, 90, 101, 255, 6, 180},  {91, 150, 1, 100, 1, 210},
     {91, 150, 101, 255, 6, 220}, {151, 255, 1, 100, 1, 230}, {151, 255, 101, 255, 6, 255},
 };

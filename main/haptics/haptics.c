@@ -4,7 +4,6 @@
 #include "haptics/required.h"
 #include "haptics/stats.h"
 #include "haptics/stream.h"
-#include "haptics/waveform.h"
 #include "base/clock.h"
 #include "base/motors.h"
 #include "base/trace.h"

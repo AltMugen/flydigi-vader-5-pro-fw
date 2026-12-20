@@ -1,6 +1,5 @@
 #include "motor.h"
-#include "waveform.h"
-#include "base/util.h"
+#include "haptics/waveforms.h"
 #include <string.h>
 
 enum { IDLE, PLAYING, GAP };
@@ -8,7 +7,7 @@ enum { IDLE, PLAYING, GAP };
 typedef struct {
     uint8_t press, release, sustained, gap;
     uint8_t gain, start_gain, end_gain;
-    const Effect *down, *up, *active;
+    const Waveform *down, *up, *active;
     uint8_t state;
     uint16_t index, remaining;
     uint8_t previous, pressed, level, engaged;
@@ -49,24 +48,24 @@ static inline uint8_t gain_at(const Playback *p, uint8_t position)
     return interpolate(p, position);
 }
 
-static void play(Playback *p, const Effect *effect, uint8_t level)
+static void play(Playback *p, const Waveform *waveform, uint8_t level)
 {
-    p->active = effect;
+    p->active = waveform;
     p->state = PLAYING;
     p->index = 0;
     p->level = level;
 }
 
-static const Effect *nonempty(const Effect *effect)
+static const Waveform *nonempty(const Waveform *waveform)
 {
-    if (!effect->length)
+    if (!waveform->length)
         return NULL;
-    return effect;
+    return waveform;
 }
 
-static void begin(Playback *p, const Effect *effect, uint8_t level)
+static void begin(Playback *p, const Waveform *waveform, uint8_t level)
 {
-    const Effect *sample = effect ? nonempty(effect) : NULL;
+    const Waveform *sample = waveform ? nonempty(waveform) : NULL;
     if (sample)
         play(p, sample, level);
 }
@@ -148,14 +147,14 @@ static int tick_gap(Playback *p)
     return p->remaining;
 }
 
-static inline void play_loop(Playback *p, const Effect *effect, uint8_t position, int state,
+static inline void play_loop(Playback *p, const Waveform *waveform, uint8_t position, int state,
                              int released)
 {
     if (released > 0) {
         clear_loop(p);
     } else if (state < PLAYING || tick_gap(p) == 0) {
         started = 1;
-        play(p, effect, scale(gain_at(p, position), p->gain));
+        play(p, waveform, scale(gain_at(p, position), p->gain));
     }
 }
 
@@ -170,7 +169,7 @@ static int below_press(uint8_t position, uint8_t press)
  * Re-sample the gain when each gap expires. */
 static void update_loop(Playback *p, uint8_t position)
 {
-    const Effect *sample = p->down ? nonempty(p->down) : NULL;
+    const Waveform *sample = p->down ? nonempty(p->down) : NULL;
     if (!sample || below_press(position, p->press))
         clear_loop(p);
     else
@@ -198,9 +197,8 @@ void load_effect(uint8_t side, const TriggerProgram *program)
     p->gain = program->gain;
     p->start_gain = program->start_gain;
     p->end_gain = program->end_gain;
-    p->down = program->effect < ARRAY_SIZE(effects) ? &effects[program->effect] : NULL;
-    p->up =
-        program->release_effect < ARRAY_SIZE(effects) ? &effects[program->release_effect] : NULL;
+    p->down = program->effect < WAVEFORMS ? &waveforms[program->effect] : NULL;
+    p->up = program->release_effect < WAVEFORMS ? &waveforms[program->release_effect] : NULL;
     p->active = NULL;
     p->state = IDLE;
     p->index = 0;

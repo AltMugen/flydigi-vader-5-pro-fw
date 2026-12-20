@@ -1,7 +1,8 @@
-/* Effect samples are unsigned, centered on 128. */
-#include "waveform.h"
+/* The sample tables a trigger program plays. Samples are unsigned, centered
+ * on 128. */
+#include "haptics/waveforms.h"
 
-static const uint8_t effect_0[] = {
+static const uint8_t waveform_0[] = {
     128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
     128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 255,
     255, 255, 227, 208, 189, 173, 159, 146, 134, 117, 80,  128, 128, 128, 128, 128, 128, 128,
@@ -10,7 +11,7 @@ static const uint8_t effect_0[] = {
     128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
 };
 
-static const uint8_t effect_1[] = {
+static const uint8_t waveform_1[] = {
     135, 135, 134, 135, 135, 136, 137, 138, 138, 138, 138, 136, 135, 133, 132, 132, 134, 137, 143,
     151, 160, 170, 180, 188, 194, 196, 193, 186, 174, 159, 141, 121, 103, 87,  76,  71,  74,  86,
     105, 132, 164, 198, 232, 235, 235, 235, 235, 235, 233, 190, 141, 91,  46,  20,  20,  20,  20,
@@ -43,28 +44,28 @@ static const uint8_t effect_1[] = {
     128, 128, 128, 128, 128, 128, 128, 128, 128,
 };
 
-static const uint8_t effect_2[] = {
+static const uint8_t waveform_2[] = {
     128, 177, 218, 245, 255, 245, 218, 177, 128, 79, 38, 11, 1, 11, 38, 79,
 };
 
-static const uint8_t effect_3[] = {
+static const uint8_t waveform_3[] = {
     128, 203, 249, 249, 203, 128, 52, 6, 6, 52,
 };
 
-static const uint8_t effect_4[] = {
+static const uint8_t waveform_4[] = {
     128, 140, 151, 163, 175, 186, 196, 206, 215, 224, 231, 238, 243, 248, 251, 254, 255,
     255, 254, 252, 249, 245, 240, 233, 226, 218, 209, 199, 189, 178, 167, 155, 144, 132,
     119, 107, 96,  84,  73,  62,  52,  43,  34,  26,  19,  13,  8,   5,   2,   0,   0,
     0,   2,   5,   8,   13,  19,  26,  34,  43,  52,  62,  73,  84,  96,  107,
 };
 
-static const uint8_t effect_5[] = {
+static const uint8_t waveform_5[] = {
     128, 148, 167, 186, 203, 218, 231, 242, 249, 254, 255, 254, 249, 242,
     231, 218, 203, 186, 167, 148, 128, 107, 88,  69,  52,  37,  24,  13,
     6,   1,   0,   1,   6,   13,  24,  37,  52,  69,  88,  107,
 };
 
-static const uint8_t effect_6[] = {
+static const uint8_t waveform_6[] = {
     139, 141, 141, 137, 129, 116, 101, 86,  73,  68,  74,  91,  121, 159, 199, 233, 253, 254, 234,
     196, 147, 96,  55,  31,  28,  45,  76,  115, 153, 181, 196, 197, 185, 167, 145, 127, 114, 108,
     110, 118, 128, 137, 145, 148, 147, 144, 139, 136, 137, 142, 150, 158, 163, 160, 147, 124, 94,
@@ -110,7 +111,7 @@ static const uint8_t effect_6[] = {
     124, 125,
 };
 
-static const uint8_t effect_7[] = {
+static const uint8_t waveform_7[] = {
     125, 125, 129, 131, 128, 122, 123, 134, 143, 131, 92,  45,  24,  50,  113, 177, 212, 214, 200,
     189, 186, 185, 180, 171, 162, 156, 151, 144, 135, 128, 124, 124, 125, 125, 124, 120, 115, 110,
     108, 111, 115, 117, 116, 112, 110, 111, 113, 115, 115, 114, 115, 116, 118, 118, 118, 118, 118,
@@ -120,7 +121,7 @@ static const uint8_t effect_7[] = {
     128, 128, 128, 128, 128, 128, 128, 128, 127, 128, 128, 128, 128, 128,
 };
 
-static const uint8_t effect_8[] = {
+static const uint8_t waveform_8[] = {
     135, 149, 161, 157, 142, 119, 86,  71,  93,  124, 130, 127, 132, 132, 125, 130, 135, 127,
     127, 138, 129, 119, 142, 151, 105, 81,  131, 161, 113, 87,  134, 161, 129, 122, 159, 163,
     129, 124, 144, 142, 114, 89,  75,  64,  51,  27,  16,  56,  133, 195, 222, 233, 233, 224,
@@ -129,13 +130,14 @@ static const uint8_t effect_8[] = {
     137, 133, 129, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
 };
 
-static const uint8_t effect_9[] = {
+static const uint8_t waveform_9[] = {
     128, 168, 218, 248, 255, 238, 198, 148, 108, 78, 68, 78, 98, 118, 133, 128,
 };
 
-#define EFFECT(samples) {samples, sizeof(samples)}
+#define WAVEFORM(samples) {samples, sizeof(samples)}
 
-const Effect effects[10] = {
-    EFFECT(effect_0), EFFECT(effect_1), EFFECT(effect_2), EFFECT(effect_3), EFFECT(effect_4),
-    EFFECT(effect_5), EFFECT(effect_6), EFFECT(effect_7), EFFECT(effect_8), EFFECT(effect_9),
+const Waveform waveforms[WAVEFORMS] = {
+    WAVEFORM(waveform_0), WAVEFORM(waveform_1), WAVEFORM(waveform_2), WAVEFORM(waveform_3),
+    WAVEFORM(waveform_4), WAVEFORM(waveform_5), WAVEFORM(waveform_6), WAVEFORM(waveform_7),
+    WAVEFORM(waveform_8), WAVEFORM(waveform_9),
 };
