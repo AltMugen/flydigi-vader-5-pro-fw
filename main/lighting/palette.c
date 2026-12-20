@@ -194,15 +194,6 @@ static Color fade(const Lighting *lighting, uint8_t frame, uint16_t cycle)
     };
 }
 
-static void set_led(Animation *out, uint8_t frame, uint8_t led, Color c)
-{
-    uint8_t *buffer = (uint8_t *)out;
-    uint16_t pos = offsetof(Animation, frames) + (frame * LED_COUNT + led) * sizeof(Color);
-    buffer[pos++] = c.red;
-    buffer[pos++] = c.green;
-    buffer[pos] = c.blue;
-}
-
 int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
 {
     Lighting lighting;
@@ -223,7 +214,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
             Color color = scale(lighting.colors[0], lighting.brightness);
             for (uint8_t i = 0; i < FRAME_COUNT; ++i)
                 for (uint8_t led = 0; led < LED_COUNT; ++led)
-                    set_led(out, i, led, color);
+                    out->frames[i][led] = color;
             return 1;
         }
         case PULSE:
@@ -232,7 +223,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                 uint8_t brightness = lighting.brightness * amount / 100u;
                 uint8_t index = i % lighting.count;
                 for (uint8_t led = 0; led < LED_COUNT; ++led)
-                    set_led(out, i, led, scale(lighting.colors[index], brightness));
+                    out->frames[i][led] = scale(lighting.colors[index], brightness);
             }
             return 1;
         case FADE: {
@@ -241,7 +232,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                 Color color = fade(&lighting, i, cycle);
                 Color result = scale(color, lighting.brightness);
                 for (uint8_t led = 0; led < LED_COUNT; ++led)
-                    set_led(out, i, led, result);
+                    out->frames[i][led] = result;
             }
             return 1;
         }
@@ -250,7 +241,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                 for (unsigned led = 0; led < LED_COUNT; ++led) {
                     uint8_t index = (i + led) % LED_COUNT;
                     Color color = rainbow[index];
-                    set_led(out, i, led, scale(color, lighting.brightness));
+                    out->frames[i][led] = scale(color, lighting.brightness);
                 }
             return 1;
         case GRADIENT:
