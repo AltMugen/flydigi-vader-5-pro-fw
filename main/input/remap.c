@@ -127,20 +127,6 @@ static int in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elaps
     return 0;
 }
 
-static int mode_plus_one(uint8_t count)
-{
-    if (count == 2)
-        return 1;
-    return 0;
-}
-
-static int mode_pressed(const Buttons *buttons)
-{
-    if (!pressed(buttons, GP_MODE))
-        return 0;
-    return 1;
-}
-
 static Direction stick_direction(int16_t x, int16_t y)
 {
     uint16_t ax = abs16(x);
@@ -254,6 +240,56 @@ static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
     return 0;
 }
 
+/* Local mapping is off: say so once for each extra button tried with Mode. */
+static void remap_when_disabled(const Buttons *buttons)
+{
+    uint8_t from;
+    if (!pressed(buttons, GP_MODE)) {
+        remap_ignored = NO_KEY;
+    } else if (__builtin_popcount(buttons->mask) >= 2 && extra_button(buttons, &from) == 0 &&
+               remap_ignored != from) {
+        remap_ignored = from;
+        report(REMAP_IGNORED, from, from);
+    }
+    remap_init();
+}
+
+/* Mode and one more button. An extra button is the source of a binding, and
+ * may be held alone. A standard button is the target for the source that was
+ * picked before it, while Mode stayed held. */
+static bool remap_single(const Buttons *buttons, const int16_t sticks[4], uint8_t valid,
+                         int elapsed)
+{
+    uint8_t from, to;
+    if (!extra_button(buttons, &from))
+        return hold_extra(from, single_direction(sticks, valid), elapsed);
+
+    if (remap_candidate != NO_KEY && match_candidate(buttons, &from, &to) == 0) {
+        hold_buttons(from, to, elapsed);
+        return true;
+    }
+    /* Never true: it needs the lone extra button that was just ruled out.
+     * Kept from the factory image, unused. */
+    if (in_grace_period(buttons, &from, elapsed))
+        return true;
+    remap_init();
+    return false;
+}
+
+/* Mode, an extra button and a standard button together. */
+static bool remap_pair(const Buttons *buttons, int elapsed)
+{
+    uint8_t from, to;
+    if (read_pair(buttons, &from, &to) < 0) {
+        remap_init();
+        return false;
+    }
+    hold_buttons(from, to, elapsed);
+    return true;
+}
+
+/* Returns nonzero while a remapping gesture holds the buttons, so that the
+ * caller does not read them as a chord. */
 uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed,
                      bool enabled, RemapSink on_remap)
 {
@@ -263,54 +299,21 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
     }
 
     sink = on_remap;
-    uint8_t from, to;
     if (!enabled) {
-        if (mode_pressed(buttons)) {
-            if (__builtin_popcount(buttons->mask) >= 2 && extra_button(buttons, &from) == 0 &&
-                remap_ignored != from) {
-                remap_ignored = from;
-                report(REMAP_IGNORED, from, from);
-            }
-        } else {
-            remap_ignored = NO_KEY;
-        }
-        remap_init();
+        remap_when_disabled(buttons);
         return 0;
     }
 
     remap_ignored = NO_KEY;
-    if (!pressed(buttons, GP_MODE)) {
-        remap_init();
-        return 0;
-    }
-
-    /* Mode + extra selects the source. The target may arrive with it
-     * or separately while Mode remains held. */
-    bool waiting_for_target = false;
-    uint8_t count = __builtin_popcount(buttons->mask);
-    if (mode_plus_one(count)) {
-        if (!extra_button(buttons, &from)) {
-            return hold_extra(from, single_direction(sticks, valid), elapsed);
+    if (pressed(buttons, GP_MODE)) {
+        switch (__builtin_popcount(buttons->mask)) {
+            case 2:
+                return remap_single(buttons, sticks, valid, elapsed);
+            case 3:
+                return remap_pair(buttons, elapsed);
+            default:
+                break;
         }
-        waiting_for_target = true;
-    } else if (count == 3) {
-        if (read_pair(buttons, &from, &to) < 0) {
-            remap_init();
-            return 0;
-        }
-        hold_buttons(from, to, elapsed);
-        return 1;
-    }
-
-    if (waiting_for_target) {
-        if (remap_candidate != NO_KEY && match_candidate(buttons, &from, &to) == 0) {
-            if (mapping_changed(from, to))
-                begin_hold(from, to);
-            continue_hold(from, to, elapsed);
-            return 1;
-        }
-        if (in_grace_period(buttons, &from, elapsed))
-            return 1;
     }
     remap_init();
     return 0;
