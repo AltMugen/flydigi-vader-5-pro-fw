@@ -38,6 +38,45 @@ static inline void apply_overrides(FrameResult *out)
         out->rt = extra->analog.right_trigger;
 }
 
+/* The gamepad buttons that running macros hold. */
+static inline uint32_t macro_buttons(const MappingRuntime *rt)
+{
+    uint32_t mask = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (rt->players[i].active)
+            mask |= rt->players[i].held;
+    }
+    return mask & GAMEPAD_BUTTONS;
+}
+
+static inline void add_mouse(MouseResult *mouse, const MouseResult *other)
+{
+    int16_t dx = (int16_t)(mouse->dx + other->dx);
+    int16_t dy = (int16_t)(mouse->dy + other->dy);
+    int16_t wheel = (int16_t)(mouse->wheel + other->wheel);
+    mouse->dx = clamp_mouse(dx);
+    mouse->dy = clamp_mouse(dy);
+    mouse->wheel = clamp_mouse(wheel);
+    for (int i = 0; i < 8; ++i)
+        mouse->buttons[i] = mouse->buttons[i] ? true : other->buttons[i];
+}
+
+/* A motion action raises the motors to its own level and never lowers them. */
+static inline void add_motion(HeldOutputs *extra)
+{
+    const uint8_t *motion = extra->analog.motion;
+    if (motion[0]) {
+        if (motion[0] > extra->feedback.left)
+            extra->feedback.left = motion[0];
+        extra->has_feedback = true;
+    }
+    if (motion[1]) {
+        if (motion[1] > extra->feedback.right)
+            extra->feedback.right = motion[1];
+        extra->has_feedback = true;
+    }
+}
+
 RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, FrameResult *out)
 {
     if (!rt || !out)
@@ -46,15 +85,7 @@ RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, Frame
     const HeldOutputs *held = &rt->outputs;
     HeldOutputs *extra = &out->extra;
     bool extended = (layer->actions & EXTENDED_ACTIONS) && has_output(held);
-    uint32_t macros = 0;
-    if (layer->features & FEATURE_MACROS) {
-        uint32_t mask = 0;
-        for (int i = 0; i < 4; ++i) {
-            if (rt->players[i].active)
-                mask |= rt->players[i].held;
-        }
-        macros = mask & GAMEPAD_BUTTONS;
-    }
+    uint32_t macros = layer->features & FEATURE_MACROS ? macro_buttons(rt) : 0;
 
     if (!extended && !rt->held && !macros) {
         out->buttons = (rt->buttons & ~layer->consumed) & GAMEPAD_BUTTONS;
@@ -79,29 +110,12 @@ RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, Frame
         extra->has_feedback = true;
     }
     if (have_mouse) {
-        int16_t dx = (int16_t)(extra->mouse.dx + mouse.dx);
-        int16_t dy = (int16_t)(extra->mouse.dy + mouse.dy);
-        int16_t wheel = (int16_t)(extra->mouse.wheel + mouse.wheel);
-        extra->mouse.dx = clamp_mouse(dx);
-        extra->mouse.dy = clamp_mouse(dy);
-        extra->mouse.wheel = clamp_mouse(wheel);
-        for (int i = 0; i < 8; ++i)
-            extra->mouse.buttons[i] = extra->mouse.buttons[i] ? true : mouse.buttons[i];
+        add_mouse(&extra->mouse, &mouse);
         extra->has_mouse = true;
     }
 
     if (extended) {
-        if (extra->analog.motion[0]) {
-            if (extra->analog.motion[0] > extra->feedback.left)
-                extra->feedback.left = extra->analog.motion[0];
-            extra->has_feedback = true;
-        }
-        if (extra->analog.motion[1]) {
-            if (extra->analog.motion[1] > extra->feedback.right)
-                extra->feedback.right = extra->analog.motion[1];
-            extra->has_feedback = true;
-        }
-
+        add_motion(extra);
         extra->has_keyboard = held->has_keyboard;
         extra->has_mouse = extra->has_mouse ? true : held->has_mouse;
         extra->has_media = held->has_media;
