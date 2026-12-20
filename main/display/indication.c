@@ -439,7 +439,7 @@ static uint8_t choose_display(uint8_t mode, const DeviceStatus *state)
     return mode < IND_UNSET ? display_for_mode[mode] : DISPLAY_PROFILE;
 }
 
-static void update_display(void)
+static void apply_display_choice(void)
 {
     if (status.muted) {
         force_display(DISPLAY_OFF);
@@ -534,5 +534,5 @@ void indication_update(uint16_t elapsed)
 
     refresh_dock_colors();
     update_animation();
-    update_display();
+    apply_display_choice();
 }
