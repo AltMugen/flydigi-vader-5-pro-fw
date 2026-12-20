@@ -13,8 +13,11 @@ enum {
 };
 
 const FlashRegion regions[] = {
-    {SPARE_START, SPARE_LAST, SPARE_RECORD},
-    {APP_START, APP_LAST, APP_RECORD},
+    [SLOT_SPARE] = {SPARE_START, SPARE_LAST, SPARE_RECORD},
+    [SLOT_APP] = {APP_START, APP_LAST, APP_RECORD},
 };
 
-const FlashRegion *const image_regions[] = {&regions[1], &regions[0]};
+const FlashRegion *const image_regions[] = {
+    [IMAGE_APP] = &regions[SLOT_APP],
+    [IMAGE_SPARE] = &regions[SLOT_SPARE],
+};

@@ -14,14 +14,14 @@ static inline void clear_flags(void)
 /* The offset and the size come from the host. Without this check an offset
  * that wraps around reaches the running application, the boot code or the
  * settings. */
-bool image_contains(uint8_t slot, uint32_t offset, uint32_t size)
+bool image_contains(ImageSlot slot, uint32_t offset, uint32_t size)
 {
     const FlashRegion *region = image_regions[slot];
     uint32_t length = region->last - region->start + 1;
     return offset <= length && size <= length - offset;
 }
 
-int image_erase(uint8_t slot, uint32_t offset, uint32_t size)
+int image_erase(ImageSlot slot, uint32_t offset, uint32_t size)
 {
     if (!image_contains(slot, offset, size))
         return 1;
@@ -80,7 +80,7 @@ static bool begin_write(void)
     return true;
 }
 
-int image_write(uint8_t slot, uint32_t offset, const uint8_t *source, uint32_t size)
+int image_write(ImageSlot slot, uint32_t offset, const uint8_t *source, uint32_t size)
 {
     if (!image_contains(slot, offset, size))
         return 1;
@@ -92,7 +92,7 @@ int image_write(uint8_t slot, uint32_t offset, const uint8_t *source, uint32_t s
     return error;
 }
 
-int image_metadata(uint8_t slot, const uint8_t *source, uint32_t size)
+int image_metadata(ImageSlot slot, const uint8_t *source, uint32_t size)
 {
     uint32_t address = image_regions[slot]->metadata;
     int error = 1;
