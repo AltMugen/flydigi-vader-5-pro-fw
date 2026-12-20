@@ -261,14 +261,24 @@ uint8_t mapping_header(uint8_t slot, uint8_t *out)
                                                                                 : 0;
 }
 
-Settings *settings(void)
+const Settings *settings(void)
 {
     return &config;
 }
 
-DeviceInfo *device_info(void)
+const DeviceInfo *device_info(void)
 {
     return &device;
+}
+
+void set_board_version(const uint8_t version[2])
+{
+    memcpy(device.board_version, version, sizeof device.board_version);
+}
+
+void set_radio_version(const uint8_t version[2])
+{
+    memcpy(device.radio_version, version, sizeof device.radio_version);
 }
 
 void request_model(uint8_t model)
@@ -466,10 +476,6 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
                 schedule_write(key, data, size, delay);
             break;
         }
-        case UPDATE_DEVICE:
-            if (data && size <= sizeof(device))
-                memcpy(&device, data, size);
-            break;
         default:
             break;
     }

@@ -242,7 +242,7 @@ def check_record_updates(fw):
     update(3, 0, 65535, 0)
     assert events == [(2, 65535)]
     for key, address, capacity in ((1, sticks, 60), (2, gyro, 16), (22, audio, 32),
-                                   (31, config + field("Settings.global"), 80), (130, device, 59)):
+                                   (31, config + field("Settings.global"), 80)):
         for size in (0, capacity - 1, capacity, capacity + 1):
             old = b"!" * capacity
             fw.cpu.mem_write(address, old)

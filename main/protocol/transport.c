@@ -118,7 +118,7 @@ static void send_packet(PacketQueue *queue)
     queue_pop(queue);
 }
 
-void send_next_frame(void)
+static void send_next_frame(void)
 {
     if (queue_count(&priority_queue)) {
         send_packet(&priority_queue);
@@ -210,10 +210,7 @@ static void update_radio_version(void)
     if (!take_link_event(version))
         return;
 
-    DeviceInfo info;
-    memcpy(&info, device_info(), sizeof(info));
-    memcpy(info.radio_version, version, sizeof(version));
-    update_record(UPDATE_DEVICE, &info, sizeof(info), 0);
+    set_radio_version(version);
 }
 
 void reports_update(void)

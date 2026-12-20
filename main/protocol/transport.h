@@ -23,7 +23,6 @@ void reports_update(void);
 void receive_frame(const uint8_t *bytes, uint32_t size);
 void queue_frame(const uint8_t *frame, int allow_pending);
 void queue_priority(const uint8_t *frame);
-void send_next_frame(void);
 void transport_init(void);
 void transport_stats(TransportStats *out);
 

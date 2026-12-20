@@ -277,11 +277,7 @@ def check_companion(fw):
     radio = field("DeviceInfo.radio_version")
     fw.cpu.mem_write(device, original)
 
-    def save(key, data, size, delay):
-        assert key == 0x82 and size == field("DeviceInfo") and delay == 0
-        records.append(bytes(fw.cpu.mem_read(data, size)))
 
-    fw.stub(sym("update_record"), save, 4)
     fw.stub(sym("request_pairing"), lambda radio, state: requests.append((radio, state)), 2)
     fw.stub(sym("companion_mode"), lambda: companion_mode, 0)
 
@@ -311,8 +307,9 @@ def check_companion(fw):
                     valid = source == 1 or (source == 2 and state < 3)
                     accepted = valid and (source == 1 or (companion_mode != 2 and mode in (1, 3)))
                     handle(0xf0, source, state, accepted)
-                    if valid:
-                        assert records.pop() == original[:radio] + b"\x12\x34" + original[radio + 2:]
+                    updated = original[:radio] + b"\x12\x34" + original[radio + 2:]
+                    assert fw.cpu.mem_read(device, len(original)) == (updated if valid else original)
+                    fw.cpu.mem_write(device, original)
                     if accepted:
                         assert requests.pop() == (source - 1, 1 if source == 1 else state)
                     assert not records and not requests
@@ -348,7 +345,7 @@ def check_priority(fw):
     assert fw.cpu.mem_read(PACKET, 32) == ordinary
     assert fw.call(sym("poll_frame"), PACKET) == 0
     for _ in range(3):
-        fw.call(sym("send_next_frame"))
+        fw.call(sym("reports_update"))
     assert sent == [priority, other]
     print("Companion acknowledgments, repeated responses and ordinary delivery passed")
 

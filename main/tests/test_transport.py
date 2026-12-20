@@ -37,11 +37,9 @@ def check_receive(fw):
     receive, peek = sym("receive_frame"), sym("peek_frame")
     versions = []
 
-    def update_record(kind, data, size, flags):
-        versions.append(bytes(fw.cpu.mem_read(data + field("DeviceInfo.radio_version"), 2)))
-
     # reports_update() stores the radio version of a link event it has not seen.
-    hooks = [fw.stub(sym("update_record"), update_record, 4), fw.stub(sym("send_next_frame"), lambda: None, 0)]
+    hooks = [fw.stub(sym("set_radio_version"),
+                     lambda version: versions.append(bytes(fw.cpu.mem_read(version, 2))), 1)]
     fw.call(sym("transport_init"))
 
     def report(prefix):
@@ -102,7 +100,7 @@ def check_transmit(fw):
     assert fw.call(sym("send_depth"), 0) == 4
     assert fw.call(sym("send_depth"), 1) == 1
     for _ in range(6):
-        fw.call(sym("send_next_frame"))
+        fw.call(sym("reports_update"))
     fw.cpu.hook_del(hook)
     assert sent == [b"!" * 32] + [bytes([i]) * 32 for i in (0, 2, 3, 4)]
     fw.call(sym("transport_stats"), BUFFER)

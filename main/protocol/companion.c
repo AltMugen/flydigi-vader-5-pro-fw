@@ -89,9 +89,7 @@ uint8_t handle_companion(uint8_t *frame)
             return 0;
         }
 
-        DeviceInfo info = *device_info();
-        memcpy(info.radio_version, frame + 6, 2);
-        update_record(UPDATE_DEVICE, &info, sizeof info, 0);
+        set_radio_version(frame + 6);
         uint8_t radio;
         if (frame[4] == 1) {
             radio = 0;

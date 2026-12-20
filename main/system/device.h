@@ -41,7 +41,10 @@ void request_model(uint8_t model);
 const ModelChange *model_change(void);
 uint8_t model_pending(void);
 
-DeviceInfo *device_info(void);
+const DeviceInfo *device_info(void);
+/* The versions the display board and the radio report about themselves. */
+void set_board_version(const uint8_t version[2]);
+void set_radio_version(const uint8_t version[2]);
 void device_init(void);
 void device_update(Inputs *inputs);
 
