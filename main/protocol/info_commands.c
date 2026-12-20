@@ -4,8 +4,9 @@
 #include "system/device.h"
 #include "system/status.h"
 #include "mapping/mapping.h"
-#include <string.h>
+#include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 int get_product(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
 {
@@ -84,7 +85,7 @@ int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *rep
     info[24] = device->features;
 
     int16_t radio = (int16_t)read_version(device->radio_version);
-    int tl = on_dongle(device_status()->mode);
+    bool tl = on_dongle(device_status()->mode);
     const char *chip = NULL;
     uint16_t minimum = 0;
     if (!tl) {
