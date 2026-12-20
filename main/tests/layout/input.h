@@ -16,9 +16,6 @@ static inline void layout_input(void)
     OFFSET(AxisState, sticks.run.centered);
     OFFSET(AxisState, sticks.run.low);
     OFFSET(BatteryGauge, step);
-    OFFSET(CalibrationSession, coverage);
-    OFFSET(CalibrationSession, lt_min);
-    OFFSET(CalibrationSession, remaining_ms);
     OFFSET(GyroCalibration, bias_q8);
     SIZE(Inputs);
     OFFSET(Inputs, companion);

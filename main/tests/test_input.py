@@ -312,7 +312,7 @@ def check_stick_calibration(fw):
 def check_calibration_session(fw):
     axes = sym("axis_state")
     motion = sym("motion_state")
-    session = sym("calibration_session.c:session")
+    raw = INPUTS
     results = []
     writes = []
 
@@ -328,21 +328,24 @@ def check_calibration_session(fw):
         fw.stub(entry, lambda: None, 0)
     fw.call(sym("calibration_init"), limit=10000)
 
-    def tick(ms):
+    def tick(ms, sample=0):
         fw.call(sym("calibration_handle_requests"), limit=12000)
-        fw.call(sym("calibration_track"), ms, 0, limit=12000)
+        fw.call(sym("calibration_track"), ms, sample, limit=12000)
 
-    def remaining():
-        return struct.unpack("<I", fw.cpu.mem_read(session + field("CalibrationSession.remaining_ms"), 4))[0]
+    def triggers(lt, rt):
+        fw.cpu.mem_write(raw, struct.pack("<6H", 0, 0, 0, 0, lt, rt))
+        tick(1, raw)
+
+    def active():
+        return fw.call(sym("calibration_active")) != 0
 
     # A missing sample still advances the timeout. Zero elapsed time counts as one tick.
     fw.call(sym("request_calibration"))
     tick(0)
-    assert remaining() == 59999
     tick(59998)
-    assert remaining() == 1
+    assert active()
     tick(1)
-    assert remaining() == 0
+    assert not active()
     assert not writes
 
     # Each stick axis and trigger has its own 10000-count travel requirement.
@@ -350,9 +353,8 @@ def check_calibration_session(fw):
     tick(1)
     fw.cpu.mem_write(axes + field("AxisState.sticks.run.low"),
                      struct.pack("<8i", 0, 0, 50, 1, 10000, 9999, 0, 11000))
-    fw.cpu.mem_write(session + field("CalibrationSession.lt_min"), struct.pack("<4H", 1, 10001, 5, 10004))
-    tick(1)
-    assert fw.cpu.mem_read(session + field("CalibrationSession.coverage"), 1) == b"\x19"
+    triggers(1, 5)
+    triggers(10001, 10004)
     fw.call(sym("request_factory_end"))
     tick(1)
     assert results == [(0, 3, 0x19, 0, 0)]
@@ -365,8 +367,8 @@ def check_calibration_session(fw):
     fw.cpu.mem_write(axes + field("AxisState.sticks.run.centered"), bytes([1] * 4))
     fw.cpu.mem_write(motion + field("MotionState.gyro.complete"), b"\x01")
     ranges = struct.pack("<4H", 1500, 15000, 100, 14000)
-    fw.cpu.mem_write(session + field("CalibrationSession.lt_min"), ranges)
-    tick(1)
+    triggers(1500, 100)
+    triggers(15000, 14000)
     fw.call(sym("request_factory_end"))
     tick(1)
     assert results[-1] == (0, 0, 0x3f, 15, 1)
