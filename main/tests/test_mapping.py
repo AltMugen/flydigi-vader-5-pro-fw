@@ -92,15 +92,18 @@ def check_feedback(fw):
 
 def check_buttons(fw):
     mask = 0x305a5a
+    runtime = sym("runtime")
     for value, active in [(464, 0), (559, 0), (560, 1), (465, 1), (464, 0), (1023, 1)]:
         fw.cpu.mem_write(BUFFER + 8, struct.pack("<IHH", mask, value, 0))
-        assert fw.call(sym("button_mask"), BUFFER) == mask | active << 22
+        assert fw.call(sym("button_mask"), runtime, BUFFER) == mask | active << 22
         for key in range(24):
-            assert fw.call(sym("button_down"), BUFFER, key) == ((mask | active << 22) >> key) & 1
+            assert fw.call(sym("button_down"), runtime, BUFFER, key) == ((mask | active << 22) >> key) & 1
+    # Each trigger keeps its own state, in the runtime it was read for.
     fw.cpu.mem_write(BUFFER + 12, struct.pack("<HH", 0, 561))
-    assert fw.call(sym("button_down"), BUFFER, 23)
+    assert fw.call(sym("button_down"), runtime, BUFFER, 23)
     fw.cpu.mem_write(BUFFER + 14, struct.pack("<H", 500))
-    assert fw.call(sym("button_mask"), BUFFER) == mask | 1 << 23
+    assert fw.call(sym("button_mask"), runtime, BUFFER) == mask | 1 << 23
+    assert fw.cpu.mem_read(runtime + field("MappingRuntime.trigger_down"), 2) == b"\0\1"
 
     fw.call(sym("reset_button"), BUFFER)
     for now, (down, edge, changed) in enumerate([

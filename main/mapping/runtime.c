@@ -10,38 +10,36 @@ MappingRuntime runtime;
  * thresholds, on the 10-bit scale of MappingInput. */
 enum { TRIGGER_PRESS = 560, TRIGGER_RELEASE = 464 };
 
-static _Bool left_down, right_down;
-
-static inline _Bool trigger_down(uint16_t value, _Bool *down)
+static inline bool trigger_down(uint16_t value, bool *down)
 {
     if (value >= TRIGGER_PRESS)
-        *down = 1;
+        *down = true;
     else if (value <= TRIGGER_RELEASE)
-        *down = 0;
+        *down = false;
     return *down;
 }
 
-_Bool button_down(const MappingInput *input, uint8_t key)
+bool button_down(MappingRuntime *rt, const MappingInput *input, uint8_t key)
 {
     if (!input)
-        return 0;
+        return false;
     if (key < DIGITAL_KEYS)
         return (input->buttons >> key) & 1;
     if (key == PAD_LT)
-        return trigger_down(input->lt, &left_down);
+        return trigger_down(input->lt, &rt->trigger_down[LEFT]);
     if (key == PAD_RT)
-        return trigger_down(input->rt, &right_down);
-    return 0;
+        return trigger_down(input->rt, &rt->trigger_down[RIGHT]);
+    return false;
 }
 
-uint32_t button_mask(const MappingInput *input)
+uint32_t button_mask(MappingRuntime *rt, const MappingInput *input)
 {
     if (!input)
         return 0;
     uint32_t mask = input->buttons & ((1u << DIGITAL_KEYS) - 1);
-    if (trigger_down(input->lt, &left_down))
+    if (trigger_down(input->lt, &rt->trigger_down[LEFT]))
         mask |= 1u << PAD_LT;
-    if (trigger_down(input->rt, &right_down))
+    if (trigger_down(input->rt, &rt->trigger_down[RIGHT]))
         mask |= 1u << PAD_RT;
     return mask;
 }

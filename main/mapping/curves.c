@@ -30,6 +30,13 @@ void reset_curves(void)
     memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
 }
 
+/* The gyro keys are read from the engine's runtime, which keeps the trigger
+ * hysteresis. */
+static bool key_down(const MappingInput *input, uint8_t key)
+{
+    return button_down(&runtime, input, key);
+}
+
 static inline int16_t read_axis(const MappingInput *input, uint8_t axis)
 {
     if (axis == 1)
@@ -81,7 +88,7 @@ void process_curves(const MappingInput *input, MappingResult *out, uint32_t elap
                        input->lt, input->rt, gyro, input->left, input->right, input->local_left,
                        input->local_right, curve_pass.time);
     if (curve_index.gyro)
-        select_curve_input(button_down, input);
+        select_curve_input(key_down, input);
     transform_axes(out);
 }
 

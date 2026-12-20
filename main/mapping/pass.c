@@ -15,7 +15,7 @@
 
 void sample_keys(const MappingInput *input)
 {
-    uint32_t mask = button_mask(input);
+    uint32_t mask = button_mask(&runtime, input);
     uint32_t changed = runtime.buttons ^ mask;
     runtime.buttons = mask;
     runtime.changed = changed;

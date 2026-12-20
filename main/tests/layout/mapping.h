@@ -53,6 +53,7 @@ static inline void layout_mapping(void)
     OFFSET(MappingRuntime, result.has_analog);
     OFFSET(MappingRuntime, result.has_keyboard);
     OFFSET(MappingRuntime, time);
+    OFFSET(MappingRuntime, trigger_down);
     OFFSET(MappingRuntime, turbo[0].owners);
     OFFSET(MappingRuntime, turbo[0].phase);
     OFFSET(MappingRuntime, turbo[1].phase);

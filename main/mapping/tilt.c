@@ -121,7 +121,7 @@ static bool tilt_active(const MappingInput *input)
         return true;
     bool active = false;
     for (uint8_t i = 0; i < tilt_mapping.key_count; ++i) {
-        bool down = button_down(input, tilt_mapping.key[i]);
+        bool down = button_down(&runtime, input, tilt_mapping.key[i]);
         if (tilt_mapping.toggle[i]) {
             if (down && !tilt_state.previous[i])
                 tilt_state.latched[i] = !tilt_state.latched[i];

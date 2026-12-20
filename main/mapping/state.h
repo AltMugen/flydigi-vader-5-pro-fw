@@ -4,6 +4,8 @@
 #include "mapping/format.h"
 #include "mapping/io.h"
 #include "mapping/keys.h"
+#include "base/side.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 /* magic, options, policy and hold_ms are kept from the factory image, unused:
@@ -89,6 +91,10 @@ typedef struct {
     int16_t mouse_x, mouse_y;
     ZoneState zones;
     uint32_t time;
+    /* Each analog trigger as a key: down from its press threshold until it
+     * falls to the release threshold. button_mask() and button_down() update
+     * it from the sample they are given. */
+    bool trigger_down[SIDES];
 } MappingRuntime;
 
 #endif

@@ -5,8 +5,8 @@
 
 extern MappingRuntime runtime;
 
-_Bool button_down(const MappingInput *input, uint8_t key);
-uint32_t button_mask(const MappingInput *input);
+bool button_down(MappingRuntime *rt, const MappingInput *input, uint8_t key);
+uint32_t button_mask(MappingRuntime *rt, const MappingInput *input);
 void runtime_init(MappingRuntime *rt);
 void runtime_clear(MappingRuntime *rt);
 void runtime_reset(MappingRuntime *rt);
