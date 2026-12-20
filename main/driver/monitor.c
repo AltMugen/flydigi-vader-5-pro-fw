@@ -1,20 +1,33 @@
 #include "monitor.h"
 #include <string.h>
 
+enum {
+    /* The rates are counted over this long. */
+    UPDATE_PERIOD_MS = 1000,
+    INTERVAL_SLOW_MS = 1000,
+    INTERVAL_FAST_MS = 100,
+};
+
+/* The counter of each MonitorError within Channel.errors. */
+enum { SLOT_ERROR_1, SLOT_ERROR_EXCHANGE, SLOT_ERROR_3, SLOT_ERROR_5, ERROR_SLOTS };
+
 typedef struct {
     uint32_t sent, received;
-    uint32_t errors[4];
+    uint32_t errors[ERROR_SLOTS];
     uint32_t sent_rate, received_rate, error_rate;
-    float success_percent, error_percent;
+    float success_percent;
+    float error_percent; /* kept from the factory image, unused */
     uint32_t peak, average;
     uint32_t last_sent, last_received, last_errors;
 } Channel;
 
 typedef struct {
     Channel channels[MONITOR_CHANNELS];
-    uint32_t last_update, started, seconds;
+    uint32_t last_update;
+    uint32_t started; /* kept from the factory image, unused */
+    uint32_t seconds;
     uint8_t enabled, periodic;
-    uint16_t interval;
+    uint16_t interval; /* kept from the factory image, unused */
 } Monitor;
 
 static Monitor monitor;
@@ -28,24 +41,24 @@ void monitor_init(void)
 void monitor_mode(uint8_t mode)
 {
     switch (mode) {
-        case 0:
+        case MONITOR_OFF:
             monitor_init();
             break;
-        case 1:
-            monitor_init();
-            monitor.enabled = 1;
-            break;
-        case 2:
+        case MONITOR_COUNTING:
             monitor_init();
             monitor.enabled = 1;
-            monitor.periodic = 1;
-            monitor.interval = 1000;
             break;
-        case 3:
+        case MONITOR_PERIODIC_1S:
             monitor_init();
             monitor.enabled = 1;
             monitor.periodic = 1;
-            monitor.interval = 100;
+            monitor.interval = INTERVAL_SLOW_MS;
+            break;
+        case MONITOR_PERIODIC_100MS:
+            monitor_init();
+            monitor.enabled = 1;
+            monitor.periodic = 1;
+            monitor.interval = INTERVAL_FAST_MS;
             break;
         default:
             break;
@@ -59,7 +72,8 @@ static uint32_t sent_count(const volatile Channel *c)
 
 static uint32_t error_count(const Channel *c)
 {
-    return c->errors[0] + c->errors[1] + c->errors[2] + c->errors[3];
+    return c->errors[SLOT_ERROR_1] + c->errors[SLOT_ERROR_EXCHANGE] + c->errors[SLOT_ERROR_3] +
+           c->errors[SLOT_ERROR_5];
 }
 
 static void update_channel(Channel *c)
@@ -94,7 +108,7 @@ void monitor_update(uint32_t time)
             monitor.started = time;
             return;
         }
-        if (time - monitor.last_update < 1000)
+        if (time - monitor.last_update < UPDATE_PERIOD_MS)
             return;
 
         ++monitor.seconds;
@@ -123,17 +137,17 @@ void monitor_error(uint8_t channel, uint8_t error)
 
     Channel *c = &monitor.channels[channel];
     switch (error) {
-        case 1:
-            ++c->errors[0];
+        case MONITOR_ERROR_1:
+            ++c->errors[SLOT_ERROR_1];
             break;
-        case 2:
-            ++c->errors[1];
+        case MONITOR_ERROR_EXCHANGE:
+            ++c->errors[SLOT_ERROR_EXCHANGE];
             break;
-        case 3:
-            ++c->errors[2];
+        case MONITOR_ERROR_3:
+            ++c->errors[SLOT_ERROR_3];
             break;
-        case 5:
-            ++c->errors[3];
+        case MONITOR_ERROR_5:
+            ++c->errors[SLOT_ERROR_5];
             break;
         default:
             break;
@@ -155,8 +169,8 @@ const MonitorReport *monitor_report(void)
         report.channels[i].average = c->average;
     }
     report.seconds = monitor.seconds;
-    report.flags = monitor.enabled;
+    report.flags = monitor.enabled ? MONITOR_FLAG_ENABLED : 0;
     if (monitor.periodic)
-        report.flags |= 2;
+        report.flags |= MONITOR_FLAG_PERIODIC;
     return &report;
 }

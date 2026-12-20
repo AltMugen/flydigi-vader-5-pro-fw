@@ -5,6 +5,29 @@
 
 enum { MONITOR_CHANNELS = 3 };
 
+/* What monitor_mode() takes. Every mode clears the counters first. The two
+ * periodic modes count as MONITOR_COUNTING does and set
+ * MONITOR_FLAG_PERIODIC in the report. */
+typedef enum {
+    MONITOR_OFF,
+    MONITOR_COUNTING,
+    MONITOR_PERIODIC_1S,
+    MONITOR_PERIODIC_100MS
+} MonitorMode;
+
+/* What monitor_error() counts. This firmware reports only
+ * MONITOR_ERROR_EXCHANGE. What the factory image meant by the other three
+ * codes is not known. */
+typedef enum {
+    MONITOR_ERROR_1 = 1,
+    MONITOR_ERROR_EXCHANGE = 2, /* an exchange with the display board failed */
+    MONITOR_ERROR_3 = 3,
+    MONITOR_ERROR_5 = 5
+} MonitorError;
+
+/* MonitorReport.flags */
+enum { MONITOR_FLAG_ENABLED = 1, MONITOR_FLAG_PERIODIC = 2 };
+
 typedef struct {
     uint32_t sent, received, errors;
     uint16_t sent_rate, received_rate, error_rate;
@@ -19,10 +42,12 @@ typedef struct {
 } MonitorReport;
 
 void monitor_init(void);
+/* Takes a MonitorMode. Any other value changes nothing. */
 void monitor_mode(uint8_t mode);
 void monitor_update(uint32_t time);
 void monitor_sent(uint8_t channel);
 void monitor_received(uint8_t channel);
+/* Takes a MonitorError. Any other value is not counted. */
 void monitor_error(uint8_t channel, uint8_t error);
 const MonitorReport *monitor_report(void);
 
