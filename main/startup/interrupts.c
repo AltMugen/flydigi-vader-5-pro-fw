@@ -1,6 +1,4 @@
 #include "interrupts.h"
-#include "usb/hardware.h"
-#include <stm32f10x_exti.h>
 
 void NMI_Handler(void) {}
 
@@ -53,13 +51,3 @@ void SVC_Handler(void) {}
 void DebugMon_Handler(void) {}
 
 void PendSV_Handler(void) {}
-
-void USB_LP_CAN1_RX0_IRQHandler(void)
-{
-    usb_interrupt();
-}
-
-void USBWakeUp_IRQHandler(void)
-{
-    EXTI_ClearITPendingBit(EXTI_Line18);
-}

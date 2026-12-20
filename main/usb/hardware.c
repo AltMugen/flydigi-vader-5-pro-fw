@@ -1,6 +1,8 @@
 #include "hardware.h"
 #include "hid.h"
 #include "io.h"
+#include "startup/interrupts.h"
+#include <stm32f10x_exti.h>
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
 #include <misc.h>
@@ -102,4 +104,15 @@ void usb_interrupt(void)
         USB_STATUS = (uint16_t)~USB_ESOF;
         usb_resume(RESUME_TICK);
     }
+}
+
+/* The two USB vectors of the table in startup/reset.S. */
+void USB_LP_CAN1_RX0_IRQHandler(void)
+{
+    usb_interrupt();
+}
+
+void USBWakeUp_IRQHandler(void)
+{
+    EXTI_ClearITPendingBit(EXTI_Line18);
 }

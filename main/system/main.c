@@ -1,7 +1,7 @@
 /* Main processor startup. The scheduler runs cooperatively after boot. */
-#include "system/boot.h"
-#include "system/scheduler.h"
-#include "system/status.h"
+#include "boot.h"
+#include "scheduler.h"
+#include "status.h"
 
 int main(void)
 {

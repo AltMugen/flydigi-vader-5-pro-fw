@@ -1,4 +1,1 @@
-startup/interrupts.c usb/hardware.h
-startup/main.c system/boot.h
-startup/main.c system/scheduler.h
-startup/main.c system/status.h
+
