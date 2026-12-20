@@ -44,8 +44,9 @@ test. Everything else is the code that ships.
 [tests/match.py](../tests/match.py) reads the ELF file, the linker map and the
 image without external tools. It also holds the paths the tests share.
 
-The tests use plain `assert`; there is no test framework. Each file runs on its own and prints one line per group of
-cases. [tests/check.py](../tests/check.py) runs them in order for one image.
+The tests use plain `assert`; there is no test framework. Each file runs on
+its own and prints one line per group of cases.
+[tests/check.py](../tests/check.py) runs them in order for one image.
 
 ## The tests
 

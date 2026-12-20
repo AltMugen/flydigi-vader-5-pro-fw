@@ -27,10 +27,11 @@ handlers of the USB loader. `check` runs two kinds of tests.
 
 The native tests in [tests/native](tests/native) build the code that touches no
 hardware for the machine that runs make, and run it there with the address and
-undefined-behaviour sanitizers. `make native` in `main/` runs them alone. A test links the
-firmware sources it names in the Makefile and defines what those need from
-other modules, which suits code that works on what it is given. The tests link
-`input/`, `mapping/`, `haptics/` and `lighting/`, and these parts of the app:
+undefined-behaviour sanitizers. `make native` in `main/` runs them alone. A
+test links the firmware sources it names in the Makefile and defines what those
+need from other modules, which suits code that works on what it is given. The
+tests link `input/`, `mapping/`, `haptics/` and `lighting/`, and these parts of
+the app:
 
 - `profile/`: the defaults, the upgrade of old profiles and the live copies of
   the mapping and the lighting;
@@ -44,10 +45,10 @@ sanitizers.
 The emulator tests run the built image's functions in unicorn and need Python
 3.10+ and `unicorn==2.1.4`. They find code and data by ELF symbol, and struct
 fields by the offsets that `tests/layout.c` lists from the headers.
-`make lint-main`, or `make lint` in `main/`, runs GCC's static analyzer and clang-tidy with the project's
-checks; pass `CLANG_TIDY=` to name another binary. The project's sources build
-with `-Wall -Wextra -Werror`.
-Override `PYTHON`, `CROSS`, `HOSTCC`, `ST_DIR` or `EF_DIR` as needed.
+`make lint-main`, or `make lint` in `main/`, runs GCC's static analyzer and
+clang-tidy with the project's checks; pass `CLANG_TIDY=` to name another binary.
+The project's sources build with `-Wall -Wextra -Werror`. Override `PYTHON`,
+`CROSS`, `HOSTCC`, `ST_DIR` or `EF_DIR` as needed.
 
 [Architecture](../docs/architecture.md#main) describes the modules, the path of
 a sample and the states.
@@ -67,27 +68,34 @@ under the table.
 
 Anything may include base, and base includes none of the others. A board file
 may include board files. A core directory includes nothing but itself and base,
-not even another core directory: it works on what it is given and returns what it found. What it needs from the board or
-the app it declares itself or finds in base, and that layer provides it; this
-is what lets tests/native build it for the build machine, and such a test stops
-linking when its module reaches for a neighbour. A service includes
-itself and the board, not the other service. The app layer includes everything
-and is the only place where modules meet. Its four directories use each other
-both ways in their `.c` files, but their headers do not: those of `profile` and
-`system` include nothing of `display` or `protocol`, which include those of
-`system`. Nothing checks the board, service and app layers; keeping them is up
-to review.
+not even another core directory: it works on what it is given and returns what
+it found. What it needs from the board or the app it declares itself or finds
+in base, and that layer provides it; this is what lets tests/native build it
+for the build machine, and such a test stops linking when its module reaches
+for a neighbour. A service includes itself and the board, not the other
+service. The app layer includes everything and is the only place where modules
+meet. Its four directories use each other both ways in their `.c` files, but
+their headers do not: those of `profile` and `system` include nothing of
+`display` or `protocol`, which include those of `system`. Nothing checks the
+board, service and app layers; keeping them is up to review.
 
 ## Conventions
 
 New and reworked code follows these. Every module has been brought to them
 once. What is known to remain:
 
-- `mapping/` and `usb/` share variables between their own files through
-  `extern` in their headers (6).
-- Some command parsers in `protocol/`, mostly
-  [injection.c](protocol/injection.c), still read a frame as `data[7]` (7).
-- A few dozen functions are longer than 40 lines (8).
+- Four variables are still shared through `extern`: `trace_flags` in `base/`,
+  and in `usb/` the request in progress (`usb_device`), the handlers of the
+  feature reports (`hid_features`) and the unused `usb_frames` (6).
+- Some modules keep their state in two or three statics instead of one struct,
+  such as [engine.c](mapping/engine.c) and [control.c](usb/control.c) (6).
+- The loader, the checks and the upgrade of a mapping read the activators,
+  macros, zones and actions of the blob by byte number, in
+  [config.c](mapping/config.c), [validate.c](mapping/validate.c) and
+  [convert.c](profile/convert.c) (7). Elsewhere a short request or a lone byte
+  has no struct: `data[0]` stands on the line that gives it a name.
+- About a dozen functions are longer than 40 lines. Most are a flat `switch` or
+  a list of register writes, which parts would not make clearer (8).
 - Some base names are used in two directories, such as `device` in `system/`
   and `usb/` (3).
 - Code and fields that the factory image has and this firmware does not use are
