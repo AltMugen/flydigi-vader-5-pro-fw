@@ -21,7 +21,8 @@ static HapticProfile profile;
 static uint8_t left, right;
 static uint8_t left_at[HISTORY], right_at[HISTORY];
 static unsigned recorded;
-static Inputs inputs;
+static Controls controls;
+static Feedback feedback;
 
 uint32_t ticks(void)
 {
@@ -83,7 +84,7 @@ static void run(unsigned ms, bool active)
     recorded = ms;
     for (unsigned i = 0; i < ms; ++i) {
         ++now;
-        haptics_update(&inputs, 1, active);
+        haptics_update(&controls, &feedback, 1, active);
         left_at[i] = left;
         right_at[i] = right;
     }
@@ -91,8 +92,8 @@ static void run(unsigned ms, bool active)
 
 static void rumble(uint8_t weak, uint8_t strong)
 {
-    inputs.controls.mapped.left = weak;
-    inputs.controls.mapped.right = strong;
+    controls.mapped.left = weak;
+    controls.mapped.right = strong;
 }
 
 static void fail(const char *what, unsigned at)
@@ -115,7 +116,7 @@ static void expect_span(unsigned first, unsigned last, uint8_t l, uint8_t r, con
 static void check_rumble(void)
 {
     /* With no request the motors are off. */
-    inputs.feedback.active = 1;
+    feedback.active = 1;
     rumble(0, 0);
     run(20, true);
     expect_span(0, 20, 0, 0, "idle");
@@ -144,11 +145,11 @@ static void check_rumble(void)
     assert(!left && right);
 
     /* A host that has not enabled feedback gets none. */
-    inputs.feedback.active = 0;
+    feedback.active = 0;
     rumble(200, 200);
     run(20, true);
     expect_span(0, 20, 0, 0, "feedback disabled");
-    inputs.feedback.active = 1;
+    feedback.active = 1;
     rumble(0, 0);
     run(3, true);
 }

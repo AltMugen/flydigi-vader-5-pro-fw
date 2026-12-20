@@ -598,7 +598,8 @@ def check_update(fw):
     def update(ms):
         frames.clear()
         active = fw.cpu.mem_read(link + field("DeviceStatus.active"), 1)[0]
-        fw.call(sym("haptics_update"), BUFFER, ms, active, limit=20000)
+        fw.call(sym("haptics_update"), BUFFER + field("Inputs.controls"),
+                BUFFER + field("Inputs.feedback"), ms, active, limit=20000)
 
     now = 0
     fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\x01")

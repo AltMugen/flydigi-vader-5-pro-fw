@@ -24,7 +24,7 @@ def check_requests(fw):
     for count in (2, 5, 3, 4):
         for slot in range(count):
             fw.call(sym("mapping_enqueue"), slot, BUFFER + slot * field("MacroPlayer"), 10 + slot)
-        fw.call(sym("mapping_update"), 1, 0)
+        fw.call(sym("mapping_update"), 1, 0, 0, 0)
         assert calls == [(BUFFER + slot * field("MacroPlayer") + 4, 6 + slot) for slot in range(min(4, count))]
         calls.clear()
     fw.call(sym("mapping_enqueue"), 1, 0, 64)
@@ -91,7 +91,8 @@ def check_feedback(fw):
         for left, right in ((0, 0), (0, 7), (12, 0), (100, 200)):
             fw.cpu.mem_write(INPUTS + field("Inputs.feedback.left"), bytes((left, right)))
             fw.cpu.mem_write(INPUTS + field("Inputs.companion.feedback"), bytes((right, left, remote)))
-            fw.call(sym("mapping_update"), 1, INPUTS)
+            fw.call(sym("mapping_update"), 1, INPUTS + field("Inputs.companion"),
+                    INPUTS + field("Inputs.feedback"), CONTROLS)
             a, b = (right, left) if remote else (left, right)
             assert fw.cpu.mem_read(INPUTS + field("Inputs.feedback.active"), 1)[0] == bool(a | b)
             assert fw.cpu.mem_read(CONTROLS + field("Controls.left"), 4) == (

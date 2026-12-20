@@ -20,9 +20,12 @@ typedef struct {
 } HapticEngine;
 
 void haptics_init(void);
-/* active: a host is using the controller. Without one nothing plays and a
+/* One pass: plays what the mapping left in controls->mapped, the rumble only
+ * while feedback->active. A trigger that plays a program is then reported to
+ * the host as player_latch() has it.
+ * active: a host is using the controller. Without one nothing plays and a
  * pulse that was running or requested is dropped. */
-void haptics_update(Inputs *inputs, uint32_t elapsed, bool active);
+void haptics_update(Controls *controls, const Feedback *feedback, uint32_t elapsed, bool active);
 
 /* Loads the channels from the profile. A reload of the grips alone also plays
  * their new levels for a moment; a group that is none of the three does

@@ -224,24 +224,24 @@ MappingStatus mapping_apply(Controls *controls, uint16_t elapsed)
     return MAPPING_OK;
 }
 
-void mapping_update(uint16_t elapsed, Inputs *inputs)
+void mapping_update(uint16_t elapsed, const CompanionInput *companion, Feedback *feedback,
+                    Controls *controls)
 {
     mapping_drain();
-    if (!mapping.loaded || !inputs)
+    if (!mapping.loaded || !controls)
         return;
-    FeedbackSources sources = {inputs->feedback.left, inputs->feedback.right,
-                               inputs->companion.feedback.left, inputs->companion.feedback.right,
-                               inputs->companion.feedback_enabled};
+    FeedbackSources sources = {feedback->left, feedback->right, companion->feedback.left,
+                               companion->feedback.right, companion->feedback_enabled};
     ChosenFeedback chosen;
     select_feedback(&sources, &chosen);
-    inputs->controls.left = chosen.left;
-    inputs->controls.right = chosen.right;
-    inputs->controls.local_left = chosen.local_left;
-    inputs->controls.local_right = chosen.local_right;
-    inputs->feedback.active = chosen.active;
-    mapping_apply(&inputs->controls, elapsed);
+    controls->left = chosen.left;
+    controls->right = chosen.right;
+    controls->local_left = chosen.local_left;
+    controls->local_right = chosen.local_right;
+    feedback->active = chosen.active;
+    mapping_apply(controls, elapsed);
     if (!chosen.left)
-        inputs->controls.mapped.left = 0;
+        controls->mapped.left = 0;
     if (!chosen.right)
-        inputs->controls.mapped.right = 0;
+        controls->mapped.right = 0;
 }

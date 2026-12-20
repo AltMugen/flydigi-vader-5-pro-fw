@@ -35,24 +35,26 @@ static const uint8_t standard[14] = {
 static const uint8_t extra[8] = {GP_C, GP_Z, GP_M1, GP_M2, GP_M3, GP_M4, GP_M5, GP_M6};
 enum { FIRST_EXTRA = 14 };
 
-static Inputs inputs;
+static CompanionInput companion;
+static Feedback feedback;
+static Controls controls;
 static uint8_t record[MAPPING_CAPACITY];
 static unsigned payload;
 
 static void step(unsigned ms)
 {
     for (unsigned i = 0; i < ms; ++i) {
-        inputs.controls.buttons_valid = 1;
-        inputs.controls.axes_valid = 1;
-        mapping_update(1, &inputs);
+        controls.buttons_valid = 1;
+        controls.axes_valid = 1;
+        mapping_update(1, &companion, &feedback, &controls);
     }
 }
 
 static uint16_t press(uint32_t mask)
 {
-    inputs.controls.buttons.mask = mask;
+    controls.buttons.mask = mask;
     step(3);
-    return inputs.controls.mapped.buttons;
+    return controls.mapped.buttons;
 }
 
 static void activate(void)
@@ -78,7 +80,7 @@ static void load_default(void)
 static void check_default(void)
 {
     load_default();
-    assert(inputs.controls.mapped.valid && press(0) == 0);
+    assert(controls.mapped.valid && press(0) == 0);
 
     /* Every standard button reports as itself and nothing else. */
     for (unsigned i = 0; i < 14; ++i)
@@ -92,22 +94,22 @@ static void check_default(void)
 
     /* The triggers pass through unchanged. */
     for (unsigned value = 0; value <= 255; ++value) {
-        inputs.controls.lt = value;
-        inputs.controls.rt = 255 - value;
+        controls.lt = value;
+        controls.rt = 255 - value;
         step(1);
-        assert(inputs.controls.mapped.lt == value && inputs.controls.mapped.rt == 255 - value);
+        assert(controls.mapped.lt == value && controls.mapped.rt == 255 - value);
     }
-    inputs.controls.lt = inputs.controls.rt = 0;
+    controls.lt = controls.rt = 0;
 
     /* A stick at rest reads zero, the end of travel stays the end of travel,
      * and pushing further never reads as less. */
     for (unsigned axis = 0; axis < 4; ++axis) {
         int previous = INT16_MIN;
         for (int value = INT16_MIN; value <= INT16_MAX; value += 257) {
-            memset(inputs.controls.sticks, 0, sizeof inputs.controls.sticks);
-            inputs.controls.sticks[axis] = value;
+            memset(controls.sticks, 0, sizeof controls.sticks);
+            controls.sticks[axis] = value;
             step(1);
-            int out = inputs.controls.mapped.sticks[axis];
+            int out = controls.mapped.sticks[axis];
             assert(out >= previous);
             assert((value < 0 && out <= 0) || (value > 0 && out >= 0) || (!value && !out));
             previous = out;
@@ -115,11 +117,11 @@ static void check_default(void)
         assert(previous == INT16_MAX);
         /* The far negative end is the one input that comes out short of full
          * scale: -32768 gives -32760 where -32767 gives -32767. */
-        inputs.controls.sticks[axis] = INT16_MIN;
+        controls.sticks[axis] = INT16_MIN;
         step(1);
-        assert(inputs.controls.mapped.sticks[axis] <= -INT16_MAX + 16);
+        assert(controls.mapped.sticks[axis] <= -INT16_MAX + 16);
     }
-    memset(inputs.controls.sticks, 0, sizeof inputs.controls.sticks);
+    memset(controls.sticks, 0, sizeof controls.sticks);
     step(1);
 }
 
@@ -170,12 +172,12 @@ static void check_turbo(void)
     Binding kind = BINDING_NONE;
     assert(!xmul_binding(data, payload, FIRST_EXTRA + 2, &kind, NULL) && kind == BINDING_TURBO);
 
-    inputs.controls.buttons.mask = BIT(GP_M1);
+    controls.buttons.mask = BIT(GP_M1);
     unsigned presses = 0, pressed_ms = 0, longest = 0, run = 0, previous = 0;
     for (unsigned ms = 0; ms < 1000; ++ms) {
         step(1);
-        unsigned down = inputs.controls.mapped.buttons == BIT(0);
-        assert(down || inputs.controls.mapped.buttons == 0);
+        unsigned down = controls.mapped.buttons == BIT(0);
+        assert(down || controls.mapped.buttons == 0);
         presses += down && !previous;
         pressed_ms += down;
         run = down == previous ? run + 1 : 1;
@@ -188,17 +190,17 @@ static void check_turbo(void)
     press(0);
     for (unsigned ms = 0; ms < 300; ++ms) {
         step(1);
-        assert(inputs.controls.mapped.buttons == 0);
+        assert(controls.mapped.buttons == 0);
     }
 
     /* Binding the same source plainly again ends the turbo. */
     assert(!xmul_set_button(data, &payload, MAPPING_PAYLOAD, FIRST_EXTRA + 2, 0, 0));
     activate();
-    inputs.controls.buttons.mask = BIT(GP_M1);
+    controls.buttons.mask = BIT(GP_M1);
     step(5);
     for (unsigned ms = 0; ms < 300; ++ms) {
         step(1);
-        assert(inputs.controls.mapped.buttons == BIT(0));
+        assert(controls.mapped.buttons == BIT(0));
     }
     press(0);
 }
@@ -216,7 +218,7 @@ static void check_stick_bindings(void)
         assert(press(BIT(GP_M1)) == 0);
         unsigned moved = 0;
         for (unsigned axis = 0; axis < 4; ++axis) {
-            int value = inputs.controls.mapped.sticks[axis];
+            int value = controls.mapped.sticks[axis];
             if (!value)
                 continue;
             assert(abs(value) > 32000);
@@ -226,7 +228,7 @@ static void check_stick_bindings(void)
         assert(moved == 1);
         press(0);
         for (unsigned axis = 0; axis < 4; ++axis)
-            assert(inputs.controls.mapped.sticks[axis] == 0);
+            assert(controls.mapped.sticks[axis] == 0);
     }
     assert(seen == 0xff);
 }
@@ -267,11 +269,11 @@ static void check_damage(void)
             memcpy(block, factory + MAPPING_HEADER, length);
             block[i] = values[v];
             if (!engine_load(block, length)) {
-                inputs.controls.lt = inputs.controls.rt = 200;
-                inputs.controls.sticks[0] = inputs.controls.sticks[3] = 30000;
+                controls.lt = controls.rt = 200;
+                controls.sticks[0] = controls.sticks[3] = 30000;
                 press(UINT32_MAX);
-                inputs.controls.lt = inputs.controls.rt = 0;
-                memset(inputs.controls.sticks, 0, sizeof inputs.controls.sticks);
+                controls.lt = controls.rt = 0;
+                memset(controls.sticks, 0, sizeof controls.sticks);
                 press(0);
             }
         }

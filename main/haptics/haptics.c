@@ -69,7 +69,7 @@ static void report_motors(void)
         trace_output(log_grip, stats.grips.produced, stats.grips.consumed, stats.grips.underruns);
 }
 
-void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
+void haptics_update(Controls *controls, const Feedback *feedback, uint32_t elapsed, bool active)
 {
     notify_take_requests();
     if (!active) {
@@ -77,7 +77,6 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
         return;
     }
 
-    Controls *controls = &inputs->controls;
     motor_stream_set_inputs(controls->lt, controls->rt);
     if (engine.paused == 1) {
         if (ticks() - engine.pause_start <= 250)
@@ -98,7 +97,7 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
         const uint8_t rumble[SIDES] = {mapped->left, mapped->right};
         const uint8_t travel[SIDES] = {controls->lt, controls->rt};
         triggers_update(mapped->status, travel, trigger);
-        grips_update(rumble, inputs->feedback.active, notify_locked(), grip);
+        grips_update(rumble, feedback->active, notify_locked(), grip);
         record_haptics(lt_mode, rt_mode, left_mode, right_mode, trigger[LEFT], trigger[RIGHT],
                        grip[LEFT], grip[RIGHT], STEP_SAMPLES);
         notify_tick();

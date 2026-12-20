@@ -76,8 +76,8 @@ static void run_wired(Inputs *inputs, uint16_t elapsed)
     process_inputs(inputs);
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
-    mapping_update(elapsed, inputs);
-    haptics_update(inputs, elapsed, device_status()->active);
+    mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls);
+    haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
     save_inputs(inputs);
     protocol_update(inputs);
     transport_update();
@@ -95,8 +95,8 @@ static void run_companion(Inputs *inputs, uint16_t elapsed)
     process_inputs(inputs);
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
-    mapping_update(elapsed, inputs);
-    haptics_update(inputs, elapsed, device_status()->active);
+    mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls);
+    haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
     save_inputs(inputs);
     companion_reports_update(inputs);
     dock_update(elapsed);
@@ -129,7 +129,7 @@ static void run_factory(Inputs *inputs, uint16_t elapsed)
     factory_update(elapsed, inputs);
     save_inputs(inputs);
     protocol_update(inputs);
-    haptics_update(inputs, elapsed, device_status()->active);
+    haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
     indication_update(elapsed);
     transport_update();
     device_update(inputs);
