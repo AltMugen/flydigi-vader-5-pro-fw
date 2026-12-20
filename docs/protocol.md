@@ -8,8 +8,8 @@ receiver talks to the controller over the radio and to the PC over USB.
 Sources:
 
 - **code** — this repository; the layouts live in [common/protocol.h](../common/protocol.h).
-- **main** — the reconstruction of the main MCU firmware 7.2.2.8 on the
-  `main-mcu-7.2.2.8` branch. Its names are the reconstruction's own guesses.
+- **main** — the main MCU's firmware in [main/](../main/). Its names are the
+  reconstruction's own guesses.
 - **openflydigi** — <https://github.com/mkaliaha/openflydigi>, `PROTOCOL.md`.
 
 Anything not marked otherwise is from the code.
@@ -187,6 +187,8 @@ An XInput motor report (`00 08 …`) is wrapped into `BA` and repeated every
 
 ### Firmware update
 
+#### The Telink chips
+
 Vendor reports are 64 bytes: report ID 5, a command, a 16-bit length, data.
 
 | Command | Meaning |
@@ -203,6 +205,29 @@ image, erases the marker `KNLT` at byte 8 of the old slot and restarts. A
 session that takes longer than 120 s ends with status 13. Other statuses: 1 bad
 index, 3 bad block CRC, 4 header read-back failed, 7 bad image CRC, 9 bad
 length, 10 missing marker, 11 bad image size.
+
+#### Main
+
+In the update mode Main shows its own USB device, `0483:5720`, "MH Offline
+Downloader". It takes HID feature reports on the control endpoint. All numbers
+are little-endian. The code is in
+[main/usb/features.c](../main/usb/features.c).
+
+| Report | Bytes after the ID | Set | Get |
+| --- | --- | --- | --- |
+| 1 | 8 | Offset into the spare slot, 32 bits | The offset, and a byte that is 1 while flash is written |
+| 2 | 62 | A 16-bit size of at most 60, then the bytes to write at the offset | 60, then the next 60 bytes of the slot |
+| 3 | 12 | The activation record | The stored record |
+| 4 | 4 | Erase this many bytes from the offset on | |
+| 5 | 4 | Restart the controller | |
+
+Reading and writing both move the offset on. The host is not told that a write
+failed; it finds out by reading the slot back.
+
+The activation record is a magic word, the CRC and the length of the image, 32
+bits each. The boot code evaluates it, and the boot code is not part of this
+project. The flasher writes `A5 A5 A5 A5` and a CRC-32/MPEG-2: polynomial
+`04C11DB7`, start `FFFFFFFF`, not reflected, no final XOR.
 
 ## Behaviour kept from the factory builds
 

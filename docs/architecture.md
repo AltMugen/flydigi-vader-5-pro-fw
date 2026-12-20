@@ -2,13 +2,14 @@
 
 ## The devices
 
-The Vader 5 Pro has three processors. The main MCU reads the sticks, buttons
-and sensors and drives the motors; its firmware is not part of this project.
-The two Telink B80 chips carry its reports to the PC.
+The Vader 5 Pro has three processors, and this project builds the firmware of
+each. The main MCU, an MH2113 with a Cortex-M3 core, reads the sticks, buttons
+and sensors, applies the profile and drives the motors. The two Telink B80
+chips carry its reports to the PC.
 
 ```mermaid
 flowchart LR
-    main[Main MCU] <-->|UART, 1.5 Mbit/s| radio[Radio chip<br>controller/]
+    main[Main MCU<br>main/] <-->|UART, 1.5 Mbit/s| radio[Radio chip<br>controller/]
     radio <-->|2.4 GHz| receiver[USB receiver<br>dongle/]
     receiver <-->|USB| pc[PC]
     radio <-.->|USB, with the cable in| pc
@@ -22,13 +23,14 @@ USB endpoints.
 
 | Directory | Contents |
 | --- | --- |
-| `common/` | Code built into both images: USB, the update, queues, channel hopping, radio timing, the test tone |
+| `common/` | Code built into both Telink images: USB, the update, queues, channel hopping, radio timing, the test tone |
+| `main/` | The main MCU inside the controller. Builds `main.bin`, see [its README](../main/README.md) |
 | `controller/` | The radio chip inside the controller. Builds `F5-RF-dev.bin` |
 | `dongle/` | The USB receiver. Builds `F5-Dongle-dev.bin` |
-| `tests/` | Emulator tests that run the linked images, see [testing](testing.md) |
+| `tests/` | Emulator tests that run the linked Telink images, see [testing](testing.md). Main's are in `main/tests/` |
 | `tools/` | Setup scripts, the image packer and the `compile_commands.json` generator |
 
-Shared code is compiled once per image with `F5_CONTROLLER` or `F5_DONGLE`
+The code in `common/` is compiled once per image with `F5_CONTROLLER` or `F5_DONGLE`
 defined. It reaches the image it is built into through `app.h`, which each of
 the two directories provides.
 
@@ -82,7 +84,80 @@ the two directories provides.
 | [pairing.c](../dongle/pairing.c) | Identifying the controller during pairing |
 | [status.c](../dongle/status.c) | USB attachment, link timers and report counters |
 
-## Execution model
+## Main
+
+### Modules
+
+The directories of `main/` are layers, and a lower one does not include a
+higher one. [Its README](../main/README.md#layers) has the exact rules.
+
+| Directory | Role |
+| --- | --- |
+| `base/` | Types and helpers every layer shares |
+| `startup/` | Vectors, reset and fault handlers |
+| `driver/` | Clocks, pins, ADC, DMA, the motion sensor, serial lines, motor PWM |
+| `input/` | From raw samples to positions: calibration, stick shape, triggers, gyro, battery |
+| `mapping/` | The profile at work: layers, activators, curves, macros, turbo, mouse and keyboard |
+| `haptics/` | Motor channels, waveforms, trigger vibration |
+| `lighting/` | The lighting record format and its presets |
+| `storage/` | Records in flash by key, through EasyFlash |
+| `usb/` | The loader that receives an update of Main |
+| `profile/` | What the stored records hold, their defaults and their live copies |
+| `display/` | The display board, its icons and lights, pairing |
+| `protocol/` | Host commands, reports, subscriptions, the radio chip and the dock |
+| `system/` | Startup, the scheduler, the state machine, power, the factory test |
+
+### One pass
+
+[main()](../main/system/main.c) brings up the board and the modules and then
+runs [scheduler_step](../main/system/scheduler.c) forever. There is no operating
+system: interrupts count time and move data, and the loop does everything else.
+A pass does its work only when at least a millisecond has gone by since the
+last one.
+
+While the controller is in use, a sample goes this way:
+
+```mermaid
+flowchart LR
+    adc[ADC, IMU, buttons<br>driver/] --> sample[controls_sample<br>input/]
+    sample --> axes[axes_update, motion_update<br>input/]
+    axes --> map[mapping_update<br>mapping/]
+    map --> haptics[haptics_update<br>haptics/]
+    haptics --> save[save_inputs<br>protocol/]
+    save --> out[protocol_update or<br>companion_reports_update<br>protocol/]
+```
+
+Each state has a function in [scheduler.c](../main/system/scheduler.c) that
+lists every call of its pass in order.
+
+### States
+
+[select_state](../main/system/state_select.c) works out the state from the
+startup stage, the power state, the connection mode and the transport.
+[transitions.c](../main/system/transitions.c) does what belongs to leaving one
+state and entering the next.
+
+| State | When |
+| --- | --- |
+| `STATE_BOOT` | Until the startup steps are done |
+| `STATE_RUN` | On the cable in the dongle and Bluetooth modes |
+| `STATE_RUN_WIRELESS` | On the receiver. Runs as `STATE_RUN` does |
+| `STATE_COMPANION` | Bluetooth without the cable, and the NS position. The radio module builds the reports |
+| `STATE_RAW` | Flashplay. As `STATE_COMPANION`, without mapping and haptics |
+| `STATE_SLEEP` | Standby: the controller is off and only charges |
+| `STATE_READY` | Between waking up and running |
+| `STATE_SEQUENCE` | A [service sequence](../main/system/service_sequence.h): switching off, or an update of Main or the radio chip |
+| `STATE_FACTORY` | The factory test |
+
+### Code in SRAM
+
+The factory image runs its per-sample input and mapping arithmetic and the
+transport queues from SRAM, where instructions need no flash wait states. This
+firmware keeps that set under `RAM_CODE`. Read
+[ram_code.h](../main/base/ram_code.h) before adding a function to it or taking
+one out.
+
+## Execution model of the Telink images
 
 Each image is one main loop and one interrupt handler. There is no scheduler
 and no heap. `main` sets up the clock, loads the settings, starts an 800 ms
@@ -174,6 +249,10 @@ Two things follow:
 
 ### Memory
 
+Main links into the first 64 KiB of RAM at `0x20000000`.
+[layout.ld](../main/layout.ld) places the SRAM code, data, BSS, a small heap, a
+2 KiB stack and, above the stack, the profile buffers.
+
 The B80 has 16 KiB of RAM at `0x840000`. It holds the RAM code, data, BSS and
 the stack, which grows down from the top.
 [tests/test_image.py](../tests/test_image.py) requires more than 600 bytes
@@ -187,6 +266,22 @@ Layouts that cross a wire or sit in flash carry a `STATIC_ASSERT` on their
 size and offsets.
 
 ### Flash
+
+Main has 1 MiB at `0x08000000`:
+
+| Address | Contents |
+| --- | --- |
+| `0x08000000` | Boot code. No update contains or replaces it |
+| `0x08003000` | Activation record of the application slot |
+| `0x08004000` | Activation record of the spare slot |
+| `0x08005000` | The application, up to 236 KiB |
+| `0x08040000` | Spare slot of 256 KiB, where an update puts the new image |
+| `0x080E0000` | Settings, profiles and calibration, 128 KiB |
+
+[regions.c](../main/usb/regions.c) holds the slots and
+[ef_cfg.h](../main/storage/ef_cfg.h) the settings area.
+
+Each Telink chip:
 
 | Address | Contents |
 | --- | --- |
@@ -215,5 +310,5 @@ checks the same limit at build time.
   that control register.
 - Only this project's sources are held to `-Wall -Wextra -Werror`. SDK sources
   are built as they are, and SDK headers count as system headers.
-- Both images report the factory versions, 1.0.4.8 for the radio chip and
-  0.4.8.5 for the receiver.
+- All three images report the factory versions: 7.2.2.8 for Main, 1.0.4.8 for
+  the radio chip and 0.4.8.5 for the receiver.
