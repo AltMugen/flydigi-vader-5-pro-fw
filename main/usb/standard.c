@@ -15,7 +15,7 @@ uint8_t *usb_get_configuration(uint16_t size)
         usb_device->transfer.remaining = 1;
         return NULL;
     }
-    usb_requests->get_configuration();
+    hid_requests.get_configuration();
     return &usb_device->configuration;
 }
 
@@ -25,7 +25,7 @@ uint8_t *usb_get_interface(uint16_t size)
         usb_device->transfer.remaining = 1;
         return NULL;
     }
-    usb_requests->get_interface();
+    hid_requests.get_interface();
     return &usb_device->alternate;
 }
 
@@ -56,7 +56,7 @@ uint8_t *usb_get_status(uint16_t size)
     } else {
         return NULL;
     }
-    usb_requests->get_status();
+    hid_requests.get_status();
     return status.bytes;
 }
 
@@ -67,19 +67,18 @@ UsbResult usb_set_configuration(void)
         return USB_UNSUPPORTED;
 
     usb_device->configuration = usb_device->value.low;
-    usb_requests->set_configuration();
+    hid_requests.set_configuration();
     return USB_OK;
 }
 
 UsbResult usb_set_interface(void)
 {
-    UsbResult result =
-        usb_properties->check_interface(usb_device->index.low, usb_device->value.low);
+    UsbResult result = hid_properties.check_interface(usb_device->index.low, usb_device->value.low);
     if (!usb_device->configuration || result != USB_OK || usb_device->index.high ||
         usb_device->value.high)
         return USB_UNSUPPORTED;
 
-    usb_requests->set_interface();
+    hid_requests.set_interface();
     usb_device->interface = usb_device->index.low;
     usb_device->alternate = usb_device->value.low;
     return USB_OK;
@@ -114,7 +113,7 @@ UsbResult usb_clear_feature(void)
                 usb_clear_rx_toggle(ep);
             set_ep_status(ep, EP_RX_STATUS, EP_RX_VALID);
         }
-        usb_requests->clear_feature();
+        hid_requests.clear_feature();
         return USB_OK;
     }
     return USB_UNSUPPORTED;
@@ -133,7 +132,7 @@ UsbResult usb_set_endpoint_feature(void)
         set_ep_status(ep, EP_TX_STATUS, EP_TX_STALL);
     else
         set_ep_status(ep, EP_RX_STATUS, EP_RX_STALL);
-    usb_requests->set_endpoint_feature();
+    hid_requests.set_endpoint_feature();
     return USB_OK;
 }
 

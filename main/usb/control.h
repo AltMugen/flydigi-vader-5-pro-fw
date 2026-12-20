@@ -89,7 +89,6 @@ typedef struct {
     UsbResult (*no_data_setup)(uint8_t request);
     UsbResult (*check_interface)(uint8_t interface, uint8_t alternate);
     UsbCopy device, config, string;
-    uint8_t *receive_buffer;
     uint8_t packet_size;
 } UsbProperties;
 
@@ -103,8 +102,6 @@ typedef struct {
 } UsbDescriptor;
 
 extern UsbDevice *usb_device;
-extern const UsbProperties *usb_properties;
-extern const UsbRequests *usb_requests;
 /* The interrupt sources that are enabled in the controller. */
 extern uint16_t usb_interrupt_mask;
 /* Set when a response is shorter than the host asked for and ends on a packet
