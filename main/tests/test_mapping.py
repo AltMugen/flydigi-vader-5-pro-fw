@@ -975,8 +975,6 @@ def check_load_mapping(fw):
     config, layer = BUFFER + 1024, sym("layer")
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
     curves, reset = [], []
-    fw.stub(sym("puts"), lambda: 0, 0)
-    fw.stub(sym("printf"), lambda: 0, 0)
     curves_ok = False
     fw.stub(sym("load_curves"), lambda *args: curves.append(args) or curves_ok, 3)
     fw.stub(sym("reset_actions"), lambda *args: reset.append(args), 5)

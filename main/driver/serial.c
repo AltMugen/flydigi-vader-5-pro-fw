@@ -78,8 +78,6 @@ void uart3_init(uint32_t baud)
     restart_rx();
 }
 
-void debug_putc(uint8_t byte) {}
-
 /* USART3 always transmits one complete report, independent of size. */
 void uart3_write(const uint8_t *bytes, uint16_t size, void (*callback)(void))
 {

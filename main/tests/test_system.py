@@ -31,7 +31,10 @@ def check_entry(fw, image):
     assert cpu.reg_read(UC_ARM_REG_PC) == system_init
     assert cpu.reg_read(UC_ARM_REG_SP) == stack
     assert cpu.mem_read(SRAM, copied) == expected
-    assert cpu.mem_read(SRAM + copied, cleared - copied) == bytes(cleared - copied)
+    # The linker may pad between the two sections; reset leaves the padding alone.
+    start = sym("_sbss") - SRAM
+    assert 0 <= start - copied < 8
+    assert cpu.mem_read(SRAM + start, cleared - start) == bytes(cleared - start)
     assert cpu.mem_read(SRAM + cleared, 4) == b"\xa5" * 4
     print("Boot entry, SRAM code and data copy, and BSS bounds passed")
 
