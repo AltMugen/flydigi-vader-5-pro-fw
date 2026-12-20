@@ -1,6 +1,6 @@
 #include "inputs.h"
 #include "battery.h"
-#include "filter.h"
+#include "input/axis_smoothing.h"
 #include <stdbool.h>
 
 static struct {

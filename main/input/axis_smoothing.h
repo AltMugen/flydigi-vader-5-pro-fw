@@ -1,11 +1,12 @@
-#ifndef MAIN_INPUT_FILTER_H
-#define MAIN_INPUT_FILTER_H
+#ifndef MAIN_INPUT_AXIS_SMOOTHING_H
+#define MAIN_INPUT_AXIS_SMOOTHING_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
     int32_t value[6];
-    uint8_t initialized;
+    bool initialized;
 } AxisFilter;
 
 void axis_filter_init(AxisFilter *filter);

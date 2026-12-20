@@ -1,4 +1,4 @@
-#include "filter.h"
+#include "input/axis_smoothing.h"
 #include "base/ram_code.h"
 #include <stdlib.h>
 #include <string.h>
@@ -32,7 +32,7 @@ RAM_CODE void filter_axes(const int32_t raw[6], AxisFilter *filter, uint32_t res
     if (!filter->initialized) {
         for (uint8_t i = 0; i < 6; ++i)
             filter->value[i] = raw[i];
-        filter->initialized = 1;
+        filter->initialized = true;
     } else {
         for (uint8_t i = 0; i < 6; ++i)
             filter->value[i] = smooth(raw[i], filter->value[i]);

@@ -1,6 +1,6 @@
+#include "input/axis_smoothing.h"
 #include "input/battery.h"
 #include "input/calibration.h"
-#include "input/filter.h"
 #include "input/inputs.h"
 #include "input/remap.h"
 #include "system/settings.h"
