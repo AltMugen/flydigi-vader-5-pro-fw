@@ -107,7 +107,8 @@ int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply
 {
     if (!size)
         return reply_status(PROFILE_RESET, REPLY_BAD_LENGTH, reply);
-    if (data[0] >= 0xfe)
+    /* These two also put back the selected slot, and restart. */
+    if (data[0] >= RESET_PROFILES)
         request_reset(data[0]);
     else
         request_record_reset(data[0]);

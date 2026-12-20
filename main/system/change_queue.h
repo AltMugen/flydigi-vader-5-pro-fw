@@ -43,7 +43,7 @@ bool change_queue_take(Change *change);
  * user's choice and is saved; request_mode_switch() follows the slide switch
  * and is not. */
 void request_slot(uint8_t source, uint8_t slot);
-void request_reset(uint8_t mask);
+void request_reset(ResetMask mask);
 void request_edit(const LocalEdit *edit);
 void request_mode(ConnectionMode mode);
 void request_mode_switch(ConnectionMode mode);

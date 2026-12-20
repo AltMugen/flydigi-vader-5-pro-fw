@@ -42,7 +42,7 @@ void request_slot(uint8_t source, uint8_t slot)
     enqueue(SELECT_SLOT, source, slot);
 }
 
-void request_reset(uint8_t mask)
+void request_reset(ResetMask mask)
 {
     enqueue(RESET_SETTINGS, 0, mask);
 }

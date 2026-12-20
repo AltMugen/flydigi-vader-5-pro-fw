@@ -8,6 +8,7 @@
 /* The requests that change the settings, until the files that make them
  * include this header themselves. */
 #include "system/change_queue.h"
+#include "system/modes.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -31,8 +32,8 @@ void settings_update(Inputs *inputs);
  * change_queue.h asks for more: it also puts back the mode, the slot and the
  * pairings, and restarts. */
 void request_save(uint8_t type, uint8_t key);
-void request_record_reset(uint8_t mask);
+void request_record_reset(ResetMask mask);
 bool settings_busy(void);
-void reset_records(uint8_t mask);
+void reset_records(ResetMask mask);
 
 #endif

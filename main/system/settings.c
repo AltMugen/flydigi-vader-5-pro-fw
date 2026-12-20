@@ -36,7 +36,7 @@ static struct {
      * pass. The type and the key of a save are only traced. */
     bool save_pending, reset_pending;
     uint8_t save_type, save_key;
-    uint8_t reset_mask;
+    ResetMask reset_mask;
 } state;
 
 /* During startup the record loader runs synchronously. A record that cannot
@@ -160,9 +160,10 @@ typedef struct {
     uint8_t first, count; /* the slots whose records are deleted */
 } ResetScope;
 
-static ResetScope reset_scope(uint8_t mask)
+static ResetScope reset_scope(ResetMask mask)
 {
     ResetScope scope = {.valid = true};
+    uint8_t slot = mask;
     if (mask >= RESET_WITH_PAIRING) {
         scope.global = true;
         scope.selection = true;
@@ -177,8 +178,8 @@ static ResetScope reset_scope(uint8_t mask)
         }
     } else if (mask == RESET_GLOBAL) {
         scope.global = true;
-    } else if (mask < SLOT_COUNT) {
-        scope.first = mask;
+    } else if (slot < SLOT_COUNT) {
+        scope.first = slot;
         scope.count = 1;
     } else {
         scope.valid = false;
@@ -188,7 +189,7 @@ static ResetScope reset_scope(uint8_t mask)
 
 /* Deletes the records the mask names and loads the selected slot again. The
  * mode, the selected slot and the pairings are left to reset_settings(). */
-void reset_records(uint8_t mask)
+void reset_records(ResetMask mask)
 {
     ResetScope scope = reset_scope(mask);
     if (!scope.valid)
@@ -282,7 +283,7 @@ static void reset_mode(void)
     save_record(KEY_MODE, &state.config.mode, sizeof(state.config.mode));
 }
 
-static void reset_settings(uint8_t mask)
+static void reset_settings(ResetMask mask)
 {
     trace_log("mbx F RstCfg sc=%02X", mask);
     ResetScope scope = reset_scope(mask);
@@ -376,7 +377,7 @@ void request_save(uint8_t type, uint8_t key)
     state.save_pending = true;
 }
 
-void request_record_reset(uint8_t mask)
+void request_record_reset(ResetMask mask)
 {
     state.reset_mask = mask;
     state.reset_pending = true;
@@ -398,7 +399,7 @@ static void process_config_requests(void)
         trace_log("CFG save t=%u id=%02X ok", type, key);
     }
     if (state.reset_pending) {
-        uint8_t mask = state.reset_mask;
+        ResetMask mask = state.reset_mask;
         state.reset_pending = false;
         reset_records(mask);
         trace_log("CFG rst %02X ok", mask);

@@ -54,7 +54,9 @@ typedef enum { STAGE_NORMAL, STAGE_SEQUENCE, STAGE_FACTORY } StartupStage;
 /* Why the controller goes to sleep, as begin_sleep() is told. */
 typedef enum { SLEEP_IDLE, SLEEP_USER, SLEEP_BATTERY, SLEEP_LINK, SLEEP_UNPLUGGED } SleepReason;
 
-/* What a reset request names. A value below SLOT_COUNT is one profile slot. */
+/* What a reset request names. A value below SLOT_COUNT is one profile slot. The
+ * host may send any other byte; it names nothing and is refused when the
+ * request is carried out. */
 typedef enum {
     RESET_GLOBAL = 0x80,          /* the global settings alone */
     RESET_WITH_PAIRING = 0xfd,    /* settings, every profile, the mode and the pairings */
