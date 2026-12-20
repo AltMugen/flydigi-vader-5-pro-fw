@@ -58,6 +58,45 @@ linking when its module reaches for a neighbour. Services include the board.
 The app layer includes everything and is the only place where modules meet.
 Nothing checks the board and service layers; keeping them is up to review.
 
+## Conventions
+
+New and reworked code follows these. Older code is being brought to them a
+module at a time, so not every file does yet.
+
+1. **One `.c`, one `.h` of the same name.** A header declares only what its
+   `.c` defines. The exception is a port: a core or `base` header declares
+   functions that a layer above provides, under a comment that says "provided
+   by the app".
+2. **Includes carry the directory**, `#include "driver/adc.h"`, inside the
+   file's own directory too. The order is the file's own header, the project,
+   libraries, libc.
+3. **Names.** A module's functions are `module_verb`: `transfer_start`,
+   `dock_update`. A request that is carried out later is `request_*`. A
+   predicate returns `bool` and reads as a statement. A file is named with a
+   noun for what it holds, and no two directories share a base name.
+4. **Types.** A truth value is `bool`. An enumeration is
+   `typedef enum { ... } Name;`, and signatures and the fields of RAM structs
+   use that name. A field of a wire or flash struct stays `uint8_t`, with a
+   comment that names the enumeration it holds.
+5. **Return codes.** A function returns `bool` for done or not done, or a
+   named status enumeration whose `..._OK` is 0. No bare `-3`, `2` or `0xfe`.
+6. **State.** A module's file-scope variables sit in one `static struct`.
+   Headers have no `extern` variables other than `const` tables. A getter
+   returns a pointer to `const`, and changes go through a function. A module
+   with state has an `*_init()` that a test can call again.
+7. **Numbers.** A constant has a name that carries its unit:
+   `CENTER_WINDOW_MS`, `GAIN_UNITY`. A fixed-point scale has a name. A frame or
+   a record is read through a packed struct with a `_Static_assert`, or with
+   `get_le16` and `put_le16` from `base/bytes.h`, not as `data[7]`.
+8. **Functions.** One task each, about 40 lines and three levels of nesting at
+   most. A flag parameter becomes two functions or an enumeration. Left and
+   right, or X and Y, are an array and a loop over `Side` from `base/side.h`.
+9. **No traces of the reconstruction.** A wrapper around one expression is
+   inlined, and an empty stub or a field that is only written is removed.
+10. **Comments.** Every piece of state says what it means and who changes it.
+    Every formula says where its coefficients come from. What the code does is
+    clear from its names.
+
 Setup installs Arm GCC 12.3.1, STM32F10x StdPeriph 3.5.0 and EasyFlash next to
 the checkout. Existing directories are reused. [OpenFlydigi](https://github.com/mkaliaha/openflydigi/blob/main/docs/research/vader5.md)
 provided the image URL, initial entry points and independent GPA6 protocol checks.
