@@ -107,7 +107,7 @@ void pwm_tim4_init(uint32_t frequency)
     TIM_Cmd(TIM4, ENABLE);
 }
 
-void pwm_stop(uint8_t channel)
+void pwm_stop(PwmChannel channel)
 {
     if (channel >= PWM_CHANNELS)
         return;
@@ -119,7 +119,7 @@ void pwm_stop(uint8_t channel)
         GPIO_ResetBits(GPIOB, output->gate_pin);
 }
 
-void pwm_start(uint8_t channel, uint16_t duty)
+void pwm_start(PwmChannel channel, uint16_t duty)
 {
     if (channel >= PWM_CHANNELS)
         return;

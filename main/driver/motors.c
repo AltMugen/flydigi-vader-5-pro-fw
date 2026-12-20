@@ -24,6 +24,15 @@ static inline uint16_t amplitude(uint8_t sample)
     return clipped(magnitude) ? UINT8_MAX : magnitude;
 }
 
+/* Zero duty stops a trigger channel. Grips keep running at zero. */
+static inline void trigger_pwm(PwmChannel channel, uint16_t duty)
+{
+    if (duty == 0)
+        pwm_stop(channel);
+    else
+        pwm_start(channel, duty);
+}
+
 void drive_grips(uint8_t left, uint8_t right)
 {
     pwm_start(PWM_GRIP_LEFT, left);
@@ -33,7 +42,7 @@ void drive_grips(uint8_t left, uint8_t right)
 void drive_trigger(uint8_t channel, uint16_t duty)
 {
     if (channel == PWM_TRIGGER_LEFT || channel == PWM_TRIGGER_RIGHT)
-        trigger_pwm(channel, duty);
+        trigger_pwm((PwmChannel)channel, duty);
 }
 
 void trigger_sample(uint8_t left, uint8_t right)
