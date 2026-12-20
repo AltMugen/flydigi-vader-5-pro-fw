@@ -129,8 +129,10 @@ _Static_assert(sizeof(DockStatsSnapshot) == 24, "DockStatsSnapshot size");
 enum { SUBSCRIPTIONS = 4 };
 
 typedef struct {
-    uint8_t active, group, period, elapsed;
-    uint8_t valid, size, previous[MAX_REPLY];
+    bool active;
+    uint8_t group, period, elapsed;
+    bool valid; /* previous holds a snapshot that was sent */
+    uint8_t size, previous[MAX_REPLY];
 } Subscription;
 
 static struct {
@@ -428,7 +430,7 @@ uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out,
     return 0;
 }
 
-uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
+uint8_t subscribe(uint8_t group, uint8_t period, bool enabled)
 {
     if (!find_snapshot(group))
         return DIAGNOSTIC_UNKNOWN;
@@ -440,8 +442,8 @@ uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
         Subscription *s = &state.subscriptions[i];
         if (s->active && s->group == group) {
             if (!enabled) {
-                s->active = 0;
-                s->valid = 0;
+                s->active = false;
+                s->valid = false;
                 s->size = 0;
             } else {
                 s->period = period;
@@ -457,11 +459,11 @@ uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
         return DIAGNOSTIC_NOT_READY;
 
     Subscription *s = &state.subscriptions[free_slot];
-    s->active = 1;
+    s->active = true;
     s->group = group;
     s->period = period;
     s->elapsed = 0;
-    s->valid = 0;
+    s->valid = false;
     s->size = 0;
     memset(s->previous, 0, sizeof s->previous);
     return 0;
@@ -490,7 +492,7 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
         payload[0] = s->group;
         Snapshot *read = find_snapshot(s->group);
         if (!read) {
-            s->active = 0;
+            s->active = false;
             return 0;
         }
         uint8_t size = read(payload + 1, MAX_REPLY);
@@ -499,7 +501,7 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
 
         bool changed = !s->valid || s->size != size || memcmp(s->previous, payload + 1, size) != 0;
         if (changed) {
-            s->valid = 1;
+            s->valid = true;
             s->size = size;
             memcpy(s->previous, payload + 1, size);
         }

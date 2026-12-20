@@ -89,7 +89,7 @@ static uint8_t core_request(uint8_t op, const uint8_t *request, unsigned size, u
         case CORE_SUBSCRIBE:
             if (size < REQUEST_ARGS + 3)
                 return DIAGNOSTIC_INVALID;
-            return subscribe(args[0], args[1], args[2]);
+            return subscribe(args[0], args[1], args[2] != 0);
         default:
             return DIAGNOSTIC_UNKNOWN;
     }

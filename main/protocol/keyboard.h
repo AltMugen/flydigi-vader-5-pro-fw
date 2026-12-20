@@ -2,6 +2,7 @@
 #define MAIN_KEYBOARD_H
 
 #include "input/inputs.h"
+#include <stdbool.h>
 
 static inline int8_t mouse_delta(int16_t value)
 {
@@ -13,10 +14,10 @@ static inline int8_t mouse_delta(int16_t value)
 }
 
 void start_website_shortcut(void);
-int website_shortcut(KeyboardMouse *out);
+bool website_shortcut(KeyboardMouse *out);
 void save_keyboard(const KeyboardMouse *state);
 void inject_keyboard(const KeyboardMouse *state);
-uint8_t take_keyboard(KeyboardMouse *state);
+bool take_keyboard(KeyboardMouse *state);
 uint8_t keyboard_report(uint8_t *out, uint8_t capacity);
 
 #endif

@@ -22,7 +22,7 @@ enum { STREAM_HEADER = 13, MAX_RATE_HZ = 1000, MS_PER_SECOND = 1000, NONE_RECEIV
 /* The test in tests/test_reports.py writes this struct as bytes, so its
  * layout is fixed. */
 typedef struct {
-    uint8_t active;
+    bool active;
     uint16_t rate, period;
     uint32_t deadline, last_sent;
     uint16_t sequence, sent, received, last_received;
@@ -50,7 +50,7 @@ static uint8_t start_stream(const uint8_t *args, uint32_t now, uint8_t *payload)
         rate = MAX_RATE_HZ;
 
     TestStream *s = &test_stream;
-    s->active = 1;
+    s->active = true;
     s->rate = rate;
     s->period = MS_PER_SECOND / rate;
     s->deadline = duration ? now + duration : 0;
@@ -87,7 +87,7 @@ uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
             length = start_stream(args, now, payload);
             break;
         case STREAM_STOP:
-            s->active = 0;
+            s->active = false;
             put_le16(payload + 2, s->sent);
             put_le16(payload + 4, s->received);
             length = 6;
@@ -117,7 +117,7 @@ uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
         return 0;
     uint32_t now = ticks();
     if (s->deadline && (int32_t)(now - s->deadline) >= 0) {
-        s->active = 0;
+        s->active = false;
         return 0;
     }
     if (s->last_sent && now - s->last_sent < s->period)
@@ -142,7 +142,7 @@ uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
     return REPORT_SIZE;
 }
 
-uint8_t stream_active(void)
+bool stream_active(void)
 {
     return test_stream.active;
 }

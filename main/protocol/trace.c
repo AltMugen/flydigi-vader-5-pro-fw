@@ -66,21 +66,21 @@ void trace_output(const char *format, ...)
     va_end(args);
 }
 
-uint8_t trace_read(uint8_t discard, uint8_t *frame, uint8_t capacity)
+bool trace_read(bool discard, uint8_t *frame, uint8_t capacity)
 {
     if (!ring.count)
-        return 0;
+        return false;
     if (discard) {
         ring.read_index = (ring.read_index + 1) % TRACE_COUNT;
         --ring.count;
     } else {
         if (!frame || capacity < REPORT_SIZE)
-            return 0;
+            return false;
         uint8_t index = ring.read_index;
         ring.read_index = (ring.read_index + 1) % TRACE_COUNT;
         --ring.count;
         legacy_frame(frame, LEGACY_TRACE, ring.messages[index], ring.lengths[index]);
-        return 1;
+        return true;
     }
-    return 0;
+    return false;
 }

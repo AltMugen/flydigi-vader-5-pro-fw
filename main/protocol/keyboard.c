@@ -79,7 +79,7 @@ static const KeyStroke website_keys[] = {
 };
 
 static struct {
-    uint8_t active;
+    bool active;
     uint16_t index, delay;
     uint32_t last;
     KeyboardMouse current;
@@ -87,7 +87,7 @@ static struct {
 
 void start_website_shortcut(void)
 {
-    shortcut.active = 1;
+    shortcut.active = true;
     shortcut.index = 0;
     shortcut.delay = 0;
     shortcut.last = ticks();
@@ -120,43 +120,43 @@ static void set_key(KeyboardMouse *out, uint8_t modifiers, uint8_t usage)
     out->keys[0] = usage;
 }
 
-int website_shortcut(KeyboardMouse *out)
+bool website_shortcut(KeyboardMouse *out)
 {
     if (!out || !shortcut.active)
-        return 0;
+        return false;
     uint32_t now = ticks();
     if (now - shortcut.last > 500) {
-        shortcut.active = 0;
+        shortcut.active = false;
         shortcut.index = 0;
         shortcut.delay = 0;
         memset(&shortcut.current, 0, sizeof(shortcut.current));
         set_key(out, 0, 0);
-        return 1;
+        return true;
     }
     shortcut.last = now;
     if (shortcut.delay < hold_time(shortcut.index)) {
         shortcut.delay++;
         *out = shortcut.current;
-        return 1;
+        return true;
     }
     shortcut.delay = 0;
     if (shortcut.index >= sizeof(website_keys) / sizeof(website_keys[0])) {
-        shortcut.active = 0;
+        shortcut.active = false;
         memset(&shortcut.current, 0, sizeof(shortcut.current));
         set_key(out, 0, 0);
-        return 1;
+        return true;
     }
     KeyStroke key = website_keys[shortcut.index];
     set_key(&shortcut.current, key.modifiers, key.usage);
     *out = shortcut.current;
     shortcut.index++;
-    return 1;
+    return true;
 }
 
 static struct {
     KeyboardMouse current;  /* the state of the last pass, from save_keyboard() */
     KeyboardMouse injected; /* waits for take_keyboard() while pending is set */
-    uint8_t pending;
+    bool pending;
     /* Nothing in this firmware writes these three, so the keyboard snapshot
      * reports them as zero. */
     KeyboardMouse sent;
@@ -193,16 +193,16 @@ void inject_keyboard(const KeyboardMouse *state)
         return;
     keyboard.injected = *state;
     keyboard.injected.flags &= GROUP_DESKTOP;
-    keyboard.pending = 1;
+    keyboard.pending = true;
 }
 
-uint8_t take_keyboard(KeyboardMouse *state)
+bool take_keyboard(KeyboardMouse *state)
 {
     if (!state || !keyboard.pending)
-        return 0;
+        return false;
     *state = keyboard.injected;
-    keyboard.pending = 0;
-    return 1;
+    keyboard.pending = false;
+    return true;
 }
 
 static KeyboardState keyboard_state(const KeyboardMouse *k)
