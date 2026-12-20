@@ -1,6 +1,6 @@
 #include "haptics/commands.h"
 #include "haptics/channels.h"
-#include "haptics/engine.h"
+#include "haptics/haptics.h"
 #include "haptics/notify.h"
 #include "haptics/stats.h"
 #include "haptics/stream.h"

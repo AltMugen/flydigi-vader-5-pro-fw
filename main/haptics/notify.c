@@ -1,5 +1,5 @@
 #include "haptics/notify.h"
-#include "haptics/engine.h"
+#include "haptics/haptics.h"
 #include "haptics/motor.h"
 
 static NotifyState notify;

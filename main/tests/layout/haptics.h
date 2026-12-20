@@ -1,5 +1,5 @@
 #include "haptics/channels.h"
-#include "haptics/engine.h"
+#include "haptics/haptics.h"
 #include "haptics/notify.h"
 
 static inline void layout_haptics(void)

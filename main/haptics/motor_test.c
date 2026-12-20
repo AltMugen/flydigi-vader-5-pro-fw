@@ -1,7 +1,7 @@
 #include "haptics/motor_test.h"
 #include "haptics/channels.h"
 #include "haptics/commands.h"
-#include "haptics/engine.h"
+#include "haptics/haptics.h"
 #include "haptics/units.h"
 
 typedef enum { OFF, MANUAL, SWEEP } TestState;

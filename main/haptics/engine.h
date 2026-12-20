@@ -1,30 +1,7 @@
 #ifndef MAIN_HAPTICS_ENGINE_H
 #define MAIN_HAPTICS_ENGINE_H
 
-#include "base/frame.h"
-#include <stdbool.h>
-
-enum { UPDATE_TRIGGERS = 1, UPDATE_GRIPS = 2, UPDATE_ALL = 0xff };
-
-/* haptics_update()'s own state. */
-typedef struct {
-    uint32_t report_ms; /* ms since the motor statistics were last traced */
-    /* Kept from the factory image, unused: nothing in the firmware sets paused,
-     * so the 250 ms hold-off it starts from pause_start never runs. */
-    uint8_t paused;
-    uint32_t pause_start;
-} HapticEngine;
-
-void haptics_init(void);
-/* active: a host is using the controller. Without one nothing plays and a
- * pulse that was running or requested is dropped. */
-void haptics_update(Inputs *inputs, uint32_t elapsed, bool active);
-
-void test_grips(uint8_t left, uint8_t right);
-void reset_stream_inputs(void);
-void test_stream_gains(uint8_t lt, uint8_t rt, uint8_t left, uint8_t right);
-void stop_test_motors(void);
-
-void reload_effects(uint8_t group);
+/* The engine is in haptics.c. This name is what system/ still includes. */
+#include "haptics/haptics.h"
 
 #endif
