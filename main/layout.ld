@@ -46,7 +46,8 @@ SECTIONS
     .data :
     {
         *(.data*)
-        . = ALIGN(4);
+        /* As .bss, which follows in the same segment without a gap. */
+        . = ALIGN(8);
         _edata = .;
     } > RAM AT> FLASH :data
 
