@@ -2,6 +2,7 @@
  * three legacy reports made from them. */
 #include "protocol/legacy.h"
 #include "protocol/keyboard.h"
+#include "base/bytes.h"
 #include <string.h>
 
 /* The legacy input queries read a snapshot saved by the scheduler. */
@@ -11,14 +12,12 @@ static uint8_t legacy_controls[12];
 static uint8_t legacy_feedback[4];
 static uint8_t legacy_keyboard[8];
 
-static uint8_t previous_key, previous_buttons, previous_consumer;
-static uint16_t previous_system;
+/* What the keyboard report said last, to tell a release from a press. */
+static uint16_t previous_key, previous_consumer, previous_system;
+static uint8_t previous_buttons;
 
-static void put16(uint8_t *out, uint16_t value)
-{
-    out[0] = value;
-    out[1] = value >> 8;
-}
+/* The first byte of the keyboard report: which device the transition is on. */
+enum { EVENT_KEY = 1, EVENT_MOUSE_BUTTON = 2, EVENT_CONSUMER = 3, EVENT_SYSTEM = 4 };
 
 static uint8_t first_change(uint8_t changed)
 {
@@ -30,17 +29,40 @@ static uint8_t first_change(uint8_t changed)
     return 0;
 }
 
+/* A key that is held is reported as pressed. With none held, the key of the
+ * frame before is reported as released. */
+static void key_transition(uint8_t *event, uint8_t kind, uint16_t held, uint16_t *previous)
+{
+    event[0] = kind;
+    event[1] = held != 0;
+    put_le16(event + 2, held ? held : *previous);
+    *previous = held;
+}
+
+/* Report just the lowest changed bit, but remember every button. */
+static void button_transition(uint8_t *event, uint8_t buttons)
+{
+    uint8_t mask = first_change(buttons ^ previous_buttons);
+    if (mask) {
+        event[0] = EVENT_MOUSE_BUTTON;
+        event[1] = (buttons & mask) != 0;
+        event[2] = mask;
+        event[3] = buttons;
+    }
+    previous_buttons = buttons;
+}
+
 /* Controls and motor feedback describe the current frame. Keyboard and
  * system reports encode a single transition since the previous frame. */
 void update_legacy_reports(const Inputs *inputs)
 {
     const Controls *c = &inputs->controls;
     const MappedControls *m = &c->mapped;
-    put16(legacy_controls + 0, m->buttons);
-    put16(legacy_controls + 2, m->sticks[0]);
-    put16(legacy_controls + 4, m->sticks[1]);
-    put16(legacy_controls + 6, m->sticks[2]);
-    put16(legacy_controls + 8, m->sticks[3]);
+    put_le16(legacy_controls + 0, m->buttons);
+    put_le16(legacy_controls + 2, m->sticks[0]);
+    put_le16(legacy_controls + 4, m->sticks[1]);
+    put_le16(legacy_controls + 6, m->sticks[2]);
+    put_le16(legacy_controls + 8, m->sticks[3]);
     legacy_controls[10] = m->lt;
     legacy_controls[11] = m->rt;
     legacy_feedback[0] = m->left;
@@ -53,65 +75,19 @@ void update_legacy_reports(const Inputs *inputs)
     uint8_t flags = k->flags;
     memset(event, 0, sizeof legacy_keyboard);
     if (flags & KEYBOARD) {
-        uint8_t key, down;
-        if (k->keys[0]) {
-            key = k->keys[0];
-            down = 1;
-        } else {
-            key = previous_key;
-            down = 0;
-        }
-        previous_key = k->keys[0];
-        event[0] = 1;
-        event[1] = down;
-        event[2] = key;
+        key_transition(event, EVENT_KEY, k->keys[0], &previous_key);
         event[3] = k->modifiers;
     } else if (flags & MOUSE) {
-        /* Report just the lowest changed bit, but remember every button. */
-        uint8_t changed = k->mouse_buttons ^ previous_buttons;
-        uint8_t mask = first_change(changed);
-        if (mask) {
-            event[0] = 2;
-            event[1] = (k->mouse_buttons & mask) != 0;
-            event[2] = mask;
-            event[3] = k->mouse_buttons;
-        }
-        previous_buttons = k->mouse_buttons;
+        button_transition(event, k->mouse_buttons);
     } else if (flags & CONSUMER_CONTROL) {
-        uint8_t key, down;
-        if (k->consumer_keys) {
-            key = k->consumer_keys;
-            down = 1;
-        } else {
-            key = previous_consumer;
-            down = 0;
-        }
-        previous_consumer = k->consumer_keys;
-        event[0] = 3;
-        event[1] = down;
-        event[2] = key;
+        key_transition(event, EVENT_CONSUMER, k->consumer_keys, &previous_consumer);
     } else if (flags & SYSTEM_CONTROL) {
-        uint16_t key;
-        uint8_t down;
-        if (!k->system_keys) {
-            key = previous_system;
-            down = 0;
-        } else {
-            key = k->system_keys;
-            down = 1;
-        }
-        previous_system = k->system_keys;
-        event[0] = 4;
-        event[1] = down;
-        put16(event + 2, key);
+        key_transition(event, EVENT_SYSTEM, k->system_keys, &previous_system);
     }
 
     event[4] = mouse_delta(k->dx);
     event[5] = mouse_delta(k->dy);
-    uint8_t moving = 0;
-    if ((k->dx | k->dy) != 0)
-        moving = 1;
-    event[6] = moving;
+    event[6] = (k->dx | k->dy) != 0;
     save_keyboard(k);
 }
 
