@@ -1,6 +1,7 @@
 #ifndef MAIN_GYRO_H
 #define MAIN_GYRO_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
@@ -8,7 +9,11 @@ typedef struct {
     int16_t minimum[3], maximum[3];
     uint32_t stable_ms;
     uint16_t startup_count, startup_ms, count, elapsed_ms, adjustments;
-    uint8_t ready, changed, reported, calibrating, complete;
+    bool ready;       /* there is a bias, learned or loaded */
+    bool changed;     /* a bias was learned and gyro_take_change() has not taken it yet */
+    bool reported;    /* the first learned bias has been announced; later ones are not */
+    bool calibrating; /* between gyro_begin() and gyro_end() */
+    bool complete;    /* a bias was learned since gyro_begin() */
 } GyroCalibration;
 
 /* The bias is held in gyro counts with GYRO_Q fractional bits, so that an
@@ -24,14 +29,14 @@ static inline int16_t gyro_round(int32_t value)
 }
 
 void gyro_reset(GyroCalibration *gyro);
-uint8_t gyro_ready(const GyroCalibration *gyro);
+bool gyro_ready(const GyroCalibration *gyro);
 void gyro_offsets(const GyroCalibration *gyro, int16_t *bias, int16_t *accel);
 void gyro_load(GyroCalibration *gyro, const int16_t *bias, const int16_t *accel);
-uint8_t gyro_take_change(GyroCalibration *gyro);
+bool gyro_take_change(GyroCalibration *gyro);
 uint16_t gyro_adjustments(const GyroCalibration *gyro);
 void gyro_begin(GyroCalibration *gyro);
 void gyro_end(GyroCalibration *gyro);
-uint8_t gyro_complete(const GyroCalibration *gyro);
+bool gyro_complete(const GyroCalibration *gyro);
 void gyro_process(GyroCalibration *gyro, const int16_t *raw, const int16_t *accel,
                   int16_t *filtered, int16_t *out_accel, uint16_t ms);
 
