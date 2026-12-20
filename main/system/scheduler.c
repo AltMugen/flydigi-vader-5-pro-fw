@@ -12,9 +12,11 @@
 #include "driver/monitor.h"
 #include "haptics/engine.h"
 #include "haptics/motor.h"
+#include "input/calibration.h"
 #include "input/inputs.h"
 #include "lighting/display.h"
 #include "lighting/indication.h"
+#include "mapping/curves.h"
 #include "protocol/companion.h"
 #include "protocol/controller.h"
 #include "protocol/dock.h"
@@ -29,10 +31,21 @@ static uint8_t *flag_5ms, *flag_10ms;
 static Inputs inputs;
 static uint32_t uptime;
 
+/* The sticks follow two settings that calibration does not own. */
+static void calibrate(uint16_t elapsed)
+{
+    CalibrationOptions options = {
+        .auto_center = settings()->global.auto_center,
+        .clamp_left = curves.left.options.clamp,
+        .clamp_right = curves.right.options.clamp,
+    };
+    calibration_update(elapsed, &inputs, &options);
+}
+
 static void run_gamepad(uint16_t elapsed, int companion, int raw)
 {
     process_inputs(&inputs);
-    calibration_update(elapsed, &inputs);
+    calibrate(elapsed);
     shortcuts_step(elapsed, &inputs);
     if (!raw) {
         mapping_update(elapsed, &inputs);
@@ -131,7 +144,7 @@ void scheduler_step(void)
                 break;
             case STATE_FACTORY:
                 process_inputs(&inputs);
-                calibration_update(elapsed, &inputs);
+                calibrate(elapsed);
                 shortcuts_step(elapsed, &inputs);
                 test_update(elapsed, &inputs);
                 save_inputs(&inputs);

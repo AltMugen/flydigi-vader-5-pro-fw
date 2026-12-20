@@ -14,13 +14,6 @@ haptics/motor.c driver/delay.h
 haptics/stream.c driver/delay.h
 haptics/triggers.c driver/motors.h
 haptics/triggers.c driver/pins.h
-input/calibration.c lighting/indication.h
-input/calibration.c system/settings.h
-input/calibration.h haptics/pulse.h
-input/calibration_update.c lighting/indication.h
-input/calibration_update.c mapping/curves.h
-input/calibration_update.c protocol/signals.h
-input/calibration_update.c system/settings.h
 input/inputs.h driver/board.h
 input/mode.c system/status.h
 input/process.c driver/delay.h

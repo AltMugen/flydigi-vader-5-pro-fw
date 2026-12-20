@@ -2,9 +2,10 @@
 #define MAIN_CALIBRATION_H
 
 #include "gyro.h"
-#include "haptics/pulse.h"
+#include "inputs.h"
 #include "stick.h"
 #include "triggers.h"
+#include <stdbool.h>
 
 enum { STICK_SIGNATURE = 0xca1c, GYRO_SIGNATURE = 0x1ca1 };
 
@@ -57,13 +58,23 @@ void save_stick_calibration(void);
 void save_gyro_calibration(void);
 void calibration_finish(void);
 
-/* Both calibration paths load this shared cue with a word-aligned LDM. */
-extern const _Alignas(uint32_t) Pulse calibration_pulse;
+/* What the caller tells each update: two settings that shape the sticks. */
+typedef struct {
+    uint8_t auto_center;
+    bool clamp_left, clamp_right;
+} CalibrationOptions;
 
-static inline void signal_calibration(void)
-{
-    Pulse pulse = calibration_pulse;
-    play_pulse(pulse);
-}
+void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationOptions *options);
+
+/* What calibration needs from the rest of the firmware and does not do
+ * itself: show that it is running, give the cue that marks its start and
+ * end, keep a record, and report a factory run to the host. The three
+ * functions above that read and publish the records belong here too. */
+enum { CALIBRATION_STICKS = 1, CALIBRATION_GYRO = 2 };
+void calibration_indicate(uint8_t active);
+void calibration_cue(void);
+void calibration_save(uint8_t record, const void *data, uint16_t size);
+void calibration_factory_result(uint8_t status, uint8_t error, uint8_t covered,
+                                uint8_t centered_axes, uint8_t gyro_ok);
 
 #endif

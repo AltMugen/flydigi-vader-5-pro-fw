@@ -1,10 +1,6 @@
 #include "calibration.h"
-#include "lighting/indication.h"
 #include "base/trace.h"
-#include "system/settings.h"
 #include <string.h>
-
-const _Alignas(uint32_t) Pulse calibration_pulse = {0, 64, 64, 300, 0, 1};
 
 static StickRecord stick_data;
 static GyroRecord gyro_data;
@@ -39,8 +35,8 @@ void calibration_begin(void)
     gyro_offsets(&calibration.gyro, calibration.bias, calibration.accel);
     calibration.active = 1;
     calibration.remaining_ms = 60000;
-    indicate_calibration(1);
-    signal_calibration();
+    calibration_indicate(1);
+    calibration_cue();
     trace_log("cal enter");
     queue_notice("CAL_BEGIN");
 }
@@ -60,8 +56,8 @@ void calibration_cancel(void)
     }
     calibration.active = 0;
     calibration.remaining_ms = 0;
-    indicate_calibration(0);
-    signal_calibration();
+    calibration_indicate(0);
+    calibration_cue();
     trace_log("cal timeout");
     queue_notice("CAL_TIMEOUT");
 }
@@ -124,7 +120,7 @@ void save_stick_calibration(void)
         trace_log("cal stick invalid");
         return;
     }
-    update_record(1, &stick_data, sizeof stick_data, 0);
+    calibration_save(CALIBRATION_STICKS, &stick_data, sizeof stick_data);
 }
 
 void save_gyro_calibration(void)
@@ -135,7 +131,7 @@ void save_gyro_calibration(void)
     if (old->signature == GYRO_SIGNATURE)
         gyro_data.revision = old->revision;
     gyro_offsets(&calibration.gyro, gyro_data.bias, gyro_data.accel);
-    update_record(2, &gyro_data, sizeof gyro_data, 0);
+    calibration_save(CALIBRATION_GYRO, &gyro_data, sizeof gyro_data);
 }
 
 void calibration_finish(void)
@@ -159,8 +155,8 @@ void calibration_finish(void)
     save_gyro_calibration();
     calibration.active = 0;
     calibration.remaining_ms = 0;
-    indicate_calibration(0);
-    signal_calibration();
+    calibration_indicate(0);
+    calibration_cue();
     queue_notice("CAL_END");
 
     int32_t center[4], low[4], high[4];

@@ -114,7 +114,6 @@ uint8_t mode_changes(void);
 int imu_init(void);
 void imu_sample(Inputs *inputs);
 
-void calibration_update(uint16_t ms, Inputs *inputs);
 void mapping_update(uint16_t elapsed, Inputs *inputs);
 void test_update(uint16_t elapsed, Inputs *inputs);
 

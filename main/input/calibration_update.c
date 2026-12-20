@@ -1,10 +1,6 @@
 #include "calibration.h"
 #include "inputs.h"
-#include "lighting/indication.h"
-#include "mapping/curves.h"
 #include "base/trace.h"
-#include "protocol/signals.h"
-#include "system/settings.h"
 #include "base/ram_code.h"
 #include <string.h>
 
@@ -58,13 +54,13 @@ static inline void accept_factory(void)
     stick_limits(&calibration.sticks, record.minimum, record.maximum, record.center, NULL, NULL);
     trigger_limits(&calibration.sticks, &record.lt_min, &record.lt_max, &record.rt_min,
                    &record.rt_max);
-    update_record(1, &record, sizeof record, 0);
+    calibration_save(CALIBRATION_STICKS, &record, sizeof record);
 }
 
 static inline void end_factory(void)
 {
     if (calibration.active != 1 || !calibration.factory) {
-        signal_factory_result(5, 0, 0, 0, 0);
+        calibration_factory_result(5, 0, 0, 0, 0);
         return;
     }
 
@@ -103,10 +99,10 @@ static inline void end_factory(void)
     calibration.factory = 0;
     calibration.active = 0;
     calibration.remaining_ms = 0;
-    indicate_calibration(0);
-    signal_calibration();
+    calibration_indicate(0);
+    calibration_cue();
     queue_notice("FACT_CAL_END %u", error);
-    signal_factory_result(0, error, calibration.coverage, mask, gyro_ok);
+    calibration_factory_result(0, error, calibration.coverage, mask, gyro_ok);
 }
 
 static inline void handle_requests(void)
@@ -177,7 +173,7 @@ static inline int16_t invert_axis(int16_t value)
     return (int16_t)(value == INT16_MIN ? INT16_MAX : -value);
 }
 
-static inline void process_axes(Inputs *inputs, uint16_t ms)
+static inline void process_axes(Inputs *inputs, uint16_t ms, const CalibrationOptions *options)
 {
     Controls *out = &inputs->controls;
     int16_t sticks[4] = {(int16_t)inputs->axes.lx, (int16_t)inputs->axes.ly,
@@ -216,10 +212,10 @@ static inline void process_axes(Inputs *inputs, uint16_t ms)
         stick_center_mask(&calibration.sticks, 0);
     }
 
-    stick_auto_center(&calibration.sticks, settings()->global.auto_center);
+    stick_auto_center(&calibration.sticks, options->auto_center);
     process_sticks(&calibration.sticks, sticks, filtered, ms);
     if (!calibration.active) {
-        stick_apply_radius(curves.left.options.clamp, curves.right.options.clamp, filtered);
+        stick_apply_radius(options->clamp_left, options->clamp_right, filtered);
         if (inputs->left_analog)
             compensate_left(out->lt, filtered, filtered + 1);
         if (inputs->right_analog)
@@ -246,7 +242,7 @@ static inline void store_bias(void)
     } else {
         learned_bias.revision = 1;
     }
-    update_record(2, &learned_bias, sizeof learned_bias, 0);
+    calibration_save(CALIBRATION_GYRO, &learned_bias, sizeof learned_bias);
 }
 
 static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)
@@ -343,7 +339,7 @@ static inline void update_coverage(uint16_t ms)
     }
 }
 
-RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs)
+RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationOptions *options)
 {
     handle_requests();
     if (!ms)
@@ -351,7 +347,7 @@ RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs)
 
     if (inputs) {
         if (inputs->axes_valid)
-            process_axes(inputs, ms);
+            process_axes(inputs, ms, options);
         inputs->controls.imu_valid = inputs->imu_valid ? process_motion(inputs, ms) : 0;
         inputs->changed = detect_activity(&inputs->controls);
     }

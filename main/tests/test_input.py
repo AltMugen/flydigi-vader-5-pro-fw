@@ -319,8 +319,12 @@ def check_calibration_update(fw):
         fw.stub(entry, lambda: None, 0)
     fw.call(sym("calibration_init"), limit=10000)
 
+    # CalibrationOptions: no auto-centering and neither stick clamped to a circle.
+    options = BUFFER + 0x4000
+    fw.cpu.mem_write(options, bytes(3))
+
     def tick(ms, inputs=0):
-        fw.call(sym("calibration_update"), ms, inputs, limit=12000)
+        fw.call(sym("calibration_update"), ms, inputs, options, limit=12000)
 
     def remaining():
         return struct.unpack("<I", fw.cpu.mem_read(context + field("Calibration.remaining_ms"), 4))[0]
