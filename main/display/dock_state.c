@@ -50,7 +50,8 @@ static void take_connection(const uint8_t *data)
 
 bool dock_state_take_event(bool *lights)
 {
-    uint8_t type, size, data[sizeof dock.frame];
+    DockEventType type;
+    uint8_t size, data[sizeof dock.frame];
 
     *lights = false;
     if (!dock_active() || !next_dock_event(&type, data, sizeof data, &size))

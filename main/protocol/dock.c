@@ -141,7 +141,7 @@ bool dock_active(void)
     return dock.count != 0;
 }
 
-bool next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length)
+bool next_dock_event(DockEventType *type, uint8_t *data, uint8_t capacity, uint8_t *length)
 {
     if (!dock.count)
         return false;
