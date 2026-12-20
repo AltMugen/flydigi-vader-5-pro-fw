@@ -5,26 +5,33 @@
 #include <stdio.h>
 #include <string.h>
 
-static char messages[8][27];
-static uint8_t read_index, write_index, count;
+enum { NOTICE_SLOTS = 8 };
+
+/* Lines of text waiting to go to the host, oldest first. queue_notice() adds
+ * one, or drops it when all the slots are taken; send_notice() sends one a pass. */
+static struct {
+    char messages[NOTICE_SLOTS][MAX_REPLY + 1];
+    uint8_t read_index, write_index, count;
+} notices;
 
 void queue_notice(const char *format, ...)
 {
-    if (count >= 8)
+    if (notices.count >= NOTICE_SLOTS)
         return;
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(messages[write_index], sizeof messages[0], format, args);
+    (void)vsnprintf(notices.messages[notices.write_index], sizeof notices.messages[0], format,
+                    args);
     va_end(args);
-    write_index = (write_index + 1) % 8;
-    ++count;
+    notices.write_index = (notices.write_index + 1) % NOTICE_SLOTS;
+    ++notices.count;
 }
 
 void send_notice(void)
 {
-    if (!count)
+    if (!notices.count)
         return;
-    const char *message = messages[read_index];
+    const char *message = notices.messages[notices.read_index];
     uint8_t frame[REPORT_SIZE] = {0};
     start_frame(frame, 0x21);
     frame[3] = 1;
@@ -40,6 +47,6 @@ void send_notice(void)
     } while (p != end);
     frame[REPORT_SIZE - 1] = sum;
     post_frame(0, frame, 1);
-    read_index = (read_index + 1) % 8;
-    --count;
+    notices.read_index = (notices.read_index + 1) % NOTICE_SLOTS;
+    --notices.count;
 }
