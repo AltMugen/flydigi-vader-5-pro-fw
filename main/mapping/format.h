@@ -70,7 +70,7 @@ static inline Cursor cursor_at(const uint8_t *data, unsigned size)
 
 static inline const uint8_t *take(Cursor *cursor, unsigned length)
 {
-    if ((unsigned)(cursor->end - cursor->at) < length)
+    if (cursor->at > cursor->end || (unsigned)(cursor->end - cursor->at) < length)
         return NULL;
     const uint8_t *bytes = cursor->at;
     cursor->at += length;

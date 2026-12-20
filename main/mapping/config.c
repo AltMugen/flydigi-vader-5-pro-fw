@@ -13,56 +13,49 @@ static StickZones right_zones[16];
 /* The loader keeps the original blob for as long as the slot is active. */
 #define CONFIG_END ((const uint8_t *)(mapping_config.size + mapping_config.address))
 
-static uint16_t read_le16(const uint8_t *src)
+static void read_bindings(Activator *key, const uint8_t *record, unsigned width)
 {
-    return src[0] | (uint16_t)src[1] << 8;
-}
-
-static bool have_byte(const uint8_t *data, unsigned pos, const uint8_t *end)
-{
-    return data + pos + 1 <= end;
-}
-
-static void read_bindings(Activator *key, const uint8_t *data, unsigned pos, uint8_t width,
-                          uint8_t binding_size)
-{
-    key->source = data[pos];
-    key->count = data[pos + 1];
-
-    for (uint8_t j = 0; j < key->count && j < 5; ++j) {
-        BindingAction *binding = &key->bindings[j];
-        unsigned index = pos + XMUL_ACTIVATOR + j * binding_size;
-        const uint8_t *src = (const uint8_t *)((uintptr_t)data + index);
-        binding->when = *src;
-        memset(&binding->action, 0, sizeof binding->action);
-        memcpy(&binding->action, src + 1, width);
-    }
-    for (uint8_t j = key->count; j < 5; ++j) {
-        key->bindings[j].when = 0;
-        memset(&key->bindings[j].action, 0, sizeof(Action));
+    memset(key, 0, sizeof *key);
+    key->source = record[0];
+    key->count = record[1];
+    for (uint8_t i = 0; i < key->count; ++i) {
+        const uint8_t *binding = record + XMUL_ACTIVATOR + i * (width + 1);
+        key->bindings[i].when = binding[0];
+        memcpy(&key->bindings[i].action, binding + 1, width);
     }
 }
 
-static inline void read_stick(StickZones *stick, uint8_t mode, uint8_t count, const uint8_t *data,
-                              unsigned base, unsigned width, unsigned stride)
+static void read_macro(Macro *macro, const uint8_t *record, unsigned width)
 {
-    stick->mode = mode;
-    stick->count = count;
-    if (!count)
-        return;
+    memset(macro, 0, sizeof *macro);
+    macro->id = record[0];
+    macro->mode = record[1];
+    macro->interval = read_u16(record + 2);
+    macro->count = record[4];
+    macro->flags = record[5];
+    for (uint8_t i = 0; i < macro->count; ++i) {
+        const uint8_t *step = record + XMUL_MACRO + i * (width + 3);
+        macro->steps[i].event = step[0];
+        memcpy(&macro->steps[i].action, step + 1, width);
+        macro->steps[i].time = read_u16(step + 1 + width);
+        index_layer(&macro->steps[i].action);
+    }
+}
 
-    unsigned i = 0;
-    uintptr_t cursor = (uintptr_t)data + base + 3;
-    do {
-        const uint8_t *record = (const uint8_t *)cursor;
+/* The table is the mode, the count and eight zone slots. */
+static void read_stick(StickZones *stick, const uint8_t *table, unsigned width)
+{
+    stick->mode = table[0];
+    stick->count = table[1];
+    for (uint8_t i = 0; i < stick->count; ++i) {
+        const uint8_t *record = table + 2 + i * (width + 3);
         StickZone *zone = &stick->zones[i];
         zone->low = record[0];
         zone->high = record[1];
         zone->sector = record[2];
         memset(&zone->action, 0, sizeof zone->action);
         memcpy(&zone->action, record + 3, width);
-        cursor += stride;
-    } while (++i < count);
+    }
 }
 
 static void mark_event(uint8_t when, uint8_t source, uint32_t bit)
@@ -149,52 +142,123 @@ static void reset_index(void)
     layer.features = 0;
 }
 
-static int check_macro_size(const uint8_t *next, const uint8_t *end)
+static bool has_special_action(const Action *action)
 {
-    return next <= end ? 0 : -1;
-}
-
-static bool trigger_enabled(uint8_t flag)
-{
-    if (flag)
-        return true;
-    return false;
-}
-
-static bool fits_layer(const uint8_t *next, const uint8_t *end)
-{
-    if (next > end)
-        return false;
-    return true;
-}
-
-static Activator *first_activator(void)
-{
-    if (!layer.activator_count)
-        return NULL;
-
-    return layer.activators;
-}
-
-static unsigned read_keys(const uint8_t *data, unsigned pos, unsigned width, unsigned binding_size)
-{
-    for (uint16_t i = 0; i < layer.activator_count && i < XMUL_MAX_ACTIVATORS; ++i) {
-        Activator *key = &layer.activators[i];
-        read_bindings(key, data, pos, width, binding_size);
-        pos += XMUL_ACTIVATOR + key->count * binding_size;
+    switch (action->type) {
+        case ACTION_KEY:
+        case ACTION_MOUSE:
+        case ACTION_MEDIA:
+        case ACTION_TURBO:
+        case ACTION_SHIFT:
+        case ACTION_LAYER:
+        case ACTION_MACRO:
+        case ACTION_MOVE:
+        case ACTION_SCROLL:
+        case ACTION_LEFT_STICK:
+        case ACTION_RIGHT_STICK:
+        case ACTION_LEFT_TRIGGER:
+        case ACTION_RIGHT_TRIGGER:
+        case ACTION_MOTION:
+            return true;
+        default:
+            return false;
     }
-    return pos;
 }
 
-static bool has_zones(uint8_t version)
+static void index_key(const Activator *key)
 {
-    if (version < 7)
-        return false;
-    return true;
+    unsigned source = key->source;
+    if (source >= KEY_COUNT)
+        return;
+    uint32_t bit = 1u << source;
+    layer.mapped |= bit;
+    for (uint8_t i = 0; i < key->count; ++i) {
+        const BindingAction *binding = &key->bindings[i];
+        index_layer(&binding->action);
+        if (has_special_action(&binding->action))
+            layer.special |= bit;
+        mark_event(binding->when, source, bit);
+    }
+}
+
+static void read_trigger(const TriggerSection *section, unsigned width, uint8_t *enabled,
+                         const TriggerZone **zones, uint8_t *count)
+{
+    *enabled = section->enabled;
+    if (section->zones) {
+        *zones = index_triggers(section->zones, section->count, width);
+        *count = section->count;
+    }
+}
+
+static const StickZones *expand_stick(const StickSection *section, unsigned width, StickZones *pool,
+                                      uint8_t *next)
+{
+    if (!section->table || section->table[1] > XMUL_STICK_ZONES)
+        return NULL;
+    StickZones *stick = &pool[(*next)++ % 16];
+    read_stick(stick, section->table, width);
+    return stick;
 }
 
 /* Only one layer is expanded at a time. Changing layers replays the slot
- * from the addresses collected by load_mapping(). */
+ * from the addresses collected by load_mapping(), which has already
+ * refused a layer that does not fit. */
+static bool expand_layer(Cursor *cursor, unsigned version)
+{
+    LayerHeader header;
+    if (!take_layer(cursor, &header))
+        return false;
+    if (header.activators > XMUL_MAX_ACTIVATORS || header.macros > XMUL_MAX_MACROS)
+        return false;
+    layer.id = header.id;
+    layer.mode = header.mode;
+    layer.activator_count = header.activators;
+    layer.macro_count = header.macros;
+
+    /* XMUL 8 adds the fourth action byte. */
+    unsigned width = action_size(version);
+    reset_index();
+
+    memset(layer.activators, 0, sizeof layer.activators);
+    for (uint16_t i = 0; i < header.activators; ++i) {
+        const uint8_t *record = take_activator(cursor, version);
+        if (!record || record[1] > XMUL_MAX_BINDINGS)
+            return false;
+        read_bindings(&layer.activators[i], record, width);
+        index_key(&layer.activators[i]);
+    }
+
+    memset(layer.macros, 0, sizeof layer.macros);
+    memset((void *)layer.macro_index, 0, sizeof layer.macro_index);
+    for (uint16_t i = 0; i < header.macros; ++i) {
+        const uint8_t *record = take_macro(cursor, version);
+        if (!record || record[4] > XMUL_MAX_STEPS)
+            return false;
+        layer.features |= FEATURE_MACROS;
+        layer.actions |= 1u << 6;
+        read_macro(&layer.macros[i], record, width);
+        layer.macro_index[i] = &layer.macros[i];
+    }
+
+    /* The zone section was added in XMUL 7. */
+    if (version >= 7) {
+        ZoneSections zones;
+        if (!take_zones(cursor, version, &zones))
+            return false;
+        read_trigger(&zones.trigger[0], width, &layer.lt_enabled, &layer.lt, &layer.lt_count);
+        read_trigger(&zones.trigger[1], width, &layer.rt_enabled, &layer.rt, &layer.rt_count);
+        layer.left_enabled = zones.stick[0].enabled;
+        layer.left = expand_stick(&zones.stick[0], width, left_zones, &next_left);
+        layer.right_enabled = zones.stick[1].enabled;
+        layer.right = expand_stick(&zones.stick[1], width, right_zones, &next_right);
+    }
+
+    index_zones();
+    index_modifiers();
+    return true;
+}
+
 static int rebuild_layer(uint8_t id)
 {
     if (id >= mapping_config.layer_count)
@@ -203,192 +267,10 @@ static int rebuild_layer(uint8_t id)
     const uint8_t *data = mapping_config.layers[id];
     if (!data) {
         clear_layer();
-    } else if (data + XMUL_LAYER > CONFIG_END) {
-        return 0;
-    } else {
-        layer.id = data[0];
-        layer.mode = data[1];
-        layer.activator_count = data[2] | ((uint16_t)data[3] << 8);
-        layer.macro_count = data[4] | ((uint16_t)data[5] << 8);
-
-        /* XMUL 8 adds the fourth action byte. Step and stick zone records
-         * both carry three more bytes than the action itself. */
-        unsigned width = action_size(mapping_config.version);
-        unsigned binding_size = width + 1;
-        uint8_t stride = binding_size + 2;
-        reset_index();
-
-        unsigned pos = XMUL_LAYER;
-        if (first_activator()) {
-            if (layer.activator_count > XMUL_MAX_ACTIVATORS) {
-                layer.activator_count = XMUL_MAX_ACTIVATORS;
-            }
-
-            pos = read_keys(data, pos, width, binding_size);
-            for (uint16_t i = 0; i < layer.activator_count && i < XMUL_MAX_ACTIVATORS; ++i) {
-                const Activator *key = &layer.activators[i];
-                unsigned source = key->source;
-                if (source < KEY_COUNT) {
-                    uint32_t bit = 1u << source;
-                    layer.mapped |= bit;
-                    for (uint8_t j = 0; j < key->count; ++j) {
-                        const BindingAction *binding = &key->bindings[j];
-                        uint8_t when = binding->when;
-                        index_layer(&binding->action);
-                        switch (binding->action.type) {
-                            case ACTION_KEY:
-                            case ACTION_MOUSE:
-                            case ACTION_MEDIA:
-                            case ACTION_TURBO:
-                            case ACTION_SHIFT:
-                            case ACTION_LAYER:
-                            case ACTION_MACRO:
-                            case ACTION_MOVE:
-                            case ACTION_SCROLL:
-                            case ACTION_LEFT_STICK:
-                            case ACTION_RIGHT_STICK:
-                            case ACTION_LEFT_TRIGGER:
-                            case ACTION_RIGHT_TRIGGER:
-                            case ACTION_MOTION:
-                                layer.special |= bit;
-                                break;
-                            default:
-                                break;
-                        }
-                        mark_event(when, source, bit);
-                    }
-                }
-            }
-
-            for (uint16_t i = layer.activator_count; i < XMUL_MAX_ACTIVATORS; ++i)
-                memset(&layer.activators[i], 0, sizeof(Activator));
-        } else {
-            memset(layer.activators, 0, sizeof layer.activators);
-        }
-
-        if (layer.macro_count) {
-            const uint8_t *end = CONFIG_END;
-            uint16_t i = 0;
-            do {
-                if (check_macro_size(data + pos + XMUL_MACRO, end) < 0)
-                    return 0;
-
-                Macro *macro = &layer.macros[i];
-                memset(macro, 0, sizeof *macro);
-                const uint8_t *header = data + pos;
-                macro->id = header[0];
-                macro->mode = header[1];
-                macro->interval = read_le16(header + 2);
-                uint8_t count = header[4];
-                macro->count = count;
-                macro->flags = header[5];
-                if (count > 32)
-                    return 0;
-                if (check_macro_size(data + pos + XMUL_MACRO + stride * count, end) < 0)
-                    return 0;
-
-                layer.features |= FEATURE_MACROS;
-                layer.actions |= 1u << 6;
-                for (uint8_t j = 0; j < count; ++j) {
-                    const uint8_t *record = header + XMUL_MACRO + j * stride;
-                    macro->steps[j].event = record[0];
-                    memset(&macro->steps[j].action, 0, sizeof macro->steps[j].action);
-                    memcpy(&macro->steps[j].action, record + 1, width);
-                    macro->steps[j].time = read_le16(record + binding_size);
-                    index_layer(&macro->steps[j].action);
-                    count = macro->count;
-                }
-                layer.macro_index[i] = macro;
-                pos += XMUL_MACRO + macro->count * stride;
-            } while (++i < layer.macro_count && i < 16);
-            for (uint16_t i = layer.macro_count; i < 16; ++i) {
-                memset(&layer.macros[i], 0, sizeof(Macro));
-                layer.macro_index[i] = NULL;
-            }
-        } else {
-            memset(layer.macros, 0, sizeof layer.macros);
-            memset((void *)layer.macro_index, 0, sizeof layer.macro_index);
-        }
-
-        /* The zone section was added in XMUL 7. */
-        if (has_zones(mapping_config.version)) {
-            const uint8_t *end = CONFIG_END;
-            if (data + pos + 1 <= end) {
-                layer.lt_enabled = data[pos++];
-                if (layer.lt_enabled && have_byte(data, pos, end)) {
-                    uint8_t count = data[pos++];
-                    if (count && count <= 4) {
-                        unsigned bytes = count * (action_size(mapping_config.version) + 2);
-                        if (data + pos + bytes <= end) {
-                            layer.lt = index_triggers(data + pos, count, width);
-                            layer.lt_count = count;
-                            pos += bytes;
-                        }
-                    }
-                }
-            }
-
-            end = CONFIG_END;
-            if (data + pos + 1 <= end) {
-                layer.rt_enabled = data[pos++];
-                if (trigger_enabled(layer.rt_enabled) && fits_layer(data + pos + 1, end)) {
-                    uint8_t count = data[pos++];
-                    if (count && count <= 4) {
-                        unsigned bytes = count * (action_size(mapping_config.version) + 2);
-                        if (data + pos + bytes <= end) {
-                            layer.rt = index_triggers(data + pos, count, width);
-                            layer.rt_count = count;
-                            pos += bytes;
-                        }
-                    }
-                }
-            }
-
-            /* Sticks reserve space for all eight zones, even if the active
-             * count is smaller. Triggers above use variable-length records. */
-            end = CONFIG_END;
-            if (data + pos + 1 <= end) {
-                unsigned base = pos;
-                layer.left_enabled = data[pos++];
-                if (layer.left_enabled) {
-                    unsigned bytes =
-                        mapping_config.version >= 8 ? sizeof(StickZones) : sizeof(StickZones) - 8;
-                    if (fits_layer(data + pos + bytes, end)) {
-                        uint8_t mode = data[pos];
-                        uint8_t count = data[pos + 1];
-                        if (count <= 8) {
-                            StickZones *stick = &left_zones[next_left++ % 16];
-                            read_stick(stick, mode, count, data, base, width, stride);
-                            layer.left = stick;
-                        }
-                        pos += bytes;
-                    }
-                }
-            }
-
-            if (data + pos + 1 <= end) {
-                unsigned base = pos;
-                layer.right_enabled = data[pos++];
-                if (layer.right_enabled) {
-                    unsigned bytes =
-                        mapping_config.version >= 8 ? sizeof(StickZones) : sizeof(StickZones) - 8;
-                    if (fits_layer(data + pos + bytes, end)) {
-                        uint8_t mode = data[pos];
-                        uint8_t count = data[pos + 1];
-                        if (count <= 8) {
-                            StickZones *stick = &right_zones[next_right++ % 16];
-                            read_stick(stick, mode, count, data, base, width, stride);
-                            layer.right = stick;
-                        }
-                    }
-                }
-            }
-        }
-
-        index_zones();
-        index_modifiers();
+        return 1;
     }
-    return 1;
+    Cursor cursor = {data, CONFIG_END};
+    return expand_layer(&cursor, mapping_config.version);
 }
 
 static bool read_slot_header(const MappingConfig *config, const uint8_t *data, uint32_t size,
