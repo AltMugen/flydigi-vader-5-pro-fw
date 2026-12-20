@@ -172,9 +172,9 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, const Sample *
                                  const char *label)
 {
     uint16_t radius = sample->radius;
-    if (stick->active) {
+    if (stick->gate.active) {
         rb_trace("RB%s NO%c%c r%u s%ld", label, event, 'B', trace_percent(radius),
-                 (int32_t)stick->held_ms);
+                 (int32_t)stick->gate.held_ms);
         return 0;
     }
     int32_t speed = (int32_t)(stick->last_speed + stick->speed);
@@ -183,21 +183,21 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, const Sample *
         return 0;
     }
     if (speed > MIN_CROSSING_SPEED) {
-        stick->active = 1;
-        stick->held_ms = 0;
-        stick->settled_ms = 0;
-        stick->edge_ms = 0;
+        stick->gate.active = 1;
+        stick->gate.held_ms = 0;
+        stick->gate.settled_ms = 0;
+        stick->gate.edge_ms = 0;
         stick->release_ms = 0;
-        stick->next_log_ms = TRACE_MS;
-        stick->outside = sample->square > CENTER_SQ;
-        stick->peak = stick->outside ? radius : 0;
-        stick->last_peak = 0;
-        stick->quiet_ms = 0;
-        stick->last_radius = radius;
-        stick->valley = radius;
-        stick->crest = radius;
-        stick->growth = 0;
-        stick->direction = 0;
+        stick->gate.next_log_ms = TRACE_MS;
+        stick->gate.outside = sample->square > CENTER_SQ;
+        stick->gate.peak = stick->gate.outside ? radius : 0;
+        stick->gate.last_peak = 0;
+        stick->gate.quiet_ms = 0;
+        stick->gate.last_radius = radius;
+        stick->gate.valley = radius;
+        stick->gate.crest = radius;
+        stick->gate.growth = 0;
+        stick->gate.direction = 0;
         rb_trace("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
         return 1;
     }
@@ -207,85 +207,86 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, const Sample *
 
 static inline void end_gate(ReboundStick *stick)
 {
-    stick->active = 0;
-    stick->held_ms = 0;
-    stick->settled_ms = 0;
-    stick->edge_ms = 0;
+    stick->gate.active = 0;
+    stick->gate.held_ms = 0;
+    stick->gate.settled_ms = 0;
+    stick->gate.edge_ms = 0;
     stick->release_ms = RELEASE_MS;
-    stick->next_log_ms = 0;
-    stick->peak = stick->last_peak = stick->quiet_ms = 0;
-    stick->last_radius = stick->valley = stick->crest = 0;
-    stick->growth = stick->outside = 0;
-    stick->direction = 0;
+    stick->gate.next_log_ms = 0;
+    stick->gate.peak = stick->gate.last_peak = stick->gate.quiet_ms = 0;
+    stick->gate.last_radius = stick->gate.valley = stick->gate.crest = 0;
+    stick->gate.growth = stick->gate.outside = 0;
+    stick->gate.direction = 0;
 }
 
 static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
 {
-    uint16_t peak = stick->peak, previous = stick->last_peak;
+    uint16_t peak = stick->gate.peak, previous = stick->gate.last_peak;
     uint8_t growing = 0;
     if (peak >= CENTER_RADIUS) {
         if (previous >= CENTER_RADIUS) {
             if (peak > previous + previous * PEAK_GROWTH_PCT / 100u) {
-                if (stick->growth != UINT8_MAX)
-                    ++stick->growth;
+                if (stick->gate.growth != UINT8_MAX)
+                    ++stick->gate.growth;
             } else {
-                stick->growth = 0;
+                stick->gate.growth = 0;
             }
         }
         rb_trace("RB%s PK p%u c%u n%u", label, trace_percent(previous), trace_percent(peak),
-                 stick->growth);
-        growing = stick->growth > 0;
-        stick->last_peak = peak;
+                 stick->gate.growth);
+        growing = stick->gate.growth > 0;
+        stick->gate.last_peak = peak;
     } else {
-        stick->growth = 0;
+        stick->gate.growth = 0;
     }
-    stick->peak = 0;
-    stick->outside = 0;
+    stick->gate.peak = 0;
+    stick->gate.outside = 0;
     return growing;
 }
 
 /* A reversal larger than the noise floor restarts the quiet interval. */
 static inline void track_reversal(ReboundStick *stick, uint16_t radius, const char *label)
 {
-    if (!stick->direction) {
-        if (radius > stick->last_radius) {
-            stick->direction = 1;
-            stick->valley = stick->last_radius;
-            stick->crest = radius;
-            stick->last_radius = radius;
-        } else if (radius < stick->last_radius) {
-            stick->direction = -1;
-            stick->crest = stick->last_radius;
-            stick->valley = radius;
-            stick->last_radius = radius;
+    if (!stick->gate.direction) {
+        if (radius > stick->gate.last_radius) {
+            stick->gate.direction = 1;
+            stick->gate.valley = stick->gate.last_radius;
+            stick->gate.crest = radius;
+            stick->gate.last_radius = radius;
+        } else if (radius < stick->gate.last_radius) {
+            stick->gate.direction = -1;
+            stick->gate.crest = stick->gate.last_radius;
+            stick->gate.valley = radius;
+            stick->gate.last_radius = radius;
         } else {
-            stick->last_radius = radius;
+            stick->gate.last_radius = radius;
         }
-    } else if (stick->direction > 0) {
-        if (radius > stick->crest) {
-            stick->crest = radius;
-            stick->last_radius = radius;
-        } else if (stick->crest > (unsigned)radius + SETTLED_RADIUS) {
-            uint16_t swing = stick->crest > stick->valley ? stick->crest - stick->valley : 0;
-            stick->direction = -1;
-            stick->valley = radius;
-            stick->last_radius = radius;
+    } else if (stick->gate.direction > 0) {
+        if (radius > stick->gate.crest) {
+            stick->gate.crest = radius;
+            stick->gate.last_radius = radius;
+        } else if (stick->gate.crest > (unsigned)radius + SETTLED_RADIUS) {
+            uint16_t swing =
+                stick->gate.crest > stick->gate.valley ? stick->gate.crest - stick->gate.valley : 0;
+            stick->gate.direction = -1;
+            stick->gate.valley = radius;
+            stick->gate.last_radius = radius;
             if (swing > SETTLED_RADIUS) {
-                stick->quiet_ms = 0;
+                stick->gate.quiet_ms = 0;
                 rb_trace("RB%s OS a%u", label, trace_percent(swing));
             }
         } else {
-            stick->last_radius = radius;
+            stick->gate.last_radius = radius;
         }
-    } else if (radius < stick->valley) {
-        stick->valley = radius;
-        stick->last_radius = radius;
-    } else if (radius > (unsigned)stick->valley + SETTLED_RADIUS) {
-        stick->direction = 1;
-        stick->crest = radius;
-        stick->last_radius = radius;
+    } else if (radius < stick->gate.valley) {
+        stick->gate.valley = radius;
+        stick->gate.last_radius = radius;
+    } else if (radius > (unsigned)stick->gate.valley + SETTLED_RADIUS) {
+        stick->gate.direction = 1;
+        stick->gate.crest = radius;
+        stick->gate.last_radius = radius;
     } else {
-        stick->last_radius = radius;
+        stick->gate.last_radius = radius;
     }
 }
 
@@ -303,13 +304,13 @@ typedef enum {
  * timers by then. The first reason that holds is the one reported. */
 static inline GateExit gate_exit(const ReboundStick *stick, bool growing, unsigned elapsed)
 {
-    if (stick->settled_ms >= DWELL_MS)
+    if (stick->gate.settled_ms >= DWELL_MS)
         return GATE_SETTLED;
-    if (stick->edge_ms >= DWELL_MS)
+    if (stick->gate.edge_ms >= DWELL_MS)
         return GATE_AT_EDGE;
     if (growing && elapsed >= GROWTH_HOLD_MS)
         return GATE_GROWING;
-    if (stick->quiet_ms >= QUIET_MS)
+    if (stick->gate.quiet_ms >= QUIET_MS)
         return GATE_QUIET;
     if (elapsed >= MAX_HOLD_MS)
         return GATE_TIMED_OUT;
@@ -322,56 +323,56 @@ static inline void update_gate(ReboundStick *stick, const Sample *sample, uint8_
     int32_t square = sample->square;
     uint16_t radius = sample->radius;
     int32_t edge_sq;
-    if (stick->held_ms < EDGE_80_FROM_MS)
+    if (stick->gate.held_ms < EDGE_80_FROM_MS)
         edge_sq = EDGE_90_PCT * EDGE_90_PCT;
-    else if (stick->held_ms >= EDGE_70_FROM_MS)
+    else if (stick->gate.held_ms >= EDGE_70_FROM_MS)
         edge_sq = EDGE_70_PCT * EDGE_70_PCT;
     else
         edge_sq = EDGE_80_PCT * EDGE_80_PCT;
 
-    stick->quiet_ms = add_ms(stick->quiet_ms, ms);
+    stick->gate.quiet_ms = add_ms(stick->gate.quiet_ms, ms);
     if (square <= SETTLED_SQ)
-        stick->settled_ms += ms;
+        stick->gate.settled_ms += ms;
     else
-        stick->settled_ms = 0;
+        stick->gate.settled_ms = 0;
 
     bool growing = false;
     if (!started) {
-        if (sample->crossing && stick->outside)
+        if (sample->crossing && stick->gate.outside)
             growing = finish_peak(stick, label);
         if (square > CENTER_SQ) {
-            stick->outside = 1;
-            if (radius > stick->peak)
-                stick->peak = radius;
+            stick->gate.outside = 1;
+            if (radius > stick->gate.peak)
+                stick->gate.peak = radius;
         }
     }
     track_reversal(stick, radius, label);
 
     /* A stick that has settled ends the gate, and its edge timer is left alone. */
-    if (stick->settled_ms < DWELL_MS) {
+    if (stick->gate.settled_ms < DWELL_MS) {
         if (square >= edge_sq)
-            stick->edge_ms += ms;
+            stick->gate.edge_ms += ms;
         else
-            stick->edge_ms = 0;
+            stick->gate.edge_ms = 0;
     }
-    unsigned elapsed = (unsigned)stick->held_ms + ms;
+    unsigned elapsed = (unsigned)stick->gate.held_ms + ms;
     GateExit reason = gate_exit(stick, growing, elapsed);
 
-    uint16_t next = stick->next_log_ms;
+    uint16_t next = stick->gate.next_log_ms;
     if (elapsed > UINT16_MAX)
-        stick->held_ms = UINT16_MAX;
+        stick->gate.held_ms = UINT16_MAX;
     else
-        stick->held_ms = elapsed;
+        stick->gate.held_ms = elapsed;
 
     if (reason != GATE_HOLDS) {
-        rb_trace(log_rb_out, label, (char)reason, stick->held_ms, trace_percent(radius));
+        rb_trace(log_rb_out, label, (char)reason, stick->gate.held_ms, trace_percent(radius));
         end_gate(stick);
-    } else if (stick->held_ms >= next) {
-        rb_trace(log_rb_gate, label, stick->held_ms, trace_percent(radius),
+    } else if (stick->gate.held_ms >= next) {
+        rb_trace(log_rb_gate, label, stick->gate.held_ms, trace_percent(radius),
                  sample->x * 100 / INT16_MAX, sample->y * 100 / INT16_MAX);
         do {
-            stick->next_log_ms += TRACE_MS;
-        } while (stick->next_log_ms <= stick->held_ms);
+            stick->gate.next_log_ms += TRACE_MS;
+        } while (stick->gate.next_log_ms <= stick->gate.held_ms);
     }
 }
 
@@ -425,10 +426,10 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     stick->last_speed = stick->speed;
 
     /* Export the gate state on entry, even when this sample closes it. */
-    uint16_t active = stick->active;
+    uint16_t active = stick->gate.active;
     if (active) {
         update_gate(stick, &sample, started, ms, label);
-        if (stick->active) {
+        if (stick->gate.active) {
             *out_x = (int16_t)(x >> GATE_ATTENUATION_SHIFT);
             *out_y = (int16_t)(y >> GATE_ATTENUATION_SHIFT);
         } else {
@@ -446,9 +447,9 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
         *out_y = (int16_t)y;
         stick->free_x = x;
         stick->free_y = y;
-        stick->held_ms = 0;
-        stick->settled_ms = 0;
-        stick->edge_ms = 0;
+        stick->gate.held_ms = 0;
+        stick->gate.settled_ms = 0;
+        stick->gate.edge_ms = 0;
     }
 
     stick->radius_sq = sample.square;

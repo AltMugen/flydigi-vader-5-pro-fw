@@ -36,7 +36,7 @@ static inline void layout_input(void)
     SIZE(Rebound);
     OFFSET(Rebound, stick);
     SIZE(ReboundStick);
-    OFFSET(ReboundStick, active);
+    OFFSET(ReboundStick, gate.active);
     OFFSET(ReboundStick, radius_sq);
     OFFSET(ReboundStick, release_ms);
     OFFSET(RemapState, gesture.candidate);

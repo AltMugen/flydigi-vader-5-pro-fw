@@ -234,7 +234,7 @@ def check_rebound(fw):
 
     def gates():
         sticks = (BUFFER + field("Rebound.stick") + i * field("ReboundStick") for i in range(2))
-        return tuple(fw.cpu.mem_read(s + field("ReboundStick.active"), 1)[0] for s in sticks)
+        return tuple(fw.cpu.mem_read(s + field("ReboundStick.gate.active"), 1)[0] for s in sticks)
 
     fw.call(sym("rebound_init"), BUFFER)
     assert sample((16000, 0, 0, -16000)) == (16000, 0, 0, -16000)
@@ -246,7 +246,7 @@ def check_rebound(fw):
     # Both gates just closed.
     for index in range(2):
         stick = BUFFER + field("Rebound.stick") + index * field("ReboundStick")
-        assert fw.cpu.mem_read(stick + field("ReboundStick.active"), 2) == bytes(2)
+        assert fw.cpu.mem_read(stick + field("ReboundStick.gate.active"), 2) == bytes(2)
         assert fw.cpu.mem_read(stick + field("ReboundStick.release_ms"), 2) == struct.pack("<H", 22)
 
     for value in (128, 512, 2048, 8192):
