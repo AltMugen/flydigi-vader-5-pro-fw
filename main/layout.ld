@@ -1,18 +1,17 @@
-/* The application slot ends at 0x08040000. The loader enters via the
- * vector table below the main code. This image uses the first 64 KiB of RAM. */
+/* The application slot runs from 0x08005000 to 0x08040000. The boot code
+ * below it takes the stack pointer and the reset vector from the first two
+ * words of the slot. This image uses the first 64 KiB of RAM. */
 ENTRY(Reset_Handler)
 
 MEMORY
 {
-    VECTORS (rx)  : ORIGIN = 0x08005000, LENGTH = 44K
-    FLASH   (rx)  : ORIGIN = 0x08010000, LENGTH = 192K
+    FLASH   (rx)  : ORIGIN = 0x08005000, LENGTH = 236K
     RAM     (rwx) : ORIGIN = 0x20000000, LENGTH = 64K
 }
 
 /* Keep the executable and writable SRAM segments distinct. */
 PHDRS
 {
-    vectors PT_LOAD;
     flash   PT_LOAD;
     code    PT_LOAD;
     data    PT_LOAD;
@@ -20,12 +19,12 @@ PHDRS
 
 SECTIONS
 {
-    .vectors : { KEEP(*(.isr_vector)) } > VECTORS :vectors
+    .vectors : { KEEP(*(.isr_vector)) } > FLASH :flash
 
     .text :
     {
         *(.text*)
-    } > FLASH :flash
+    } > FLASH
 
     .rodata :
     {

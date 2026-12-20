@@ -6,7 +6,6 @@ from pathlib import Path
 from elf import SRAM, sections, sym
 
 APP, SPARE, FLASH_END = 0x08005000, 0x08040000, 0x08100000
-CODE = 0x08010000
 RAM_END = SRAM + 0x10000
 
 
@@ -24,12 +23,13 @@ def check_vectors(image, elf):
     assert stack == sym("_estack") and stack % 8 == 0
     assert reset == sym("Reset_Handler") | 1
     end = APP + len(image)
+    # The code follows the vector table, after alignment padding at most.
+    (code,) = [address for name, address, _ in sections(elf) if name == ".text"]
+    assert 0 <= code - (sym("Boot_Entry") + 4) < 8
     count = (sym("Boot_Entry") - APP) // 4
     for i, vector in enumerate(struct.unpack_from(f"<{count}I", image)[1:], 1):
-        assert vector == 0 or (vector & 1 and CODE <= vector < end), i
+        assert vector == 0 or (vector & 1 and code <= vector < end), i
     assert sym("vectors") == APP and sym("Boot_Entry") == APP + 0x1e0
-    code = [address for name, address, _ in sections(elf) if name == ".text"]
-    assert code == [CODE]
     print("Stack pointer, reset vector, handlers and entry addresses passed")
 
 
