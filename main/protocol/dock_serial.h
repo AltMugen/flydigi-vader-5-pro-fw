@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /* The commands of the dock's frames, in both directions. */
-enum { DOCK_STATUS = 1, DOCK_COLORS = 2 };
+typedef enum { DOCK_STATUS = 1, DOCK_COLORS = 2 } DockCommand;
 
 typedef struct {
     uint32_t sent, received, accepted, busy, bad_length, bad_checksum;
@@ -13,7 +13,7 @@ typedef struct {
 } DockStats;
 
 void dock_serial_init(void);
-void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t length);
+void send_dock_frame(DockCommand command, const uint8_t *data, uint8_t length);
 void process_dock_frame(void);
 void dock_stats(DockStats *out);
 

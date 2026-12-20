@@ -13,32 +13,39 @@
 enum { MODE_DOCK_CHARGING = 4, MODE_DOCK_LIGHTS = 5 };
 
 typedef struct {
-    uint8_t type, data[36], size;
+    DockEventType type;
+    uint8_t data[36], size;
 } DockEvent;
 
 static struct {
-    uint8_t cable, connected;
-    uint32_t timeout;
-    Color lights[12];
+    /* What the dock's frames last said. dock_init() clears it. */
+    struct {
+        bool cable, connected;
+        /* Milliseconds left until the dock counts as gone; a frame refills
+         * it. Zero when no dock has been heard. */
+        uint32_t timeout;
+        Color lights[12];
+    } line;
+    /* Set when the dock sent lights the display is showing; the next update
+     * queues them as an event. dock_init() leaves it as it is. */
+    bool colors_pending;
+    /* The events the display code has yet to take, oldest at head. */
+    DockEvent events[2];
+    uint8_t head, tail, count;
 } dock;
 
-/* The lights wait here until the next update queues them as an event. */
-static uint8_t colors_pending;
-static DockEvent events[2];
-static uint8_t head, tail, count;
-
-static int enqueue(uint8_t type, const void *data, uint8_t size)
+static bool enqueue(DockEventType type, const void *data, uint8_t size)
 {
-    if (count >= 2)
-        return 0;
-    DockEvent *event = &events[tail];
+    if (dock.count >= 2)
+        return false;
+    DockEvent *event = &dock.events[dock.tail];
     event->type = type;
     event->size = size;
     if (data && size)
         memcpy(event->data, data, size);
-    tail = (tail + 1) % 2;
-    ++count;
-    return 1;
+    dock.tail = (dock.tail + 1) % 2;
+    ++dock.count;
+    return true;
 }
 
 static void post_status(uint8_t active, uint8_t first, uint8_t second, uint8_t connected)
@@ -47,32 +54,32 @@ static void post_status(uint8_t active, uint8_t first, uint8_t second, uint8_t c
     enqueue(DOCK_CONNECTION, report, sizeof report);
 }
 
-static void set_dock_cable(uint8_t cable)
+static void set_dock_cable(bool cable)
 {
-    if (dock.cable == cable)
+    if (dock.line.cable == cable)
         return;
-    dock.cable = cable;
+    dock.line.cable = cable;
     status_cable(cable);
 }
 
 static void keep_alive(void)
 {
-    dock.timeout = 1500;
-    set_dock_cable(1);
+    dock.line.timeout = 1500;
+    set_dock_cable(true);
 }
 
 static void check_timeout(uint32_t elapsed)
 {
-    if (!dock.timeout)
+    if (!dock.line.timeout)
         return;
-    if (dock.timeout > elapsed) {
-        dock.timeout -= elapsed;
+    if (dock.line.timeout > elapsed) {
+        dock.line.timeout -= elapsed;
         return;
     }
-    dock.timeout = 0;
-    dock.connected = 0;
+    dock.line.timeout = 0;
+    dock.line.connected = false;
     status_connected(0);
-    set_dock_cable(0);
+    set_dock_cable(false);
     post_status(0, 0, 0, 0);
 }
 
@@ -87,8 +94,8 @@ void handle_dock_status(const uint8_t *data, uint8_t size)
     reply[2] = device_status()->extra;
     send_dock_frame(DOCK_STATUS, reply, sizeof reply);
     keep_alive();
-    dock.connected = !!data[2];
-    status_connected(dock.connected);
+    dock.line.connected = data[2] != 0;
+    status_connected(dock.line.connected);
     post_status(1, data[0], data[1], data[2]);
 }
 
@@ -101,44 +108,44 @@ void handle_dock_colors(const uint8_t *data, uint8_t size)
         count = (size - 1) / 3;
     keep_alive();
     for (uint8_t i = 0; i < count; ++i) {
-        dock.lights[i].red = data[1 + i * 3];
-        dock.lights[i].green = data[2 + i * 3];
-        dock.lights[i].blue = data[3 + i * 3];
+        dock.line.lights[i].red = data[1 + i * 3];
+        dock.line.lights[i].green = data[2 + i * 3];
+        dock.line.lights[i].blue = data[3 + i * 3];
     }
     uint8_t mode = device_status()->extra;
     if (mode == MODE_DOCK_CHARGING || mode == MODE_DOCK_LIGHTS)
-        colors_pending = 1;
+        dock.colors_pending = true;
 }
 
 void dock_init(void)
 {
-    head = 0;
-    tail = 0;
-    count = 0;
+    dock.head = 0;
+    dock.tail = 0;
+    dock.count = 0;
     dock_serial_init();
-    memset(&dock, 0, sizeof dock);
+    memset(&dock.line, 0, sizeof dock.line);
 }
 
 void dock_update(uint32_t elapsed)
 {
     process_dock_frame();
     check_timeout(elapsed);
-    if (colors_pending) {
-        enqueue(DOCK_LIGHTS, dock.lights, sizeof events[0].data);
-        colors_pending = 0;
+    if (dock.colors_pending) {
+        enqueue(DOCK_LIGHTS, dock.line.lights, sizeof dock.events[0].data);
+        dock.colors_pending = false;
     }
 }
 
-uint8_t dock_active(void)
+bool dock_active(void)
 {
-    return count != 0;
+    return dock.count != 0;
 }
 
-int next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length)
+bool next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length)
 {
-    if (!count)
-        return 0;
-    DockEvent *event = &events[head];
+    if (!dock.count)
+        return false;
+    DockEvent *event = &dock.events[dock.head];
     uint8_t size = event->size < capacity ? event->size : capacity;
     if (type)
         *type = event->type;
@@ -146,7 +153,7 @@ int next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *len
         *length = size;
     if (data && size)
         memcpy(data, event->data, size);
-    head = (head + 1) % 2;
-    --count;
-    return 1;
+    dock.head = (dock.head + 1) % 2;
+    --dock.count;
+    return true;
 }
