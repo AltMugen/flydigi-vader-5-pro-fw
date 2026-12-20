@@ -236,17 +236,25 @@ static uint8_t slow_receive(void)
     return 1;
 }
 
+/* Send the output, if there is one, and read the board's report. A failure
+ * also makes the next pass send the display again. */
+static bool exchange(const CompanionOutput *output, BoardReport *report)
+{
+    monitor_sent(0);
+    if (!board_exchange(output, report, slow_receive())) {
+        monitor_error(0, 2);
+        display_valid = 0;
+        return false;
+    }
+    monitor_received(0);
+    return true;
+}
+
 static int poll_board(WakeReport *wake)
 {
     BoardReport report;
-    monitor_sent(0);
-    int ok = board_exchange(NULL, &report, slow_receive());
-    if (!ok) {
-        monitor_error(0, 2);
-        display_valid = 0;
+    if (!exchange(NULL, &report))
         return 0;
-    }
-    monitor_received(0);
     handle_pairing_code(report.pairing);
     wake->status = report.status;
     wake->active = board_indicator();
@@ -254,7 +262,7 @@ static int poll_board(WakeReport *wake)
     wake->link = report.link;
     for (unsigned i = 0; i < 4; ++i)
         wake->buttons[i] = report.buttons[i];
-    return ok;
+    return 1;
 }
 
 int display_event_pending(void)
@@ -654,21 +662,16 @@ static uint8_t exchange_input(Inputs *inputs)
     CompanionOutput packet;
     const CompanionOutput *out = take_output(inputs, &packet) ? &packet : NULL;
     BoardReport report;
-    monitor_sent(0);
-    if (board_exchange(out, &report, slow_receive())) {
-        monitor_received(0);
-        handle_pairing_code(report.pairing);
-        memcpy(input->buttons, report.buttons, sizeof input->buttons);
-        input->power = report.power;
-        input->link = report.link;
-        input->status = report.status;
-        input->active = board_indicator();
-        update_feedback(input, report.feedback);
-        return 1;
-    }
-    monitor_error(0, 2);
-    display_valid = 0;
-    return 0;
+    if (!exchange(out, &report))
+        return 0;
+    handle_pairing_code(report.pairing);
+    memcpy(input->buttons, report.buttons, sizeof input->buttons);
+    input->power = report.power;
+    input->link = report.link;
+    input->status = report.status;
+    input->active = board_indicator();
+    update_feedback(input, report.feedback);
+    return 1;
 }
 
 static bool wait_active(void)
