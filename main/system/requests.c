@@ -56,7 +56,7 @@ void process_power_requests(void)
 {
     if (sleep_changed) {
         sleep_changed = 0;
-        reset_sleep_timer();
+        reset_inactivity();
     }
     if (reboot) {
         if (delayed) {

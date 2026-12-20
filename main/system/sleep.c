@@ -48,9 +48,11 @@ void reset_inactivity(void)
     reload();
 }
 
+/* The same as reset_inactivity(), and no longer called. The name stays until
+ * sleep.h can change. */
 void reset_sleep_timer(void)
 {
-    reload();
+    reset_inactivity();
 }
 
 /* The idle timer counts only off the cable, in the normal stage and out of
