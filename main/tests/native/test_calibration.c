@@ -1,6 +1,8 @@
 /* A user's stick and trigger calibration from start to finish, with the real
  * arithmetic of input/ built for and run on the build machine. */
+#include "input/axes.h"
 #include "input/calibration.h"
+#include "input/calibration_session.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -58,22 +60,28 @@ void calibration_factory_result(FactoryStatus status, uint8_t error, uint8_t cov
     assert(!"no factory run in this test");
 }
 
-static const CalibrationOptions options;
-static Inputs inputs;
+static Controls controls;
+
+/* One pass of the scheduler over the axes. */
+static void pass(const RawAxes *raw, uint16_t ms)
+{
+    calibration_handle_requests();
+    AxisOptions options = {.calibrating = calibration_active()};
+    axes_update(ms, raw, &options, &controls);
+    calibration_track(ms, raw);
+}
 
 /* Holds both sticks at (x, y) and both triggers at one reading. */
 static void hold(int x, int y, int trigger, unsigned samples, uint16_t ms)
 {
-    for (unsigned i = 0; i < samples; ++i) {
-        inputs.axes = (RawAxes){x, y, x, y, trigger, trigger};
-        inputs.axes_valid = 1;
-        calibration_update(ms, &inputs, &options);
-    }
+    RawAxes raw = {x, y, x, y, trigger, trigger};
+    for (unsigned i = 0; i < samples; ++i)
+        pass(&raw, ms);
 }
 
 static void expect_sticks(int left_x, int left_y, int right_x, int right_y, int margin)
 {
-    const int16_t *sticks = inputs.controls.sticks;
+    const int16_t *sticks = controls.sticks;
     int expected[4] = {left_x, left_y, right_x, right_y};
     for (unsigned i = 0; i < 4; ++i) {
         if (abs(sticks[i] - expected[i]) > margin) {
@@ -120,7 +128,7 @@ int main(void)
     /* At rest every axis reads zero and a released trigger reads zero. */
     hold(REST, REST, RELEASED, 300, 1);
     expect_sticks(0, 0, 0, 0, 0);
-    assert(inputs.controls.lt == 0 && inputs.controls.rt == 0);
+    assert(controls.lt == 0 && controls.rt == 0);
 
     /* The end of travel is full scale. The left stick's axes are reversed. */
     hold(REST + REACH, REST, RELEASED, 300, 1);
@@ -135,7 +143,7 @@ int main(void)
 
     /* A fully pulled trigger is 255. */
     hold(REST, REST, PRESSED, 300, 1);
-    assert(inputs.controls.lt == 255 && inputs.controls.rt == 255);
+    assert(controls.lt == 255 && controls.rt == 255);
 
     /* A calibration nobody finishes ends after a minute and changes nothing:
      * sticks held aside during it, long enough to be taken for a new centre,

@@ -1,8 +1,9 @@
 #ifndef MAIN_CALIBRATION_SESSION_H
 #define MAIN_CALIBRATION_SESSION_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
+#include <stdint.h>
 
 /* Which controls have shown enough travel during a session, one bit each.
  * The axes come in the order of the sticks array: bit n is axis n. */
@@ -24,8 +25,8 @@ typedef enum {
     CAL_FACTORY /* started by the factory test, also calibrates the gyro and reports */
 } CalibrationMode;
 
-/* What the request functions ask the next update for, in the order the
- * update looks at them. */
+/* What the request functions ask the next pass for, in the order
+ * calibration_handle_requests() looks at them. */
 typedef enum {
     CAL_REQUEST_CANCEL,
     CAL_REQUEST_FACTORY_BEGIN,
@@ -52,7 +53,7 @@ typedef struct {
      * whether there was a bias at all. */
     int16_t saved_bias[3], saved_accel[3];
     bool had_bias;
-    /* Set by the request functions and taken by the update. Each request is
+    /* Set by the request functions and taken by the next pass. Each request is
      * a byte of its own and not a bit of a mask, so that setting one is a
      * single store and cannot lose another. */
     volatile bool requested[CAL_REQUEST_COUNT];
@@ -61,7 +62,7 @@ typedef struct {
 void calibration_session_init(void);
 bool calibration_active(void);
 
-/* Each of these asks for something that the next update carries out.
+/* Each of these asks for something that the next pass carries out.
  * request_calibration() begins a user's session, or ends and accepts the
  * one that is running. */
 void request_calibration(void);
@@ -70,11 +71,11 @@ void request_factory_calibration(void);
 void request_factory_end(void);
 void request_calibration_cancel(void);
 
-/* What the caller tells each update: two settings that shape the sticks. */
-typedef struct {
-    bool auto_center, clamp_left, clamp_right;
-} CalibrationOptions;
-
-void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationOptions *options);
+/* The two steps of a session in each pass. The requests come first, so that
+ * the axes are updated knowing whether a session runs; tracking comes after
+ * them. It follows the travel of the controls, with raw NULL when there is no
+ * sample, and cancels a session that nobody ends. */
+void calibration_handle_requests(void);
+void calibration_track(uint16_t ms, const RawAxes *raw);
 
 #endif

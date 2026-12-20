@@ -6,7 +6,9 @@
 #include "driver/timebase.h"
 #include "haptics/engine.h"
 #include "haptics/motor.h"
-#include "input/calibration.h"
+#include "input/activity.h"
+#include "input/axes.h"
+#include "input/calibration_session.h"
 #include "input/inputs.h"
 #include "mapping/curves.h"
 #include "mapping/mapping.h"
@@ -40,15 +42,29 @@ static struct {
     uint32_t uptime_ms;
 } scheduler;
 
-/* The sticks follow two settings that calibration does not own. */
-static void calibrate(Inputs *inputs, uint16_t elapsed)
+/* Turns the readings into positions and rates. The steps depend on their
+ * order: a request decides whether a calibration session runs, that decides
+ * how the axes are treated, and activity looks at the axes' result. */
+static void update_controls(Inputs *inputs, uint16_t elapsed)
 {
-    CalibrationOptions options = {
-        .auto_center = settings()->global.auto_center,
-        .clamp_left = curves.left.options.clamp,
-        .clamp_right = curves.right.options.clamp,
-    };
-    calibration_update(elapsed, inputs, &options);
+    Controls *controls = &inputs->controls;
+
+    calibration_handle_requests();
+    if (inputs->axes_valid) {
+        AxisOptions options = {
+            .auto_center = settings()->global.auto_center,
+            .clamp_left = curves.left.options.clamp,
+            .clamp_right = curves.right.options.clamp,
+            .calibrating = calibration_active(),
+        };
+        TriggerValues triggers = axes_update(elapsed, &inputs->axes, &options, controls);
+        inputs->left_analog = triggers.left_analog;
+        inputs->right_analog = triggers.right_analog;
+    }
+    controls->imu_valid =
+        inputs->imu_valid && motion_update(elapsed, inputs->gyro, inputs->accel, controls);
+    inputs->changed = activity_detect(controls);
+    calibration_track(elapsed, inputs->axes_valid ? &inputs->axes : NULL);
 }
 
 /* One function per state follows. Each lists every call of its pass in the
@@ -58,7 +74,7 @@ static void calibrate(Inputs *inputs, uint16_t elapsed)
 static void run_wired(Inputs *inputs, uint16_t elapsed)
 {
     process_inputs(inputs);
-    calibrate(inputs, elapsed);
+    update_controls(inputs, elapsed);
     shortcuts_step(elapsed, inputs);
     mapping_update(elapsed, inputs);
     haptics_update(inputs, elapsed, device_status()->active);
@@ -77,7 +93,7 @@ static void run_wired(Inputs *inputs, uint16_t elapsed)
 static void run_companion(Inputs *inputs, uint16_t elapsed)
 {
     process_inputs(inputs);
-    calibrate(inputs, elapsed);
+    update_controls(inputs, elapsed);
     shortcuts_step(elapsed, inputs);
     mapping_update(elapsed, inputs);
     haptics_update(inputs, elapsed, device_status()->active);
@@ -94,7 +110,7 @@ static void run_companion(Inputs *inputs, uint16_t elapsed)
 static void run_raw(Inputs *inputs, uint16_t elapsed)
 {
     process_inputs(inputs);
-    calibrate(inputs, elapsed);
+    update_controls(inputs, elapsed);
     shortcuts_step(elapsed, inputs);
     save_inputs(inputs);
     companion_reports_update(inputs);
@@ -108,7 +124,7 @@ static void run_raw(Inputs *inputs, uint16_t elapsed)
 static void run_factory(Inputs *inputs, uint16_t elapsed)
 {
     process_inputs(inputs);
-    calibrate(inputs, elapsed);
+    update_controls(inputs, elapsed);
     shortcuts_step(elapsed, inputs);
     factory_update(elapsed, inputs);
     save_inputs(inputs);

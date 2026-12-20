@@ -63,9 +63,10 @@ def check_boot(fw):
 
 def check_dispatch(fw):
     events = []
+    steps = []
     for addr in (sym("monitor_init"), sym("monitor_mode"), sym("load_settings"), sym("watchdog_feed"), sym("update_state"), sym("link_watch_update"),
                  sym("display_poll"), sym("imu_sample"), sym("controls_sample"), sym("device_update"), sym("power_update"), sym("sequence_update"),
-                 sym("process_inputs"), sym("save_inputs"), sym("dock_update"), sym("indication_update"), sym("calibration_update"), sym("shortcuts_update"),
+                 sym("process_inputs"), sym("save_inputs"), sym("dock_update"), sym("indication_update"), sym("shortcuts_update"),
                  sym("haptics_update")):
         fw.stub(addr, lambda: None, 0)
     fw.stub(sym("current_state"), lambda: state, 0)
@@ -82,6 +83,14 @@ def check_dispatch(fw):
     fw.stub(sym("protocol_update"), lambda: events.append("protocol"), 0)
     fw.stub(sym("transport_update"), lambda: events.append("send"), 0)
     fw.stub(sym("companion_reports_update"), lambda: events.append("companion"), 0)
+    # The steps that turn the readings into controls, in the order they run.
+    order = [("calibration_handle_requests", 0), ("axes_update", 1), ("motion_update", 1),
+             ("activity_detect", 0), ("calibration_track", 2)]
+    for name, count in order:
+        fw.stub(sym(name), lambda *args, name=name: steps.append((name, *args)) or 0, count)
+    inputs = sym("scheduler.c:scheduler")
+    fw.cpu.mem_write(inputs + field("Inputs.axes_valid"), b"\x01")
+    fw.cpu.mem_write(inputs + field("Inputs.imu_valid"), b"\x01")
     fw.call(sym("scheduler_bind"))
     for stage in (1, 1, 2, 0):
         fw.call(sym("start_power_sequence"), stage, 4)
@@ -91,13 +100,14 @@ def check_dispatch(fw):
     uptime = 0
     for state, elapsed, outputs in itertools.product(range(BOOT, RAW + 1), (0, 1, 200, 65535), range(16)):
         events.clear()
+        steps.clear()
         fw.cpu.mem_write(TIMEBASE_ELAPSED, struct.pack("<H", elapsed))
         fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 4))
         fw.call(sym("scheduler_step"))
         assert fw.cpu.mem_read(TIMEBASE_ELAPSED, 2) == bytes(2)
         assert fw.cpu.mem_read(TIMEBASE_DUE, 4) == bytes([0, 0, 1, 1])
         if not elapsed:
-            assert not events
+            assert not events and not steps
             continue
         ms = min(elapsed, 200)
         uptime += ms
@@ -121,6 +131,10 @@ def check_dispatch(fw):
         elif state == RAW:
             expected.append("companion")
         assert events == expected, (state, elapsed, outputs, events)
+        samples = state in (FACTORY, RUN, RUN_WIRELESS, COMPANION, RAW)
+        assert steps == ([("calibration_handle_requests",), ("axes_update", ms), ("motion_update", ms),
+                          ("activity_detect",), ("calibration_track", ms, inputs + field("Inputs.axes"))]
+                         if samples else [])
     print("Scheduler stage changes and 576 dispatch cases passed")
 
 

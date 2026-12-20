@@ -1,8 +1,6 @@
 #include "input/calibration_session.h"
-#include "input/activity.h"
 #include "input/axes.h"
 #include "input/calibration.h"
-#include "input/inputs.h"
 #include "input/motion.h"
 #include "base/trace.h"
 #include "base/ram_code.h"
@@ -208,7 +206,7 @@ static inline void end_factory(void)
     calibration_factory_result(FACTORY_STATUS_OK, error, session.coverage, mask, gyro_ok);
 }
 
-static inline void handle_requests(void)
+RAM_CODE void calibration_handle_requests(void)
 {
     if (take_request(CAL_REQUEST_CANCEL)) {
         if (session.mode != CAL_IDLE)
@@ -275,34 +273,11 @@ static inline void update_coverage(uint16_t ms)
     }
 }
 
-RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationOptions *options)
+RAM_CODE void calibration_track(uint16_t ms, const RawAxes *raw)
 {
-    handle_requests();
-    if (!ms)
-        ms = 1;
-
-    bool calibrating = session.mode != CAL_IDLE;
-    if (inputs) {
-        if (inputs->axes_valid) {
-            if (calibrating)
-                measure_triggers(&inputs->axes);
-            AxisOptions axis_options = {
-                .auto_center = options->auto_center,
-                .clamp_left = options->clamp_left,
-                .clamp_right = options->clamp_right,
-                .calibrating = calibrating,
-            };
-            TriggerValues triggers =
-                axes_update(ms, &inputs->axes, &axis_options, &inputs->controls);
-            inputs->left_analog = triggers.left_analog;
-            inputs->right_analog = triggers.right_analog;
-        }
-        inputs->controls.imu_valid =
-            inputs->imu_valid ? motion_update(ms, inputs->gyro, inputs->accel, &inputs->controls)
-                              : false;
-        inputs->changed = activity_detect(&inputs->controls);
-    }
-
-    if (calibrating)
-        update_coverage(ms);
+    if (session.mode == CAL_IDLE)
+        return;
+    if (raw)
+        measure_triggers(raw);
+    update_coverage(ms ? ms : 1);
 }

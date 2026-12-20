@@ -303,7 +303,7 @@ def check_stick_calibration(fw):
     print("Stick centers, cancellation and travel trimming boundaries passed")
 
 
-def check_calibration_update(fw):
+def check_calibration_session(fw):
     axes = sym("axis_state")
     motion = sym("motion_state")
     session = sym("calibration_session.c:session")
@@ -322,12 +322,9 @@ def check_calibration_update(fw):
         fw.stub(entry, lambda: None, 0)
     fw.call(sym("calibration_init"), limit=10000)
 
-    # CalibrationOptions: no auto-centering and neither stick clamped to a circle.
-    options = BUFFER + 0x4000
-    fw.cpu.mem_write(options, bytes(3))
-
-    def tick(ms, inputs=0):
-        fw.call(sym("calibration_update"), ms, inputs, options, limit=12000)
+    def tick(ms):
+        fw.call(sym("calibration_handle_requests"), limit=12000)
+        fw.call(sym("calibration_track"), ms, 0, limit=12000)
 
     def remaining():
         return struct.unpack("<I", fw.cpu.mem_read(session + field("CalibrationSession.remaining_ms"), 4))[0]
@@ -376,8 +373,7 @@ def check_calibration_update(fw):
     fw.cpu.mem_write(BUFFER + field("Inputs.controls.axes_valid"), b"\x01")
     for value, active in ((24576, 0), (-24576, 0), (24577, 1), (-32768, 1)):
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.sticks"), struct.pack("<h", value))
-        tick(1, BUFFER)
-        assert fw.cpu.mem_read(BUFFER + field("Inputs.changed"), 1)[0] == active
+        assert fw.call(sym("activity_detect"), BUFFER + field("Inputs.controls")) == active
     print("Calibration timeout, factory results, saved ranges and stick activity passed")
 
 
@@ -558,7 +554,7 @@ if __name__ == "__main__":
     check_stick_filter(Firmware(elf))
     check_rebound(Firmware(elf))
     check_calibration_records(Firmware(elf))
-    check_calibration_update(Firmware(elf))
+    check_calibration_session(Firmware(elf))
     check_gyro_bias(Firmware(elf))
     check_gyro_filter(Firmware(elf))
     check_stick_radius(Firmware(elf))

@@ -2,6 +2,7 @@
 #include "input/axis_smoothing.h"
 #include "input/battery.h"
 #include "input/calibration.h"
+#include "input/calibration_session.h"
 #include "input/inputs.h"
 #include "input/motion.h"
 #include "input/remap.h"
@@ -21,7 +22,8 @@ static inline void layout_input(void)
     OFFSET(GyroCalibration, bias_q8);
     SIZE(Inputs);
     OFFSET(Inputs, axes);
-    OFFSET(Inputs, changed);
+    OFFSET(Inputs, axes_valid);
+    OFFSET(Inputs, controls);
     OFFSET(Inputs, companion.buttons);
     OFFSET(Inputs, companion.power);
     OFFSET(Inputs, companion.valid);
@@ -31,6 +33,7 @@ static inline void layout_input(void)
     OFFSET(Inputs, controls.buttons_valid);
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, gyro);
+    OFFSET(Inputs, imu_valid);
     OFFSET(Inputs, switches);
     SIZE(Rebound);
     OFFSET(Rebound, stick);
