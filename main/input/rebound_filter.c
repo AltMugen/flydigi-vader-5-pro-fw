@@ -1,6 +1,7 @@
 #include "stick.h"
 #include "base/trace.h"
 #include "base/ram_code.h"
+#include <stdbool.h>
 #include <string.h>
 
 static const char right_label[] = "R";
@@ -264,6 +265,33 @@ static inline void track_reversal(ReboundStick *stick, uint16_t radius, const ch
     }
 }
 
+/* Why a gate ends. The values are the letters that the "OUT" trace line shows. */
+typedef enum {
+    GATE_HOLDS = 0,
+    GATE_SETTLED = 'S',
+    GATE_AT_EDGE = 'U',
+    GATE_GROWING = 'O',
+    GATE_QUIET = 'Q',
+    GATE_TIMED_OUT = 'T'
+} GateExit;
+
+/* Decides whether the gate ends on this sample. update_gate() has advanced the
+ * timers by then. The first reason that holds is the one reported. */
+static inline GateExit gate_exit(const ReboundStick *stick, bool growing, unsigned elapsed)
+{
+    if (stick->settled_ms >= DWELL_MS)
+        return GATE_SETTLED;
+    if (stick->edge_ms >= DWELL_MS)
+        return GATE_AT_EDGE;
+    if (growing && elapsed >= GROWTH_HOLD_MS)
+        return GATE_GROWING;
+    if (stick->quiet_ms >= QUIET_MS)
+        return GATE_QUIET;
+    if (elapsed >= MAX_HOLD_MS)
+        return GATE_TIMED_OUT;
+    return GATE_HOLDS;
+}
+
 static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t radius, int x, int y,
                                int crossing, uint8_t started, uint16_t ms, const char *label)
 {
@@ -276,19 +304,12 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
         edge_sq = EDGE_80_PCT * EDGE_80_PCT;
 
     stick->quiet_ms = add_ms(stick->quiet_ms, ms);
-    char reason = '-';
-    uint8_t done = 0;
-    if (square <= SETTLED_SQ) {
+    if (square <= SETTLED_SQ)
         stick->settled_ms += ms;
-        if (stick->settled_ms >= DWELL_MS) {
-            reason = 'S';
-            done = 1;
-        }
-    } else {
+    else
         stick->settled_ms = 0;
-    }
 
-    uint8_t growing = 0;
+    bool growing = false;
     if (!started) {
         if (crossing && stick->outside)
             growing = finish_peak(stick, label);
@@ -300,30 +321,15 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
     }
     track_reversal(stick, radius, label);
 
-    unsigned elapsed = (unsigned)stick->held_ms + ms;
-    if (!done) {
-        if (square >= edge_sq) {
+    /* A stick that has settled ends the gate, and its edge timer is left alone. */
+    if (stick->settled_ms < DWELL_MS) {
+        if (square >= edge_sq)
             stick->edge_ms += ms;
-            if (stick->edge_ms >= DWELL_MS) {
-                done = 1;
-                reason = 'U';
-            }
-        } else {
+        else
             stick->edge_ms = 0;
-        }
-        if (!done) {
-            if (growing && elapsed >= GROWTH_HOLD_MS) {
-                done = 1;
-                reason = 'O';
-            } else if (stick->quiet_ms >= QUIET_MS) {
-                done = 1;
-                reason = 'Q';
-            } else if (elapsed >= MAX_HOLD_MS) {
-                done = 1;
-                reason = 'T';
-            }
-        }
     }
+    unsigned elapsed = (unsigned)stick->held_ms + ms;
+    GateExit reason = gate_exit(stick, growing, elapsed);
 
     uint16_t next = stick->next_log_ms;
     if (elapsed > UINT16_MAX)
@@ -331,8 +337,8 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
     else
         stick->held_ms = elapsed;
 
-    if (done) {
-        rb_trace(log_rb_out, label, reason, stick->held_ms, trace_percent(radius));
+    if (reason != GATE_HOLDS) {
+        rb_trace(log_rb_out, label, (char)reason, stick->held_ms, trace_percent(radius));
         end_gate(stick);
     } else if (stick->held_ms >= next) {
         rb_trace(log_rb_gate, label, stick->held_ms, trace_percent(radius), x * 100 / INT16_MAX,
