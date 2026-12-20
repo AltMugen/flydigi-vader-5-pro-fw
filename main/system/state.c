@@ -6,6 +6,7 @@
 #include "system/mode_switch.h"
 #include "protocol/signals.h"
 #include "state.h"
+#include "system/state_select.h"
 #include "haptics/pulse.h"
 
 static uint8_t active_state;

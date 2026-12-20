@@ -27,7 +27,5 @@ RunState update_state(void);
 void check_link(void);
 
 int transition(RunState from, RunState to);
-RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transport);
-int can_resume(RunState from, RunState to);
 
 #endif
