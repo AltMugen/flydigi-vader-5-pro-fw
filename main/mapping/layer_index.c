@@ -27,26 +27,6 @@ void index_modifiers(void)
     }
 }
 
-static uint8_t next_trigger;
-static TriggerZone trigger_zones[32][4];
-
-const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t width)
-{
-    if (!count || count > 4)
-        return NULL;
-    TriggerZone *zones = trigger_zones[next_trigger++ % 32];
-    memset(zones, 0, sizeof trigger_zones[0]);
-    uint8_t stride = width + 2;
-    for (int i = 0; i < count; ++i) {
-        zones[i].low = data[0];
-        zones[i].high = data[1];
-        memset(&zones[i].action, 0, sizeof zones[i].action);
-        memcpy(&zones[i].action, data + 2, width);
-        data += stride;
-    }
-    return zones;
-}
-
 static int button_action_mask(int type)
 {
     if (type == ACTION_BUTTON)
@@ -138,17 +118,4 @@ void index_layer(const Action *action)
 {
     layer.actions |= action_bit(action->type);
     layer.features |= action_features(action->type);
-}
-
-void clear_layer(void)
-{
-    memset(&layer, 0, sizeof layer);
-    layer.shift_key = KEY_COUNT;
-    memset(layer.activators, 0, sizeof layer.activators);
-    memset(layer.macros, 0, sizeof layer.macros);
-    memset((void *)layer.macro_index, 0, sizeof layer.macro_index);
-    for (int i = 0; i < KEY_COUNT; ++i) {
-        layer.keys[i].flags = 0;
-        layer.keys[i].consumed = 0;
-    }
 }
