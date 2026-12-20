@@ -67,6 +67,10 @@ void pins_active(void)
     GPIO_WriteBit(PIN_STANDBY_0, Bit_RESET);
     GPIO_WriteBit(PIN_STANDBY_1, Bit_RESET);
     GPIO_WriteBit(PIN_STANDBY_2, Bit_RESET);
+    /* These two are inputs with a pull-up. On this family the output latch
+     * of such a pin selects the direction of the pull, so clearing it turns
+     * the pull-up into a pull-down. The factory image does this, and why is
+     * not known. PIN_MODE_SWITCH_3 keeps its pull-up. */
     GPIO_WriteBit(PIN_MODE_SWITCH_2, Bit_RESET);
     GPIO_WriteBit(PIN_MODE_SWITCH_1, Bit_RESET);
 }
