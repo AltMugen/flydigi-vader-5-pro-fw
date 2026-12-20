@@ -5,10 +5,39 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Plays a host's motor stream packet: a flags byte and eight groups of three
- * samples. The trigger samples are queued for the sides that are enabled and
+/* The flags of a stream packet. The low two bits say which trigger the samples
+ * are for: STREAM_LEFT and STREAM_RIGHT are LEFT and RIGHT of Side. */
+enum {
+    STREAM_LEFT = 0,
+    STREAM_RIGHT = 1,
+    STREAM_BOTH = 2,
+    STREAM_SIDE = 0x03,        /* the mask of the three above */
+    STREAM_TRIGGERS = 0x04,    /* the packet carries trigger samples */
+    STREAM_GRIPS = 0x18,       /* samples for the left and the right grip, a bit each */
+    STREAM_INTERPOLATE = 0x80, /* play a midpoint before each sample */
+};
+
+enum {
+    STREAM_GROUPS = 8,   /* the groups of samples in a packet */
+    STREAM_THRESHOLD = 6 /* the travel below which a side is silent, unless it is set */
+};
+
+/* One sample for the triggers and one for each grip. */
+typedef struct {
+    uint8_t trigger, grips[SIDES];
+} StreamGroup;
+
+/* A motor stream packet, as the host sends it in command 0x57. */
+typedef struct {
+    uint8_t flags;
+    StreamGroup groups[STREAM_GROUPS];
+} StreamPacket;
+
+_Static_assert(sizeof(StreamPacket) == 25, "motor stream packet size");
+
+/* Plays a packet. The trigger samples are queued for the sides that are enabled and
  * that the flags name. The grip samples are not played. */
-void motor_stream_play(const uint8_t *data);
+void motor_stream_play(const StreamPacket *packet);
 /* The triggers' travel, which silences a side below its threshold and
  * attenuates it near the end stop. */
 void motor_stream_set_inputs(uint8_t lt, uint8_t rt);

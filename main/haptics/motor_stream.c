@@ -7,11 +7,8 @@
 #include "base/clock.h"
 #include <stddef.h>
 
-enum {
-    STREAM_GROUPS = 8,     /* sample groups in a packet */
-    STREAM_GROUP_SIZE = 3, /* a group: one trigger sample, then two grip samples */
-    STREAM_TIMEOUT_MS = 50 /* without a packet for this long the stream has ended */
-};
+/* Without a packet for this long the stream has ended. */
+enum { STREAM_TIMEOUT_MS = 50 };
 
 /* One trigger's side of the stream. */
 typedef struct {
@@ -22,23 +19,14 @@ typedef struct {
     uint8_t last;      /* the last sample of the packet before, to interpolate from */
 } StreamTrigger;
 
-#define STREAM_TRIGGER_AT_REST {.threshold = 6, .gain = GAIN_UNITY, .last = SAMPLE_CENTER}
+#define STREAM_TRIGGER_AT_REST                                                                     \
+    {.threshold = STREAM_THRESHOLD, .gain = GAIN_UNITY, .last = SAMPLE_CENTER}
 
 static struct {
     uint32_t last_packet; /* ticks() at the latest packet */
     bool active;          /* a packet came within STREAM_TIMEOUT_MS */
     StreamTrigger trig[SIDES];
 } stream = {.trig = {STREAM_TRIGGER_AT_REST, STREAM_TRIGGER_AT_REST}};
-
-/* The first byte of a stream packet. */
-enum {
-    STREAM_SIDE = 0x03,        /* which trigger the samples are for: one of the three below */
-    STREAM_TRIGGERS = 0x04,    /* the packet carries trigger samples */
-    STREAM_INTERPOLATE = 0x80, /* play a midpoint before each sample */
-};
-
-/* STREAM_LEFT and STREAM_RIGHT are LEFT and RIGHT of Side. */
-enum { STREAM_LEFT, STREAM_RIGHT, STREAM_BOTH };
 
 static uint8_t sample(uint8_t level, uint8_t gain)
 {
@@ -53,21 +41,20 @@ static uint8_t sample(uint8_t level, uint8_t gain)
 /* A packet's samples for one side, as they go to the motor: scaled by the
  * side's gain, silent below its threshold, and with less amplitude near the
  * end stop. */
-static void read_samples(const StreamTrigger *trigger, const uint8_t *groups, bool plays,
+static void read_samples(const StreamTrigger *trigger, const StreamPacket *packet, bool plays,
                          uint8_t out[STREAM_GROUPS])
 {
     bool audible = plays && trigger->input >= trigger->threshold;
     for (uint8_t i = 0; i < STREAM_GROUPS; ++i) {
-        uint8_t level = groups[STREAM_GROUP_SIZE * i];
+        uint8_t level = packet->groups[i].trigger;
         out[i] = audible ? sample(level, trigger->gain) : SAMPLE_CENTER;
     }
     attenuate(out, end_stop_gain(trigger->input), STREAM_GROUPS);
 }
 
-/* After the flags, each group has one shared trigger sample and two grip samples. */
-void motor_stream_play(const uint8_t *data)
+void motor_stream_play(const StreamPacket *packet)
 {
-    uint8_t flags = data[0];
+    uint8_t flags = packet->flags;
     uint8_t which = flags & STREAM_SIDE;
     bool plays[SIDES];
     uint8_t samples[SIDES][STREAM_GROUPS];
@@ -77,7 +64,7 @@ void motor_stream_play(const uint8_t *data)
                       (which == side || which == STREAM_BOTH);
         if (!stream.active)
             trigger->last = SAMPLE_CENTER;
-        read_samples(trigger, &data[1], plays[side], samples[side]);
+        read_samples(trigger, packet, plays[side], samples[side]);
     }
     bool any = plays[LEFT] || plays[RIGHT];
 

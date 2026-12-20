@@ -6,9 +6,6 @@
 #include "base/util.h"
 #include <string.h>
 
-/* The travel below which a trigger that plays a host's stream is silent. */
-enum { STREAM_THRESHOLD = 6 };
-
 static ChannelState channels;
 
 static void refresh_stream_gains(void)
@@ -71,8 +68,8 @@ static HapticStatus set_grip(Side side, GripMode mode, const uint8_t *data)
 }
 
 /* The parameters of TRIGGER_PROGRAM are a TriggerProgram. One that plays once
- * has to let go above its press point, so a release point further down than
- * that is moved. */
+ * has to let go above its press point, so a release point that is not above
+ * it is moved. */
 static TriggerProgram read_program(const uint8_t *data)
 {
     TriggerProgram program;

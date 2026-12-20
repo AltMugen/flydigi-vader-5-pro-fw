@@ -85,10 +85,10 @@ HapticStatus motor_control(const uint8_t *data, uint8_t size)
 
 void timed_motor(const uint8_t *data)
 {
-    uint8_t flags = data[0];
-    if (((flags >> 2) | (flags >> 3) | (flags >> 4)) & 1) {
+    const StreamPacket *packet = (const StreamPacket *)data;
+    if (packet->flags & (STREAM_TRIGGERS | STREAM_GRIPS)) {
         count_motor_packet(true);
-        motor_stream_play(data);
+        motor_stream_play(packet);
     } else {
         count_motor_packet(false);
     }
