@@ -18,6 +18,8 @@ typedef struct {
     uint16_t last_radius, valley, crest;
     uint8_t outside, growth;
     int8_t direction;
+    /* Kept from the factory image, unused: written while no gate is open and
+     * never read. */
     int32_t free_x, free_y;
     int32_t speed;
     uint32_t last_speed;
@@ -42,6 +44,7 @@ typedef struct {
     Rebound rebound;
     int16_t previous[4];
     uint16_t lt_min, lt_max, rt_min, rt_max;
+    /* Kept from the factory image, unused: follows calibrating and is never read. */
     uint32_t previous_state;
 } StickCalibration;
 
