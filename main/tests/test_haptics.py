@@ -173,7 +173,7 @@ def check_stream_packets(fw):
         return max(0, min(255, 128 + int((sample - 128) * gain / divisor)))
 
     fw.stub(sym("ticks"), lambda: now, 0)
-    fw.stub(sym("write_trigger_samples"), capture("triggers"), 3)
+    fw.stub(sym("triggers_write"), capture("triggers"), 3)
     fw.call(sym("set_stream_thresholds"), 12, 25)
     fw.call(sym("set_stream_gains"), *gains)
     for flags in range(256):
@@ -237,8 +237,8 @@ def check_trigger_output(fw):
     def update(left_mode, right_mode):
         modes[:] = (left_mode, right_mode)
         writes.clear()
-        fw.cpu.mem_write(BUFFER, b"!" * 6)
-        fw.call(sym("update_triggers"), 80, 160, 255, 245, BUFFER + 1, BUFFER + 3)
+        fw.cpu.mem_write(BUFFER, b"!" * 6 + bytes((80, 160, 255, 245)))
+        fw.call(sym("triggers_update"), BUFFER + 6, BUFFER + 8, BUFFER + 1)
         report = fw.cpu.mem_read(BUFFER, 6)
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])
@@ -590,7 +590,7 @@ def check_update(fw):
     link = fw.call(sym("device_status"))
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
-    fw.stub(sym("update_triggers"), lambda: None, 0)
+    fw.stub(sym("triggers_update"), lambda: None, 0)
     fw.stub(sym("update_grips"), lambda: None, 0)
     fw.stub(sym("record_haptics"), lambda *modes: frames.append(modes), 4)
     fw.stub(sym("player_latch"), lambda side, raw: raw + side + 1, 2)

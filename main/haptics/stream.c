@@ -72,11 +72,11 @@ void stream_motor_packet(const uint8_t *data)
             lt2[2 * i + 1] = last_trigger_l = lt[i];
             rt2[2 * i + 1] = last_trigger_r = rt[i];
         }
-        write_trigger_samples(channels.lt ? lt2 : NULL, channels.rt ? rt2 : NULL,
-                              (channels.lt || channels.rt) ? 16 : 0);
+        triggers_write(channels.lt ? lt2 : NULL, channels.rt ? rt2 : NULL,
+                       (channels.lt || channels.rt) ? 16 : 0);
     } else {
-        write_trigger_samples(channels.lt ? lt : NULL, channels.rt ? rt : NULL,
-                              (channels.lt || channels.rt) ? 8 : 0);
+        triggers_write(channels.lt ? lt : NULL, channels.rt ? rt : NULL,
+                       (channels.lt || channels.rt) ? 8 : 0);
         last_trigger_l = lt[7];
         last_trigger_r = rt[7];
     }

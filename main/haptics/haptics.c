@@ -113,11 +113,13 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
     GripMode right_mode = active_grip(grip_mode(HAPTIC_RIGHT));
     MappedControls *mapped = &controls->mapped;
     while (steps--) {
-        uint8_t lt[2], rt[2], left[2], right[2];
+        uint8_t trigger[SIDES][STEP_SAMPLES], left[2], right[2];
         uint8_t low = mapped->left, high = mapped->right;
-        update_triggers(mapped->status[0], mapped->status[1], controls->lt, controls->rt, lt, rt);
+        const uint8_t travel[SIDES] = {controls->lt, controls->rt};
+        triggers_update(mapped->status, travel, trigger);
         update_grips(low, high, inputs->feedback_active, pulse_locked(), left, right);
-        record_haptics(lt_mode, rt_mode, left_mode, right_mode, lt, rt, left, right, 2);
+        record_haptics(lt_mode, rt_mode, left_mode, right_mode, trigger[LEFT], trigger[RIGHT], left,
+                       right, 2);
         notify_tick();
     }
 

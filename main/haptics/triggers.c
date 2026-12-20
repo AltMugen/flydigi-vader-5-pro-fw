@@ -1,22 +1,29 @@
-#include "motor.h"
-#include "attenuation.h"
-#include "channels.h"
-#include "engine.h"
-#include "stream.h"
+/* What the two trigger motors are given in a 1 ms step: the samples of a
+ * program's waveform, or a duty that follows the grips' rumble. */
+#include "haptics/triggers.h"
+#include "haptics/attenuation.h"
+#include "haptics/channels.h"
+#include "haptics/stream.h"
+#include "haptics/units.h"
 #include "base/motors.h"
-#include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
+
+enum {
+    DUTY_BOOST = 100,    /* added to a duty while a channel starts */
+    DUTY_BOOST_STEPS = 3 /* the steps a channel takes the boost for */
+};
 
 /* A duty channel's start-up boost, for each side. filter_duty() keeps it. */
 static struct {
-    uint8_t boost[2];   /* passes left that still take the boost */
-    uint8_t running[2]; /* the channel was given a duty on the pass before */
+    uint8_t boost[SIDES]; /* steps left that still take the boost */
+    bool running[SIDES];  /* the channel was given a duty on the step before */
 } duty;
 
 /* The duty a trigger motor takes for the rumble levels of the two grips. A
  * side follows its own level and falls back to the other one's when its own
  * is 0. Not inlined, like filter_duty(): the emulator tests call each one by
- * name and put their own in its place under update_triggers(). */
+ * name and put their own in its place under triggers_update(). */
 __attribute__((noinline)) uint8_t trigger_duty(uint8_t side, uint8_t left, uint8_t right,
                                                uint8_t value, uint8_t threshold)
 {
@@ -27,26 +34,26 @@ __attribute__((noinline)) uint8_t trigger_duty(uint8_t side, uint8_t left, uint8
     } else if (!level) {
         level = right;
     }
-    if (side > 1 || level < 5 || value < threshold)
+    if (side >= SIDES || level < 5 || value < threshold)
         return 0;
     uint32_t duty_percent = 20 + level * 110 / 255;
     return duty_percent * 90 / 100;
 }
 
-/* Adds 100 to the first three duties after a channel starts, so the motor
+/* Adds DUTY_BOOST to the first duties after a channel starts, so the motor
  * gets going. */
 __attribute__((noinline)) uint8_t filter_duty(uint8_t side, uint8_t level)
 {
-    if (side > 1)
+    if (side >= SIDES)
         return 0;
     if (level) {
         if (!duty.running[side]) {
-            duty.running[side] = 1;
-            duty.boost[side] = 3;
+            duty.running[side] = true;
+            duty.boost[side] = DUTY_BOOST_STEPS;
         }
         if (duty.boost[side]) {
             --duty.boost[side];
-            uint16_t value = level + 100;
+            uint16_t value = level + DUTY_BOOST;
             if (value > 255)
                 return 255;
             return value;
@@ -54,29 +61,27 @@ __attribute__((noinline)) uint8_t filter_duty(uint8_t side, uint8_t level)
         return level;
     }
     duty.boost[side] = 0;
-    duty.running[side] = 0;
+    duty.running[side] = false;
     return 0;
 }
 
-static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t right, uint8_t lt,
-                           uint8_t rt, uint8_t lt_threshold, uint8_t rt_threshold, uint8_t *lt_out,
-                           uint8_t *rt_out)
+/* Drives the sides that play a duty, and reports the duty in place of their
+ * samples. */
+static void drive_duties(const bool on[SIDES], const uint8_t level[SIDES],
+                         const uint8_t travel[SIDES], uint8_t out[SIDES][STEP_SAMPLES])
 {
-    if (lt_on) {
-        uint8_t level = trigger_duty(0, left, right, lt, lt_threshold);
-        level = filter_duty(0, level);
-        drive_trigger(0, level);
-        lt_out[0] = lt_out[1] = level;
-    }
-    if (rt_on) {
-        uint8_t level = trigger_duty(1, left, right, rt, rt_threshold);
-        level = filter_duty(1, level);
-        drive_trigger(1, level);
-        rt_out[0] = rt_out[1] = level;
+    for (Side side = LEFT; side < SIDES; ++side) {
+        if (!on[side])
+            continue;
+        uint8_t value =
+            trigger_duty(side, level[LEFT], level[RIGHT], travel[side], trigger_threshold(side));
+        value = filter_duty(side, value);
+        drive_trigger(side, value);
+        memset(out[side], value, STEP_SAMPLES);
     }
 }
 
-static inline bool uses_effect(uint8_t mode)
+static inline bool uses_player(TriggerMode mode)
 {
     return mode == TRIGGER_PROGRAM || mode == TRIGGER_EFFECT;
 }
@@ -87,76 +92,82 @@ static void queue_samples(const uint8_t *left, const uint8_t *right, bool play_l
                           uint32_t count)
 {
     for (uint32_t i = 0; i < count; ++i)
-        trigger_sample(play_l ? left[i] : 128, play_r ? right[i] : 128);
+        trigger_sample(play_l ? left[i] : SAMPLE_CENTER, play_r ? right[i] : SAMPLE_CENTER);
 }
 
-void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_t *lt_out,
-                     uint8_t *rt_out)
-{
-    uint8_t lm = trigger_mode(0), rm = trigger_mode(1);
-    bool effect_l = uses_effect(lm), effect_r = uses_effect(rm);
-    bool playing = effect_l || effect_r;
-    bool duty_l = lm == TRIGGER_WAVE, duty_r = rm == TRIGGER_WAVE;
-    bool streaming = motor_stream_active();
-    uint8_t threshold[2] = {trigger_threshold(0), trigger_threshold(1)};
+/* What the triggers do in this step. triggers_update() works it out once. */
+typedef struct {
+    bool player[SIDES]; /* the side plays a program's waveform */
+    bool duty[SIDES];   /* the side takes a duty, and no samples */
+    /* The travel the end stop is judged by: 0 for a side that takes a duty,
+     * which is not attenuated. */
+    uint8_t position[SIDES];
+} TriggerStep;
 
-    const uint8_t travel[SIDES] = {lt, rt};
+/* A step of the players as it goes to the motors: silence for a side without
+ * a program, and less amplitude near the end stop. */
+static void shape_samples(const TriggerStep *step, uint8_t raw[SIDES][STEP_SAMPLES],
+                          uint8_t out[SIDES][STEP_SAMPLES])
+{
+    for (Side side = LEFT; side < SIDES; ++side) {
+        for (unsigned i = 0; i < STEP_SAMPLES; ++i)
+            out[side][i] = step->player[side] ? raw[side][i] : SAMPLE_CENTER;
+        attenuate(out[side], end_stop_gain(step->position[side]), STEP_SAMPLES);
+    }
+}
+
+static void queue_step(const TriggerStep *step, uint8_t samples[SIDES][STEP_SAMPLES])
+{
+    queue_samples(samples[LEFT], samples[RIGHT], !step->duty[LEFT], !step->duty[RIGHT],
+                  STEP_SAMPLES);
+}
+
+void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
+                     uint8_t out[SIDES][STEP_SAMPLES])
+{
+    TriggerStep step;
+    for (Side side = LEFT; side < SIDES; ++side) {
+        TriggerMode mode = trigger_mode(side);
+        step.player[side] = uses_player(mode);
+        step.duty[side] = mode == TRIGGER_WAVE;
+        step.position[side] = step.duty[side] ? 0 : travel[side];
+    }
+    bool playing = step.player[LEFT] || step.player[RIGHT];
+    bool streaming = motor_stream_active();
+
     uint8_t raw[SIDES][STEP_SAMPLES];
     bool started = false;
-    if (playing) {
+    if (playing)
         started = player_render(travel, raw);
-    } else {
-        raw[LEFT][0] = raw[LEFT][1] = 128;
-        raw[RIGHT][0] = raw[RIGHT][1] = 128;
-    }
-
-    uint8_t l[2], r[2];
-    for (uint8_t i = 0; i < 2; ++i) {
-        l[i] = effect_l ? raw[LEFT][i] : 128;
-        r[i] = effect_r ? raw[RIGHT][i] : 128;
-    }
-    uint8_t travel_l = duty_l ? 0 : lt, travel_r = duty_r ? 0 : rt;
-    attenuate_triggers(l, r, travel_l, travel_r, 2);
-    lt_out[0] = l[0];
-    lt_out[1] = l[1];
-    rt_out[0] = r[0];
-    rt_out[1] = r[1];
+    else
+        memset(raw, SAMPLE_CENTER, sizeof raw);
+    shape_samples(&step, raw, out);
 
     /* Stream packets supply their own samples. Duty channels still run locally. */
     if (streaming) {
-        drive_triggers(duty_l, duty_r, left, right, lt, rt, threshold[0], threshold[1], lt_out,
-                       rt_out);
+        drive_duties(step.duty, level, travel, out);
         return;
     }
 
-    bool play_l = !duty_l;
-    bool play_r = !duty_r;
-    if (started) {
+    if (started)
         stop_triggers();
-        if (play_l || play_r) {
-            queue_samples(l, r, play_l, play_r, 2);
-
-            /* Preload three more pairs. Only the first pair goes in the report. */
-            for (uint8_t pair = 0; pair < 3; ++pair) {
+    if (!step.duty[LEFT] || !step.duty[RIGHT]) {
+        queue_step(&step, out);
+        if (started) {
+            /* Preload three more steps. Only the first one goes in the report. */
+            for (uint8_t ahead = 0; ahead < 3; ++ahead) {
+                uint8_t next[SIDES][STEP_SAMPLES];
                 if (playing)
                     player_render(travel, raw);
-                for (uint8_t i = 0; i < 2; ++i) {
-                    uint8_t x = effect_l ? raw[LEFT][i] : 128;
-                    uint8_t y = effect_r ? raw[RIGHT][i] : 128;
-                    uint32_t lg = end_stop_gain(travel_l), rg = end_stop_gain(travel_r);
-                    attenuate(&x, lg, 1);
-                    attenuate(&y, rg, 1);
-                    queue_samples(&x, &y, play_l, play_r, 1);
-                }
+                shape_samples(&step, raw, next);
+                queue_step(&step, next);
             }
         }
-    } else if (play_l || play_r) {
-        queue_samples(l, r, play_l, play_r, 2);
     }
-    drive_triggers(duty_l, duty_r, left, right, lt, rt, threshold[0], threshold[1], lt_out, rt_out);
+    drive_duties(step.duty, level, travel, out);
 }
 
-void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t count)
+void triggers_write(const uint8_t *left, const uint8_t *right, uint32_t count)
 {
     if ((!left && !right) || !count)
         return;
