@@ -75,7 +75,7 @@ def check_factory(fw):
 
     fw.stub(sym("motor_test_active"), lambda: 1, 0)
     fw.stub(sym("motor_test_update"), lambda: None, 0)
-    fw.stub(sym("set_test_motors"), lambda *args: calls.append(args), 4)
+    fw.stub(sym("motor_test_drive"), lambda *args: calls.append(args), 4)
     fw.stub(sym("startup_stage"), lambda: 2, 0)
     assert command(3, 5)[2] == 1
     assert command(4)[2] == 2

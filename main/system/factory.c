@@ -88,9 +88,8 @@ void factory_enter(void)
 
 void factory_exit(void)
 {
-    uint8_t result = 0;
     clear_queued();
-    motor_test_command(1, 0, &result);
+    motor_test_command(MOTOR_TEST_END, 0);
 }
 
 static void update_mouse(const Inputs *inputs)
@@ -141,12 +140,10 @@ void factory_update(uint16_t elapsed, Inputs *inputs)
     }
     if (factory.motors) {
         factory.motors = false;
-        set_test_motors(factory.left, factory.right, factory.lt, factory.rt);
+        motor_test_drive(factory.left, factory.right, factory.lt, factory.rt);
     }
     update_mouse(inputs);
-    if (!motor_test_active()) {
-        uint8_t result = 0;
-        motor_test_command(0, 0, &result);
-    }
+    if (!motor_test_active())
+        motor_test_command(MOTOR_TEST_BEGIN, 0);
     motor_test_update(elapsed);
 }

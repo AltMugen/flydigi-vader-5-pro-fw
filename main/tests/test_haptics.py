@@ -301,9 +301,7 @@ def check_grip_output(fw):
 
 def check_motor_test(fw):
     def command(op, level=255):
-        fw.cpu.mem_write(BUFFER, b"\xcc")
-        fw.call(sym("motor_test_command"), op, level, BUFFER)
-        return fw.cpu.mem_read(BUFFER, 1)[0]
+        return fw.call(sym("motor_test_command"), op, level)
 
     effects, gains, grips = [], [], []
     fw.stub(sym("set_effect"), lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
@@ -322,7 +320,7 @@ def check_motor_test(fw):
         assert gains[-1] == (64, 64, 64, 64)
         assert command(2) == 0
         assert fw.call(sym("motor_test_active")) and grips[-1] == (0, 0)
-    fw.call(sym("set_test_motors"), 127, 255, 1, 128)
+    fw.call(sym("motor_test_drive"), 127, 255, 1, 128)
     assert gains[-1] == (0, 32, 31, 64) and grips[-1] == (127, 255)
 
     frames = []

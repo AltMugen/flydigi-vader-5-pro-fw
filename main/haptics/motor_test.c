@@ -6,7 +6,6 @@
 #include "base/motors.h"
 
 typedef enum { OFF, MANUAL, SWEEP } TestState;
-enum { TEST_LT = 16, TEST_RT, TEST_LEFT, TEST_RIGHT };
 enum {
     SAMPLE_RATE = 2000,
     PERIOD_MS = 4,
@@ -29,15 +28,15 @@ static struct {
     uint8_t strength; /* peak level of a sweep, out of 255 */
 
     /* A sweep of one motor, started by a command. */
-    uint8_t sweep_channel; /* TEST_LT to TEST_RIGHT, 0 when none is chosen */
+    uint8_t sweep_channel; /* a MotorTestOp from MOTOR_TEST_LT, 0 when none is chosen */
     uint32_t sweep_time;   /* ms since the sweep began */
     uint16_t sweep_ms;     /* ms not yet turned into frames */
     uint32_t sweep_phase;  /* phase accumulator of the trigger signal */
     uint16_t sweep_index;  /* trigger samples sent so far */
 
-    /* The steady signal that set_test_motors() asks for. */
+    /* The steady signal that motor_test_drive() asks for. */
     bool streaming;
-    uint16_t idle_ms;      /* ms since set_test_motors() last asked */
+    uint16_t idle_ms;      /* ms since motor_test_drive() last asked */
     uint16_t stream_ms;    /* ms not yet turned into frames */
     uint32_t stream_phase; /* phase accumulator */
 } test = {.strength = 255};
@@ -95,7 +94,7 @@ static void stop_stream(void)
     test.stream_ms = 0;
 }
 
-void set_test_motors(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt)
+void motor_test_drive(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt)
 {
     uint8_t active = left | right | lt | rt;
     if (test.state == OFF)
@@ -155,19 +154,19 @@ static void sweep_grips(void)
         level = test.strength * test.sweep_time / 2000;
     else if (test.sweep_time >= 3000)
         level = test.strength - test.strength * (test.sweep_time - 3000) / 2000;
-    test_grips(test.sweep_channel == TEST_LEFT ? level : 0,
-               test.sweep_channel == TEST_RIGHT ? level : 0);
+    test_grips(test.sweep_channel == MOTOR_TEST_LEFT ? level : 0,
+               test.sweep_channel == MOTOR_TEST_RIGHT ? level : 0);
 }
 
 static void sweep_frame(void)
 {
-    if (test.sweep_channel == TEST_LEFT || test.sweep_channel == TEST_RIGHT) {
+    if (test.sweep_channel == MOTOR_TEST_LEFT || test.sweep_channel == MOTOR_TEST_RIGHT) {
         sweep_grips();
     } else {
         /* Sweep the trigger from 60 to 150 Hz over the same five seconds. */
         uint8_t data[1 + 3 * SAMPLES_PER_FRAME];
-        data[0] = test.sweep_channel == TEST_RT ? STREAM_TRIGGERS | HAPTIC_RIGHT
-                                                : STREAM_TRIGGERS | HAPTIC_LEFT;
+        data[0] = test.sweep_channel == MOTOR_TEST_RT ? STREAM_TRIGGERS | HAPTIC_RIGHT
+                                                      : STREAM_TRIGGERS | HAPTIC_LEFT;
         for (uint8_t i = 0; i < SAMPLES_PER_FRAME; ++i) {
             uint8_t amplitude = test.strength * 38u / 255;
             int16_t sample =
@@ -211,52 +210,48 @@ void motor_test_update(uint16_t elapsed)
         stop_sweep();
 }
 
-void motor_test_command(uint8_t op, uint8_t value, uint8_t *status)
+static MotorTestStatus start_sweep(MotorTestOp motor, uint8_t strength)
+{
+    if (test.state == OFF)
+        return MOTOR_TEST_NOT_RUNNING;
+    if (test.state == SWEEP)
+        stop_sweep();
+    reset_stream_inputs();
+    motor_stream_set_gains(GAIN_UNITY, GAIN_UNITY, GAIN_UNITY, GAIN_UNITY);
+    test.strength = strength;
+    reset_sweep();
+    test.sweep_channel = motor;
+    test.state = SWEEP;
+    return MOTOR_TEST_OK;
+}
+
+MotorTestStatus motor_test_command(MotorTestOp op, uint8_t value)
 {
     switch (op) {
-        case 0:
+        case MOTOR_TEST_BEGIN:
             if (test.state == OFF) {
                 test_channels();
                 test.state = MANUAL;
             }
-            *status = 0;
-            break;
-        case 1:
-            if (test.state == OFF) {
-                *status = 1;
-                break;
-            }
+            return MOTOR_TEST_OK;
+        case MOTOR_TEST_END:
+            if (test.state == OFF)
+                return MOTOR_TEST_NOT_RUNNING;
             if (test.state == SWEEP)
                 stop_sweep();
             test_channels();
             test.state = OFF;
-            *status = 0;
-            break;
-        case 2:
+            return MOTOR_TEST_OK;
+        case MOTOR_TEST_STOP_SWEEP:
             if (test.state == SWEEP)
                 stop_sweep();
-            *status = 0;
-            break;
-        case TEST_LT:
-        case TEST_RT:
-        case TEST_LEFT:
-        case TEST_RIGHT:
-            if (test.state == OFF) {
-                *status = 1;
-                break;
-            }
-            if (test.state == SWEEP)
-                stop_sweep();
-            reset_stream_inputs();
-            motor_stream_set_gains(GAIN_UNITY, GAIN_UNITY, GAIN_UNITY, GAIN_UNITY);
-            test.strength = value;
-            reset_sweep();
-            test.sweep_channel = op;
-            test.state = SWEEP;
-            *status = 0;
-            break;
+            return MOTOR_TEST_OK;
+        case MOTOR_TEST_LT:
+        case MOTOR_TEST_RT:
+        case MOTOR_TEST_LEFT:
+        case MOTOR_TEST_RIGHT:
+            return start_sweep(op, value);
         default:
-            *status = 255;
-            return;
+            return MOTOR_TEST_UNKNOWN;
     }
 }
