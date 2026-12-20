@@ -124,19 +124,6 @@ static int mode_pressed(const Buttons *buttons)
     return 1;
 }
 
-static uint8_t button_count(const Buttons *buttons)
-{
-    uint8_t count = 0;
-    for (unsigned i = 0; i < 4; ++i) {
-        uint8_t byte = buttons->bytes[i];
-        while (byte) {
-            count += byte & 1;
-            byte >>= 1;
-        }
-    }
-    return count;
-}
-
 static int stick_direction(int16_t x, int16_t y, uint8_t base, uint8_t *out)
 {
     uint16_t ax = x < 0 ? -x : x;
@@ -278,7 +265,7 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
     uint8_t from, to;
     if (!enabled) {
         if (mode_pressed(buttons)) {
-            if (button_count(buttons) >= 2 && extra_button(buttons, &from) == 0 &&
+            if (__builtin_popcount(buttons->mask) >= 2 && extra_button(buttons, &from) == 0 &&
                 remap_ignored != from) {
                 remap_ignored = from;
                 report(REMAP_IGNORED, from, from);
@@ -299,7 +286,7 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
     /* Mode + extra selects the source. The target may arrive with it
      * or separately while Mode remains held. */
     bool waiting_for_target = false;
-    uint8_t count = button_count(buttons);
+    uint8_t count = __builtin_popcount(buttons->mask);
     if (mode_plus_one(count)) {
         if (!extra_button(buttons, &from)) {
             uint8_t axis = UINT8_MAX;
