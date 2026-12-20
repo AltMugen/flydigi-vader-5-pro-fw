@@ -36,6 +36,9 @@ typedef struct {
         .checksum = 135,                                                                           \
     }
 
+/* The one copy of the common default, in presets.c. */
+extern const DefaultLighting common_lighting;
+
 /* The record a model starts with: its own preset, or the common default. */
 const void *default_lighting(uint8_t model, uint16_t *size);
 const void *model_lighting(uint8_t model, uint16_t *size);

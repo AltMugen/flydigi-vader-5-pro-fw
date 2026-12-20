@@ -55,7 +55,7 @@ const void *model_lighting(uint8_t model, uint16_t *size)
 
 _Static_assert(sizeof(DefaultLighting) == 22, "wrapped lighting record");
 
-static const DefaultLighting common = DEFAULT_LIGHTING;
+const DefaultLighting common_lighting = DEFAULT_LIGHTING;
 
 const void *default_lighting(uint8_t model, uint16_t *size)
 {
@@ -63,6 +63,6 @@ const void *default_lighting(uint8_t model, uint16_t *size)
     if (preset)
         return preset;
     if (size)
-        *size = sizeof(common);
-    return &common;
+        *size = sizeof(common_lighting);
+    return &common_lighting;
 }

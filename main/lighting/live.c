@@ -1,8 +1,6 @@
 #include "record.h"
 #include <string.h>
 
-static const DefaultLighting fallback_lighting = DEFAULT_LIGHTING;
-
 static uint8_t data[LIGHTING_CAPACITY];
 static uint16_t size;
 
@@ -28,8 +26,8 @@ uint16_t lighting_size(void)
 
 static int is_fallback(const void *record, uint16_t length)
 {
-    return record && length == sizeof(fallback_lighting) &&
-           memcmp(record, &fallback_lighting, length) == 0;
+    return record && length == sizeof(common_lighting) &&
+           memcmp(record, &common_lighting, length) == 0;
 }
 
 void set_lighting(const void *record, uint16_t length, uint8_t model)
