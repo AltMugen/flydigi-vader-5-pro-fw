@@ -3,8 +3,9 @@
 #include "usb/io.h"
 
 const bool usb_allow_suspend = true;
-/* What suspend and resume remember. The interrupt is the only writer. */
-static volatile struct {
+/* What suspend and resume remember. Only the USB interrupt reads and writes
+ * it. */
+static struct {
     /* The step of leaving suspend, and the start-of-frame ticks left in it. */
     ResumeState state;
     uint8_t ticks;
