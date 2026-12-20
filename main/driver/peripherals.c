@@ -1,7 +1,7 @@
 #include "board.h"
 #include "imu.h"
 #include "pwm.h"
-#include "spi.h"
+#include "driver/display_bus.h"
 #include "board_pins.h"
 #include <stm32f10x_gpio.h>
 
@@ -31,15 +31,15 @@ void board_pwm_init(void)
 
 void board_transfer(uint8_t *tx, uint8_t *rx, uint16_t size)
 {
-    spi_transfer(tx, size, rx, size);
+    display_bus_transfer(tx, size, rx, size);
 }
 
 void board_receive(uint8_t *rx, uint16_t size, uint8_t slow)
 {
-    spi_receive(rx, size, slow);
+    display_bus_receive(rx, size, slow);
 }
 
 void board_transfer_slow(uint8_t *tx, uint8_t *rx, uint16_t size)
 {
-    spi_transfer_slow(tx, size, rx, size);
+    display_bus_transfer_slow(tx, size, rx, size);
 }
