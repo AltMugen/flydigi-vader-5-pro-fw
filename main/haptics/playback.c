@@ -39,6 +39,8 @@ static uint8_t interpolate(const Playback *p, uint8_t position)
     return clamp(level);
 }
 
+/* The gain runs from start_gain at the press point to end_gain at the release
+ * point. A program without that span plays at start_gain. */
 static inline uint8_t gain_at(const Playback *p, uint8_t position)
 {
     if (p->release <= p->press)
@@ -145,13 +147,6 @@ static int tick_gap(Playback *p)
     return p->remaining;
 }
 
-static unsigned gain_points(const Playback *p)
-{
-    if (p->release > p->press)
-        return 2;
-    return 1;
-}
-
 static inline void play_loop(Playback *p, const Effect *effect, uint8_t position, int state,
                              int released)
 {
@@ -159,12 +154,10 @@ static inline void play_loop(Playback *p, const Effect *effect, uint8_t position
         clear_loop(p);
     } else if (state < PLAYING) {
         started = 1;
-        uint8_t level = p->release > p->press ? interpolate(p, position) : p->start_gain;
-        play(p, effect, scale(level, p->gain));
+        play(p, effect, scale(gain_at(p, position), p->gain));
     } else if (tick_gap(p) == 0) {
         started = 1;
-        uint8_t level = gain_points(p) == 1 ? p->start_gain : interpolate(p, position);
-        play(p, effect, scale(level, p->gain));
+        play(p, effect, scale(gain_at(p, position), p->gain));
     }
 }
 
