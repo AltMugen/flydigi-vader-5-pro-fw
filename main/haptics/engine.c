@@ -29,9 +29,7 @@ void haptics_init(void)
 {
     device_info();
     grip_stream = 0;
-    bands_init();
     effects_init();
-    rumble_init();
     memset(&overrides, 0, sizeof overrides);
     overrides.version = 2;
     memset(custom_trigger, 0, sizeof custom_trigger);
@@ -43,8 +41,6 @@ void haptics_init(void)
         engine.trigger[i].threshold = 1;
         engine.grip[i].mode = GRIP_WAVE;
         engine.grip[i].gain = 64;
-        configure_trigger_wave(i, 2, 64, 1);
-        configure_grip_wave(i, 1, 64);
     }
     load_profile(haptic_profile());
 }

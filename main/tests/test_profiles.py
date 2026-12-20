@@ -174,7 +174,6 @@ def check_profile_tasks(fw):
     records[lighting_key(0)] = original
     records[lighting_key(1)] = other
     fw.stub(sym("read_mode_switch"), lambda: 0, 0)  # mode switch
-    fw.stub(sym("board_pin_status"), lambda: 0, 0)  # board pins
     fw.stub(sym("reset_reason"), lambda: 0, 0)  # reset reason
     fw.stub(sym("read_uid"), lambda uid: fw.cpu.mem_write(uid, bytes(12)), 1)
     fw.call(sym("init_commands"))  # init_commands

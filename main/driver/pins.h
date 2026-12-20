@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 
-uint8_t pin_status(void);
 void pins_init(void);
 void pins_active(void);
 void pins_sleep(void);

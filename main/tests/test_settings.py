@@ -370,7 +370,6 @@ def check_options(fw):
 
 def check_device(fw, values):
     uid = bytes(range(12))
-    fw.stub(sym("board_pin_status"), lambda: 3, 0)
     fw.stub(sym("read_uid"), lambda out: fw.cpu.mem_write(out, uid), 1)
     fw.stub(sym("reset_reason"), lambda: 5, 0)
     config = fw.call(sym("settings"))
@@ -382,7 +381,7 @@ def check_device(fw, values):
         assert identity[0] == (0x90 if model == b"\x90" else 0x82)
         assert identity[1:13] == uid
         assert identity[13:21] == b"\x28\x72" + bytes(6)
-        assert identity[21:26] == bytes([3, 5, 4, 1, 0x27])
+        assert identity[21:26] == bytes([0, 5, 4, 1, 0x27])
         assert identity[26:46] == b"F5".ljust(20, b"\0")
         assert identity[46:] == bytes([20, 32]) + uid[1:]
         assert fw.cpu.mem_read(config + 1, 1)[0] == (slot if slot < 4 else 0)

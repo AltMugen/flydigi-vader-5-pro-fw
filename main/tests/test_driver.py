@@ -289,18 +289,15 @@ def check_motors(fw):
 
     for left in range(256):
         right = 255 - left
-        fw.call(sym("grip_sample"), left, right)
-        assert calls == [(2, amplitude(left)), (3, amplitude(right))]
-        calls.clear()
         for sample in (0, 128, right):
             fw.call(sym("trigger_sample"), left, sample)
             assert calls == [(0, amplitude(left) or None), (1, amplitude(sample) or None)]
             calls.clear()
     fw.call(sym("motor_stats"), BUFFER)
-    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (768, 768, 0, 256, 256, 0)
+    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (768, 768, 0, 0, 0, 0)
     fw.call(sym("motor_stats"), BUFFER)
     assert fw.cpu.mem_read(BUFFER, 24) == bytes(24)
-    print("Grip and trigger amplitudes, neutral stops and reset-on-read counters passed")
+    print("Trigger amplitudes, neutral stops and reset-on-read counters passed")
 
 
 def check_monitor(fw):

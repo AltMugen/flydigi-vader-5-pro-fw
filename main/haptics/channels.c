@@ -20,14 +20,12 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
         switch (mode) {
             case GRIP_OFF:
                 channel->mode = GRIP_OFF;
-                configure_grip_wave(side, 0, 0);
                 break;
             case GRIP_WAVE:
                 if (size < 1)
                     return -3;
                 channel->mode = GRIP_WAVE;
                 channel->gain = data[0];
-                configure_grip_wave(side, 1, data[0]);
                 break;
             case GRIP_STREAM:
                 if (!grip_stream)
@@ -37,7 +35,6 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
                 channel->mode = GRIP_STREAM;
                 channel->gain = 64;
                 channel->flags = data[1];
-                configure_grip_wave(side, 0, 0);
                 refresh_stream_gains();
                 break;
             default:
@@ -50,7 +47,6 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
     switch (mode) {
         case TRIGGER_OFF:
             channel->mode = TRIGGER_OFF;
-            configure_trigger_wave(side, 0, 0, 6);
             trigger_reset(side);
             break;
         case TRIGGER_PROGRAM: {
@@ -72,7 +68,6 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
                 program.release = program.press > 10 ? program.press - 10 : 0;
             channel->program = program;
             load_trigger_program(side, &program);
-            configure_trigger_wave(side, 0, 0, 6);
             break;
         }
         case TRIGGER_WAVE:
@@ -82,7 +77,6 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             memcpy(channel->parameters, data, 2);
             channel->threshold = data[2];
             trigger_reset(side);
-            configure_trigger_wave(side, 2, data[1], data[2]);
             break;
         case TRIGGER_STREAM:
             if (size < 2)
@@ -93,7 +87,6 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             channel->threshold = size >= 3 ? data[2] : 0;
             channel->flags = size >= 4 ? data[3] : 0;
             trigger_reset(side);
-            configure_trigger_wave(side, 0, 0, 6);
             set_stream_thresholds(6, 6);
             refresh_stream_gains();
             break;
@@ -105,7 +98,6 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
                 return result;
             channel->mode = TRIGGER_EFFECT;
             memcpy(channel->parameters, data, 4);
-            configure_trigger_wave(side, 0, 0, 6);
             break;
         }
         default:

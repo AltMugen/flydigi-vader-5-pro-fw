@@ -120,11 +120,6 @@ void pins_standby(void)
     GPIO_WriteBit(PIN_STANDBY_1, Bit_SET);
 }
 
-int board_pin_status(void)
-{
-    return pin_status() == 1;
-}
-
 void board_wake(void)
 {
     pwm_stop(2);

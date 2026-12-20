@@ -60,103 +60,6 @@ def check_pulses(fw):
     print("Profile refresh, pulse order, replacement, lock and cancellation passed")
 
 
-def check_rumble(fw):
-    outputs = [BUFFER + 4 * i for i in range(4)]
-    phases = [sym("lt_phase"), sym("rt_phase"), sym("rumble.c:left_phase"), sym("rumble.c:right_phase")]
-    calls = []
-
-    def sample(channel, level, rate, phase):
-        assert phase == phases[channel] and rate == 2000
-        calls.append((channel, level))
-        return (-32768, -1, 0, 32767)[channel]
-
-    fw.stub(sym("render_band"), sample, 4)
-    fw.call(sym("rumble_init"))
-    for side in (0, 1):
-        fw.call(sym("configure_trigger_wave"), side, 2, 0, 50)
-        fw.call(sym("configure_grip_wave"), side, 1, 0)
-
-    for mask in range(4):
-        for lt, rt in ((49, 50), (50, 49), (100, 100)):
-            for left, right in ((80, 50), (0, 10), (25, 0)):
-                fw.cpu.mem_write(BUFFER, b"!" * 16)
-                fw.cpu.mem_write(phases[-1], b"*" * 16)
-                fw.call(sym("render_rumble"), mask, left, right, lt, rt, *outputs)
-                active = (mask & 1 and lt >= 50, mask & 1 and rt >= 50, mask & 2, mask & 2)
-                expected = []
-                for i, level in enumerate((left, right, left, right)):
-                    if active[i] and level:
-                        expected.append((i, level))
-                    value = (0, 127, 128, 255)[i] if active[i] and level else 128
-                    assert fw.cpu.mem_read(outputs[i], 4) == bytes([value, value]) + b"!!"
-                    reset = active[i] and not level
-                    assert fw.cpu.mem_read(phases[i], 4) == (bytes(4) if reset else b"****")
-                assert calls == expected * 2
-                calls.clear()
-    print("Trigger and grip masks, phase resets and signed sample conversion passed")
-
-
-def check_bands(fw):
-    lookup = sym("lookup_band")
-    assert fw.call(lookup, 0, 0, BUFFER) == 0xffffffff
-    assert fw.call(sym("bands_init"), limit=20000) == 0
-    assert fw.call(lookup, 0, 0, 0) == 0xffffffff
-    assert fw.call(lookup, 4, 0, BUFFER) == 0xfffffffe
-    for channel, address in enumerate((sym("lt_bands"), sym("rt_bands"), sym("left_bands"), sym("right_bands"))):
-        count = sym("lt_count") - channel
-        assert fw.cpu.mem_read(count, 1) == b"\x0a"
-        bands = struct.iter_unpack("<BB2x4fBB2x", fw.cpu.mem_read(address, 240))
-        level = 0
-        for start, end, f0, f1, g0, g1, flags, shape in bands:
-            assert start == level and end >= start
-            while level <= end:
-                assert fw.call(lookup, channel, level, BUFFER) == 0
-                hz, gain, a, b = struct.unpack("<ffBB", fw.cpu.mem_read(BUFFER, 10))
-                t = (level - start) / max(1, end - start)
-                assert abs(hz - max(5, f0 + t * (f1 - f0))) < 1e-5
-                assert abs(gain - (g0 + t * (g1 - g0))) < 1e-6
-                assert (a, b) == (flags, shape)
-                level += 1
-        assert level == 256
-        fw.cpu.mem_write(count, b"\0")
-        assert fw.call(lookup, channel, 1, BUFFER) == 0xfffffffd
-        fw.cpu.mem_write(count, b"\1")
-        fw.cpu.mem_write(address, struct.pack("<BB2x4fBB", 7, 7, 2500, 0, -1, 0, 0, 6))
-        assert fw.call(lookup, channel, 8, BUFFER) == 0xfffffffc
-        assert fw.call(lookup, channel, 7, BUFFER) == 0
-        assert struct.unpack("<ff", fw.cpu.mem_read(BUFFER, 8)) == (2000, 0)
-    print("1,024 rumble levels, single-level bands and missing ranges passed")
-
-
-def check_waveforms(fw):
-    def samples(address, count):
-        return struct.unpack(f"<{count}h", fw.cpu.mem_read(address, 2 * count))
-
-    quarter = samples(sym("quarter_sine"), 257)
-    carriers = (samples(sym("carrier_66"), 66), samples(sym("carrier_120"), 120), samples(sym("carrier_192"), 191))
-    steps = (samples(sym("square_wave"), 32), samples(sym("stepped_ramp"), 32), samples(sym("four_phase"), 32))
-    for phase in list(range(0, 65536, 257)) + [1, 63, 64, 16384, 32767, 32768, 49152, 65534]:
-        i, fraction = divmod(phase & 16383, 64)
-        a, b = (quarter[256 - i], quarter[255 - i]) if phase & 16384 else (quarter[i], quarter[i + 1])
-        if phase & 32768:
-            a, b = -a, -b
-        expected = [
-            a + ((b - a) * fraction >> 6),
-            32767 if phase < 32768 else -32767,
-            phase - 32768,
-            2 * min(phase, 65535 - phase) - 32768,
-        ]
-        for table in carriers:
-            i, fraction = divmod(phase * len(table), 65536)
-            a, b = table[i], table[(i + 1) % len(table)]
-            expected.append(a + ((b - a) * fraction >> 16))
-        expected.extend(table[phase >> 11] for table in steps)
-        expected.append(0)
-        for shape, sample in enumerate(expected):
-            assert fw.call(sym("wave_sample"), shape, phase + 65536) == sample & 0xffffffff
-    print("Ten waveforms, quadrant boundaries and carrier wraparound passed")
-
-
 def check_effect_selection(fw):
     calls = []
     entry = sym("select_effect")
@@ -270,7 +173,6 @@ def check_stream_packets(fw):
 
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("write_trigger_samples"), capture("triggers"), 3)
-    fw.stub(sym("write_grip_samples"), capture("grips"), 3)
     fw.call(sym("set_stream_thresholds"), 12, 25)
     fw.call(sym("set_stream_gains"), *gains)
     for flags in range(256):
@@ -298,8 +200,8 @@ def check_stream_packets(fw):
             expected.append(bytes(samples) if enabled[i] else None)
         fw.cpu.mem_write(BUFFER, bytes([flags]) + payload)
         fw.call(sym("stream_motor_packet"), BUFFER)
-        assert writes == [("triggers", count if any(enabled[:2]) else 0, expected[:2]),
-                          ("grips", count if any(enabled[2:]) else 0, expected[2:])]
+        # The grip samples in a packet are not played: the grips take levels.
+        assert writes == [("triggers", count if any(enabled[:2]) else 0, expected[:2])]
         writes.clear()
         now += 49
         fw.call(sym("stream_tick"))
@@ -314,7 +216,6 @@ def check_stream_packets(fw):
 
 def check_trigger_output(fw):
     writes = []
-    fw.stub(sym("pin_status"), lambda: pwm, 0)
     fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
     fw.stub(sym("trigger_mode"), lambda side: modes[side], 1)
     fw.stub(sym("trigger_threshold"), lambda side: 10 + side, 1)
@@ -347,12 +248,9 @@ def check_trigger_output(fw):
     fw.stub(sym("filter_duty"), lambda side, level: level + 2, 2)
     fw.stub(sym("drive_trigger"), lambda side, level: writes.append(("drive", side, level)), 2)
     modes = []
-    pwm = streaming = started = 0
+    streaming = started = 0
     assert update(0, 0) == [128] * 4
     assert writes == [(128, 128)] * 2
-    pwm = 1
-    assert update(0, 0) == [128] * 4
-    assert not writes
 
     # Full travel keeps 70% of the amplitude, 245 counts keep 90%.
     pair = [(58, 218), (198, 38)]
@@ -375,16 +273,7 @@ def check_trigger_output(fw):
 
 def check_grip_output(fw):
     writes = []
-    fw.stub(sym("pin_status"), lambda: pwm, 0)
-    fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
     fw.stub(sym("drive_grips"), lambda l, r: writes.append((l, r)), 2)
-    fw.stub(sym("grip_sample"), lambda l, r: writes.append((l, r)), 2)
-    fw.stub(sym("clear_grips"), lambda: writes.append("clear"), 0)
-
-    def render(mask, left, right, lt, rt, lt_out, rt_out, l_out, r_out):
-        assert (mask, left, right, lt, rt) == (2, 80, 160, 20, 40)
-        fw.cpu.mem_write(l_out, b"\x01\x02")
-        fw.cpu.mem_write(r_out, b"\x03\x04")
 
     def update(modes, feedback=1, locked=0):
         for side, mode in enumerate(modes):
@@ -396,8 +285,6 @@ def check_grip_output(fw):
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])
 
-    fw.stub(sym("render_rumble"), render, 9)
-    pwm = streaming = 0
     levels = tuple(fw.call(sym("grip_level"), side, raw) for side, raw in enumerate((80, 160)))
     for feedback, locked in ((0, 0), (1, 1), (1, 0)):
         assert update((1, 1), feedback, locked) == [80, 80, 160, 160]
@@ -409,45 +296,7 @@ def check_grip_output(fw):
     assert update((1, 2), locked=1) == [80, 80, 60, 60]
     assert writes == [(0, 60)]
     fw.call(sym("set_grip_levels"), 0, 0)
-
-    pwm = 1
-    assert update((1, 1)) == [1, 2, 3, 4]
-    assert writes == [(1, 3), (2, 4)]
-    assert update((0, 1)) == [128, 128, 3, 4]
-    assert writes == [(128, 3), (128, 4)]
-    for streaming in (0, 1):
-        assert update((2, 2)) == [128] * 4
-        assert writes == ([] if streaming else ["clear"])
-    print("Grip levels, locked feedback, overrides and paired PWM samples passed")
-
-
-def check_grip_stream(fw):
-    events = []
-    fw.stub(sym("pin_status"), lambda: pwm, 0)
-    fw.stub(sym("grip_sample"), lambda l, r: events.append((l, r)), 2)
-    fw.stub(sym("stop_grips"), lambda: events.append("stop"), 0)
-    fw.stub(sym("clear_grips"), lambda: events.append("clear"), 0)
-    left = bytes([0, 127, 128, 255])
-    right = left[::-1]
-    fw.cpu.mem_write(BUFFER, left + right)
-    for pwm in (0, 1):
-        for modes in range(4):
-            for side in range(2):
-                fw.call(sym("set_grip_mode"), side, 2 if modes & (1 << side) else 1)
-            for mask in range(4):
-                for count in (0, 4):
-                    events.clear()
-                    fw.call(sym("write_grip_samples"), BUFFER if mask & 1 else 0,
-                            BUFFER + 4 if mask & 2 else 0, count)
-                    if not pwm or not modes:
-                        assert not events
-                    elif not count or not (mask & modes):
-                        assert events == ["stop", "clear"]
-                    else:
-                        assert events == [(left[i] if mask & modes & 1 else 128,
-                                           right[i] if mask & modes & 2 else 128)
-                                          for i in range(count)]
-    print("Grip streams, neutral fill and empty-buffer handling passed")
+    print("Grip levels, locked feedback and overrides passed")
 
 
 def check_motor_test(fw):
@@ -773,16 +622,12 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_counters(Firmware(elf))
     check_pulses(Firmware(elf))
-    check_rumble(Firmware(elf))
-    check_bands(Firmware(elf))
-    check_waveforms(Firmware(elf))
     check_effect_selection(Firmware(elf))
     check_triggers(Firmware(elf))
     check_duty(Firmware(elf))
     check_stream_packets(Firmware(elf))
     check_trigger_output(Firmware(elf))
     check_grip_output(Firmware(elf))
-    check_grip_stream(Firmware(elf))
     check_motor_test(Firmware(elf))
     check_profiles(Firmware(elf))
     check_motor_commands(Firmware(elf))

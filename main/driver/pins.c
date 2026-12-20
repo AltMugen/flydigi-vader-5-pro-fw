@@ -5,13 +5,6 @@
 #include <stm32f10x_pwr.h>
 #include <stm32f10x_rcc.h>
 
-static volatile uint8_t status;
-
-uint8_t pin_status(void)
-{
-    return status;
-}
-
 static inline void configure(GPIO_TypeDef *port, uint16_t pin, GPIOMode_TypeDef mode)
 {
     GPIO_InitTypeDef config = {pin, GPIO_Speed_50MHz, mode};
@@ -36,7 +29,6 @@ void pins_init(void)
     configure(PIN_MODE_SWITCH_2, GPIO_Mode_IPU);
     configure(PIN_MODE_SWITCH_3, GPIO_Mode_IPU);
 
-    status = 0;
     GPIO_WriteBit(PIN_BOARD_POWER, Bit_SET);
     GPIO_WriteBit(PIN_STANDBY_2, Bit_SET);
     GPIO_WriteBit(PIN_STANDBY_1, Bit_SET);

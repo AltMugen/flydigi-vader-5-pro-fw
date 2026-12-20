@@ -79,12 +79,11 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
         return;
     }
 
-    bool pwm = pin_status() == 1;
     uint8_t prime = 0;
     if (started)
         prime = 1;
-    bool play_l = !duty_l && (!pwm || effect_l);
-    bool play_r = !duty_r && (!pwm || effect_r);
+    bool play_l = !duty_l;
+    bool play_r = !duty_r;
     if (prime == 1) {
         stop_triggers();
         if (play_l || play_r) {

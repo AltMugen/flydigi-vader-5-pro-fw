@@ -440,7 +440,6 @@ void device_init(void)
 {
     enum { VADER_5_PRO = 0x82 };
     memset(&device, 0, sizeof(device));
-    int hardware = board_pin_status();
 
     {
         uint8_t model = 0;
@@ -459,7 +458,6 @@ void device_init(void)
 
     device.main_version[0] = 0x28;
     device.main_version[1] = 0x72;
-    device.hardware = hardware;
     device.revision[0] = 5;
     device.revision[1] = 4;
     device.revision[2] = 1;

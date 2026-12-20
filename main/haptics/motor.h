@@ -22,15 +22,9 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
 void update_grips(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_t feedback,
                   uint8_t locked, uint8_t *left_out, uint8_t *right_out);
 void set_grip_levels(uint8_t left, uint8_t right);
-void write_grip_samples(const uint8_t *left, const uint8_t *right, uint32_t count);
 void silence_grips(void);
 
 void effects_init(void);
-void rumble_init(void);
-void configure_trigger_wave(uint8_t side, uint8_t mode, uint8_t level, uint8_t threshold);
-void configure_grip_wave(uint8_t side, uint8_t mode, uint8_t level);
-void render_rumble(uint8_t mask, uint8_t left, uint8_t right, uint8_t lt, uint8_t rt,
-                   uint8_t *lt_out, uint8_t *rt_out, uint8_t *left_out, uint8_t *right_out);
 uint8_t trigger_duty(uint8_t side, uint8_t left, uint8_t right, uint8_t value, uint8_t threshold);
 uint8_t filter_duty(uint8_t side, uint8_t duty);
 int select_effect(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t press);

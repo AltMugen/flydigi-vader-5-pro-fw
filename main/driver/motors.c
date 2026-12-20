@@ -3,7 +3,6 @@
 #include <stdbool.h>
 
 static volatile uint32_t trigger_produced, trigger_consumed;
-static volatile uint32_t grip_produced, grip_consumed;
 
 static bool clipped(uint16_t magnitude)
 {
@@ -35,20 +34,6 @@ void trigger_sample(uint8_t left, uint8_t right)
     ++trigger_consumed;
 }
 
-void grip_sample(uint8_t left, uint8_t right)
-{
-    uint16_t l = amplitude(left);
-    uint16_t r = amplitude(right);
-    drive_grips(l, r);
-    ++grip_produced;
-    ++grip_consumed;
-}
-
-void clear_grips(void)
-{
-    drive_grips(0, 0);
-}
-
 uint8_t motors_busy(void)
 {
     return 0;
@@ -67,11 +52,6 @@ void stop_triggers(void)
     pwm_stop(1);
 }
 
-void stop_grips(void)
-{
-    drive_grips(0, 0);
-}
-
 void motor_stats(MotorStats *stats)
 {
     if (!stats)
@@ -80,11 +60,9 @@ void motor_stats(MotorStats *stats)
     stats->triggers.produced = trigger_produced;
     stats->triggers.consumed = trigger_consumed;
     stats->triggers.underruns = 0;
-    stats->grips.produced = grip_produced;
-    stats->grips.consumed = grip_consumed;
+    stats->grips.produced = 0;
+    stats->grips.consumed = 0;
     stats->grips.underruns = 0;
     trigger_produced = 0;
     trigger_consumed = 0;
-    grip_produced = 0;
-    grip_consumed = 0;
 }

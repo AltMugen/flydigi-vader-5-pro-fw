@@ -35,7 +35,6 @@ void board_power_off(void);
 void set_usb_route(uint8_t enabled);
 void pins_power_down(void);
 void pins_standby(void);
-int board_pin_status(void);
 void board_wake(void);
 void hardware_init(void);
 void read_uid(uint32_t uid[3]);
