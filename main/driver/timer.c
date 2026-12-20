@@ -1,3 +1,7 @@
+/* TIM_TimeBaseInit and TIM_OC1Init of the peripheral library, without the
+ * branches for TIM15 to TIM17, which the XL-density layout does not have: only
+ * TIM1 and TIM8 get a repetition counter and complementary outputs. The configuration
+ * is taken through a const pointer. */
 #include "mh2113.h"
 
 void timer_base_init(TIM_TypeDef *timer, const TIM_TimeBaseInitTypeDef *config)
