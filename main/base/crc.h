@@ -1,5 +1,5 @@
-#ifndef MAIN_STORAGE_CRC_H
-#define MAIN_STORAGE_CRC_H
+#ifndef MAIN_CRC_H
+#define MAIN_CRC_H
 
 #include <stdint.h>
 

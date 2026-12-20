@@ -2,6 +2,7 @@
 #include "device.h"
 #include "settings.h"
 #include "status.h"
+#include "lighting/record.h"
 #include "base/trace.h"
 #include "haptics/profile.h"
 #include "input/calibration.h"

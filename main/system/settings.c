@@ -4,6 +4,7 @@
 #include "profile/current.h"
 #include "storage/records.h"
 #include "haptics/profile.h"
+#include "lighting/record.h"
 #include "haptics/pulse.h"
 #include "input/calibration.h"
 #include "lighting/indication.h"
@@ -58,6 +59,12 @@ static void load_calibration(void)
     if (read_named(IMU_KEY, &gyro, sizeof(gyro)) != sizeof(gyro))
         memset(&gyro, 0, sizeof(gyro));
     live_gyro = gyro;
+}
+
+static void load_lighting(uint8_t slot)
+{
+    uint16_t length = read_blob(KEY_LIGHTING + slot, lighting_buffer(), LIGHTING_CAPACITY);
+    lighting_loaded(length, device.model);
 }
 
 static PendingWrite *find_write(RecordId key)
@@ -439,7 +446,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             cache_schedule(cache_slot(), delay);
             break;
         case KEY_LIGHTING ... KEY_SLOT - 1:
-            set_lighting(data, size);
+            set_lighting(data, size, device.model);
             post_link_ready();
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
@@ -847,7 +854,7 @@ uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uin
         uint8_t slot = config.slot;
         if (size > 256)
             return 1;
-        set_lighting(data, size);
+        set_lighting(data, size, device.model);
         post_link_ready();
         if (delay != NO_SAVE)
             schedule_write(KEY_LIGHTING + slot, data, size, delay);

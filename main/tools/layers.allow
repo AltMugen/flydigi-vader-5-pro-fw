@@ -27,14 +27,10 @@ lighting/display.c system/settings.h
 lighting/display.c system/status.h
 lighting/display.h input/inputs.h
 lighting/indication.c driver/delay.h
-lighting/indication.c profile/current.h
 lighting/indication.c protocol/dock.h
 lighting/indication.c protocol/wake.h
 lighting/indication.c system/settings.h
 lighting/indication.c system/status.h
-lighting/palette.c profile/defaults.h
-lighting/palette.c storage/crc.h
-lighting/presets.c profile/defaults.h
 mapping/engine.h input/inputs.h
 mapping/mapping.c profile/cache.h
 mapping/mapping.h input/inputs.h

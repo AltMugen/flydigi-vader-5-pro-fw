@@ -2,7 +2,6 @@
 #include <stddef.h>
 
 _Static_assert(sizeof(GlobalConfig) == 80, "global configuration");
-_Static_assert(sizeof(DefaultLighting) == 22, "wrapped lighting record");
 
 /* One XMUL v8 slot with an empty layer followed by the nine curve records. */
 #define LE16(x)   ((x) & 255), ((x) >> 8)
@@ -66,8 +65,6 @@ static const uint8_t mapping[] = {
 };
 _Static_assert(sizeof(mapping) == 182, "wrapped mapping record");
 
-static const DefaultLighting lighting = DEFAULT_LIGHTING;
-
 static const GlobalConfig global = {
     .sleep_minutes = 15,
     .auto_center = 1,
@@ -89,16 +86,6 @@ const void *default_mapping(uint16_t *size)
     if (size)
         *size = sizeof(mapping);
     return mapping;
-}
-
-const void *default_lighting(uint8_t model, uint16_t *size)
-{
-    const void *preset = model_lighting(model, size);
-    if (preset)
-        return preset;
-    if (size)
-        *size = sizeof(lighting);
-    return &lighting;
 }
 
 const void *default_global(uint16_t *size)

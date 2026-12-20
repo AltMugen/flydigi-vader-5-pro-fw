@@ -22,35 +22,7 @@ typedef struct __attribute__((packed)) {
     uint8_t extra[27];
 } GlobalConfig;
 
-typedef struct __attribute__((packed)) {
-    char magic[4];
-    uint16_t version;
-    uint32_t size;
-    uint16_t checksum;
-} LightHeader;
-
-typedef struct {
-    uint16_t length;
-    uint16_t crc;
-    LightHeader header;
-    uint8_t mode, brightness, speed, vibration;
-    uint16_t checksum;
-} DefaultLighting;
-
-#define DEFAULT_LIGHTING                                                                           \
-    {                                                                                              \
-        .length = sizeof(DefaultLighting),                                                         \
-        .crc = 0x8f62,                                                                             \
-        .header = {{'L', 'G', 'H', 'T'}, 2, 4, 0x0135},                                            \
-        .mode = 5,                                                                                 \
-        .brightness = 80,                                                                          \
-        .speed = 50,                                                                               \
-        .checksum = 135,                                                                           \
-    }
-
 const void *default_mapping(uint16_t *size);
-const void *default_lighting(uint8_t model, uint16_t *size);
-const void *model_lighting(uint8_t model, uint16_t *size);
 const void *default_global(uint16_t *size);
 const void *default_mode(uint16_t *size);
 const void *default_slot(uint16_t *size);

@@ -22,9 +22,4 @@ uint8_t *mapping_data(void);
 uint16_t mapping_size(void);
 uint8_t mapping_header(uint8_t slot, uint8_t *out);
 
-const uint8_t *lighting_data(void);
-uint16_t lighting_size(void);
-void set_lighting(const void *record, uint16_t length);
-void load_lighting(uint8_t slot);
-
 #endif

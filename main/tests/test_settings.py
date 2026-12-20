@@ -280,7 +280,9 @@ def check_resets(fw):
     fw.stub(sym("cache_invalidate"), lambda: events.append("invalidate"), 0)
     fw.stub(sym("cache_cancel"), lambda slot: events.append(("cancel", slot)), 1)
     fw.stub(sym("cache_select"), lambda slot: events.append(("select", slot)), 1)
-    fw.stub(sym("load_lighting"), lambda slot: events.append(("lights", slot)), 1)
+    # The slot's lighting record is read from flash into the live buffer.
+    fw.stub(sym("read_blob"), lambda key, out, size: events.append(("lights", key - 12)) or 0, 3)
+    fw.stub(sym("lighting_loaded"), lambda length, model: None, 2)
     fw.stub(sym("refresh_haptics"), lambda group: events.append(("refresh", group)), 1)
 
     for mask in range(256):

@@ -3,7 +3,7 @@
 #include "transport.h"
 #include "log.h"
 #include "profile/cache.h"
-#include "storage/crc.h"
+#include "base/crc.h"
 #include "profile/current.h"
 #include "system/settings.h"
 #include <string.h>

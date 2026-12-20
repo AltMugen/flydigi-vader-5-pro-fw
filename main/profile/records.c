@@ -1,5 +1,6 @@
 #include "records.h"
 #include "defaults.h"
+#include "lighting/record.h"
 #include "storage/records.h"
 #include "system/device.h"
 #include <stdbool.h>

@@ -1,4 +1,4 @@
-#include "profile/defaults.h"
+#include "record.h"
 #include <stddef.h>
 
 /* These model-specific presets are bare LGHT records. */
@@ -29,4 +29,18 @@ const void *model_lighting(uint8_t model, uint16_t *size)
     if (size)
         *size = 0;
     return NULL;
+}
+
+_Static_assert(sizeof(DefaultLighting) == 22, "wrapped lighting record");
+
+static const DefaultLighting common = DEFAULT_LIGHTING;
+
+const void *default_lighting(uint8_t model, uint16_t *size)
+{
+    const void *preset = model_lighting(model, size);
+    if (preset)
+        return preset;
+    if (size)
+        *size = sizeof(common);
+    return &common;
 }

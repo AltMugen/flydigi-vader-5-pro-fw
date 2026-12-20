@@ -1,18 +1,15 @@
-#include "current.h"
-#include "storage/records.h"
-#include "defaults.h"
-#include "system/device.h"
+#include "record.h"
 #include <string.h>
 
 static const DefaultLighting fallback_lighting = DEFAULT_LIGHTING;
 
-static uint8_t data[256];
+static uint8_t data[LIGHTING_CAPACITY];
 static uint16_t size;
 
-static uint16_t load_default(void)
+static uint16_t load_default(uint8_t model)
 {
     uint16_t len = 0;
-    const void *preset = default_lighting(device_info()->model, &len);
+    const void *preset = default_lighting(model, &len);
     if (!preset || !len || len > sizeof(data))
         return 0;
     memcpy(data, preset, len);
@@ -35,11 +32,11 @@ static int is_fallback(const void *record, uint16_t length)
            memcmp(record, &fallback_lighting, length) == 0;
 }
 
-void set_lighting(const void *record, uint16_t length)
+void set_lighting(const void *record, uint16_t length, uint8_t model)
 {
     uint16_t len = length > sizeof(data) ? sizeof(data) : length;
     if (is_fallback(record, length)) {
-        uint16_t loaded = load_default();
+        uint16_t loaded = load_default(model);
         if (loaded) {
             size = loaded;
             return;
@@ -49,9 +46,13 @@ void set_lighting(const void *record, uint16_t length)
     size = len;
 }
 
-void load_lighting(uint8_t slot)
+uint8_t *lighting_buffer(void)
 {
-    uint16_t len = read_blob(KEY_LIGHTING + slot, data, sizeof(data));
+    return data;
+}
+
+void lighting_loaded(uint16_t len, uint8_t model)
+{
     for (uint16_t i = 0; i < len; i++) {
         if (data[i]) {
             if (!is_fallback(data, len)) {
@@ -61,7 +62,7 @@ void load_lighting(uint8_t slot)
             break;
         }
     }
-    len = load_default();
+    len = load_default(model);
     if (!len)
         memset(data, 0, sizeof(data));
     size = len;
