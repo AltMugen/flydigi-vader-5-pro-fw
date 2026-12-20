@@ -19,39 +19,55 @@ bool take_layer(Cursor *cursor, LayerHeader *header)
     return true;
 }
 
-const uint8_t *take_activator(Cursor *cursor, unsigned version)
+bool take_action(Cursor *cursor, unsigned width, Action *action)
 {
-    const uint8_t *record = take(cursor, XMUL_ACTIVATOR);
-    if (!record || !take(cursor, record[1] * (action_size(version) + 1)))
+    const uint8_t *bytes = take(cursor, width);
+    if (!bytes)
+        return false;
+    memset(action, 0, sizeof *action);
+    memcpy(action, bytes, width);
+    return true;
+}
+
+const XmulActivator *open_activator(Cursor *cursor, unsigned version, Cursor *bindings)
+{
+    const XmulActivator *record = (const XmulActivator *)take(cursor, sizeof(XmulActivator));
+    if (!record || !take_part(cursor, record->count * (1 + action_size(version)), bindings))
         return NULL;
     return record;
 }
 
-const uint8_t *take_macro(Cursor *cursor, unsigned version)
+const XmulMacro *open_macro(Cursor *cursor, unsigned version, Cursor *steps)
 {
-    const uint8_t *record = take(cursor, XMUL_MACRO);
-    if (!record || !take(cursor, record[4] * (action_size(version) + 3)))
+    const XmulMacro *record = (const XmulMacro *)take(cursor, sizeof(XmulMacro));
+    if (!record || !take_part(cursor, record->steps * (1 + action_size(version) + 2), steps))
         return NULL;
     return record;
+}
+
+const uint8_t *take_activator(Cursor *cursor, unsigned version)
+{
+    Cursor bindings;
+    return (const uint8_t *)open_activator(cursor, version, &bindings);
+}
+
+const uint8_t *take_macro(Cursor *cursor, unsigned version)
+{
+    Cursor steps;
+    return (const uint8_t *)open_macro(cursor, version, &steps);
 }
 
 static bool take_trigger(Cursor *cursor, unsigned version, TriggerSection *section)
 {
     TriggerSection found = {0};
-    const uint8_t *enabled = take(cursor, 1);
-    if (!enabled)
+    if (!take_u8(cursor, &found.enabled))
         return false;
-    found.enabled = *enabled;
     if (found.enabled) {
-        const uint8_t *count = take(cursor, 1);
-        if (!count)
+        if (!take_u8(cursor, &found.count))
             return false;
-        found.count = *count;
-        if (found.count && found.count <= XMUL_MAX_TRIGGER_ZONES) {
-            found.zones = take(cursor, found.count * (action_size(version) + 2));
-            if (!found.zones)
-                return false;
-        }
+        if (found.count && found.count <= XMUL_MAX_TRIGGER_ZONES &&
+            !take_part(cursor, found.count * (2 + action_size(version)), &found.zones))
+            return false;
     }
     if (section)
         *section = found;
@@ -61,13 +77,11 @@ static bool take_trigger(Cursor *cursor, unsigned version, TriggerSection *secti
 static bool take_stick(Cursor *cursor, unsigned version, StickSection *section)
 {
     StickSection found = {0};
-    const uint8_t *enabled = take(cursor, 1);
-    if (!enabled)
+    if (!take_u8(cursor, &found.enabled))
         return false;
-    found.enabled = *enabled;
     if (found.enabled) {
-        found.table = take(cursor, 2 + XMUL_STICK_ZONES * (action_size(version) + 3));
-        if (!found.table)
+        if (!take_u8(cursor, &found.mode) || !take_u8(cursor, &found.count) ||
+            !take_part(cursor, XMUL_STICK_ZONES * (3 + action_size(version)), &found.zones))
             return false;
     }
     if (section)

@@ -3,26 +3,26 @@
 #include "mapping/layer.h"
 #include <stdbool.h>
 
-static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers, bool zone)
+static bool validate_action(const Action *action, uint8_t *used, uint8_t layers, bool zone)
 {
-    switch (action[0]) {
+    switch (action->type) {
         case ACTION_BUTTON:
-            return action[1] < GAMEPAD_KEYS;
+            return action->code < GAMEPAD_KEYS;
         case ACTION_KEY:
-            return action[1] != UINT8_MAX || action[2] != 0;
+            return action->keycode != UINT8_MAX || action->modifiers != 0;
         case ACTION_MOUSE:
-            return action[1] < 8;
+            return action->code < 8;
         case ACTION_TURBO: {
-            if (action[1] >= 14)
+            if (action->code >= 14)
                 return false;
-            uint16_t interval = read_u16(action + 2);
+            uint16_t interval = action->value | (action->extra << 8);
             return interval && interval <= UINT16_MAX / 10;
         }
         case ACTION_SHIFT:
         case ACTION_LAYER:
-            return !zone && action[1] < layers;
+            return !zone && action->target < layers;
         case ACTION_MACRO:
-            used[action[1] >> 3] |= 1u << (action[1] & 7);
+            used[action->target >> 3] |= 1u << (action->target & 7);
             return true;
         case ACTION_MEDIA:
         case ACTION_MOVE:
@@ -38,33 +38,38 @@ static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers
     }
 }
 
-static bool validate_bindings(const uint8_t *key, uint8_t *used, uint8_t layers)
+static bool validate_bindings(const XmulActivator *key, Cursor *bindings, uint8_t *used,
+                              uint8_t layers)
 {
-    uint8_t count = key[1];
-    if (key[0] >= KEY_COUNT || !count || count > XMUL_MAX_BINDINGS)
+    if (key->source >= KEY_COUNT || !key->count || key->count > XMUL_MAX_BINDINGS)
         return false;
-    for (uint8_t i = 0; i < count; ++i) {
-        const uint8_t *binding = key + XMUL_ACTIVATOR + i * sizeof(BindingAction);
-        if (binding[0] > ON_TOGGLE || !validate_action(binding + 1, used, layers, false))
+    for (uint8_t i = 0; i < key->count; ++i) {
+        BindingAction binding;
+        if (!take_u8(bindings, &binding.when) ||
+            !take_action(bindings, sizeof binding.action, &binding.action))
+            return false;
+        if (binding.when > ON_TOGGLE || !validate_action(&binding.action, used, layers, false))
             return false;
     }
     return true;
 }
 
 /* Steps are in time order and cannot start a macro, a turbo or a layer change. */
-static bool validate_steps(const uint8_t *macro, uint8_t *used, uint8_t layers)
+static bool validate_steps(const XmulMacro *macro, Cursor *steps, uint8_t *used, uint8_t layers)
 {
     uint16_t previous = 0;
-    for (uint8_t i = 0; i < macro[4]; ++i) {
-        const uint8_t *step = macro + XMUL_MACRO + i * (sizeof(Action) + 3);
-        if (step[0] > 1 || !validate_action(step + 1, used, layers, false))
+    for (uint8_t i = 0; i < macro->steps; ++i) {
+        MacroStep step;
+        if (!take_u8(steps, &step.event) || !take_action(steps, sizeof step.action, &step.action) ||
+            !take_u16(steps, &step.time))
             return false;
-        uint16_t time = read_u16(step + 1 + sizeof(Action));
-        if (time < previous)
+        if (step.event > 1 || !validate_action(&step.action, used, layers, false))
             return false;
-        previous = time;
+        if (step.time < previous)
+            return false;
+        previous = step.time;
 
-        uint8_t type = step[1];
+        uint8_t type = step.action.type;
         if (type == ACTION_MACRO || type == ACTION_TURBO || type == ACTION_SHIFT ||
             type == ACTION_LAYER)
             return false;
@@ -72,14 +77,18 @@ static bool validate_steps(const uint8_t *macro, uint8_t *used, uint8_t layers)
     return true;
 }
 
-static bool validate_zones(const uint8_t *zones, uint8_t count, bool stick, uint8_t *used,
-                           uint8_t layers)
+/* The first `count` zones of a section. A stick zone has a sector after its
+ * bounds, a trigger zone does not. */
+static bool validate_zones(Cursor zones, uint8_t count, bool stick, uint8_t *used, uint8_t layers)
 {
-    unsigned header = stick ? 3 : 2;
     for (uint8_t i = 0; i < count; ++i) {
-        const uint8_t *zone = zones + i * (header + sizeof(Action));
-        if (zone[0] >= zone[1] || (stick && zone[2] >= XMUL_STICK_ZONES) ||
-            !validate_action(zone + header, used, layers, true))
+        StickZone zone = {0};
+        if (!take_u8(&zones, &zone.low) || !take_u8(&zones, &zone.high) ||
+            (stick && !take_u8(&zones, &zone.sector)) ||
+            !take_action(&zones, sizeof zone.action, &zone.action))
+            return false;
+        if (zone.low >= zone.high || zone.sector >= XMUL_STICK_ZONES ||
+            !validate_action(&zone.action, used, layers, true))
             return false;
     }
     return true;
@@ -91,23 +100,26 @@ typedef struct {
     uint8_t defined[32], used[32];
 } MacroIds;
 
-static bool validate_macro(const uint8_t *macro, MacroIds *ids, uint8_t layers)
+static bool validate_macro(const XmulMacro *macro, Cursor *steps, MacroIds *ids, uint8_t layers)
 {
-    uint8_t id = macro[0];
+    uint8_t id = macro->id;
     uint8_t bit = 1u << (id & 7);
-    if ((ids->defined[id >> 3] & bit) || macro[1] > 3 || macro[4] > XMUL_MAX_STEPS)
+    if ((ids->defined[id >> 3] & bit) || macro->mode > 3 || macro->steps > XMUL_MAX_STEPS)
         return false;
     ids->defined[id >> 3] |= bit;
-    return validate_steps(macro, ids->used, layers);
+    return validate_steps(macro, steps, ids->used, layers);
 }
 
 static bool validate_trigger(const TriggerSection *trigger, uint8_t *used, uint8_t layers)
 {
     if (trigger->enabled > 1)
         return false;
+    if (!trigger->enabled)
+        return true;
     /* An enabled trigger has between one and four zones. */
-    return !trigger->enabled ||
-           (trigger->zones && validate_zones(trigger->zones, trigger->count, false, used, layers));
+    if (!trigger->count || trigger->count > XMUL_MAX_TRIGGER_ZONES)
+        return false;
+    return validate_zones(trigger->zones, trigger->count, false, used, layers);
 }
 
 static bool validate_stick(const StickSection *stick, uint8_t *used, uint8_t layers)
@@ -116,10 +128,9 @@ static bool validate_stick(const StickSection *stick, uint8_t *used, uint8_t lay
         return false;
     if (!stick->enabled)
         return true;
-    uint8_t mode = stick->table[0], count = stick->table[1];
-    if (mode > 2 || !count || count > XMUL_STICK_ZONES)
+    if (stick->mode > 2 || !stick->count || stick->count > XMUL_STICK_ZONES)
         return false;
-    return validate_zones(stick->table + 2, count, true, used, layers);
+    return validate_zones(stick->zones, stick->count, true, used, layers);
 }
 
 static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
@@ -133,13 +144,15 @@ static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
         return false;
 
     for (uint16_t i = 0; i < header.activators; ++i) {
-        const uint8_t *key = take_activator(cursor, XMUL_LAST_VERSION);
-        if (!key || !validate_bindings(key, ids.used, layers))
+        Cursor bindings;
+        const XmulActivator *key = open_activator(cursor, XMUL_LAST_VERSION, &bindings);
+        if (!key || !validate_bindings(key, &bindings, ids.used, layers))
             return false;
     }
     for (uint16_t i = 0; i < header.macros; ++i) {
-        const uint8_t *macro = take_macro(cursor, XMUL_LAST_VERSION);
-        if (!macro || !validate_macro(macro, &ids, layers))
+        Cursor steps;
+        const XmulMacro *macro = open_macro(cursor, XMUL_LAST_VERSION, &steps);
+        if (!macro || !validate_macro(macro, &steps, &ids, layers))
             return false;
     }
 

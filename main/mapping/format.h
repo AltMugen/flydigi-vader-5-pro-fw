@@ -1,6 +1,7 @@
 #ifndef MAIN_MAPPING_FORMAT_H
 #define MAIN_MAPPING_FORMAT_H
 
+#include "mapping/action.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -160,6 +161,38 @@ static inline const uint8_t *take(Cursor *cursor, unsigned length)
     return bytes;
 }
 
+/* The next `length` bytes as a cursor of their own. */
+static inline bool take_part(Cursor *cursor, unsigned length, Cursor *part)
+{
+    const uint8_t *bytes = take(cursor, length);
+    if (!bytes)
+        return false;
+    *part = cursor_at(bytes, length);
+    return true;
+}
+
+static inline bool take_u8(Cursor *cursor, uint8_t *value)
+{
+    const uint8_t *byte = take(cursor, sizeof *value);
+    if (!byte)
+        return false;
+    *value = *byte;
+    return true;
+}
+
+static inline bool take_u16(Cursor *cursor, uint16_t *value)
+{
+    const uint8_t *bytes = take(cursor, sizeof *value);
+    if (!bytes)
+        return false;
+    *value = read_u16(bytes);
+    return true;
+}
+
+/* An action as wide as the version stores it, action_size(). A narrow one
+ * leaves the byte it lacks zero. */
+bool take_action(Cursor *cursor, unsigned width, Action *action);
+
 /* The header of a layer as the blob stores it. */
 typedef struct __attribute__((packed)) {
     uint8_t id, mode;
@@ -174,17 +207,40 @@ typedef struct {
     uint16_t activators, macros;
 } LayerHeader;
 
-/* A trigger lists only the zones it declares. `zones` is NULL when the
- * count is outside 1 to 4; such a section has no zone records. */
+/* An activator as the blob stores it. `count` bindings follow, each the
+ * event it fires on (ON_HOLD to ON_TOGGLE) and an action. */
+typedef struct __attribute__((packed)) {
+    uint8_t source; /* the key, below KEY_COUNT */
+    uint8_t count;
+    uint8_t reserved[2];
+} XmulActivator;
+
+_Static_assert(sizeof(XmulActivator) == XMUL_ACTIVATOR, "XMUL activator");
+
+/* A macro as the blob stores it. `steps` steps follow, each an event
+ * (1 press, 0 release), an action and its time in milliseconds. */
+typedef struct __attribute__((packed)) {
+    uint8_t id, mode;
+    uint16_t interval;
+    uint8_t steps, flags;
+} XmulMacro;
+
+_Static_assert(sizeof(XmulMacro) == XMUL_MACRO, "XMUL macro");
+
+/* A trigger lists only the zones it declares, each a low and a high bound
+ * and an action. `zones` is empty when the count is outside 1 to 4; such a
+ * section has no zone records. */
 typedef struct {
     uint8_t enabled, count;
-    const uint8_t *zones;
+    Cursor zones;
 } TriggerSection;
 
-/* A stick always carries its mode, its count and room for eight zones. */
+/* A stick always carries its mode, its count and room for eight zones,
+ * each a low and a high bound, a sector and an action. `zones` holds all
+ * eight. A stick that is not enabled has none of these. */
 typedef struct {
-    uint8_t enabled;
-    const uint8_t *table;
+    uint8_t enabled, mode, count;
+    Cursor zones;
 } StickSection;
 
 typedef struct {
@@ -202,9 +258,12 @@ const XmulHeader *xmul_open(const uint8_t *data, unsigned size);
  * the zones, in that order. Each of these returns NULL or false when the
  * blob ends inside the record. */
 bool take_layer(Cursor *cursor, LayerHeader *header);
-/* Source, binding count and two unused bytes, then the bindings. */
+/* An activator, and in `bindings` exactly the bytes of its bindings. */
+const XmulActivator *open_activator(Cursor *cursor, unsigned version, Cursor *bindings);
+/* A macro, and in `steps` exactly the bytes of its steps. */
+const XmulMacro *open_macro(Cursor *cursor, unsigned version, Cursor *steps);
+/* The same records whole, for the edits, which copy or step over them. */
 const uint8_t *take_activator(Cursor *cursor, unsigned version);
-/* The six-byte macro header, then the steps. */
 const uint8_t *take_macro(Cursor *cursor, unsigned version);
 /* `zones` may be NULL to step over the section. */
 bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);

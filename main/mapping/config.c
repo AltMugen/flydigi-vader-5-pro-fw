@@ -14,54 +14,57 @@ void clear_layer(MappingLayer *layer)
     layer->shift_key = KEY_COUNT;
 }
 
-static void read_bindings(Activator *key, const uint8_t *record, unsigned width)
+static bool read_bindings(Activator *key, const XmulActivator *record, Cursor *bindings,
+                          unsigned width)
 {
     memset(key, 0, sizeof *key);
-    key->source = record[0];
-    key->count = record[1];
+    key->source = record->source;
+    key->count = record->count;
     for (uint8_t i = 0; i < key->count; ++i) {
-        const uint8_t *binding = record + XMUL_ACTIVATOR + i * (width + 1);
-        key->bindings[i].when = binding[0];
-        memcpy(&key->bindings[i].action, binding + 1, width);
+        BindingAction *binding = &key->bindings[i];
+        if (!take_u8(bindings, &binding->when) || !take_action(bindings, width, &binding->action))
+            return false;
     }
+    return true;
 }
 
-static void read_macro(MappingLayer *layer, Macro *macro, const uint8_t *record, unsigned width)
+static bool read_macro(MappingLayer *layer, Macro *macro, const XmulMacro *record, Cursor *steps,
+                       unsigned width)
 {
     memset(macro, 0, sizeof *macro);
-    macro->id = record[0];
-    macro->mode = record[1];
-    macro->interval = read_u16(record + 2);
-    macro->count = record[4];
-    macro->flags = record[5];
+    macro->id = record->id;
+    macro->mode = record->mode;
+    macro->interval = record->interval;
+    macro->count = record->steps;
+    macro->flags = record->flags;
     for (uint8_t i = 0; i < macro->count; ++i) {
-        const uint8_t *step = record + XMUL_MACRO + i * (width + 3);
-        macro->steps[i].event = step[0];
-        memcpy(&macro->steps[i].action, step + 1, width);
-        macro->steps[i].time = read_u16(step + 1 + width);
+        /* The macro is packed: the time cannot be read in place. */
+        uint16_t time;
+        if (!take_u8(steps, &macro->steps[i].event) ||
+            !take_action(steps, width, &macro->steps[i].action) || !take_u16(steps, &time))
+            return false;
+        macro->steps[i].time = time;
         index_layer(layer, &macro->steps[i].action);
     }
+    return true;
 }
 
-/* The table is the mode, the count and eight zone slots. A stick without a
- * table, or with a count past the slots, keeps no zones. */
-static void read_stick(StickZones *stick, const StickSection *section, unsigned width)
+/* A stick with a count past its eight zone slots keeps no zones. */
+static bool read_stick(StickZones *stick, const StickSection *section, unsigned width)
 {
-    const uint8_t *table = section->table;
     stick->enabled = section->enabled;
-    if (!table || table[1] > XMUL_STICK_ZONES)
-        return;
-    stick->mode = table[0];
-    stick->count = table[1];
+    if (!section->enabled || section->count > XMUL_STICK_ZONES)
+        return true;
+    stick->mode = section->mode;
+    stick->count = section->count;
+    Cursor records = section->zones;
     for (uint8_t i = 0; i < stick->count; ++i) {
-        const uint8_t *record = table + 2 + i * (width + 3);
         StickZone *zone = &stick->zones[i];
-        zone->low = record[0];
-        zone->high = record[1];
-        zone->sector = record[2];
-        memset(&zone->action, 0, sizeof zone->action);
-        memcpy(&zone->action, record + 3, width);
+        if (!take_u8(&records, &zone->low) || !take_u8(&records, &zone->high) ||
+            !take_u8(&records, &zone->sector) || !take_action(&records, width, &zone->action))
+            return false;
     }
+    return true;
 }
 
 static void mark_event(MappingLayer *layer, uint8_t when, uint8_t source, uint32_t bit)
@@ -175,33 +178,33 @@ static void index_key(MappingLayer *layer, const Activator *key)
     }
 }
 
-/* A trigger's zone records are each a low and a high bound and an action of
- * the given width. A trigger without records, or with more than the layer
- * holds, keeps no zones. */
-static void read_trigger(TriggerZones *trigger, const TriggerSection *section, unsigned width)
+/* A trigger without zone records, or with more than the layer holds, keeps
+ * no zones. */
+static bool read_trigger(TriggerZones *trigger, const TriggerSection *section, unsigned width)
 {
     trigger->enabled = section->enabled;
-    if (!section->zones || !section->count || section->count > XMUL_MAX_TRIGGER_ZONES)
-        return;
+    if (!section->enabled || !section->count || section->count > XMUL_MAX_TRIGGER_ZONES)
+        return true;
     trigger->count = section->count;
-    const uint8_t *record = section->zones;
+    Cursor records = section->zones;
     for (uint8_t i = 0; i < trigger->count; ++i) {
         TriggerZone *zone = &trigger->zones[i];
-        zone->low = record[0];
-        zone->high = record[1];
-        memcpy(&zone->action, record + 2, width);
-        record += width + 2;
+        if (!take_u8(&records, &zone->low) || !take_u8(&records, &zone->high) ||
+            !take_action(&records, width, &zone->action))
+            return false;
     }
+    return true;
 }
 
 static bool expand_activators(MappingLayer *layer, Cursor *cursor, unsigned version)
 {
     memset(layer->activators, 0, sizeof layer->activators);
     for (uint16_t i = 0; i < layer->activator_count; ++i) {
-        const uint8_t *record = take_activator(cursor, version);
-        if (!record || record[1] > XMUL_MAX_BINDINGS)
+        Cursor bindings;
+        const XmulActivator *record = open_activator(cursor, version, &bindings);
+        if (!record || record->count > XMUL_MAX_BINDINGS ||
+            !read_bindings(&layer->activators[i], record, &bindings, action_size(version)))
             return false;
-        read_bindings(&layer->activators[i], record, action_size(version));
         index_key(layer, &layer->activators[i]);
     }
     return true;
@@ -212,12 +215,14 @@ static bool expand_macros(MappingLayer *layer, Cursor *cursor, unsigned version)
     memset(layer->macros, 0, sizeof layer->macros);
     memset((void *)layer->macro_index, 0, sizeof layer->macro_index);
     for (uint16_t i = 0; i < layer->macro_count; ++i) {
-        const uint8_t *record = take_macro(cursor, version);
-        if (!record || record[4] > XMUL_MAX_STEPS)
+        Cursor steps;
+        const XmulMacro *record = open_macro(cursor, version, &steps);
+        if (!record || record->steps > XMUL_MAX_STEPS)
             return false;
         layer->features |= FEATURE_MACROS;
         layer->actions |= BINDS_MACRO;
-        read_macro(layer, &layer->macros[i], record, action_size(version));
+        if (!read_macro(layer, &layer->macros[i], record, &steps, action_size(version)))
+            return false;
         layer->macro_index[i] = &layer->macros[i];
     }
     return true;
@@ -230,9 +235,11 @@ static bool expand_zones(MappingLayer *layer, Cursor *cursor, unsigned version)
     if (!take_zones(cursor, version, &zones))
         return false;
     for (Side side = LEFT; side < SIDES; ++side)
-        read_trigger(&layer->triggers[side], &zones.trigger[side], width);
+        if (!read_trigger(&layer->triggers[side], &zones.trigger[side], width))
+            return false;
     for (Side side = LEFT; side < SIDES; ++side)
-        read_stick(&layer->sticks[side], &zones.stick[side], width);
+        if (!read_stick(&layer->sticks[side], &zones.stick[side], width))
+            return false;
     index_zones(layer);
     return true;
 }
@@ -317,13 +324,15 @@ static bool layer_fits(Cursor *cursor, unsigned version)
         return false;
 
     for (uint16_t i = 0; i < header.activators; ++i) {
-        const uint8_t *key = take_activator(cursor, version);
-        if (!key || key[0] >= KEY_COUNT || key[1] > XMUL_MAX_BINDINGS)
+        Cursor bindings;
+        const XmulActivator *key = open_activator(cursor, version, &bindings);
+        if (!key || key->source >= KEY_COUNT || key->count > XMUL_MAX_BINDINGS)
             return false;
     }
     for (uint16_t i = 0; i < header.macros; ++i) {
-        const uint8_t *macro = take_macro(cursor, version);
-        if (!macro || macro[4] > XMUL_MAX_STEPS)
+        Cursor steps;
+        const XmulMacro *macro = open_macro(cursor, version, &steps);
+        if (!macro || macro->steps > XMUL_MAX_STEPS)
             return false;
     }
 
