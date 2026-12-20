@@ -57,6 +57,61 @@ static inline unsigned action_size(unsigned version)
     return version >= 8 ? 4 : 3;
 }
 
+/* A position in a blob. Every read goes through take(), which hands out
+ * bytes only while they lie before the end. */
+typedef struct {
+    const uint8_t *at, *end;
+} Cursor;
+
+static inline Cursor cursor_at(const uint8_t *data, unsigned size)
+{
+    return (Cursor){data, data + size};
+}
+
+static inline const uint8_t *take(Cursor *cursor, unsigned length)
+{
+    if ((unsigned)(cursor->end - cursor->at) < length)
+        return NULL;
+    const uint8_t *bytes = cursor->at;
+    cursor->at += length;
+    return bytes;
+}
+
+typedef struct {
+    uint8_t id, mode;
+    uint16_t activators, macros;
+} LayerHeader;
+
+/* A trigger lists only the zones it declares. `zones` is NULL when the
+ * count is outside 1 to 4; such a section has no zone records. */
+typedef struct {
+    uint8_t enabled, count;
+    const uint8_t *zones;
+} TriggerSection;
+
+/* A stick always carries its mode, its count and room for eight zones. */
+typedef struct {
+    uint8_t enabled;
+    const uint8_t *table;
+} StickSection;
+
+typedef struct {
+    TriggerSection trigger[2];
+    StickSection stick[2];
+} ZoneSections;
+
+enum { XMUL_MAX_TRIGGER_ZONES = 4, XMUL_STICK_ZONES = 8 };
+
+/* A layer is its header, the activators, the macros and, from version 7,
+ * the zones, in that order. Each of these returns NULL or false when the
+ * blob ends inside the record. */
+_Bool take_layer(Cursor *cursor, LayerHeader *header);
+/* Source, binding count and two unused bytes, then the bindings. */
+const uint8_t *take_activator(Cursor *cursor, unsigned version);
+/* The six-byte macro header, then the steps. */
+const uint8_t *take_macro(Cursor *cursor, unsigned version);
+_Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);
+
 enum { XMUL_TRUNCATED = -4 };
 int skip_zones(const uint8_t *data, unsigned size, unsigned *offset, uint8_t version);
 

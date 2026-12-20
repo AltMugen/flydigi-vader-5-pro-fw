@@ -454,6 +454,30 @@ static unsigned first_layer_offset(MappingConfig *config, const uint8_t *data, u
     return read_header(config, data, size, layers) ? XMUL_LAYERS : 0;
 }
 
+/* Walk one layer and refuse counts beyond what the expanded layer holds. */
+static bool layer_fits(Cursor *cursor, unsigned version)
+{
+    LayerHeader header;
+    if (!take_layer(cursor, &header))
+        return false;
+    if (header.activators > XMUL_MAX_ACTIVATORS || header.macros > XMUL_MAX_MACROS)
+        return false;
+
+    for (uint16_t i = 0; i < header.activators; ++i) {
+        const uint8_t *key = take_activator(cursor, version);
+        if (!key || key[0] >= KEY_COUNT || key[1] > XMUL_MAX_BINDINGS)
+            return false;
+    }
+    for (uint16_t i = 0; i < header.macros; ++i) {
+        const uint8_t *macro = take_macro(cursor, version);
+        if (!macro || macro[4] > XMUL_MAX_STEPS)
+            return false;
+    }
+
+    ZoneSections zones;
+    return version < 7 || take_zones(cursor, version, &zones);
+}
+
 /* The caller's configuration is usually the live one, so it changes only
  * after the whole blob has been checked. */
 int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
@@ -492,89 +516,13 @@ int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
                 return 0;
             config->address = (uintptr_t)data;
 
+            Cursor cursor = cursor_at(data + offset, size - offset);
             for (uint8_t i = 0; i < layers; ++i) {
-                config->layers[i] = data + offset;
-                if (offset + XMUL_LAYER > size)
+                config->layers[i] = cursor.at;
+                if (!layer_fits(&cursor, config->version))
                     return 0;
-
-                uint8_t width = config->version >= 8 ? sizeof(Action) : sizeof(Action) - 1;
-                uint8_t step_size = width + 3;
-                uint16_t activators = data[offset + 2] | (data[offset + 3] << 8);
-                uint16_t macros = data[offset + 4] | (data[offset + 5] << 8);
-                offset += XMUL_LAYER;
-                /* The expanded layer has room for this many and no more. */
-                if (activators > XMUL_MAX_ACTIVATORS || macros > XMUL_MAX_MACROS)
-                    return 0;
-
-                for (uint16_t j = 0; j < activators; ++j) {
-                    if (offset + XMUL_ACTIVATOR > size)
-                        return 0;
-                    uint8_t count = data[offset + 1];
-                    if (data[offset] >= KEY_COUNT || count > XMUL_MAX_BINDINGS)
-                        return 0;
-                    unsigned bytes = count * (width + 1);
-                    if (offset + XMUL_ACTIVATOR + bytes > size)
-                        return 0;
-                    offset += XMUL_ACTIVATOR + bytes;
-                }
-
-                for (uint16_t j = 0; j < macros; ++j) {
-                    if (offset + XMUL_MACRO > size)
-                        return 0;
-                    uint8_t count = data[offset + 4];
-                    if (count > XMUL_MAX_STEPS)
-                        return 0;
-                    if (offset + XMUL_MACRO + count * step_size > size)
-                        return 0;
-                    offset += XMUL_MACRO + count * step_size;
-                }
-
-                if (config->version >= 7) {
-                    if (offset + 1 > size)
-                        return 0;
-                    if (data[offset++]) {
-                        if (offset + 1 > size)
-                            return 0;
-                        uint8_t count = data[offset++];
-                        if (count > 0 && count <= 4) {
-                            if (offset + count * (width + 2) > size)
-                                return 0;
-                            offset += count * (width + 2);
-                        }
-                    }
-
-                    if (offset + 1 > size)
-                        return 0;
-                    if (data[offset++]) {
-                        if (offset + 1 > size)
-                            return 0;
-                        uint8_t count = data[offset++];
-                        if (count > 0 && count <= 4) {
-                            if (offset + count * (width + 2) > size)
-                                return 0;
-                            offset += count * (width + 2);
-                        }
-                    }
-
-                    if (offset + 1 > size)
-                        return 0;
-                    if (data[offset++]) {
-                        size_t stick_size = 2 + 8 * step_size;
-                        if (offset + stick_size > size)
-                            return 0;
-                        offset += stick_size;
-                    }
-
-                    if (offset + 1 > size)
-                        return 0;
-                    if (data[offset++]) {
-                        size_t stick_size = 2 + 8 * step_size;
-                        if (offset + stick_size > size)
-                            return 0;
-                        offset += stick_size;
-                    }
-                }
             }
+            offset = cursor.at - data;
             config->size = offset;
             break;
     }

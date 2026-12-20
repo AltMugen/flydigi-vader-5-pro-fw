@@ -11,9 +11,9 @@ typedef struct {
     unsigned growth;
     uint8_t version;
     uint8_t emit;
-} Cursor;
+} Converter;
 
-static int skip(Cursor *c, unsigned size)
+static int skip(Converter *c, unsigned size)
 {
     if (c->size - c->pos < size)
         return 0;
@@ -21,7 +21,7 @@ static int skip(Cursor *c, unsigned size)
     return 1;
 }
 
-static inline void insert(Cursor *c, unsigned size)
+static inline void insert(Converter *c, unsigned size)
 {
     c->growth += size;
     if (c->emit) {
@@ -33,7 +33,7 @@ static inline void insert(Cursor *c, unsigned size)
     }
 }
 
-static int actions(Cursor *c, unsigned count, unsigned prefix, unsigned suffix)
+static int actions(Converter *c, unsigned count, unsigned prefix, unsigned suffix)
 {
     unsigned width = action_size(c->version);
     for (unsigned i = 0; i < count; ++i) {
@@ -52,7 +52,7 @@ static uint16_t read16(const uint8_t *p)
     return p[0] | p[1] << 8;
 }
 
-static int layers(Cursor *c)
+static int layers(Converter *c)
 {
     if (c->size < XMUL_LAYERS || c->data[8] != 1)
         return 0;
@@ -207,7 +207,7 @@ int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsign
         return 0;
     }
 
-    Cursor cursor = {.data = (uint8_t *)source, .size = length, .version = version};
+    Converter cursor = {.data = (uint8_t *)source, .size = length, .version = version};
     if (!layers(&cursor))
         return -1;
 
