@@ -46,17 +46,8 @@ static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp, 
     if (invert_y)
         dy = -dy;
 
-    if (dx < INT16_MIN)
-        dx = INT16_MIN;
-    if (dy < INT16_MIN)
-        dy = INT16_MIN;
-    if (dx > INT16_MAX)
-        dx = INT16_MAX;
-    if (dy > INT16_MAX)
-        dy = INT16_MAX;
-
-    *out_x = (int16_t)dx;
-    *out_y = (int16_t)dy;
+    *out_x = clamp_axis(dx);
+    *out_y = clamp_axis(dy);
 }
 
 static inline void map_stick(const StickCurve *stick, const AxisPair *input, int16_t *out_x,

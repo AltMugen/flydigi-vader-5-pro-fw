@@ -88,31 +88,6 @@ void mask_axes(MappingResult *out)
     }
 }
 
-/* X and Y saturate at the same limits. Sharing both clamps changes the
- * placement of the overflow branches in the 7.2.2.8 image. */
-static int16_t clamp_tilt_y(int32_t value)
-{
-    if (value > INT16_MAX)
-        return INT16_MAX;
-    return (int16_t)(value >= INT16_MIN ? value : INT16_MIN);
-}
-
-static int8_t clamp_mouse_x(int32_t value)
-{
-    if (value > INT8_MAX)
-        return INT8_MAX;
-    return (int8_t)(value >= INT8_MIN ? value : INT8_MIN);
-}
-
-static int8_t clamp_mouse_y(int32_t value)
-{
-    if (value > INT8_MAX)
-        return INT8_MAX;
-    if (value < INT8_MIN)
-        return INT8_MIN;
-    return (int8_t)value;
-}
-
 static uint16_t mouse_level(uint32_t radius)
 {
     if (radius > INT16_MAX)
@@ -162,7 +137,7 @@ static int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius, uint3
 static void apply_tilt(int16_t *axes, int32_t x, int32_t y)
 {
     axes[0] = clamp_axis(axes[0] + x);
-    axes[1] = clamp_tilt_y(axes[1] + y);
+    axes[1] = clamp_axis(axes[1] + y);
 }
 
 /* Return the offset of the right stick if the left one was skipped. */
@@ -207,7 +182,8 @@ void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
     uint32_t speed = eval_curve(level, &motion_mapping.mouse, 1) * MOUSE_SPEED_GAIN;
     int32_t dx = integrate_motion(x, speed, radius, elapsed, &mouse_remainder_x);
     int32_t dy = integrate_motion(-y, speed, radius, elapsed, &mouse_remainder_y);
-    out->mouse.dx = clamp_mouse_x(out->mouse.dx + dx);
-    out->mouse.dy = clamp_mouse_y(out->mouse.dy + dy);
+    /* clamp_mouse() takes 16 bits, and a long frame can give more. */
+    out->mouse.dx = clamp_mouse(clamp_axis(out->mouse.dx + dx));
+    out->mouse.dy = clamp_mouse(clamp_axis(out->mouse.dy + dy));
     out->has_mouse = out->has_mouse || dx || dy;
 }
