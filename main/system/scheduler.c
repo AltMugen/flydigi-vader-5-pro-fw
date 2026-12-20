@@ -1,141 +1,150 @@
 #include "system/scheduler.h"
-#include "mapping/mapping.h"
-#include "system/input_step.h"
-#include "system/link_watch.h"
-#include "system/shortcut_actions.h"
+#include "display/display.h"
+#include "display/indication.h"
 #include "driver/board.h"
-#include "system/device.h"
-#include "system/factory.h"
-#include "system/power_state.h"
-#include "system/service_sequence.h"
-#include "system/settings.h"
-#include "system/sleep.h"
-#include "system/stage.h"
-#include "system/state.h"
-#include "system/status.h"
-#include "driver/timebase.h"
 #include "driver/monitor.h"
+#include "driver/timebase.h"
 #include "haptics/engine.h"
 #include "haptics/motor.h"
 #include "input/calibration.h"
 #include "input/inputs.h"
-#include "display/display.h"
-#include "display/indication.h"
 #include "mapping/curves.h"
+#include "mapping/mapping.h"
 #include "protocol/companion.h"
 #include "protocol/controller.h"
 #include "protocol/dock.h"
 #include "protocol/legacy.h"
 #include "protocol/transport.h"
+#include "system/device.h"
+#include "system/factory.h"
+#include "system/input_step.h"
+#include "system/link_watch.h"
+#include "system/power_state.h"
+#include "system/service_sequence.h"
+#include "system/settings.h"
+#include "system/shortcut_actions.h"
+#include "system/sleep.h"
+#include "system/stage.h"
+#include "system/state.h"
+#include "system/status.h"
 
-static Inputs inputs;
-static uint32_t uptime;
+enum {
+    /* A pass that took longer counts as this long. */
+    LONGEST_PASS_MS = 200,
+};
+
+static struct {
+    /* What the pass has read and worked out, handed from step to step. */
+    Inputs inputs;
+    /* Milliseconds the scheduler has run, for the link monitor. */
+    uint32_t uptime_ms;
+} scheduler;
 
 /* The sticks follow two settings that calibration does not own. */
-static void calibrate(uint16_t elapsed)
+static void calibrate(Inputs *inputs, uint16_t elapsed)
 {
     CalibrationOptions options = {
         .auto_center = settings()->global.auto_center,
         .clamp_left = curves.left.options.clamp,
         .clamp_right = curves.right.options.clamp,
     };
-    calibration_update(elapsed, &inputs, &options);
+    calibration_update(elapsed, inputs, &options);
 }
 
 /* One function per state follows. Each lists every call of its pass in the
  * order the state needs, so a state is read without the others. */
 
 /* STATE_RUN and STATE_RUN_WIRELESS: the host protocol builds the reports here. */
-static void run_wired(uint16_t elapsed)
+static void run_wired(Inputs *inputs, uint16_t elapsed)
 {
-    process_inputs(&inputs);
-    calibrate(elapsed);
-    shortcuts_step(elapsed, &inputs);
-    mapping_update(elapsed, &inputs);
-    haptics_update(&inputs, elapsed, device_status()->active);
-    save_inputs(&inputs);
-    protocol_update(&inputs);
+    process_inputs(inputs);
+    calibrate(inputs, elapsed);
+    shortcuts_step(elapsed, inputs);
+    mapping_update(elapsed, inputs);
+    haptics_update(inputs, elapsed, device_status()->active);
+    save_inputs(inputs);
+    protocol_update(inputs);
     reports_update();
     feedback_update(elapsed);
     indication_update(elapsed);
-    device_update(&inputs);
-    power_update(&inputs);
+    device_update(inputs);
+    power_update(inputs);
     sequence_update();
 }
 
 /* The radio module builds the reports, so the inputs go to it instead of the
  * host protocol. */
-static void run_companion(uint16_t elapsed)
+static void run_companion(Inputs *inputs, uint16_t elapsed)
 {
-    process_inputs(&inputs);
-    calibrate(elapsed);
-    shortcuts_step(elapsed, &inputs);
-    mapping_update(elapsed, &inputs);
-    haptics_update(&inputs, elapsed, device_status()->active);
-    save_inputs(&inputs);
-    companion_reports_update(&inputs);
+    process_inputs(inputs);
+    calibrate(inputs, elapsed);
+    shortcuts_step(elapsed, inputs);
+    mapping_update(elapsed, inputs);
+    haptics_update(inputs, elapsed, device_status()->active);
+    save_inputs(inputs);
+    companion_reports_update(inputs);
     feedback_update(elapsed);
     indication_update(elapsed);
-    device_update(&inputs);
-    power_update(&inputs);
+    device_update(inputs);
+    power_update(inputs);
     sequence_update();
 }
 
 /* As run_companion(), without the mapping and the haptics. */
-static void run_raw(uint16_t elapsed)
+static void run_raw(Inputs *inputs, uint16_t elapsed)
 {
-    process_inputs(&inputs);
-    calibrate(elapsed);
-    shortcuts_step(elapsed, &inputs);
-    save_inputs(&inputs);
-    companion_reports_update(&inputs);
+    process_inputs(inputs);
+    calibrate(inputs, elapsed);
+    shortcuts_step(elapsed, inputs);
+    save_inputs(inputs);
+    companion_reports_update(inputs);
     feedback_update(elapsed);
     indication_update(elapsed);
-    device_update(&inputs);
-    power_update(&inputs);
+    device_update(inputs);
+    power_update(inputs);
     sequence_update();
 }
 
-static void run_factory(uint16_t elapsed)
+static void run_factory(Inputs *inputs, uint16_t elapsed)
 {
-    process_inputs(&inputs);
-    calibrate(elapsed);
-    shortcuts_step(elapsed, &inputs);
-    factory_update(elapsed, &inputs);
-    save_inputs(&inputs);
-    protocol_update(&inputs);
-    haptics_update(&inputs, elapsed, device_status()->active);
+    process_inputs(inputs);
+    calibrate(inputs, elapsed);
+    shortcuts_step(elapsed, inputs);
+    factory_update(elapsed, inputs);
+    save_inputs(inputs);
+    protocol_update(inputs);
+    haptics_update(inputs, elapsed, device_status()->active);
     indication_update(elapsed);
     reports_update();
-    device_update(&inputs);
-    power_update(&inputs);
+    device_update(inputs);
+    power_update(inputs);
 }
 
-static void run_sleep(uint16_t elapsed)
+static void run_sleep(Inputs *inputs, uint16_t elapsed)
 {
-    process_inputs(&inputs);
-    save_inputs(&inputs);
-    device_update(&inputs);
-    power_update(&inputs);
+    process_inputs(inputs);
+    save_inputs(inputs);
+    device_update(inputs);
+    power_update(inputs);
     feedback_update(elapsed);
     indication_update(elapsed);
 }
 
 /* The service sequence says which reports still go out while it runs. */
-static void run_sequence(void)
+static void run_sequence(Inputs *inputs)
 {
-    device_update(&inputs);
-    power_update(&inputs);
+    device_update(inputs);
+    power_update(inputs);
     sequence_update();
     uint8_t outputs = sequence_outputs();
-    if (outputs & 2) {
-        protocol_update(&inputs);
+    if (outputs & SEQUENCE_KEEPS_PROTOCOL) {
+        protocol_update(inputs);
         reports_update();
     }
-    if (outputs & 8)
+    if (outputs & SEQUENCE_KEEPS_REPORTS)
         reports_update();
-    if (outputs & 4)
-        companion_reports_update(&inputs);
+    if (outputs & SEQUENCE_KEEPS_COMPANION)
+        companion_reports_update(inputs);
 }
 
 void scheduler_bind(void)
@@ -147,50 +156,51 @@ void scheduler_bind(void)
 
 void scheduler_step(void)
 {
+    Inputs *inputs = &scheduler.inputs;
     watchdog_feed();
-    inputs.changed = 0;
+    inputs->changed = 0;
     stage_update();
 
     if (timebase.elapsed) {
         uint16_t elapsed = timebase.elapsed;
-        if (elapsed > 200)
-            elapsed = 200;
+        if (elapsed > LONGEST_PASS_MS)
+            elapsed = LONGEST_PASS_MS;
         timebase.elapsed = 0;
-        uptime += elapsed;
-        monitor_update(uptime);
+        scheduler.uptime_ms += elapsed;
+        monitor_update(scheduler.uptime_ms);
         update_state();
         if (current_state() != STATE_BOOT && current_state() != STATE_READY) {
             link_watch_update();
-            lights_update(&inputs);
-            imu_sample(&inputs);
-            controls_sample(&inputs);
+            lights_update(inputs);
+            imu_sample(inputs);
+            controls_sample(inputs);
         }
 
         switch (current_state()) {
             case STATE_BOOT:
-                device_update(&inputs);
+                device_update(inputs);
                 break;
             case STATE_FACTORY:
-                run_factory(elapsed);
+                run_factory(inputs, elapsed);
                 break;
             case STATE_SEQUENCE:
-                run_sequence();
+                run_sequence(inputs);
                 break;
             case STATE_SLEEP:
-                run_sleep(elapsed);
+                run_sleep(inputs, elapsed);
                 break;
             case STATE_READY:
                 power_idle();
                 break;
             case STATE_RUN:
             case STATE_RUN_WIRELESS:
-                run_wired(elapsed);
+                run_wired(inputs, elapsed);
                 break;
             case STATE_COMPANION:
-                run_companion(elapsed);
+                run_companion(inputs, elapsed);
                 break;
             case STATE_RAW:
-                run_raw(elapsed);
+                run_raw(inputs, elapsed);
                 break;
             default:
                 break;
