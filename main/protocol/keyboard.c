@@ -24,7 +24,7 @@ enum {
 #define LETTER(c)  {0, KEY_A + ((c) - 'a')}, {0, 0}
 #define RUN_DIALOG {WIN, 0}, {WIN, KEY_A + ('r' - 'a')}, {WIN, 0}, {0, 0}
 
-const KeyStroke website_keys[] = {
+static const KeyStroke website_keys[] = {
     RUN_DIALOG,
     {0, KEY_CAPS},
     {0, 0},
@@ -153,17 +153,16 @@ int website_shortcut(KeyboardMouse *out)
     return 1;
 }
 
-/* The keyboard and mouse state of the last pass, and an injected state that
- * waits for take_keyboard(). */
-static KeyboardMouse current;
-static KeyboardMouse injected;
-static uint8_t pending;
-
-/* Nothing in this firmware writes these three, so the keyboard snapshot
- * reports them as zero. */
-KeyboardMouse sent_keyboard;
-uint8_t keyboard_status;
-uint8_t keyboard_sequence;
+static struct {
+    KeyboardMouse current;  /* the state of the last pass, from save_keyboard() */
+    KeyboardMouse injected; /* waits for take_keyboard() while pending is set */
+    uint8_t pending;
+    /* Nothing in this firmware writes these three, so the keyboard snapshot
+     * reports them as zero. */
+    KeyboardMouse sent;
+    uint8_t status;
+    uint8_t sequence;
+} keyboard;
 
 /* A KeyboardMouse as the keyboard snapshot lays it out, with the mouse
  * movement cut to a byte and without the wheel. */
@@ -176,7 +175,7 @@ typedef struct __attribute__((packed)) {
 typedef struct __attribute__((packed)) {
     uint8_t sequence;
     KeyboardState current, sent;
-    uint8_t status; /* keyboard_status, and INJECTION_PENDING */
+    uint8_t status; /* keyboard.status, and INJECTION_PENDING */
 } KeyboardSnapshot;
 _Static_assert(sizeof(KeyboardSnapshot) == 24, "KeyboardSnapshot size");
 
@@ -185,24 +184,24 @@ enum { INJECTION_PENDING = 0x80 };
 void save_keyboard(const KeyboardMouse *state)
 {
     if (state)
-        current = *state;
+        keyboard.current = *state;
 }
 
 void inject_keyboard(const KeyboardMouse *state)
 {
     if (!state)
         return;
-    injected = *state;
-    injected.flags &= GROUP_DESKTOP;
-    pending = 1;
+    keyboard.injected = *state;
+    keyboard.injected.flags &= GROUP_DESKTOP;
+    keyboard.pending = 1;
 }
 
 uint8_t take_keyboard(KeyboardMouse *state)
 {
-    if (!state || !pending)
+    if (!state || !keyboard.pending)
         return 0;
-    *state = injected;
-    pending = 0;
+    *state = keyboard.injected;
+    keyboard.pending = 0;
     return 1;
 }
 
@@ -223,10 +222,10 @@ static KeyboardState keyboard_state(const KeyboardMouse *k)
 uint8_t keyboard_report(uint8_t *out, uint8_t capacity)
 {
     KeyboardSnapshot s = {
-        .sequence = keyboard_sequence,
-        .current = keyboard_state(&current),
-        .sent = keyboard_state(&sent_keyboard),
-        .status = keyboard_status | (pending ? INJECTION_PENDING : 0),
+        .sequence = keyboard.sequence,
+        .current = keyboard_state(&keyboard.current),
+        .sent = keyboard_state(&keyboard.sent),
+        .status = keyboard.status | (keyboard.pending ? INJECTION_PENDING : 0),
     };
     if (!out || capacity < sizeof s)
         return 0;
