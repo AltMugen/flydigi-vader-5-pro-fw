@@ -9,6 +9,8 @@
 #include "driver/timebase.h"
 #include "driver/delay.h"
 #include "haptics/motor.h"
+#include "haptics/pulse.h"
+#include "protocol/output.h"
 #include "display/display.h"
 #include "display/indication.h"
 #include "storage/sleep.h"
@@ -30,6 +32,17 @@ void stop_effects(void)
     silence_grips();
     board_wake();
     delay_ms(DISPLAY_WAKE_DELAY_MS);
+}
+
+/* Shuts the outputs and the board down when the new PowerState is standby. */
+static void stop_controller(PowerState power)
+{
+    if (power != DEVICE_STANDBY)
+        return;
+    clear_output();
+    play_pulse((Pulse){.type = PULSE_CANCEL});
+    stop_effects();
+    pins_power_down();
 }
 
 uint8_t power_state(void)

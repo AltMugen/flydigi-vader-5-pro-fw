@@ -4,7 +4,7 @@
 #include "system/device.h"
 #include "system/factory.h"
 #include "system/power.h"
-#include "system/power_modes.h"
+#include "system/service_sequence.h"
 #include "system/scheduler.h"
 #include "system/sleep.h"
 #include "system/state.h"

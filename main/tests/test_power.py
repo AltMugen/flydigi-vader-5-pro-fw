@@ -219,6 +219,7 @@ def check_battery(fw):
 def check_polling(fw):
     now = 0xfffffff0
     frames = []
+    events = []
     accepted = 0
 
     def peek(out):
@@ -238,17 +239,24 @@ def check_polling(fw):
     fw.stub(sym("peek_frame"), peek, 1)
     fw.stub(sym("poll_frame"), pop, 1)
     fw.stub(sym("transport_stats"), stats, 1)
-    fw.call(sym("set_sequence_mode"), 2)
+    for name, nargs in (("set_pin_mode", 1), ("route_wired", 0), ("set_board_power", 1),
+                        ("set_power_mode", 1), ("stop_effects", 0)):
+        fw.stub(sym(name), lambda *args: None, nargs)
+    fw.stub(sym("set_startup_stage"), lambda stage: events.append(("stage", stage)), 1)
+    for address, label in [(sym("clear_output"), "clear"), (sym("play_pulse"), "pulse"),
+                           (sym("board_reset"), "reset")]:
+        fw.stub(address, lambda name=label: events.append(name), 0)
     frame = bytes.fromhex("5a a5 ee f0 00 00 01 02") + bytes(24)
     frames.extend([frame] * 5)
-    fw.call(sym("reset_power_poll"))
+    fw.call(sym("sequence_begin"), 2)
     assert len(frames) == 1
     accepted += 1
+    fw.call(sym("sequence_update"))  # The first pass enters the sequence and polls nothing.
     for _ in range(499):
-        assert fw.call(sym("poll_sequence")) == 0
+        fw.call(sym("sequence_update"))
     assert len(frames) == 1
-    assert fw.call(sym("poll_sequence")) == 0
-    assert not frames
+    fw.call(sym("sequence_update"))
+    assert not frames and not events
     for delay in [999, 1000]:
         now = (now + delay) & 0xffffffff
         assert fw.call(sym("radio_update_poll")) == 0
@@ -257,7 +265,9 @@ def check_polling(fw):
         assert fw.call(sym("radio_update_poll")) == (delay == 1000)
     for elapsed in (119999, 120000):
         now = (0xfffffff0 + elapsed) & 0xffffffff
-        assert fw.call(sym("sequence_timed_out")) == (elapsed == 120000)
+        fw.call(sym("sequence_update"))
+        restart = [("stage", 0), "clear", "pulse", "reset"]
+        assert events == (restart if elapsed == 120000 else [])
     print("Wake frame draining, idle threshold and polling cadence passed")
 
 
