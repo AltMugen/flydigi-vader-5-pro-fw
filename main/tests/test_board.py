@@ -7,9 +7,11 @@ from elf import field, status, sym
 
 MAIN_VERSION = field("DeviceInfo.main_version")
 SERIAL = field("DeviceInfo.serial")
-PAIRING = sym("board_pairing.c:pairing")
-OUTPUT = sym("board_output.c:output")
-DISPLAY = sym("display.c:display")
+# The pairing, output and display state have no getters, so the tests set them
+# up and read them in memory, under names that no other static has.
+PAIRING = sym("pairing")
+OUTPUT = sym("output")
+DISPLAY = sym("display")
 DISPLAY_VALID = DISPLAY + field("DisplayState.valid")
 OUTPUT_MODE = OUTPUT + field("BoardOutput.mode")
 

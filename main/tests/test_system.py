@@ -159,7 +159,8 @@ def check_commands(fw):
 
     run(0, 1, 0x12, 0x34)
     run(0, 2, 0xff, 0xff)
-    assert fw.cpu.mem_read(sym("radio_commands.c:radio") + field("RadioCommands.version"), 2) == b"\x12\x34"
+    # radio_commands.c has no getter for the version it keeps.
+    assert fw.cpu.mem_read(sym("radio") + field("RadioCommands.version"), 2) == b"\x12\x34"
     modes = {raw: raw for raw in range(1, 7)}
     modes.update({17: 1, 19: 5, 33: 1, 34: 3, 49: 2, 50: 4, 51: 5, 52: 6})
     for cmd in (0x31, 0x32, 0x33, 0x34, 0x35, 0x3f):

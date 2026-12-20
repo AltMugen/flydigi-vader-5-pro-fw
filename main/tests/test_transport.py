@@ -139,11 +139,11 @@ def check_uart(fw):
     cpu.mem_write(0x40004800, struct.pack("<I", 16))
     frame = b"\x5a\xa5" + bytes(range(30))
     for offset in (0, 1, 67, 68):
-        cpu.mem_write(sym("link_uart.c:link"), bytes(offset) + frame)
+        cpu.mem_write(sym("link"), bytes(offset) + frame)
         fw.call(sym("USART3_IRQHandler"))
         # The last possible start at 100 - 32 is skipped in this version.
         assert received == ([frame] if offset < 68 else [])
-        assert cpu.mem_read(sym("link_uart.c:link"), 100) == bytes(100)
+        assert cpu.mem_read(sym("link"), 100) == bytes(100)
         assert cpu.mem_read(0x40020034, 4) == struct.pack("<I", 100)
         received.clear()
 

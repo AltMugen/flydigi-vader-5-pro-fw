@@ -31,7 +31,8 @@ def check_boot(fw):
     fw.stub(sym("indicate_after"), lambda ms: events.append(ms), 1)
     fw.stub(sym("watchdog_init"), lambda: events.append("watchdog"), 0)
 
-    reason_at = sym("boot.c:boot") + field("BootState.reason")
+    # Nothing but boot sets the reason, so the test writes it in memory.
+    reason_at = sym("boot") + field("BootState.reason")
     for reason, *flags in itertools.product(range(4), *[range(2)] * 5):
         wake, resume, quick = reason == BOOT_WAKE, reason == BOOT_RESUME, reason == BOOT_QUICK
         pressed, charging, active, startup, accepted = flags
@@ -90,7 +91,8 @@ def check_dispatch(fw):
         fw.stub(sym(name), lambda *args, name=name: steps.append((name, *args)) or 0, count)
     # process_inputs() marks the axes as valid and is stubbed out here. The
     # scheduler marks the motion sample itself.
-    inputs = sym("scheduler.c:scheduler")
+    # The scheduler's Inputs have no getter.
+    inputs = sym("scheduler")
     fw.cpu.mem_write(inputs + field("Inputs.raw.axes_valid"), b"\x01")
     fw.call(sym("scheduler_bind"))
     for stage in (1, 1, 2, 0):
