@@ -5,9 +5,34 @@
 #include "system/status.h"
 #include <string.h>
 
+enum { DOCK_LIGHT_COUNT = 12, DOCK_TIMEOUT_MS = 1500 };
+
+/* The payload of DOCK_STATUS from the dock. */
+typedef struct {
+    uint8_t first, second; /* other than zero while the dock holds a device */
+    uint8_t connected;
+} DockStatusRequest;
+
+/* And of the answer. */
+typedef struct {
+    uint8_t battery; /* DeviceStatus.percent, which goes up to 10 */
+    uint8_t charging;
+    uint8_t indication; /* IndicationMode */
+} DockStatusReply;
+
+/* The payload of DOCK_COLORS. */
+typedef struct {
+    uint8_t count;
+    Color lights[];
+} DockColors;
+
+_Static_assert(sizeof(DockStatusRequest) == 3 && sizeof(DockStatusReply) == 3 &&
+                   sizeof(Color) == 3 && sizeof(DockColors) == 1,
+               "dock payloads");
+
 typedef struct {
     DockEventType type;
-    uint8_t data[36], size;
+    uint8_t data[DOCK_LIGHT_COUNT * sizeof(Color)], size;
 } DockEvent;
 
 static struct {
@@ -17,7 +42,7 @@ static struct {
         /* Milliseconds left until the dock counts as gone; a frame refills
          * it. Zero when no dock has been heard. */
         uint32_t timeout;
-        Color lights[12];
+        Color lights[DOCK_LIGHT_COUNT];
     } line;
     /* Set when the dock sent lights the display is showing; the next update
      * queues them as an event. dock_init() leaves it as it is. */
@@ -57,7 +82,7 @@ static void set_dock_cable(bool cable)
 
 static void keep_alive(void)
 {
-    dock.line.timeout = 1500;
+    dock.line.timeout = DOCK_TIMEOUT_MS;
     set_dock_cable(true);
 }
 
@@ -78,33 +103,32 @@ static void check_timeout(uint32_t elapsed)
 
 void handle_dock_status(const uint8_t *data, uint8_t size)
 {
-    if (!data || size < 3)
+    const DockStatusRequest *request = (const DockStatusRequest *)data;
+    if (!request || size < sizeof *request)
         return;
     uint32_t battery = battery_status();
-    uint8_t reply[3];
-    reply[0] = battery & 15;
-    reply[1] = (battery >> 4) & 15;
-    reply[2] = device_status()->extra;
-    send_dock_frame(DOCK_STATUS, reply, sizeof reply);
+    DockStatusReply reply = {.battery = battery & 15,
+                             .charging = (battery >> 4) & 15,
+                             .indication = device_status()->extra};
+    send_dock_frame(DOCK_STATUS, (const uint8_t *)&reply, sizeof reply);
     keep_alive();
-    dock.line.connected = data[2] != 0;
+    dock.line.connected = request->connected != 0;
     status_connected(dock.line.connected);
-    post_status(1, data[0], data[1], data[2]);
+    post_status(1, request->first, request->second, request->connected);
 }
 
+/* A count larger than the payload is cut to the whole colors that arrived. */
 void handle_dock_colors(const uint8_t *data, uint8_t size)
 {
-    if (!data || !size)
+    const DockColors *request = (const DockColors *)data;
+    if (!request || size < sizeof *request)
         return;
-    uint8_t count = data[0] > 12 ? 12 : data[0];
-    if (count * sizeof(Color) + 1 > size)
-        count = (size - 1) / 3;
+    uint8_t count = request->count > DOCK_LIGHT_COUNT ? DOCK_LIGHT_COUNT : request->count;
+    uint8_t available = (size - sizeof *request) / sizeof(Color);
+    if (count > available)
+        count = available;
     keep_alive();
-    for (uint8_t i = 0; i < count; ++i) {
-        dock.line.lights[i].red = data[1 + i * 3];
-        dock.line.lights[i].green = data[2 + i * 3];
-        dock.line.lights[i].blue = data[3 + i * 3];
-    }
+    memcpy(dock.line.lights, request->lights, count * sizeof(Color));
     if (policy_dock_lights(device_status()->extra))
         dock.colors_pending = true;
 }
@@ -123,7 +147,7 @@ void dock_update(uint32_t elapsed)
     process_dock_frame();
     check_timeout(elapsed);
     if (dock.colors_pending) {
-        enqueue(DOCK_LIGHTS, dock.line.lights, sizeof dock.events[0].data);
+        enqueue(DOCK_LIGHTS, dock.line.lights, sizeof dock.line.lights);
         dock.colors_pending = false;
     }
 }

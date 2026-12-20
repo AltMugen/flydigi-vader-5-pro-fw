@@ -4,7 +4,31 @@
 #include "protocol/board_port.h"
 #include "protocol/checksum.h"
 #include "protocol/dock.h"
+#include <stddef.h>
 #include <string.h>
+
+/* A frame in either direction. After the payload comes the sum of the bytes
+ * that length counts. */
+typedef struct {
+    uint8_t sync[2];
+    uint8_t command; /* DockCommand */
+    uint8_t length;  /* the payload's, and two more for this byte and the command */
+    uint8_t payload[];
+} DockFrame;
+
+_Static_assert(sizeof(DockFrame) == 4, "dock frame header");
+
+enum {
+    COUNTED_HEADER = 2, /* the command and the length byte */
+    UNCOUNTED = 3,      /* the sync bytes and the sum */
+    SHORTEST_FRAME = 5  /* one without a payload */
+};
+
+/* length is the frame's length byte. */
+static uint8_t frame_sum(const uint8_t *frame, uint8_t length)
+{
+    return sum_bytes(frame + offsetof(DockFrame, command), length);
+}
 
 static struct {
     /* The last frame that passed the checks, and its length. */
@@ -16,6 +40,8 @@ static struct {
     DockStats stats;
 } serial;
 
+/* Called by the interrupt of the dock's UART. data stays as it is until the
+ * next frame. */
 static void receive_dock_frame(const uint8_t *data, uint32_t length)
 {
     ++serial.stats.received;
@@ -23,26 +49,23 @@ static void receive_dock_frame(const uint8_t *data, uint32_t length)
         ++serial.stats.busy;
         return;
     }
-    if (!data || length < 5 || length > sizeof serial.frame) {
+    if (!data || length < SHORTEST_FRAME || length > sizeof serial.frame) {
         ++serial.stats.bad_length;
         return;
     }
-    uint32_t expected = data[3] + 3;
-    if (length != expected) {
+    const DockFrame *frame = (const DockFrame *)data;
+    if (length != (uint32_t)frame->length + UNCOUNTED) {
         ++serial.stats.bad_length;
         return;
     }
-    uint8_t sum = sum_bytes(data + 2, data[3]);
-    uint8_t received[64];
-    memcpy(received, data, length);
-    if (received[length - 1] != sum) {
+    if (data[length - 1] != frame_sum(data, frame->length)) {
         ++serial.stats.bad_checksum;
         return;
     }
     memcpy(serial.frame, data, length);
     serial.size = length;
     ++serial.stats.accepted;
-    serial.stats.last_received = received[2];
+    serial.stats.last_received = frame->command;
     serial.pending = true;
 }
 
@@ -57,36 +80,37 @@ void dock_serial_init(void)
 void send_dock_frame(DockCommand command, const uint8_t *data, uint8_t length)
 {
     uint8_t message[64];
+    DockFrame *frame = (DockFrame *)message;
     start_frame(message, command);
-    message[3] = length + 2;
-    memcpy(message + 4, data, length);
-    message[length + 4] = sum_bytes(message + 2, length + 2);
+    frame->length = length + COUNTED_HEADER;
+    memcpy(message + sizeof *frame, data, length);
+    message[sizeof *frame + length] = frame_sum(message, length + COUNTED_HEADER);
     ++serial.stats.sent;
     serial.stats.last_sent = command;
-    serial_write_half_duplex(message, (uint16_t)(length + 5), 0);
+    serial_write_half_duplex(message, frame->length + UNCOUNTED, 0);
 }
 
 void process_dock_frame(void)
 {
-    if (serial.pending) {
-        uint8_t command = serial.frame[2];
-        uint8_t length = serial.frame[3] < 2 ? 0 : serial.frame[3] - 2;
-        ++serial.stats.handled;
-        switch (command) {
-            case DOCK_STATUS:
-                ++serial.stats.status;
-                handle_dock_status(serial.frame + 4, length);
-                break;
-            case DOCK_COLORS:
-                ++serial.stats.colors;
-                handle_dock_colors(serial.frame + 4, length);
-                break;
-            default:
-                ++serial.stats.unknown;
-                break;
-        }
-        serial.pending = false;
+    if (!serial.pending)
+        return;
+    const DockFrame *frame = (const DockFrame *)serial.frame;
+    uint8_t length = frame->length < COUNTED_HEADER ? 0 : frame->length - COUNTED_HEADER;
+    ++serial.stats.handled;
+    switch (frame->command) {
+        case DOCK_STATUS:
+            ++serial.stats.status;
+            handle_dock_status(frame->payload, length);
+            break;
+        case DOCK_COLORS:
+            ++serial.stats.colors;
+            handle_dock_colors(frame->payload, length);
+            break;
+        default:
+            ++serial.stats.unknown;
+            break;
     }
+    serial.pending = false;
 }
 
 void dock_stats(DockStats *out)
