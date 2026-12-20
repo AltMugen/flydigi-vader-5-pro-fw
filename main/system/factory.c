@@ -1,7 +1,7 @@
 #include "system/factory.h"
 #include "display/indication.h"
 #include "haptics/motor_test.h"
-#include "input/buttons.h"
+#include "base/buttons.h"
 #include "input/calibration.h"
 #include "input/inputs.h"
 #include "protocol/factory_commands.h"

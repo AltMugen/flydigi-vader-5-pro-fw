@@ -1,6 +1,6 @@
 #include "protocol/companion.h"
 #include "display/board_output.h"
-#include "input/buttons.h"
+#include "base/buttons.h"
 #include "mapping/keys.h"
 #include "protocol/command.h"
 #include "protocol/transport.h"

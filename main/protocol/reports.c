@@ -1,6 +1,6 @@
 #include "protocol/reports.h"
+#include "base/buttons.h"
 #include "base/bytes.h"
-#include "input/buttons.h"
 #include "mapping/keys.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"

@@ -1,10 +1,21 @@
 #include "protocol/key_events.h"
+#include "base/buttons.h"
 #include "protocol/command.h"
 #include "protocol/handlers.h"
 #include "protocol/trace.h"
-#include "input/buttons.h"
 #include <stdbool.h>
 #include <string.h>
+
+/* By button number, see enum Button in base/buttons.h. A host knows them by
+ * these names. */
+static const char *const button_names[32] = {
+    "GP_DPAD_UP", "GP_DPAD_RIGHT", "GP_DPAD_DOWN", "GP_DPAD_LEFT", "GP_A",    "GP_B",
+    "GP_SELECT",  "GP_X",          "GP_Y",         "GP_START",     "GP_LB",   "GP_RB",
+    "GP_LT",      "GP_RT",         "GP_THL",       "GP_THR",       "GP_C",    "GP_Z",
+    "GP_M1",      "GP_M2",         "GP_M3",        "GP_M4",        "GP_M5",   "GP_M6",
+    "GP_MENU",    "GP_MODE",       "GP_BACK",      "GP_HOME",      "GP_KEYW", "GP_KEYA",
+    "GP_KEYS",    "GP_KEYD",
+};
 
 static struct {
     bool enabled;     /* the host asked for the KEY_DOWN and KEY_UP notices */
