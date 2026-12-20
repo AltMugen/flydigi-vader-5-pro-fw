@@ -184,9 +184,10 @@ static Color scale(Color color, uint8_t brightness)
     };
 }
 
-static Color fade(const Lighting *lighting, uint8_t frame, uint16_t cycle)
+static Color fade(const Lighting *lighting, uint8_t frame)
 {
     /* One palette step takes FRAME_COUNT units. Interpolate across the wrap too. */
+    uint16_t cycle = lighting->count * FRAME_COUNT;
     uint16_t phase = frame * lighting->count % cycle;
     uint16_t right = phase % FRAME_COUNT;
     uint8_t first = phase / FRAME_COUNT;
@@ -198,6 +199,12 @@ static Color fade(const Lighting *lighting, uint8_t frame, uint16_t cycle)
         (a.green * left + b.green * right) / FRAME_COUNT,
         (a.blue * left + b.blue * right) / FRAME_COUNT,
     };
+}
+
+static void fill_frame(Color frame[LED_COUNT], Color color)
+{
+    for (uint8_t led = 0; led < LED_COUNT; ++led)
+        frame[led] = color;
 }
 
 bool decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
@@ -219,34 +226,25 @@ bool decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
         case LIGHT_SOLID: {
             Color color = scale(lighting.colors[0], lighting.brightness);
             for (uint8_t i = 0; i < FRAME_COUNT; ++i)
-                for (uint8_t led = 0; led < LED_COUNT; ++led)
-                    out->frames[i][led] = color;
+                fill_frame(out->frames[i], color);
             return true;
         }
         case LIGHT_PULSE:
             for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
                 uint8_t amount = i <= FRAME_COUNT / 2 ? 20 * i : 20 * (FRAME_COUNT - i);
                 uint8_t brightness = lighting.brightness * amount / 100u;
-                uint8_t index = i % lighting.count;
-                for (uint8_t led = 0; led < LED_COUNT; ++led)
-                    out->frames[i][led] = scale(lighting.colors[index], brightness);
+                Color color = lighting.colors[i % lighting.count];
+                fill_frame(out->frames[i], scale(color, brightness));
             }
             return true;
-        case LIGHT_FADE: {
-            uint16_t cycle = lighting.count * FRAME_COUNT;
-            for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
-                Color color = fade(&lighting, i, cycle);
-                Color result = scale(color, lighting.brightness);
-                for (uint8_t led = 0; led < LED_COUNT; ++led)
-                    out->frames[i][led] = result;
-            }
+        case LIGHT_FADE:
+            for (uint8_t i = 0; i < FRAME_COUNT; ++i)
+                fill_frame(out->frames[i], scale(fade(&lighting, i), lighting.brightness));
             return true;
-        }
         case LIGHT_RAINBOW:
             for (uint8_t i = 0; i < FRAME_COUNT; ++i)
-                for (unsigned led = 0; led < LED_COUNT; ++led) {
-                    uint8_t index = (i + led) % LED_COUNT;
-                    Color color = rainbow[index];
+                for (uint8_t led = 0; led < LED_COUNT; ++led) {
+                    Color color = rainbow[(i + led) % LED_COUNT];
                     out->frames[i][led] = scale(color, lighting.brightness);
                 }
             return true;
