@@ -3,12 +3,10 @@
 
 #include "base/frame.h"
 #include "base/sampling.h"
+#include "input/overrides.h"
+#include "input/sample.h"
 #include <stdbool.h>
 
-void controls_init(void);
-void controls_sample(Inputs *inputs);
-void clear_overrides(void);
-void override_controls(uint8_t flags, const uint8_t *values, uint8_t size);
 void input_filters_init(void);
 void override_battery(uint16_t mv, uint8_t enabled);
 
