@@ -1,4 +1,4 @@
-#include "shortcuts.h"
+#include "input/shortcuts.h"
 #include <stdbool.h>
 #include <string.h>
 

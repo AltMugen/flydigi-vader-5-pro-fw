@@ -1,4 +1,5 @@
-#include "shortcuts.h"
+#include "input/remap.h"
+#include "base/buttons.h"
 #include "base/axis_math.h"
 #include <stdbool.h>
 #include <stddef.h>
