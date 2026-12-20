@@ -1,7 +1,7 @@
 #ifndef MAIN_RECORDS_H
 #define MAIN_RECORDS_H
 
-#include "keys.h"
+#include "storage/keys.h"
 #include <stdbool.h>
 
 typedef enum {

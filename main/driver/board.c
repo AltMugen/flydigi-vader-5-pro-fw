@@ -1,7 +1,7 @@
-#include "board.h"
-#include "adc.h"
-#include "pwm.h"
-#include "board_pins.h"
+#include "driver/board.h"
+#include "driver/adc.h"
+#include "driver/pwm.h"
+#include "driver/board_pins.h"
 #include <easyflash.h>
 #include <stm32f10x_gpio.h>
 

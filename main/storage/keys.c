@@ -1,5 +1,5 @@
-#include "keys.h"
-#include "port.h"
+#include "storage/keys.h"
+#include "storage/port.h"
 #include <stddef.h>
 
 /* The release passes a non-null pointer with zero entries to ef_env_init. */

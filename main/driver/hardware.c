@@ -1,11 +1,11 @@
 #include "driver/hardware.h"
-#include "adc.h"
-#include "board.h"
-#include "delay.h"
+#include "driver/adc.h"
+#include "driver/board.h"
+#include "driver/delay.h"
 #include "driver/clock_setup.h"
 #include "driver/mh2113_unlock.h"
 #include "driver/spi.h"
-#include "pins.h"
+#include "driver/pins.h"
 #include <misc.h>
 #include <stm32f10x_iwdg.h>
 

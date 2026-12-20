@@ -1,6 +1,6 @@
-#include "pins.h"
-#include "delay.h"
-#include "board_pins.h"
+#include "driver/pins.h"
+#include "driver/delay.h"
+#include "driver/board_pins.h"
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_pwr.h>
 #include <stm32f10x_rcc.h>
