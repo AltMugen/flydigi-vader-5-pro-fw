@@ -12,6 +12,9 @@ enum {
     DISPLAY_CALIBRATION
 };
 
+/* The types take_display_event() hands out. */
+enum { DISPLAY_EVENT_SHUTDOWN = 2 /* the board answered again after OUTPUT_SHUTDOWN */ };
+
 void show_pairing(void);
 void request_pairing_display(void);
 uint8_t pairing_code(void);

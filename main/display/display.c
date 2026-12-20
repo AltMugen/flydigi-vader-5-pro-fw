@@ -22,6 +22,54 @@ typedef struct {
     uint8_t type, data[4], length;
 } DisplayEvent;
 
+enum { EVENT_CAPACITY = 4 };
+
+/* The pairing byte of a board report: who reports in the high nibble, a
+ * PairState in the low one. */
+typedef enum {
+    PAIR_KIND_CABLE = 1,   /* applied as TRANSPORT_CABLE */
+    PAIR_KIND_WIRELESS = 3 /* applied as TRANSPORT_WIRELESS */
+} PairKind;
+
+/* request_pairing() takes the value as the new LinkStatus. What 3 means is
+ * not known; it is accepted like the others. */
+typedef enum {
+    PAIR_STATE_SEARCHING,
+    PAIR_STATE_LINKED,
+    PAIR_STATE_RESET, /* the board dropped its peer, so the stored pairing goes too */
+    PAIR_STATE_LAST = 3
+} PairState;
+
+/* The action byte of board_select() and board_pair(). */
+typedef enum { BOARD_OFF, BOARD_CONNECT, BOARD_PAIR } BoardAction;
+
+/* Switching the board off for OUTPUT_SHUTDOWN: wait, tell it to switch off
+ * until it accepts or the retries run out, then wait for it to answer a
+ * version request. */
+typedef enum {
+    SHUTDOWN_IDLE,
+    SHUTDOWN_SETTLE,
+    SHUTDOWN_SWITCH_OFF,
+    SHUTDOWN_CONFIRM
+} ShutdownStage;
+
+enum {
+    POLL_INTERVAL_MS = 20,  /* between two reads of the board's report */
+    PROBE_INTERVAL_MS = 10, /* between two version requests */
+    WAKE_POLLS = 10,
+    STARTUP_PROBES = 30,
+    STARTUP_POLLS = 30,
+    STARTUP_MATCHES = 5, /* equal reports in a row before the state is taken */
+    POWER_OFF_MS = 500,  /* the board stays off this long when the output changes */
+    POWER_ON_MS = 300,   /* and gets this long before the first version request */
+    OUTPUT_PROBES = 300,
+    PAIRING_QUIET_MS = 900, /* no version request this soon after a pairing request */
+    PAIRING_TIMEOUT_MS = 3000,
+    SHUTDOWN_SETTLE_MS = 4000,
+    SHUTDOWN_INTERVAL_MS = 100,
+    SHUTDOWN_RETRIES = 50
+};
+
 static uint8_t display_mode = DISPLAY_PROFILE;
 static uint8_t display_set, forced;
 static uint32_t sequence;
@@ -29,11 +77,11 @@ static BoardDisplay previous;
 static uint8_t display_valid;
 static uint8_t allow_pairing, pairing_seen, last_pairing, changes, repeats;
 static uint8_t output_mode;
-static DisplayEvent events[4];
+static DisplayEvent events[EVENT_CAPACITY];
 static uint8_t head, tail, count;
 static uint8_t pairing_wait, pairing_requested;
 static uint32_t pairing_start_ms, last_probe;
-static uint8_t shutdown_stage;
+static uint8_t shutdown_stage; /* ShutdownStage */
 static uint32_t shutdown_start, last_off, last_version;
 static uint8_t shutdown_retries;
 static uint8_t animation_pending;
@@ -46,7 +94,7 @@ static uint8_t colors[100];
 static void handle_pairing_code(uint8_t code)
 {
     uint8_t kind = code >> 4, state = code & 15;
-    if (state > 3 || (kind != 1 && kind != 3))
+    if (state > PAIR_STATE_LAST || (kind != PAIR_KIND_CABLE && kind != PAIR_KIND_WIRELESS))
         return;
     if (pairing_seen && last_pairing == code) {
         if (repeats < 255)
@@ -59,11 +107,11 @@ static void handle_pairing_code(uint8_t code)
         ++changes;
     if (!allow_pairing)
         return;
-    if (state == 2)
+    if (state == PAIR_STATE_RESET)
         reset_current_pairing();
-    else if (state == 1 && kind != 1)
+    else if (state == PAIR_STATE_LINKED && kind != PAIR_KIND_CABLE)
         mark_paired();
-    request_pairing(kind == 1 ? 0 : 1, state);
+    request_pairing(kind == PAIR_KIND_CABLE ? TRANSPORT_CABLE : TRANSPORT_WIRELESS, state);
 }
 
 static bool direct_mode(const DeviceStatus *s)
@@ -195,7 +243,7 @@ int take_display_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *
     *length = event->length;
     if (data && capacity)
         memcpy(data, event->data, capacity < event->length ? capacity : event->length);
-    head = (head + 1) % 4;
+    head = (head + 1) % EVENT_CAPACITY;
     --count;
     return 1;
 }
@@ -224,7 +272,7 @@ int check_wake_input(void)
 {
     WakeReport wake;
     int ok;
-    for (uint8_t i = 0; i < 10; ++i) {
+    for (uint8_t i = 0; i < WAKE_POLLS; ++i) {
         ok = poll_board(&wake);
         if (!ok)
             return 0;
@@ -232,7 +280,7 @@ int check_wake_input(void)
             companion_status(wake.active, wake.power, wake.link);
             return 0;
         }
-        delay_ms(20);
+        delay_ms(POLL_INTERVAL_MS);
     }
     return ok;
 }
@@ -278,27 +326,27 @@ int startup_indicator(void)
 {
     {
         uint8_t version[2] = {1, 0};
-        for (uint8_t i = 0; i < 30; ++i) {
+        for (uint8_t i = 0; i < STARTUP_PROBES; ++i) {
             if (probe(version)) {
                 set_board_version(version);
                 break;
             }
-            delay_ms(10);
+            delay_ms(PROBE_INTERVAL_MS);
         }
     }
     update_display(1);
     uint16_t last = 0xffff;
     uint8_t matches = 0;
     WakeReport wake;
-    for (uint8_t i = 0; i < 30; ++i) {
+    for (uint8_t i = 0; i < STARTUP_POLLS; ++i) {
         int ok = poll_board(&wake);
         if (!ok) {
-            delay_ms(20);
+            delay_ms(POLL_INTERVAL_MS);
             continue;
         }
         uint16_t key = wake.active << 8 | (wake.power & 15) << 4 | (wake.link & 15);
         if (key == last) {
-            if (++matches >= 5) {
+            if (++matches >= STARTUP_MATCHES) {
                 companion_status(wake.active, wake.power, wake.link);
                 return ok;
             }
@@ -306,7 +354,7 @@ int startup_indicator(void)
             matches = 0;
         }
         last = key;
-        delay_ms(20);
+        delay_ms(POLL_INTERVAL_MS);
     }
     return 0;
 }
@@ -367,10 +415,10 @@ static inline void finish_output(uint8_t mode, uint8_t group)
     pairing_seen = 0;
     display_valid = 0;
     if (match_pairing()) {
-        select_board(group, 2);
+        select_board(group, BOARD_PAIR);
         wait_for_pairing();
     } else {
-        select_board(group, 1);
+        select_board(group, BOARD_CONNECT);
     }
 }
 
@@ -381,7 +429,7 @@ static void probe_output(uint8_t mode, uint8_t group, uint16_t attempts)
             finish_output(mode, group);
             return;
         }
-        delay_ms(10);
+        delay_ms(PROBE_INTERVAL_MS);
     }
     /* A version timeout does not cancel the mode change. */
     finish_output(mode, group);
@@ -409,20 +457,20 @@ static void reset_display(uint8_t mode)
         set_board_power(1);
         output_mode = mode;
         uint32_t now = ticks();
-        shutdown_retries = 50;
+        shutdown_retries = SHUTDOWN_RETRIES;
         shutdown_start = now;
         last_off = now;
         last_version = now;
-        shutdown_stage = 1;
+        shutdown_stage = SHUTDOWN_SETTLE;
         return;
     }
 
     set_board_power(0);
-    delay_ms(500);
+    delay_ms(POWER_OFF_MS);
     set_pin_mode(pin);
     set_board_power(1);
-    delay_ms(300);
-    probe_output(mode, group, 300);
+    delay_ms(POWER_ON_MS);
+    probe_output(mode, group, OUTPUT_PROBES);
 }
 
 void select_output(uint8_t mode)
@@ -481,48 +529,53 @@ static bool tick_pairing(void)
     uint32_t now = ticks();
     uint32_t elapsed = now - pairing_start_ms;
     uint8_t version[2];
-    if (elapsed >= 3000)
+    if (elapsed >= PAIRING_TIMEOUT_MS)
         return true;
-    if (elapsed >= 900 && now - last_probe >= 10) {
+    if (elapsed >= PAIRING_QUIET_MS && now - last_probe >= PROBE_INTERVAL_MS) {
         last_probe = now;
         return probe(version) != 0;
     }
     return false;
 }
 
+/* Queue an event without data; a full queue drops it. */
+static void push_event(uint8_t type)
+{
+    if (count >= EVENT_CAPACITY)
+        return;
+    events[tail].type = type;
+    events[tail].length = 0;
+    tail = (tail + 1) % EVENT_CAPACITY;
+    ++count;
+}
+
 static void poll_shutdown(void)
 {
-    if (!shutdown_stage)
+    if (shutdown_stage == SHUTDOWN_IDLE)
         return;
-    if (shutdown_stage == 1) {
-        if (ticks() - shutdown_start < 4000)
+    if (shutdown_stage == SHUTDOWN_SETTLE) {
+        if (ticks() - shutdown_start < SHUTDOWN_SETTLE_MS)
             return;
-        shutdown_stage = 2;
+        shutdown_stage = SHUTDOWN_SWITCH_OFF;
     }
-    if (shutdown_stage == 2) {
+    if (shutdown_stage == SHUTDOWN_SWITCH_OFF) {
         uint32_t now = ticks();
-        if (now - last_off < 100)
+        if (now - last_off < SHUTDOWN_INTERVAL_MS)
             return;
         last_off = now;
-        if (shutdown_retries && !select_board(3, 0))
+        if (shutdown_retries && !select_board(3, BOARD_OFF))
             --shutdown_retries;
         else
-            shutdown_stage = 3;
+            shutdown_stage = SHUTDOWN_CONFIRM;
     } else {
         uint32_t now = ticks();
-        if (now - last_version < 100)
+        if (now - last_version < SHUTDOWN_INTERVAL_MS)
             return;
         last_version = now;
         uint8_t version[2];
         if (probe(version)) {
-            shutdown_stage = 0;
-            if (count < 4) {
-                unsigned pos = tail;
-                events[pos].type = 2;
-                events[pos].length = 0;
-                tail = (tail + 1) % 4;
-                ++count;
-            }
+            shutdown_stage = SHUTDOWN_IDLE;
+            push_event(DISPLAY_EVENT_SHUTDOWN);
         }
     }
 }
@@ -588,7 +641,7 @@ static bool service_pairing(void)
     if (pairing_requested) {
         pairing_requested = 0;
         display_valid = 0;
-        board_pair(2);
+        board_pair(BOARD_PAIR);
         wait_for_pairing();
         return true;
     }
