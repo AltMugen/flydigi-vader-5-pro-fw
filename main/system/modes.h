@@ -47,7 +47,7 @@ static inline bool on_bluetooth(uint8_t mode)
 typedef enum { DEVICE_ON, DEVICE_STANDBY, DEVICE_RESUMING } PowerState;
 
 /* DeviceStatus.stage: what the scheduler runs. STAGE_SEQUENCE is a service
- * sequence, see power_modes.h. */
+ * sequence, see service_sequence.h. */
 typedef enum { STAGE_NORMAL, STAGE_SEQUENCE, STAGE_FACTORY } StartupStage;
 
 /* Why the controller goes to sleep, as begin_sleep() is told. */
