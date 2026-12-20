@@ -1,5 +1,6 @@
 #include "mapping/curve_profile.h"
 #include "mapping/curves.h"
+#include "mapping/format.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -151,18 +152,6 @@ void index_curves(void)
 
     curve_index = index;
 }
-
-enum CurveTag {
-    CURVE_LEFT_STICK = 1,
-    CURVE_RIGHT_STICK,
-    CURVE_LT,
-    CURVE_RT,
-    CURVE_MOTION,
-    CURVE_LOCAL_LEFT,
-    CURVE_LOCAL_RIGHT,
-    CURVE_GRIP_LEFT,
-    CURVE_GRIP_RIGHT
-};
 
 /* A curve takes eleven bytes of a record: the two endpoints, the count and
  * the points. read_curve() uses the first nine. */

@@ -21,7 +21,7 @@ extern const StickDirection stick_directions[STICK_DIRECTIONS];
 
 XmulError edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
                        uint8_t target, uint8_t flags);
-XmulError edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id,
-                      uint8_t right_id, uint8_t field, uint8_t left, uint8_t right);
+XmulError edit_curves(uint8_t *data, unsigned *size, unsigned limit, CurveTag left_tag,
+                      CurveTag right_tag, uint8_t field, uint8_t left, uint8_t right);
 
 #endif

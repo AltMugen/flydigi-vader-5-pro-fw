@@ -126,6 +126,20 @@ static inline unsigned action_size(unsigned version)
     return xmul_has_wide_actions(version) ? 4 : 3;
 }
 
+/* The tags of the curve records that close a blob from version 6 on. Each
+ * record is its tag, a length and that many bytes. */
+typedef enum {
+    CURVE_LEFT_STICK = 1,
+    CURVE_RIGHT_STICK,
+    CURVE_LT,
+    CURVE_RT,
+    CURVE_MOTION,
+    CURVE_LOCAL_LEFT, /* the motors in the body */
+    CURVE_LOCAL_RIGHT,
+    CURVE_GRIP_LEFT, /* the motors in the grips */
+    CURVE_GRIP_RIGHT
+} CurveTag;
+
 /* A position in a blob. Every read goes through take(), which hands out
  * bytes only while they lie before the end. */
 typedef struct {

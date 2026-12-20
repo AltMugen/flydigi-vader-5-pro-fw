@@ -198,10 +198,10 @@ typedef struct __attribute__((packed)) {
 _Static_assert(sizeof(CurveRecord) == RECORD_HEADER + 12, "curve record");
 
 /* A straight line from nothing to `value` at full input. */
-static inline void write_curve(uint8_t *out, uint8_t id, uint8_t field, uint8_t value)
+static inline void write_curve(uint8_t *out, CurveTag tag, uint8_t field, uint8_t value)
 {
     CurveRecord record = {
-        .tag = id,
+        .tag = tag,
         .length = sizeof record - RECORD_HEADER,
         .flags = field,
         .end = {UINT8_MAX, value},
@@ -212,16 +212,16 @@ static inline void write_curve(uint8_t *out, uint8_t id, uint8_t field, uint8_t 
 /* Drop the old pair, preserve complete records up to the first terminator,
  * then append both replacements and a fresh terminator. */
 static inline unsigned copy_curves(const uint8_t *curves, unsigned available, uint8_t *kept,
-                                   uint8_t left_id, uint8_t right_id, uint8_t field, uint8_t left,
-                                   uint8_t right)
+                                   CurveTag left_tag, CurveTag right_tag, uint8_t field,
+                                   uint8_t left, uint8_t right)
 {
     unsigned used = 0;
     for (unsigned pos = 0; pos < available && pos + RECORD_HEADER <= available;) {
-        uint8_t id = curves[pos];
+        uint8_t tag = curves[pos];
         unsigned bytes = RECORD_HEADER + curves[pos + 1];
-        if (id == END_MARKER || pos + bytes > available)
+        if (tag == END_MARKER || pos + bytes > available)
             break;
-        if (id != left_id && id != right_id) {
+        if (tag != left_tag && tag != right_tag) {
             if (used + bytes > SCRATCH_SIZE)
                 return 0;
             memcpy(kept + used, curves + pos, bytes);
@@ -231,17 +231,17 @@ static inline unsigned copy_curves(const uint8_t *curves, unsigned available, ui
     }
     if (used + 2 * sizeof(CurveRecord) + RECORD_HEADER > SCRATCH_SIZE)
         return 0;
-    write_curve(kept + used, left_id, field, left);
+    write_curve(kept + used, left_tag, field, left);
     used += sizeof(CurveRecord);
-    write_curve(kept + used, right_id, field, right);
+    write_curve(kept + used, right_tag, field, right);
     used += sizeof(CurveRecord);
     kept[used++] = END_MARKER;
     kept[used++] = 0;
     return used;
 }
 
-XmulError edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id,
-                      uint8_t right_id, uint8_t field, uint8_t left, uint8_t right)
+XmulError edit_curves(uint8_t *data, unsigned *size, unsigned limit, CurveTag left_tag,
+                      CurveTag right_tag, uint8_t field, uint8_t left, uint8_t right)
 {
     if (!data || !size)
         return XMUL_BAD_ARGUMENT;
@@ -253,7 +253,8 @@ XmulError edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t lef
 
     uint8_t *curves = data + offset;
     unsigned available = offset <= original ? original - offset : 0;
-    unsigned used = copy_curves(curves, available, scratch, left_id, right_id, field, left, right);
+    unsigned used =
+        copy_curves(curves, available, scratch, left_tag, right_tag, field, left, right);
     if (!used || offset + used > limit)
         return XMUL_NO_SPACE;
     memcpy(curves, scratch, used);
