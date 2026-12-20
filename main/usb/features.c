@@ -39,10 +39,11 @@ static uint8_t set_position(uint8_t *data)
 static uint8_t read_image(uint8_t *data)
 {
     uint32_t offset = transfer.offset;
-    const uint8_t *address = (const uint8_t *)(regions[0].start + offset);
-    uint16_t count = CHUNK;
+    uint16_t count = image_contains(BACKUP_SLOT, offset, CHUNK) ? CHUNK : 0;
     memcpy(data, &count, sizeof count);
-    memcpy(data + 2, address, CHUNK);
+    if (!count)
+        return 1;
+    memcpy(data + 2, (const uint8_t *)(image_regions[BACKUP_SLOT]->start + offset), CHUNK);
     transfer.offset = offset + CHUNK;
     return 0;
 }
@@ -62,10 +63,14 @@ static inline uint16_t chunk_size(const uint8_t *data)
 
 static uint8_t write_image(uint8_t *data)
 {
+    /* The report carries CHUNK bytes; a larger count would read past it. */
+    uint16_t size = chunk_size(data);
+    if (size > CHUNK)
+        return 1;
     transfer.busy = 1;
-    int error = image_write(BACKUP_SLOT, transfer.offset, data + 2, chunk_size(data));
+    int error = image_write(BACKUP_SLOT, transfer.offset, data + 2, size);
     if (!error)
-        transfer.offset += chunk_size(data);
+        transfer.offset += size;
     transfer.busy = 0;
     return error;
 }

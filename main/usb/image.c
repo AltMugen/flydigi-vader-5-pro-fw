@@ -10,12 +10,27 @@ static inline void clear_flags(void)
     FLASH_ClearFlag(FLASH_FLAG_BANK2_EOP | FLASH_FLAG_BANK2_PGERR | FLASH_FLAG_BANK2_WRPRTERR);
 }
 
+/* The offset and the size come from the host. Without this check an offset
+ * that wraps around reaches the running application, the boot code or the
+ * settings. */
+bool image_contains(uint8_t slot, uint32_t offset, uint32_t size)
+{
+    const FlashRegion *region = image_regions[slot];
+    uint32_t length = region->last - region->start + 1;
+    return offset <= length && size <= length - offset;
+}
+
 int image_erase(uint8_t slot, uint32_t offset, uint32_t size)
 {
+    if (!image_contains(slot, offset, size))
+        return 1;
     uint32_t start = image_regions[slot]->start + offset;
     uint32_t page = start & ~PAGE_MASK;
-    /* The last page is included even at an exact page boundary. */
+    /* The last page is included even at an exact page boundary, as the
+     * factory loader does, but never the page after the slot. */
     uint32_t last = (start + size) | PAGE_MASK;
+    if (last > image_regions[slot]->last)
+        last = image_regions[slot]->last;
     FLASH_Unlock();
     clear_flags();
     int error = 0;
@@ -66,6 +81,8 @@ static bool begin_write(void)
 
 int image_write(uint8_t slot, uint32_t offset, const uint8_t *source, uint32_t size)
 {
+    if (!image_contains(slot, offset, size))
+        return 1;
     uint32_t address = image_regions[slot]->start + offset;
     int error = 1;
     if (begin_write())

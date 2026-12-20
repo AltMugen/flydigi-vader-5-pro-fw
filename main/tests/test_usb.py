@@ -283,6 +283,38 @@ def check_image(fw):
     status[:] = [4, 4]
     assert not fw.call(sym("image_erase"), 1, 0x800, 0x800)
     assert events == ["unlock", *flags, slot, slot + 0x1000, "lock"]
+
+    # The host chooses the offset and the size. Nothing outside the slot is touched:
+    # not the application below it (an offset that wraps), nor the page after it.
+    size, wrap = 0x40000, 2**32 - (slot - 0x08005000)
+    events.clear()
+    for offset, length in ((wrap, 60), (size - 58, 60), (size + 1, 0)):
+        assert fw.call(sym("image_write"), 1, offset, BUFFER + 1, length)
+    for offset, length in ((wrap, 0x1000), (size - 0x1000, 0x1001), (size + 1, 0), (0, size + 1)):
+        assert fw.call(sym("image_erase"), 1, offset, length)
+    assert not events
+    status[:] = [4]
+    assert not fw.call(sym("image_erase"), 1, size - 0x1000, 0x1000)
+    assert events == ["unlock", *flags, slot + size - 0x1000, "lock"]
+    events.clear()
+    status[:] = [4] * 31
+    assert not fw.call(sym("image_write"), 1, size - 60, BUFFER + 1, 60)
+    assert fw.cpu.mem_read(slot + size - 60, 60) == payload[:60]
+
+    # Report 2 carries at most 60 bytes, and reads stay inside the slot too.
+    events.clear()
+    write_image, read_image, set_position = sym("write_image"), sym("read_image"), sym("set_position")
+    fw.cpu.mem_write(BUFFER, struct.pack("<IB3x", 0, 0))
+    fw.call(set_position, BUFFER)
+    fw.cpu.mem_write(BUFFER, struct.pack("<H", 61) + payload[:62])
+    assert fw.call(write_image, BUFFER) and not events
+    for offset, count in ((size - 60, 60), (size - 59, 0), (wrap, 0)):
+        fw.cpu.mem_write(BUFFER, struct.pack("<IB3x", offset, 0))
+        fw.call(set_position, BUFFER)
+        fw.cpu.mem_write(BUFFER, bytes(62))
+        fw.call(read_image, BUFFER)
+        assert read(fw, BUFFER, 2) == count
+        assert (fw.cpu.mem_read(BUFFER + 2, 60) == payload[:60]) == bool(count)
     print("Emulated flash halfwords, timeouts, metadata and erase boundary passed")
 
 
