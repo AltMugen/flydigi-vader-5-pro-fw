@@ -71,7 +71,7 @@ void expand_stick_curve(const Curve8 *raw, Curve *curve);
 void expand_trigger_curve(const Curve8 *raw, Curve *curve);
 void expand_gyro_curve(const Curve8 *raw, Curve *curve);
 void set_gyro_curve(const Curve8 *raw, Curve *curve, unsigned target);
-uint16_t eval_curve(uint16_t value, const Curve *curve, int clamp);
+uint16_t eval_curve(uint16_t value, const Curve *curve, bool clamp);
 uint8_t eval_feedback(uint8_t value, const Curve8 *curve);
 
 #endif

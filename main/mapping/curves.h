@@ -6,7 +6,7 @@
 #include "mapping/io.h"
 
 typedef struct {
-    _Bool invert_x, invert_y, clamp, enabled;
+    bool invert_x, invert_y, clamp, enabled;
 } StickOptions;
 
 typedef struct {
@@ -17,7 +17,7 @@ typedef struct {
 typedef struct {
     Curve8 raw;
     Curve curve;
-    _Bool enabled;
+    bool enabled;
 } TriggerCurve;
 
 /* What the gyro's rates drive. A profile stores it as the target byte of the
@@ -38,18 +38,18 @@ typedef struct {
     GyroInversion invert;
     GyroOptions options;
     MotionKey keys[4];
-    _Bool enabled;
+    bool enabled;
 } GyroCurve;
 
 typedef struct {
     Curve8 curve;
-    _Bool enabled;
+    bool enabled;
 } GripCurve;
 
 typedef struct {
     Curve8 local_left, local_right;
     GripCurve left, right;
-    _Bool enabled;
+    bool enabled;
 } FeedbackCurves;
 
 typedef struct {
@@ -75,7 +75,7 @@ typedef struct {
     AxisPair sample;
     int8_t dx, dy;
     int16_t stick_x, stick_y;
-    _Bool active, latched[4], previous[4];
+    bool active, latched[4], previous[4];
     int32_t fraction[2], position[2], center[2];
 } GyroState;
 
@@ -104,9 +104,9 @@ extern CurveState curve_state;
  * 1/256 pixel. */
 enum { MOUSE_FRACTION_BITS = 8 };
 
-typedef _Bool (*KeyReader)(const MappingInput *input, uint8_t key);
+typedef bool (*KeyReader)(const MappingInput *input, uint8_t key);
 
-int curves_init(void);
+void curves_init(void);
 void reset_curves(void);
 void default_curves(CurveProfile *profile);
 void init_lt_curve(TriggerCurve *lt);
@@ -117,7 +117,7 @@ void init_local_right(FeedbackCurves *feedback);
 void init_grip_left(FeedbackCurves *feedback);
 void init_grip_right(FeedbackCurves *feedback);
 void init_feedback_curves(FeedbackCurves *feedback);
-int process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 void select_curve_input(KeyReader read, const MappingInput *input);
 int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t *center,
                     uint32_t margin);

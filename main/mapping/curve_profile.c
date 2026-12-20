@@ -6,19 +6,19 @@
 
 /* Interior points may share an x coordinate, but must stay in
  * order between the two endpoints. */
-static _Bool valid_curve(const Curve8 *curve)
+static bool valid_curve(const Curve8 *curve)
 {
     uint8_t count = curve->count;
     if (count > 2 || curve->start.x >= curve->end.x)
-        return 0;
+        return false;
     if (!count)
-        return 1;
+        return true;
 
     uint8_t first = curve->points[0].x;
     if (first < curve->start.x || first > curve->end.x)
-        return 0;
+        return false;
     if (count != 2)
-        return 1;
+        return true;
 
     uint8_t second = curve->points[1].x;
     return second >= first && second <= curve->end.x;
@@ -195,7 +195,7 @@ typedef struct {
     GyroInversion invert;
     GyroOptions options;
     MotionKey keys[4];
-    _Bool enabled;
+    bool enabled;
 } GyroRecord;
 
 /* What a scan of the records has found so far. The sticks and the gyro
@@ -245,7 +245,7 @@ static void load_stick(const uint8_t *record, StickRecord *stick, bool *have)
     stick->options.invert_x = (flags & FLAG_INVERT_X) != 0;
     stick->options.invert_y = (flags & FLAG_INVERT_Y) != 0;
     stick->options.clamp = (flags & FLAG_CLAMP) != 0;
-    stick->options.enabled = 1;
+    stick->options.enabled = true;
     *have = true;
 }
 
@@ -253,7 +253,7 @@ static void load_trigger(const uint8_t *record, TriggerCurve *trigger)
 {
     if (has_data(record, TRIGGER_RECORD_SIZE)) {
         read_curve(record, &trigger->raw);
-        trigger->enabled = 1;
+        trigger->enabled = true;
     }
 }
 
@@ -292,7 +292,7 @@ static void load_gyro(const uint8_t *record, uint8_t length, GyroRecord *gyro, b
     }
     if (length >= GYRO_MARGIN_SIZE)
         gyro->options.margin = record[GYRO_MARGIN];
-    gyro->enabled = 1;
+    gyro->enabled = true;
     *have = true;
 }
 
@@ -420,10 +420,10 @@ static void finish_curves(CurveProfile *profile)
     calc_slopes8(&profile->feedback.right.curve);
 }
 
-int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
+bool load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
 {
     if (!data || offset >= size)
-        return 0;
+        return false;
 
     CurveLoad load = {
         .gyro = {.options = {.axis_x = 1, .axis_y = 2, .margin = 32},
@@ -437,5 +437,5 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
 
     curves = load.profile;
     index_curves();
-    return 1;
+    return true;
 }

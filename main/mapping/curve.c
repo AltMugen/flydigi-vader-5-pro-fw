@@ -133,11 +133,11 @@ void expand_gyro_curve(const Curve8 *raw, Curve *curve)
     calc_slopes(curve);
 }
 
-static _Bool valid_gyro_target(unsigned target)
+static bool valid_gyro_target(unsigned target)
 {
     if (target < 1 || target > 3)
-        return 0;
-    return 1;
+        return false;
+    return true;
 }
 
 void set_gyro_curve(const Curve8 *raw, Curve *curve, unsigned target)
@@ -179,7 +179,7 @@ RAM_CODE uint8_t eval_feedback(uint8_t value, const Curve8 *curve)
     return interpolate_feedback(curve, value);
 }
 
-RAM_CODE uint16_t eval_curve(uint16_t value, const Curve *curve, int clamp)
+RAM_CODE uint16_t eval_curve(uint16_t value, const Curve *curve, bool clamp)
 {
     if (value < curve->start.x)
         return curve->start.y;

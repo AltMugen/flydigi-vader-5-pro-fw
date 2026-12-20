@@ -9,18 +9,17 @@
 CurveProfile curves;
 CurveIndex curve_index;
 CurveState curve_state;
-static int curves_ready;
+static bool curves_ready;
 static uint32_t curve_time;
 
-int curves_init(void)
+void curves_init(void)
 {
     if (curves_ready)
-        return 0;
+        return;
     default_curves(&curves);
     index_curves();
     memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
-    curves_ready = 1;
-    return 0;
+    curves_ready = true;
 }
 
 void reset_curves(void)
@@ -63,7 +62,7 @@ static void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, u
     curve_state.time = time;
 }
 
-int process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed)
+void process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed)
 {
     if (!curves_ready)
         curves_init();
@@ -81,23 +80,22 @@ int process_curves(const MappingInput *input, MappingResult *out, uint32_t elaps
     if (curve_index.gyro)
         select_curve_input(button_down, input);
     transform_axes(out);
-    return 0;
 }
 
 void select_curve_input(KeyReader read, const MappingInput *input)
 {
     const GyroCurve *gyro = &curves.gyro;
     GyroState *state = &curve_state.gyro;
-    _Bool active = 0;
+    bool active = false;
     if (!gyro->enabled || !gyro->options.target) {
-        state->active = 0;
+        state->active = false;
         return;
     }
 
     for (int i = 0; i < 4; ++i) {
         const MotionKey *key = &gyro->keys[i];
-        uint8_t down = 0;
-        _Bool valid = read && input && key->key != UINT8_MAX && key->key < KEY_COUNT;
+        bool down = false;
+        bool valid = read && input && key->key != UINT8_MAX && key->key < KEY_COUNT;
         if (valid)
             down = read(input, key->key);
 
@@ -176,7 +174,7 @@ static inline void linear_curve(Curve8 *curve)
 
 static inline void init_trigger(TriggerCurve *trigger)
 {
-    trigger->enabled = 1;
+    trigger->enabled = true;
     linear_curve(&trigger->raw);
     expand_trigger_curve(&trigger->raw, &trigger->curve);
 }
@@ -193,7 +191,7 @@ void init_rt_curve(TriggerCurve *rt)
 
 void init_gyro_curve(GyroCurve *gyro)
 {
-    gyro->enabled = 1;
+    gyro->enabled = true;
     gyro->invert.x = 0;
     gyro->invert.y = 0;
     const GyroOptions options = {.target = GYRO_TO_RIGHT, .axis_x = 1, .axis_y = 2, .margin = 32};
@@ -228,19 +226,19 @@ void init_local_right(FeedbackCurves *feedback)
 
 void init_grip_left(FeedbackCurves *feedback)
 {
-    feedback->left.enabled = 1;
+    feedback->left.enabled = true;
     linear_curve(&feedback->left.curve);
 }
 
 void init_grip_right(FeedbackCurves *feedback)
 {
-    feedback->right.enabled = 1;
+    feedback->right.enabled = true;
     linear_curve(&feedback->right.curve);
 }
 
 void init_feedback_curves(FeedbackCurves *feedback)
 {
-    feedback->enabled = 1;
+    feedback->enabled = true;
     init_local_left(feedback);
     init_local_right(feedback);
     init_grip_left(feedback);
@@ -249,7 +247,7 @@ void init_feedback_curves(FeedbackCurves *feedback)
 
 static inline void init_stick(StickCurve *stick)
 {
-    stick->options = (StickOptions){0, 0, 0, 1};
+    stick->options = (StickOptions){.enabled = true};
     Curve8 raw;
     linear_curve(&raw);
     expand_stick_curve(&raw, &stick->curve);

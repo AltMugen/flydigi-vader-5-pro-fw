@@ -87,13 +87,13 @@ static inline void apply_trigger(const TriggerCurve *trigger, TriggerState *stat
     const Curve *curve = &trigger->curve;
     state->output = curve_is_linear(curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL)
                         ? value
-                        : eval_curve(value, curve, 1);
+                        : eval_curve(value, curve, true);
 }
 
 /* Mouse deltas are in 1/256 pixel units until filter_mouse carries them. */
 static inline int32_t mouse_magnitude(uint16_t value, const GyroCurve *gyro, uint8_t *margin)
 {
-    uint16_t speed = eval_curve(value, &gyro->curve, 1);
+    uint16_t speed = eval_curve(value, &gyro->curve, true);
     if (speed > MOUSE_SPEED_MAX)
         speed = MOUSE_SPEED_MAX;
     if (margin)

@@ -8,7 +8,7 @@
 
 TiltMapping tilt_mapping;
 static int64_t mouse_remainder_x, mouse_remainder_y;
-static uint8_t tilt_previous[2], tilt_latched[2];
+static bool tilt_previous[2], tilt_latched[2];
 
 enum {
     /* What the accelerometer reads for one g. */
@@ -21,22 +21,22 @@ enum {
     MOUSE_SPEED_GAIN = 25
 };
 
-static int32_t tilt_deflection(const MappingInput *input, uint8_t axis, uint8_t invert)
+static int32_t tilt_deflection(const MappingInput *input, uint8_t axis, bool invert)
 {
     /* Tilt is absolute, measured against one g on the accelerometer. */
     int value = axis == 0 ? -input->accel[0] : axis == 1 ? input->accel[1] : input->accel[2];
-    uint8_t negative = value < 0;
+    bool negative = value < 0;
     unsigned level = (unsigned)abs(value) * INT16_MAX / ONE_G;
     if (level > INT16_MAX)
         level = INT16_MAX;
     int result = 0;
     const Curve *curve = &tilt_mapping.tilt;
     if (level && level >= curve->start.x)
-        result = (int)((uint32_t)eval_curve(level, curve, 1) * INT16_MAX / TILT_LEVEL_FULL);
+        result = (int)((uint32_t)eval_curve(level, curve, true) * INT16_MAX / TILT_LEVEL_FULL);
     return negative != invert ? -result : result;
 }
 
-int tilt_mapped(void)
+bool tilt_mapped(void)
 {
     return tilt_mapping.tilt_enabled || tilt_mapping.mouse_enabled;
 }
@@ -179,7 +179,7 @@ void tilt_apply(const MappingInput *input, MappingResult *out, uint32_t elapsed)
         return;
     }
 
-    uint32_t speed = eval_curve(level, &tilt_mapping.mouse, 1) * MOUSE_SPEED_GAIN;
+    uint32_t speed = eval_curve(level, &tilt_mapping.mouse, true) * MOUSE_SPEED_GAIN;
     int32_t dx = integrate_mouse(x, speed, radius, elapsed, &mouse_remainder_x);
     int32_t dy = integrate_mouse(-y, speed, radius, elapsed, &mouse_remainder_y);
     /* clamp_mouse() takes 16 bits, and a long frame can give more. */
