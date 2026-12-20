@@ -1,6 +1,7 @@
 #include "driver/monitor.h"
 #include "input/inputs.h"
 #include "protocol/transport.h"
+#include "system/boot.h"
 #include "system/device.h"
 #include "system/settings.h"
 #include "system/status.h"
@@ -9,6 +10,7 @@
 
 static inline void layout_system(void)
 {
+    OFFSET(BootState, reason);
     SIZE(ChannelReport);
     SIZE(DeviceInfo);
     OFFSET(DeviceInfo, main_version);

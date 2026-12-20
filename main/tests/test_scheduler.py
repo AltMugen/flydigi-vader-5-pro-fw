@@ -8,6 +8,9 @@ from test_command import Firmware, BUFFER
 from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW, TIMEBASE
 from elf import field, status, sym
 
+# BootReason in system/boot.h.
+BOOT_COLD, BOOT_WAKE, BOOT_RESUME, BOOT_QUICK = range(4)
+
 
 def check_boot(fw):
     events = []
@@ -28,10 +31,12 @@ def check_boot(fw):
     fw.stub(sym("indicate_after"), lambda ms: events.append(ms), 1)
     fw.stub(sym("watchdog_init"), lambda: events.append("watchdog"), 0)
 
-    for flags in itertools.product(range(2), repeat=8):
-        wake, resume, quick, pressed, charging, active, startup, accepted = flags
+    reason_at = sym("boot.c:boot") + field("BootState.reason")
+    for reason, *flags in itertools.product(range(4), *[range(2)] * 5):
+        wake, resume, quick = reason == BOOT_WAKE, reason == BOOT_RESUME, reason == BOOT_QUICK
+        pressed, charging, active, startup, accepted = flags
         for state, power, transport in [(RUN, 0, 1), (SLEEP, 1, 2), (READY, 2, 0)]:
-            fw.cpu.mem_write(sym("boot.c:quick"), bytes([quick, resume, wake]))
+            fw.cpu.mem_write(reason_at, bytes([reason]))
             fw.cpu.mem_write(BUFFER, status(transport=transport, active=active, resume=startup,
                                             charging=charging))
             events.clear()
@@ -52,8 +57,8 @@ def check_boot(fw):
                         expected.append("now")
                     elif active:
                         expected.append(500)
-            assert events == expected + ["watchdog"], (flags, state, events)
-    print("768 boot and wake paths passed")
+            assert events == expected + ["watchdog"], (reason, flags, state, events)
+    print("384 boot and wake paths passed")
 
 
 def check_dispatch(fw):

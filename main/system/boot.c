@@ -1,4 +1,3 @@
-#include "status.h"
 #include "system/boot.h"
 #include "driver/board.h"
 #include "system/device.h"
@@ -8,6 +7,7 @@
 #include "system/scheduler.h"
 #include "system/sleep.h"
 #include "system/state.h"
+#include "system/status.h"
 #include "system/transitions.h"
 #include "driver/timebase.h"
 #include "driver/delay.h"
@@ -25,8 +25,6 @@
 #include "protocol/transport.h"
 #include "storage/sleep.h"
 
-enum { CHECK_INPUT, CHECK_WAKE, READ_STATUS, ENTER_STATE, RUNNING };
-
 enum {
     /* Time for the supplies and the ADC to settle after a cold start. */
     SETTLE_MS = 500,
@@ -36,23 +34,31 @@ enum {
     INDICATE_DELAY_MS = 500,
 };
 
-static uint8_t wake;
-static uint8_t resume;
-static uint8_t quick;
-static uint8_t pending_resume;
-static uint8_t attempts;
-static uint8_t step;
+static BootState boot;
+
+/* check_boot_reason() looks at the saved sleep state only when the wake flag
+ * was not set, and finds at most one of resume and quick there, so no two of
+ * the three are ever set together. */
+static BootReason boot_reason(bool wake, bool resume, bool quick)
+{
+    if (wake)
+        return BOOT_WAKE;
+    if (resume)
+        return BOOT_RESUME;
+    return quick ? BOOT_QUICK : BOOT_COLD;
+}
 
 void board_init(void)
 {
-    wake = consume_wake_flag();
+    bool wake = consume_wake_flag();
     hardware_init();
     check_boot_reason(wake);
-    resume = take_resume_flag();
-    quick = take_quick_flag();
+    bool resume = take_resume_flag();
+    bool quick = take_quick_flag();
+    boot.reason = boot_reason(wake, resume, quick);
     timebase_init();
     adc_start();
-    if (!quick)
+    if (boot.reason != BOOT_QUICK)
         delay_ms(SETTLE_MS);
     watchdog_feed();
     scheduler_bind();
@@ -83,31 +89,31 @@ void services_init(void)
     watchdog_feed();
 }
 
-static int init_mode(RunState next)
+/* Enters the first state. Sleep has no transition: the pins go down and the
+ * state stays as it is. */
+static void enter_first(RunState next)
 {
-    if (next == STATE_SLEEP) {
+    if (next == STATE_SLEEP)
         pins_power_down();
-    } else if (transition(STATE_NONE, next)) {
+    else if (transition(STATE_NONE, next))
         set_state(next);
-    } else {
-        return 0;
-    }
-    return 1;
 }
 
 static void enter_state(void)
 {
     status_refresh();
     const DeviceStatus *link = device_status();
-    uint8_t power = pending_resume || ((link->resume == 1 || !link->active) && link->charging);
+    bool standby = boot.pending_resume || ((link->resume == 1 || !link->active) && link->charging);
+    PowerState power = standby ? DEVICE_STANDBY : DEVICE_ON;
     if (power_state() == DEVICE_RESUMING)
         power = DEVICE_RESUMING;
     status_power(power);
     RunState next = requested_state();
-    init_mode(next);
+    enter_first(next);
     if (next == STATE_READY)
         return;
     lights_update(0);
+    bool quick = boot.reason == BOOT_QUICK;
     if ((device_status()->active || quick) && device_status()->transport != TRANSPORT_INJECTED) {
         if (quick)
             indicate_now();
@@ -118,36 +124,39 @@ static void enter_state(void)
 
 void boot_step(void)
 {
-    switch (step) {
-        case CHECK_INPUT:
-            if (quick) {
-                step = CHECK_WAKE;
+    switch (boot.step) {
+        case BOOT_STEP_INPUT: {
+            if (boot.reason == BOOT_QUICK) {
+                boot.step = BOOT_STEP_WAKE;
                 break;
             }
-            if (!startup_indicator() && (wake || resume) && attempts < WAKE_RETRIES) {
-                ++attempts;
+            bool woken = boot.reason == BOOT_WAKE || boot.reason == BOOT_RESUME;
+            if (!startup_indicator() && woken && boot.attempts < WAKE_RETRIES) {
+                ++boot.attempts;
                 delay_ms(WAKE_RETRY_MS);
                 return;
             }
-            step = CHECK_WAKE;
+            boot.step = BOOT_STEP_WAKE;
             break;
-        case CHECK_WAKE:
-            if (resume && !device_status()->charging && check_wake_input()) {
+        }
+        case BOOT_STEP_WAKE:
+            /* A press during the resume means the user wants the controller
+             * on: the resume is off and the start is a quick one. */
+            if (boot.reason == BOOT_RESUME && !device_status()->charging && check_wake_input()) {
                 status_resume(0);
-                resume = 0;
-                pending_resume = 0;
-                quick = 1;
+                boot.pending_resume = false;
+                boot.reason = BOOT_QUICK;
             }
-            resume_boot(wake);
-            step = READ_STATUS;
+            resume_boot(boot.reason == BOOT_WAKE);
+            boot.step = BOOT_STEP_STATUS;
             break;
-        case READ_STATUS:
+        case BOOT_STEP_STATUS:
             status_refresh();
-            step = ENTER_STATE;
+            boot.step = BOOT_STEP_ENTER;
             break;
-        case ENTER_STATE:
+        case BOOT_STEP_ENTER:
             enter_state();
-            step = RUNNING;
+            boot.step = BOOT_STEP_DONE;
             break;
         default:
             break;
@@ -156,11 +165,11 @@ void boot_step(void)
 
 void wait_for_startup(void)
 {
-    step = CHECK_INPUT;
-    attempts = 0;
-    pending_resume = resume;
-    status_resume(wake || resume);
-    while (step != RUNNING) {
+    boot.step = BOOT_STEP_INPUT;
+    boot.attempts = 0;
+    boot.pending_resume = boot.reason == BOOT_RESUME;
+    status_resume(boot.reason == BOOT_WAKE || boot.reason == BOOT_RESUME);
+    while (boot.step != BOOT_STEP_DONE) {
         watchdog_feed();
         boot_step();
     }
