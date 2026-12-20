@@ -21,7 +21,7 @@
 #include "protocol/signals.h"
 #include "protocol/transfer.h"
 #include "driver/board.h"
-#include "device.h"
+#include "system/device.h"
 #include "pairing.h"
 #include "system/reboot.h"
 #include "scheduler.h"
@@ -39,16 +39,14 @@ const char mode_key[] = "sys.mode";
 /* Set while load_settings() reads the records it starts from. */
 static bool loading;
 
-/* What a command has asked for and device_update() does on its next pass. */
+/* What a command has asked for and settings_update() does on its next pass. */
 static uint8_t save_type, save_key, save_pending;
 static uint8_t reset_mask, reset_pending;
 
 static Settings config;
-static DeviceInfo device;
 static HapticProfile haptics;
 static StickRecord sticks;
 static GyroRecord gyro, live_gyro;
-static ModelChange model_request;
 
 static bool mapping_pending, mapping_failed;
 
@@ -66,7 +64,7 @@ static void load_calibration(void)
 static void load_lighting(uint8_t slot)
 {
     uint16_t length = read_blob(KEY_LIGHTING + slot, lighting_buffer(), LIGHTING_CAPACITY);
-    lighting_loaded(length, device.model);
+    lighting_loaded(length, device_info()->model);
 }
 
 /* The haptic profile of a slot, or the default when flash holds none that
@@ -183,8 +181,7 @@ void load_settings(void)
         save_record(KEY_GLOBAL, &config.global, sizeof(config.global));
     load_calibration();
 
-    if (config.slot >= SLOT_COUNT)
-        config.slot = 0;
+    settings_clamp_slot();
     load_haptics(config.slot);
     init_pairing();
 }
@@ -228,82 +225,10 @@ const Settings *settings(void)
     return &config;
 }
 
-const DeviceInfo *device_info(void)
+void settings_clamp_slot(void)
 {
-    return &device;
-}
-
-void set_board_version(const uint8_t version[2])
-{
-    memcpy(device.board_version, version, sizeof device.board_version);
-}
-
-void set_radio_version(const uint8_t version[2])
-{
-    memcpy(device.radio_version, version, sizeof device.radio_version);
-}
-
-void request_model(uint8_t model)
-{
-    if (model_request.state != ID_QUEUED && model_request.state != ID_WRITING) {
-        model_request.state = ID_QUEUED;
-        model_request.requested = model;
-        model_request.model = device.model;
-    }
-}
-
-const ModelChange *model_change(void)
-{
-    return &model_request;
-}
-
-uint8_t model_pending(void)
-{
-    return model_request.state == ID_QUEUED || model_request.state == ID_WRITING;
-}
-
-/* What this firmware reports about itself. */
-enum {
-    VADER_5_PRO = 0x82,    /* the model when flash names none */
-    MAIN_VERSION = 0x7228, /* 7.2.2.8 as packed BCD */
-    /* The serial number is the chip's unique ID behind a prefix byte, with its
-     * first byte replaced. What the two values stand for is not known. */
-    SERIAL_PREFIX = 0x14,
-    SERIAL_FIRST_BYTE = 0x20
-};
-
-/* Sent in the device information reply. What the three numbers count is not
- * known. */
-static const uint8_t device_revision[3] = {5, 4, 1};
-
-void device_init(void)
-{
-    memset(&device, 0, sizeof(device));
-
-    {
-        uint8_t model = 0;
-        device.model = VADER_5_PRO;
-        if (read_named(DEVICE_ID_KEY, &model, 1) != 1 || !model || model == 0xff)
-            model = VADER_5_PRO;
-        device.model = model;
-    }
-
-    uint32_t uid[3];
-    read_uid(uid);
-    memcpy(device.uid, uid, sizeof(uid));
-
-    /* Nothing uses the reason, but reading it clears the wake and reset flags. */
-    (void)reset_reason();
-
-    put_le16(device.main_version, MAIN_VERSION);
-    memcpy(device.revision, device_revision, sizeof(device.revision));
-    device.features = FEATURE_IMU | FEATURE_LED | FEATURE_SWITCH | FEATURE_TRIGGER_VIBRATION;
-    strncpy(device.name, product_name, sizeof(device.name));
-    config.slot = config.slot < SLOT_COUNT ? config.slot : 0;
-
-    memcpy(device.serial.id, uid, sizeof(uid));
-    device.serial.prefix = SERIAL_PREFIX;
-    device.serial.id[0] = SERIAL_FIRST_BYTE;
+    if (config.slot >= SLOT_COUNT)
+        config.slot = 0;
 }
 
 /* An edit from the host is written half a minute after the last one. */
@@ -380,7 +305,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             cache_schedule(cache_slot(), delay);
             break;
         case KEY_LIGHTING ... KEY_SLOT - 1:
-            set_lighting(data, size, device.model);
+            set_lighting(data, size, device_info()->model);
             post_link_ready();
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
@@ -518,8 +443,8 @@ void reset_config(uint8_t mask)
         load_calibration();
     }
 
-    uint8_t slot = config.slot < SLOT_COUNT ? config.slot : 0;
-    config.slot = slot;
+    settings_clamp_slot();
+    uint8_t slot = config.slot;
     cache_invalidate();
     cache_select(slot);
     load_lighting(slot);
@@ -532,29 +457,6 @@ static void flush_changes(void)
     write_queue_flush();
     if (cache_dirty())
         cache_schedule(cache_slot(), 0);
-}
-
-static void write_model(void)
-{
-    uint8_t model = 0;
-    if (model_request.state == ID_QUEUED)
-        model_request.state = ID_WRITING;
-    if (model_request.state != ID_WRITING)
-        return;
-
-    if (!write_named(DEVICE_ID_KEY, &model_request.requested, 1)) {
-        model_request.state = ID_FAILED;
-        model_request.model = device.model;
-        return;
-    }
-    if (read_named(DEVICE_ID_KEY, &model, 1) != 1 || model != model_request.requested) {
-        model_request.state = ID_FAILED;
-        model_request.model = device.model;
-        return;
-    }
-    device.model = model;
-    model_request.model = model;
-    model_request.state = ID_SAVED;
 }
 
 static void load_initial_profile(void)
@@ -733,9 +635,8 @@ static void process_config_requests(void)
     }
 }
 
-void device_update(Inputs *inputs)
+void settings_update(Inputs *inputs)
 {
-    write_model();
     if (loading)
         loading = false;
     if (inputs && inputs->battery_valid) {
@@ -767,7 +668,7 @@ uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uin
         uint8_t slot = config.slot;
         if (size > 256)
             return 1;
-        set_lighting(data, size, device.model);
+        set_lighting(data, size, device_info()->model);
         post_link_ready();
         if (delay != NO_SAVE)
             schedule_write(KEY_LIGHTING + slot, data, size, delay);

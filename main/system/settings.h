@@ -2,6 +2,7 @@
 #define MAIN_SETTINGS_H
 
 #include "input/calibration.h"
+#include "input/inputs.h"
 #include "input/shortcuts.h"
 #include "profile/global_config.h"
 /* The requests that change the settings, until the files that make them
@@ -15,6 +16,10 @@ typedef struct {
 
 void load_settings(void);
 const Settings *settings(void);
+/* An out-of-range selected slot becomes the first one. */
+void settings_clamp_slot(void);
+/* One pass of the settings: queued changes, delayed writes, deferred requests. */
+void settings_update(Inputs *inputs);
 void request_save(uint8_t type, uint8_t key);
 void request_config_reset(uint8_t mask);
 uint8_t settings_busy(void);

@@ -1,8 +1,9 @@
 #ifndef MAIN_DEVICE_H
 #define MAIN_DEVICE_H
 
-#include <stdint.h>
 #include "input/inputs.h"
+#include <stdbool.h>
+#include <stdint.h>
 
 extern const char product_name[3];
 
@@ -31,15 +32,17 @@ typedef struct {
 
 _Static_assert(sizeof(DeviceInfo) == 59, "identity record size");
 
-enum { ID_QUEUED = 1, ID_WRITING, ID_SAVED, ID_FAILED };
+typedef enum { ID_NONE, ID_QUEUED, ID_WRITING, ID_SAVED, ID_FAILED } ModelChangeState;
 
 typedef struct {
-    uint8_t state, requested, model;
+    ModelChangeState state;
+    uint8_t requested; /* the model asked for */
+    uint8_t model;     /* the model in use when the change began or ended */
 } ModelChange;
 
 void request_model(uint8_t model);
 const ModelChange *model_change(void);
-uint8_t model_pending(void);
+bool model_pending(void);
 
 const DeviceInfo *device_info(void);
 /* The versions the display board and the radio report about themselves. */
