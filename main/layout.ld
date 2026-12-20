@@ -25,7 +25,6 @@ SECTIONS
     .text :
     {
         *(.text*)
-        *(.to_ram)
     } > FLASH :flash
 
     .rodata :
@@ -42,7 +41,6 @@ SECTIONS
     {
         _sdata = .;
         KEEP(*(.ramfunc))
-        *(.to_flash)
     } > RAM AT> FLASH :code
     _sidata = LOADADDR(.ramfunc);
 

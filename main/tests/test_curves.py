@@ -365,8 +365,8 @@ def check_interpolation(fw):
             struct.pack_into("<i", raw, field("Curve.slope") + 4 * i, slope)
         fw.cpu.mem_write(BUFFER, bytes(raw))
         for value, expected in samples:
-            assert fw.call(sym("ram_eval_curve"), value, BUFFER, 0) == expected
-            assert fw.call(sym("ram_eval_curve"), value, BUFFER, 1) == (yn if value >= xn else expected)
+            assert fw.call(sym("eval_curve"), value, BUFFER, 0) == expected
+            assert fw.call(sym("eval_curve"), value, BUFFER, 1) == (yn if value >= xn else expected)
 
     evaluate([(10, 20), (100, 200)], [(0, 20), (10, 20), (11, 22), (100, 200), (65535, 65535)])
     evaluate([(0, 100), (100, 200), (200, 100)], [(99, 199), (100, 200), (101, 199), (400, 0)])
@@ -397,7 +397,7 @@ def check_mouse_filter(fw):
 
 def check_axis_transform(fw):
     out = BUFFER
-    transform = sym("ram_transform_axes")
+    transform = sym("transform_axes")
     fw.call(sym("default_curves"), CURVES)
     fw.call(transform, 0)
 

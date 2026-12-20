@@ -462,8 +462,8 @@ def check_stick_radius(fw):
         ((-32768, 32767, 32767, -32768), (-23170, 23169, 23169, -23170)),
     )
     fw.call(sym("correct_sticks"), 0)
-    fw.call(sym("ram_correct_radius"), 0, 0, BUFFER)
-    fw.call(sym("ram_correct_radius"), 1, BUFFER, 0)
+    fw.call(sym("correct_radius"), 0, 0, BUFFER)
+    fw.call(sym("correct_radius"), 1, BUFFER, 0)
     for axes, expected in cases:
         fw.cpu.mem_write(BUFFER, struct.pack("<4h", *axes))
         fw.call(sym("correct_sticks"), BUFFER)

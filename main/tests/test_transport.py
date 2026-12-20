@@ -1,4 +1,4 @@
-"""Exercise SRAM queues through the Thumb bridges used by the main loop."""
+"""Exercise the transport queues, which run from SRAM."""
 import struct
 import sys
 from pathlib import Path

@@ -47,7 +47,7 @@ def check_pll(fw):
         fw.cpu.mem_write(0x1ffff7eb, bytes([revision]))
         write(CFGR, 0)
         write(0x40016c18, 0x11223344)
-        fw.call(sym("ram_configure_clocks"))
+        fw.call(sym("configure_clocks"))
         assert calls == [(1, 0, 1) if revision == 0x1c else (0x10040000, 1, 0, 1)]
         assert polls == [49, 49, 57, 57, 97, 97, 33, 33]
         assert word(CFGR) == 0x10050402

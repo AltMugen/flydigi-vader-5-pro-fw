@@ -558,7 +558,7 @@ def check_merge(fw):
     write(BUFFER, bytes(66))
 
     def merge():
-        fw.call(sym("ram_merge_actions"), runtime, BUFFER)
+        fw.call(sym("merge_actions"), runtime, BUFFER)
         return read(BUFFER, 66)
 
     # Plain buttons skip the extra reports. Mask consumed and non-gamepad bits.
