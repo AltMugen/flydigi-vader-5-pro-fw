@@ -9,15 +9,20 @@
 #include <stm32f10x_rcc.h>
 #include <string.h>
 
-static uint8_t rx[100];
-static LinkReceiveCallback on_receive;
+/* rx is what the DMA channel fills between two idle lines; the interrupt
+ * reads it and clears it. on_receive is set once, when the app starts. The
+ * transport test writes to rx as the first field. */
+static struct {
+    uint8_t rx[100];
+    LinkReceiveCallback on_receive;
+} link;
 
 static inline void restart_rx(void)
 {
-    memset(rx, 0, sizeof rx);
+    memset(link.rx, 0, sizeof link.rx);
     DMA_Cmd(DMA1_Channel3, DISABLE);
-    DMA1_Channel3->CNDTR = sizeof rx;
-    DMA1_Channel3->CMAR = (uint32_t)rx;
+    DMA1_Channel3->CNDTR = sizeof link.rx;
+    DMA1_Channel3->CMAR = (uint32_t)link.rx;
     DMA_Cmd(DMA1_Channel3, ENABLE);
 }
 
@@ -82,13 +87,13 @@ void uart3_write(const uint8_t *bytes, uint16_t size, void (*callback)(void))
 
 void uart3_set_callback(LinkReceiveCallback callback)
 {
-    on_receive = callback;
+    link.on_receive = callback;
 }
 
 static inline int find_header(void)
 {
-    for (uint16_t i = 0; i < sizeof rx - REPORT_SIZE; ++i) {
-        if (has_sync(rx + i))
+    for (uint16_t i = 0; i < sizeof link.rx - REPORT_SIZE; ++i) {
+        if (has_sync(link.rx + i))
             return i;
     }
     return -1;
@@ -99,8 +104,8 @@ void USART3_IRQHandler(void)
     if (USART_GetFlagStatus(USART3, USART_FLAG_IDLE) == SET) {
         (void)USART3->DR;
         int i = find_header();
-        if (i >= 0 && on_receive)
-            on_receive(rx + i, REPORT_SIZE);
+        if (i >= 0 && link.on_receive)
+            link.on_receive(link.rx + i, REPORT_SIZE);
         restart_rx();
     }
 }

@@ -124,11 +124,12 @@ def check_uart(fw):
     fw.call(sym("uart1_set_callback"), callback | 1)
     fw.call(sym("uart3_set_callback"), callback | 1)
 
+    # Each driver's receive buffer is the first field of its state.
     cpu.mem_write(0x40013800, struct.pack("<4I", 16, 0, 0, 16))
     for length, available in ((6, 6), (6, 5), (100, 100), (101, 101), (6, 3)):
         frame = bytes([0x5a, 0xa5, 0x24, length - 3]) + bytes(range(length - 4))
         data = b"noise" + frame[:available]
-        cpu.mem_write(sym("dock_uart.c:rx"), data)
+        cpu.mem_write(sym("dock_uart.c:dock"), data)
         cpu.mem_write(0x4002005c, struct.pack("<I", 200 - len(data)))
         fw.call(sym("USART1_IRQHandler"))
         assert received == ([frame] if length <= 100 and available >= length else [])
@@ -138,11 +139,11 @@ def check_uart(fw):
     cpu.mem_write(0x40004800, struct.pack("<I", 16))
     frame = b"\x5a\xa5" + bytes(range(30))
     for offset in (0, 1, 67, 68):
-        cpu.mem_write(sym("link_uart.c:rx"), bytes(offset) + frame)
+        cpu.mem_write(sym("link_uart.c:link"), bytes(offset) + frame)
         fw.call(sym("USART3_IRQHandler"))
         # The last possible start at 100 - 32 is skipped in this version.
         assert received == ([frame] if offset < 68 else [])
-        assert cpu.mem_read(sym("link_uart.c:rx"), 100) == bytes(100)
+        assert cpu.mem_read(sym("link_uart.c:link"), 100) == bytes(100)
         assert cpu.mem_read(0x40020034, 4) == struct.pack("<I", 100)
         received.clear()
 
