@@ -93,6 +93,17 @@ $(LAYOUT): tests/layout.c FORCE
 check: $(BIN) $(LAYOUT) native
 	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done
 
+# Runs the same frames, records and profiles through this image and through
+# the factory one, built from the tag main-reconstruction-v1, and compares
+# what comes out. tests/diff/README.md says how to build REF_ELF.
+REF_ELF ?=
+DIFF_TESTS := $(wildcard tests/diff/test_*.py)
+.PHONY: diff
+diff: $(BIN)
+	@test -n "$(REF_ELF)" || { echo "diff: set REF_ELF to the factory image's ELF"; exit 1; }
+	@set -e; for test in $(DIFF_TESTS); do \
+		PYTHONPATH=tests:tests/diff $(PYTHON) -B "$$test" "$(ELF)" "$(REF_ELF)"; done
+
 # Tests of code that touches no hardware, built for the machine that runs
 # make and run there with the sanitizers on. Each test names the firmware
 # sources it links; whatever those need from other modules the test defines.
