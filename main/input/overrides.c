@@ -1,4 +1,5 @@
 #include "input/overrides.h"
+#include "base/bytes.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -11,21 +12,19 @@ enum {
 };
 
 /* Where each part sits in the override payload. A part is taken only when
- * its flag is set and the payload reaches the end of it. */
+ * its flag is set and the payload reaches the end of it. The axes are six
+ * little-endian 16-bit values: lx, ly, rx, ry, lt, rt. */
 enum {
     AT_BUTTONS = 0,
     AT_MODE = 4,
     AT_PRESENT = 5,
     AT_AXES = 6,
-    AT_COMPANION_VALID = 18,
+    AT_COMPANION_VALID = AT_AXES + 6 * 2,
     AT_COMPANION_LINK = 19,
     AT_COMPANION_POWER = 20,
     AT_COMPANION_ACTIVE = 21,
     OVERRIDE_SIZE = 22
 };
-
-_Static_assert(AT_AXES + sizeof(RawAxes) == AT_COMPANION_VALID,
-               "the axes fill the payload up to the companion state");
 
 static struct {
     uint8_t flags;
@@ -66,8 +65,9 @@ void override_controls(uint8_t flags, const uint8_t *values, uint8_t size)
     if (flags & OVERRIDE_AXES) {
         if (size < AT_COMPANION_VALID)
             return;
-        /* Six 16-bit values in the order and byte order of RawAxes. */
-        memcpy(&overrides.axes, values + AT_AXES, sizeof overrides.axes);
+        const uint8_t *axes = values + AT_AXES;
+        overrides.axes = (RawAxes){get_le16(axes),     get_le16(axes + 2), get_le16(axes + 4),
+                                   get_le16(axes + 6), get_le16(axes + 8), get_le16(axes + 10)};
     }
     if (flags & OVERRIDE_COMPANION) {
         if (size < OVERRIDE_SIZE)
