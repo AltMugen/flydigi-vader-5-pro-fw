@@ -8,7 +8,8 @@ enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };
 enum { UPDATE_TRIGGERS = 1, UPDATE_GRIPS = 2, UPDATE_ALL = 0xff };
 
 void haptics_init(void);
-/* active: a host is using the controller; without one only pulses play. */
+/* active: a host is using the controller. Without one nothing plays and a
+ * pulse that was running or requested is dropped. */
 void haptics_update(Inputs *inputs, uint32_t elapsed, bool active);
 int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
 int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);

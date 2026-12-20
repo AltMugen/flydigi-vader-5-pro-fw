@@ -1,0 +1,231 @@
+/* What reaches the grip motors for host rumble and for the controller's own
+ * pulses, with the real haptics code built for and run on the build machine.
+ * The motor outputs are recorded once per millisecond. */
+#include "base/clock.h"
+#include "base/motors.h"
+#include "haptics/engine.h"
+#include "haptics/motor.h"
+#include "haptics/profile.h"
+#include "haptics/pulse.h"
+#include "profile/defaults.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { HISTORY = 4000 };
+
+static uint32_t now;
+static HapticProfile profile;
+static uint8_t left, right;
+static uint8_t left_at[HISTORY], right_at[HISTORY];
+static unsigned recorded;
+static Inputs inputs;
+
+uint32_t ticks(void)
+{
+    return now;
+}
+
+void delay_ms(uint32_t ms)
+{
+    now += ms;
+}
+
+void drive_grips(uint8_t l, uint8_t r)
+{
+    left = l;
+    right = r;
+}
+
+void drive_trigger(uint8_t channel, uint16_t duty)
+{
+    (void)channel, (void)duty;
+}
+
+void trigger_sample(uint8_t l, uint8_t r)
+{
+    (void)l, (void)r;
+}
+
+uint8_t motors_busy(void)
+{
+    return 0;
+}
+
+void stop_motors(void)
+{
+    left = right = 0;
+}
+
+void stop_triggers(void) {}
+
+void motor_stats(MotorStats *stats)
+{
+    memset(stats, 0, sizeof *stats);
+}
+
+const HapticProfile *haptic_profile(void)
+{
+    return &profile;
+}
+
+void save_haptic_profile(const HapticProfile *edited)
+{
+    profile = *edited;
+}
+
+/* Runs the engine for some milliseconds and starts a fresh recording. */
+static void run(unsigned ms, bool active)
+{
+    assert(ms <= HISTORY);
+    recorded = ms;
+    for (unsigned i = 0; i < ms; ++i) {
+        ++now;
+        haptics_update(&inputs, 1, active);
+        left_at[i] = left;
+        right_at[i] = right;
+    }
+}
+
+static void rumble(uint8_t weak, uint8_t strong)
+{
+    inputs.controls.mapped.left = weak;
+    inputs.controls.mapped.right = strong;
+}
+
+static void fail(const char *what, unsigned at)
+{
+    printf("%s at %u ms: motors are %u, %u\n", what, at, left_at[at], right_at[at]);
+    exit(1);
+}
+
+/* The recording holds one level pair from first to before last, give or take
+ * two milliseconds at each end: a phase that starts inside a step is one
+ * millisecond short, and that adds up over a pulse train. */
+static void expect_span(unsigned first, unsigned last, uint8_t l, uint8_t r, const char *what)
+{
+    for (unsigned i = first + 2; i + 2 < last && i < recorded; ++i) {
+        if (left_at[i] != l || right_at[i] != r)
+            fail(what, i);
+    }
+}
+
+static void check_rumble(void)
+{
+    /* With no request the motors are off. */
+    inputs.feedback_active = 1;
+    rumble(0, 0);
+    run(20, true);
+    expect_span(0, 20, 0, 0, "idle");
+
+    /* A stronger request never drives a motor more weakly, any request at all
+     * turns the motor, and the request's end stops it. */
+    uint8_t previous_left = 0, previous_right = 0;
+    for (unsigned level = 1; level <= 255; ++level) {
+        rumble(level, level);
+        run(3, true);
+        assert(left && right);
+        assert(left >= previous_left && right >= previous_right);
+        previous_left = left;
+        previous_right = right;
+    }
+    rumble(0, 0);
+    run(3, true);
+    assert(!left && !right);
+
+    /* The two motors are driven independently. */
+    rumble(200, 0);
+    run(3, true);
+    assert(left && !right);
+    rumble(0, 200);
+    run(3, true);
+    assert(!left && right);
+
+    /* A host that has not enabled feedback gets none. */
+    inputs.feedback_active = 0;
+    rumble(200, 200);
+    run(20, true);
+    expect_span(0, 20, 0, 0, "feedback disabled");
+    inputs.feedback_active = 1;
+    rumble(0, 0);
+    run(3, true);
+}
+
+static void check_pulses(void)
+{
+    /* Two pulses of 200 ms at the requested levels, 250 ms apart, then rest. */
+    play_pulse((Pulse){0, 128, 90, 200, 250, 2});
+    run(1200, true);
+    expect_span(0, 200, 128, 90, "first pulse");
+    expect_span(200, 450, 0, 0, "gap");
+    expect_span(450, 650, 128, 90, "second pulse");
+    expect_span(650, 1200, 0, 0, "after the pulses");
+
+    /* A pulse takes the motors from a running rumble and gives them back. */
+    rumble(200, 200);
+    run(20, true);
+    uint8_t rumble_left = left, rumble_right = right;
+    assert(rumble_left && rumble_right);
+    play_pulse((Pulse){0, 64, 64, 50, 0, 1});
+    run(100, true);
+    expect_span(0, 50, 64, 64, "pulse over rumble");
+    expect_span(52, 100, rumble_left, rumble_right, "rumble after the pulse");
+    rumble(0, 0);
+    run(3, true);
+
+    /* A cancel request ends a pulse at once. */
+    play_pulse((Pulse){0, 64, 64, 300, 0, 1});
+    run(100, true);
+    expect_span(0, 100, 64, 64, "pulse before cancel");
+    play_pulse((Pulse){.type = 1});
+    run(300, true);
+    expect_span(0, 300, 0, 0, "after cancel");
+
+    /* The long cue is a strong kick, then a weaker hold; an ordinary pulse
+     * requested during it does not replace it. */
+    play_pulse((Pulse){.type = 2});
+    run(100, true);
+    assert(left_at[10] > left_at[90] && left_at[90] > 0);
+    assert(right_at[10] > right_at[90] && right_at[90] > 0);
+    uint8_t hold_left = left, hold_right = right;
+    play_pulse((Pulse){0, 255, 255, 1000, 0, 1});
+    run(200, true);
+    expect_span(0, 200, hold_left, hold_right, "long cue under a pulse request");
+    run(1000, true);
+    expect_span(200, 1000, 0, 0, "after the long cue");
+}
+
+static void check_inactive(void)
+{
+    /* Without a host a running pulse stops, and one requested meanwhile is
+     * dropped instead of playing when the host returns. */
+    play_pulse((Pulse){0, 64, 64, 300, 0, 1});
+    run(50, true);
+    expect_span(0, 50, 64, 64, "pulse with a host");
+    run(50, false);
+    expect_span(0, 50, 0, 0, "pulse without a host");
+    play_pulse((Pulse){0, 64, 64, 300, 0, 1});
+    run(50, false);
+    expect_span(0, 50, 0, 0, "pulse requested without a host");
+    run(400, true);
+    expect_span(0, 400, 0, 0, "host returns");
+}
+
+int main(void)
+{
+    uint16_t size = 0;
+    const void *factory = default_audio(&size);
+    assert(size == sizeof profile);
+    memcpy(&profile, factory, sizeof profile);
+    grip_motor_init();
+    haptics_init();
+    refresh_haptics(UPDATE_ALL);
+    run(10, true);
+
+    check_rumble();
+    check_pulses();
+    check_inactive();
+    puts("Host rumble, pulses, the long cue and a missing host passed");
+    return 0;
+}

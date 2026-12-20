@@ -26,7 +26,7 @@ undefined-behaviour sanitizers. `make native` runs them alone. A test links the
 firmware sources it names in the Makefile and defines what those need from
 other modules, so it can only cover a module that calls nothing outside
 itself; today that is all of `input/`, which needs one driver header for the
-types of a raw sample, and all of `lighting/`. Pass `HOSTCC=` to name the
+types of a raw sample, all of `lighting/` and all of `haptics/`. Pass `HOSTCC=` to name the
 compiler and `HOSTFLAGS=` to build without the sanitizers.
 
 The emulator tests run the built image's functions in unicorn and need Python
