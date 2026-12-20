@@ -1,6 +1,5 @@
 #include "mapping/zones.h"
 #include "mapping/activation.h"
-#include "mapping/config.h"
 #include "mapping/curves.h"
 #include "mapping/geometry.h"
 #include <stdlib.h>
@@ -57,26 +56,28 @@ static inline bool timed_action(const Action *action)
 
 /* A zone acts like a held key. Version 10 counts it as an owner of the macro
  * or turbo it starts; older mappings press and release the action directly. */
-static void zone_enter(MappingRuntime *rt, const Action *action, uint8_t source)
+static void zone_enter(MappingRuntime *rt, const MappingConfig *config, const Action *action,
+                       uint8_t source)
 {
-    if (mapping_config.version >= 10 && timed_action(action))
-        activate_action(&mapping_config, rt, action, source, 0, 0);
+    if (config->version >= 10 && timed_action(action))
+        activate_action(rt, config, action, source, false, 0);
     else
         press_macro_action(rt, action);
 }
 
-static void zone_leave(MappingRuntime *rt, const Action *action, uint8_t source)
+static void zone_leave(MappingRuntime *rt, const MappingConfig *config, const Action *action,
+                       uint8_t source)
 {
-    if (mapping_config.version >= 10 && timed_action(action))
-        deactivate_action(&mapping_config, rt, action, source);
+    if (config->version >= 10 && timed_action(action))
+        deactivate_action(rt, config, action, source);
     else
         release_macro_action(rt, action);
 }
 
 /* One trigger: filter its value, then leave and enter the zones it has moved
  * between. Bit i of the side's trigger_active says zone i is held. */
-static void update_trigger_zones(MappingRuntime *rt, const TriggerZones *zones, Side side,
-                                 uint16_t value)
+static void update_trigger_zones(MappingRuntime *rt, const MappingConfig *config,
+                                 const TriggerZones *zones, Side side, uint16_t value)
 {
     unsigned owner = side == LEFT ? OWNER_LEFT_TRIGGER : OWNER_RIGHT_TRIGGER;
     uint16_t *previous = &rt->zones.triggers[side];
@@ -95,14 +96,14 @@ static void update_trigger_zones(MappingRuntime *rt, const TriggerZones *zones, 
     for (unsigned i = 0; i < zones->count; ++i) {
         bool was_active = *active & (1u << i);
         if (was_active && !inside[i]) {
-            zone_leave(rt, &zones->zones[i].action, owner + i);
+            zone_leave(rt, config, &zones->zones[i].action, owner + i);
             *active &= ~(1u << i);
         }
     }
     for (unsigned i = 0; i < zones->count; ++i) {
         bool was_active = *active & (1u << i);
         if (!was_active && inside[i]) {
-            zone_enter(rt, &zones->zones[i].action, owner + i);
+            zone_enter(rt, config, &zones->zones[i].action, owner + i);
             *active |= 1u << i;
         }
     }
@@ -125,8 +126,8 @@ static inline int8_t clip_movement(int16_t value)
 /* One stick: filter its radius, then leave and enter the zones it has moved
  * between. Bit i of the side's stick_active says zone i is held. The zones
  * that move the pointer are summed into one movement instead. */
-static void update_stick_zones(MappingRuntime *rt, const StickZones *zones, Side side, int16_t x,
-                               int16_t y)
+static void update_stick_zones(MappingRuntime *rt, const MappingConfig *config,
+                               const StickZones *zones, Side side, int16_t x, int16_t y)
 {
     uint8_t owner = side == LEFT ? OWNER_LEFT_STICK : OWNER_RIGHT_STICK;
     uint16_t *previous = &rt->zones.sticks[side];
@@ -159,7 +160,7 @@ static void update_stick_zones(MappingRuntime *rt, const StickZones *zones, Side
         if (was_active && !inside[i]) {
             const Action *action = &zones->zones[i].action;
             if (action->type != ACTION_MOVE)
-                zone_leave(rt, action, owner + i);
+                zone_leave(rt, config, action, owner + i);
             *active &= ~(1u << i);
         }
     }
@@ -168,7 +169,7 @@ static void update_stick_zones(MappingRuntime *rt, const StickZones *zones, Side
         if (!was_active && inside[i]) {
             const Action *action = &zones->zones[i].action;
             if (action->type != ACTION_MOVE)
-                zone_enter(rt, action, owner + i);
+                zone_enter(rt, config, action, owner + i);
             *active |= 1u << i;
         }
     }
@@ -191,8 +192,8 @@ static void update_stick_zones(MappingRuntime *rt, const StickZones *zones, Side
     }
 }
 
-void update_zones(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
-                  MappingResult *out, uint32_t elapsed)
+void update_zones(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
+                  const MappingInput *input, MappingResult *out, uint32_t elapsed)
 {
     if (rt && out) {
         ZoneState *state = &rt->zones;
@@ -202,15 +203,15 @@ void update_zones(const MappingConfig *config, MappingRuntime *rt, const Mapping
         memcpy(sticks, out->sticks, sizeof sticks);
 
         for (Side side = LEFT; side < SIDES; ++side) {
-            const TriggerZones *zones = &layer.triggers[side];
+            const TriggerZones *zones = &layer->triggers[side];
             if (zones->enabled && zones->count &&
                 needs_trigger(triggers[side], &state->trigger_active[side]))
-                update_trigger_zones(rt, zones, side, triggers[side]);
+                update_trigger_zones(rt, config, zones, side, triggers[side]);
         }
         for (Side side = LEFT; side < SIDES; ++side) {
-            const StickZones *zones = &layer.sticks[side];
+            const StickZones *zones = &layer->sticks[side];
             if (zones->enabled && zones->count)
-                update_stick_zones(rt, zones, side, sticks[2 * side], sticks[2 * side + 1]);
+                update_stick_zones(rt, config, zones, side, sticks[2 * side], sticks[2 * side + 1]);
         }
     }
 }

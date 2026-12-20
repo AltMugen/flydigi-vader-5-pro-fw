@@ -86,13 +86,13 @@ static void release_key(MappingRuntime *rt, const Action *action)
     out->has_keyboard = out->keyboard.count || out->keyboard.modifiers;
 }
 
-int press_action(MappingRuntime *rt, const Action *action)
+bool press_action(MappingRuntime *rt, const Action *action)
 {
     MappingResult *out = &rt->result;
     switch (action->type) {
         case ACTION_BUTTON:
             if (action->code >= KEY_COUNT)
-                return 0;
+                return false;
             hold_button(rt, action->code);
             break;
         case ACTION_KEY:
@@ -145,9 +145,9 @@ int press_action(MappingRuntime *rt, const Action *action)
             out->has_analog = true;
             break;
         default:
-            return 0;
+            return false;
     }
-    return 1;
+    return true;
 }
 
 static bool mouse_down(const MouseResult *mouse)
@@ -159,13 +159,13 @@ static bool mouse_down(const MouseResult *mouse)
     return false;
 }
 
-int release_action(MappingRuntime *rt, const Action *action)
+bool release_action(MappingRuntime *rt, const Action *action)
 {
     MappingResult *out = &rt->result;
     switch (action->type) {
         case ACTION_BUTTON:
             if (action->code >= KEY_COUNT)
-                return 0;
+                return false;
             release_button(rt, action->code);
             break;
         case ACTION_KEY:
@@ -220,9 +220,9 @@ int release_action(MappingRuntime *rt, const Action *action)
             out->has_analog = false;
             break;
         default:
-            return 0;
+            return false;
     }
-    return 1;
+    return true;
 }
 
 /* A move action gives its speed in twentieths of a count per sample. The

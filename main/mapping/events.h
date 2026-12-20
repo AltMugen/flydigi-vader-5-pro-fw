@@ -1,7 +1,9 @@
 #ifndef MAIN_MAPPING_EVENTS_H
 #define MAIN_MAPPING_EVENTS_H
 
+#include "mapping/layer.h"
 #include "mapping/state.h"
+#include <stdbool.h>
 
 enum {
     EVENT_PRESS = 1,
@@ -15,11 +17,13 @@ enum {
 
 void compact_events(ActionQueue *queue);
 void events_init(ActionQueue *queue);
-int add_event(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source);
-int append_event(ActionQueue *queue, const ActionEvent *event);
+bool add_event(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source);
+bool append_event(ActionQueue *queue, const ActionEvent *event);
 void clear_events(ActionQueue *queue);
-int schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source, uint16_t delay);
+bool schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source,
+                     uint16_t delay);
 void clear_layer_events(ActionQueue *queue);
-void run_events(MappingRuntime *rt, MappingResult *out, uint32_t elapsed);
+void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
+                MappingResult *out, uint32_t elapsed);
 
 #endif

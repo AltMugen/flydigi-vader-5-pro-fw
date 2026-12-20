@@ -1,7 +1,9 @@
 #ifndef MAIN_MAPPING_BUTTONS_H
 #define MAIN_MAPPING_BUTTONS_H
 
+#include "mapping/layer.h"
 #include "mapping/state.h"
+#include <stdbool.h>
 
 /* ButtonState.edge. PRESS and RELEASE each last one sample, so a binding sees
  * every change exactly once. */
@@ -33,10 +35,10 @@ static inline void update_pending(MappingRuntime *rt, uint8_t source, const Butt
 }
 
 void reset_button(ButtonState *button);
-uint8_t button_edge(const ButtonState *button, uint8_t edge);
-void reset_buttons(const MappingConfig *config, MappingRuntime *rt);
-int update_edge(ButtonState *button, uint32_t time);
-int update_gesture(const MappingConfig *config, ButtonState *button, uint8_t key, uint32_t time);
-int update_buttons(const MappingConfig *config, MappingRuntime *rt, uint32_t time);
+bool button_edge(const ButtonState *button, Edge edge);
+void reset_buttons(MappingRuntime *rt, const MappingConfig *config);
+bool update_edge(ButtonState *button, uint32_t time);
+bool update_buttons(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
+                    uint32_t time);
 
 #endif

@@ -28,7 +28,7 @@ int engine_init(void)
     mapping_config.slot_count = 1;
     clear_layer();
     ready = 1;
-    reset_buttons(&mapping_config, &runtime);
+    reset_buttons(&runtime, &mapping_config);
     curves_init();
     return 0;
 }

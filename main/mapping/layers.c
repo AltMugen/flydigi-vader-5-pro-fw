@@ -13,37 +13,34 @@
  * released, or when the key is pressed again. */
 typedef enum { LAYER_HELD = 1, LAYER_TOGGLE = 2 } LayerMode;
 
-static int change_layer(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source,
-                        _Bool held)
+/* layers.c is the one stage that works on the live layer of config.c: a
+ * change expands another layer into it. */
+static bool change_layer(MappingRuntime *rt, const MappingConfig *config, uint8_t id,
+                         uint8_t source, bool held)
 {
     if (!config || !rt || id >= 4)
-        return 0;
+        return false;
     if (layer.id == id)
-        return 1;
+        return true;
     if (!select_layer(id))
-        return 0;
+        return false;
     layer.id = id;
     layer.shift_key = source;
     layer.mode = held ? LAYER_HELD : LAYER_TOGGLE;
     if (source < KEY_COUNT)
         layer.mapped |= 1u << source;
-    reset_buttons(config, rt);
-    return 1;
+    reset_buttons(rt, config);
+    return true;
 }
 
-const MappingLayer *active_layer(const MappingConfig *config, const MappingRuntime *rt)
-{
-    return config && rt ? &layer : NULL;
-}
-
-void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResult *out,
-                   uint8_t keep_down)
+void reset_actions(MappingRuntime *rt, const MappingConfig *config, MappingResult *out,
+                   bool keep_down)
 {
     if (!config || !rt)
         return;
     tilt_reset();
     reset_zones(&rt->zones);
-    reset_macros(config, rt);
+    reset_macros(rt, config);
     clear_turbo(rt);
     clear_buttons(rt);
     if (out)
@@ -65,42 +62,42 @@ void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResul
             reset_button(key);
         }
     }
-    reset_buttons(config, rt);
+    reset_buttons(rt, config);
     clear_events(&rt->events);
 }
 
-static inline _Bool should_leave_layer(const MappingRuntime *rt)
+static inline bool should_leave_layer(const MappingRuntime *rt)
 {
     if (!layer.id || layer.shift_key == KEY_COUNT)
-        return 0;
-    uint8_t edge = layer.mode != LAYER_HELD ? EDGE_PRESS : EDGE_RELEASE;
+        return false;
+    Edge edge = layer.mode != LAYER_HELD ? EDGE_PRESS : EDGE_RELEASE;
     return button_edge(&rt->keys[layer.shift_key], edge);
 }
 
-static inline _Bool apply_layer_events(const MappingConfig *config, MappingRuntime *rt)
+static inline bool apply_layer_events(MappingRuntime *rt, const MappingConfig *config)
 {
     const ActionQueue *queue = &rt->events;
     for (int i = 0;; ++i) {
         if (i >= queue->count)
-            return 0;
+            return false;
         const ActionEvent *event = &queue->items[i];
         if (event->type == EVENT_SHIFT || event->type == EVENT_LAYER) {
             if (event->code && event->code < 4 &&
-                change_layer(config, rt, event->code, event->source, event->type == EVENT_SHIFT))
-                return 1;
+                change_layer(rt, config, event->code, event->source, event->type == EVENT_SHIFT))
+                return true;
         }
     }
 }
 
-int switch_layer(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
-                 MappingResult *out)
+bool switch_layer(MappingRuntime *rt, const MappingConfig *config, const MappingInput *input,
+                  MappingResult *out)
 {
-    int changed = 0;
+    bool changed = false;
     if (should_leave_layer(rt))
-        changed = change_layer(config, rt, 0, KEY_COUNT, 0);
+        changed = change_layer(rt, config, 0, KEY_COUNT, false);
     else if (!layer.id)
-        changed = apply_layer_events(config, rt);
+        changed = apply_layer_events(rt, config);
     if (changed)
-        reset_actions(config, rt, out, 1);
+        reset_actions(rt, config, out, true);
     return changed;
 }

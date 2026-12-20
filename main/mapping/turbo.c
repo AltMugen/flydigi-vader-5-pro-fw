@@ -1,6 +1,5 @@
 #include "mapping/turbo.h"
 #include "mapping/actions.h"
-#include "mapping/config.h"
 #include <stdbool.h>
 
 /* Turbo.phase */
@@ -10,7 +9,7 @@ typedef enum { TURBO_IDLE, TURBO_DOWN, TURBO_UP } TurboPhase;
  * and up for the next. */
 enum { TURBO_INTERVAL_MS = 10 };
 
-static void start_turbo(uint8_t key, uint16_t interval, MappingRuntime *rt)
+static void start_turbo(MappingRuntime *rt, uint8_t key, uint16_t interval)
 {
     if (!rt)
         return;
@@ -69,10 +68,11 @@ void clear_turbo(MappingRuntime *rt)
     }
 }
 
-void add_turbo_owner(uint8_t key, uint16_t interval, MappingRuntime *rt, uint8_t source)
+void add_turbo_owner(MappingRuntime *rt, const MappingConfig *config, uint8_t key,
+                     uint16_t interval, uint8_t source)
 {
-    if (mapping_config.version < 10 || source >= OWNER_LIMIT) {
-        start_turbo(key, interval, rt);
+    if (config->version < 10 || source >= OWNER_LIMIT) {
+        start_turbo(rt, key, interval);
         return;
     }
     for (int i = 0; i < 2; ++i) {
@@ -82,7 +82,7 @@ void add_turbo_owner(uint8_t key, uint16_t interval, MappingRuntime *rt, uint8_t
             return;
         }
     }
-    start_turbo(key, interval, rt);
+    start_turbo(rt, key, interval);
     for (int i = 0; i < 2; ++i) {
         Turbo *turbo = &rt->turbo[i];
         if (turbo->phase && turbo->button == key)
@@ -116,9 +116,10 @@ static void stop_turbo(MappingRuntime *rt, uint8_t key)
     }
 }
 
-void remove_turbo_owner(uint8_t key, MappingRuntime *rt, uint8_t source)
+void remove_turbo_owner(MappingRuntime *rt, const MappingConfig *config, uint8_t key,
+                        uint8_t source)
 {
-    if (mapping_config.version >= 10 && source < OWNER_LIMIT) {
+    if (config->version >= 10 && source < OWNER_LIMIT) {
         for (int i = 0; i < 2; ++i) {
             Turbo *turbo = &rt->turbo[i];
             if (turbo->phase && turbo->button == key && !release_last_owner(turbo, source))

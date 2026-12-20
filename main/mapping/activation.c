@@ -5,17 +5,17 @@
 
 enum { PULSE_MS = 20 };
 
-int press_macro_action(MappingRuntime *rt, const Action *action)
+bool press_macro_action(MappingRuntime *rt, const Action *action)
 {
     if (!rt || !action)
-        return 0;
+        return false;
     return press_action(rt, action);
 }
 
-int release_macro_action(MappingRuntime *rt, const Action *action)
+bool release_macro_action(MappingRuntime *rt, const Action *action)
 {
     if (!rt || !action)
-        return 0;
+        return false;
     return release_action(rt, action);
 }
 
@@ -58,8 +58,8 @@ static void schedule_release(ActionQueue *queue, const Action *action, uint8_t s
         schedule_action(queue, EVENT_RELEASE, action->code, source, PULSE_MS);
 }
 
-void activate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
-                     uint8_t source, _Bool pulse, uint16_t elapsed)
+void activate_action(MappingRuntime *rt, const MappingConfig *config, const Action *action,
+                     uint8_t source, bool pulse, uint16_t elapsed)
 {
     if (!config || !rt || !action)
         return;
@@ -72,7 +72,7 @@ void activate_action(const MappingConfig *config, MappingRuntime *rt, const Acti
     switch (action->type) {
         case ACTION_TURBO: {
             uint16_t interval = action->value | (action->extra << 8);
-            add_turbo_owner(action->code, interval ? interval : 1, rt, source);
+            add_turbo_owner(rt, config, action->code, interval ? interval : 1, source);
             break;
         }
         case ACTION_SHIFT:
@@ -91,7 +91,7 @@ void activate_action(const MappingConfig *config, MappingRuntime *rt, const Acti
     }
 }
 
-void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
+void deactivate_action(MappingRuntime *rt, const MappingConfig *config, const Action *action,
                        uint8_t source)
 {
     if (!config || !rt || !action)
@@ -100,7 +100,7 @@ void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Ac
         return;
     switch (action->type) {
         case ACTION_TURBO:
-            remove_turbo_owner(action->code, rt, source);
+            remove_turbo_owner(rt, config, action->code, source);
             break;
         case ACTION_MACRO:
             add_event(&rt->events, EVENT_STOP_MACRO, action->target, source);

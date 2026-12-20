@@ -1,6 +1,5 @@
 #include "mapping/merge.h"
 #include "mapping/actions.h"
-#include "mapping/config.h"
 #include "base/ram_code.h"
 #include "base/axis_math.h"
 #include <stdbool.h>
@@ -14,7 +13,7 @@ enum {
     STICK_ACTION_SCALE = 256
 };
 
-static inline int has_output(const MappingResult *result)
+static inline bool has_output(const MappingResult *result)
 {
     if (result->has_keyboard || result->has_mouse || result->has_media || result->has_analog ||
         result->has_feedback || result->force_left || result->force_right || result->force_lt)
@@ -38,14 +37,14 @@ static inline void apply_overrides(MappingResult *out)
         out->rt = out->analog.right_trigger;
 }
 
-RAM_CODE void merge_actions(MappingRuntime *rt, MappingResult *out)
+RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, MappingResult *out)
 {
     if (!rt || !out)
         return;
 
-    bool extended = (layer.actions & EXTENDED_ACTIONS) && has_output(&rt->result);
+    bool extended = (layer->actions & EXTENDED_ACTIONS) && has_output(&rt->result);
     uint32_t macros = 0;
-    if (layer.features & FEATURE_MACROS) {
+    if (layer->features & FEATURE_MACROS) {
         uint32_t mask = 0;
         for (int i = 0; i < 4; ++i) {
             if (rt->players[i].active)
@@ -55,7 +54,7 @@ RAM_CODE void merge_actions(MappingRuntime *rt, MappingResult *out)
     }
 
     if (!extended && !rt->held && !macros) {
-        out->buttons = (rt->buttons & ~layer.consumed) & GAMEPAD_BUTTONS;
+        out->buttons = (rt->buttons & ~layer->consumed) & GAMEPAD_BUTTONS;
         return;
     }
 
@@ -118,7 +117,7 @@ RAM_CODE void merge_actions(MappingRuntime *rt, MappingResult *out)
         rt->mouse_y = 0;
     }
 
-    uint32_t buttons = ((rt->buttons & ~layer.consumed) | rt->held) & GAMEPAD_BUTTONS;
+    uint32_t buttons = ((rt->buttons & ~layer->consumed) | rt->held) & GAMEPAD_BUTTONS;
     buttons |= macros;
     out->buttons = buttons;
     if (extended)

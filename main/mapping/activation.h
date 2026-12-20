@@ -3,12 +3,13 @@
 
 #include "mapping/action.h"
 #include "mapping/state.h"
+#include <stdbool.h>
 
-int press_macro_action(MappingRuntime *rt, const Action *action);
-int release_macro_action(MappingRuntime *rt, const Action *action);
-void activate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
-                     uint8_t source, _Bool pulse, uint16_t elapsed);
-void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
+bool press_macro_action(MappingRuntime *rt, const Action *action);
+bool release_macro_action(MappingRuntime *rt, const Action *action);
+void activate_action(MappingRuntime *rt, const MappingConfig *config, const Action *action,
+                     uint8_t source, bool pulse, uint16_t elapsed);
+void deactivate_action(MappingRuntime *rt, const MappingConfig *config, const Action *action,
                        uint8_t source);
 
 #endif

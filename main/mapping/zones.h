@@ -13,7 +13,7 @@ extern const AngleRange direction_ranges[3][8];
 
 void init_zones(ZoneState *zones);
 void reset_zones(ZoneState *zones);
-void update_zones(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
-                  MappingResult *out, uint32_t elapsed);
+void update_zones(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
+                  const MappingInput *input, MappingResult *out, uint32_t elapsed);
 
 #endif

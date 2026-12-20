@@ -83,10 +83,10 @@ static void rebind_held_keys(const MappingInput *input, MappingResult *out, uint
 {
     clear_events(&runtime.events);
     sample_keys(input);
-    update_buttons(&mapping_config, &runtime, runtime.time);
-    execute_mappings(&mapping_config, &runtime, input, elapsed);
+    update_buttons(&runtime, &mapping_config, &layer, runtime.time);
+    execute_mappings(&runtime, &mapping_config, &layer, input, elapsed);
     clear_layer_events(&runtime.events);
-    run_events(&runtime, out, elapsed);
+    run_events(&runtime, &mapping_config, &layer, out, elapsed);
 }
 
 /* The action stages of one sample, in the order they depend on each other.
@@ -99,28 +99,28 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
     if (needs_action_pass(&work)) {
         /* Sources: key edges and gestures, then the trigger and stick zones. */
         if (work.keys)
-            update_buttons(&mapping_config, &runtime, runtime.time);
+            update_buttons(&runtime, &mapping_config, &layer, runtime.time);
         if (work.zones)
-            update_zones(&mapping_config, &runtime, input, out, elapsed);
+            update_zones(&runtime, &mapping_config, &layer, input, out, elapsed);
 
         /* Bindings: the key states queue their actions as events. */
         if (work.keys)
-            execute_mappings(&mapping_config, &runtime, input, elapsed);
+            execute_mappings(&runtime, &mapping_config, &layer, input, elapsed);
 
         /* Events. Version 10 also delivers events created by this sample. */
         if (work.queued || (mapping_config.version >= 10 && runtime.events.count))
-            run_events(&runtime, out, elapsed);
+            run_events(&runtime, &mapping_config, &layer, out, elapsed);
 
         /* Layer switch, before the timers so that they tick under the new bindings. */
         bool changed = false;
         if (work.queued || work.shifted)
-            changed = switch_layer(&mapping_config, &runtime, input, out);
+            changed = switch_layer(&runtime, &mapping_config, input, out);
         if (changed)
             rebind_held_keys(input, out, elapsed);
 
         /* Timers. Version 10 also ticks a macro or turbo started by this sample. */
         if (work.timers || (mapping_config.version >= 10 && timers_running())) {
-            run_macros(&mapping_config, &runtime, out, elapsed);
+            run_macros(&runtime, &mapping_config, &layer, out, elapsed);
             run_turbo(&runtime, elapsed);
         }
     }
@@ -128,5 +128,5 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
     /* Suppress the axes that zones or the tilt mouse have taken over, then
      * merge the held actions into the frame. */
     mask_axes(out);
-    merge_actions(&runtime, out);
+    merge_actions(&runtime, &layer, out);
 }

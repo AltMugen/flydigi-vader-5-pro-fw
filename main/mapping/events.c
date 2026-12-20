@@ -1,7 +1,6 @@
 #include "mapping/events.h"
 #include "mapping/actions.h"
 #include "mapping/activation.h"
-#include "mapping/config.h"
 #include "mapping/macros.h"
 
 enum { MAX_EVENTS = 32 };
@@ -26,26 +25,26 @@ void events_init(ActionQueue *queue)
         memset(queue, 0, sizeof *queue);
 }
 
-int add_event(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source)
+bool add_event(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source)
 {
     if (!queue || queue->count >= MAX_EVENTS)
-        return 0;
+        return false;
     ActionEvent *event = &queue->items[queue->count];
     event->type = type;
     event->code = code;
     event->source = source;
     event->delay = 0;
     ++queue->count;
-    return 1;
+    return true;
 }
 
-int append_event(ActionQueue *queue, const ActionEvent *event)
+bool append_event(ActionQueue *queue, const ActionEvent *event)
 {
     if (!queue || !event || queue->count >= MAX_EVENTS)
-        return 0;
+        return false;
     queue->items[queue->count] = *event;
     ++queue->count;
-    return 1;
+    return true;
 }
 
 void clear_events(ActionQueue *queue)
@@ -54,10 +53,10 @@ void clear_events(ActionQueue *queue)
         queue->count = 0;
 }
 
-int schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source, uint16_t delay)
+bool schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source, uint16_t delay)
 {
     if (!queue || queue->count >= MAX_EVENTS)
-        return 0;
+        return false;
     ActionEvent *event = &queue->items[queue->count];
     event->type = type;
     event->code = code;
@@ -66,7 +65,7 @@ int schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t sour
     event->action = 0;
     event->value = 0;
     ++queue->count;
-    return 1;
+    return true;
 }
 
 void clear_layer_events(ActionQueue *queue)
@@ -84,7 +83,8 @@ void clear_layer_events(ActionQueue *queue)
     queue->count = used;
 }
 
-void run_events(MappingRuntime *rt, MappingResult *out, uint32_t elapsed)
+void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
+                MappingResult *out, uint32_t elapsed)
 {
     if (!rt)
         return;
@@ -128,10 +128,10 @@ void run_events(MappingRuntime *rt, MappingResult *out, uint32_t elapsed)
                 break;
             }
             case EVENT_START_MACRO:
-                start_macro(&mapping_config, rt, event->code, event->source);
+                start_macro(rt, config, layer, event->code, event->source);
                 break;
             case EVENT_STOP_MACRO:
-                remove_macro_owner(&mapping_config, rt, event->code, event->source);
+                remove_macro_owner(rt, config, layer, event->code, event->source);
                 break;
             case EVENT_SHIFT:
             case EVENT_LAYER:

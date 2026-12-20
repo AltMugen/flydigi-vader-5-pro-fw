@@ -5,15 +5,15 @@
 #include "mapping/state.h"
 
 /* One handler per activator kind. Each queues the actions its key state calls for. */
-void handle_edge(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+void handle_edge(MappingRuntime *rt, const MappingConfig *config, const Activator *key,
                  ButtonState *state, uint16_t elapsed);
-void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+void handle_gesture(MappingRuntime *rt, const MappingConfig *config, const Activator *key,
                     ButtonState *state, uint16_t elapsed);
-void handle_toggle(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+void handle_toggle(MappingRuntime *rt, const MappingConfig *config, const Activator *key,
                    ButtonState *state, uint16_t elapsed);
-void handle_hold(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+void handle_hold(MappingRuntime *rt, const MappingConfig *config, const Activator *key,
                  ButtonState *state, uint16_t elapsed);
-void execute_mappings(const MappingConfig *config, MappingRuntime *rt, const MappingInput *input,
-                      uint16_t elapsed);
+void execute_mappings(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
+                      const MappingInput *input, uint16_t elapsed);
 
 #endif
