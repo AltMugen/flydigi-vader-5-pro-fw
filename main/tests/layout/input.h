@@ -16,9 +16,9 @@ static inline void layout_input(void)
     OFFSET(Calibration, gyro.complete);
     OFFSET(Calibration, lt_min);
     OFFSET(Calibration, remaining_ms);
-    OFFSET(Calibration, sticks.center);
-    OFFSET(Calibration, sticks.centered);
-    OFFSET(Calibration, sticks.low);
+    OFFSET(Calibration, sticks.limits.center);
+    OFFSET(Calibration, sticks.run.centered);
+    OFFSET(Calibration, sticks.run.low);
     OFFSET(GyroCalibration, bias_q8);
     SIZE(Inputs);
     OFFSET(Inputs, axes);
@@ -47,15 +47,15 @@ static inline void layout_input(void)
     OFFSET(Settings, global.local_mapping);
     OFFSET(Settings, global.quick_switch);
     OFFSET(Settings, slot);
-    OFFSET(StickCalibration, calibrating);
-    OFFSET(StickCalibration, center);
-    OFFSET(StickCalibration, centered);
-    OFFSET(StickCalibration, high);
-    OFFSET(StickCalibration, low);
-    OFFSET(StickCalibration, maximum);
-    OFFSET(StickCalibration, minimum);
-    OFFSET(StickCalibration, saved);
-    OFFSET(StickCalibration, window);
+    OFFSET(StickCalibration, run.active);
+    OFFSET(StickCalibration, limits.center);
+    OFFSET(StickCalibration, run.centered);
+    OFFSET(StickCalibration, run.high);
+    OFFSET(StickCalibration, run.low);
+    OFFSET(StickCalibration, limits.maximum);
+    OFFSET(StickCalibration, limits.minimum);
+    OFFSET(StickCalibration, run.saved);
+    OFFSET(StickCalibration, tracker.window);
     OFFSET(TriggerGuard, held);
     OFFSET(TriggerGuard, timeout);
 }

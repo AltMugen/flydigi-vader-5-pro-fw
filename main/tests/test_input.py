@@ -193,10 +193,10 @@ def check_stick_filter(fw):
         return struct.unpack("<4h", fw.cpu.mem_read(axes, 8))
 
     def centers():
-        return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + field("StickCalibration.center"), 16))
+        return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + field("StickCalibration.limits.center"), 16))
 
     fw.call(sym("stick_init"), BUFFER)
-    fw.cpu.mem_write(BUFFER + field("StickCalibration.window"), struct.pack("<H", 2))
+    fw.cpu.mem_write(BUFFER + field("StickCalibration.tracker.window"), struct.pack("<H", 2))
     original = centers()
     near = tuple(x + 10 for x in original)
     moved = (*near[:3], original[3] + 3000)
@@ -219,7 +219,7 @@ def check_stick_filter(fw):
     sample(original)
     sample(moved)
     assert centers() == tuple(x + 5 for x in original[:3]) + (near[3],)
-    assert fw.cpu.mem_read(BUFFER + field("StickCalibration.centered"), 4) == bytes((1, 1, 1, 0))
+    assert fw.cpu.mem_read(BUFFER + field("StickCalibration.run.centered"), 4) == bytes((1, 1, 1, 0))
     assert sample(limits) == limits
     print("Automatic and manual stick centering and signed axis limits passed")
 
@@ -273,33 +273,33 @@ def check_stick_calibration(fw):
         return struct.unpack("<4i", fw.cpu.mem_read(at(name), 16))
 
     fw.call(sym("stick_init"), BUFFER)
-    original = axes("center")
+    original = axes("limits.center")
     assert original == (11892, 11302, 11548, 11846)
     fw.call(sym("stick_begin"), BUFFER)
-    assert axes("low") == (0x7fffffff,) * 4
-    assert axes("high") == (-0x80000000,) * 4
-    assert axes("saved") == original
-    assert fw.cpu.mem_read(at("centered"), 4) == bytes(4)
+    assert axes("run.low") == (0x7fffffff,) * 4
+    assert axes("run.high") == (-0x80000000,) * 4
+    assert axes("run.saved") == original
+    assert fw.cpu.mem_read(at("run.centered"), 4) == bytes(4)
     measured = (11500, 11600, 11700, 11800)
-    fw.cpu.mem_write(at("center"), struct.pack("<4i", *measured))
+    fw.cpu.mem_write(at("limits.center"), struct.pack("<4i", *measured))
     fw.call(sym("stick_cancel"), BUFFER)
-    assert axes("center") == original
-    fw.cpu.mem_write(at("center"), struct.pack("<4i", *measured))
+    assert axes("limits.center") == original
+    fw.cpu.mem_write(at("limits.center"), struct.pack("<4i", *measured))
     fw.call(sym("stick_cancel"), BUFFER)
-    assert axes("center") == measured
+    assert axes("limits.center") == measured
 
     # An unqualified center falls back to the saved value. A reversed range
     # skips that axis altogether. Only a span above 4000 is trimmed.
     fw.call(sym("stick_begin"), BUFFER)
-    fw.cpu.mem_write(at("center"), struct.pack("<4i", *original))
-    fw.cpu.mem_write(at("low"), struct.pack("<4i", 5000, 9000, 8000, 15000))
-    fw.cpu.mem_write(at("high"), struct.pack("<4i", 18000, 13000, 12001, 10000))
-    fw.cpu.mem_write(at("centered"), bytes((1, 0, 1, 0)))
+    fw.cpu.mem_write(at("limits.center"), struct.pack("<4i", *original))
+    fw.cpu.mem_write(at("run.low"), struct.pack("<4i", 5000, 9000, 8000, 15000))
+    fw.cpu.mem_write(at("run.high"), struct.pack("<4i", 18000, 13000, 12001, 10000))
+    fw.cpu.mem_write(at("run.centered"), bytes((1, 0, 1, 0)))
     fw.call(sym("stick_finish"), BUFFER)
-    assert axes("center") == (original[0], measured[1], original[2], original[3])
-    assert axes("minimum") == (7000, 9000, 10000, 7026)
-    assert axes("maximum") == (16000, 13000, 10001, 18467)
-    assert fw.cpu.mem_read(at("calibrating"), 4) == bytes(4)
+    assert axes("limits.center") == (original[0], measured[1], original[2], original[3])
+    assert axes("limits.minimum") == (7000, 9000, 10000, 7026)
+    assert axes("limits.maximum") == (16000, 13000, 10001, 18467)
+    assert fw.cpu.mem_read(at("run.active"), 4) == bytes(4)
     print("Stick centers, cancellation and travel trimming boundaries passed")
 
 
@@ -342,7 +342,7 @@ def check_calibration_update(fw):
     # Each stick axis and trigger has its own 10000-count travel requirement.
     fw.call(sym("request_factory_calibration"))
     tick(1)
-    fw.cpu.mem_write(context + field("Calibration.sticks.low"),
+    fw.cpu.mem_write(context + field("Calibration.sticks.run.low"),
                      struct.pack("<8i", 0, 0, 50, 1, 10000, 9999, 0, 11000))
     fw.cpu.mem_write(context + field("Calibration.lt_min"), struct.pack("<4H", 1, 10001, 5, 10004))
     tick(1)
@@ -355,8 +355,8 @@ def check_calibration_update(fw):
     # A complete factory pass saves the stick record and both trigger ranges.
     fw.call(sym("request_factory_calibration"))
     tick(1)
-    fw.cpu.mem_write(context + field("Calibration.sticks.low"), struct.pack("<8i", *([5000] * 4 + [19000] * 4)))
-    fw.cpu.mem_write(context + field("Calibration.sticks.centered"), bytes([1] * 4))
+    fw.cpu.mem_write(context + field("Calibration.sticks.run.low"), struct.pack("<8i", *([5000] * 4 + [19000] * 4)))
+    fw.cpu.mem_write(context + field("Calibration.sticks.run.centered"), bytes([1] * 4))
     fw.cpu.mem_write(context + field("Calibration.gyro.complete"), b"\x01")
     ranges = struct.pack("<4H", 1500, 15000, 100, 14000)
     fw.cpu.mem_write(context + field("Calibration.lt_min"), ranges)
@@ -390,7 +390,7 @@ def check_calibration_records(fw):
         fw.cpu.mem_write(BUFFER, struct.pack("<HH12i4H", 0xca1c, 0, *values, 31, 62, 44, 88))
         assert fw.call(sym("valid_stick_record"), BUFFER) == valid
         fw.call(sym("calibration_init"), limit=10000)
-        centers = struct.unpack("<4i", fw.cpu.mem_read(context + field("Calibration.sticks.center"), 16))
+        centers = struct.unpack("<4i", fw.cpu.mem_read(context + field("Calibration.sticks.limits.center"), 16))
         assert centers == ((center,) * 4 if valid else (11892, 11302, 11548, 11846))
         bias = fw.cpu.mem_read(context + field("Calibration.gyro.bias_q8"), 12)
         assert struct.unpack("<3i", bias) == (-1280, 12800, 5632)
@@ -398,7 +398,7 @@ def check_calibration_records(fw):
     fw.cpu.mem_write(BUFFER, bytes(2))
     fw.call(sym("calibration_init"), limit=10000)
     assert fw.call(sym("gyro_ready"), context + field("Calibration.gyro")) == 0
-    assert struct.unpack("<i", fw.cpu.mem_read(context + field("Calibration.sticks.center"), 4)) == (11892,)
+    assert struct.unpack("<i", fw.cpu.mem_read(context + field("Calibration.sticks.limits.center"), 4)) == (11892,)
     print("Calibration record signatures, stick bounds and gyro bias loading passed")
 
 
