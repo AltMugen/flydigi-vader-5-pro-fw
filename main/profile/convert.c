@@ -1,5 +1,6 @@
 #include "profile/convert.h"
 #include "mapping/format.h"
+#include <stdbool.h>
 #include <string.h>
 
 /* First measure the legacy layers. The second pass inserts the missing
@@ -10,15 +11,15 @@ typedef struct {
     unsigned pos;
     unsigned growth;
     uint8_t version;
-    uint8_t emit;
+    bool emit;
 } Converter;
 
-static int skip(Converter *c, unsigned size)
+static bool skip(Converter *c, unsigned size)
 {
     if (c->size - c->pos < size)
-        return 0;
+        return false;
     c->pos += size;
-    return 1;
+    return true;
 }
 
 static inline void insert(Converter *c, unsigned size)
@@ -33,18 +34,18 @@ static inline void insert(Converter *c, unsigned size)
     }
 }
 
-static int actions(Converter *c, unsigned count, unsigned prefix, unsigned suffix)
+static bool actions(Converter *c, unsigned count, unsigned prefix, unsigned suffix)
 {
     unsigned width = action_size(c->version);
     for (unsigned i = 0; i < count; ++i) {
         if (!skip(c, prefix + width))
-            return 0;
+            return false;
         if (width == 3)
             insert(c, 1);
         if (!skip(c, suffix))
-            return 0;
+            return false;
     }
-    return 1;
+    return true;
 }
 
 static uint16_t read16(const uint8_t *p)
@@ -52,39 +53,39 @@ static uint16_t read16(const uint8_t *p)
     return p[0] | p[1] << 8;
 }
 
-static int layers(Converter *c)
+static bool layers(Converter *c)
 {
     if (c->size < XMUL_LAYERS || c->data[8] != 1)
-        return 0;
+        return false;
     uint8_t layer_count = c->data[XMUL_GLOBAL];
     if (!layer_count || layer_count > 4)
-        return 0;
+        return false;
     c->pos = XMUL_LAYERS;
 
     for (uint8_t i = 0; i < layer_count; ++i) {
         if (c->size - c->pos < XMUL_LAYER)
-            return 0;
+            return false;
         if (c->data[c->pos] != i)
-            return 0;
+            return false;
         unsigned keys = read16(c->data + c->pos + 2);
         unsigned combos = read16(c->data + c->pos + 4);
         c->pos += XMUL_LAYER;
 
         for (uint16_t j = 0; j < keys; ++j) {
             if (c->size - c->pos < XMUL_ACTIVATOR)
-                return 0;
+                return false;
             uint8_t n = c->data[c->pos + 1];
             c->pos += XMUL_ACTIVATOR;
             if (!actions(c, n, 1, 0))
-                return 0;
+                return false;
         }
         for (uint16_t j = 0; j < combos; ++j) {
             if (c->size - c->pos < XMUL_MACRO)
-                return 0;
+                return false;
             uint8_t n = c->data[c->pos + 4];
             c->pos += XMUL_MACRO;
             if (!actions(c, n, 1, 2))
-                return 0;
+                return false;
         }
 
         if (c->version < 7) {
@@ -92,30 +93,30 @@ static int layers(Converter *c)
         } else {
             for (uint8_t axis = 0; axis < 4; ++axis) {
                 if (c->size == c->pos)
-                    return 0;
+                    return false;
                 uint8_t enabled = c->data[c->pos++];
                 if (enabled > 1)
-                    return 0;
+                    return false;
                 if (enabled) {
                     if (axis < 2) {
                         if (c->pos == c->size)
-                            return 0;
+                            return false;
                         uint8_t count = c->data[c->pos++];
                         if (count > 4 || !actions(c, count, 2, 0))
-                            return 0;
+                            return false;
                     } else {
                         if (c->size - c->pos < 2)
-                            return 0;
+                            return false;
                         c->pos += 2;
                         uint8_t count = c->data[c->pos - 1];
                         if (count > 8 || !actions(c, 8, 3, 0))
-                            return 0;
+                            return false;
                     }
                 }
             }
         }
     }
-    return 1;
+    return true;
 }
 
 typedef struct {
@@ -128,23 +129,23 @@ typedef struct {
 _Static_assert(sizeof(TiltRecord) == 20, "XMUL 10 tilt record");
 enum { TILT_SIZE = sizeof(TiltRecord) - 2 };
 
-static int valid_gyro_curve(const uint8_t *curve)
+static bool valid_gyro_curve(const uint8_t *curve)
 {
     if (curve[0] >= curve[2] || curve[4] > 2)
-        return 0;
+        return false;
 
     uint8_t previous = curve[0];
     for (unsigned i = 0; i < curve[4]; ++i) {
         uint8_t x = curve[5 + 2 * i];
         if (previous > x || curve[2] < x)
-            return 0;
+            return false;
         previous = x;
     }
-    return 1;
+    return true;
 }
 
 /* XMUL 10 stores the gyro action as a separate 0x21 record. */
-static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
+static bool convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
 {
     uint8_t x = 0, y = 1;
     unsigned flip_x = 0, flip_y = 0;
@@ -155,7 +156,7 @@ static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
     if (length > 22) {
         uint8_t axis_x = gyro[21], axis_y = gyro[22];
         if (axis_x < 1 || axis_x > 3 || axis_y < 1 || axis_y > 3)
-            return 0;
+            return false;
         x = axis_x - 1;
         y = axis_y - 1;
         flip_x = axis_x != 1;
@@ -172,7 +173,7 @@ static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
     record->invert = (gyro[11] & 3) ^ flip_x ^ (flip_y << 1);
     memcpy(record->curve, gyro, sizeof(record->curve));
     if (!valid_gyro_curve(gyro))
-        return 0;
+        return false;
 
     record->keys[0].key = 0xff;
     record->keys[1].key = 0xff;
@@ -184,12 +185,12 @@ static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
         if (binding.key == 0xff)
             continue;
         if (count == 2 || binding.mode > 1 || binding.key > 23)
-            return 0;
+            return false;
         record->keys[count] = binding;
         ++count;
     }
     record->key_count = count;
-    return 1;
+    return true;
 }
 
 ConvertResult convert_mapping(const uint8_t *source, unsigned length, uint8_t *out,
@@ -214,7 +215,7 @@ ConvertResult convert_mapping(const uint8_t *source, unsigned length, uint8_t *o
     unsigned pos = cursor.pos;
     unsigned offset = 0;
     uint8_t size = 0;
-    int terminated = 0;
+    bool terminated = false;
     while (pos < length) {
         if (length - pos < 2)
             return CONVERT_MALFORMED;
@@ -225,7 +226,7 @@ ConvertResult convert_mapping(const uint8_t *source, unsigned length, uint8_t *o
         if (type == END_MAPPING) {
             if (n || pos + 2 != length)
                 return CONVERT_MALFORMED;
-            terminated = 1;
+            terminated = true;
             break;
         }
         if (type == LEGACY_GYRO) {
@@ -262,7 +263,7 @@ ConvertResult convert_mapping(const uint8_t *source, unsigned length, uint8_t *o
         cursor.data = out;
         cursor.size = length + TILT_SIZE - size;
         cursor.growth = 0;
-        cursor.emit = 1;
+        cursor.emit = true;
         layers(&cursor);
         out[4] = 10;
     }
