@@ -466,6 +466,26 @@ uint8_t subscribe(uint8_t group, uint8_t period, bool enabled)
     return 0;
 }
 
+static void age_subscriptions(void)
+{
+    for (uint8_t i = 0; i < SUBSCRIPTIONS; ++i) {
+        Subscription *s = &state.subscriptions[i];
+        if (s->active && s->elapsed < s->period)
+            ++s->elapsed;
+    }
+}
+
+/* Keeps the snapshot if it is not the one that was sent last. */
+static bool take_change(Subscription *s, const uint8_t *data, uint8_t size)
+{
+    if (s->valid && s->size == size && memcmp(s->previous, data, size) == 0)
+        return false;
+    s->valid = true;
+    s->size = size;
+    memcpy(s->previous, data, size);
+    return true;
+}
+
 /* Sends at most one subscribed snapshot a pass, and only one that changed.
  * The search starts after the subscription served last, so that a busy one
  * does not starve the others. */
@@ -473,11 +493,7 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
 {
     if (!frame || capacity < REPORT_SIZE)
         return 0;
-    for (uint8_t i = 0; i < SUBSCRIPTIONS; ++i) {
-        Subscription *s = &state.subscriptions[i];
-        if (s->active && s->elapsed < s->period)
-            ++s->elapsed;
-    }
+    age_subscriptions();
 
     for (uint8_t i = 0; i < SUBSCRIPTIONS; ++i) {
         uint8_t index = (state.next + i) % SUBSCRIPTIONS;
@@ -485,28 +501,24 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
         if (!s->active || s->elapsed < s->period)
             continue;
 
-        uint8_t payload[MAX_REQUEST];
-        payload[0] = s->group;
         Snapshot *read = find_snapshot(s->group);
         if (!read) {
             s->active = false;
             return 0;
         }
-        uint8_t size = read(payload + 1, MAX_REPLY);
+        struct {
+            uint8_t group, data[MAX_REPLY];
+        } payload = {.group = s->group};
+        uint8_t size = read(payload.data, sizeof payload.data);
         if (!size)
             return 0;
 
-        bool changed = !s->valid || s->size != size || memcmp(s->previous, payload + 1, size) != 0;
-        if (changed) {
-            s->valid = true;
-            s->size = size;
-            memcpy(s->previous, payload + 1, size);
-        }
+        bool changed = take_change(s, payload.data, size);
         s->elapsed = 0;
         state.next = (index + 1) % SUBSCRIPTIONS;
         if (!changed)
             return 0;
-        legacy_frame(frame, CMD_SNAPSHOT, payload, size + 1);
+        legacy_frame(frame, CMD_SNAPSHOT, &payload, sizeof payload.group + size);
         return REPORT_SIZE;
     }
     return 0;
