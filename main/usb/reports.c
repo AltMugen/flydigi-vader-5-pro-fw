@@ -42,7 +42,9 @@ void hid_status_in(void)
     }
 }
 
-uint8_t *hid_set_report(uint16_t size)
+/* A report travels through hid_report_buffer in either direction, and its
+ * length is the one the host asked for. */
+static uint8_t *report_data(uint16_t size)
 {
     if (!size) {
         usb_device->transfer.remaining = usb_device->length;
@@ -51,11 +53,12 @@ uint8_t *hid_set_report(uint16_t size)
     return hid_report_buffer;
 }
 
+uint8_t *hid_set_report(uint16_t size)
+{
+    return report_data(size);
+}
+
 uint8_t *hid_get_report(uint16_t size)
 {
-    if (!size) {
-        usb_device->transfer.remaining = usb_device->length;
-        return NULL;
-    }
-    return hid_report_buffer;
+    return report_data(size);
 }
