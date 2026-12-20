@@ -5,8 +5,9 @@ import struct
 import sys
 
 from test_command import BUFFER, Firmware
+from elf import sym
 
-DECODE = 0x080248b8
+DECODE = sym("decode_lighting")
 OUT = BUFFER + 128
 SENTINEL = b"!" * 321
 
@@ -45,7 +46,7 @@ def check_modes(fw):
         ([2, 80, 33, 2, 255, 123, 99, 24, 100, 102, 1], 7, pulse),
         ([3, 77, 0, 2, 255, 33, 77, 60, 100, 200, 0], 10, fade),
         ([4, 100, 26, 0], 8, b"".join(rainbow[i:] + rainbow[:i] for i in range(0, 30, 3))),
-        ([5, 100, 22, 1], 4, fw.cpu.mem_read(0x0803575c, 300)),
+        ([5, 100, 22, 1], 4, fw.cpu.mem_read(sym("gradient"), 300)),
     ]
     for body, interval, pixels in cases:
         raw = preset(bytes(body))
@@ -71,22 +72,22 @@ def check_rejections(fw):
 def check_indication(fw):
     notices, displays, colors = [], [], []
     now, ready = 0xfffffff0, False
-    link = fw.call(0x08021ab8)
-    fw.stub(0x08023ea0, notices.append, 1)
-    fw.stub(0x08026510, lambda mode: displays.append(("set", mode)), 1)
-    fw.stub(0x08026538, lambda mode: displays.append(("force", mode)), 1)
-    fw.stub(0x08026560, lambda mode: 42, 1)
-    fw.stub(0x08026598, lambda mode, seq: ready and (mode, seq) == (1, 42), 2)
-    fw.stub(0x080268b0, lambda addr, size: colors.append(fw.cpu.mem_read(addr, size)), 2)
-    fw.stub(0x08011594, lambda: now, 0)
+    link = fw.call(sym("link_state"))
+    fw.stub(sym("send_indication"), notices.append, 1)
+    fw.stub(sym("set_display"), lambda mode: displays.append(("set", mode)), 1)
+    fw.stub(sym("force_display"), lambda mode: displays.append(("force", mode)), 1)
+    fw.stub(sym("start_display"), lambda mode: 42, 1)
+    fw.stub(sym("display_ready"), lambda mode, seq: ready and (mode, seq) == (1, 42), 2)
+    fw.stub(sym("send_colors"), lambda addr, size: colors.append(fw.cpu.mem_read(addr, size)), 2)
+    fw.stub(sym("ticks"), lambda: now, 0)
 
     for old in range(12):
         for new in range(12):
-            fw.call(0x08024420)
-            fw.call(0x08024288, *divmod(old, 6))
+            fw.call(sym("indication_init"))
+            fw.call(sym("set_indication"), *divmod(old, 6))
             notices.clear()
             charging, mode = divmod(new, 6)
-            fw.call(0x08024288, charging, mode)
+            fw.call(sym("set_indication"), charging, mode)
             assert fw.cpu.mem_read(link + 10, 1) == bytes([mode])
             expected = [25 if charging and old < 6 else 24]
             if mode in (1, 5):
@@ -97,14 +98,14 @@ def check_indication(fw):
 
     def step(elapsed=1):
         displays.clear()
-        fw.call(0x080245dc, elapsed)
+        fw.call(sym("indication_update"), elapsed)
         assert len(displays) == 1
         return displays[0]
 
-    fw.call(0x08024420)
+    fw.call(sym("indication_init"))
     fw.cpu.mem_write(link, bytes(11))
     notices.clear()
-    fw.call(0x08024db4, 1, 1, 0, 0)
+    fw.call(sym("post_dock_status"), 1, 1, 0, 0)
     assert step(1999) == ("set", 3)
     assert step() == ("set", 3)
     assert step() == ("set", 4)
@@ -112,9 +113,9 @@ def check_indication(fw):
 
     # A dock frame contains two extra RGB values before the ten controller LEDs.
     frame = bytes(range(36))
-    fw.cpu.mem_write(fw.call(0x08025260), frame)
-    fw.call(0x08025270)
-    fw.call(0x08024e3c, 0)
+    fw.cpu.mem_write(fw.call(sym("dock_colors")), frame)
+    fw.call(sym("mark_dock_colors"))
+    fw.call(sym("feedback_update"), 0)
     step()
     step()
     assert not colors
@@ -122,26 +123,26 @@ def check_indication(fw):
     assert colors == [frame[6:]]
 
     fw.cpu.mem_write(link + 3, b"\x01")
-    fw.call(0x08024db4, 1, 0, 0, 1)
+    fw.call(sym("post_dock_status"), 1, 0, 0, 1)
     assert step() == ("set", 0)
     assert notices[-2:] == [25, 5]
-    fw.call(0x08024db4, 0, 0, 0, 0)
+    fw.call(sym("post_dock_status"), 0, 0, 0, 0)
     assert step() == ("set", 2)
-    fw.call(0x0802457c, 2)
-    fw.call(0x08024550, 4)
+    fw.call(sym("test_color"), 2)
+    fw.call(sym("override_indication"), 4)
     assert step() == ("force", 4)
     assert colors[-1] == frame[6:] and colors[-2] == bytes.fromhex("ff0000") * 10
-    fw.call(0x0802456c)
-    fw.call(0x08024520, 1)
+    fw.call(sym("clear_indication"))
+    fw.call(sym("indicate_calibration"), 1)
     assert step() == ("set", 5)
-    fw.call(0x08024534, 1)
+    fw.call(sym("mute_output"), 1)
     assert step() == ("force", 0)
-    fw.call(0x08024534, 0)
-    fw.call(0x08024520, 0)
+    fw.call(sym("mute_output"), 0)
+    fw.call(sym("indicate_calibration"), 0)
 
     # Start the timer only after the transition is visible, across tick wrap.
-    fw.call(0x080244d0)
-    assert fw.call(0x08024504)
+    fw.call(sym("indicate_now"))
+    assert fw.call(sym("transition_busy"))
     assert step() == ("force", 1)
     now += 10
     ready = True
@@ -150,7 +151,7 @@ def check_indication(fw):
     assert step() == ("force", 1)
     now += 1
     assert step() == ("set", 2)
-    assert not fw.call(0x08024504)
+    assert not fw.call(sym("transition_busy"))
 
 
 if __name__ == "__main__":

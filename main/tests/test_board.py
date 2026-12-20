@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, PACKET, Firmware
+from elf import sym
 
 
 def frame(command, payload):
@@ -19,27 +20,27 @@ def check_identity(fw):
 
     info = bytes(range(59))
     fw.cpu.mem_write(PACKET, info)
-    fw.stub(0x08021ac8, lambda: PACKET, 0)
-    fw.stub(0x08012600, transfer, 3)
+    fw.stub(sym("device_info"), lambda: PACKET, 0)
+    fw.stub(sym("board_transfer"), transfer, 3)
     version = PACKET + 13
     serial = PACKET + 46
     for present in (False, True):
         expected = frame(0x23, info[13:15] + b"\x42" + info[46:] if present else b"")
         for ready in (0, 1, 2):
             reply = frame(0x23, bytes([4, 7, ready]))
-            assert fw.call(0x08026cf4, version if present else 0, BUFFER, 66) == 1
+            assert fw.call(sym("identify_board"), version if present else 0, BUFFER, 66) == 1
             assert fw.cpu.mem_read(BUFFER, 3) == bytes([4, 7, ready == 1])
-    assert not fw.call(0x08026cf4, version, 0, 66)
+    assert not fw.call(sym("identify_board"), version, 0, 66)
     fw.cpu.mem_write(BUFFER, b"\xcc" * 3)
-    assert fw.call(0x08026dcc, version, BUFFER, 66) == 1
+    assert fw.call(sym("board_version"), version, BUFFER, 66) == 1
     assert fw.cpu.mem_read(BUFFER, 3) == b"\x04\x07\xcc"
     for offset in range(32):
         reply = frame(0x23, b"\x04\x07\x01")
         reply[offset] ^= 1
-        assert fw.call(0x08026dcc, version, BUFFER, 66) == 0
+        assert fw.call(sym("board_version"), version, BUFFER, 66) == 0
     for command, entry, args, contents in (
-        (0x20, 0x08026df0, (4, 2, serial, 13), b"\x04\x02"),
-        (0x22, 0x08026ea8, (2,), b"\x02"),
+        (0x20, sym("board_select"), (4, 2, serial, 13), b"\x04\x02"),
+        (0x22, sym("board_pair"), (2,), b"\x02"),
     ):
         expected = frame(command, contents)
         for answer in (0, 1, 2):
@@ -47,7 +48,7 @@ def check_identity(fw):
             assert fw.call(entry, *args) == (answer == 1)
         reply = frame(0x23, b"\x01")
         assert not fw.call(entry, *args)
-    assert not fw.call(0x08026df0, 4, 2, serial, 14)
+    assert not fw.call(sym("board_select"), 4, 2, serial, 14)
     print("Board version, serial, checksum and pairing frames passed")
 
 
@@ -60,21 +61,21 @@ def check_display(fw):
         assert size == 32 and mode == slow
         fw.cpu.mem_write(rx, bytes(reply))
 
-    fw.stub(0x08012600, transfer, 3)
-    fw.stub(0x0801260c, receive, 3)
-    assert not fw.call(0x08026f54, 0)
+    fw.stub(sym("board_transfer"), transfer, 3)
+    fw.stub(sym("board_receive"), receive, 3)
+    assert not fw.call(sym("board_display"), 0)
     for enabled in (0, 1, 2, 255):
         display = bytes([3, 4, enabled, 76, 5])
         fw.cpu.mem_write(PACKET, display)
         expected = frame(0x32, display) if enabled < 2 else None
         for ack in (0, 1, 2):
             reply = frame(0x32, bytes([ack]))
-            assert fw.call(0x08026f54, PACKET) == (enabled < 2 and ack == 1)
+            assert fw.call(sym("board_display"), PACKET) == (enabled < 2 and ack == 1)
 
     output = bytes(range(24))
     report = bytes(range(10, 20))
     fw.cpu.mem_write(PACKET, output)
-    assert not fw.call(0x08027014, PACKET, 0, 1)
+    assert not fw.call(sym("board_exchange"), PACKET, 0, 1)
     for send, slow in ((True, 0), (False, 0), (False, 1)):
         expected = frame(0x24, output) if send else None
         for fault in (None, "command", "checksum"):
@@ -82,7 +83,7 @@ def check_display(fw):
             if fault == "checksum":
                 reply[31] ^= 1
             fw.cpu.mem_write(BUFFER, b"\xcc" * 11)
-            assert fw.call(0x08027014, PACKET if send else 0, BUFFER, slow) == (fault is None)
+            assert fw.call(sym("board_exchange"), PACKET if send else 0, BUFFER, slow) == (fault is None)
             wanted = report if fault is None else b"\xcc" * 10
             assert fw.cpu.mem_read(BUFFER, 11) == wanted + b"\xcc"
     print("Display settings, output frames and polling passed")
@@ -95,12 +96,12 @@ def check_icons(fw):
         displays.append(bytes(fw.cpu.mem_read(state, 5)))
         return accepted
 
-    fw.stub(0x08021ab8, lambda: PACKET, 0)
-    fw.stub(0x08011c34, lambda: BUFFER, 0)
-    fw.stub(0x08027cb0, lambda: companion, 0)
-    fw.stub(0x08027c90, lambda: remote_power, 0)
-    fw.stub(0x08027600, lambda: interlock, 0)
-    fw.stub(0x08026f54, display, 1)
+    fw.stub(sym("link_state"), lambda: PACKET, 0)
+    fw.stub(sym("device_status"), lambda: BUFFER, 0)
+    fw.stub(sym("companion_mode"), lambda: companion, 0)
+    fw.stub(sym("companion_power"), lambda: remote_power, 0)
+    fw.stub(sym("power_interlock"), lambda: interlock, 0)
+    fw.stub(sym("board_display"), display, 1)
     accepted = True
     remote_power = interlock = 0
     fw.cpu.mem_write(BUFFER + 10, b"\x01")
@@ -109,7 +110,7 @@ def check_icons(fw):
             for transport in (0, 1, 2):
                 state = bytes([mode, transport, 3, 0, 0, 0, 0, 0x26])
                 fw.cpu.mem_write(PACKET, state)
-                fw.call(0x080261c4, 1)
+                fw.call(sym("update_display"), 1)
                 direct = mode in (1, 3)
                 local = not transport or (direct and companion == 2)
                 group = 0x10 if local else 0x20 if direct else 0x30
@@ -118,20 +119,20 @@ def check_icons(fw):
 
     # A failed transmission must be retried even when the display is unchanged.
     displays.clear()
-    fw.call(0x080261c4, 0)
+    fw.call(sym("update_display"), 0)
     assert not displays
     fw.cpu.mem_write(BUFFER + 10, b"\0")
     accepted = False
-    fw.call(0x080261c4, 0)
+    fw.call(sym("update_display"), 0)
     accepted = True
-    fw.call(0x080261c4, 0)
-    fw.call(0x080261c4, 0)
+    fw.call(sym("update_display"), 0)
+    fw.call(sym("update_display"), 0)
     assert len(displays) == 2 and displays[0] == displays[1]
     assert displays[0][3] == 2
-    assert fw.cpu.mem_read(0x200077e4, 4) == (49).to_bytes(4, "little")
+    assert fw.cpu.mem_read(sym("sequence"), 4) == (49).to_bytes(4, "little")
 
-    fw.cpu.mem_write(0x2000433d, b"\x01")
-    fw.cpu.mem_write(0x200077e8, b"\x01\x01")
+    fw.cpu.mem_write(sym("display_mode"), b"\x01")
+    fw.cpu.mem_write(sym("display.c:forced"), b"\x01\x01")
     remote_power = 2
     for interlock, startup, charging, low, cable, transport, enabled, battery in (
             (0, 0, 0, 0, 0, 1, 1, 0x26),
@@ -142,7 +143,7 @@ def check_icons(fw):
             (0, 0, 1, 1, 1, 1, 1, 0x02),
             (0, 0, 1, 1, 1, 2, 1, 0x26)):
         fw.cpu.mem_write(PACKET, bytes([2, transport, 3, charging, startup, low, cable, 6]))
-        fw.call(0x080261c4, 1)
+        fw.call(sym("update_display"), 1)
         assert displays[-1][2:] == bytes([enabled, battery, 1])
     print("Transport, link and battery icons, power interlock and display retries passed")
 
@@ -154,23 +155,23 @@ def check_poll(fw):
         return ok
 
     events = []
-    fw.stub(0x08021ab8, lambda: PACKET, 0)
-    fw.stub(0x08027cb0, lambda: companion, 0)
-    fw.stub(0x08027600, lambda: 0, 0)
-    fw.stub(0x08027014, transfer, 3)
-    fw.stub(0x08013c88, lambda port: events.append(("tx", port)), 1)
-    fw.stub(0x08013ca4, lambda port: events.append(("rx", port)), 1)
-    fw.stub(0x08013cc0, lambda port, err: events.append((err, port)), 2)
+    fw.stub(sym("link_state"), lambda: PACKET, 0)
+    fw.stub(sym("companion_mode"), lambda: companion, 0)
+    fw.stub(sym("power_interlock"), lambda: 0, 0)
+    fw.stub(sym("board_exchange"), transfer, 3)
+    fw.stub(sym("monitor_sent"), lambda port: events.append(("tx", port)), 1)
+    fw.stub(sym("monitor_received"), lambda port: events.append(("rx", port)), 1)
+    fw.stub(sym("monitor_error"), lambda port, err: events.append((err, port)), 2)
     for mode, transport, companion, slow in ((1, 1, 2, 0), (1, 1, 1, 1), (2, 0, 1, 0),
                                              (2, 1, 2, 1), (3, 0, 2, 1)):
         fw.cpu.mem_write(PACKET, bytes([mode, transport, 1, 0, 0, 0, 0]))
         for ok in (0, 1):
             events.clear()
-            fw.cpu.mem_write(0x200077da, b"\1")
+            fw.cpu.mem_write(sym("display_valid"), b"\1")
             fw.cpu.mem_write(BUFFER, b"!" * 8)
-            assert fw.call(0x08026378, BUFFER) == ok
+            assert fw.call(sym("poll_board"), BUFFER) == ok
             assert events == [("tx", 0), ("rx" if ok else 2, 0)]
-            assert fw.cpu.mem_read(0x200077da, 1)[0] == ok
+            assert fw.cpu.mem_read(sym("display_valid"), 1)[0] == ok
             wake = bytes([7, 1, 5, 6, 1, 2, 3, 4]) if ok else b"!" * 8
             assert fw.cpu.mem_read(BUFFER, 8) == wake
     print("Board polling speed, wake data, counters and failure invalidation passed")
@@ -190,45 +191,45 @@ def check_output_modes(fw):
 
     waits, selections, pins, versions = [], [], [], []
     fw.cpu.mem_write(PACKET, bytes([10]))
-    fw.stub(0x08021ac8, lambda: PACKET, 0)
-    fw.stub(0x08021ab8, lambda: BUFFER, 0)
-    fw.stub(0x080253bc, lambda mode: pairing, 1)
-    fw.stub(0x08026dcc, probe, 3)
-    fw.stub(0x080260a0, lambda p: versions.append(bytes(fw.cpu.mem_read(p, 2))), 1)
-    fw.stub(0x08026df0, select, 4)
-    fw.stub(0x080114f8, waits.append, 1)
-    fw.stub(0x08011594, lambda: 0xfffffff0, 0)
-    fw.stub(0x08012300, lambda value: pins.append(("mode", value)), 1)
-    fw.stub(0x08012350, lambda value: pins.append(("power", value)), 1)
-    fw.stub(0x08012d10, lambda value: pins.append(("pin", value)), 1)
+    fw.stub(sym("device_info"), lambda: PACKET, 0)
+    fw.stub(sym("link_state"), lambda: BUFFER, 0)
+    fw.stub(sym("mode_pairing"), lambda mode: pairing, 1)
+    fw.stub(sym("board_version"), probe, 3)
+    fw.stub(sym("save_board_version"), lambda p: versions.append(bytes(fw.cpu.mem_read(p, 2))), 1)
+    fw.stub(sym("board_select"), select, 4)
+    fw.stub(sym("delay_ms"), waits.append, 1)
+    fw.stub(sym("ticks"), lambda: 0xfffffff0, 0)
+    fw.stub(sym("set_power_mode"), lambda value: pins.append(("mode", value)), 1)
+    fw.stub(sym("set_board_power"), lambda value: pins.append(("power", value)), 1)
+    fw.stub(sym("set_pin_mode"), lambda value: pins.append(("pin", value)), 1)
     for mode, group in enumerate((2, 2, 1, 4, 5), 1):
         for link, pairing in ((2, 2), (5, 2), (6, 2), (6, 1), (1, 2)):
             failures = 300 if link == 1 else 2
             fw.cpu.mem_write(BUFFER, bytes([link]))
-            fw.cpu.mem_write(0x200077b5, b"\0")
-            fw.call(0x0802669c, mode, limit=20000)
+            fw.cpu.mem_write(sym("pairing_wait"), b"\0")
+            fw.call(sym("select_output"), mode, limit=20000)
             assert pins == [("mode", 3 if mode <= 3 else 0), ("power", 0),
                             ("pin", int(mode != 5)), ("power", 1)]
             assert waits == [500, 300] + [10] * failures
             assert versions == ([] if failures == 300 else [b"\x07\x31"])
             requested = pairing == 2 and (mode, link) in ((1, 2), (3, 5), (4, 6))
             assert selections == [(group, 2 if requested else 1)]
-            assert fw.cpu.mem_read(0x200077d4, 1)[0] == mode
-            assert fw.cpu.mem_read(0x200077d8, 3) == bytes([0, group != 5, 0])
-            assert fw.cpu.mem_read(0x200077b5, 1)[0] == requested
+            assert fw.cpu.mem_read(sym("output_mode"), 1)[0] == mode
+            assert fw.cpu.mem_read(sym("pairing_seen"), 3) == bytes([0, group != 5, 0])
+            assert fw.cpu.mem_read(sym("pairing_wait"), 1)[0] == requested
             for record in (pins, waits, versions, selections):
                 record.clear()
 
     for mode in (7, 255):
-        fw.call(0x0802669c, mode)
+        fw.call(sym("select_output"), mode)
     assert not pins and not selections
-    fw.call(0x0802669c, 6)
+    fw.call(sym("select_output"), 6)
     assert pins == [("mode", 3), ("power", 1)]
-    assert fw.cpu.mem_read(0x2000779b, 14) == b"\x32" + b"\xf0\xff\xff\xff" * 3 + b"\1"
-    fw.call(0x0802669c, 0)
+    assert fw.cpu.mem_read(sym("shutdown_retries"), 14) == b"\x32" + b"\xf0\xff\xff\xff" * 3 + b"\1"
+    fw.call(sym("select_output"), 0)
     assert pins[-1] == ("power", 0)
     assert not waits and not selections
-    assert not fw.cpu.mem_read(0x200077d4, 1)[0]
+    assert not fw.cpu.mem_read(sym("output_mode"), 1)[0]
     print("Output modes, pairing eligibility and 300-attempt timeout passed")
 
 
@@ -244,53 +245,53 @@ def check_lights(fw):
         return ok
 
     fw.cpu.mem_write(BUFFER, b"\x02")
-    fw.stub(0x08021ab8, lambda: BUFFER, 0)
-    fw.stub(0x08011c34, lambda: BUFFER, 0)
-    fw.stub(0x080275f4, lambda: power, 0)
-    fw.stub(0x08026118, lambda: 1, 0)
-    fw.stub(0x080261c4, lambda force: calls.append("display"), 1)
-    fw.stub(0x08027014, transfer, 3)
-    fw.stub(0x08013c88, lambda port: calls.append("tx"), 1)
-    fw.stub(0x08013ca4, lambda port: calls.append("rx"), 1)
-    fw.stub(0x08013cc0, lambda port, err: calls.append(err), 2)
+    fw.stub(sym("link_state"), lambda: BUFFER, 0)
+    fw.stub(sym("device_status"), lambda: BUFFER, 0)
+    fw.stub(sym("power_state"), lambda: power, 0)
+    fw.stub(sym("board_indicator"), lambda: 1, 0)
+    fw.stub(sym("update_display"), lambda force: calls.append("display"), 1)
+    fw.stub(sym("board_exchange"), transfer, 3)
+    fw.stub(sym("monitor_sent"), lambda port: calls.append("tx"), 1)
+    fw.stub(sym("monitor_received"), lambda port: calls.append("rx"), 1)
+    fw.stub(sym("monitor_error"), lambda port, err: calls.append(err), 2)
     for mode, flags, power in ((1, 0, 0), (2, 1, 0), (3, 0, 1), (4, 0, 0)):
         enabled = mode in (1, 2, 3)
         feedback = report[8:] if enabled and not flags and not power else b"\0\0"
         fw.cpu.mem_write(BUFFER + 11, bytes([flags]))
-        fw.cpu.mem_write(0x200077d4, bytes([mode]))
-        fw.cpu.mem_write(0x200077da, b"\1")
+        fw.cpu.mem_write(sym("output_mode"), bytes([mode]))
+        fw.cpu.mem_write(sym("display_valid"), b"\1")
         fw.cpu.mem_write(PACKET, b"!" * 12 + pending + b"\1")
         for ok in (False, True):
             calls.clear()
-            fw.call(0x080268e8, PACKET)
+            fw.call(sym("lights_update"), PACKET)
             # The failed send consumes the outgoing report. The next poll only reads.
             assert calls == ["display", "tx", None if ok else pending, "rx" if ok else 2]
             state = report[1:8] + b"\1\1" + feedback if ok else b"!" * 8 + bytes(3)
             assert fw.cpu.mem_read(PACKET, 37) == state + bytes([enabled]) + pending + b"\0"
-            assert not fw.cpu.mem_read(0x200077da, 1)[0]
+            assert not fw.cpu.mem_read(sym("display_valid"), 1)[0]
     calls.clear()
-    fw.call(0x080268e8, 0)
+    fw.call(sym("lights_update"), 0)
     assert calls == ["display"]
     print("One-shot board output, feedback gating and input validity passed")
 
 
 def check_pairing_wait(fw):
     calls = []
-    fw.stub(0x08011594, lambda: now, 0)
-    fw.stub(0x08026ea8, lambda action: calls.append(action), 1)
-    fw.stub(0x08021ac8, lambda: BUFFER, 0)
-    fw.stub(0x08026dcc, lambda *args: calls.append("probe") or ready, 3)
-    fw.stub(0x080261c4, lambda force: calls.append("display"), 1)
+    fw.stub(sym("ticks"), lambda: now, 0)
+    fw.stub(sym("board_pair"), lambda action: calls.append(action), 1)
+    fw.stub(sym("device_info"), lambda: BUFFER, 0)
+    fw.stub(sym("board_version"), lambda *args: calls.append("probe") or ready, 3)
+    fw.stub(sym("update_display"), lambda force: calls.append("display"), 1)
     for ready in (0, 1):
         calls.clear()
         now = start = 0xffffff00
-        fw.call(0x08026680)
-        fw.call(0x080268e8, 0)
+        fw.call(sym("request_pairing_display"))
+        fw.call(sym("lights_update"), 0)
         assert calls == [2]
         for delay in (899, 900, 909, 910, 2999, 3000, 3001):
             calls.clear()
             now = start + delay
-            fw.call(0x080268e8, 0)
+            fw.call(sym("lights_update"), 0)
             if delay > (900 if ready else 3000):
                 assert calls == ["display"]
             else:
@@ -312,8 +313,8 @@ def check_upload(fw):
         fw.cpu.mem_write(rx, bytes(reply))
         index += 1
 
-    fw.stub(0x08012610, transfer, 3)
-    for entry, command in ((0x080270dc, 0x31), (0x080270e4, 0x33)):
+    fw.stub(sym("board_transfer_slow"), transfer, 3)
+    for entry, command in ((sym("upload_animation"), 0x31), (sym("upload_colors"), 0x33)):
         assert not fw.call(entry, 0, 4)
         for length in (0, 1, 23, 24, 25, 73, 24 * 255, 24 * 256, 24 * 256 + 1):
             data = bytes(i & 255 for i in range(length))
@@ -343,14 +344,14 @@ def check_startup(fw):
         fw.cpu.mem_write(out, bytes([0, *item, 0, 0, 0, 0]))
         return 1
 
-    fw.stub(0x080114f8, waits.append, 1)
-    fw.stub(0x08021ac8, lambda: PACKET, 0)
+    fw.stub(sym("delay_ms"), waits.append, 1)
+    fw.stub(sym("device_info"), lambda: PACKET, 0)
     fw.cpu.mem_write(PACKET, b"\x2a")
-    fw.stub(0x08026dcc, probe, 3)
-    fw.stub(0x080260a0, lambda p: updates.append(bytes(fw.cpu.mem_read(p, 2))), 1)
-    fw.stub(0x080261c4, lambda force: updates.append(force), 1)
-    fw.stub(0x08026378, read, 1)
-    fw.stub(0x08027b78, lambda *args: updates.append(args), 3)
+    fw.stub(sym("board_version"), probe, 3)
+    fw.stub(sym("save_board_version"), lambda p: updates.append(bytes(fw.cpu.mem_read(p, 2))), 1)
+    fw.stub(sym("update_display"), lambda force: updates.append(force), 1)
+    fw.stub(sym("poll_board"), read, 1)
+    fw.stub(sym("companion_status"), lambda *args: updates.append(args), 3)
     awake, idle = (1, 2, 1), (1, 0, 0)
     for failures, samples, result in (
         (0, [awake] * 6, 1),
@@ -362,7 +363,7 @@ def check_startup(fw):
         versions.clear()
         updates.clear()
         reports = iter(samples)
-        assert fw.call(0x080265c8, limit=8000) == result
+        assert fw.call(sym("startup_indicator"), limit=8000) == result
         assert len(versions) == min(30, failures + 1)
         assert waits == [10] * failures + [20] * (len(samples) - result)
         assert updates == ([b"\x03\x19"] if failures < 30 else []) + [1] + [awake] * result
@@ -370,7 +371,7 @@ def check_startup(fw):
         waits.clear()
         updates.clear()
         reports = iter(samples)
-        assert fw.call(0x080264d0) == result
+        assert fw.call(sym("check_wake_input")) == result
         assert waits == [20] * samples.count(idle)
         assert updates == ([awake] if awake in samples else [])
     print("Display startup retry limits, stable readings and wake polling passed")
@@ -378,35 +379,35 @@ def check_startup(fw):
 
 def check_pairing(fw):
     actions = []
-    fw.stub(0x080253f0, lambda: actions.append("mark"), 0)
-    fw.stub(0x080254a0, lambda: actions.append("reset"), 0)
-    fw.stub(0x08022da8, lambda radio, state: actions.append((radio, state)), 2)
+    fw.stub(sym("mark_paired"), lambda: actions.append("mark"), 0)
+    fw.stub(sym("reset_current_pairing"), lambda: actions.append("reset"), 0)
+    fw.stub(sym("request_pairing"), lambda radio, state: actions.append((radio, state)), 2)
 
-    fw.cpu.mem_write(0x200077d9, b"\x01")
-    assert fw.call(0x080264ac) == 1
+    fw.cpu.mem_write(sym("allow_pairing"), b"\x01")
+    assert fw.call(sym("pairing_enabled")) == 1
     changes = 0
     for code in range(256):
         actions.clear()
         kind, state = divmod(code, 16)
-        fw.call(0x08026010, code)
+        fw.call(sym("handle_pairing_code"), code)
         if kind in (1, 3) and state < 4:
             changes += 1
-            assert fw.call(0x080264a0) == code
+            assert fw.call(sym("pairing_code")) == code
             expected = ["reset"] if state == 2 else ["mark"] if kind == 3 and state == 1 else []
             assert actions == expected + [(int(kind == 3), state)]
             actions.clear()
-            fw.call(0x08026010, code)
+            fw.call(sym("handle_pairing_code"), code)
         assert not actions
-        assert fw.call(0x080264b8) == changes
-        assert fw.call(0x080264c4) == changes
+        assert fw.call(sym("pairing_changes")) == changes
+        assert fw.call(sym("pairing_repeats")) == changes
 
     # Muting pairing actions leaves both diagnostic counters active.
-    fw.cpu.mem_write(0x200077d9, b"\x00")
+    fw.cpu.mem_write(sym("allow_pairing"), b"\x00")
     for i in range(300):
-        fw.call(0x08026010, 0x10 + i % 2)
-        fw.call(0x08026010, 0x10 + i % 2)
+        fw.call(sym("handle_pairing_code"), 0x10 + i % 2)
+        fw.call(sym("handle_pairing_code"), 0x10 + i % 2)
     assert not actions
-    assert fw.call(0x080264b8) == fw.call(0x080264c4) == 255
+    assert fw.call(sym("pairing_changes")) == fw.call(sym("pairing_repeats")) == 255
     print("All pairing codes, repeat suppression and saturating counters passed")
 
 

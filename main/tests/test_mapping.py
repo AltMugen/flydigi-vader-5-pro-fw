@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
+from elf import sym
 
 INPUTS = BUFFER + 512
 CONTROLS = INPUTS + 76
@@ -16,19 +17,19 @@ def check_requests(fw):
         calls.append((data, size))
         return 0
 
-    fw.stub(0x08028208, lambda: 0, 0)
-    fw.stub(0x080283b8, load, 2)
-    fw.stub(0x08020b40, lambda: None, 0)
-    fw.call(0x08018614)
+    fw.stub(sym("engine_init"), lambda: 0, 0)
+    fw.stub(sym("engine_load"), load, 2)
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.call(sym("mapping_init"))
     for count in (2, 5, 3, 4):
         for slot in range(count):
-            fw.call(0x08018708, slot, BUFFER + slot * 32, 10 + slot)
-        fw.call(0x08018690, 1, 0)
+            fw.call(sym("mapping_enqueue"), slot, BUFFER + slot * 32, 10 + slot)
+        fw.call(sym("mapping_update"), 1, 0)
         assert calls == [(BUFFER + slot * 32 + 4, 6 + slot) for slot in range(min(4, count))]
         calls.clear()
-    fw.call(0x08018708, 1, 0, 64)
-    fw.call(0x08018708, 2, BUFFER, 4)
-    fw.call(0x08018748)
+    fw.call(sym("mapping_enqueue"), 1, 0, 64)
+    fw.call(sym("mapping_enqueue"), 2, BUFFER, 4)
+    fw.call(sym("mapping_drain"))
     assert not calls
     print("Mapping request order, wraparound, overflow and four-byte header passed")
 
@@ -48,16 +49,16 @@ def check_frames(fw):
         fw.cpu.mem_write(frame + 58, bytes(range(14)))
         return error
 
-    fw.stub(0x080283ec, process, 2)
+    fw.stub(sym("engine_process"), process, 2)
     fw.cpu.mem_write(CONTROLS, struct.pack("<IBx4h", 0x12345678, 1, -32768, 32767, 50, -40))
     fw.cpu.mem_write(CONTROLS + 18, struct.pack("<6hB4B", 1, 2, 3, -4, -5, -6, 1, 10, 11, 12, 13))
-    assert fw.call(0x080187f0, 0, 7) == 2
+    assert fw.call(sym("apply_mapping"), 0, 7) == 2
     cases = [(value, 0) for value in range(1024)] + [(1023, 5)]
     for output, error in cases:
         travel = output & 255
         fw.cpu.mem_write(CONTROLS + 14, bytes((travel, 255 - travel, 1)))
         fw.cpu.mem_write(CONTROLS + 36, b"\xcc" * 32)
-        assert fw.call(0x080187f0, CONTROLS, 7) == error
+        assert fw.call(sym("apply_mapping"), CONTROLS, 7) == error
         result = fw.cpu.mem_read(CONTROLS + 36, 32)
         if error:
             assert result == b"\xcc" * 32
@@ -73,14 +74,14 @@ def check_feedback(fw):
         fw.cpu.mem_write(frame + 52, b"\x23\x42")
         return 0
 
-    fw.stub(0x080283b8, lambda data, size: 0, 2)
-    fw.stub(0x080283ec, process, 2)
-    fw.call(0x08018708, 0, BUFFER, 16)
+    fw.stub(sym("engine_load"), lambda data, size: 0, 2)
+    fw.stub(sym("engine_process"), process, 2)
+    fw.call(sym("mapping_enqueue"), 0, BUFFER, 16)
     for remote in (0, 1):
         for left, right in ((0, 0), (0, 7), (12, 0), (100, 200)):
             fw.cpu.mem_write(INPUTS + 67, bytes((left, right)))
             fw.cpu.mem_write(INPUTS + 9, bytes((right, left, remote)))
-            fw.call(0x08018690, 1, INPUTS)
+            fw.call(sym("mapping_update"), 1, INPUTS)
             a, b = (right, left) if remote else (left, right)
             assert fw.cpu.mem_read(INPUTS + 69, 1)[0] == bool(a | b)
             assert fw.cpu.mem_read(INPUTS + 107, 4) == (
@@ -93,28 +94,28 @@ def check_buttons(fw):
     mask = 0x305a5a
     for value, active in [(464, 0), (559, 0), (560, 1), (465, 1), (464, 0), (1023, 1)]:
         fw.cpu.mem_write(BUFFER + 8, struct.pack("<IHH", mask, value, 0))
-        assert fw.call(0x0802a6f4, BUFFER) == mask | active << 22
+        assert fw.call(sym("button_mask"), BUFFER) == mask | active << 22
         for key in range(24):
-            assert fw.call(0x0802a680, BUFFER, key) == ((mask | active << 22) >> key) & 1
+            assert fw.call(sym("button_down"), BUFFER, key) == ((mask | active << 22) >> key) & 1
     fw.cpu.mem_write(BUFFER + 12, struct.pack("<HH", 0, 561))
-    assert fw.call(0x0802a680, BUFFER, 23)
+    assert fw.call(sym("button_down"), BUFFER, 23)
     fw.cpu.mem_write(BUFFER + 14, struct.pack("<H", 500))
-    assert fw.call(0x0802a6f4, BUFFER) == mask | 1 << 23
+    assert fw.call(sym("button_mask"), BUFFER) == mask | 1 << 23
 
-    fw.call(0x0802a7f8, BUFFER)
+    fw.call(sym("reset_button"), BUFFER)
     for now, (down, edge, changed) in enumerate([
             (0, 0, 0), (1, 1, 1), (1, 2, 1), (1, 2, 0),
             (0, 3, 1), (1, 1, 1), (0, 3, 1), (0, 0, 1)]):
         fw.cpu.mem_write(BUFFER + 6, bytes([down]))
-        assert fw.call(0x0802a82c, BUFFER, now) == changed
-        assert fw.call(0x0802a804, BUFFER, edge)
+        assert fw.call(sym("update_edge"), BUFFER, now) == changed
+        assert fw.call(sym("button_edge"), BUFFER, edge)
         if edge == 1:
             assert fw.cpu.mem_read(BUFFER, 4) == struct.pack("<I", now)
     print("Digital keys, independent trigger thresholds and press edges passed")
 
 
 def check_gestures(fw):
-    config, runtime, layer = BUFFER, BUFFER + 64, 0x2000859c
+    config, runtime, layer = BUFFER, BUFFER + 64, sym("layer")
     key = 17
     state = runtime + 8 * key
     bit = 1 << key
@@ -125,7 +126,7 @@ def check_gestures(fw):
     def sample(time, down, gesture, changed=1, pending=True):
         fw.cpu.mem_write(runtime + 220, struct.pack("<I", bit if down else 0))
         fw.cpu.mem_write(state + 6, bytes([down]))
-        assert fw.call(0x0802a928, config, runtime, time & 0xffffffff) == changed
+        assert fw.call(sym("update_buttons"), config, runtime, time & 0xffffffff) == changed
         assert fw.cpu.mem_read(state + 4, 1)[0] == gesture
         assert fw.cpu.mem_read(runtime + 228, 4) == struct.pack("<I", bit if pending else 0)
 
@@ -158,8 +159,8 @@ def check_gestures(fw):
 
 def check_gesture_bindings(fw):
     actions = []
-    fw.stub(0x0802b110, lambda *args: actions.append(("press", *args)), 7)
-    fw.stub(0x0802b288, lambda *args: actions.append(("release", *args)), 5)
+    fw.stub(sym("activate_action"), lambda *args: actions.append(("press", *args)), 7)
+    fw.stub(sym("deactivate_action"), lambda *args: actions.append(("release", *args)), 5)
     key, state, queue = BUFFER + 64, BUFFER + 96, BUFFER + 128
     config, runtime = BUFFER, BUFFER + 256
     # An unrelated binding comes first. Duplicate gestures take the first match.
@@ -170,7 +171,7 @@ def check_gesture_bindings(fw):
         for gesture in range(12):
             actions.clear()
             fw.cpu.mem_write(state + 4, bytes([gesture]))
-            fw.call(0x0802b3b8, config, runtime, key, state, queue, 273)
+            fw.call(sym("handle_gesture"), config, runtime, key, state, queue, 273)
             when = {3: 2, 6: 1, 7: 3, 9: 2, 10: 3}.get(gesture)
             if when not in codes[:count]:
                 assert not actions
@@ -185,36 +186,36 @@ def check_gesture_bindings(fw):
 
 
 def check_actions(fw):
-    fw.call(0x0802aa88, BUFFER)
+    fw.call(sym("events_init"), BUFFER)
     for i in range(32):
         delay = 0xffff if i % 3 == 0 else 25
-        assert fw.call(0x0802ab04, BUFFER, i, i + 1, 7, delay)
-    assert not fw.call(0x0802aa98, BUFFER, 1, 2, 3)
-    fw.call(0x0802aa38, BUFFER)
-    fw.call(0x0802ab40, BUFFER)
-    assert fw.call(0x0802aa98, BUFFER, 42, 2, 3)
+        assert fw.call(sym("schedule_action"), BUFFER, i, i + 1, 7, delay)
+    assert not fw.call(sym("add_event"), BUFFER, 1, 2, 3)
+    fw.call(sym("compact_events"), BUFFER)
+    fw.call(sym("clear_layer_events"), BUFFER)
+    assert fw.call(sym("add_event"), BUFFER, 42, 2, 3)
     expected = [i for i in range(32) if i % 3 and i not in (20, 21)] + [42]
     assert fw.cpu.mem_read(BUFFER + 256, 1)[0] == len(expected)
     assert list(fw.cpu.mem_read(BUFFER, len(expected) * 8)[::8]) == expected
-    fw.call(0x0802aaf8, BUFFER)
+    fw.call(sym("clear_events"), BUFFER)
     assert not fw.cpu.mem_read(BUFFER + 256, 1)[0]
 
-    fw.call(0x0802ad6c, BUFFER)
+    fw.call(sym("clear_buttons"), BUFFER)
     for _ in range(256):
-        fw.call(0x0802ad14, BUFFER, 23)
+        fw.call(sym("hold_button"), BUFFER, 23)
     assert fw.cpu.mem_read(BUFFER + 215, 1)[0] == 255
-    fw.call(0x0802ad14, BUFFER, 0)
+    fw.call(sym("hold_button"), BUFFER, 0)
     for _ in range(254):
-        fw.call(0x0802ad40, BUFFER, 23)
+        fw.call(sym("release_button"), BUFFER, 23)
     assert struct.unpack("<I", fw.cpu.mem_read(BUFFER + 216, 4))[0] == (1 << 23) | 1
-    fw.call(0x0802ad40, BUFFER, 23)
-    fw.call(0x0802ad40, BUFFER, 23)
+    fw.call(sym("release_button"), BUFFER, 23)
+    fw.call(sym("release_button"), BUFFER, 23)
     assert struct.unpack("<I", fw.cpu.mem_read(BUFFER + 216, 4))[0] == 1
     print("Event queue bounds, order, layer changes and shared button holds passed")
 
 
 def check_mapped_actions(fw):
-    press, release = 0x0802ad90, 0x0802af30
+    press, release = sym("press_action"), sym("release_action")
     action = BUFFER + 800
     result = BUFFER + 666
     read = fw.cpu.mem_read
@@ -268,7 +269,7 @@ def check_activation(fw):
     def activate(kind, code, value=0, pulse=True):
         fw.cpu.mem_write(action, bytes((kind, code, value, 0)))
         fw.cpu.mem_write(queue, bytes(258))
-        fw.call(0x0802b110, BUFFER, runtime, action, queue, 7, pulse, 1)
+        fw.call(sym("activate_action"), BUFFER, runtime, action, queue, 7, pulse, 1)
         count = fw.cpu.mem_read(queue + 256, 1)[0]
         return list(struct.iter_unpack("<BBBxHBB", fw.cpu.mem_read(queue, count * 8)))
 
@@ -288,7 +289,7 @@ def check_activation(fw):
 
 def check_macros(fw):
     config, runtime, macro = BUFFER, BUFFER + 64, BUFFER + 1024
-    player, out, layer = runtime + 232, runtime + 666, 0x2000859c
+    player, out, layer = runtime + 232, runtime + 666, sym("layer")
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     write(config + 4, struct.pack("<I", 10))
     write(layer + 4, struct.pack("<H", 1))
@@ -298,11 +299,11 @@ def check_macros(fw):
         write(macro, struct.pack("<BBHBB", 7, mode, 20, len(steps), 0))
         for i, (time, event, kind, code) in enumerate(steps):
             write(macro + 6 + i * 8, struct.pack("<BBB3xH", event, kind, code, time))
-        fw.call(0x0802b8dc, config, runtime, 7, source)
+        fw.call(sym("start_macro"), config, runtime, 7, source)
         assert read(player, 2) == bytes([7, 1])
 
     def tick(elapsed, state, held, keys=0):
-        fw.call(0x0802ba44, config, runtime, out, elapsed)
+        fw.call(sym("run_macros"), config, runtime, out, elapsed)
         assert read(player + 1, 1)[0] == state
         assert struct.unpack("<I", read(player + 8, 4))[0] == held
         assert read(out + 24, 1)[0] == keys
@@ -317,51 +318,51 @@ def check_macros(fw):
     start(1, steps)
     tick(8, 2, 4)
     tick(5, 2, 4, 1)
-    fw.call(0x0802b8dc, config, runtime, 7, 42)
+    fw.call(sym("start_macro"), config, runtime, 7, 42)
     assert struct.unpack("<Q", read(player + 16, 8))[0] == (1 << 42) | (1 << 17)
-    fw.call(0x0802bb5c, config, runtime, 7, 17)
+    fw.call(sym("remove_macro_owner"), config, runtime, 7, 17)
     tick(3, 2, 0, 1)
     tick(2, 3, 0)
     tick(19, 3, 0)
     tick(1, 2, 4)
-    fw.call(0x0802bb5c, config, runtime, 7, 42)
+    fw.call(sym("remove_macro_owner"), config, runtime, 7, 42)
     tick(1, 0, 0)
 
     start(2, steps)
     tick(1, 2, 4)
-    fw.call(0x0802b9b8, config, runtime, 7)
+    fw.call(sym("stop_macro"), config, runtime, 7)
     tick(5, 2, 4, 1)
     tick(5, 0, 0)
 
     start(3, [(0, 0, 1, 9)])
     tick(1, 2, 0, 1)
     tick(100, 2, 0, 1)
-    fw.call(0x0802b9b8, config, runtime, 7)
+    fw.call(sym("stop_macro"), config, runtime, 7)
     tick(1, 0, 0)
     print("Macro ownership, timed steps, repeat delay, hold and cancellation passed")
 
 
 def check_engine(fw):
-    runtime, config = 0x20007840, 0x20009a00
+    runtime, config = sym("runtime"), sym("mapping_config")
     calls = []
-    fw.stub(0x0802c740, lambda: None, 0)
-    fw.stub(0x08028eec, lambda: calls.append("clear"), 0)
-    fw.stub(0x0802d2d8, lambda: calls.append("curves"), 0)
-    fw.stub(0x08029860, lambda cfg, data, size: int(size == 24 and cfg == config), 3)
-    assert fw.call(0x080283b8, BUFFER, 24) == 1
+    fw.stub(sym("reset_gyro_mapping"), lambda: None, 0)
+    fw.stub(sym("clear_layer"), lambda: calls.append("clear"), 0)
+    fw.stub(sym("curves_init"), lambda: calls.append("curves"), 0)
+    fw.stub(sym("load_mapping"), lambda cfg, data, size: int(size == 24 and cfg == config), 3)
+    assert fw.call(sym("engine_load"), BUFFER, 24) == 1
     for _ in range(2):
-        assert fw.call(0x08028208, limit=8000) == 0
+        assert fw.call(sym("engine_init"), limit=8000) == 0
     assert calls == ["clear", "curves"]
     assert struct.unpack_from("<IB3xHH4xB", fw.cpu.mem_read(config, 48), 4) == (5, 1, 300, 200, 1)
     for data, size, expected in [(0, 20, 2), (BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
-        assert fw.call(0x080283b8, data, size) == expected
+        assert fw.call(sym("engine_load"), data, size) == expected
     for keys in [0x123, 0x45000, 0x45001, 0]:
         fw.cpu.mem_write(BUFFER + 8, struct.pack("<I", keys))
-        fw.call(0x080288a4, BUFFER)
+        fw.call(sym("sample_keys"), BUFFER)
         assert fw.cpu.mem_read(runtime + 6, 24 * 8)[::8] == bytes((keys >> i) & 1 for i in range(24))
 
     fw.cpu.mem_write(BUFFER, b"\xcc" * 66)
-    fw.call(0x0802b2d4, BUFFER)
+    fw.call(sym("clear_result"), BUFFER)
     result = bytes(fw.cpu.mem_read(BUFFER, 66))
     assert result[:14] == b"\xcc" * 14
     assert result[14:] == bytes(23) + b"\xff" + bytes(7) + b"\xcc" + bytes(19) + b"\xcc"
@@ -369,7 +370,7 @@ def check_engine(fw):
 
 
 def check_engine_output(fw):
-    process = 0x080283ec
+    process = sym("engine_process")
     frame = bytearray(72)
     result = bytearray(66)
     samples = []
@@ -385,7 +386,7 @@ def check_engine_output(fw):
         assert fw.call(process, BUFFER, 0) == status
         return bytes(fw.cpu.mem_read(BUFFER + 58, 14))
 
-    fw.stub(0x08028264, step, 3)
+    fw.stub(sym("engine_step"), step, 3)
     assert fw.call(process, 0, 1) == 2
     status = 5
     frame[38:] = b"\xcc" * 34
@@ -433,7 +434,7 @@ def check_engine_output(fw):
 
 
 def check_engine_step(fw):
-    step, ready, runtime = 0x08028264, 0x2000783d, 0x20007840
+    step, ready, runtime = sym("engine_step"), sym("ready"), sym("runtime")
     frame, result = BUFFER, BUFFER + 64
     assert fw.call(step, frame, result, 1) == 1
     fw.cpu.mem_write(ready, b"\1")
@@ -442,9 +443,9 @@ def check_engine_step(fw):
 
     calls = []
     mapped = 0
-    fw.stub(0x0802c72c, lambda: mapped, 0)
-    fw.stub(0x080288a4, lambda data: calls.append(("keys", data)), 1)
-    for address, stage in [(0x080288e4, "curves"), (0x080288e8, "actions"), (0x0802c860, "gyro")]:
+    fw.stub(sym("gyro_mapped"), lambda: mapped, 0)
+    fw.stub(sym("sample_keys"), lambda data: calls.append(("keys", data)), 1)
+    for address, stage in [(sym("apply_curves"), "curves"), (sym("process_actions"), "actions"), (sym("map_gyro"), "gyro")]:
         fw.stub(address, lambda *args, stage=stage: calls.append((stage, *args)), 3)
 
     def tick(address, active):
@@ -480,7 +481,7 @@ def check_engine_step(fw):
 
 
 def check_action_stages(fw):
-    runtime, layer, config = 0x20007840, 0x2000859c, 0x20009a00
+    runtime, layer, config = sym("runtime"), sym("layer"), sym("mapping_config")
     events = runtime + 408
     calls = []
 
@@ -501,13 +502,13 @@ def check_action_stages(fw):
             # Replaying a held button in the new layer can start turbo.
             fw.cpu.mem_write(runtime + 385, b"\1")
 
-    fw.stub(0x0802d008, zones, 5)
-    fw.stub(0x0802bf84, switch, 0)
-    fw.stub(0x0802b620, bindings, 0)
-    fw.stub(0x0802a6f4, lambda: 4, 0)
-    for address, name in [(0x0802a928, "buttons"), (0x0802ab94, "events"), (0x0802aaf8, "clear"),
-                          (0x0802ab40, "filter"), (0x0802ba44, "macros"),
-                          (0x0802bc10, "turbo"), (0x0802c770, "mask"), (0x08030230, "merge")]:
+    fw.stub(sym("update_zones"), zones, 5)
+    fw.stub(sym("switch_layer"), switch, 0)
+    fw.stub(sym("execute_mappings"), bindings, 0)
+    fw.stub(sym("button_mask"), lambda: 4, 0)
+    for address, name in [(sym("update_buttons"), "buttons"), (sym("run_events"), "events"), (sym("clear_events"), "clear"),
+                          (sym("clear_layer_events"), "filter"), (sym("run_macros"), "macros"),
+                          (sym("run_turbo"), "turbo"), (sym("mask_axes"), "mask"), (sym("merge_actions"), "merge")]:
         fw.stub(address, lambda name=name: calls.append(name), 0)
 
     def tick(expected, *, version=9, features=0, offset=None, modifier=False):
@@ -518,7 +519,7 @@ def check_action_stages(fw):
         if offset is not None:
             fw.cpu.mem_write(runtime + offset, b"\1")
         calls.clear()
-        fw.call(0x080288e8, BUFFER, BUFFER + 64, 17)
+        fw.call(sym("process_actions"), BUFFER, BUFFER + 64, 17)
         assert calls == (expected + " mask merge").split(), calls
 
     changed = 0
@@ -547,7 +548,7 @@ def check_action_stages(fw):
 
 
 def check_merge(fw):
-    runtime, layer = 0x20007840, 0x2000859c
+    runtime, layer = sym("runtime"), sym("layer")
     actions = runtime + 666
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
     write(runtime, bytes(776))
@@ -555,7 +556,7 @@ def check_merge(fw):
     write(BUFFER, bytes(66))
 
     def merge():
-        fw.call(0x20002260, runtime, BUFFER)
+        fw.call(sym("ram_merge_actions"), runtime, BUFFER)
         return read(BUFFER, 66)
 
     # Plain buttons skip the extra reports. Mask consumed and non-gamepad bits.
@@ -597,35 +598,35 @@ def check_timers(fw):
     queue = BUFFER + 408
     held = BUFFER + 216
     for kind, delay in [(1, 10), (2, 30), (20, 0), (21, 0)]:
-        assert fw.call(0x0802ab04, queue, kind, 5, 1, delay)
+        assert fw.call(sym("schedule_action"), queue, kind, 5, 1, delay)
     for delta, down, pending in [(9, 0, 4), (1, 1, 3), (0, 1, 3), (25, 0, 2)]:
-        fw.call(0x0802ab94, queue, BUFFER, 0, delta)
+        fw.call(sym("run_events"), queue, BUFFER, 0, delta)
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", down << 5)
         assert fw.cpu.mem_read(queue + 256, 1)[0] == pending
     assert fw.cpu.mem_read(queue, 16)[::8] == bytes([20, 21])
 
-    fw.cpu.mem_write(0x20009a04, struct.pack("<I", 10))
+    fw.cpu.mem_write((sym("mapping_config") + 4), struct.pack("<I", 10))
     for source in [0, 63, 31, 0]:
-        fw.call(0x0802bcd4, 3, 0, BUFFER, source)
+        fw.call(sym("add_turbo_owner"), 3, 0, BUFFER, source)
     owners, = struct.unpack("<Q", fw.cpu.mem_read(BUFFER + 368, 8))
     assert owners == (1 << 63) | (1 << 31) | 1
-    fw.call(0x0802bcd4, 5, 2, BUFFER, 4)
-    fw.call(0x0802bcd4, 7, 2, BUFFER, 2)
+    fw.call(sym("add_turbo_owner"), 5, 2, BUFFER, 4)
+    fw.call(sym("add_turbo_owner"), 7, 2, BUFFER, 2)
     for delta, mask in [(0, 40), (9, 40), (1, 32), (10, 8), (10, 0), (10, 40)]:
-        fw.call(0x0802bc10, BUFFER, delta)
+        fw.call(sym("run_turbo"), BUFFER, delta)
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", mask)
     for source, remaining in [(31, (1 << 63) | 1), (63, 1), (63, 1), (0, 0)]:
-        fw.call(0x0802bda4, 3, BUFFER, source)
+        fw.call(sym("remove_turbo_owner"), 3, BUFFER, source)
         assert fw.cpu.mem_read(BUFFER + 368, 8) == struct.pack("<Q", remaining)
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", 40 if remaining else 32)
-    fw.call(0x0802bda4, 5, BUFFER, 64)
+    fw.call(sym("remove_turbo_owner"), 5, BUFFER, 64)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
-    fw.cpu.mem_write(0x20009a04, struct.pack("<I", 9))
-    fw.call(0x0802bcd4, 3, 1, BUFFER, 2)
-    fw.call(0x0802bda4, 3, BUFFER, 5)
+    fw.cpu.mem_write((sym("mapping_config") + 4), struct.pack("<I", 9))
+    fw.call(sym("add_turbo_owner"), 3, 1, BUFFER, 2)
+    fw.call(sym("remove_turbo_owner"), 3, BUFFER, 5)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
-    fw.call(0x0802bcd4, 5, 1, BUFFER, 2)
-    fw.call(0x0802bc8c, BUFFER)
+    fw.call(sym("add_turbo_owner"), 5, 1, BUFFER, 2)
+    fw.call(sym("clear_turbo"), BUFFER)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
     print("Timed releases, layer events, shared turbo owners and both auto-fire timers passed")
 
@@ -640,7 +641,7 @@ def check_zone_sizes(fw):
         fw.cpu.mem_write(BUFFER, data)
         for length in range(len(data) + 1):
             fw.cpu.mem_write(cursor, bytes(4))
-            status = fw.call(0x08029cac, BUFFER, length, cursor, version)
+            status = fw.call(sym("skip_zones"), BUFFER, length, cursor, version)
             assert status == (0 if length == len(data) else 0xfffffffc)
             offset, = struct.unpack("<I", fw.cpu.mem_read(cursor, 4))
             assert offset <= length
@@ -651,12 +652,12 @@ def check_zone_sizes(fw):
 def check_trigger_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     rt, out, triggers = BUFFER, BUFFER + 800, BUFFER + 960
-    bindings = 0x2000859c + 5188
-    version = 0x20009a04
+    bindings = sym("layer") + 5188
+    version = (sym("mapping_config") + 4)
 
     def scan(left, right=0):
         write(out + 10, struct.pack("<HH", left, right))
-        fw.call(0x0802d008, 0, rt, 0, out, 4, limit=8000)
+        fw.call(sym("update_zones"), 0, rt, 0, out, 4, limit=8000)
 
     # Move from zone 0 to 1 and back. A held zone must not press the key twice.
     write(triggers, bytes([6, 80, 0, 7, 0, 0, 85, 255, 0, 9, 0, 0]))
@@ -682,11 +683,11 @@ def check_trigger_zones(fw):
 def check_stick_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     rt, out, sticks = BUFFER, BUFFER + 800, BUFFER + 960
-    bindings = 0x2000859c + 5188
+    bindings = sym("layer") + 5188
 
     def scan(x, y, right=0):
         write(out, struct.pack("<4h", x, y, 0, right))
-        fw.call(0x0802d008, 0, rt, 0, out, 4, limit=8000)
+        fw.call(sym("update_zones"), 0, rt, 0, out, 4, limit=8000)
 
     # At 45 degrees, movement in the up and right sectors adds and saturates.
     write(sticks, bytes([0, 2, 1, 255, 0, 40, 90, 166, 0, 1, 255, 3, 40, 70, 176, 0]))
@@ -710,7 +711,7 @@ def check_stick_zones(fw):
         write(rt + flag, b"\x00")
 
     # Left and right sticks use separate slots even when sharing one turbo action.
-    write(0x20009a04, struct.pack("<I", 10))
+    write((sym("mapping_config") + 4), struct.pack("<I", 10))
     write(sticks, bytes([0, 1, 1, 255, 0, 10, 7, 25, 0]))
     write(bindings + 24, struct.pack("<B3xI", 1, sticks))
     for left, right, mask in [(20000, 0, 1), (20000, 20000, 257), (0, 20000, 256), (0, 0, 0)]:
@@ -724,7 +725,7 @@ def check_geometry(fw):
         previous = 0
         for value in [0, margin, margin + 1, maximum, maximum - 1, maximum - 2 * margin, 0]:
             expected = min(max(previous, value - margin), value + margin)
-            previous = fw.call(0x0802d104, value, previous, margin, maximum)
+            previous = fw.call(sym("zone_threshold"), value, previous, margin, maximum)
             assert previous == expected
 
     # Each bit represents one direction, starting with up, down, left and right.
@@ -747,15 +748,15 @@ def check_geometry(fw):
         small, large = sorted([abs(x), abs(y)])
         radius = min(32767, large + small // 2)
         axes = x & 0xffffffff, y & 0xffffffff
-        assert fw.call(0x0802d138, *axes) == radius * 255 // 32767
+        assert fw.call(sym("axis_ratio"), *axes) == radius * 255 // 32767
         for mode, expected in enumerate(masks + [0]):
-            actual = sum(fw.call(0x0802d174, *axes, mode, i) << i for i in range(9))
+            actual = sum(fw.call(sym("in_sector"), *axes, mode, i) << i for i in range(9))
             assert actual == expected
     print("Stick magnitude, sector boundaries and analog hysteresis passed")
 
 
 def check_layer_switch(fw):
-    layer, runtime, queue = 0x2000859c, BUFFER + 64, BUFFER + 1024
+    layer, runtime, queue = sym("layer"), BUFFER + 64, BUFFER + 1024
     state, out = runtime + 8 * 13, BUFFER + 1408
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     selected = []
@@ -765,9 +766,9 @@ def check_layer_switch(fw):
         return index != 3
 
     def switch():
-        return fw.call(0x0802bf84, BUFFER, runtime, queue, BUFFER + 1344, out, limit=10000)
+        return fw.call(sym("switch_layer"), BUFFER, runtime, queue, BUFFER + 1344, out, limit=10000)
 
-    fw.stub(0x08029c74, select, 1)
+    fw.stub(sym("select_layer"), select, 1)
     for event, leave_edge in ((20, 3), (21, 1)):
         selected.clear()
         # Ignore unrelated and invalid entries. Layer 3 fails to load, so try layer 2.
@@ -796,7 +797,7 @@ def check_layer_switch(fw):
 
 def check_modifiers(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
-    layer = 0x2000859c
+    layer = sym("layer")
     keys = layer + 5164
 
     # A pure shift, layer change or motion modifier must leave the source visible.
@@ -809,7 +810,7 @@ def check_modifiers(fw):
             write(entry + 3 + 5 * j, bytes([kind]))
     for count, used in [(len(inputs), {5, 23}), (3, {5}), (0, set())]:
         write(layer + 2, struct.pack("<H", count))
-        fw.call(0x08028c08)
+        fw.call(sym("index_modifiers"))
         assert read(layer + 12, 4) == struct.pack("<I", sum(1 << n for n in used))
         assert read(keys, 24) == bytes(255 if n in used else 191 for n in range(24))
 
@@ -822,13 +823,13 @@ def check_modifiers(fw):
         category, feature = flags.get(kind, (0, 0))
         write(layer + 36, struct.pack("<IB", 0x80000000, 2))
         write(BUFFER, bytes([kind]))
-        fw.call(0x08028db0, BUFFER)
+        fw.call(sym("index_layer"), BUFFER)
         assert read(layer + 36, 5) == struct.pack("<IB", 0x80000000 | category, 2 | feature)
     print("Modifier passthrough, consumed buttons and action feature masks passed")
 
 
 def check_binding_edits(fw):
-    button, turbo, stick = 0x0802a62c, 0x0802a648, 0x0802a664
+    button, turbo, stick = sym("xmul_set_button"), sym("xmul_set_turbo"), sym("xmul_set_stick")
     size = BUFFER + 3072
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
 
@@ -886,7 +887,7 @@ def check_binding(fw):
         write(BUFFER, data)
         for result in (target, 0):
             write(binding, b"?" * 5)
-            assert fw.call(0x0802a398, BUFFER, len(data), button, binding, result) == status & 0xffffffff
+            assert fw.call(sym("xmul_binding"), BUFFER, len(data), button, binding, result) == status & 0xffffffff
             kind, code = expected
             assert read(binding, 5) == struct.pack("<IB", kind, code if result else ord("?"))
 
@@ -927,7 +928,7 @@ def check_binding(fw):
             query(packet[:n], none, status=-1 if n < 28 else -4)
     query(bytes(28), none, status=-1)
     query(b"XMUL" + bytes(24), none, status=-3)
-    assert fw.call(0x0802a398, BUFFER, 28, 24, binding, target) == 0xfffffffb
+    assert fw.call(sym("xmul_binding"), BUFFER, 28, 24, binding, target) == 0xfffffffb
     print("XMUL binding priority, stick directions and optional target passed")
 
 
@@ -938,7 +939,7 @@ def check_grip_curves(fw):
     def edit(data, limit, want, expected=None):
         write(BUFFER, data)
         write(size, struct.pack("<I", len(data)))
-        assert fw.call(0x0802a610, BUFFER, size, limit, 73, limit=50000) == want & 0xffffffff
+        assert fw.call(sym("xmul_set_grip"), BUFFER, size, limit, 73, limit=50000) == want & 0xffffffff
         result = data if expected is None else expected
         assert read(size, 4) == struct.pack("<I", len(result))
         assert read(BUFFER, len(result)) == result
@@ -971,20 +972,20 @@ def check_grip_curves(fw):
 
 
 def check_load_mapping(fw):
-    config, layer = BUFFER + 1024, 0x2000859c
+    config, layer = BUFFER + 1024, sym("layer")
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
     curves, reset = [], []
-    fw.stub(0x0802eee4, lambda: 0, 0)
-    fw.stub(0x0802ee14, lambda: 0, 0)
+    fw.stub(sym("puts"), lambda: 0, 0)
+    fw.stub(sym("printf"), lambda: 0, 0)
     curves_ok = False
-    fw.stub(0x0802dbf0, lambda *args: curves.append(args) or curves_ok, 3)
-    fw.stub(0x0802bed0, lambda *args: reset.append(args), 5)
-    fw.stub(0x0802d308, lambda: None, 0)
+    fw.stub(sym("load_curves"), lambda *args: curves.append(args) or curves_ok, 3)
+    fw.stub(sym("reset_actions"), lambda *args: reset.append(args), 5)
+    fw.stub(sym("reset_curves"), lambda: None, 0)
 
     def load(payload):
         write(BUFFER, payload)
         write(config, b"?" * 48)
-        return fw.call(0x08029860, config, BUFFER, len(payload), limit=80000)
+        return fw.call(sym("load_mapping"), config, BUFFER, len(payload), limit=80000)
 
     for version in range(5, 10):
         width = 3 if version < 8 else 4
@@ -1005,10 +1006,10 @@ def check_load_mapping(fw):
         assert not curves and not reset
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
-        assert reset == [(config, 0x20007840, 0, 0, 0)]
+        assert reset == [(config, sym("runtime"), 0, 0, 0)]
         expected = header[:20] + struct.pack("<B3x6I", 2, BUFFER, len(data),
                                              BUFFER + 28, BUFFER + 28 + len(first), 0, 0)
-        assert read(config, 48) == expected == read(0x20009a00, 48)
+        assert read(config, 48) == expected == read(sym("mapping_config"), 48)
         # Reloading a different layer must discard the expanded keys and macros.
         padded = action.ljust(4, b"\0")
         assert read(layer, 6) == struct.pack("<BBHH", 0, 0, 1, 1)
@@ -1019,12 +1020,12 @@ def check_load_mapping(fw):
             lt, left = struct.unpack("<I12xI", read(layer + 5192, 20))
             assert read(lt, 18) == (bytes([2, 10]) + padded) * 3
             assert read(left, 16) == bytes([0, 2]) + (bytes([10, 90, 4]) + padded) * 2
-        assert fw.call(0x08029c74, 1, limit=80000)
+        assert fw.call(sym("select_layer"), 1, limit=80000)
         assert read(layer, 6) == bytes([1]) + bytes(5)
         assert read(layer + 44, 27) == bytes(27)
         assert read(layer + 908, 262) == bytes(262)
-        assert not fw.call(0x08029c74, 2)
-        assert fw.call(0x08029c74, 0, limit=80000)
+        assert not fw.call(sym("select_layer"), 2)
+        assert fw.call(sym("select_layer"), 0, limit=80000)
         assert read(layer + 44, 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
         assert load(header + bytes(4))
         assert read(config + 20, 28) == struct.pack("<B3xII16x", 1, BUFFER, 28)
@@ -1041,33 +1042,33 @@ def check_load_mapping(fw):
     assert not reset
     curves_ok = True
     assert load(packet + b"\xff\0")
-    assert reset == [(config, 0x20007840, 0, 0, 0)]
+    assert reset == [(config, sym("runtime"), 0, 0, 0)]
     print("XMUL layer switching, action widths, macros, zones and truncated records passed")
 
 
 def check_layer(fw):
-    layer = 0x2000859c
+    layer = sym("layer")
     fw.cpu.mem_write(layer, b"\xff" * 5220)
-    fw.call(0x08028eec, limit=80000)
+    fw.call(sym("clear_layer"), limit=80000)
     assert fw.cpu.mem_read(layer, 5220) == bytes(6) + b"\x18" + bytes(5213)
-    assert fw.call(0x0802bec0, BUFFER, BUFFER + 64) == layer
-    assert not fw.call(0x0802bec0, 0, BUFFER + 64)
+    assert fw.call(sym("active_layer"), BUFFER, BUFFER + 64) == layer
+    assert not fw.call(sym("active_layer"), 0, BUFFER + 64)
 
     fw.cpu.mem_write(BUFFER, b"XMUL" + bytes(12))
     for version in range(5, 10):
         fw.cpu.mem_write(BUFFER + 4, bytes([version]))
-        assert fw.call(0x08028ca8, BUFFER, 16)
+        assert fw.call(sym("check_config"), BUFFER, 16)
     fw.cpu.mem_write(BUFFER + 4, bytes([10, 0, 1]))
-    assert not fw.call(0x08028ca8, BUFFER, 16)
+    assert not fw.call(sym("check_config"), BUFFER, 16)
 
     for count in (0, 5):
-        assert not fw.call(0x08028d28, BUFFER, count, 4)
-    base = 0x20007b50
+        assert not fw.call(sym("index_triggers"), BUFFER, count, 4)
+    base = sym("trigger_zones")
     for i in range(34):
         width = 3 if i < 32 else 4
         raw = bytes(range(1, 3 + width))
         fw.cpu.mem_write(BUFFER, raw * 3)
-        entry = fw.call(0x08028d28, BUFFER, 3, width)
+        entry = fw.call(sym("index_triggers"), BUFFER, 3, width)
         assert entry == base + (i % 32) * 24
         assert fw.cpu.mem_read(entry, 24) == raw.ljust(6, b"\0") * 3 + bytes(6)
     print("Layer defaults, XMUL header and three- and four-byte trigger actions passed")

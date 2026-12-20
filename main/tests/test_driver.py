@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
+from elf import sym
 
 RCC = 0x40021000
 CFGR = RCC + 4
@@ -41,12 +42,12 @@ def check_pll(fw):
     # The ROM routine sets the multiplier on the earlier revisions.
     write(0x1fffd00c, 0x1fffe001)
     fw.stub(0x1fffe000, pll, 4)
-    fw.stub(0x08010e18, ready, 1)
+    fw.stub(sym("RCC_GetFlagStatus"), ready, 1)
     for revision in (0x1a, 0x1b, 0x1c):
         fw.cpu.mem_write(0x1ffff7eb, bytes([revision]))
         write(CFGR, 0)
         write(0x40016c18, 0x11223344)
-        fw.call(0x20000000)
+        fw.call(sym("ram_configure_clocks"))
         assert calls == [(1, 0, 1) if revision == 0x1c else (0x10040000, 1, 0, 1)]
         assert polls == [49, 49, 57, 57, 97, 97, 33, 33]
         assert word(CFGR) == 0x10050402
@@ -71,13 +72,13 @@ def check_clock_registers(fw):
 
     # HSI, PLL and LSI use bit-band aliases. Unicorn records the writes
     # at those addresses without reflecting them back into CR and CSR.
-    for entry, offset in ((0x08010c68, 0), (0x08010c74, 0x60), (0x08010d04, 0x480)):
+    for entry, offset in ((sym("RCC_HSICmd"), 0), (sym("RCC_PLLCmd"), 0x60), (sym("RCC_LSICmd"), 0x480)):
         for state in (1, 0):
             fw.call(entry, state)
             assert read(0x42420000 + offset) == state
 
-    for entry, offset in ((0x08010db8, 20), (0x08010dd0, 24),
-                          (0x08010de8, 28), (0x08010e00, 12)):
+    for entry, offset in ((sym("RCC_AHBPeriphClockCmd"), 20), (sym("RCC_APB2PeriphClockCmd"), 24),
+                          (sym("RCC_APB1PeriphClockCmd"), 28), (sym("RCC_APB2PeriphResetCmd"), 12)):
         address = RCC + offset
         write(address, 0xaa55)
         fw.call(entry, 0x0f0f, 1)
@@ -85,7 +86,7 @@ def check_clock_registers(fw):
         fw.call(entry, 0x0f0f, 0)
         assert read(address) == 0xa050
 
-    for entry, mask in ((0x08010cd0, 0x80c00000), (0x08010cec, 0x6000c000)):
+    for entry, mask in ((sym("RCC_USBCLKConfig"), 0x80c00000), (sym("RCC_ADCCLKConfig"), 0x6000c000)):
         for before in (0, 0xffffffff):
             for divider in (0, mask, mask & 0xa0408000):
                 write(CFGR, before)
@@ -104,7 +105,7 @@ def check_clocks(fw):
         cfg |= div << 4 | bus << 8 | (7 - bus) << 11
         cfg |= (adc & 3) << 14 | (adc >> 2) << 29
         fw.cpu.mem_write(CFGR, struct.pack("<I", cfg))
-        fw.call(0x08010d10, BUFFER)
+        fw.call(sym("RCC_GetClocksFreq"), BUFFER)
         clock = mhz * 1_000_000
         hclk = clock // {0: 1, 8: 2, 12: 64, 15: 512}[div]
         pclk1 = hclk >> max(0, bus - 3)
@@ -120,9 +121,9 @@ def check_inputs(fw):
     # Each scan reads PA4 three times. Give these slots distinct readings.
     samples = [scan * 10 + slot * 100 for scan in range(8) for slot in range(8)]
     for raw in (samples, [0] * 64, [4095] * 64):
-        fw.cpu.mem_write(0x200044a0, struct.pack("<64H", *raw))
+        fw.cpu.mem_write(sym("samples"), struct.pack("<64H", *raw))
         fw.cpu.mem_write(BUFFER, b"\xff" * 16)
-        fw.call(0x08012248, BUFFER)
+        fw.call(sym("read_axes"), BUFFER)
         axes = [sum(raw[i::8]) for i in (1, 3, 2, 0, 5, 7)]
         assert fw.cpu.mem_read(BUFFER, 16) == struct.pack("<6H", *axes) + b"\xff" * 4
 
@@ -134,7 +135,7 @@ def check_inputs(fw):
         fw.cpu.mem_write(0x40010808, struct.pack("<I", pa))
         fw.cpu.mem_write(0x40010c08, struct.pack("<I", pb))
         expected = next((i + 1 for i in range(3) if not values & (1 << i)), 0)
-        assert fw.call(0x080122bc) == expected
+        assert fw.call(sym("read_mode_switch")) == expected
     print("ADC scan order, full-scale sums and switch priority passed")
 
 
@@ -146,12 +147,12 @@ def check_pwm(fw):
         for period in (1, 40000, 65535):
             fw.cpu.mem_write(timer + 44, struct.pack("<H", period))
             for duty in (0, 1, 127, 254, 255, 256, 65535):
-                fw.call(0x08012f7c, ch, 0, duty)
+                fw.call(sym("pwm_start"), ch, 0, duty)
                 level = min(255, duty)
                 if ch == 2:
                     level = 255 - level
                 assert fw.cpu.mem_read(timer + offset, 2) == struct.pack("<H", level * period // 255)
-            fw.call(0x08012f14, ch)
+            fw.call(sym("pwm_stop"), ch)
             off = (period + 1) & 65535 if ch == 2 else 0
             assert fw.cpu.mem_read(timer + offset, 2) == struct.pack("<H", off)
     print("PWM polarity, clipping and disabled outputs passed")
@@ -159,15 +160,15 @@ def check_pwm(fw):
 
 def check_timers(fw):
     called = []
-    for offset, handler in ((0, 0x13044), (4, 0x13068), (12, 0x1308c), (16, 0x130b0), (20, 0x130d4)):
+    for offset, number in ((0, 2), (4, 3), (12, 5), (16, 6), (20, 7)):
         timer = 0x40000000 + (offset << 8)
-        entry = handler + 0x08000000
+        entry = sym(f"TIM{number}_IRQHandler")
         callback = 0x08000500 + offset
         fw.stub(callback, lambda timer=timer: called.append(timer), 0)
         for period in (0, 1, 2, 1000, 65535, 65536):
-            result = fw.call(0x080130f8, timer, period, callback | 1)
+            result = fw.call(sym("timer_enable"), timer, period, callback | 1)
             assert result == (0 if 2 <= period <= 65535 else 0xffffffff)
-        assert fw.call(0x080130f8, timer, 1000, 0) == 0xffffffff
+        assert fw.call(sym("timer_enable"), timer, 1000, 0) == 0xffffffff
         assert fw.cpu.mem_read(timer + 44, 2) == b"\xfe\xff"
         fw.cpu.mem_write(timer + 16, b"\x00\x00")
         fw.call(entry)
@@ -190,10 +191,11 @@ def check_fault(fw):
             cpu.mem_write(base, frames[i])
             cpu.reg_write(sp, base)
         cpu.reg_write(UC_ARM_REG_LR, 0xfffffff9 | (use_psp << 2))
-        cpu.emu_start(0x08012759, 0x08012736, count=100)
-        assert cpu.reg_read(UC_ARM_REG_PC) == 0x08012736
-        for i in range(8):
-            assert cpu.mem_read(0x2000449c - 4 * i, 4) == frames[use_psp][4*i:4*i+4]
+        cpu.emu_start(sym("HardFault_Handler") | 1, 0, count=100)
+        # The handler ends in a branch to itself.
+        assert cpu.mem_read(cpu.reg_read(UC_ARM_REG_PC), 2) == b"\xfe\xe7"
+        for i, name in enumerate(("r0", "r1", "r2", "r3", "r12", "lr", "pc", "psr")):
+            assert cpu.mem_read(sym(name), 4) == frames[use_psp][4*i:4*i+4]
     print("Both HardFault stack selections and all saved registers passed")
 
 
@@ -224,14 +226,14 @@ def check_imu(fw):
         value = {0x81: sensor_id, 0xfd: power, 0x86: 0xff, 0x85: 0x40, 0xb0: 7}[reg]
         cpu.mem_write(dest, bytes([value]))
 
-    fw.stub(0x080114f8, delays.append, 1)
-    fw.stub(0x08013804, command, 2)
-    fw.stub(0x08013810, read, 4)
+    fw.stub(sym("delay_ms"), delays.append, 1)
+    fw.stub(sym("spi_command"), command, 2)
+    fw.stub(sym("spi_read_register"), read, 4)
     for sensor_id, power in ((0, 0), (0x6a, 1), (0x6a, 0)):
         writes.clear()
         reads.clear()
         delays.clear()
-        assert fw.call(0x080140a4) == (sensor_id == 0x6a and not power)
+        assert fw.call(sym("imu_configure")) == (sensor_id == 0x6a and not power)
         assert not selected()
         if sensor_id != 0x6a:
             assert reads == [0x81]
@@ -249,7 +251,7 @@ def check_imu(fw):
     def sample(status, axes):
         nonlocal frame
         frame = struct.pack(">B6h", status, *axes)
-        fw.call(0x08013e24, BUFFER, BUFFER + 6)
+        fw.call(sym("imu_read"), BUFFER, BUFFER + 6)
         assert not selected()
         return struct.unpack("<6h", cpu.mem_read(BUFFER, 12))
 
@@ -271,14 +273,14 @@ def check_imu(fw):
 
 def check_motors(fw):
     calls = []
-    fw.stub(0x08012f7c, lambda ch, freq, duty: calls.append((ch, duty)), 3)
-    fw.stub(0x08012f14, lambda ch: calls.append((ch, None)), 1)
+    fw.stub(sym("pwm_start"), lambda ch, freq, duty: calls.append((ch, duty)), 3)
+    fw.stub(sym("pwm_stop"), lambda ch: calls.append((ch, None)), 1)
 
-    fw.call(0x08014518, 0, 100)
+    fw.call(sym("drive_grips"), 0, 100)
     assert calls == [(2, 0), (3, 100)]
     calls.clear()
     for channel, duty in ((0, 0), (1, 100), (2, 0), (255, 255)):
-        fw.call(0x08014534, channel, duty)
+        fw.call(sym("drive_trigger"), channel, duty)
         assert calls == ([(channel, duty or None)] if channel < 2 else [])
         calls.clear()
 
@@ -287,37 +289,37 @@ def check_motors(fw):
 
     for left in range(256):
         right = 255 - left
-        fw.call(0x0801462c, left, right)
+        fw.call(sym("grip_sample"), left, right)
         assert calls == [(2, amplitude(left)), (3, amplitude(right))]
         calls.clear()
         for sample in (0, 128, right):
-            fw.call(0x0801454c, left, sample)
+            fw.call(sym("trigger_sample"), left, sample)
             assert calls == [(0, amplitude(left) or None), (1, amplitude(sample) or None)]
             calls.clear()
-    fw.call(0x080146ec, BUFFER)
+    fw.call(sym("motor_stats"), BUFFER)
     assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (768, 768, 0, 256, 256, 0)
-    fw.call(0x080146ec, BUFFER)
+    fw.call(sym("motor_stats"), BUFFER)
     assert fw.cpu.mem_read(BUFFER, 24) == bytes(24)
     print("Grip and trigger amplitudes, neutral stops and reset-on-read counters passed")
 
 
 def check_monitor(fw):
     for mode in range(4):
-        fw.call(0x08013b48, mode)
+        fw.call(sym("monitor_mode"), mode)
         for channel in range(4):
-            fw.call(0x08013c88, channel)
-            fw.call(0x08013ca4, channel)
+            fw.call(sym("monitor_sent"), channel)
+            fw.call(sym("monitor_received"), channel)
             for error in range(7):
-                fw.call(0x08013cc0, channel, error)
-        addr = fw.call(0x08013d10)
+                fw.call(sym("monitor_error"), channel, error)
+        addr = fw.call(sym("monitor_report"))
         expected = (1, 1, 4) if mode else (0, 0, 0)
         for i in range(3):
             assert struct.unpack("<3I", fw.cpu.mem_read(addr + i * 24, 12)) == expected
         assert fw.cpu.mem_read(addr + 76, 1)[0] == (0, 1, 3, 3)[mode]
 
     start = 0xffffff00
-    fw.call(0x08013b48, 1)
-    fw.call(0x08013bac, start)
+    fw.call(sym("monitor_mode"), 1)
+    fw.call(sym("monitor_update"), start)
     totals = [
         (10, 4, 1, 10, 4, 1, 7500, 10, 10),
         (12, 8, 2, 2, 4, 1, 7500, 10, 6),
@@ -325,17 +327,17 @@ def check_monitor(fw):
     ]
     for second, expected in enumerate(totals, 1):
         for _ in range(expected[3]):
-            fw.call(0x08013c88, 1)
+            fw.call(sym("monitor_sent"), 1)
         for _ in range(expected[4]):
-            fw.call(0x08013ca4, 1)
+            fw.call(sym("monitor_received"), 1)
         for _ in range(expected[5]):
-            fw.call(0x08013cc0, 1, 1)
+            fw.call(sym("monitor_error"), 1, 1)
         now = (start + second * 1000) & 0xffffffff
-        fw.call(0x08013bac, now - 1)
-        addr = fw.call(0x08013d10)
+        fw.call(sym("monitor_update"), now - 1)
+        addr = fw.call(sym("monitor_report"))
         assert struct.unpack("<I", fw.cpu.mem_read(addr + 72, 4))[0] == second - 1
-        fw.call(0x08013bac, now)
-        addr = fw.call(0x08013d10)
+        fw.call(sym("monitor_update"), now)
+        addr = fw.call(sym("monitor_report"))
         assert struct.unpack("<3I6H", fw.cpu.mem_read(addr + 24, 24)) == expected
         assert struct.unpack("<I", fw.cpu.mem_read(addr + 72, 4))[0] == second
         assert fw.cpu.mem_read(addr + 48, 24) == bytes(24)

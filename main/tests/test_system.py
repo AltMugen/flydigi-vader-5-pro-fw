@@ -6,27 +6,27 @@ from pathlib import Path
 
 from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP
 
-from elf import SRAM
+from elf import SRAM, sym
 from test_command import BUFFER, PACKET, Firmware
 
 BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW = range(1, 10)
-TIMEBASE = 0x20004478
+TIMEBASE = sym("timebase")
 
 
 def check_entry(fw, image):
     cpu = fw.cpu
     stack, reset = struct.unpack_from("<II", image)
-    assert (stack, reset) == (0x2000a930, 0x08010001)
+    assert (stack, reset) == (sym("_estack"), sym("Reset_Handler") | 1)
     cpu.mem_write(0x08005000, image)
     cpu.reg_write(UC_ARM_REG_SP, stack)
-    cpu.emu_start(0x080051e1, reset & ~1, count=1)
+    cpu.emu_start(sym("Boot_Entry") | 1, reset & ~1, count=1)
     assert cpu.reg_read(UC_ARM_REG_PC) == reset & ~1
 
     # Compare reset's copy from the binary against the ELF's SRAM sections.
-    copied, cleared = 0x43a8, 0xd94c
+    copied, cleared = sym("_edata") - SRAM, sym("_ebss") - SRAM
     expected = cpu.mem_read(SRAM, copied)
     cpu.mem_write(SRAM, b"\xa5" * (cleared + 4))
-    system_init = 0x080113f8
+    system_init = sym("SystemInit")
     cpu.emu_start(reset, system_init, count=100000)
     assert cpu.reg_read(UC_ARM_REG_PC) == system_init
     assert cpu.reg_read(UC_ARM_REG_SP) == stack
@@ -54,11 +54,11 @@ def check_states(fw):
             expected = READY
         else:
             expected = running[mode - 1][transport]
-        assert fw.call(0x08012070, stage, power, mode, transport) == expected
+        assert fw.call(sym("select_state"), stage, power, mode, transport) == expected
         cases += 1
     for old, new in itertools.product(range(11), repeat=2):
         valid = new >= RUN and new <= RAW and old != new
-        assert fw.call(0x080120e0, old, new) == (valid and (old == SLEEP or RUN <= old <= RAW))
+        assert fw.call(sym("can_resume"), old, new) == (valid and (old == SLEEP or RUN <= old <= RAW))
         cases += 1
     print(f"{cases:,} state and resume cases passed")
 
@@ -67,7 +67,7 @@ def check_timer(fw):
     fw.cpu.mem_write(TIMEBASE, struct.pack("<H", 65530))
     for tick in range(1, 2002):
         fw.cpu.mem_write(TIMEBASE + 2, bytes(4))
-        fw.call(0x08012170)
+        fw.call(sym("timebase_tick"))
         elapsed, *flags = struct.unpack("<H4B", fw.cpu.mem_read(TIMEBASE, 6))
         assert elapsed == min(65535, 65530 + tick)
         assert flags == [tick % period == 0 for period in (5, 10, 500, 1000)]
@@ -76,44 +76,44 @@ def check_timer(fw):
 
 def check_sleep_timers(fw):
     # A dropped link starts a 500-tick countdown in two operating modes.
-    timer = 0x20007828
+    timer = sym("disconnect")
     fw.cpu.mem_write(timer, b"\xff" * 4)
     for mode, transport, old, new in itertools.product(range(7), range(3), range(3), range(4)):
-        fw.call(0x08028134, timer)
-        fw.call(0x0802813c, timer, mode, transport, old, new)
+        fw.call(sym("disconnect_init"), timer)
+        fw.call(sym("disconnect_update"), timer, mode, transport, old, new)
         monitored = mode == 5 or (mode == 2 and transport == 1)
         lost = old == 1 and new not in (1, 2)
         ticks = 500 if monitored and lost else 0
         assert fw.cpu.mem_read(timer, 4) == struct.pack("<H", ticks) + b"\xff\xff"
 
-    fw.call(0x0802813c, timer, 5, 0, 1, 0)
-    fw.call(0x08028168, timer)
-    assert fw.call(0x08028170, timer) == 0
-    fw.call(0x0802813c, timer, 2, 1, 1, 0)
+    fw.call(sym("disconnect_update"), timer, 5, 0, 1, 0)
+    fw.call(sym("disconnect_cancel"), timer)
+    assert fw.call(sym("disconnect_tick"), timer) == 0
+    fw.call(sym("disconnect_update"), timer, 2, 1, 1, 0)
     for n in range(1, 502):
-        assert fw.call(0x08028170, timer) == (n == 500)
+        assert fw.call(sym("disconnect_tick"), timer) == (n == 500)
 
     # Holding the sleep button spans a wrap of the 32-bit tick count.
     button = timer + 4
     start = 0xfffffff0
     deadline = (start + 6000) & 0xffffffff
-    fw.call(0x080280f4, button)
-    assert fw.call(0x080280fc, button, start) == 1
-    assert fw.call(0x080280fc, button, 7) == 0
-    assert fw.call(0x08028118, button, 1, deadline - 1) == 0
-    assert fw.call(0x08028118, button, 1, deadline) == 2
-    assert fw.call(0x08028118, button, 1, deadline + 1) == 0
-    assert fw.call(0x080280fc, button, 6400) == 1
-    assert fw.call(0x08028118, button, 0, 6401) == 2
+    fw.call(sym("hold_init"), button)
+    assert fw.call(sym("hold_start"), button, start) == 1
+    assert fw.call(sym("hold_start"), button, 7) == 0
+    assert fw.call(sym("hold_poll"), button, 1, deadline - 1) == 0
+    assert fw.call(sym("hold_poll"), button, 1, deadline) == 2
+    assert fw.call(sym("hold_poll"), button, 1, deadline + 1) == 0
+    assert fw.call(sym("hold_start"), button, 6400) == 1
+    assert fw.call(sym("hold_poll"), button, 0, 6401) == 2
     print("Disconnect countdown, button release and sleep timer rollover passed")
 
 
 def check_modes(fw):
     for raw in range(256):
         expected = {3: 1, 4: 2}.get(raw, raw) if 1 <= raw <= 6 else 1
-        assert fw.call(0x08023db8, raw) == expected
+        assert fw.call(sym("normalize_mode"), raw) == expected
         for old in range(7):
-            change = fw.call(0x08023dd0, old, raw)
+            change = fw.call(sym("resolve_mode"), old, raw)
             result = (expected, 1 if old == expected else 2) if 1 <= raw <= 6 else (0, 0)
             assert (change & 255, change >> 8 & 255) == result
     print("Mode normalization and all 1,792 change decisions passed")
@@ -121,25 +121,25 @@ def check_modes(fw):
 
 def check_commands(fw):
     actions = []
-    hooks = (0x080219c8, 0x080219f8, 0x08022ddc, 0x08021e78, 0x0801cd98, 0x080254a0,
-             0x08027b5c, 0x08023e04)
+    hooks = (sym("request_slot"), sym("request_reset"), sym("request_mode"), sym("set_trigger_type"), sym("signal_pairing"), sym("reset_current_pairing"),
+             sym("restart_pairing"), sym("record_event"))
     for pc, n in zip(hooks, (2, 1, 1, 2, 0, 0, 0, 3)):
         fw.stub(pc, lambda *a, pc=pc: actions.append((pc, a)), n)
-    fw.stub(0x08021ac0, lambda: BUFFER + 128, 0)
-    fw.stub(0x08021ab8, lambda: BUFFER + 256, 0)
-    fw.stub(0x08022d78, lambda addr: actions.append(('edit', bytes(fw.cpu.mem_read(addr, 3)))), 1)
-    fw.stub(0x08021c48, lambda key, data, size, delay: actions.append(
+    fw.stub(sym("settings"), lambda: BUFFER + 128, 0)
+    fw.stub(sym("link_state"), lambda: BUFFER + 256, 0)
+    fw.stub(sym("request_edit"), lambda addr: actions.append(('edit', bytes(fw.cpu.mem_read(addr, 3)))), 1)
+    fw.stub(sym("update_record"), lambda key, data, size, delay: actions.append(
         (key, bytes(fw.cpu.mem_read(data, size)), delay)), 4)
 
     def run(cmd, *data):
         actions.clear()
         fw.cpu.mem_write(PACKET, bytes(data))
-        fw.call(0x08023f34, cmd, PACKET, len(data))
+        fw.call(sym("output_command"), cmd, PACKET, len(data))
         return actions[:]
 
     run(0, 1, 0x12, 0x34)
     run(0, 2, 0xff, 0xff)
-    assert fw.cpu.mem_read(0x200073b4, 2) == b"\x12\x34"
+    assert fw.cpu.mem_read(sym("output_version"), 2) == b"\x12\x34"
     modes = {raw: raw for raw in range(1, 7)}
     modes.update({17: 1, 19: 5, 33: 1, 34: 3, 49: 2, 50: 4, 51: 5, 52: 6})
     for cmd in (0x31, 0x32, 0x33, 0x34, 0x35, 0x3f):
@@ -166,8 +166,8 @@ def check_commands(fw):
     assert run(4, 5) == [(128, bytes(9) + b"\1\0", 0)]
     for i in range(50):
         assert not run(4, 5)
-    fw.call(0x08023e60, 1)
-    assert fw.call(0x08023e64) == 1
+    fw.call(sym("set_test_mode"), 1)
+    assert fw.call(sym("test_mode")) == 1
     for cmd in (0x31, 0x3f):
         assert run(cmd, 1) == [(hooks[7], (8, 0, 0))]
         assert not run(cmd, 1)

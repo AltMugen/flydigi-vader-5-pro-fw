@@ -8,7 +8,7 @@ from pathlib import Path
 import unicorn as uc
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_SP
 
-from elf import SRAM, sections
+from elf import SRAM, sections, sym
 
 END = 0x08000400
 PACKET = SRAM + 0x10000
@@ -57,7 +57,7 @@ def exchange(fw, command, data=b""):
     request = request.ljust(31, b"\0") + bytes([sum(request[2:]) & 255])
     fw.cpu.mem_write(BUFFER, request)
     fw.cpu.mem_write(PACKET, b"!" * 33)
-    assert fw.call(0x0801de70, BUFFER, PACKET, limit=500000) == 32
+    assert fw.call(sym("dispatch_command"), BUFFER, PACKET, limit=500000) == 32
     reply = fw.cpu.mem_read(PACKET, 33)
     assert reply[:3] == request[:3] and reply[32] == ord("!")
     assert reply[31] == sum(reply[2:31]) & 255
@@ -76,7 +76,7 @@ def check_requests(fw):
                 packet[corrupt] ^= 1
             fw.cpu.mem_write(PACKET, bytes(packet))
             fw.cpu.mem_write(BUFFER, sentinel)
-            result = fw.call(0x0801dd84, PACKET, BUFFER, BUFFER + 4, BUFFER + 1)
+            result = fw.call(sym("parse_request"), PACKET, BUFFER, BUFFER + 4, BUFFER + 1)
             assert fw.cpu.mem_read(PACKET, 32) == packet
             outputs = fw.cpu.mem_read(BUFFER, 8)
             if corrupt is None and 2 <= size <= 29:
@@ -102,19 +102,19 @@ def check_replies(fw):
                 reply[5:5+n] = payload[:n]
             reply[31] = sum(reply[2:31]) & 255
             fw.cpu.mem_write(PACKET, b"\xff" * 33)
-            fw.call(0x0801dde0, 0xa1, status, BUFFER, size, PACKET)
+            fw.call(sym("build_reply"), 0xa1, status, BUFFER, size, PACKET)
             assert fw.cpu.mem_read(PACKET, 33) == reply + b"\xff"
     print("768 reply cases passed")
 
 
 def check_diagnostics(fw):
-    handler = 0x08020c1c
-    state = 0x2000687c
+    handler = sym("handle_legacy")
+    state = sym("test_stream")
     now = 0xfffffff0
     cpu = fw.cpu
-    fw.stub(0x08011594, lambda: now, 0)
-    fw.stub(0x08020b40, lambda: None, 0)
-    fw.stub(0x08021ac0, lambda: BUFFER + 64, 0)
+    fw.stub(sym("ticks"), lambda: now, 0)
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.stub(sym("settings"), lambda: BUFFER + 64, 0)
 
     def send(command, data, expected):
         request = bytes([0x5a, 0xa5, command, len(data)]) + data
@@ -139,7 +139,7 @@ def check_diagnostics(fw):
         send(0x30, b"\1" + data, b"\1\0" + data.ljust(2, b"\0"))
         send(0x37, data, data.ljust(2, b"\0") + b"\xfe")
     send(0x30, b"\2", b"\2\0\x28\x72\x0eV7228 17:29:39")
-    cpu.mem_write(0x20006a4c, b"\x34\x12")
+    cpu.mem_write(sym("trace_flags"), b"\x34\x12")
     send(0x30, b"\6", b"\6\0\x34\x12")
     for flag in (0, 1, 255):
         cpu.mem_write(BUFFER + 64 + 46, bytes([flag]))
@@ -159,7 +159,7 @@ def check_diagnostics(fw):
         cpu.mem_write(written, b"\3")
         return 6
 
-    fw.stub(0x0801ff80, inject, 7)
+    fw.stub(sym("inject"), inject, 7)
     send(0x34, b"\0\x81\2\7ab", b"\0\x81\6abc")
 
     send(0x3c, b"\1" + bytes(4), b"\1\xfd")
@@ -194,23 +194,23 @@ def check_profiles(fw):
         assert size == len(block) and crc == crc_hqx(block[4:], 0xffff)
         return block[4:]
 
-    mapping = unwrap(fetch(0x08023d1c))
+    mapping = unwrap(fetch(sym("default_mapping")))
     assert struct.unpack_from("<4sIIHH", mapping) == (b"XMUL", 8, 1, 300, 400)
     assert mapping[-2:] == b"\xff\x00"
     for model in (0, 0x90, 0x91, 0xff):
-        block = fetch(0x08023d2c, model)
+        block = fetch(sym("default_lighting"), model)
         if model not in (0x90, 0x91):
             block = unwrap(block)
         magic, version, size, checksum = struct.unpack_from("<4sHIH", block)
         assert (magic, version, size) == (b"LGHT", 2, len(block) - 14)
         assert sum(block[:10]) == checksum
         assert sum(block[12:-2]) == int.from_bytes(block[-2:], "little")
-    cfg = fetch(0x08023d48)
+    cfg = fetch(sym("default_global"))
     assert len(cfg) == 80 and cfg[3] == 15 and cfg[39] == 1
     assert struct.unpack_from("<HB", cfg, 41) == (1000, 10)
-    assert fetch(0x08023d58) == b"\x01"
-    assert fetch(0x08023d68) == b"\x00"
-    assert len(fetch(0x08023d78)) == 32
+    assert fetch(sym("default_mode")) == b"\x01"
+    assert fetch(sym("default_slot")) == b"\x00"
+    assert len(fetch(sym("default_audio"))) == 32
     print("Factory profile and lighting checks passed")
 
 

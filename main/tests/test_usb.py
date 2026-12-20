@@ -4,13 +4,14 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
+from elf import sym
 
 USB = 0x40005c00
 PMA = 0x40006000
 UID = 0x1ffff7e8
-SERIAL = 0x200031e8
-DEVICE = 0x20004bc8
-REPORT = 0x20004bfc
+SERIAL = sym("usb_serial")
+DEVICE = sym("control.c:device")
+REPORT = sym("hid_report_buffer")
 
 
 def read(fw, address, size=4):
@@ -25,8 +26,8 @@ def initialize(elf):
     fw = Firmware(elf)
     fw.cpu.mem_map(0x40005000, 0x2000)
     fw.cpu.mem_map(0x1ffff000, 0x1000)
-    fw.call(0x0801686c)
-    assert read(fw, 0x20004bec) == DEVICE
+    fw.call(sym("usb_init"))
+    assert read(fw, sym("usb_device")) == DEVICE
     assert read(fw, USB + 0x40) == 0xbf00
     return fw
 
@@ -38,14 +39,14 @@ def check_packets(fw):
         padded = size + (size & 1)
         fw.cpu.mem_write(BUFFER, source)
         fw.cpu.mem_write(PMA + 64, b"\xca" * 144)
-        fw.call(0x08016a7c, BUFFER, 32, size)
+        fw.call(sym("usb_pma_write"), BUFFER, 32, size)
         expected = b"".join(source[i:i+2] + b"\xca\xca" for i in range(0, padded, 2))
         assert fw.cpu.mem_read(PMA + 64, 144) == expected.ljust(144, b"\xca")
         fw.cpu.mem_write(BUFFER, b"\xed" * 66)
-        fw.call(0x08016a9c, BUFFER, 32, size)
+        fw.call(sym("usb_pma_read"), BUFFER, 32, size)
         assert fw.cpu.mem_read(BUFFER, 66) == source[:padded].ljust(66, b"\xed")
     for size in range(1025):
-        fw.call(0x08016c68, 1, size)
+        fw.call(sym("usb_rx_count"), 1, size)
         if size <= 62:
             encoded = ((size + 1) // 2) << 10
         else:
@@ -57,38 +58,38 @@ def check_packets(fw):
 def check_descriptors(fw):
     assert fw.cpu.mem_read(SERIAL, 26)[2:].decode("utf-16-le").rstrip("\0") == "MH   "
     fw.cpu.mem_write(UID, struct.pack("<III", 0xfedcba98, 0x98765432, 0x11223344))
-    fw.call(0x08016cd4)
+    fw.call(sym("usb_read_serial"))
     assert fw.cpu.mem_read(SERIAL + 2, 24).decode("utf-16-le") == "0FFEEDDC9876"
 
-    fw.call(0x08016f7c)
+    fw.call(sym("hid_reset"))
     assert read(fw, DEVICE + 9, 1) == 0xc0
     assert read(fw, USB + 0x4c) == 0x80
     assert read(fw, PMA) == 32 and read(fw, PMA + 8) == 96
     assert read(fw, PMA + 12) == 0x8400
     for i, length in enumerate((4, 18, 44, 26, 9)):
         write(fw, DEVICE + 3, i, 1)
-        assert fw.call(0x08017004, 0) == 0
+        assert fw.call(sym("hid_get_string"), 0) == 0
         assert read(fw, DEVICE + 16, 2) == length
-        descriptor = fw.call(0x08017004, length)
+        descriptor = fw.call(sym("hid_get_string"), length)
         kind = 3 if i < 4 else 0x21
         assert fw.cpu.mem_read(descriptor, 2) == bytes((length, kind))
         if i == 2:
             assert fw.cpu.mem_read(descriptor + 2, length - 2).decode("utf-16-le") == "MH Offline Downloader"
     write(fw, DEVICE + 3, 5, 1)
-    assert fw.call(0x08017004, 1) == 0
+    assert fw.call(sym("hid_get_string"), 1) == 0
     write(fw, DEVICE + 18, 64, 2)
-    assert fw.call(0x08017024, 0) == 0
+    assert fw.call(sym("hid_get_report_descriptor"), 0) == 0
     assert read(fw, DEVICE + 16, 2) == 39
-    assert fw.call(0x08017024, 39) == 0x08030d08 + 64
+    assert fw.call(sym("hid_get_report_descriptor"), 39) == sym("hid_report_descriptor") + 64
     print("USB serial, reset, string indices and split HID descriptor passed")
 
 
 def check_status(fw):
     def status(recipient):
         write(fw, DEVICE, 0x80 | recipient, 1)
-        return fw.call(0x08015f68, 2)
+        return fw.call(sym("usb_get_status"), 2)
 
-    assert fw.call(0x08015f68, 0) == 0
+    assert fw.call(sym("usb_get_status"), 0) == 0
     assert read(fw, DEVICE + 16, 2) == 2
     for flags in range(256):
         write(fw, DEVICE + 9, flags, 1)
@@ -108,13 +109,13 @@ def check_status(fw):
 
 def check_setup(fw):
     state = DEVICE + 8
-    fw.call(0x08016f7c)
+    fw.call(sym("hid_reset"))
 
     def setup(kind, request, value=0, index=0, length=0):
         packet = struct.pack("<BBHHH", kind, request, value, index, length)
         fw.cpu.mem_write(BUFFER, packet)
-        fw.call(0x08016a7c, BUFFER, 96, 8)
-        assert not fw.call(0x080162a4)
+        fw.call(sym("usb_pma_write"), BUFFER, 96, 8)
+        assert not fw.call(sym("usb_control_setup"))
         return read(fw, state, 1)
 
     def response(kind, request, value=0, length=1):
@@ -123,11 +124,11 @@ def check_setup(fw):
         while read(fw, state, 1) in (2, 4):
             size = read(fw, PMA + 4)
             assert 0 < size <= 64 and len(data) + size <= length
-            fw.call(0x08016a9c, BUFFER, 32, size)
+            fw.call(sym("usb_pma_read"), BUFFER, 32, size)
             data.extend(fw.cpu.mem_read(BUFFER, size))
-            assert not fw.call(0x08016628)
+            assert not fw.call(sym("usb_control_in"))
         assert read(fw, state, 1) == 7
-        assert not fw.call(0x08016704)
+        assert not fw.call(sym("usb_control_out"))
         return data
 
     # After reset the host requests a prefix, then assigns an address.
@@ -136,7 +137,7 @@ def check_setup(fw):
         assert setup(0, 5, address, index) == 8
     assert setup(0, 5, 7) == 6
     assert read(fw, USB + 0x4c) == 0x80 and not read(fw, PMA + 4)
-    assert not fw.call(0x08016628)
+    assert not fw.call(sym("usb_control_in"))
     assert read(fw, USB + 0x4c) == 0x87
     assert response(0x80, 6, 0x100, 64)[8:12] == bytes.fromhex("83 04 20 57")
     assert len(response(0x80, 6, 0x200, 64)) == 27
@@ -145,46 +146,46 @@ def check_setup(fw):
     assert response(0x80, 8) == b"\x00"
     assert setup(0, 9, 2) == 8
     assert setup(0, 9, 1) == 6
-    assert not fw.call(0x08016628)
+    assert not fw.call(sym("usb_control_in"))
     assert setup(0, 5, 9) == 8  # Already configured.
     assert response(0x80, 8) == b"\x01"
     assert response(0x81, 10) == b"\x00"
-    assert response(0x81, 6, 0x2200, 103) == fw.cpu.mem_read(0x08030d08, 103)
+    assert response(0x81, 6, 0x2200, 103) == fw.cpu.mem_read(sym("hid_report_descriptor"), 103)
     assert setup(0x80, 0, index=1, length=2) == 8
     assert response(0x80, 0, length=2) == b"\x01\x00"
     for request, status in ((3, 3), (1, 1)):
         assert setup(0, request, 1) == 6
-        assert not fw.call(0x08016628)
+        assert not fw.call(sym("usb_control_in"))
         assert response(0x80, 0, length=2) == bytes((status, 0))
     print("USB enumeration, configuration, report descriptor and remote wakeup passed")
 
 
 def check_control(fw):
     state, transfer = DEVICE + 8, DEVICE + 16
-    ep0_tx, ep0_rx = 0x20004bf2, 0x20004bf4
-    fw.call(0x08016f7c)
+    ep0_tx, ep0_rx = sym("ep0_tx"), sym("ep0_rx")
+    fw.call(sym("hid_reset"))
     for count in (0, 1, 8):
-        write(fw, 0x200032d0, count, 1)
+        write(fw, sym("usb_limits"), count, 1)
         for ep in range(8):
             write(fw, USB + ep * 4, 0xaf70)
         for address in (1, 7, 127):
             fw.cpu.mem_write(DEVICE, bytes([0, 5, 0, address]))
             write(fw, state, 6, 1)
-            assert not fw.call(0x08016628)
+            assert not fw.call(sym("usb_control_in"))
             assert read(fw, USB + 0x4c) == 0x80 | address
-            assert read(fw, 0x20004ca4) == 4
+            assert read(fw, sym("usb_state")) == 4
             for ep in range(8):
                 expected = 0x8f80 | ep if ep < count else 0xaf70
                 assert read(fw, USB + 4 * ep) == expected
 
     payload = bytes(range(64))
     fw.cpu.mem_write(BUFFER, payload)
-    fw.call(0x08016a7c, BUFFER, 96, 64)
+    fw.call(sym("usb_pma_write"), BUFFER, 96, 64)
     for length in (0, 1, 2, 62, 63, 64, 65, 127, 128):
         fw.cpu.mem_write(REPORT, b"\xcc" * 64)
         write(fw, state, 3 if length >= 64 else 5, 1)
-        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 4, 64, 0x08017075))
-        assert not fw.call(0x08016704)
+        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 4, 64, sym("hid_set_report") | 1))
+        assert not fw.call(sym("usb_control_out"))
         size = min(length, 64)
         assert read(fw, transfer, 2) == length - size
         assert read(fw, transfer + 2, 2) == 4 + size
@@ -195,7 +196,7 @@ def check_control(fw):
         assert read(fw, PMA + 4) == 0
     for initial in (0, 1, 2, 4, 7, 8, 9):
         write(fw, state, initial, 1)
-        assert not fw.call(0x08016704)
+        assert not fw.call(sym("usb_control_out"))
         assert read(fw, state, 1) == (7 if initial == 7 else 8)
         assert read(fw, ep0_rx, 2) == (0x2000 if initial == 7 else 0x1000)
         assert read(fw, ep0_tx, 2) == 0x10
@@ -204,29 +205,29 @@ def check_control(fw):
 
 def check_control_in(fw):
     state, transfer = DEVICE + 8, DEVICE + 16
-    need_zero, ep0_tx = 0x20004bbc, 0x20004bf2
-    fw.call(0x08016f7c)
+    need_zero, ep0_tx = sym("usb_need_zero"), sym("ep0_tx")
+    fw.call(sym("hid_reset"))
     for length in (1, 63, 64, 65, 103):
         write(fw, state, 2, 1)
         write(fw, need_zero, int(length == 64), 1)
-        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 0, 64, 0x08017025))
+        fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 0, 64, sym("hid_get_report_descriptor") | 1))
         offset = 0
         while offset < length:
-            assert not fw.call(0x08016628)
+            assert not fw.call(sym("usb_control_in"))
             size = min(64, length - offset)
             assert read(fw, PMA + 4) == size
             assert read(fw, ep0_tx, 2) == 0x30
-            fw.call(0x08016a9c, BUFFER, 32, size)
-            assert fw.cpu.mem_read(BUFFER, size) == fw.cpu.mem_read(0x08030d08 + offset, size)
+            fw.call(sym("usb_pma_read"), BUFFER, 32, size)
+            assert fw.cpu.mem_read(BUFFER, size) == fw.cpu.mem_read(sym("hid_report_descriptor") + offset, size)
             offset += size
             assert read(fw, transfer, 2) == length - offset
             assert read(fw, transfer + 2, 2) == offset
             assert read(fw, state, 1) == (4 if offset == length else 2)
         if length == 64:
-            assert not fw.call(0x08016628)
+            assert not fw.call(sym("usb_control_in"))
             assert read(fw, state, 1) == 4 and not read(fw, need_zero, 1)
             assert read(fw, PMA + 4) == 0 and read(fw, ep0_tx, 2) == 0x30
-        assert not fw.call(0x08016628)
+        assert not fw.call(sym("usb_control_in"))
         assert read(fw, state, 1) == 7 and read(fw, ep0_tx, 2) == 0x10
     print("USB IN packet boundaries, descriptor offsets and zero-length termination passed")
 
@@ -239,9 +240,9 @@ def check_image(fw):
     fw.cpu.mem_map(0x40022000, 0x1000)
     events = []
     status = []
-    fw.stub(0x08010494, lambda: events.append("unlock"), 0)
-    fw.stub(0x080104b0, lambda: events.append("lock"), 0)
-    fw.stub(0x080109ac, lambda flags: events.append(flags), 1)
+    fw.stub(sym("FLASH_Unlock"), lambda: events.append("unlock"), 0)
+    fw.stub(sym("FLASH_Lock"), lambda: events.append("lock"), 0)
+    fw.stub(sym("FLASH_ClearFlag"), lambda flags: events.append(flags), 1)
 
     def erase(address):
         events.append(address)
@@ -252,8 +253,8 @@ def check_image(fw):
         events.append("program" if read(fw, control) & 1 else "ready")
         return status.pop(0)
 
-    fw.stub(0x080104c8, erase, 1)
-    fw.stub(0x080109bc, wait, 1)
+    fw.stub(sym("FLASH_ErasePage"), erase, 1)
+    fw.stub(sym("FLASH_WaitForLastOperation"), wait, 1)
     flags = [0x34, 0x80000034]
     payload = bytes(range(1, 65))
     fw.cpu.mem_write(BUFFER + 1, payload)
@@ -263,7 +264,7 @@ def check_image(fw):
             events.clear()
             fw.cpu.mem_write(slot, b"\xff" * 64)
             status[:] = [4] * fail + ([5] if fail <= words else [])
-            assert fw.call(0x080172c0, 1, 2, BUFFER + 1, length) == (fail <= words)
+            assert fw.call(sym("image_write"), 1, 2, BUFFER + 1, length) == (fail <= words)
             count = min(fail, words)
             assert not status and not read(fw, control) & 1
             assert events == ["unlock", *flags, "ready"] + ["program"] * count + ["lock"]
@@ -272,7 +273,7 @@ def check_image(fw):
     for result in (4, 5):
         events.clear()
         status[:] = [result] + ([4] * 6 if result == 4 else [])
-        assert fw.call(0x08017344, 1, BUFFER + 1, 12) == (result != 4)
+        assert fw.call(sym("image_metadata"), 1, BUFFER + 1, 12) == (result != 4)
         expected = ["unlock", *flags, metadata]
         if result == 4:
             expected += flags + ["program"] * 6
@@ -280,7 +281,7 @@ def check_image(fw):
         assert events == expected + ["lock"] and not status
     events.clear()
     status[:] = [4, 4]
-    assert not fw.call(0x0801725c, 1, 0x800, 0x800)
+    assert not fw.call(sym("image_erase"), 1, 0x800, 0x800)
     assert events == ["unlock", *flags, slot, slot + 0x1000, "lock"]
     print("Emulated flash halfwords, timeouts, metadata and erase boundary passed")
 
@@ -291,16 +292,16 @@ def check_resume(fw):
     for ep in range(8):
         write(fw, USB + ep * 4, 0xa5a50080 + ep)
     write(fw, USB + 0x44, 0x400)
-    fw.call(0x080170d8)
+    fw.call(sym("usb_suspend"))
     assert [read(fw, USB + i * 4) for i in range(8)] == list(range(128, 136))
     assert read(fw, USB + 0x40) == 0xbf0c
-    fw.call(0x0801716c, 0)
+    fw.call(sym("usb_resume"), 0)
     assert read(fw, USB + 0x40) == 0xbf00
     for event, start in ((1, 1), (2, 3)):
-        fw.call(0x0801716c, event)
+        fw.call(sym("usb_resume"), event)
         for tick in range(1, start + 12):
             write(fw, USB + 0x44, 0x100)
-            fw.call(0x08016db0)
+            fw.call(sym("usb_interrupt"))
             assert bool(read(fw, USB + 0x40) & 0x10) == (start <= tick < start + 10)
     print("USB suspend, endpoint restoration and both timed resume paths passed")
 

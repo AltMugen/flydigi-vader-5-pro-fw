@@ -8,9 +8,10 @@ from test_command import Firmware, exchange
 from test_lighting import preset, stored
 from test_settings import mock_storage
 from test_storage import STORAGE_KEY
+from elf import sym
 
 LIGHTING, MAPPING = 4, 5
-GET_SNAPSHOT, SET_SNAPSHOT = 0x080228b0, 0x080228b4
+GET_SNAPSHOT, SET_SNAPSHOT = sym("get_snapshot"), sym("set_snapshot")
 SLOT = 2
 
 
@@ -26,10 +27,10 @@ def check_slots(fw):
         notifications.append(fw.cpu.mem_read(frame, 32))
 
     config = bytes(range(80))
-    fw.cpu.mem_write(fw.call(0x08021ac0) + 2, config)
-    fw.stub(0x08021a40, header, 2)
-    fw.stub(0x080219c8, lambda source, slot: changes.append((source, slot)), 2)
-    fw.stub(0x0801d36c, send, 3)
+    fw.cpu.mem_write(fw.call(sym("settings")) + 2, config)
+    fw.stub(sym("mapping_header"), header, 2)
+    fw.stub(sym("request_slot"), lambda source, slot: changes.append((source, slot)), 2)
+    fw.stub(sym("post_frame"), send, 3)
     crc = crc_hqx(b"XMUL" + config, 0xffff)
     checksums = struct.pack("<5H", 0x1234, 0, 0x1236, 0x1237, crc)
     listing = exchange(fw, 0xa1)
@@ -40,7 +41,7 @@ def check_slots(fw):
     assert exchange(fw, 0xa2)[:3] == b"\0\0\2"
     assert exchange(fw, 0xa2, b"\4")[:3] == b"\0\0\1"
     assert changes == [(0, 0), (0, 1), (0, 3)]
-    for entry in (0x0801ebd0, 0x0801ebd0, 0x0801ebdc, 0x0801ebdc):
+    for entry in (sym("notify_mapping"), sym("notify_mapping"), sym("send_mapping_notice"), sym("send_mapping_notice")):
         fw.call(entry, limit=12000)
     assert len(notifications) == 1 and notifications[0][3:31] == listing
     print("Profile checksums, slot selection and coalesced notifications passed")
@@ -149,7 +150,7 @@ def check_profile_tasks(fw):
         return int.from_bytes(fw.cpu.mem_read(entry, 4), "little")
 
     def tick():
-        fw.call(0x08022108, 0, limit=200000)  # device_update
+        fw.call(sym("device_update"), 0, limit=200000)  # device_update
 
     def page(slot, index, block):
         part = block[16 * index:16 * (index + 1)]
@@ -172,13 +173,13 @@ def check_profile_tasks(fw):
     records = mock_storage(fw)
     records[lighting_key(0)] = original
     records[lighting_key(1)] = other
-    fw.stub(0x080122bc, lambda: 0, 0)  # mode switch
-    fw.stub(0x08012434, lambda: 0, 0)  # board pins
-    fw.stub(0x080124c4, lambda: 0, 0)  # reset reason
-    fw.stub(0x080124a8, lambda uid: fw.cpu.mem_write(uid, bytes(12)), 1)
-    fw.call(0x0801dd64)  # init_commands
-    fw.call(0x08021b48)  # device_init
-    fw.call(0x08021854, limit=100000)  # load_settings
+    fw.stub(sym("read_mode_switch"), lambda: 0, 0)  # mode switch
+    fw.stub(sym("board_pin_status"), lambda: 0, 0)  # board pins
+    fw.stub(sym("reset_reason"), lambda: 0, 0)  # reset reason
+    fw.stub(sym("read_uid"), lambda uid: fw.cpu.mem_write(uid, bytes(12)), 1)
+    fw.call(sym("init_commands"))  # init_commands
+    fw.call(sym("device_init"))  # device_init
+    fw.call(sym("load_settings"), limit=100000)  # load_settings
     tick()
     identity = exchange(fw, 1)
     assert identity[2] == 130 and identity[26] == 0x27
@@ -216,9 +217,9 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_profile_tasks(Firmware(elf))
     firmware = Firmware(elf)
-    firmware.stub(0x08020b40, lambda: None, 0)
-    firmware.cpu.mem_write(firmware.call(0x08021ac0) + 1, bytes([SLOT]))
-    firmware.call(0x0801eb80)
+    firmware.stub(sym("trace_log"), lambda: None, 0)
+    firmware.cpu.mem_write(firmware.call(sym("settings")) + 1, bytes([SLOT]))
+    firmware.call(sym("register_profile_commands"))
     check_slots(firmware)
     profiles = {}
 

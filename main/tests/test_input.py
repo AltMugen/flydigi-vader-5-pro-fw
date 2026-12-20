@@ -5,37 +5,38 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
+from elf import sym
 
 INPUTS = BUFFER + 256
 
 
 def check_debounce(fw):
-    assert fw.call(0x08017500, 0, 0) == 255
+    assert fw.call(sym("debounce"), 0, 0) == 255
     for first in (0, 1):
-        fw.call(0x080174f4, BUFFER)
+        fw.call(sym("debounce_init"), BUFFER)
         level = 255
         for pressed, count in ((first, 7), (1 - first, 2), (first, 12), (1 - first, 9)):
             for n in range(1, count + 1):
                 if n == 8:
                     level = pressed
-                assert fw.call(0x08017500, BUFFER, pressed) == level
+                assert fw.call(sym("debounce"), BUFFER, pressed) == level
     print("Eight-scan debounce, bounce cancellation and initial unknown state passed")
 
 
 def check_scan(fw):
     axes = struct.pack("<6H", 1024, 2000, 1234, 4095, 1, 90)
     pins = [0, 0, 0, 1]
-    fw.stub(0x08012248, lambda dest: fw.cpu.mem_write(dest, axes), 1)
-    fw.stub(0x08012294, lambda dest: fw.cpu.mem_write(dest, struct.pack("<4I", *pins)), 1)
-    fw.stub(0x080122bc, lambda: 3, 0)
-    fw.call(0x080179f0)
+    fw.stub(sym("read_axes"), lambda dest: fw.cpu.mem_write(dest, axes), 1)
+    fw.stub(sym("read_buttons"), lambda dest: fw.cpu.mem_write(dest, struct.pack("<4I", *pins)), 1)
+    fw.stub(sym("read_mode_switch"), lambda: 3, 0)
+    fw.call(sym("controls_init"))
     buttons = b"\x11\x42\x80\x00"
     fw.cpu.mem_write(INPUTS, buttons)
     fw.cpu.mem_write(INPUTS + 8, b"\x01")
     for missed in range(7):
         if missed:
             fw.cpu.mem_write(INPUTS, bytes(9))
-        fw.call(0x08017a18, INPUTS)
+        fw.call(sym("controls_sample"), INPUTS)
         assert fw.cpu.mem_read(INPUTS + 76, 4) == (buttons if missed <= 5 else bytes(4))
         assert fw.cpu.mem_read(INPUTS + 80, 1) == b"\x01"
         assert fw.cpu.mem_read(INPUTS + 37, 1) == b"\x07"
@@ -43,16 +44,16 @@ def check_scan(fw):
 
     pins[0] = 1
     for n in range(1, 10):
-        fw.call(0x08017a18, INPUTS)
+        fw.call(sym("controls_sample"), INPUTS)
         assert fw.cpu.mem_read(INPUTS + 79, 1)[0] == (8 if n >= 8 else 0)
 
     values = bytes(range(1, 23))
     fw.cpu.mem_write(BUFFER, values)
     for flags in range(32):
         fw.cpu.mem_write(INPUTS, bytes(148))
-        fw.call(0x080179f0)
-        fw.call(0x08017964, flags, BUFFER, len(values))
-        fw.call(0x08017a18, INPUTS)
+        fw.call(sym("controls_init"))
+        fw.call(sym("override_controls"), flags, BUFFER, len(values))
+        fw.call(sym("controls_sample"), INPUTS)
         assert fw.cpu.mem_read(INPUTS + 76, 4) == (values[:4] if flags & 1 else bytes(4))
         assert fw.cpu.mem_read(INPUTS + 40, 12) == (values[6:18] if flags & 8 else axes)
         assert fw.cpu.mem_read(INPUTS + 37, 1)[0] == (11 if flags & 2 else 7)
@@ -61,32 +62,32 @@ def check_scan(fw):
 
 
 def check_input_defaults(fw):
-    fw.call(0x08017550)
-    assert fw.call(0x080177c8) == 255
-    assert fw.call(0x080177d4) == 0
-    assert fw.call(0x08017808, 3100) == 3100
-    fw.call(0x080177f4, 3700, 2)
-    assert fw.call(0x08017808, 3100) == 3700
-    fw.call(0x080177f4, 0, 0)
-    assert fw.call(0x08017808, 3100) == 3100
+    fw.call(sym("input_filters_init"))
+    assert fw.call(sym("stable_mode")) == 255
+    assert fw.call(sym("mode_changes")) == 0
+    assert fw.call(sym("battery_voltage"), 3100) == 3100
+    fw.call(sym("battery_set_voltage"), 3700, 2)
+    assert fw.call(sym("battery_voltage"), 3100) == 3700
+    fw.call(sym("battery_set_voltage"), 0, 0)
+    assert fw.call(sym("battery_voltage"), 3100) == 3100
     print("Initial switch state and battery voltage override passed")
 
 
 def check_battery(fw):
-    for charging, table in enumerate((0x08030de0, 0x08030dc8)):
+    for charging, table in enumerate((sym("discharging_mv"), sym("charging_mv"))):
         curve = struct.unpack("<11H", fw.cpu.mem_read(table, 22))
         for old in range(11):
             for i, boundary in enumerate(curve):
                 limit = boundary + 5 * (i >= old)
                 for mv in (limit, limit + 1):
-                    fw.call(0x080177e0, BUFFER)
+                    fw.call(sym("battery_gauge_init"), BUFFER)
                     fw.cpu.mem_write(BUFFER + 12, bytes([old]))
-                    bars = fw.call(0x08017818, BUFFER, mv, charging)
+                    bars = fw.call(sym("battery_bars"), BUFFER, mv, charging)
                     step = min(i + (mv > limit), 10)
                     assert fw.cpu.mem_read(BUFFER + 12, 1)[0] == step
                     assert bars == (step + 1) // 2
 
-        fw.call(0x080177e0, BUFFER)
+        fw.call(sym("battery_gauge_init"), BUFFER)
         samples = [0] * 5
         step = 5
         for n, mv in enumerate((*curve, *reversed(curve))):
@@ -95,7 +96,7 @@ def check_battery(fw):
             mean = sum(samples) // count
             step = next((i for i, value in enumerate(curve)
                          if mean <= value + 5 * (i >= step)), 10)
-            assert fw.call(0x08017818, BUFFER, mv, charging) == (step + 1) // 2
+            assert fw.call(sym("battery_bars"), BUFFER, mv, charging) == (step + 1) // 2
             expected = struct.pack("<5H3B", *samples, (n + 1) % 5, count, step)
             assert fw.cpu.mem_read(BUFFER, 13) == expected
     print("Battery curves, five-sample window and 5 mV hysteresis passed")
@@ -103,35 +104,35 @@ def check_battery(fw):
 
 def check_mode_switch(fw):
     events = []
-    fw.stub(0x08011594, lambda: 0, 0)
-    fw.stub(0x08021ab8, lambda: BUFFER, 0)
-    fw.stub(0x08027634, lambda target, old, new: events.append((target, old, new)), 3)
-    fw.call(0x08017550)
+    fw.stub(sym("ticks"), lambda: 0, 0)
+    fw.stub(sym("link_state"), lambda: BUFFER, 0)
+    fw.stub(sym("notify_mode_change"), lambda target, old, new: events.append((target, old, new)), 3)
+    fw.call(sym("input_filters_init"))
 
     def sample(mode, count):
         fw.cpu.mem_write(INPUTS + 37, bytes([mode << 1 | 1]))
         for _ in range(count):
-            fw.call(0x080175a8, INPUTS)
+            fw.call(sym("process_inputs"), INPUTS)
 
     sample(1, 7)
     sample(3, 1)
     sample(1, 7)
-    assert fw.call(0x080177c8) == 255
+    assert fw.call(sym("stable_mode")) == 255
     sample(1, 1)
-    assert fw.call(0x080177c8) == 1 and not events
+    assert fw.call(sym("stable_mode")) == 1 and not events
     previous = 1
     for link_mode in (6, 0, 2, 5):
         fw.cpu.mem_write(BUFFER, bytes([link_mode]))
         for mode in (2, 3, 4, 5, 6, 7, 1):
             sample(mode, 7)
             sample(0, 2)  # A missing sample preserves the pending count.
-            assert fw.call(0x080177c8) == previous
+            assert fw.call(sym("stable_mode")) == previous
             total = len(events)
             sample(mode, 5)
-            assert fw.call(0x080177c8) == mode
+            assert fw.call(sym("stable_mode")) == mode
             target = {1: 1, 2: 6 if link_mode == 6 else 2, 3: 5}.get(mode, link_mode)
             assert events[total:] == [(target, previous, mode)]
-            assert fw.call(0x080177d4) == len(events)
+            assert fw.call(sym("mode_changes")) == len(events)
             previous = mode
     print("Mode switch debounce, gaps, initial selection and link notifications passed")
 
@@ -142,8 +143,8 @@ def check_motion(fw):
         fw.cpu.mem_write(gyro, struct.pack("<3h", 7, 42, 99))
         return 0
 
-    fw.stub(0x080125a4, sample, 2)
-    fw.call(0x080178fc, INPUTS)
+    fw.stub(sym("board_imu_sample"), sample, 2)
+    fw.call(sym("imu_sample"), INPUTS)
     assert struct.unpack("<6hB", fw.cpu.mem_read(INPUTS + 54, 13)) == (-99, 7, 42, 12, -24, 3000, 1)
     print("Gyroscope orientation and accelerometer order passed")
 
@@ -151,7 +152,7 @@ def check_motion(fw):
 def check_filter(fw):
     state = BUFFER + 64
     result = BUFFER + 128
-    fw.call(0x080178e4, state)
+    fw.call(sym("axis_filter_init"), state)
     rng = random.Random(7228)
     expected = []
     for n in range(256):
@@ -162,7 +163,7 @@ def check_filter(fw):
         else:
             raw = [rng.randint(-100, 4095) for _ in range(6)]
         fw.cpu.mem_write(BUFFER, struct.pack("<6i", *raw))
-        fw.call(0x080301f0, BUFFER, state, result, limit=10000)
+        fw.call(sym("filter_axes"), BUFFER, state, result, limit=10000)
         if not expected:
             expected = raw.copy()
         else:
@@ -180,13 +181,13 @@ def check_stick_filter(fw):
 
     def sample(values):
         fw.cpu.mem_write(raw, struct.pack("<4h", *values))
-        fw.call(0x20000eac, BUFFER, raw, axes, 1)
+        fw.call(sym("process_sticks"), BUFFER, raw, axes, 1)
         return struct.unpack("<4h", fw.cpu.mem_read(axes, 8))
 
     def centers():
         return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + 72, 16))
 
-    fw.call(0x080180dc, BUFFER)
+    fw.call(sym("stick_init"), BUFFER)
     fw.cpu.mem_write(BUFFER, struct.pack("<H", 2))
     original = centers()
     near = tuple(x + 10 for x in original)
@@ -206,7 +207,7 @@ def check_stick_filter(fw):
     assert centers() == near
 
     # Manual calibration accepts each stationary axis independently.
-    fw.call(0x08018210, BUFFER)
+    fw.call(sym("stick_begin"), BUFFER)
     sample(original)
     sample(moved)
     assert centers() == tuple(x + 5 for x in original[:3]) + (near[3],)
@@ -220,13 +221,13 @@ def check_rebound(fw):
 
     def sample(values, ms=1):
         fw.cpu.mem_write(axes, struct.pack("<4h", *values))
-        fw.call(0x20001f7c, BUFFER, axes, ms)
+        fw.call(sym("rebound_apply"), BUFFER, axes, ms)
         return struct.unpack("<4h", fw.cpu.mem_read(axes, 8))
 
     def pair(offset):
         return struct.unpack("<2i", fw.cpu.mem_read(BUFFER + offset, 8))
 
-    fw.call(0x080184c0, BUFFER)
+    fw.call(sym("rebound_init"), BUFFER)
     assert sample((16000, 0, 0, -16000)) == (16000, 0, 0, -16000)
     # Left skips across the center between samples. Right lands inside it.
     assert sample((-16000, 0, 0, -100)) == (-250, 0, 0, -2)
@@ -244,12 +245,12 @@ def check_rebound(fw):
         assert sample((8192, 0, 0, -8192), 8) == (value, 0, 0, -value)
         assert pair(128) == (0, 0)
 
-    fw.call(0x080184c0, BUFFER)
+    fw.call(sym("rebound_init"), BUFFER)
     sample((7200, 0, 0, -7200), 10)
     slow = (-7200, 0, 0, -80)
     assert sample(slow, 10) == slow
     assert pair(128) == (0, 0)
-    fw.call(0x080184c0, BUFFER)
+    fw.call(sym("rebound_init"), BUFFER)
     sample((-32768, -32768, 0, 0), 0)
     assert pair(120) == (0x7fffffff, 0)
     print("Stick crossings, rebound suppression, release ramp and radius saturation passed")
@@ -259,30 +260,30 @@ def check_stick_calibration(fw):
     def axes(offset):
         return struct.unpack("<4i", fw.cpu.mem_read(BUFFER + offset, 16))
 
-    fw.call(0x080180dc, BUFFER)
+    fw.call(sym("stick_init"), BUFFER)
     original = axes(72)
     assert original == (11892, 11302, 11548, 11846)
-    fw.call(0x08018210, BUFFER)
+    fw.call(sym("stick_begin"), BUFFER)
     assert axes(128) == (0x7fffffff,) * 4
     assert axes(144) == (-0x80000000,) * 4
     assert axes(160) == original
     assert fw.cpu.mem_read(BUFFER + 176, 4) == bytes(4)
     measured = (11500, 11600, 11700, 11800)
     fw.cpu.mem_write(BUFFER + 72, struct.pack("<4i", *measured))
-    fw.call(0x080182f0, BUFFER)
+    fw.call(sym("stick_cancel"), BUFFER)
     assert axes(72) == original
     fw.cpu.mem_write(BUFFER + 72, struct.pack("<4i", *measured))
-    fw.call(0x080182f0, BUFFER)
+    fw.call(sym("stick_cancel"), BUFFER)
     assert axes(72) == measured
 
     # An unqualified center falls back to the saved value. A reversed range
     # skips that axis altogether. Only a span above 4000 is trimmed.
-    fw.call(0x08018210, BUFFER)
+    fw.call(sym("stick_begin"), BUFFER)
     fw.cpu.mem_write(BUFFER + 72, struct.pack("<4i", *original))
     fw.cpu.mem_write(BUFFER + 128, struct.pack("<4i", 5000, 9000, 8000, 15000))
     fw.cpu.mem_write(BUFFER + 144, struct.pack("<4i", 18000, 13000, 12001, 10000))
     fw.cpu.mem_write(BUFFER + 176, bytes((1, 0, 1, 0)))
-    fw.call(0x08018284, BUFFER)
+    fw.call(sym("stick_finish"), BUFFER)
     assert axes(72) == (original[0], measured[1], original[2], original[3])
     assert axes(92) == (7000, 9000, 10000, 7026)
     assert axes(108) == (16000, 13000, 10001, 18467)
@@ -291,29 +292,29 @@ def check_stick_calibration(fw):
 
 
 def check_calibration_update(fw):
-    context = 0x20004d80
+    context = sym("calibration")
     results = []
     writes = []
 
     def save_record(key, addr, size, flags):
         writes.append((key, bytes(fw.cpu.mem_read(addr, size))))
 
-    fw.stub(0x08021c1c, lambda: BUFFER + 160, 0)
-    fw.stub(0x08021c24, lambda: BUFFER + 224, 0)
-    fw.stub(0x0801cdbc, lambda *args: results.append(args), 5)
-    fw.stub(0x08021c48, save_record, 4)
-    for entry in (0x08020b40, 0x08023e04, 0x0801a2d0, 0x08024520, 0x0801f5f0):
+    fw.stub(sym("stick_record"), lambda: BUFFER + 160, 0)
+    fw.stub(sym("gyro_record"), lambda: BUFFER + 224, 0)
+    fw.stub(sym("signal_factory_result"), lambda *args: results.append(args), 5)
+    fw.stub(sym("update_record"), save_record, 4)
+    for entry in (sym("trace_log"), sym("record_event"), sym("play_pulse"), sym("indicate_calibration"), sym("queue_notice")):
         fw.stub(entry, lambda: None, 0)
-    fw.call(0x08017ce8, limit=10000)
+    fw.call(sym("calibration_init"), limit=10000)
 
     def tick(ms, inputs=0):
-        fw.call(0x08030200, ms, inputs, limit=12000)
+        fw.call(sym("calibration_update"), ms, inputs, limit=12000)
 
     def remaining():
         return struct.unpack("<I", fw.cpu.mem_read(context + 652, 4))[0]
 
     # A missing sample still advances the timeout. Zero elapsed time counts as one tick.
-    fw.call(0x08017cac)
+    fw.call(sym("request_calibration"))
     tick(0)
     assert remaining() == 59999
     tick(59998)
@@ -323,19 +324,19 @@ def check_calibration_update(fw):
     assert not writes
 
     # Each stick axis and trigger has its own 10000-count travel requirement.
-    fw.call(0x08017cc4)
+    fw.call(sym("request_factory_calibration"))
     tick(1)
     fw.cpu.mem_write(context + 128, struct.pack("<8i", 0, 0, 50, 1, 10000, 9999, 0, 11000))
     fw.cpu.mem_write(context + 640, struct.pack("<4H", 1, 10001, 5, 10004))
     tick(1)
     assert fw.cpu.mem_read(context + 668, 1) == b"\x19"
-    fw.call(0x08017cd0)
+    fw.call(sym("request_factory_end"))
     tick(1)
     assert results == [(0, 3, 0x19, 0, 0)]
     assert not writes
 
     # A complete factory pass saves the stick record and both trigger ranges.
-    fw.call(0x08017cc4)
+    fw.call(sym("request_factory_calibration"))
     tick(1)
     fw.cpu.mem_write(context + 128, struct.pack("<8i", *([5000] * 4 + [19000] * 4)))
     fw.cpu.mem_write(context + 176, bytes([1] * 4))
@@ -343,7 +344,7 @@ def check_calibration_update(fw):
     ranges = struct.pack("<4H", 1500, 15000, 100, 14000)
     fw.cpu.mem_write(context + 640, ranges)
     tick(1)
-    fw.call(0x08017cd0)
+    fw.call(sym("request_factory_end"))
     tick(1)
     assert results[-1] == (0, 0, 0x3f, 15, 1)
     assert len(writes) == 1
@@ -361,24 +362,24 @@ def check_calibration_update(fw):
 
 
 def check_calibration_records(fw):
-    context = 0x20004d80
+    context = sym("calibration")
     gyro = BUFFER + 64
-    fw.stub(0x08021c1c, lambda: BUFFER, 0)
-    fw.stub(0x08021c24, lambda: gyro, 0)
+    fw.stub(sym("stick_record"), lambda: BUFFER, 0)
+    fw.stub(sym("gyro_record"), lambda: gyro, 0)
     fw.cpu.mem_write(gyro, struct.pack("<HH6h", 0x1ca1, 2, -5, 50, 22, 6, 7, 8))
     for center, margin, valid in ((4999, 1000, False), (5000, 1000, True),
                                   (25000, 999, False), (25000, 1000, True), (25001, 1001, False)):
         values = [center - margin] * 4 + [center + 1000] * 4 + [center] * 4
         fw.cpu.mem_write(BUFFER, struct.pack("<HH12i4H", 0xca1c, 0, *values, 31, 62, 44, 88))
-        assert fw.call(0x08017b2c, BUFFER) == valid
-        fw.call(0x08017ce8, limit=10000)
+        assert fw.call(sym("valid_stick_record"), BUFFER) == valid
+        fw.call(sym("calibration_init"), limit=10000)
         centers = struct.unpack("<4i", fw.cpu.mem_read(context + 72, 16))
         assert centers == ((center,) * 4 if valid else (11892, 11302, 11548, 11846))
         assert struct.unpack("<3i", fw.cpu.mem_read(context + 384, 12)) == (-1280, 12800, 5632)
     fw.cpu.mem_write(gyro, bytes(2))
     fw.cpu.mem_write(BUFFER, bytes(2))
-    fw.call(0x08017ce8, limit=10000)
-    assert fw.call(0x08017fbc, context + 384) == 0
+    fw.call(sym("calibration_init"), limit=10000)
+    assert fw.call(sym("gyro_ready"), context + 384) == 0
     assert struct.unpack("<i", fw.cpu.mem_read(context + 72, 4)) == (11892,)
     print("Calibration record signatures, stick bounds and gyro bias loading passed")
 
@@ -387,9 +388,9 @@ def check_gyro_bias(fw):
     for raw, expected in (((127, 128, 129), (0, 1, 1)), ((-127, -128, -384), (0, -1, -2))):
         fw.cpu.mem_write(BUFFER, struct.pack("<3i", *raw))
         fw.cpu.mem_write(INPUTS, b"\xff" * 12)
-        fw.call(0x08017fc4, BUFFER, INPUTS, INPUTS + 6)
+        fw.call(sym("gyro_offsets"), BUFFER, INPUTS, INPUTS + 6)
         assert struct.unpack("<6h", fw.cpu.mem_read(INPUTS, 12)) == expected + (0, 0, 0)
-        fw.call(0x08017fc4, BUFFER, 0, 0)
+        fw.call(sym("gyro_offsets"), BUFFER, 0, 0)
     print("Signed Q8 rounding and zero accelerometer offsets passed")
 
 
@@ -400,32 +401,32 @@ def check_gyro_filter(fw):
 
     def sample(raw, ms=4):
         fw.cpu.mem_write(INPUTS, struct.pack("<6h", *raw, *accel))
-        fw.call(0x20000a8c, BUFFER, INPUTS, INPUTS + 6, output, output + 6, ms)
+        fw.call(sym("gyro_process"), BUFFER, INPUTS, INPUTS + 6, output, output + 6, ms)
         return struct.unpack("<6h", fw.cpu.mem_read(output, 12))
 
-    fw.call(0x08017fb0, BUFFER)
+    fw.call(sym("gyro_reset"), BUFFER)
     for n in range(400):
         raw = (120, 90, -30) if n < 200 else bias
         assert sample(raw, 1) == (0,) * 6
-        assert fw.call(0x08017fbc, BUFFER) == (n == 399)
+        assert fw.call(sym("gyro_ready"), BUFFER) == (n == 399)
 
     assert sample((-32768, 10, 32767)) == (-32768, 0, 32767) + accel
     for n in range(750):
         expected = (0, 0, 0) if n == 749 else (3, -2, -1)
         assert sample((28, 8, -26)) == expected + accel
-    assert fw.call(0x0801806c, BUFFER) == 1
-    assert fw.call(0x08018058, BUFFER) == 1
-    assert fw.call(0x08018058, BUFFER) == 0
+    assert fw.call(sym("gyro_adjustments"), BUFFER) == 1
+    assert fw.call(sym("gyro_take_change"), BUFFER) == 1
+    assert fw.call(sym("gyro_take_change"), BUFFER) == 0
 
     # Only manual calibration accepts this large a bias.
     for _ in range(750):
         sample((96, 1, -100))
-    assert fw.call(0x0801806c, BUFFER) == 1
-    fw.call(0x08018074, BUFFER)
+    assert fw.call(sym("gyro_adjustments"), BUFFER) == 1
+    fw.call(sym("gyro_begin"), BUFFER)
     for _ in range(750):
         sample((96, 1, -100))
-    assert fw.call(0x08018094, BUFFER) == 1
-    assert fw.call(0x0801806c, BUFFER) == 2
+    assert fw.call(sym("gyro_complete"), BUFFER) == 1
+    assert fw.call(sym("gyro_adjustments"), BUFFER) == 2
     assert sample((97, 3, -103)) == (1, 2, -3) + accel
     print("Gyro startup, saturating correction and automatic and manual calibration passed")
 
@@ -446,12 +447,12 @@ def check_stick_radius(fw):
         ((32767, 32767, -32768, -32768), (23170, 23170, -23170, -23170)),
         ((-32768, 32767, 32767, -32768), (-23170, 23169, 23169, -23170)),
     )
-    fw.call(0x20001540, 0)
-    fw.call(0x200012c0, 0, 0, BUFFER)
-    fw.call(0x200012c0, 1, BUFFER, 0)
+    fw.call(sym("correct_sticks"), 0)
+    fw.call(sym("ram_correct_radius"), 0, 0, BUFFER)
+    fw.call(sym("ram_correct_radius"), 1, BUFFER, 0)
     for axes, expected in cases:
         fw.cpu.mem_write(BUFFER, struct.pack("<4h", *axes))
-        fw.call(0x20001540, BUFFER)
+        fw.call(sym("correct_sticks"), BUFFER)
         assert struct.unpack("<4h", fw.cpu.mem_read(BUFFER, 8)) == expected
     print("Stick center, sector interpolation and full-scale correction passed")
 
@@ -466,7 +467,7 @@ def check_trigger_compensation(fw):
         distance = (abs(slope) * travel + 127) // 255
         return offset + (distance if slope > 0 else -distance)
 
-    fw.call(0x200020ec, 255, 255, 0)
+    fw.call(sym("compensate_sticks"), 255, 255, 0)
     for left in range(256):
         right = 255 - left
         offsets = (correction(left, 128, -2), correction(left, -294, 16),
@@ -475,21 +476,21 @@ def check_trigger_compensation(fw):
             expected = tuple(clamp(v - d) for v, d in zip(axes, offsets))
             data = struct.pack("<4h", *axes)
             fw.cpu.mem_write(BUFFER, data)
-            fw.call(0x20001fe8, left, BUFFER, BUFFER + 2)
-            fw.call(0x20002064, right, BUFFER + 4, BUFFER + 6)
+            fw.call(sym("compensate_left"), left, BUFFER, BUFFER + 2)
+            fw.call(sym("compensate_right"), right, BUFFER + 4, BUFFER + 6)
             assert struct.unpack("<4h", fw.cpu.mem_read(BUFFER, 8)) == expected
             fw.cpu.mem_write(BUFFER, data)
-            fw.call(0x200020ec, left, right, BUFFER)
+            fw.call(sym("compensate_sticks"), left, right, BUFFER)
             assert struct.unpack("<4h", fw.cpu.mem_read(BUFFER, 8)) == expected
     print("Both sticks compensated at every trigger position")
 
 
 def check_trigger_guard(fw):
     idle = BUFFER + 8
-    fw.call(0x080184cc, BUFFER)
+    fw.call(sym("trigger_guard_init"), BUFFER)
 
     def sample(lt, rt, elapsed, analog=(1, 1)):
-        fw.call(0x080184d8, BUFFER, 0, lt, rt, *analog, elapsed, idle)
+        fw.call(sym("trigger_guard_update"), BUFFER, 0, lt, rt, *analog, elapsed, idle)
         left, right, delay_l, delay_r = struct.unpack("<BBHH", fw.cpu.mem_read(BUFFER, 6))
         assert fw.cpu.mem_read(idle, 2) == bytes((not left, not right))
         return delay_l, delay_r
@@ -505,7 +506,7 @@ def check_trigger_guard(fw):
 
 
 def check_trigger_stops(fw):
-    fw.call(0x08018578, BUFFER)
+    fw.call(sym("trigger_stops_init"), BUFFER)
     steps = [
         (0, 50, 0, 80, (1, 50, 1, 80)),
         (1, 50, 0, 81, (0, 255, 1, 81)),
@@ -514,7 +515,7 @@ def check_trigger_stops(fw):
         (0, 10, 0, 133, (1, 10, 1, 133)),
     ]
     for left, lt, right, rt, expected in steps:
-        values = fw.call(0x08018580, BUFFER, left, lt, right, rt)
+        values = fw.call(sym("trigger_stops"), BUFFER, left, lt, right, rt)
         assert struct.unpack("<4B", struct.pack("<I", values)) == expected
     print("Independent trigger stops and 50-unit release threshold passed")
 

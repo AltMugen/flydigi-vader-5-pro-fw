@@ -6,23 +6,24 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, Firmware
+from elf import sym
 
-CHECK, SEAL = 0x08023140, 0x08023350
-ACTIVE, DIRTY, SLOT, SIZE = 0x08023200, 0x08023210, 0x0802321c, 0x08023230
-DATA, CAPACITY, INVALIDATE, RESIZE = 0x0802323c, 0x08023244, 0x0802324c, 0x0802325c
-SCHEDULE, CANCEL, TICK = 0x08023288, 0x080232f8, 0x08023310
-WRITE_BLOB = 0x08023b38
-STORAGE_KEY, RESET_RECORD, LOAD_RECORD, SAVE_RECORD = 0x0802312c, 0x08023a2c, 0x08023b88, 0x08023c78
-READ_ENV, WRITE_ENV = 0x080159bc, 0x08015a5c
+CHECK, SEAL = sym("check_mapping"), sym("seal_mapping")
+ACTIVE, DIRTY, SLOT, SIZE = sym("cache_active"), sym("cache_dirty"), sym("cache_slot"), sym("cache_size")
+DATA, CAPACITY, INVALIDATE, RESIZE = sym("cache_data"), sym("cache_capacity"), sym("cache_invalidate"), sym("cache_resize")
+SCHEDULE, CANCEL, TICK = sym("cache_schedule"), sym("cache_cancel"), sym("cache_tick")
+WRITE_BLOB = sym("write_blob")
+STORAGE_KEY, RESET_RECORD, LOAD_RECORD, SAVE_RECORD = sym("storage_key"), sym("reset_record"), sym("load_record"), sym("save_record")
+READ_ENV, WRITE_ENV = sym("ef_get_env_blob"), sym("ef_set_env_blob")
 
 
 def check_defaults(fw):
-    model = fw.call(0x08021ac8)
+    model = fw.call(sym("device_info"))
     before = bytes(fw.cpu.mem_read(model, 1))
     length = BUFFER + 512
-    for index, getter in ((1, 0), (3, 0x08023d1c), (12, 0x08023d2c),
-                          (21, 0x08023d68), (22, 0x08023d78),
-                          (30, 0x08023d58), (31, 0x08023d48), (255, 0)):
+    for index, getter in ((1, 0), (3, sym("default_mapping")), (12, sym("default_lighting")),
+                          (21, sym("default_slot")), (22, sym("default_audio")),
+                          (30, sym("default_mode")), (31, sym("default_global")), (255, 0)):
         assert fw.call(RESET_RECORD, index, 0, 32) == 0xffffffff
         for variant in ((0, 0x90, 0x91) if index == 12 else (0,)):
             fw.cpu.mem_write(model, bytes([variant]))
@@ -138,7 +139,7 @@ def check_cache(fw):
     assert fw.call(CAPACITY) == 4096
     data = fw.call(DATA)
     # Seed an active slot without going through EasyFlash.
-    fw.cpu.mem_write(0x2000332c, struct.pack("<h", 2))
+    fw.cpu.mem_write(sym("cache"), struct.pack("<h", 2))
     fw.cpu.mem_write(data, b"example")
     assert fw.call(ACTIVE) == 1 and fw.call(SLOT) == 2
     for slot, size in ((1, 7), (2, 0), (2, 4097)):
@@ -164,7 +165,7 @@ def check_cache(fw):
 
 
 def check_conversion(fw):
-    convert = 0x08023720
+    convert = sym("convert_mapping")
     output, written = BUFFER + 1024, BUFFER + 2048
 
     def run(data, result, expected=None, capacity=1024, dest=output):
@@ -244,15 +245,15 @@ def check_conversion(fw):
 
 
 def check_snapshots(fw):
-    get_snapshot, set_snapshot = 0x080228b0, 0x080228b4
+    get_snapshot, set_snapshot = sym("get_snapshot"), sym("set_snapshot")
     lighting, mapping = 4, 5
     events = []
-    fw.stub(0x08024468, lambda: events.append("ready"), 0)
-    fw.stub(0x080214bc, lambda *args: events.append(args), 4)
-    fw.stub(0x08018708, lambda *args: events.append(args), 3)
-    fw.stub(0x0801ebd0, lambda: events.append("mapping"), 0)
+    fw.stub(sym("post_link_ready"), lambda: events.append("ready"), 0)
+    fw.stub(sym("schedule_write"), lambda *args: events.append(args), 4)
+    fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
+    fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
     fw.stub(SCHEDULE, lambda *args: events.append(args), 2)
-    fw.cpu.mem_write(0x20006ff5, b"\2")
+    fw.cpu.mem_write((sym("config") + 1), b"\2")
     fw.cpu.mem_write(BUFFER, bytes(range(256)))
     for args in ((lighting, 0, 8), (lighting, BUFFER, 0), (lighting, BUFFER, 257),
                  (mapping, BUFFER, 16), (3, BUFFER, 32)):
@@ -270,11 +271,11 @@ def check_snapshots(fw):
     assert fw.cpu.mem_read(BUFFER + 256, 256) == bytes(range(256))
 
     # No format upgrade is needed for the factory v8 mapping.
-    default = fw.call(0x08023d1c, 0)
+    default = fw.call(sym("default_mapping"), 0)
     assert fw.call(set_snapshot, mapping, default, 182, 25, limit=30000) == 0
     assert events == [(0, 25), "mapping"]
     events.clear()
-    fw.cpu.mem_write(0x2000332c, struct.pack("<h", 2))
+    fw.cpu.mem_write(sym("cache"), struct.pack("<h", 2))
     assert fw.call(set_snapshot, mapping, default, 182, 65535, limit=30000) == 0
     assert events == [(2, fw.call(DATA), 182), (2, 65535), "mapping"]
     assert fw.call(get_snapshot, mapping, BUFFER, 182) == 182

@@ -4,13 +4,15 @@ import struct
 import sys
 
 from test_command import BUFFER, Firmware, exchange
+from elf import literal, sym
 
-GET, SET = 0x080159bc, 0x08015a5c
-MODEL, STICKS, FACTORY, IMU = 0x08034f20, 0x08034ed4, 0x08034ee4, 0x08034efc
-SLEEP_KEY = 0x0803520c
-LOAD_SLEEP, SAVE_SLEEP, WAKE, CLEAR = 0x08022fac, 0x08023020, 0x08023098, 0x080230f0
-QUEUE, WRITES = 0x2000705c, 0x20007220
-SCHEDULE, FLUSH, SAVE = 0x080214bc, 0x080220b8, 0x08023c78
+GET, SET = sym("ef_get_env_blob"), sym("ef_set_env_blob")
+MODEL, STICKS = literal(b"f5.device_id_for_ip"), literal(b"fdg_stick_cal")
+FACTORY, IMU = literal(b"fdg_stick_cal_factory"), literal(b"fdg_imu_cal")
+SLEEP_KEY = sym("sleep_key")
+LOAD_SLEEP, SAVE_SLEEP, WAKE, CLEAR = sym("load_sleep_state"), sym("save_sleep_state"), sym("consume_wake_flag"), sym("clear_sleep_state")
+QUEUE, WRITES = sym("manager"), (sym("manager") + 452)
+SCHEDULE, FLUSH, SAVE = sym("schedule_write"), sym("flush_changes"), sym("save_record")
 
 
 def mock_storage(fw):
@@ -34,8 +36,8 @@ def mock_storage(fw):
 
 def check_load(fw):
     events = []
-    config = fw.call(0x08021ac0)
-    link = fw.call(0x08021ab8)
+    config = fw.call(sym("settings"))
+    link = fw.call(sym("link_state"))
 
     def read(key, out, size):
         if key == 30:
@@ -59,13 +61,13 @@ def check_load(fw):
         events.append(("save", fw.cpu.mem_read(data + 43, 1)[0]))
         return 0
 
-    fw.stub(0x08023b88, read, 3)
+    fw.stub(sym("load_record"), read, 3)
     fw.stub(SAVE, save, 3)
-    fw.stub(0x080122bc, lambda: position, 0)
-    fw.stub(0x0802144c, lambda: events.append("calibrate"), 0)
-    fw.stub(0x08023a2c, lambda key, out, n: events.append(("reset", key, n)), 3)
-    fw.stub(0x08025350, lambda: events.append("init"), 0)
-    fw.stub(0x080253b4, lambda: events.append("pair"), 0)
+    fw.stub(sym("read_mode_switch"), lambda: position, 0)
+    fw.stub(sym("load_calibration"), lambda: events.append("calibrate"), 0)
+    fw.stub(sym("reset_record"), lambda key, out, n: events.append(("reset", key, n)), 3)
+    fw.stub(sym("init_pairing"), lambda: events.append("init"), 0)
+    fw.stub(sym("pairing_start"), lambda: events.append("pair"), 0)
 
     legacy_bits = (10, 8, 10, 12, 12, 12, 9, 11)
     for bits in range(256):
@@ -80,11 +82,11 @@ def check_load(fw):
         resolution = bits if 8 <= bits <= 12 else 10
         if bits < len(legacy_bits):
             resolution = legacy_bits[bits]
-        fw.call(0x08021854, limit=10000)
+        fw.call(sym("load_settings"), limit=10000)
         assert fw.cpu.mem_read(config, 2) == bytes([mode, active])
         assert fw.cpu.mem_read(config + 45, 1) == bytes([resolution])
         assert fw.cpu.mem_read(link + 8, 1) == b"\x05"
-        assert fw.cpu.mem_read(0x20007054, 8) == b"\xff" * 8
+        assert fw.cpu.mem_read(sym("saved_targets"), 8) == b"\xff" * 8
         expected = [30, 21, 31]
         if resolution != bits:
             expected.append(("save", resolution))
@@ -116,7 +118,7 @@ def check_queries(fw):
         fw.cpu.mem_write(BUFFER, frame)
         fw.cpu.mem_write(written, b"!")
         fw.cpu.mem_write(out, b"!" * 6)
-        status = fw.call(0x08022948, op, BUFFER, len(frame), out, capacity, written, limit=50000)
+        status = fw.call(sym("read_settings"), op, BUFFER, len(frame), out, capacity, written, limit=50000)
         count = fw.cpu.mem_read(written, 1)[0]
         assert count == (5 if not status and op in (0x41, 0x46, 0x47) else 0)
         assert fw.cpu.mem_read(out + count, 6 - count) == b"!" * (6 - count)
@@ -132,12 +134,12 @@ def check_queries(fw):
             assert fw.cpu.mem_read(transfer, len(expected)) == expected
         assert not events
 
-    fw.stub(0x0801cebc, buffer, 1)
-    fw.stub(0x0801cec0, start, 3)
-    fw.stub(0x08020b40, lambda fmt, *args: events.append(args), 4)
-    fw.stub(0x0801cecc, lambda key: 0 if key == 1 else 1, 1)
-    fw.stub(0x0801cec8, lambda key: 0 if key == 2 else 1, 1)
-    fw.stub(0x0801cec4, lambda key, index: 0 if (key, index) == (3, 0x1245) else 1, 2)
+    fw.stub(sym("blob_buffer"), buffer, 1)
+    fw.stub(sym("start_blob"), start, 3)
+    fw.stub(sym("trace_log"), lambda fmt, *args: events.append(args), 4)
+    fw.stub(sym("commit_blob"), lambda key: 0 if key == 1 else 1, 1)
+    fw.stub(sym("abort_blob"), lambda key: 0 if key == 2 else 1, 1)
+    fw.stub(sym("retry_blob"), lambda key, index: 0 if (key, index) == (3, 0x1245) else 1, 2)
 
     for op in range(256):
         if op in opcodes:
@@ -151,23 +153,23 @@ def check_queries(fw):
     # Flash records and the active slot deliberately hold different data.
     saved = {}
     for key in range(1, 33):
-        entry = fw.call(0x0802312c, key)
+        entry = fw.call(sym("storage_key"), key)
         name, = struct.unpack("<I", fw.cpu.mem_read(entry, 4))
         values[name] = bytes([key]) * (91 if key == 31 else 7)
         saved[key] = values[name][:80]
     live = {1: bytes(range(60)), 2: bytes(range(16)), 5: b"mapping", 14: b"lights",
             21: b"\x02", 24: bytes(range(32)), 30: b"\x06", 31: bytes(range(80))}
     saved[21] = live[21]
-    fw.cpu.mem_write(0x20006ff4, live[30] + live[21] + live[31])
-    fw.cpu.mem_write(0x20006f5c, live[1])
-    fw.cpu.mem_write(0x20006f3c, live[2])
-    fw.cpu.mem_write(0x20006f98, live[24])
+    fw.cpu.mem_write(sym("config"), live[30] + live[21] + live[31])
+    fw.cpu.mem_write(sym("sticks"), live[1])
+    fw.cpu.mem_write(sym("live_gyro"), live[2])
+    fw.cpu.mem_write(sym("haptics"), live[24])
     fw.cpu.mem_write(BUFFER + 512, live[5])
     fw.cpu.mem_write(BUFFER + 544, live[14])
-    fw.stub(0x08023230, lambda: len(live[5]), 0)
-    fw.stub(0x0802323c, lambda: BUFFER + 512, 0)
-    fw.stub(0x08022eec, lambda: len(live[14]), 0)
-    fw.stub(0x08022ee4, lambda: BUFFER + 544, 0)
+    fw.stub(sym("cache_size"), lambda: len(live[5]), 0)
+    fw.stub(sym("cache_data"), lambda: BUFFER + 512, 0)
+    fw.stub(sym("lighting_size"), lambda: len(live[14]), 0)
+    fw.stub(sym("lighting_data"), lambda: BUFFER + 544, 0)
     for key in range(256):
         read(0x41, key, saved.get(key))
         read(0x46, key, live.get(key))
@@ -179,7 +181,7 @@ def check_queries(fw):
     read(0x41, 1, None)
     read(0x41, 30, live[30])
     for key in (3, 12, 22, 31):
-        size = fw.call(0x080216fc, key, transfer, room, limit=50000)
+        size = fw.call(sym("read_default"), key, transfer, room, limit=50000)
         assert size
         expected = fw.cpu.mem_read(transfer, size)
         fw.cpu.mem_write(transfer, b"!" * size)
@@ -191,28 +193,28 @@ def check_queries(fw):
 
 
 def check_record_updates(fw):
-    config, link = fw.call(0x08021ac0), fw.call(0x08021ab8)
-    sticks, gyro, audio = 0x20006f5c, 0x20006f4c, 0x20006f98
-    device = fw.call(0x08021ac8)
+    config, link = fw.call(sym("settings")), fw.call(sym("link_state"))
+    sticks, gyro, audio = sym("sticks"), sym("gyro"), sym("haptics")
+    device = fw.call(sym("device_info"))
     events = []
     fw.stub(SCHEDULE, lambda *args: events.append(args), 4)
-    fw.stub(0x080118d8, lambda: stage, 0)
-    fw.stub(0x0801ebd0, lambda: events.append("mapping"), 0)
-    fw.stub(0x0801cda4, lambda: events.append("connected"), 0)
-    fw.stub(0x0801ced0, lambda data: events.append(("release", data)), 1)
-    fw.stub(0x08022ef8, lambda data, size: events.append(("lights", data, size)), 2)
-    fw.stub(0x08024468, lambda: events.append("ready"), 0)
-    fw.stub(0x080234c8, lambda data, size: events.append(("cache", data, size)), 2)
-    fw.stub(0x08023200, lambda: cached, 0)
-    fw.stub(0x0802321c, lambda: 2, 0)
-    fw.stub(0x0802323c, lambda: BUFFER + 96, 0)
-    fw.stub(0x08023230, lambda: 17, 0)
-    fw.stub(0x08018708, lambda *args: events.append(args), 3)
-    fw.stub(0x08023288, lambda slot, delay: events.append((slot, delay)), 2)
+    fw.stub(sym("startup_stage"), lambda: stage, 0)
+    fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
+    fw.stub(sym("signal_connected"), lambda: events.append("connected"), 0)
+    fw.stub(sym("release_blob"), lambda data: events.append(("release", data)), 1)
+    fw.stub(sym("set_lighting"), lambda data, size: events.append(("lights", data, size)), 2)
+    fw.stub(sym("post_link_ready"), lambda: events.append("ready"), 0)
+    fw.stub(sym("cache_replace"), lambda data, size: events.append(("cache", data, size)), 2)
+    fw.stub(sym("cache_active"), lambda: cached, 0)
+    fw.stub(sym("cache_slot"), lambda: 2, 0)
+    fw.stub(sym("cache_data"), lambda: BUFFER + 96, 0)
+    fw.stub(sym("cache_size"), lambda: 17, 0)
+    fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
+    fw.stub(sym("cache_schedule"), lambda slot, delay: events.append((slot, delay)), 2)
 
     def update(key, size, delay, data=BUFFER):
         events.clear()
-        fw.call(0x08021c48, key, data, size, delay, limit=10000)
+        fw.call(sym("update_record"), key, data, size, delay, limit=10000)
 
     payload = bytes(range(4, 84))
     fw.cpu.mem_write(BUFFER, payload)
@@ -265,7 +267,7 @@ def check_record_updates(fw):
 
 
 def check_resets(fw):
-    config = fw.call(0x08021ac0)
+    config = fw.call(sym("settings"))
     events = []
 
     def read(key, out, size):
@@ -274,15 +276,15 @@ def check_resets(fw):
         fw.cpu.mem_write(out, bytes([version]) + bytes(31))
         return int(missing)
 
-    fw.stub(0x08023b64, lambda key: events.append(("delete", key)), 1)
-    fw.stub(0x08023a2c, lambda key, out, n: events.append(("reset", key, n)), 3)
-    fw.stub(0x08023b88, read, 3)
-    fw.stub(0x0802144c, lambda: events.append("calibrate"), 0)
-    fw.stub(0x0802324c, lambda: events.append("invalidate"), 0)
-    fw.stub(0x080232f8, lambda slot: events.append(("cancel", slot)), 1)
-    fw.stub(0x080234a4, lambda slot: events.append(("select", slot)), 1)
-    fw.stub(0x08022f48, lambda slot: events.append(("lights", slot)), 1)
-    fw.stub(0x0801a2bc, lambda group: events.append(("refresh", group)), 1)
+    fw.stub(sym("delete_blob"), lambda key: events.append(("delete", key)), 1)
+    fw.stub(sym("reset_record"), lambda key, out, n: events.append(("reset", key, n)), 3)
+    fw.stub(sym("load_record"), read, 3)
+    fw.stub(sym("load_calibration"), lambda: events.append("calibrate"), 0)
+    fw.stub(sym("cache_invalidate"), lambda: events.append("invalidate"), 0)
+    fw.stub(sym("cache_cancel"), lambda slot: events.append(("cancel", slot)), 1)
+    fw.stub(sym("cache_select"), lambda slot: events.append(("select", slot)), 1)
+    fw.stub(sym("load_lighting"), lambda slot: events.append(("lights", slot)), 1)
+    fw.stub(sym("refresh_haptics"), lambda group: events.append(("refresh", group)), 1)
 
     for mask in range(256):
         events.clear()
@@ -295,7 +297,7 @@ def check_resets(fw):
         for key in keys:
             writes.extend(struct.pack("<B3xIHHB3x", key, BUFFER, 16, 40, 1))
         fw.cpu.mem_write(WRITES, bytes(writes))
-        fw.call(0x08021ebc, mask, limit=30000)
+        fw.call(sym("reset_config"), mask, limit=30000)
 
         expected, cancelled = [], set()
         if mask == 0x80 or mask >= 0xfd:
@@ -327,16 +329,16 @@ def check_resets(fw):
 
 def check_options(fw):
     events = []
-    address = fw.call(0x08021ac0) + 2
-    fw.call(0x0801f5e4)
+    address = fw.call(sym("settings")) + 2
+    fw.call(sym("register_settings_commands"))
 
     def save(key, data, size, delay):
         assert (key, size, delay) == (31, 80, 10000)
         events.append(bytes(fw.cpu.mem_read(data, size)))
 
-    fw.stub(0x08021c48, save, 4)
-    fw.stub(0x08027a7c, lambda: events.append("sleep"), 0)
-    fw.stub(0x0801ef88, lambda: events.append("revoke"), 0)
+    fw.stub(sym("update_record"), save, 4)
+    fw.stub(sym("request_sleep_update"), lambda: events.append("sleep"), 0)
+    fw.stub(sym("revoke_control"), lambda: events.append("revoke"), 0)
     original = bytes(range(80))
     fw.cpu.mem_write(address, original)
     for data in (b"", b"\x01", b"\x14\x01\x01", b"\x21\xff", b"\x22\x07", b"\x22\x0d", b"\xff\x01"):
@@ -370,16 +372,16 @@ def check_options(fw):
 def check_device(fw, values):
     uid = bytes(range(12))
     events = []
-    fw.stub(0x08012434, lambda: 3, 0)
-    fw.stub(0x080124a8, lambda out: fw.cpu.mem_write(out, uid), 1)
-    fw.stub(0x080124c4, lambda: 5, 0)
-    fw.stub(0x08023e04, lambda *args: events.append(args), 3)
-    config = fw.call(0x08021ac0)
+    fw.stub(sym("board_pin_status"), lambda: 3, 0)
+    fw.stub(sym("read_uid"), lambda out: fw.cpu.mem_write(out, uid), 1)
+    fw.stub(sym("reset_reason"), lambda: 5, 0)
+    fw.stub(sym("record_event"), lambda *args: events.append(args), 3)
+    config = fw.call(sym("settings"))
     for model, slot in ((b"", 0), (b"\0", 3), (b"\xff", 4), (b"\x90", 255)):
         values[MODEL] = model
         fw.cpu.mem_write(config + 1, bytes([slot]))
-        fw.call(0x08021b48)
-        identity = fw.cpu.mem_read(fw.call(0x08021ac8), 59)
+        fw.call(sym("device_init"))
+        identity = fw.cpu.mem_read(fw.call(sym("device_info")), 59)
         assert identity[0] == (0x90 if model == b"\x90" else 0x82)
         assert identity[1:13] == uid
         assert identity[13:21] == b"\x28\x72" + bytes(6)
@@ -399,15 +401,15 @@ def check_calibration(fw, values):
         (b"", factory[:59], b"", bytes(60)),
     ):
         values.update({STICKS: stored, FACTORY: fallback, IMU: gyro})
-        fw.call(0x0802144c)
+        fw.call(sym("load_calibration"))
         gyro = gyro if len(gyro) == 16 else bytes(16)
-        assert fw.cpu.mem_read(fw.call(0x08021c1c), 60) == expected
-        assert fw.cpu.mem_read(fw.call(0x08021c24), 16) == gyro
+        assert fw.cpu.mem_read(fw.call(sym("stick_record")), 60) == expected
+        assert fw.cpu.mem_read(fw.call(sym("gyro_record")), 16) == gyro
         for kind, record in ((3, expected), (7, gyro)):
             fw.cpu.mem_write(BUFFER, b"!" * 61)
-            assert fw.call(0x08021598, kind, BUFFER, len(record) - 1) == 0
+            assert fw.call(sym("read_current"), kind, BUFFER, len(record) - 1) == 0
             assert fw.cpu.mem_read(BUFFER, 61) == b"!" * 61
-            assert fw.call(0x08021598, kind, BUFFER, len(record)) == len(record)
+            assert fw.call(sym("read_current"), kind, BUFFER, len(record)) == len(record)
             assert fw.cpu.mem_read(BUFFER, len(record) + 1) == record + b"!"
     print("Stick and gyro calibration including truncated and missing records passed")
 
@@ -415,8 +417,8 @@ def check_calibration(fw, values):
 def check_sleep(fw, values):
     backup = 0x40006cb8
     fw.cpu.mem_map(0x40006000, 4096)
-    fw.stub(0x08010de8, lambda clock, enabled: None, 2)
-    fw.stub(0x08010b8c, lambda enabled: None, 1)
+    fw.stub(sym("RCC_APB1PeriphClockCmd"), lambda clock, enabled: None, 2)
+    fw.stub(sym("PWR_BackupAccessCmd"), lambda enabled: None, 1)
     assert not fw.call(LOAD_SLEEP, 0)
     assert not fw.call(LOAD_SLEEP, BUFFER)
     for state in range(6):
@@ -438,12 +440,12 @@ def check_sleep(fw, values):
 
 def check_changes(fw):
     for i in range(16):
-        fw.call(0x080219c8, i, i % 4)
+        fw.call(sym("request_slot"), i, i % 4)
     queued = fw.cpu.mem_read(QUEUE, 451)
     for i in range(16):
         assert queued[28*i] == 1 and queued[28*i + 20:28*i + 22] == bytes([i, i % 4])
     assert queued[448:] == bytes([0, 0, 16])
-    fw.call(0x080219f8, 255)
+    fw.call(sym("request_reset"), 255)
     assert fw.cpu.mem_read(QUEUE, 451) == queued
 
     saves = []
@@ -454,16 +456,16 @@ def check_changes(fw):
     fw.call(SCHEDULE, 24, BUFFER, 1, 25)
     for i in range(8):
         record = fw.cpu.mem_read(WRITES + i * 16, 16)
-        assert struct.unpack("<B3xIHHB3x", record) == (22 + i, 0x20006f98, 32, 25 if i == 2 else 100, 1)
+        assert struct.unpack("<B3xIHHB3x", record) == (22 + i, sym("haptics"), 32, 25 if i == 2 else 100, 1)
     fw.call(FLUSH)
     fw.call(FLUSH)
-    assert saves == [(i, 0x20006f98, 32) for i in range(22, 30)]
+    assert saves == [(i, sym("haptics"), 32) for i in range(22, 30)]
     print("Settings queue overflow, delayed save coalescing and flushing passed")
 
 
 def check_updates(fw):
-    config, link = fw.call(0x08021ac0), fw.call(0x08021ab8)
-    update = 0x08022108
+    config, link = fw.call(sym("settings")), fw.call(sym("link_state"))
+    update = sym("device_update")
     events = []
 
     def save(key, data, size):
@@ -471,16 +473,16 @@ def check_updates(fw):
         return 0
 
     fw.stub(SAVE, save, 3)
-    fw.stub(0x08020b40, lambda: None, 0)
-    fw.stub(0x080275f4, lambda: 1, 0)
-    fw.stub(0x08027b5c, lambda: events.append("restart"), 0)
-    fw.stub(0x08021ebc, lambda mask: events.append(("reset", mask)), 1)
-    fw.stub(0x08025454, lambda mode: events.append(("unpair", mode)), 1)
-    fw.stub(0x080279cc, lambda: events.append("reboot"), 0)
-    fw.stub(0x080212bc, lambda *args: events.append(args), 6)
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.stub(sym("power_state"), lambda: 1, 0)
+    fw.stub(sym("restart_pairing"), lambda: events.append("restart"), 0)
+    fw.stub(sym("reset_config"), lambda mask: events.append(("reset", mask)), 1)
+    fw.stub(sym("reset_mode_pairing"), lambda mode: events.append(("unpair", mode)), 1)
+    fw.stub(sym("request_reboot"), lambda: events.append("reboot"), 0)
+    fw.stub(sym("queue_event"), lambda *args: events.append(args), 6)
 
     # A mode request persists, a hardware switch event only changes the live mode.
-    for request in (0x08022ddc, 0x08022e08):
+    for request in (sym("request_mode"), sym("queue_mode_switch")):
         for current in (1, 2, 5, 6):
             for value in range(256):
                 events.clear()
@@ -490,13 +492,13 @@ def check_updates(fw):
                 fw.call(update, 0)
                 wanted = {1: 1, 2: 2, 3: 1, 4: 2, 5: 5, 6: 6}.get(value, current)
                 assert fw.cpu.mem_read(link, 1)[0] == fw.cpu.mem_read(config, 1)[0] == wanted
-                persisted = request == 0x08022ddc and wanted != current
+                persisted = request == sym("request_mode") and wanted != current
                 assert events == ([(30, bytes([wanted])), "restart"] if persisted else [])
 
     for mask in range(256):
         events.clear()
         fw.cpu.mem_write(config, b"\x05\x03")
-        fw.call(0x080219f8, mask)
+        fw.call(sym("request_reset"), mask)
         fw.call(update, 0)
         expected = []
         if mask in (0xfd, 0xff):
@@ -521,8 +523,8 @@ def check_updates(fw):
 
 
 def check_local_edits(fw):
-    mapping = fw.call(0x0802323c)
-    targets = 0x20007054
+    mapping = fw.call(sym("cache_data"))
+    targets = sym("saved_targets")
     events = []
 
     def button(data, length, capacity, source, target, flags):
@@ -539,17 +541,17 @@ def check_local_edits(fw):
 
     def edit(op, source, target):
         fw.cpu.mem_write(BUFFER, bytes([op, 2, source, target]))
-        fw.call(0x08022d78, BUFFER)
-        fw.call(0x08022108, 0)
+        fw.call(sym("request_edit"), BUFFER)
+        fw.call(sym("device_update"), 0)
 
-    fw.stub(0x08020b40, lambda: None, 0)
-    fw.stub(0x080275f4, lambda: 1, 0)
-    fw.stub(0x08012138, button, 6)
-    fw.stub(0x08012134, binding, 5)
-    fw.stub(0x0801214c, lambda data, size, limit, src, dst: events.append(("turbo", src, dst)) or 0, 5)
-    fw.stub(0x0801ebd0, lambda: events.append("notify"), 0)
-    fw.stub(0x08018708, lambda *args: events.append(args), 3)
-    fw.stub(0x0801a2d0, lambda a, b, c: events.append(("pulse", b, c & 255)), 3)
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.stub(sym("power_state"), lambda: 1, 0)
+    fw.stub(sym("mapping_set_button"), button, 6)
+    fw.stub(sym("mapping_binding"), binding, 5)
+    fw.stub(sym("mapping_set_turbo"), lambda data, size, limit, src, dst: events.append(("turbo", src, dst)) or 0, 5)
+    fw.stub(sym("notify_mapping"), lambda: events.append("notify"), 0)
+    fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
+    fw.stub(sym("play_pulse"), lambda a, b, c: events.append(("pulse", b, c & 255)), 3)
 
     fw.cpu.mem_write(targets, b"\xff" * 8)
     # The cache header precedes its data. Install an active slot with a minimal XMUL body.
@@ -562,7 +564,7 @@ def check_local_edits(fw):
     error = 0
     edit(1, 14, 7)
     assert events == [(14, 7), "notify", (2, mapping, 8)]
-    assert fw.cpu.mem_read(targets, 1) == b"\x07" and fw.call(0x08023140, mapping, 8) == 0
+    assert fw.cpu.mem_read(targets, 1) == b"\x07" and fw.call(sym("check_mapping"), mapping, 8) == 0
     events.clear()
     edit(2, 14, 0)
     assert events == [("turbo", 14, 7), "notify", (2, mapping, 8), ("pulse", 200, 1)]
@@ -576,8 +578,8 @@ def check_local_edits(fw):
 
 
 def check_pairing(fw):
-    config = fw.call(0x08021ac0)
-    live = fw.call(0x08021ab8)
+    config = fw.call(sym("settings"))
+    live = fw.call(sym("link_state"))
     states = config + 50
     updates = []
 
@@ -586,13 +588,13 @@ def check_pairing(fw):
         fw.cpu.mem_write(config + 2, bytes(fw.cpu.mem_read(src, size)))
         updates.append(bytes(fw.cpu.mem_read(states, 4)))
 
-    hook = fw.stub(0x08021c48, update, 4)
+    hook = fw.stub(sym("update_record"), update, 4)
     fw.cpu.mem_write(config, b"\x05")
     fw.cpu.mem_write(states, bytes([0, 1, 255, 0]))
-    fw.call(0x08025350)
+    fw.call(sym("init_pairing"))
     assert updates == [bytes([2, 1, 2, 0])]
     assert fw.cpu.mem_read(live, 3) == bytes([5, 1, 0])
-    fw.call(0x08025350)
+    fw.call(sym("init_pairing"))
     assert len(updates) == 1
     for mode in range(256):
         slot = {2: 0, 5: 1, 6: 2}.get(mode)
@@ -600,13 +602,13 @@ def check_pairing(fw):
         for value in (0, 1, 2, 3, 255):
             fw.cpu.mem_write(states, bytes([value]) * 4)
             expected = 1 if slot is None else 2 if value in (0, 255) else value
-            assert fw.call(0x080253bc, mode) == expected
-            fw.call(0x080253f0)
+            assert fw.call(sym("mode_pairing"), mode) == expected
+            fw.call(sym("mark_paired"))
             paired = bytearray([value]) * 4
             if slot is not None and value in (0, 2, 255):
                 paired[slot] = 1
             assert fw.cpu.mem_read(states, 4) == paired
-            fw.call(0x080254a0)
+            fw.call(sym("reset_current_pairing"))
             if slot is not None:
                 paired[slot] = 2
             assert fw.cpu.mem_read(states, 4) == paired
