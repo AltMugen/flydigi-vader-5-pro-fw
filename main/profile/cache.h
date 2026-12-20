@@ -1,13 +1,8 @@
 #ifndef MAIN_CACHE_H
 #define MAIN_CACHE_H
 
+#include "mapping/format.h"
 #include <stdint.h>
-
-enum {
-    MAPPING_CAPACITY = 4096,
-    MAPPING_HEADER = 4,
-    MAPPING_PAYLOAD = MAPPING_CAPACITY - MAPPING_HEADER,
-};
 
 enum {
     MAP_OK = 0,

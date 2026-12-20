@@ -6,6 +6,13 @@
 
 /* XMUL has a 24-byte global header followed by one or more slots.
  * Multi-byte fields can occur at odd offsets after the first layer. */
+/* A stored mapping: a four-byte header, then the payload. */
+enum {
+    MAPPING_CAPACITY = 4096,
+    MAPPING_HEADER = 4,
+    MAPPING_PAYLOAD = MAPPING_CAPACITY - MAPPING_HEADER,
+};
+
 enum {
     XMUL_GLOBAL = 24,
     XMUL_SLOT = 4,

@@ -32,7 +32,6 @@ lighting/indication.c protocol/wake.h
 lighting/indication.c system/settings.h
 lighting/indication.c system/status.h
 mapping/engine.h input/inputs.h
-mapping/mapping.c profile/cache.h
 mapping/mapping.h input/inputs.h
 mapping/merge.c input/axis_math.h
 mapping/motion.c input/axis_math.h
