@@ -3,6 +3,7 @@
 #include "display/display.h"
 #include "display/dock_state.h"
 #include "display/link.h"
+#include "display/policy.h"
 #include "driver/delay.h"
 #include "lighting/animation.h"
 #include "lighting/record.h"
@@ -11,17 +12,6 @@
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
-
-/* What the lights stand for. Also kept in DeviceStatus.extra. */
-typedef enum {
-    IND_IDLE,
-    IND_DOCK_CONNECTED,
-    IND_CHARGING,
-    IND_CHARGING_LOW,
-    IND_DOCK_CHARGING,
-    IND_DOCK_LIGHTS,
-    IND_UNSET
-} IndicationMode;
 
 /* What send_indication() is given. */
 typedef enum {
@@ -42,25 +32,7 @@ enum {
     REFRESH_DELAY = 2          /* passes of indication_update() before the colours go out */
 };
 
-static const uint8_t display_for_mode[IND_UNSET] = {
-    [IND_IDLE] = DISPLAY_IDLE,          [IND_DOCK_CONNECTED] = DISPLAY_OFF,
-    [IND_CHARGING] = DISPLAY_PROFILE,   [IND_CHARGING_LOW] = DISPLAY_PROFILE,
-    [IND_DOCK_CHARGING] = DISPLAY_DOCK, [IND_DOCK_LIGHTS] = DISPLAY_DOCK,
-};
-
 static Indication status;
-
-static int profile_active(const DeviceStatus *state)
-{
-    if (!state->active && state->charging)
-        return 0;
-    return state->link == LINK_CONNECTED || (on_dongle(state->mode) && !state->transport);
-}
-
-static int dock_lights(uint8_t mode)
-{
-    return mode == IND_DOCK_CHARGING || mode == IND_DOCK_LIGHTS;
-}
 
 /* Return true when the caller still has to issue the pairing indication. */
 static _Bool scan_unless_pairing(uint8_t started)
@@ -123,7 +95,7 @@ static void update_animation(void)
 {
     const DeviceStatus *state = device_status();
     uint8_t mode = status.mode;
-    if (!profile_active(state) || dock_lights(mode) || status.override.active ||
+    if (!policy_profile_active(state) || policy_dock_lights(mode) || status.override.active ||
         status.transition.active) {
         status.animation.loaded = 0;
         return;
@@ -271,36 +243,12 @@ static void read_dock_events(void)
     while (dock_state_take_event(&lights)) {
         if (!lights)
             continue;
-        if (dock_lights(status.mode)) {
+        if (policy_dock_lights(status.mode)) {
             status.refresh.pending = REFRESH_PASSES;
             status.refresh.defer = REFRESH_DELAY;
         }
         indication_available(dock_state()->frame);
     }
-}
-
-/* What to indicate for this dock and power state, and whether it counts as
- * charging on the dock. IND_UNSET leaves the indication as it is. */
-static IndicationMode choose_indication(const DockState *dock, const DeviceStatus *state,
-                                        bool *on_dock)
-{
-    bool holds_device = dock->first || dock->second;
-
-    *on_dock = false;
-    if (state->active) {
-        if (dock->active) {
-            *on_dock = true;
-            if (dock->connected)
-                return IND_DOCK_CONNECTED;
-            return holds_device ? IND_DOCK_CHARGING : IND_CHARGING;
-        }
-        return state->charging && state->transport ? IND_CHARGING_LOW : IND_CHARGING;
-    }
-    if (dock->active && dock->connected)
-        return IND_DOCK_CONNECTED;
-    if (dock->active && holds_device)
-        return IND_DOCK_LIGHTS;
-    return state->charging ? IND_IDLE : IND_UNSET;
 }
 
 static void update_dock(void)
@@ -329,20 +277,6 @@ static bool advance_transition(void)
         status.transition.locked = 0;
     }
     return false;
-}
-
-/* What the display shows when nothing overrides it. */
-static uint8_t choose_display(uint8_t mode, const DeviceStatus *state)
-{
-    if (mode == IND_DOCK_CONNECTED)
-        return DISPLAY_OFF;
-    if (dock_lights(mode))
-        return DISPLAY_DOCK;
-    if (profile_active(state))
-        return DISPLAY_PROFILE;
-    if (mode == IND_UNSET)
-        mode = state->extra;
-    return mode < IND_UNSET ? display_for_mode[mode] : DISPLAY_PROFILE;
 }
 
 static void apply_display_choice(void)
