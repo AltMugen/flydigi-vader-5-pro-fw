@@ -33,8 +33,7 @@ static const LevelPoint strong_levels[13] = {
 enum { LEVEL_POINTS = ARRAY_SIZE(weak_levels) };
 _Static_assert(ARRAY_SIZE(strong_levels) == LEVEL_POINTS, "both grips have as many level points");
 
-/* Not inlined: the emulator test calls it by name. */
-__attribute__((noinline)) static uint8_t grip_level(Side side, uint8_t level)
+static uint8_t grip_level(Side side, uint8_t level)
 {
     const LevelPoint *curve = side == LEFT ? weak_levels : strong_levels;
     if (!level)

@@ -214,6 +214,55 @@ static void check_inactive(void)
     expect_span(0, 400, 0, 0, "host returns");
 }
 
+/* A point of what a grip motor is given for the level a host asks for. */
+typedef struct {
+    uint8_t asked, given;
+} GripPoint;
+
+/* The points of the factory tables: the left grip, the weak motor, and the
+ * right one, the strong motor. Between two points the level is interpolated
+ * and rounded to the nearest. */
+static const GripPoint weak_points[] = {
+    {0, 0},     {15, 73},   {31, 83},   {46, 88},   {61, 98},   {77, 113},  {92, 120},
+    {107, 126}, {121, 135}, {138, 144}, {153, 153}, {204, 184}, {255, 214},
+};
+
+static const GripPoint strong_points[] = {
+    {0, 0},     {15, 104},  {31, 120},  {46, 134},  {61, 142},  {77, 152},  {92, 162},
+    {107, 172}, {121, 179}, {138, 187}, {153, 194}, {204, 218}, {255, 242},
+};
+
+static unsigned grip_expected(const GripPoint *points, unsigned level)
+{
+    if (!level)
+        return points[0].given;
+    unsigned i = 1;
+    while (level > points[i].asked)
+        ++i;
+    unsigned span = points[i].asked - points[i - 1].asked;
+    unsigned rise = points[i].given - points[i - 1].given;
+    return points[i - 1].given + ((level - points[i - 1].asked) * rise + span / 2) / span;
+}
+
+static void check_grip_levels(void)
+{
+    /* Every level a host can ask for, on both grips at once. */
+    grips_silence();
+    grips_enable_rumble(LEFT, true);
+    grips_enable_rumble(RIGHT, true);
+    for (unsigned level = 0; level <= 255; ++level) {
+        const uint8_t asked[SIDES] = {level, level};
+        uint8_t out[SIDES][STEP_SAMPLES];
+        grips_update(asked, true, false, out);
+        if (left != grip_expected(weak_points, level) ||
+            right != grip_expected(strong_points, level)) {
+            printf("grip level %u: motors are %u, %u\n", level, left, right);
+            exit(1);
+        }
+    }
+    grips_silence();
+}
+
 int main(void)
 {
     uint16_t size = 0;
@@ -228,6 +277,7 @@ int main(void)
     check_rumble();
     check_pulses();
     check_inactive();
-    puts("Host rumble, pulses, the long cue and a missing host passed");
+    check_grip_levels();
+    puts("Host rumble, pulses, the long cue, a missing host and the grip levels passed");
     return 0;
 }

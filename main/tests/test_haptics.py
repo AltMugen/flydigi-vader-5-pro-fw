@@ -285,7 +285,9 @@ def check_grip_output(fw):
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])
 
-    levels = tuple(fw.call(sym("grip_level"), side, raw) for side, raw in enumerate((80, 160)))
+    # What the weak and the strong level table give for 80 and 160.
+    # tests/native/test_haptics.c checks the tables themselves.
+    levels = (114, 197)
     for feedback, locked in ((0, 0), (1, 1), (1, 0)):
         assert update((1, 1), feedback, locked) == [80, 80, 160, 160]
         assert writes == [levels if feedback and not locked else (0, 0)]
