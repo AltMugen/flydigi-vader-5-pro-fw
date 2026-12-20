@@ -2,6 +2,7 @@
 #define MAIN_CHANGES_H
 
 #include "settings.h"
+#include "input/calibration.h"
 #include "storage/records.h"
 #include <stdbool.h>
 
@@ -47,5 +48,11 @@ int enqueue_change(const Change *change);
 void reset_config(uint8_t mask);
 void flush_changes(void);
 void process_config_requests(void);
+
+/* Shared by the files of the settings manager. */
+void enqueue_mapping(void);
+void local_edit_init(void);
+void edit_mapping(const LocalEdit *edit);
+const GyroRecord *published_gyro(void);
 
 #endif

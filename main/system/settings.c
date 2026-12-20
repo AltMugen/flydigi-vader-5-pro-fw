@@ -37,7 +37,6 @@ enum {
 };
 
 static SettingsManager manager;
-static uint8_t saved_targets[8];
 
 static LinkState link;
 static Settings config;
@@ -117,107 +116,6 @@ static void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_
     }
 }
 
-/* GPA6 RAM IDs select complete snapshots. Flash keys identify individual
- * records and include a slot number for mapping, lighting and motors. */
-static uint16_t read_current(CurrentRecord kind, uint8_t *out, uint16_t capacity)
-{
-    uint16_t size;
-    if (!out || !capacity)
-        return 0;
-
-    switch (kind) {
-        case CURRENT_LINK:
-            if (capacity < sizeof(link))
-                break;
-            memcpy(out, &link, sizeof(link));
-            return sizeof(link);
-        case CURRENT_SETTINGS:
-            if (capacity < sizeof(config))
-                break;
-            memcpy(out, &config, sizeof(config));
-            return sizeof(config);
-        case CURRENT_DEVICE:
-            if (capacity < sizeof(device))
-                break;
-            memcpy(out, &device, sizeof(device));
-            return sizeof(device);
-        case CURRENT_STICKS:
-            if (capacity < sizeof(sticks))
-                break;
-            memcpy(out, &sticks, sizeof(sticks));
-            return sizeof(sticks);
-        case CURRENT_LIGHTING:
-            size = lighting_size();
-            if (!size || capacity < size)
-                break;
-            memcpy(out, lighting_data(), size);
-            return size;
-        case CURRENT_MAPPING:
-            size = cache_size();
-            if (!size || capacity < size)
-                break;
-            memcpy(out, cache_data(), size);
-            return size;
-        case CURRENT_HAPTICS:
-            if (capacity < 2 * sizeof(haptics))
-                break;
-            memcpy(out, &haptics, sizeof(haptics));
-            memcpy(out + sizeof(haptics), haptic_overrides(), sizeof(haptics));
-            return 2 * sizeof(haptics);
-        case CURRENT_GYRO:
-            if (capacity < sizeof(live_gyro))
-                break;
-            memcpy(out, &live_gyro, sizeof(live_gyro));
-            return sizeof(live_gyro);
-    }
-    return 0;
-}
-
-static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
-{
-    uint16_t size = 0;
-    const void *record;
-    if (!out || !capacity)
-        return 0;
-    switch (key) {
-        case KEY_MAPPING ... KEY_LIGHTING - 1:
-            record = default_mapping(&size);
-            break;
-        case KEY_LIGHTING ... KEY_SLOT - 1:
-            record = default_lighting(device.model, &size);
-            break;
-        case KEY_AUDIO ... KEY_MODE - 1:
-            record = default_audio(&size);
-            break;
-        case KEY_GLOBAL:
-            record = default_global(&size);
-            break;
-        default:
-            return 0;
-    }
-    if (!record || !size || size > capacity)
-        return 0;
-    memcpy(out, record, size);
-    return size;
-}
-
-static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t capacity,
-                             uint8_t *written, uint8_t source)
-{
-    uint8_t id = 0;
-    uint16_t chunks = 0;
-    if (capacity < 5 || !size || transfer_start(size, &id, &chunks))
-        return 0xff;
-    out[0] = id;
-    out[1] = chunks;
-    out[2] = chunks >> 8;
-    out[3] = size;
-    out[4] = size >> 8;
-    *written = 5;
-    trace_log("mbx U BlbDS %c r%u id%u", source, key, id);
-    return 0;
-}
-
 int enqueue_change(const Change *change)
 {
     if (manager.count >= CHANGE_CAPACITY)
@@ -281,7 +179,7 @@ void load_settings(void)
     memset(&manager, 0, sizeof(manager));
     manager.loading = true;
     mapping_pending = true;
-    memset(saved_targets, 0xff, sizeof(saved_targets));
+    local_edit_init();
     link.battery_step = 5;
 
     config.mode = boot_mode();
@@ -464,6 +362,11 @@ const GyroRecord *gyro_record(void)
     return &gyro;
 }
 
+const GyroRecord *published_gyro(void)
+{
+    return &live_gyro;
+}
+
 void publish_gyro(const GyroRecord *record)
 {
     if (record)
@@ -481,7 +384,7 @@ static void cancel_write(RecordId key)
     }
 }
 
-static void enqueue_mapping(void)
+void enqueue_mapping(void)
 {
     uint8_t slot = cache_slot();
     const uint8_t *data = cache_data();
@@ -816,160 +719,6 @@ static void reset_settings(uint8_t mask)
     queue_event(1, 0x30, mask, 0, NULL, 0);
 }
 
-static bool patch_ok(int rc)
-{
-    if (rc) {
-        trace_log("mbx F MpPatErr rc%d", rc);
-        return false;
-    }
-    return true;
-}
-
-static int edit_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
-                       uint8_t target)
-{
-    trace_log("mbx F MpSimpleReq %u>%u", source, target);
-    int rc = xmul_set_button(data, size, limit, source, target, 0);
-    if (rc)
-        return rc;
-    trace_log("mbx F MpSimple %u>%u", source, target);
-    if (source >= STANDARD_KEYS && source < LOCAL_KEYS)
-        saved_targets[source - STANDARD_KEYS] = target;
-    return 0;
-}
-
-static int check_turbo_binding(Binding binding, uint8_t source)
-{
-    if (binding == BINDING_TURBO)
-        return 0;
-    trace_log("mbx F MpTurboSkip s%u k%d", source, binding);
-    return -1;
-}
-
-static void edit_mapping(const LocalEdit *edit)
-{
-    uint8_t slot = edit->slot;
-    if ((cache_slot() != slot || !cache_active()) && cache_load(slot)) {
-        trace_log("mbx F MpPatErr load");
-        return;
-    }
-
-    uint8_t *record = cache_data();
-    unsigned limit = cache_capacity();
-    uint16_t total = cache_size();
-    bool header_fits = true;
-    if (total < MAPPING_HEADER)
-        header_fits = false;
-    if (limit < MAPPING_HEADER)
-        header_fits = false;
-    if (!header_fits) {
-        trace_log("mbx F MpPatErr hdr sz%u", total);
-        return;
-    }
-
-    uint8_t *data = record + MAPPING_HEADER;
-    unsigned size = total - MAPPING_HEADER;
-    limit -= MAPPING_HEADER;
-    uint8_t source = edit->source;
-    uint8_t target = edit->target;
-    bool pulse = false, turbo = false;
-    int rc;
-
-    switch (edit->operation) {
-        case LOCAL_EDIT_BUTTON:
-            rc = edit_button(data, &size, limit, source, target);
-            break;
-        case LOCAL_EDIT_TURBO: {
-            Binding binding = BINDING_NONE;
-            uint8_t button = target;
-            if (source >= LOCAL_KEYS) {
-                trace_log("mbx F MpPatErr turbo src%u", source);
-                return;
-            }
-            bool extra = source >= STANDARD_KEYS;
-            if (extra) {
-                /* An extra button needs its last usable target when toggling turbo. */
-                unsigned index = source - STANDARD_KEYS;
-                if (!xmul_binding(data, size, source, &binding, &button) &&
-                    (binding == BINDING_BUTTON || binding == BINDING_TURBO) &&
-                    button < STANDARD_KEYS) {
-                    saved_targets[index] = button;
-                } else {
-                    button = saved_targets[index];
-                    if (button >= STANDARD_KEYS) {
-                        trace_log("mbx F MpTurboMiss s%u", source);
-                        return;
-                    }
-                }
-            } else if (button >= STANDARD_KEYS) {
-                trace_log("mbx F MpPatErr turbo tgt%u", button);
-                return;
-            }
-            if (extra) {
-                trace_log("mbx F MpTurboReq %u>%u", source, button);
-                if (binding == BINDING_BUTTON)
-                    turbo = true;
-                else if (check_turbo_binding(binding, source) != 0)
-                    return;
-            } else {
-                trace_log("mbx F MpTurboReq %u>%u", source, button);
-                xmul_binding(data, size, source, &binding, NULL);
-                if (binding != BINDING_TURBO)
-                    turbo = true;
-            }
-            if (turbo)
-                rc = xmul_set_turbo(data, &size, limit, source, button);
-            else
-                rc = xmul_set_button(data, &size, limit, source, button, 0);
-            if (!rc) {
-                trace_log("mbx F MpTurbo %u>%u %s", source, button, turbo ? "on" : "off");
-                pulse = true;
-            }
-            break;
-        }
-        case LOCAL_EDIT_STICK:
-            if (source >= LOCAL_KEYS || target >= 8) {
-                trace_log("mbx F MpPatErr joy s%u t%u", source, target);
-                return;
-            }
-            trace_log("mbx F MpJoyReq %u>d%u", source, target);
-            rc = xmul_set_stick(data, &size, limit, source, target);
-            if (!rc) {
-                if (source >= STANDARD_KEYS)
-                    saved_targets[source - STANDARD_KEYS] = 0xff;
-                trace_log("mbx F MpJoy %u>d%u", source, target);
-            }
-            break;
-        case LOCAL_EDIT_GRIP:
-            trace_log("mbx F MpGripReq %u", source);
-            rc = xmul_set_grip(data, &size, limit, source);
-            break;
-        default:
-            trace_log("mbx F MpPatErr op");
-            return;
-    }
-
-    if (!patch_ok(rc))
-        return;
-    seal_mapping(record, size);
-    if (cache_resize(slot, size + MAPPING_HEADER)) {
-        trace_log("mbx F MpPatErr commit");
-        return;
-    }
-    cache_schedule(slot, 10000);
-    notify_mapping();
-    enqueue_mapping();
-    if (pulse) {
-        if (turbo) {
-            Pulse feedback = {0, 128, 128, 200, 0, 1};
-            play_pulse(feedback);
-        } else {
-            Pulse feedback = {0, 128, 128, 200, 250, 2};
-            play_pulse(feedback);
-        }
-    }
-}
-
 static void change_mode(ChangeOp operation, uint8_t requested)
 {
     ModeChange change = resolve_mode(link.mode, requested);
@@ -1081,11 +830,6 @@ void device_update(Inputs *inputs)
     process_config_requests();
 }
 
-uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
-{
-    return read_current(kind, out, capacity);
-}
-
 uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uint16_t delay)
 {
     if (!data || !size)
@@ -1109,179 +853,4 @@ uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uin
         return 0;
     }
     return 1;
-}
-
-static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
-{
-    if (!out || !capacity)
-        return 0;
-
-    size_t size;
-    switch (key) {
-        case KEY_STICKS:
-            return read_named(STICK_KEY, out, capacity);
-        case KEY_IMU:
-            return read_named(IMU_KEY, out, capacity);
-        case KEY_FACTORY_STICKS:
-            return read_named(FACTORY_STICK_KEY, out, capacity);
-        case KEY_MAPPING ... KEY_LIGHTING - 1:
-        case KEY_LIGHTING ... KEY_SLOT - 1:
-            size = read_blob(key, out, capacity);
-            if (size)
-                return size;
-            return read_default(key, out, capacity);
-        case KEY_SLOT:
-            *out = config.slot;
-            return 1;
-        case KEY_AUDIO ... KEY_MODE - 1: {
-            const StorageKey *entry = storage_key(key);
-            if (!entry)
-                return 0;
-            size = read_named(entry->name, out, capacity);
-            if (size)
-                return size;
-            return read_default(key, out, capacity);
-        }
-        case KEY_GLOBAL: {
-            size = read_named(global_key, out, capacity);
-            if (size >= sizeof(config.global))
-                return sizeof(config.global);
-            uint16_t len = 0;
-            const void *preset = default_global(&len);
-            if (!preset || !len || len > capacity)
-                return 0;
-            memcpy(out, preset, len);
-            return len;
-        }
-        case KEY_MODE:
-            size = read_named(mode_key, out, capacity);
-            if (size)
-                return size;
-            *out = config.mode;
-            return 1;
-        default:
-            return 0;
-    }
-}
-
-/* Only the selected slot has a live copy. Stored reads accept any slot. */
-static uint16_t read_live(uint8_t key, uint8_t *out, uint16_t capacity)
-{
-    uint8_t slot = config.slot;
-    uint16_t size;
-    if (!out || !capacity)
-        return 0;
-
-    switch (key) {
-        case KEY_STICKS:
-            if (capacity < sizeof(sticks))
-                break;
-            memcpy(out, &sticks, sizeof(sticks));
-            return sizeof(sticks);
-        case KEY_IMU:
-            if (capacity < sizeof(live_gyro))
-                break;
-            memcpy(out, &live_gyro, sizeof(live_gyro));
-            return sizeof(live_gyro);
-        case KEY_LIGHTING ... KEY_SLOT - 1:
-            if (key != (uint8_t)(KEY_LIGHTING + slot))
-                break;
-            size = lighting_size();
-            if (!size || size > capacity)
-                break;
-            memcpy(out, lighting_data(), size);
-            return size;
-        case KEY_MAPPING ... KEY_LIGHTING - 1:
-            if (key != (uint8_t)(KEY_MAPPING + slot))
-                break;
-            size = cache_size();
-            if (!size || size > capacity)
-                break;
-            memcpy(out, cache_data(), size);
-            return size;
-        case KEY_AUDIO ... KEY_MODE - 1:
-            if (key != (uint8_t)(KEY_AUDIO + slot) || capacity < sizeof(haptics))
-                break;
-            memcpy(out, &haptics, sizeof(haptics));
-            return sizeof(haptics);
-        case KEY_SLOT:
-            *out = slot;
-            return 1;
-        case KEY_MODE:
-            *out = config.mode;
-            return 1;
-        case KEY_GLOBAL:
-            if (capacity < sizeof(config.global))
-                break;
-            memcpy(out, &config.global, sizeof(config.global));
-            return sizeof(config.global);
-        default:
-            break;
-    }
-    return 0;
-}
-
-static bool has_record_key(const uint8_t *request)
-{
-    if (request[3] < 3)
-        return false;
-    return true;
-}
-
-/* F, R and B identify flash records, live records and whole snapshots
- * respectively in the transfer log. The reply describes the queued blob. */
-uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
-                      uint8_t capacity, uint8_t *written)
-{
-    *written = 0;
-    switch (op) {
-        case 0x41: {
-            uint16_t limit = 0;
-            if (request[3] < 3)
-                return 0xfd;
-            uint8_t *data = transfer_buffer(&limit);
-            if (!data)
-                return 0xff;
-            uint8_t key = request[6];
-            uint16_t bytes = read_stored(key, data, limit);
-            return dispatch_blob(bytes, key, out, capacity, written, 'F');
-        }
-        case 0x42:
-            if (!has_record_key(request))
-                return 0xfd;
-            return transfer_commit(request[6]) ? 0xff : 0;
-        case 0x43:
-            if (!has_record_key(request))
-                return 0xfd;
-            return transfer_abort(request[6]) ? 0xff : 0;
-        case 0x44:
-            if (request[3] < 5)
-                return 0xfd;
-            return transfer_retry(request[6], request[7] | request[8] << 8) ? 0xff : 0;
-        case 0x46: {
-            uint16_t limit = 0;
-            if (has_record_key(request)) {
-                uint8_t *data = transfer_buffer(&limit);
-                if (!data)
-                    return 0xff;
-                uint8_t key = request[6];
-                uint16_t bytes = read_live(key, data, limit);
-                return dispatch_blob(bytes, key, out, capacity, written, 'R');
-            }
-            return 0xfd;
-        }
-        case 0x47: {
-            uint16_t limit = 0;
-            if (!has_record_key(request))
-                return 0xfd;
-            uint8_t *data = transfer_buffer(&limit);
-            if (!data)
-                return 0xff;
-            uint8_t key = request[6];
-            uint16_t bytes = read_current(key, data, limit);
-            return dispatch_blob(bytes, key, out, capacity, written, 'B');
-        }
-        default:
-            return 0xfe;
-    }
 }
