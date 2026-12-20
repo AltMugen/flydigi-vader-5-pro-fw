@@ -93,6 +93,56 @@ def check_factory(fw):
     print("Factory request validation, independent motor queue and gyro mouse passed")
 
 
+def check_requests(fw):
+    calls = []
+    stage = 0
+
+    def expect(payload, reply, *made):
+        response = request(fw, sym("factory_command"), 0xfa, bytes(payload))
+        if reply is None:
+            assert response is None
+        elif isinstance(reply, int):
+            assert response[:3] == bytes([0, 0, reply])
+        else:
+            assert response[:4] == bytes([1, 0]) + bytes(reply)
+        assert calls == list(made)
+        calls.clear()
+
+    for name, nargs in (("set_startup_stage", 1), ("factory_set_raw_axes", 1),
+                        ("request_calibration_cancel", 0), ("factory_mouse_reset", 0),
+                        ("factory_queue_command", 2), ("factory_queue_motors", 4)):
+        fw.stub(sym(name), lambda *args, name=name: calls.append((name,) + args), nargs)
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.stub(sym("startup_stage"), lambda: stage, 0)
+
+    expect([], 2)
+    expect([0, 9], [0, 0], ("set_startup_stage", 2))
+    expect([1], [1, 0], ("factory_set_raw_axes", 0), ("request_calibration_cancel",),
+           ("factory_mouse_reset",), ("set_startup_stage", 0))
+    expect([2], 2)
+    for value in (0, 3):
+        expect([2, value], 1)
+    expect([2, 1], 5)
+    stage = 2
+    expect([2, 1], [2, 1], ("factory_queue_command", 2, 1))
+    expect([2, 2], None, ("factory_queue_command", 2, 2))
+    for op in (3, 4):
+        expect([op], 2)
+        expect([op, 4, 9], [op, 4], ("factory_queue_command", op, 4))
+    expect([3, 5], 1)
+    expect([4, 5], [4, 5], ("factory_queue_command", 4, 5))
+    expect([5, 9], [5, 0], ("factory_queue_command", 5, 0))
+    for payload in ([6], [6, 1, 2]):
+        expect(payload, 2)
+    stage = 0
+    expect([6, 1], 5)
+    expect([7, 1, 2, 3], 2)
+    expect([7, 1, 2, 3, 4, 5], None, ("factory_queue_motors", 1, 2, 3, 4))
+    for op in (8, 0xff):
+        expect([op], 3)
+    print("Factory operations, their lengths, values and the stage they need passed")
+
+
 def check_model(fw):
     sent = []
     capacity = 0
@@ -127,5 +177,5 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
-    for check in (check_control, check_factory, check_model):
+    for check in (check_control, check_factory, check_requests, check_model):
         check(Firmware(image))
