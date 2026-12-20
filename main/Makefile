@@ -98,6 +98,8 @@ INPUT_ALONE := $(wildcard input/*.c) tests/native/trace.c tests/native/board.c
 $(NATIVE)/test_shortcuts: input/shortcuts.c input/remap.c
 $(NATIVE)/test_calibration: $(INPUT_ALONE)
 $(NATIVE)/test_lighting: $(wildcard lighting/*.c)
+$(NATIVE)/test_mapping: $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
+                         tests/native/trace.c
 $(NATIVE)/test_haptics: $(wildcard haptics/*.c) profile/defaults.c tests/native/trace.c
 $(NATIVE)/test_%: tests/native/test_%.c FORCE
 	@mkdir -p $(@D)
