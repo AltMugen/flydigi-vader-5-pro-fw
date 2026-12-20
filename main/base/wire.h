@@ -33,4 +33,10 @@ static inline uint8_t frame_checksum(const uint8_t *frame)
     return sum;
 }
 
+/* Closes a REPORT_SIZE frame once its command and payload are in place. */
+static inline void finish_frame(uint8_t *frame)
+{
+    frame[REPORT_SIZE - 1] = frame_checksum(frame);
+}
+
 #endif

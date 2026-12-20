@@ -21,6 +21,13 @@ static inline uint32_t integer_sqrt(uint32_t value)
     return root;
 }
 
+/* The magnitude of an axis value. INT16_MIN gives 32768, which is why the
+ * result is unsigned. */
+static inline uint16_t abs16(int16_t value)
+{
+    return value < 0 ? (uint16_t)-(int32_t)value : (uint16_t)value;
+}
+
 static inline int16_t clamp_axis(int32_t value)
 {
     if (value > INT16_MAX)
