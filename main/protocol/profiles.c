@@ -2,9 +2,9 @@
 #include "command.h"
 #include "transport.h"
 #include "log.h"
-#include "storage/cache.h"
+#include "profile/cache.h"
 #include "storage/crc.h"
-#include "storage/current.h"
+#include "profile/current.h"
 #include "system/settings.h"
 #include <string.h>
 

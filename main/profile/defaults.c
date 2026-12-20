@@ -1,4 +1,4 @@
-#include "profile.h"
+#include "defaults.h"
 #include <stddef.h>
 
 _Static_assert(sizeof(GlobalConfig) == 80, "global configuration");

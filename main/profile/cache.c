@@ -1,7 +1,7 @@
 #include "cache.h"
-#include "crc.h"
-#include "profile.h"
-#include "records.h"
+#include "storage/crc.h"
+#include "defaults.h"
+#include "storage/records.h"
 #include <string.h>
 
 typedef struct {

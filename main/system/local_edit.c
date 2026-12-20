@@ -5,7 +5,7 @@
 #include "mapping/mapping.h"
 #include "mapping/xmul.h"
 #include "protocol/profiles.h"
-#include "storage/cache.h"
+#include "profile/cache.h"
 #include <stdbool.h>
 #include <string.h>
 

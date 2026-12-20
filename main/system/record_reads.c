@@ -7,8 +7,8 @@
 #include "input/calibration.h"
 #include "protocol/diagnostics.h"
 #include "protocol/transfer.h"
-#include "storage/cache.h"
-#include "storage/current.h"
+#include "profile/cache.h"
+#include "profile/current.h"
 #include "storage/records.h"
 #include <stdbool.h>
 #include <stddef.h>

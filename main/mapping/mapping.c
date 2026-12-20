@@ -1,6 +1,6 @@
 #include "mapping.h"
 #include "engine.h"
-#include "storage/cache.h"
+#include "profile/cache.h"
 #include "base/trace.h"
 
 static uint8_t loaded;

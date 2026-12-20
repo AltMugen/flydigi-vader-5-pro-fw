@@ -4,7 +4,7 @@
 #include "driver/delay.h"
 #include "protocol/dock.h"
 #include "protocol/wake.h"
-#include "storage/current.h"
+#include "profile/current.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <string.h>

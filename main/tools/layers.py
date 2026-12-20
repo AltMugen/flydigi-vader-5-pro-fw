@@ -4,8 +4,10 @@
     board     startup driver          registers, pins, clocks
     core      input mapping haptics   arithmetic over plain data
               lighting
-    services  storage usb             flash records, the update loader
-    app       system protocol         state machines, commands, the scheduler
+    services  storage usb             flash records by key, the update loader
+    app       profile system protocol what the records hold and their live
+                                      copies, state machines, commands, the
+                                      scheduler
 
 Anything may include base, and base includes none of the others. A board
 file may include board files. A core directory includes nothing but
@@ -26,7 +28,7 @@ LAYERS = {
     "board": ("startup", "driver"),
     "core": ("input", "mapping", "haptics", "lighting"),
     "services": ("storage", "usb"),
-    "app": ("system", "protocol"),
+    "app": ("profile", "system", "protocol"),
 }
 LAYER = {directory: layer for layer, directories in LAYERS.items() for directory in directories}
 # The chip's and the libraries' headers, by the prefix of their names.

@@ -27,16 +27,16 @@ lighting/display.c system/settings.h
 lighting/display.c system/status.h
 lighting/display.h input/inputs.h
 lighting/indication.c driver/delay.h
+lighting/indication.c profile/current.h
 lighting/indication.c protocol/dock.h
 lighting/indication.c protocol/wake.h
-lighting/indication.c storage/current.h
 lighting/indication.c system/settings.h
 lighting/indication.c system/status.h
+lighting/palette.c profile/defaults.h
 lighting/palette.c storage/crc.h
-lighting/palette.c storage/profile.h
-lighting/presets.c storage/profile.h
+lighting/presets.c profile/defaults.h
 mapping/engine.h input/inputs.h
-mapping/mapping.c storage/cache.h
+mapping/mapping.c profile/cache.h
 mapping/mapping.h input/inputs.h
 mapping/merge.c input/axis_math.h
 mapping/motion.c input/axis_math.h
@@ -46,6 +46,3 @@ startup/interrupts.c usb/hardware.h
 startup/main.c system/boot.h
 startup/main.c system/scheduler.h
 startup/main.c system/status.h
-storage/convert.c mapping/format.h
-storage/lighting.c system/device.h
-storage/records.c system/device.h

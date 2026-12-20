@@ -19,7 +19,7 @@ LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 
 # Every source under these directories is part of the firmware. The libraries
 # contribute only the files named here.
-DIRS := base startup driver system usb storage input haptics lighting mapping protocol
+DIRS := base startup driver system usb storage profile input haptics lighting mapping protocol
 SOURCES := $(sort $(wildcard $(addsuffix /*.c,$(DIRS)) $(addsuffix /*.S,$(DIRS))))
 SPL_MODULES := stm32f10x_adc stm32f10x_dma stm32f10x_exti stm32f10x_flash stm32f10x_gpio \
                stm32f10x_iwdg stm32f10x_pwr stm32f10x_spi stm32f10x_tim stm32f10x_usart misc

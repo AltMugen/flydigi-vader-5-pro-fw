@@ -1,4 +1,4 @@
-#include "storage/profile.h"
+#include "profile/defaults.h"
 #include <stddef.h>
 
 /* These model-specific presets are bare LGHT records. */

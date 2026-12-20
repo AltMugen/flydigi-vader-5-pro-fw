@@ -2,7 +2,7 @@
 #define MAIN_SETTINGS_H
 
 #include "input/shortcuts.h"
-#include "storage/profile.h"
+#include "profile/defaults.h"
 
 typedef struct {
     uint8_t mode, slot;

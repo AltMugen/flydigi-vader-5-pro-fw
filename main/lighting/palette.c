@@ -1,6 +1,6 @@
 #include "animation.h"
 #include "storage/crc.h"
-#include "storage/profile.h"
+#include "profile/defaults.h"
 #include <stddef.h>
 #include <string.h>
 

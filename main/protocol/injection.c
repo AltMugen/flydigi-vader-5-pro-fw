@@ -9,7 +9,7 @@
 #include "haptics/pulse.h"
 #include "input/calibration.h"
 #include "mapping/mapping.h"
-#include "storage/current.h"
+#include "profile/current.h"
 #include "system/power.h"
 #include "system/settings.h"
 #include "system/status.h"
