@@ -29,7 +29,6 @@ void mapping_info(MappingInfo *info);
 void mapping_reload(const MappingRequest *request);
 void mapping_enqueue(uint8_t slot, const uint8_t *record, uint16_t size);
 void mapping_drain(void);
-void select_feedback(const FeedbackSources *sources, Feedback *out);
 int apply_mapping(Controls *controls, uint16_t elapsed);
 
 #endif

@@ -242,7 +242,6 @@ void activate_action(const MappingConfig *config, MappingRuntime *rt, const Acti
                      ActionQueue *queue, uint8_t source, _Bool pulse, uint16_t elapsed);
 void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Action *action,
                        ActionQueue *queue, uint8_t source);
-void start_turbo(uint8_t key, uint16_t interval, MappingRuntime *rt);
 void clear_turbo(MappingRuntime *rt);
 void run_turbo(MappingRuntime *rt, uint32_t elapsed);
 void add_turbo_owner(uint8_t key, uint16_t interval, MappingRuntime *rt, uint8_t source);

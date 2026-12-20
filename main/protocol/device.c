@@ -2,7 +2,7 @@
 #include "log.h"
 #include "system/device.h"
 #include "system/status.h"
-#include "mapping/patch.h"
+#include "mapping/mapping.h"
 #include "system/power.h"
 #include <string.h>
 #include <stddef.h>
@@ -36,7 +36,7 @@ static int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t si
     uint8_t versions[6];
     MappingInfo info;
     memset(versions, 0, sizeof(versions));
-    mapping_build_info(&info);
+    mapping_info(&info);
     uint16_t version = info.major * 100 + info.minor;
     versions[0] = GLOBAL_VERSION;
     versions[1] = 0;

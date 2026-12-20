@@ -91,3 +91,10 @@ int engine_load(const uint8_t *data, uint32_t size)
         return 6;
     return load_mapping(&mapping_config, data, size) ? 0 : 5;
 }
+
+const MappingVersion mapping_version = {1, 10, "Oct 30 2026 17:00:56", "standard", 16, 4};
+
+const MappingVersion *engine_version(void)
+{
+    return &mapping_version;
+}

@@ -7,7 +7,7 @@
 #include "input/calibration.h"
 #include "lighting/indication.h"
 #include "mapping/mapping.h"
-#include "mapping/patch.h"
+#include "mapping/xmul.h"
 #include "protocol/diagnostics.h"
 #include "protocol/events.h"
 #include "protocol/log.h"
@@ -830,7 +830,7 @@ static int edit_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t so
                        uint8_t target)
 {
     trace_log("mbx F MpSimpleReq %u>%u", source, target);
-    int rc = mapping_set_button(data, size, limit, source, target, 0);
+    int rc = xmul_set_button(data, size, limit, source, target, 0);
     if (rc)
         return rc;
     trace_log("mbx F MpSimple %u>%u", source, target);
@@ -891,7 +891,7 @@ static void edit_mapping(const LocalEdit *edit)
             if (extra) {
                 /* An extra button needs its last usable target when toggling turbo. */
                 unsigned index = source - STANDARD_KEYS;
-                if (!mapping_binding(data, size, source, &binding, &button) &&
+                if (!xmul_binding(data, size, source, &binding, &button) &&
                     (binding == BINDING_BUTTON || binding == BINDING_TURBO) &&
                     button < STANDARD_KEYS) {
                     saved_targets[index] = button;
@@ -914,14 +914,14 @@ static void edit_mapping(const LocalEdit *edit)
                     return;
             } else {
                 trace_log("mbx F MpTurboReq %u>%u", source, button);
-                mapping_binding(data, size, source, &binding, NULL);
+                xmul_binding(data, size, source, &binding, NULL);
                 if (binding != BINDING_TURBO)
                     turbo = true;
             }
             if (turbo)
-                rc = mapping_set_turbo(data, &size, limit, source, button);
+                rc = xmul_set_turbo(data, &size, limit, source, button);
             else
-                rc = mapping_set_button(data, &size, limit, source, button, 0);
+                rc = xmul_set_button(data, &size, limit, source, button, 0);
             if (!rc) {
                 trace_log("mbx F MpTurbo %u>%u %s", source, button, turbo ? "on" : "off");
                 pulse = true;
@@ -934,7 +934,7 @@ static void edit_mapping(const LocalEdit *edit)
                 return;
             }
             trace_log("mbx F MpJoyReq %u>d%u", source, target);
-            rc = mapping_set_stick(data, &size, limit, source, target);
+            rc = xmul_set_stick(data, &size, limit, source, target);
             if (!rc) {
                 if (source >= STANDARD_KEYS)
                     saved_targets[source - STANDARD_KEYS] = 0xff;
@@ -943,7 +943,7 @@ static void edit_mapping(const LocalEdit *edit)
             break;
         case LOCAL_EDIT_GRIP:
             trace_log("mbx F MpGripReq %u", source);
-            rc = mapping_set_grip(data, &size, limit, source);
+            rc = xmul_set_grip(data, &size, limit, source);
             break;
         default:
             trace_log("mbx F MpPatErr op");

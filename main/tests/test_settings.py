@@ -541,9 +541,9 @@ def check_local_edits(fw):
 
     fw.stub(sym("trace_log"), lambda: None, 0)
     fw.stub(sym("power_state"), lambda: 1, 0)
-    fw.stub(sym("mapping_set_button"), button, 6)
-    fw.stub(sym("mapping_binding"), binding, 5)
-    fw.stub(sym("mapping_set_turbo"), lambda data, size, limit, src, dst: events.append(("turbo", src, dst)) or 0, 5)
+    fw.stub(sym("xmul_set_button"), button, 6)
+    fw.stub(sym("xmul_binding"), binding, 5)
+    fw.stub(sym("xmul_set_turbo"), lambda data, size, limit, src, dst: events.append(("turbo", src, dst)) or 0, 5)
     fw.stub(sym("notify_mapping"), lambda: events.append("notify"), 0)
     fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
     fw.stub(sym("play_pulse"), lambda a, b, c: events.append(("pulse", b, c & 255)), 3)
