@@ -1,7 +1,10 @@
-#include "pairing.h"
-#include "settings.h"
-#include "status.h"
+#include "system/pairing.h"
+#include "system/settings.h"
+#include "system/status.h"
 #include "storage/records.h"
+
+/* A mode that pairs has a place in GlobalConfig.pairing. */
+enum { NO_PAIRING_SLOT = 0xff };
 
 static uint8_t pairing_slot(uint8_t mode)
 {
@@ -13,11 +16,12 @@ static uint8_t pairing_slot(uint8_t mode)
         case CONNECTION_FLASHPLAY:
             return 2;
         default:
-            return 0xff;
+            return NO_PAIRING_SLOT;
     }
 }
 
-static int uninitialized(uint8_t value)
+/* Flash that was never written, or was erased, holds neither state. */
+static bool uninitialized(uint8_t value)
 {
     return value == 0 || value == 0xff;
 }
@@ -27,11 +31,11 @@ void init_pairing(void)
     status_mode(settings()->mode);
     {
         GlobalConfig config = settings()->global;
-        uint8_t changed = 0;
+        bool changed = false;
         for (unsigned i = 0; i < sizeof(config.pairing); ++i) {
             if (uninitialized(config.pairing[i])) {
                 config.pairing[i] = PAIR_REQUESTED;
-                changed = 1;
+                changed = true;
             }
         }
         if (changed)
@@ -44,7 +48,7 @@ void init_pairing(void)
 uint8_t mode_pairing(uint8_t mode)
 {
     uint8_t slot = pairing_slot(mode);
-    if (slot == 0xff)
+    if (slot == NO_PAIRING_SLOT)
         return PAIRED;
     uint8_t value = settings()->global.pairing[slot];
     return uninitialized(value) ? PAIR_REQUESTED : value;
@@ -53,7 +57,7 @@ uint8_t mode_pairing(uint8_t mode)
 void mark_paired(void)
 {
     uint8_t slot = pairing_slot(device_status()->mode);
-    if (slot == 0xff)
+    if (slot == NO_PAIRING_SLOT)
         return;
     GlobalConfig config = settings()->global;
     uint8_t value = config.pairing[slot];
@@ -66,7 +70,7 @@ void mark_paired(void)
 void reset_mode_pairing(uint8_t mode)
 {
     uint8_t slot = pairing_slot(mode);
-    if (slot == 0xff)
+    if (slot == NO_PAIRING_SLOT)
         return;
     GlobalConfig config = settings()->global;
     config.pairing[slot] = PAIR_REQUESTED;

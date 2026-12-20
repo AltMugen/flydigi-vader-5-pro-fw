@@ -2,7 +2,7 @@
 #include "input/calibration.h"
 #include "display/indication.h"
 #include "protocol/signals.h"
-#include "settings.h"
+#include "system/live_records.h"
 
 /* What input/calibration.h asks the rest of the firmware for. */
 
