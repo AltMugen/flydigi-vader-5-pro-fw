@@ -9,6 +9,8 @@ MAIN_VERSION = field("DeviceInfo.main_version")
 SERIAL = field("DeviceInfo.serial")
 PAIRING = sym("board_pairing.c:pairing")
 OUTPUT = sym("board_output.c:output")
+DISPLAY = sym("display.c:display")
+DISPLAY_VALID = DISPLAY + field("DisplayState.valid")
 OUTPUT_MODE = OUTPUT + field("BoardOutput.mode")
 
 
@@ -137,10 +139,10 @@ def check_icons(fw):
     fw.call(sym("update_display"), 0)
     assert len(displays) == 2 and displays[0] == displays[1]
     assert displays[0][3] == 2
-    assert fw.cpu.mem_read(sym("sequence"), 4) == (49).to_bytes(4, "little")
+    assert fw.cpu.mem_read(DISPLAY + field("DisplayState.sequence"), 4) == (49).to_bytes(4, "little")
 
-    fw.cpu.mem_write(sym("display_mode"), b"\x01")
-    fw.cpu.mem_write(sym("display.c:forced"), b"\x01\x01")
+    for name in ("mode", "set", "forced"):
+        fw.cpu.mem_write(DISPLAY + field("DisplayState." + name), b"\x01")
     remote_power = 2
     for startup, active, charging, cable, transport, enabled, battery in (
             (0, 0, 0, 0, 1, 1, 0x26),
@@ -175,11 +177,11 @@ def check_poll(fw):
         fw.cpu.mem_write(PACKET, status(mode=mode, transport=transport, link=1))
         for ok in (0, 1):
             events.clear()
-            fw.cpu.mem_write(sym("display_valid"), b"\1")
+            fw.cpu.mem_write(DISPLAY_VALID, b"\1")
             fw.cpu.mem_write(BUFFER, b"!" * 8)
             assert fw.call(sym("poll_board"), BUFFER) == ok
             assert events == [("tx", 0), ("rx" if ok else 2, 0)]
-            assert fw.cpu.mem_read(sym("display_valid"), 1)[0] == ok
+            assert fw.cpu.mem_read(DISPLAY_VALID, 1)[0] == ok
             wake = bytes([7, 1, 5, 6, 1, 2, 3, 4]) if ok else b"!" * 8
             assert fw.cpu.mem_read(BUFFER, 8) == wake
     print("Board polling speed, wake data, counters and failure invalidation passed")
@@ -272,7 +274,7 @@ def check_lights(fw):
         feedback = report[8:] if enabled and not flags and not power else b"\0\0"
         fw.cpu.mem_write(BUFFER + field("DeviceStatus.flags"), bytes([flags]))
         fw.cpu.mem_write(OUTPUT_MODE, bytes([mode]))
-        fw.cpu.mem_write(sym("display_valid"), b"\1")
+        fw.cpu.mem_write(DISPLAY_VALID, b"\1")
         fw.cpu.mem_write(PACKET, b"!" * field("Inputs.output") + pending + b"\1")
         for ok in (False, True):
             calls.clear()
@@ -281,7 +283,7 @@ def check_lights(fw):
             assert calls == ["display", "tx", None if ok else pending, "rx" if ok else 2]
             state = report[1:8] + b"\1\1" + feedback if ok else b"!" * 8 + bytes(3)
             assert fw.cpu.mem_read(PACKET, field("Inputs.switches")) == state + bytes([enabled]) + pending + b"\0"
-            assert not fw.cpu.mem_read(sym("display_valid"), 1)[0]
+            assert not fw.cpu.mem_read(DISPLAY_VALID, 1)[0]
     calls.clear()
     fw.call(sym("lights_update"), 0)
     assert calls == ["display"]

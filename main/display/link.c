@@ -111,7 +111,7 @@ int startup_indicator(void)
             delay_ms(PROBE_INTERVAL_MS);
         }
     }
-    update_display(1);
+    update_display(true);
     uint16_t last = 0xffff;
     uint8_t matches = 0;
     WakeReport wake;
@@ -239,7 +239,7 @@ void lights_update(Inputs *inputs)
     }
     if (input)
         input->valid = 0;
-    update_display(0);
+    update_display(false);
     if (!input)
         return;
     input->valid = exchange_input(inputs);

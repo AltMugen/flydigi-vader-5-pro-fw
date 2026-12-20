@@ -1,5 +1,6 @@
 #include "display/board_output.h"
 #include "display/board_pairing.h"
+#include "display/display.h"
 #include "driver/monitor.h"
 #include "input/inputs.h"
 #include "protocol/control_claim.h"
@@ -51,6 +52,11 @@ static inline void layout_system(void)
     OFFSET(DeviceStatus, battery_level);
     OFFSET(DeviceStatus, flags);
     OFFSET(DeviceStatus, extra);
+    OFFSET(DisplayState, forced);
+    OFFSET(DisplayState, mode);
+    OFFSET(DisplayState, sequence);
+    OFFSET(DisplayState, set);
+    OFFSET(DisplayState, valid);
     SIZE(Inputs);
     OFFSET(Inputs, axes);
     OFFSET(Inputs, battery_level);
