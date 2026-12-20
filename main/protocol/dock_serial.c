@@ -54,8 +54,7 @@ void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t length)
     message[1] = 0xa5;
     message[2] = command;
     message[3] = length + 2;
-    if (length && data)
-        memcpy(message + 4, data, length);
+    memcpy(message + 4, data, length);
     message[length + 4] = sum_bytes(message + 2, length + 2);
     ++stats.sent;
     stats.last_sent = command;

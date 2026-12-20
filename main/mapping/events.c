@@ -113,8 +113,6 @@ void run_events(ActionQueue *queue, MappingRuntime *rt, MappingResult *out, uint
                         action.value = event->value;
                         break;
                     case ACTION_MOUSE:
-                        action.code = event->code;
-                        break;
                     case ACTION_MEDIA:
                         action.code = event->code;
                         break;

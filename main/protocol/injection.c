@@ -175,8 +175,8 @@ static uint8_t inject_mapping(uint8_t op, const uint8_t *data, uint8_t size, uin
         state.keys[1] = data[3];
         state.keys[2] = data[4];
         state.mouse_buttons = data[5];
-        state.dx = (int8_t)data[6];
-        state.dy = (int8_t)data[7];
+        state.dx = (int16_t)(int8_t)data[6];
+        state.dy = (int16_t)(int8_t)data[7];
         if (size >= 12)
             state.wheel = (int8_t)data[11];
         state.consumer_keys = data[8];

@@ -173,9 +173,9 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
         out->mouse_buttons = buttons;
         int dx = 0, dy = 0, wheel = 0;
         if (has_mouse && (result->mouse.dx || result->mouse.dy || result->mouse.wheel)) {
-            dx = result->mouse.dx;
-            dy = result->mouse.dy;
-            wheel = result->mouse.wheel;
+            dx = (int)result->mouse.dx;
+            dy = (int)result->mouse.dy;
+            wheel = (int)result->mouse.wheel;
         }
         if (has_analog &&
             (result->analog.move_x || result->analog.move_y || result->analog.scroll)) {

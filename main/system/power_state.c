@@ -151,7 +151,7 @@ void power_update(Inputs *inputs)
         return;
     }
 
-    poll_sleep_button(inputs ? inputs->controls.buttons.home : 0);
+    poll_sleep_button(inputs->controls.buttons.home);
     if (power_level() == POWER_SLEEP)
         return;
     disconnect_poll();

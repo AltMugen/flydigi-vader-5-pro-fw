@@ -11,7 +11,7 @@ static const volatile uint8_t adc_divisor[16] = {2,  4,  6,  8,   16,  32,  36, 
                                                  64, 72, 96, 120, 144, 168, 192, 216};
 
 /* Use the Cortex-M3 bit-band alias for atomic oscillator enables. */
-static void set_clock_bit(volatile uint32_t *reg, unsigned bit, FunctionalState state)
+static void set_clock_bit(const volatile uint32_t *reg, unsigned bit, FunctionalState state)
 {
     uintptr_t offset = (uintptr_t)reg - PERIPH_BASE;
     volatile uint32_t *alias = (volatile uint32_t *)(PERIPH_BB_BASE + 32 * offset);
@@ -105,12 +105,15 @@ void RCC_GetClocksFreq(RCC_ClocksTypeDef *clocks)
             mul = ((bits >> 18) | 16) + 1;
         else
             mul = (bits >> 18) + 2;
+        /* Both oscillators run at 8 MHz, so two arms expand to the same text. */
+        // NOLINTBEGIN(bugprone-branch-clone)
         if (!external)
             sys = (HSI_VALUE / 2) * mul;
         else if (RCC->CFGR & RCC_CFGR_PLLXTPRE)
             sys = (HSE_VALUE / 2) * mul;
         else
             sys = HSE_VALUE * mul;
+        // NOLINTEND(bugprone-branch-clone)
     }
     clocks->SYSCLK_Frequency = sys;
     uint32_t hclk = sys >> bus_shift[(RCC->CFGR >> 4) & 15];

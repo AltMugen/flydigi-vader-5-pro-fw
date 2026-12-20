@@ -321,7 +321,7 @@ static int rebuild_layer(uint8_t id)
             }
         } else {
             memset(layer.macros, 0, sizeof layer.macros);
-            memset(layer.macro_index, 0, sizeof layer.macro_index);
+            memset((void *)layer.macro_index, 0, sizeof layer.macro_index);
         }
 
         /* The zone section was added in XMUL 7. */

@@ -255,6 +255,9 @@ static void receive_control(void)
 uint8_t usb_control_out(void)
 {
     uint8_t state = usb_device->state;
+    /* The first and the last arm both stall. The order of the tests stays as
+     * it is so that the update path keeps its listing. */
+    // NOLINTNEXTLINE(bugprone-branch-clone)
     if (state == CONTROL_IN || state == CONTROL_LAST_IN) {
         state = CONTROL_STALLED;
     } else if (state == CONTROL_STATUS_OUT) {

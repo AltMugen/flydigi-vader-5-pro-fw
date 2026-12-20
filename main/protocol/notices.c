@@ -14,7 +14,7 @@ void queue_notice(const char *format, ...)
         return;
     va_list args;
     va_start(args, format);
-    vsnprintf(messages[write_index], sizeof messages[0], format, args);
+    (void)vsnprintf(messages[write_index], sizeof messages[0], format, args);
     va_end(args);
     write_index = (write_index + 1) % 8;
     ++count;

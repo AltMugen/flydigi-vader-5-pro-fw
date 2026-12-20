@@ -23,7 +23,7 @@ typedef struct __attribute__((packed)) {
 } GlobalConfig;
 
 typedef struct __attribute__((packed)) {
-    char magic[4];
+    char magic[4] __attribute__((nonstring));
     uint16_t version;
     uint32_t size;
     uint16_t checksum;

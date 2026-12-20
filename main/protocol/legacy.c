@@ -75,7 +75,7 @@ static void append_trace(const char *format, va_list args)
     uint8_t index = trace_write_index;
     trace_write_index = (trace_write_index + 1) % TRACE_COUNT;
     char line[TRACE_LENGTH];
-    vsnprintf(line, sizeof line, format, args);
+    (void)vsnprintf(line, sizeof line, format, args);
     int length = snprintf(messages[index], TRACE_LENGTH, "%s", line);
     if (length < 1 || length >= TRACE_LENGTH)
         length = TRACE_LENGTH - 1;
@@ -434,10 +434,7 @@ static uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *re
             s->last_received = last;
             return 0; /* The host reads both counters when it stops the stream. */
         }
-        case STREAM_DATA:
-            /* Only the device sends data frames. */
-            payload[1] = UNSUPPORTED;
-            break;
+        case STREAM_DATA: /* Only the device sends data frames. */
         default:
             payload[1] = UNSUPPORTED;
             break;

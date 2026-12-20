@@ -414,9 +414,7 @@ static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
 
 static void on_release(Press *press, const Shortcut *key, unsigned i, uint8_t count)
 {
-    if (key->trigger == SIMPLE_PRESS) {
-        reset_hold(press);
-    } else if (key->trigger == LONG_PRESS) {
+    if (key->trigger == SIMPLE_PRESS || key->trigger == LONG_PRESS) {
         reset_hold(press);
     } else {
         if (press->pressed) {

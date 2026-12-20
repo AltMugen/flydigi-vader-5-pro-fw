@@ -173,8 +173,6 @@ void scheduler_step(void)
                 power_idle();
                 break;
             case STATE_RUN:
-                run_gamepad(elapsed, 0, 0);
-                break;
             case STATE_RUN_ALT:
                 run_gamepad(elapsed, 0, 0);
                 break;

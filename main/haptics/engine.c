@@ -260,9 +260,8 @@ static bool maps_trigger(uint8_t mode)
 static uint8_t active_trigger(int mode)
 {
     uint8_t result = TRIGGER_OFF;
-    if (maps_trigger(mode) || mode == TRIGGER_WAVE)
-        result = mode;
-    else if (mode == TRIGGER_STREAM && motor_stream_active())
+    if (maps_trigger(mode) || mode == TRIGGER_WAVE ||
+        (mode == TRIGGER_STREAM && motor_stream_active()))
         result = mode;
     return result;
 }

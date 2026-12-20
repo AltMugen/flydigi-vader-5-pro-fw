@@ -39,8 +39,6 @@ static void schedule_release(ActionQueue *queue, const Action *action, uint8_t s
                 break;
             case ACTION_MOUSE:
             case ACTION_MEDIA:
-                init_release(&event, source, action->type, action->target);
-                break;
             /* Control targets share the event code byte with mouse and media keys. */
             case ACTION_TURBO:
             case ACTION_SHIFT:

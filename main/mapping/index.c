@@ -170,7 +170,7 @@ void clear_layer(void)
     layer.shift_key = KEY_COUNT;
     memset(layer.activators, 0, sizeof layer.activators);
     memset(layer.macros, 0, sizeof layer.macros);
-    memset(layer.macro_index, 0, sizeof layer.macro_index);
+    memset((void *)layer.macro_index, 0, sizeof layer.macro_index);
     for (int i = 0; i < KEY_COUNT; ++i) {
         layer.keys[i].flags = 0;
         layer.keys[i].consumed = 0;

@@ -66,6 +66,8 @@ void adc_configure(void)
     calibrate(ADC2);
 }
 
+/* The DMA channel writes through buffer. */
+// NOLINTNEXTLINE(readability-non-const-parameter)
 static inline void configure_dma(uint16_t *buffer, uint32_t count)
 {
     RCC_AHBPeriphClockCmd(RCC_AHBPeriph_DMA1, ENABLE);
