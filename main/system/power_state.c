@@ -10,6 +10,19 @@
 #include "display/indication.h"
 #include "storage/sleep.h"
 
+enum {
+    /* How long a mode change waits for the display to go dark. */
+    DISPLAY_OFF_TIMEOUT_MS = 50,
+    /* From cutting the board's power for a mode change to the restart. */
+    MODE_SWITCH_REBOOT_MS = 600,
+    /* Between parking the pins and leaving standby. */
+    STANDBY_EXIT_DELAY_MS = 200,
+    /* Seconds an empty battery is given before the controller sleeps. */
+    SHUTDOWN_GRACE_S = 5,
+    /* The battery counts as low at this level and below. */
+    LOW_BATTERY_LEVEL = 2,
+};
+
 static uint8_t low_power, previous_power, suspending, switching, waiting_display;
 static uint32_t deadline, display_sequence;
 static uint8_t was_connected, shutdown_seconds;
@@ -35,7 +48,7 @@ void notify_mode_change(uint8_t mode)
         return;
     switching = 1;
     waiting_display = 1;
-    deadline = ticks() + 50;
+    deadline = ticks() + DISPLAY_OFF_TIMEOUT_MS;
     display_sequence = start_display(DISPLAY_OFF);
     queue_mode_switch(mode);
     mute_output(1);
@@ -84,7 +97,7 @@ static inline void check_battery(uint8_t level)
     }
     if (!level) {
         if (!companion_powered()) {
-            shutdown_seconds = 5;
+            shutdown_seconds = SHUTDOWN_GRACE_S;
             set_power_level(POWER_CRITICAL);
             --shutdown_seconds;
             return;
@@ -92,9 +105,9 @@ static inline void check_battery(uint8_t level)
         if (power != POWER_ACTIVE)
             return;
     }
-    if (power == POWER_LOW && level > 2) {
+    if (power == POWER_LOW && level > LOW_BATTERY_LEVEL) {
         set_power_level(POWER_ACTIVE);
-    } else if (power == POWER_ACTIVE && level <= 2) {
+    } else if (power == POWER_ACTIVE && level <= LOW_BATTERY_LEVEL) {
         set_power_level(POWER_LOW);
     }
 }
@@ -126,7 +139,7 @@ static bool mode_switch_poll(void)
     waiting_display = 0;
     power_cut();
     remember_resume();
-    reboot_after(600);
+    reboot_after(MODE_SWITCH_REBOOT_MS);
     return true;
 }
 
@@ -149,7 +162,7 @@ static bool standby_poll(const Inputs *inputs)
         return false;
     suspending = 1;
     pins_standby();
-    delay_ms(200);
+    delay_ms(STANDBY_EXIT_DELAY_MS);
     if (action == STANDBY_RESTART) {
         save_sleep_state(SAVED_QUICK);
         request_reboot();

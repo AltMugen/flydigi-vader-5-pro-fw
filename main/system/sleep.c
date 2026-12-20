@@ -13,6 +13,17 @@
 #include "protocol/output.h"
 #include "storage/sleep.h"
 
+enum {
+    /* After the sleep state is saved, before the restart is requested. */
+    SLEEP_SAVE_DELAY_MS = 50,
+    /* After the board's power is cut by the sleep button. */
+    BOARD_OFF_DELAY_MS = 600,
+    /* Removing the saved sleep state at boot: attempts, and the wait before
+     * each is read back. */
+    CLEAR_TRIES = 3,
+    CLEAR_DELAY_MS = 10,
+};
+
 static uint32_t timeout, remaining;
 static HoldTimer button;
 static DisconnectTimer disconnect;
@@ -69,7 +80,7 @@ void begin_sleep(uint8_t reason)
     play_pulse((Pulse){.type = 1});
     stop_effects();
     save_sleep_state(state);
-    delay_ms(50);
+    delay_ms(SLEEP_SAVE_DELAY_MS);
     request_reboot();
 }
 
@@ -102,7 +113,7 @@ void poll_sleep_button(uint8_t held)
     if (hold_poll(&button, held, ticks()) == HOLD_DONE) {
         mute_output(1);
         set_board_power(0);
-        delay_ms(600);
+        delay_ms(BOARD_OFF_DELAY_MS);
         begin_sleep(SLEEP_USER);
     }
 }
@@ -122,9 +133,9 @@ void check_boot_reason(uint8_t wake)
         return;
 
     /* Only interpret a saved state once its removal has been verified. */
-    for (uint8_t tries = 0; tries < 3; ++tries) {
+    for (uint8_t tries = 0; tries < CLEAR_TRIES; ++tries) {
         clear_sleep_state();
-        delay_ms(10);
+        delay_ms(CLEAR_DELAY_MS);
         if (load_sleep_state(&check) && !check) {
             if (state == SAVED_RESUME)
                 resume = 1;

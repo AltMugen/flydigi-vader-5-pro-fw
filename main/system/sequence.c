@@ -16,6 +16,10 @@ static const uint8_t services[] = {
     [SERVICE_WAIT] = SEQUENCE_WAIT,
 };
 
+/* Passes the wake sequence waits before it starts. Kept from the factory
+ * image, unused: nothing starts SEQUENCE_WAKE. */
+enum { WAKE_DELAY_PASSES = 30 };
+
 static uint8_t notified, wake_delay;
 
 void sequence_init(void)
@@ -66,7 +70,7 @@ void sequence_update(void)
                     wake_delay = 0;
                     break;
                 }
-                if (wake_delay < 30) {
+                if (wake_delay < WAKE_DELAY_PASSES) {
                     ++wake_delay;
                     break;
                 }

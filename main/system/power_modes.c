@@ -27,13 +27,16 @@ const PowerMode power_modes[SEQUENCE_OFF + 1] = {
                       .restart = 1},
 };
 
+/* What the display board is given to wake before it is talked to. */
+enum { DISPLAY_WAKE_DELAY_MS = 20 };
+
 static uint8_t mode, stage;
 
 void stop_effects(void)
 {
     silence_grips();
     board_wake();
-    delay_ms(20);
+    delay_ms(DISPLAY_WAKE_DELAY_MS);
 }
 
 void sequence_stage_init(void)
