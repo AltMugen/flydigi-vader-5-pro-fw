@@ -7,7 +7,7 @@ enum { LEVELS = 10, SECTORS = 72, QUADRANT = SECTORS / 4 * 256, CENTER = 256 };
 
 typedef uint16_t RadiusTable[LEVELS][SECTORS];
 
-static const RadiusTable right_radius = {
+static const RadiusTable left_radius = {
     {
         1384, 1486, 1546, 1559, 1554, 1540, 1523, 1503, 1483, 1464, 1443, 1425, 1414, 1413, 1421,
         1437, 1463, 1497, 1543, 1605, 1678, 1763, 1863, 1985, 2133, 2304, 2502, 2742, 3031, 3351,
@@ -87,7 +87,7 @@ static const RadiusTable right_radius = {
     },
 };
 
-static const RadiusTable left_radius = {
+static const RadiusTable right_radius = {
     {
         1251, 1299, 1345, 1382, 1411, 1436, 1453, 1462, 1470, 1477, 1483, 1492, 1505, 1519, 1537,
         1564, 1596, 1631, 1678, 1741, 1821, 1916, 2024, 2146, 2283, 2441, 2625, 2833, 3077, 3362,
@@ -278,7 +278,7 @@ __attribute__((noinline)) RAM_CODE void correct_radius(uint8_t stick, int16_t *x
     if (!x || !y)
         return;
 
-    const uint16_t (*table)[SECTORS] = stick == 1 ? left_radius : right_radius;
+    const uint16_t (*table)[SECTORS] = stick == 1 ? right_radius : left_radius;
     uint16_t original = magnitude(*x, *y);
     if (at_center(original))
         return;
