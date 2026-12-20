@@ -78,7 +78,7 @@ static void check_timeout(uint32_t elapsed)
     }
     dock.line.timeout = 0;
     dock.line.connected = false;
-    status_connected(0);
+    status_connected(false);
     set_dock_cable(false);
     post_status(0, 0, 0, 0);
 }

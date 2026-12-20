@@ -13,8 +13,12 @@
  * shows that it is charging; charging is set while the display board reports
  * power from the cable or the dock; cable and connected are what the dock
  * reports. stage is the scheduler's startup stage. resume is set from a wake-up
- * until the boot code has seen that the controller really is meant to start. battery_level is set
- * once the battery has been sampled. */
+ * until the boot code has seen that the controller really is meant to start.
+ * battery_level is set once the battery has been sampled. flags is set while
+ * the radio chip reports link flags other than zero.
+ *
+ * resume, active, charging, cable, connected, battery_level and flags are
+ * truth values: their setters take bool and store 0 or 1. */
 typedef struct {
     ConnectionMode mode;
     Transport transport;
@@ -33,15 +37,15 @@ void status_transport(Transport transport);
 void status_link(LinkStatus link);
 void status_stage(StartupStage stage);
 void status_power(PowerState power);
-void status_resume(uint8_t resume);
-void status_active(uint8_t active);
-void status_charging(uint8_t charging);
-void status_cable(uint8_t cable);
-void status_connected(uint8_t connected);
+void status_resume(bool resume);
+void status_active(bool active);
+void status_charging(bool charging);
+void status_cable(bool cable);
+void status_connected(bool connected);
 void status_percent(uint8_t percent);
 void status_battery_step(uint8_t step);
-void status_battery_level(uint8_t level);
-void status_flags(uint8_t flags);
+void status_battery_level(bool sampled);
+void status_flags(bool flags);
 void status_extra(uint8_t extra);
 void status_refresh(void);
 uint32_t battery_status(void);

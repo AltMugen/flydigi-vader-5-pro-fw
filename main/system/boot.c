@@ -143,7 +143,7 @@ void boot_step(void)
             /* A press during the resume means the user wants the controller
              * on: the resume is off and the start is a quick one. */
             if (boot.reason == BOOT_RESUME && !device_status()->charging && check_wake_input()) {
-                status_resume(0);
+                status_resume(false);
                 boot.pending_resume = false;
                 boot.reason = BOOT_QUICK;
             }

@@ -36,7 +36,7 @@ static void update_battery(Inputs *inputs)
     if (!sample_battery(inputs, ticks(), device_status()->charging, device_status()->percent,
                         &changed))
         return;
-    status_battery_level(1);
+    status_battery_level(true);
     if (changed)
         status_percent(inputs->battery_level);
 }

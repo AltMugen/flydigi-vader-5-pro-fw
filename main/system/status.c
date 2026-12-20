@@ -14,9 +14,9 @@ void status_transport(Transport transport)
     status.transport = transport & 15;
 }
 
-void status_connected(uint8_t connected)
+void status_connected(bool connected)
 {
-    status.connected = connected != 0;
+    status.connected = connected;
 }
 
 void status_mode(ConnectionMode mode)
@@ -39,22 +39,22 @@ void status_power(PowerState power)
     status.power = power;
 }
 
-void status_resume(uint8_t resume)
+void status_resume(bool resume)
 {
     status.resume = resume;
 }
 
-void status_active(uint8_t active)
+void status_active(bool active)
 {
     status.active = active;
 }
 
-void status_charging(uint8_t charging)
+void status_charging(bool charging)
 {
     status.charging = charging;
 }
 
-void status_cable(uint8_t cable)
+void status_cable(bool cable)
 {
     status.cable = cable;
 }
@@ -69,12 +69,12 @@ void status_battery_step(uint8_t step)
     status.battery_step = step;
 }
 
-void status_battery_level(uint8_t level)
+void status_battery_level(bool sampled)
 {
-    status.battery_level = level;
+    status.battery_level = sampled;
 }
 
-void status_flags(uint8_t flags)
+void status_flags(bool flags)
 {
     status.flags = flags;
 }
