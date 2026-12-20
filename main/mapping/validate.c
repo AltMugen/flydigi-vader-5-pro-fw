@@ -85,12 +85,46 @@ static bool validate_zones(const uint8_t *zones, uint8_t count, bool stick, uint
     return true;
 }
 
-/* Macro IDs are bytes, including sparse IDs above 15, so the sets of
- * defined and used IDs are bitmaps over all 256. */
+/* The sets of macro IDs a layer defines and uses. An ID is any byte, also one
+ * above 15, so each set is a bitmap over all 256. */
+typedef struct {
+    uint8_t defined[32], used[32];
+} MacroIds;
+
+static bool validate_macro(const uint8_t *macro, MacroIds *ids, uint8_t layers)
+{
+    uint8_t id = macro[0];
+    uint8_t bit = 1u << (id & 7);
+    if ((ids->defined[id >> 3] & bit) || macro[1] > 3 || macro[4] > XMUL_MAX_STEPS)
+        return false;
+    ids->defined[id >> 3] |= bit;
+    return validate_steps(macro, ids->used, layers);
+}
+
+static bool validate_trigger(const TriggerSection *trigger, uint8_t *used, uint8_t layers)
+{
+    if (trigger->enabled > 1)
+        return false;
+    /* An enabled trigger has between one and four zones. */
+    return !trigger->enabled ||
+           (trigger->zones && validate_zones(trigger->zones, trigger->count, false, used, layers));
+}
+
+static bool validate_stick(const StickSection *stick, uint8_t *used, uint8_t layers)
+{
+    if (stick->enabled > 1)
+        return false;
+    if (!stick->enabled)
+        return true;
+    uint8_t mode = stick->table[0], count = stick->table[1];
+    if (mode > 2 || !count || count > XMUL_STICK_ZONES)
+        return false;
+    return validate_zones(stick->table + 2, count, true, used, layers);
+}
+
 static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
 {
-    uint8_t defined[32] = {0};
-    uint8_t used[32] = {0};
+    MacroIds ids = {0};
 
     LayerHeader header;
     if (!take_layer(cursor, &header) || header.id != id)
@@ -100,50 +134,27 @@ static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
 
     for (uint16_t i = 0; i < header.activators; ++i) {
         const uint8_t *key = take_activator(cursor, XMUL_LAST_VERSION);
-        if (!key || !validate_bindings(key, used, layers))
+        if (!key || !validate_bindings(key, ids.used, layers))
             return false;
     }
-
     for (uint16_t i = 0; i < header.macros; ++i) {
         const uint8_t *macro = take_macro(cursor, XMUL_LAST_VERSION);
-        if (!macro)
-            return false;
-        uint8_t macro_id = macro[0];
-        uint8_t bit = 1u << (macro_id & 7);
-        if ((defined[macro_id >> 3] & bit) || macro[1] > 3 || macro[4] > XMUL_MAX_STEPS)
-            return false;
-        defined[macro_id >> 3] |= bit;
-        if (!validate_steps(macro, used, layers))
+        if (!macro || !validate_macro(macro, &ids, layers))
             return false;
     }
 
     ZoneSections zones;
     if (!take_zones(cursor, XMUL_LAST_VERSION, &zones))
         return false;
-    for (unsigned i = 0; i < 2; ++i) {
-        const TriggerSection *trigger = &zones.trigger[i];
-        if (trigger->enabled > 1)
+    for (unsigned i = 0; i < 2; ++i)
+        if (!validate_trigger(&zones.trigger[i], ids.used, layers))
             return false;
-        /* An enabled trigger has between one and four zones. */
-        if (trigger->enabled && (!trigger->zones || !validate_zones(trigger->zones, trigger->count,
-                                                                    false, used, layers)))
+    for (unsigned i = 0; i < 2; ++i)
+        if (!validate_stick(&zones.stick[i], ids.used, layers))
             return false;
-    }
-    for (unsigned i = 0; i < 2; ++i) {
-        const StickSection *stick = &zones.stick[i];
-        if (stick->enabled > 1)
-            return false;
-        if (!stick->enabled)
-            continue;
-        uint8_t mode = stick->table[0], count = stick->table[1];
-        if (mode > 2 || !count || count > XMUL_STICK_ZONES)
-            return false;
-        if (!validate_zones(stick->table + 2, count, true, used, layers))
-            return false;
-    }
 
-    for (uint8_t i = 0; i < sizeof used; ++i)
-        if (used[i] & (uint8_t)~defined[i])
+    for (uint8_t i = 0; i < sizeof ids.used; ++i)
+        if (ids.used[i] & (uint8_t)~ids.defined[i])
             return false;
     return true;
 }
