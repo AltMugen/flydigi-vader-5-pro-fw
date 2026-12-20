@@ -6,6 +6,7 @@
 #include "haptics/profile.h"
 #include "lighting/record.h"
 #include "haptics/pulse.h"
+#include "haptics/units.h"
 #include "input/calibration.h"
 #include "display/indication.h"
 #include "mapping/mapping.h"
@@ -58,6 +59,15 @@ static void load_lighting(uint8_t slot)
 {
     uint16_t length = read_blob(KEY_LIGHTING + slot, lighting_buffer(), LIGHTING_CAPACITY);
     lighting_loaded(length, device.model);
+}
+
+/* The haptic profile of a slot, or the default when flash holds none that
+ * this firmware accepts. */
+static void load_haptics(uint8_t slot)
+{
+    RecordId key = KEY_AUDIO + slot;
+    if (load_record(key, &haptics, sizeof(haptics)) || haptics.version != PROFILE_VERSION)
+        reset_record(key, &haptics, sizeof(haptics));
 }
 
 static PendingWrite *find_write(RecordId key)
@@ -194,11 +204,9 @@ void load_settings(void)
         save_record(KEY_GLOBAL, &config.global, sizeof(config.global));
     load_calibration();
 
-    if (config.slot >= 4)
+    if (config.slot >= SLOT_COUNT)
         config.slot = 0;
-    uint8_t key = KEY_AUDIO + config.slot;
-    if (read_setting(key, &haptics, sizeof(haptics)) || haptics.version != 2)
-        reset_record(key, &haptics, sizeof(haptics));
+    load_haptics(config.slot);
     init_pairing();
 }
 
@@ -321,7 +329,7 @@ void device_init(void)
     device.revision[2] = 1;
     device.features = FEATURE_IMU | FEATURE_LED | FEATURE_SWITCH | FEATURE_TRIGGER_VIBRATION;
     strncpy(device.name, product_name, sizeof(device.name));
-    config.slot = config.slot < 4 ? config.slot : 0;
+    config.slot = config.slot < SLOT_COUNT ? config.slot : 0;
 
     memcpy(device.serial.id, uid, sizeof(uid));
     device.serial.prefix = 0x14;
@@ -506,7 +514,7 @@ static void reset_slot_records(uint8_t slot)
 
 static int check_slot(uint8_t mask)
 {
-    if (mask >= 4)
+    if (mask >= SLOT_COUNT)
         return -1;
     return 0;
 }
@@ -562,14 +570,12 @@ void reset_config(uint8_t mask)
         load_calibration();
     }
 
-    uint8_t slot = config.slot < 4 ? config.slot : 0;
+    uint8_t slot = config.slot < SLOT_COUNT ? config.slot : 0;
     config.slot = slot;
     cache_invalidate();
     cache_select(slot);
     load_lighting(slot);
-    RecordId key = KEY_AUDIO + slot;
-    if (load_record(key, &haptics, sizeof(haptics)) || haptics.version != 2)
-        reset_record(key, &haptics, sizeof(haptics));
+    load_haptics(slot);
     refresh_haptics(0xff);
 }
 
@@ -628,7 +634,7 @@ static void load_initial_profile(void)
 static void select_slot(uint8_t source, uint8_t slot)
 {
     trace_log("mbx F Slot p%u s%u", source, slot);
-    if (slot >= 4) {
+    if (slot >= SLOT_COUNT) {
         trace_log("mbx F SlotErr range");
         return;
     }
@@ -643,9 +649,7 @@ static void select_slot(uint8_t source, uint8_t slot)
     schedule_write(KEY_SLOT, &config.slot, 1, 500);
     load_lighting(slot);
     post_link_ready();
-    uint8_t key = KEY_AUDIO + slot;
-    if (load_record(key, &haptics, sizeof(haptics)) || haptics.version != 2)
-        reset_record(key, &haptics, sizeof(haptics));
+    load_haptics(slot);
     refresh_haptics(0xff);
     queue_event(1, 0x10, source, slot, NULL, 0);
     trace_log("mbx F EvtSL p%u s%u", source, slot);
