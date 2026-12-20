@@ -88,17 +88,17 @@ static int change_setting(uint8_t key, const uint8_t *data, uint8_t size)
 static int set_options(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size) {
-        build_reply(0xa0, 2, NULL, 0, reply);
+        build_reply(CMD_OPTIONS, 2, NULL, 0, reply);
         return REPORT_SIZE;
     }
     uint8_t key = data[0];
     uint8_t rc = change_setting(key, data + 1, size - 1) ? 2 : 0;
     uint8_t result[2] = {rc, key};
-    build_reply(0xa0, rc, result, sizeof(result), reply);
+    build_reply(CMD_OPTIONS, rc, result, sizeof(result), reply);
     return REPORT_SIZE;
 }
 
 void register_settings_commands(void)
 {
-    register_command(0xa0, set_options);
+    register_command(CMD_OPTIONS, set_options);
 }

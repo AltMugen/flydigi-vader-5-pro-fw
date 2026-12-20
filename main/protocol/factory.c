@@ -14,28 +14,28 @@ static uint8_t raw_axes, model_command;
 static int change_model(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size != 1) {
-        build_reply(0xfe, 2, NULL, 0, reply);
+        build_reply(CMD_MODEL, 2, NULL, 0, reply);
         return REPORT_SIZE;
     }
     if (model_command || model_pending()) {
-        build_reply(0xfe, 5, NULL, 0, reply);
+        build_reply(CMD_MODEL, 5, NULL, 0, reply);
         return REPORT_SIZE;
     }
-    model_command = 0xfe;
+    model_command = CMD_MODEL;
     request_model(data[0]);
     return 0;
 }
 
 static int test_error(uint8_t *reply, uint8_t status)
 {
-    build_reply(0xfa, status, NULL, 0, reply);
+    build_reply(CMD_FACTORY, status, NULL, 0, reply);
     return REPORT_SIZE;
 }
 
 static int test_reply(uint8_t *reply, uint8_t op, uint8_t value)
 {
     uint8_t result[2] = {op, value};
-    build_reply(0xfa, 0, result, sizeof(result), reply);
+    build_reply(CMD_FACTORY, 0, result, sizeof(result), reply);
     return REPORT_SIZE;
 }
 
@@ -87,7 +87,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
                 return test_error(reply, 2);
             if (startup_stage() != STAGE_FACTORY || model_command || model_pending())
                 return test_error(reply, 5);
-            model_command = 0xfa;
+            model_command = CMD_FACTORY;
             request_model(value);
             return 0;
         case FACTORY_MOTORS:
@@ -102,8 +102,8 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
 
 void register_test_commands(void)
 {
-    register_command(0xfa, factory_command);
-    register_command(0xfe, change_model);
+    register_command(CMD_FACTORY, factory_command);
+    register_command(CMD_MODEL, change_model);
 }
 
 uint8_t raw_axes_enabled(void)
@@ -125,11 +125,11 @@ void send_model_result(void)
         return;
     uint8_t reply[REPORT_SIZE];
     if (change->state == ID_SAVED) {
-        if (model_command == 0xfa) {
+        if (model_command == CMD_FACTORY) {
             uint8_t data[2] = {FACTORY_MODEL, change->model};
-            build_reply(0xfa, 0, data, sizeof(data), reply);
+            build_reply(CMD_FACTORY, 0, data, sizeof(data), reply);
         } else {
-            build_reply(0xfe, 0, &change->model, 1, reply);
+            build_reply(CMD_MODEL, 0, &change->model, 1, reply);
         }
     } else {
         build_reply(model_command, 4, NULL, 0, reply);

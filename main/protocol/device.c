@@ -15,7 +15,7 @@ static int get_product(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_
         memcpy(info + 1, device->name, sizeof(device->name));
     else
         strncpy((char *)info + 1, product_name, sizeof(device->name));
-    build_reply(0x0f, 0, info, sizeof(info), reply);
+    build_reply(CMD_PRODUCT, 0, info, sizeof(info), reply);
     return REPORT_SIZE;
 }
 
@@ -24,7 +24,7 @@ static int get_serial(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t
     const DeviceInfo *device = device_info();
     uint8_t serial[sizeof(device->serial)];
     memcpy(serial, &device->serial, sizeof(serial));
-    build_reply(0x04, 0, serial, sizeof(serial), reply);
+    build_reply(CMD_SERIAL, 0, serial, sizeof(serial), reply);
     return REPORT_SIZE;
 }
 
@@ -42,7 +42,7 @@ static int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t si
     versions[3] = version >> 8;
     versions[4] = LIGHTING_VERSION;
     versions[5] = 0;
-    build_reply(0x07, 0, versions, sizeof(versions), reply);
+    build_reply(CMD_PROTOCOL_VERSIONS, 0, versions, sizeof(versions), reply);
     return REPORT_SIZE;
 }
 
@@ -100,14 +100,14 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     }
     if (chip)
         trace_log("VER WARN %s %04X<min%04X", chip, radio, minimum);
-    build_reply(0x01, 0, info, sizeof(info), reply);
+    build_reply(CMD_DEVICE_INFO, 0, info, sizeof(info), reply);
     return REPORT_SIZE;
 }
 
 void register_device_commands(void)
 {
-    register_command(0x01, get_versions);
-    register_command(0x04, get_serial);
-    register_command(0x07, get_protocol_versions);
-    register_command(0x0f, get_product);
+    register_command(CMD_DEVICE_INFO, get_versions);
+    register_command(CMD_SERIAL, get_serial);
+    register_command(CMD_PROTOCOL_VERSIONS, get_protocol_versions);
+    register_command(CMD_PRODUCT, get_product);
 }

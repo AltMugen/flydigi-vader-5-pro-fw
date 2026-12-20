@@ -19,7 +19,7 @@ static int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *
     uint8_t state[5] = {0};
     state[0] = claimed;
     state[4] = settings()->global.third_party != 0;
-    build_reply(0x10, 0, state, sizeof(state), reply);
+    build_reply(CMD_GET_CONTROL, 0, state, sizeof(state), reply);
     return REPORT_SIZE;
 }
 
@@ -49,12 +49,12 @@ static int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *r
 static int set_motor(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 3) {
-        build_reply(0x53, 2, NULL, 0, reply);
+        build_reply(CMD_HAPTIC_MODE, 2, NULL, 0, reply);
         return REPORT_SIZE;
     }
     int rc = motor_control(data, size);
     trace_log("MOT53 area=%u target=%02X mode=%u rc=%d", data[0], data[1], data[2], rc);
-    build_reply(0x53, rc != 0, NULL, 0, reply);
+    build_reply(CMD_HAPTIC_MODE, rc != 0, NULL, 0, reply);
     return REPORT_SIZE;
 }
 
@@ -106,7 +106,7 @@ static int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *
 {
     uint8_t result[2] = {0};
     if (!size || !data) {
-        build_reply(0x1c, 2, NULL, 0, reply);
+        build_reply(CMD_SET_CONTROL, 2, NULL, 0, reply);
         return REPORT_SIZE;
     }
     const uint8_t *name = data + 1;
@@ -130,18 +130,18 @@ static int set_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *
             result[0] = 1;
         }
     }
-    build_reply(0x1c, 0, result, sizeof(result), reply);
+    build_reply(CMD_SET_CONTROL, 0, result, sizeof(result), reply);
     return REPORT_SIZE;
 }
 
 void register_output_commands(void)
 {
-    register_command(0x10, get_control);
-    register_command(0x11, set_dinput);
-    register_command(0x12, set_rumble);
-    register_command(0x1c, set_control);
-    register_command(0x53, set_motor);
-    register_command(0x57, timed_feedback);
+    register_command(CMD_GET_CONTROL, get_control);
+    register_command(CMD_DINPUT_REPORTS, set_dinput);
+    register_command(CMD_VIBRATION, set_rumble);
+    register_command(CMD_SET_CONTROL, set_control);
+    register_command(CMD_HAPTIC_MODE, set_motor);
+    register_command(CMD_HAPTIC_STREAM, timed_feedback);
 }
 
 uint8_t third_party_active(void)
@@ -193,7 +193,7 @@ uint8_t control_notice(uint8_t *reply)
     changed = 0;
     state[0] = claimed;
     state[4] = settings()->global.third_party != 0;
-    build_reply(0x11, 0, state, sizeof(state), reply);
+    build_reply(CMD_DINPUT_REPORTS, 0, state, sizeof(state), reply);
     return 1;
 }
 

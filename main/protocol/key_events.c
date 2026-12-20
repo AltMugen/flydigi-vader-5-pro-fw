@@ -27,7 +27,7 @@ static int key_command(uint8_t command, const uint8_t *data, uint8_t size, uint8
         trace_log("E0 ERR plen=%u", size);
         status = 3;
     }
-    build_reply(0x20, status, NULL, 0, reply);
+    build_reply(CMD_KEY_EVENTS, status, NULL, 0, reply);
     return REPORT_SIZE;
 }
 
@@ -42,7 +42,7 @@ void key_events_init(void)
 
 void register_key_events(void)
 {
-    register_command(0x20, key_command);
+    register_command(CMD_KEY_EVENTS, key_command);
 }
 
 static uint32_t event_mask(const Controls *controls)

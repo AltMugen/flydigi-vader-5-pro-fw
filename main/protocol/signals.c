@@ -51,7 +51,7 @@ void process_signals(void)
         uint8_t frame[REPORT_SIZE];
         uint8_t data[] = {2, 2, calibration_error, 1, coverage, centered, gyro_calibrated};
         factory = 0;
-        build_reply(0xfa, result, result ? NULL : data, result ? 0 : sizeof(data), frame);
+        build_reply(CMD_FACTORY, result, result ? NULL : data, result ? 0 : sizeof(data), frame);
         post_frame(0, frame, 1);
     }
 }
