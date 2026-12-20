@@ -7,6 +7,57 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* A duty channel's start-up boost, for each side. filter_duty() keeps it. */
+static struct {
+    uint8_t boost[2];   /* passes left that still take the boost */
+    uint8_t running[2]; /* the channel was given a duty on the pass before */
+} duty;
+
+/* The duty a trigger motor takes for the rumble levels of the two grips. A
+ * side follows its own level and falls back to the other one's when its own
+ * is 0. Not inlined, like filter_duty(): the emulator tests call each one by
+ * name and put their own in its place under update_triggers(). */
+__attribute__((noinline)) uint8_t trigger_duty(uint8_t side, uint8_t left, uint8_t right,
+                                               uint8_t value, uint8_t threshold)
+{
+    uint8_t level = left;
+    if (side) {
+        if (right)
+            level = right;
+    } else if (!level) {
+        level = right;
+    }
+    if (side > 1 || level < 5 || value < threshold)
+        return 0;
+    uint32_t duty_percent = 20 + level * 110 / 255;
+    return duty_percent * 90 / 100;
+}
+
+/* Adds 100 to the first three duties after a channel starts, so the motor
+ * gets going. */
+__attribute__((noinline)) uint8_t filter_duty(uint8_t side, uint8_t level)
+{
+    if (side > 1)
+        return 0;
+    if (level) {
+        if (!duty.running[side]) {
+            duty.running[side] = 1;
+            duty.boost[side] = 3;
+        }
+        if (duty.boost[side]) {
+            --duty.boost[side];
+            uint16_t value = level + 100;
+            if (value > 255)
+                return 255;
+            return value;
+        }
+        return level;
+    }
+    duty.boost[side] = 0;
+    duty.running[side] = 0;
+    return 0;
+}
+
 static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t right, uint8_t lt,
                            uint8_t rt, uint8_t lt_threshold, uint8_t rt_threshold, uint8_t *lt_out,
                            uint8_t *rt_out)
