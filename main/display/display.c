@@ -6,6 +6,7 @@
 #include "driver/pins.h"
 #include "protocol/board.h"
 #include "protocol/companion.h"
+#include "protocol/output.h"
 #include "system/device.h"
 #include "system/pairing.h"
 #include "system/power.h"
@@ -416,12 +417,12 @@ static bool match_pairing(void)
 {
     const DeviceStatus *s = device_status();
     switch (output_mode) {
-        case 1:
-            return wants_pairing(s, 2);
-        case 3:
-            return wants_pairing(s, 5);
-        case 4:
-            return wants_pairing(s, 6);
+        case OUTPUT_BLUETOOTH:
+            return wants_pairing(s, CONNECTION_BLUETOOTH);
+        case OUTPUT_SWITCH:
+            return wants_pairing(s, CONNECTION_SWITCH);
+        case OUTPUT_FLASHPLAY:
+            return wants_pairing(s, CONNECTION_FLASHPLAY);
         default:
             return false;
     }
@@ -438,7 +439,7 @@ static void wait_for_pairing(void)
 static inline void finish_output(uint8_t mode, uint8_t group)
 {
     output_mode = mode;
-    allow_pairing = group != 5;
+    allow_pairing = mode != OUTPUT_WIRED;
     pairing_seen = 0;
     display_valid = 0;
     if (match_pairing()) {
@@ -462,49 +463,63 @@ static void probe_output(uint8_t mode, uint8_t group, uint16_t attempts)
     finish_output(mode, group);
 }
 
+/* set_pin_mode() values. */
+enum { PINS_SLEEP, PINS_IDLE };
+
+/* What the pins are set to before the board is switched on for an output.
+ * The power mode goes to set_power_mode(); what its two values mean to the
+ * board is not known. */
+static const struct {
+    uint8_t power_mode, pin_mode;
+} output_setup[] = {
+    [OUTPUT_BLUETOOTH] = {3, PINS_IDLE},
+    [OUTPUT_BLUETOOTH_ALIAS] = {3, PINS_IDLE},
+    [OUTPUT_SWITCH] = {3, PINS_IDLE},
+    [OUTPUT_FLASHPLAY] = {0, PINS_IDLE},
+    [OUTPUT_WIRED] = {0, PINS_SLEEP},
+    [OUTPUT_SHUTDOWN] = {3, PINS_IDLE}, /* leaves the pins as they are */
+};
+
+/* The group the board is told to select for an output other than OUTPUT_OFF. */
+static uint8_t output_group(uint8_t mode)
+{
+    return strip_leds[mode - 1];
+}
+
+static void begin_shutdown(void)
+{
+    uint32_t now = ticks();
+    shutdown_retries = SHUTDOWN_RETRIES;
+    shutdown_start = now;
+    last_off = now;
+    last_version = now;
+    shutdown_stage = SHUTDOWN_SETTLE;
+}
+
 static void reset_display(uint8_t mode)
 {
-    uint8_t group, pin;
-    if (mode == 4) {
-        set_power_mode(0);
-        group = 4;
-        pin = 1;
-    } else if (mode == 5) {
-        set_power_mode(0);
-        group = 5;
-        pin = 0;
-    } else {
-        uint8_t index = mode - 1;
-        group = strip_leds[index];
-        set_power_mode(3);
-        pin = 1;
-    }
+    set_power_mode(output_setup[mode].power_mode);
 
-    if (mode == 6) {
+    if (mode == OUTPUT_SHUTDOWN) {
         set_board_power(1);
         output_mode = mode;
-        uint32_t now = ticks();
-        shutdown_retries = SHUTDOWN_RETRIES;
-        shutdown_start = now;
-        last_off = now;
-        last_version = now;
-        shutdown_stage = SHUTDOWN_SETTLE;
+        begin_shutdown();
         return;
     }
 
     set_board_power(0);
     delay_ms(POWER_OFF_MS);
-    set_pin_mode(pin);
+    set_pin_mode(output_setup[mode].pin_mode);
     set_board_power(1);
     delay_ms(POWER_ON_MS);
-    probe_output(mode, group, OUTPUT_PROBES);
+    probe_output(mode, output_group(mode), OUTPUT_PROBES);
 }
 
 void select_output(uint8_t mode)
 {
-    if (mode > 6)
+    if (mode > OUTPUT_SHUTDOWN)
         return;
-    if (!mode) {
+    if (mode == OUTPUT_OFF) {
         pairing_requested = 0;
         pairing_wait = 0;
         allow_pairing = 0;
@@ -512,7 +527,7 @@ void select_output(uint8_t mode)
         events.head = 0;
         events.tail = 0;
         events.count = 0;
-        output_mode = 0;
+        output_mode = OUTPUT_OFF;
         set_board_power(0);
         display_valid = 0;
         return;
@@ -590,7 +605,7 @@ static void poll_shutdown(void)
         if (now - last_off < SHUTDOWN_INTERVAL_MS)
             return;
         last_off = now;
-        if (shutdown_retries && !select_board(3, BOARD_OFF))
+        if (shutdown_retries && !select_board(output_group(OUTPUT_SHUTDOWN), BOARD_OFF))
             --shutdown_retries;
         else
             shutdown_stage = SHUTDOWN_CONFIRM;
@@ -622,7 +637,7 @@ static inline void update_feedback(CompanionInput *input, CompanionFeedback feed
     if (!input)
         return;
     uint8_t enabled = 0;
-    if (output_mode >= 1 && output_mode <= 3) {
+    if (output_mode >= OUTPUT_BLUETOOTH && output_mode <= OUTPUT_SWITCH) {
         enabled = 1;
         if (device_status()->flags || power_state() == DEVICE_STANDBY)
             feedback = (CompanionFeedback){0};
