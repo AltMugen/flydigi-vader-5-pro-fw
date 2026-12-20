@@ -7,6 +7,7 @@
 #include "profile/current.h"
 #include "system/settings.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <string.h>
 
 enum {
@@ -19,6 +20,8 @@ enum {
 };
 
 enum { PAGE_SIZE = REPORT_SIZE - 12 };
+/* The first payload byte of PROFILE_READ and of PROFILE_WRITE. */
+enum { READ_PAGE, READ_DIGEST };
 enum { BEGIN, WRITE, COMMIT, ABORT, BEGIN_DELTA = 0x10, SPLICE };
 
 /* 7.2.2.8 keeps the zero-initialized transfer buffers above the stack. */
@@ -67,22 +70,55 @@ static uint32_t read32(const uint8_t *data)
            (uint32_t)data[3] << 24;
 }
 
+/* A3 and A4 answer in a layout of their own, not build_reply()'s: the
+ * operation comes back first and the live slot rides along. */
+typedef struct __attribute__((packed)) {
+    uint8_t sync[2];
+    uint8_t command;
+    uint8_t op;
+    uint8_t status; /* ReplyStatus */
+    uint8_t kind;   /* CurrentRecord */
+    uint8_t slot;
+    uint16_t size; /* of the whole block, or of what the upload holds so far */
+    union {
+        struct __attribute__((packed)) {
+            uint8_t index;
+            uint8_t count;
+            uint8_t bytes[PAGE_SIZE];
+        } page;
+        struct __attribute__((packed)) {
+            uint32_t crc;
+            uint16_t offset; /* a splice echoes where it cut */
+        } sum;
+    };
+    uint8_t checksum;
+} ProfileReply;
+
+_Static_assert(sizeof(ProfileReply) == REPORT_SIZE, "profile reply frame");
+_Static_assert(offsetof(ProfileReply, page.bytes) == 11 && offsetof(ProfileReply, sum.offset) == 13,
+               "profile reply fields");
+
+/* Fills what every A3 and A4 reply shares. finish_frame() closes it. */
+static ProfileReply *start_reply(uint8_t *frame, uint8_t command, uint8_t op, uint8_t status,
+                                 uint8_t kind, uint16_t size)
+{
+    ProfileReply *reply = (ProfileReply *)frame;
+    memset(frame, 0, REPORT_SIZE);
+    start_frame(frame, command);
+    reply->op = op;
+    reply->status = status;
+    reply->kind = kind;
+    reply->slot = settings()->slot;
+    reply->size = size;
+    return reply;
+}
+
 static void profile_ack(uint8_t op, uint8_t status, uint8_t kind, uint16_t size, uint32_t crc,
                         uint8_t *reply)
 {
-    memset(reply, 0, REPORT_SIZE);
-    start_frame(reply, PROFILE_WRITE);
-    reply[3] = op;
-    reply[4] = status;
-    reply[5] = kind;
-    reply[6] = settings()->slot;
-    reply[7] = size;
-    reply[8] = size >> 8;
-    reply[9] = crc;
-    reply[10] = crc >> 8;
-    reply[11] = crc >> 16;
-    reply[12] = crc >> 24;
-    reply[31] = frame_checksum(reply);
+    ProfileReply *ack = start_reply(reply, PROFILE_WRITE, op, status, kind, size);
+    ack->sum.crc = crc;
+    finish_frame(reply);
 }
 
 static int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
@@ -299,9 +335,8 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
             memcpy(upload.data + offset, data + 6, insert);
         upload.used = length;
         profile_ack(SPLICE, 0, kind, upload.used, 0, reply);
-        reply[13] = offset;
-        reply[14] = offset >> 8;
-        reply[31] = frame_checksum(reply);
+        ((ProfileReply *)reply)->sum.offset = offset;
+        finish_frame(reply);
         return REPORT_SIZE;
     }
 
@@ -339,38 +374,19 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
 static void send_page(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t total, uint8_t index,
                       const uint8_t *data, uint8_t count)
 {
-    uint8_t slot = settings()->slot;
-    memset(reply, 0, REPORT_SIZE);
-    start_frame(reply, PROFILE_READ);
-    reply[3] = 0;
-    reply[4] = error;
-    reply[5] = kind;
-    reply[6] = slot;
-    reply[7] = total;
-    reply[8] = total >> 8;
-    reply[9] = index;
-    reply[10] = count;
+    ProfileReply *page = start_reply(reply, PROFILE_READ, READ_PAGE, error, kind, total);
+    page->page.index = index;
+    page->page.count = count;
     if (data && count)
-        memcpy(reply + 11, data, count);
-    reply[31] = frame_checksum(reply);
+        memcpy(page->page.bytes, data, count);
+    finish_frame(reply);
 }
 
 static void send_digest(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t total, uint32_t crc)
 {
-    uint8_t slot = settings()->slot;
-    memset(reply, 0, REPORT_SIZE);
-    start_frame(reply, PROFILE_READ);
-    reply[3] = 1;
-    reply[4] = error;
-    reply[5] = kind;
-    reply[6] = slot;
-    reply[7] = total;
-    reply[8] = total >> 8;
-    reply[9] = crc;
-    reply[10] = crc >> 8;
-    reply[11] = crc >> 16;
-    reply[12] = crc >> 24;
-    reply[31] = frame_checksum(reply);
+    ProfileReply *digest = start_reply(reply, PROFILE_READ, READ_DIGEST, error, kind, total);
+    digest->sum.crc = crc;
+    finish_frame(reply);
 }
 
 static uint16_t refresh(uint8_t kind)
@@ -410,7 +426,7 @@ static int ensure_snapshot(uint8_t kind, uint8_t index)
 
 static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (size >= 4 && data[0] == 0) {
+    if (size >= 4 && data[0] == READ_PAGE) {
         uint8_t kind = data[1];
         uint8_t index = data[2];
         uint8_t count = data[3];
@@ -433,7 +449,7 @@ static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t 
         send_page(reply, 0, kind, total, index, read_cache.data + offset, count);
         return REPORT_SIZE;
     }
-    if (size == 2 && data[0] == 1) {
+    if (size == 2 && data[0] == READ_DIGEST) {
         read_digest(data, reply);
         return REPORT_SIZE;
     }
