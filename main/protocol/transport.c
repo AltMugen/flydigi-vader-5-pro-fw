@@ -6,7 +6,6 @@
 #include "protocol/companion.h"
 #include "protocol/queue.h"
 #include "system/device.h"
-#include "system/settings.h"
 #include <stdbool.h>
 #include <string.h>
 

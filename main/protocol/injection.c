@@ -16,6 +16,8 @@
 #include "protocol/radio_commands.h"
 #include "protocol/signals.h"
 #include "protocol/trace.h"
+#include "system/change_queue.h"
+#include "system/local_edit.h"
 #include "system/reboot.h"
 #include "system/settings.h"
 #include "system/status.h"

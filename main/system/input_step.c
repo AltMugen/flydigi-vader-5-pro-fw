@@ -5,7 +5,6 @@
 #include "system/companion_power.h"
 #include "system/connection_mode.h"
 #include "system/mode_switch.h"
-#include "system/settings.h"
 #include "system/status.h"
 
 /* Runs the input filters over a fresh sample and carries what they find to

@@ -4,6 +4,7 @@
 #include "mapping/pad_keys.h"
 #include "protocol/command.h"
 #include "protocol/transport.h"
+#include "system/change_queue.h"
 #include "system/companion_power.h"
 #include "system/device.h"
 #include "system/settings.h"

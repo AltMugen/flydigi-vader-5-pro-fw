@@ -1,7 +1,7 @@
 #include "system/mode_switch.h"
 #include "base/clock.h"
+#include "system/change_queue.h"
 #include "system/reboot.h"
-#include "system/settings.h"
 #include "system/sleep.h"
 #include "driver/power_pins.h"
 #include "display/display.h"

@@ -3,7 +3,6 @@
 #include "lighting/animation.h"
 #include "protocol/dock_serial.h"
 #include "system/pairing.h"
-#include "system/settings.h"
 #include "system/status.h"
 #include <string.h>
 

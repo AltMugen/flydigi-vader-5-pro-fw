@@ -1,4 +1,5 @@
 #include "system/change_queue.h"
+#include "system/local_edit.h"
 #include <string.h>
 
 static ChangeQueue change_queue;

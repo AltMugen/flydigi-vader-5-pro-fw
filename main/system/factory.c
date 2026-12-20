@@ -3,7 +3,7 @@
 #include "haptics/motor_test.h"
 #include "base/buttons.h"
 #include "input/calibration_session.h"
-#include "system/settings.h"
+#include "system/change_queue.h"
 #include "system/stage.h"
 
 enum {

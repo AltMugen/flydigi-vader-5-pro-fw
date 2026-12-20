@@ -10,7 +10,6 @@
 #include "lighting/decode.h"
 #include "lighting/record.h"
 #include "profile/live_lighting.h"
-#include "system/settings.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>

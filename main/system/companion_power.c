@@ -1,5 +1,5 @@
 #include "system/companion_power.h"
-#include "system/settings.h"
+#include "system/change_queue.h"
 #include "system/status.h"
 #include <stdbool.h>
 
