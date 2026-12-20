@@ -29,15 +29,15 @@ void read_buttons(ButtonPins *pins)
     pins->level[3] = 1;
 }
 
-uint8_t read_mode_switch(void)
+SwitchPosition read_mode_switch(void)
 {
     if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_1))
-        return 1;
+        return SWITCH_AT_DONGLE;
     if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_2))
-        return 2;
+        return SWITCH_AT_BLUETOOTH;
     if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_3))
-        return 3;
-    return 0;
+        return SWITCH_AT_NS;
+    return SWITCH_UNREAD;
 }
 
 int board_imu_init(void)

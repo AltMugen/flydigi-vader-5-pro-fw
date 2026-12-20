@@ -1,6 +1,7 @@
 #ifndef MAIN_CONNECTION_MODE_H
 #define MAIN_CONNECTION_MODE_H
 
+#include "base/frame.h"
 #include <stdint.h>
 
 /* Works out which ConnectionMode a request, a stored record or the switch on
@@ -19,8 +20,9 @@ enum { MODE_INVALID, MODE_SAME, MODE_CHANGED };
  * no mode into CONNECTION_DONGLE. */
 uint8_t normalize_mode(uint8_t mode);
 ModeChange resolve_mode(uint8_t current, uint8_t requested);
-/* The mode for a SwitchPosition. The Bluetooth position keeps Flashplay when
- * it is already selected; a value that is no position keeps `current`. */
-uint8_t mode_for_switch(uint8_t position, uint8_t current);
+/* The mode for a position of the switch. The Bluetooth position keeps
+ * Flashplay when it is already selected; SWITCH_UNREAD, or a value that is no
+ * position, keeps `current`. */
+uint8_t mode_for_switch(SwitchPosition position, uint8_t current);
 
 #endif

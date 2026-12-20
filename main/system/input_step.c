@@ -45,7 +45,7 @@ void process_inputs(Inputs *inputs)
 {
     smooth_inputs(inputs);
     update_companion(&inputs->companion);
-    uint8_t position = inputs->switches.mode;
+    SwitchPosition position = inputs->switches.mode;
     if (debounce_switch(position))
         notify_mode_change(mode_for_switch(position, device_status()->mode));
     update_battery(inputs);

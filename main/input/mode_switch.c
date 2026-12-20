@@ -5,12 +5,13 @@
  * the settled position, UINT8_MAX until the first one; changes counts the
  * moves of mode and wraps. */
 static struct {
-    uint8_t candidate, repeats, mode, changes;
+    SwitchPosition candidate;
+    uint8_t repeats, mode, changes;
 } switch_state;
 
 void switch_debounce_init(void)
 {
-    switch_state.candidate = 0;
+    switch_state.candidate = SWITCH_UNREAD;
     switch_state.repeats = 0;
     switch_state.mode = UINT8_MAX;
     switch_state.changes = 0;
@@ -23,9 +24,9 @@ static bool debounce_mode(void)
     return true;
 }
 
-bool debounce_switch(uint8_t position)
+bool debounce_switch(SwitchPosition position)
 {
-    if (!position)
+    if (position == SWITCH_UNREAD)
         return false;
     if (switch_state.candidate != position) {
         switch_state.candidate = position;

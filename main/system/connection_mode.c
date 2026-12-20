@@ -20,7 +20,7 @@ ModeChange resolve_mode(uint8_t current, uint8_t requested)
     return (ModeChange){mode, mode == current ? MODE_SAME : MODE_CHANGED};
 }
 
-uint8_t mode_for_switch(uint8_t position, uint8_t current)
+uint8_t mode_for_switch(SwitchPosition position, uint8_t current)
 {
     switch (position) {
         case SWITCH_AT_DONGLE:

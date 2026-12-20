@@ -17,9 +17,9 @@ void read_buttons(ButtonPins *pins)
     memset(pins, 0, sizeof *pins);
 }
 
-uint8_t read_mode_switch(void)
+SwitchPosition read_mode_switch(void)
 {
-    return 0;
+    return SWITCH_UNREAD;
 }
 
 int board_imu_init(void)

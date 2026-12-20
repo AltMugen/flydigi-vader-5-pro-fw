@@ -9,9 +9,9 @@
  * that a file with no other tie to system/ can include it. */
 
 /* How the controller reaches its host. The switch on the back selects the
- * dongle, Bluetooth or NS position; a shortcut in the Bluetooth position
- * swaps between the two Bluetooth modes. Modes 3 and 4 are accepted from the
- * host and stored as modes 1 and 2. */
+ * dongle, Bluetooth or NS position, see SwitchPosition in base/frame.h; a
+ * shortcut in the Bluetooth position swaps between the two Bluetooth modes.
+ * Modes 3 and 4 are accepted from the host and stored as modes 1 and 2. */
 typedef enum {
     CONNECTION_DONGLE = 1, /* the 2.4 GHz receiver, or the cable */
     CONNECTION_BLUETOOTH,  /* pairs as an Xbox Wireless Controller */
@@ -21,8 +21,6 @@ typedef enum {
     CONNECTION_FLASHPLAY, /* Bluetooth for the phone app; the manual's Flashplay mode */
     CONNECTION_LAST = CONNECTION_FLASHPLAY
 } ConnectionMode;
-
-typedef enum { SWITCH_AT_DONGLE = 1, SWITCH_AT_BLUETOOTH, SWITCH_AT_NS } SwitchPosition;
 
 /* TRANSPORT_INJECTED comes only from the test command that sets the link
  * state by hand; the scheduler stays in its boot state while it is set. */

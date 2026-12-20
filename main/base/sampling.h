@@ -15,7 +15,7 @@ typedef struct {
 void read_axes(RawAxes *axes);
 uint16_t read_battery(void);
 void read_buttons(ButtonPins *pins);
-uint8_t read_mode_switch(void);
+SwitchPosition read_mode_switch(void);
 int board_imu_init(void);
 int board_imu_sample(int16_t accel[3], int16_t gyro[3]);
 

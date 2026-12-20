@@ -43,9 +43,17 @@ typedef struct {
     uint8_t feedback_enabled;
 } CompanionInput;
 
+/* Where the switch on the back of the controller stands. */
+typedef enum {
+    SWITCH_UNREAD, /* between two positions, or not read yet */
+    SWITCH_AT_DONGLE,
+    SWITCH_AT_BLUETOOTH,
+    SWITCH_AT_NS
+} SwitchPosition;
+
 typedef struct {
     uint8_t present : 1;
-    uint8_t mode : 3;
+    uint8_t mode : 3; /* a SwitchPosition */
 } Switches;
 
 /* The EE 10 group bits are independent of USB report IDs. */

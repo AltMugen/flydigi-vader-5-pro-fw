@@ -37,7 +37,7 @@ static ShortcutActions actions;
 
 /* The mode a Menu + D-pad chord selects: only with the switch at Bluetooth
  * and off the cable. Up is Flashplay, right is Bluetooth, left is nothing. */
-static uint8_t shortcut_mode(uint8_t direction, uint8_t selector, uint8_t transport)
+static uint8_t shortcut_mode(uint8_t direction, SwitchPosition selector, uint8_t transport)
 {
     if (selector != SWITCH_AT_BLUETOOTH || transport == TRANSPORT_CABLE)
         return 0;
@@ -250,7 +250,7 @@ void shortcuts_step(uint32_t elapsed, Inputs *inputs)
         }
     }
     bool valid = inputs && inputs->controls.buttons_valid;
-    actions.mode_switch = valid ? inputs->switches.mode : 0;
+    actions.mode_switch = valid ? inputs->switches.mode : SWITCH_UNREAD;
     static const ShortcutHandlers handlers = {on_shortcut, on_remap};
     shortcuts_update(elapsed, inputs, settings()->global.local_mapping, &handlers);
 }
