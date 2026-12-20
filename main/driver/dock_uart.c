@@ -1,9 +1,9 @@
+#include "driver/dock_uart.h"
 #include "base/wire.h"
-#include "startup/interrupts.h"
-#include "serial.h"
-#include "driver/uart_dma.h"
-#include "delay.h"
+#include "driver/delay.h"
 #include "driver/uart.h"
+#include "driver/uart_dma.h"
+#include "startup/interrupts.h"
 #include <misc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>
@@ -11,7 +11,7 @@
 #include <string.h>
 
 static uint8_t frame[100];
-static ReceiveCallback on_receive;
+static DockReceiveCallback on_receive;
 static uint8_t rx[200];
 
 static inline void receive_mode(void)
@@ -85,7 +85,7 @@ void uart1_write(const uint8_t *bytes, uint16_t size)
     receive_mode();
 }
 
-void uart1_set_callback(ReceiveCallback callback)
+void uart1_set_callback(DockReceiveCallback callback)
 {
     on_receive = callback;
 }
