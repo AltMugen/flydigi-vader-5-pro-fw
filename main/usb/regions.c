@@ -1,4 +1,4 @@
-#include "usb/image.h"
+#include "usb/regions.h"
 
 /* The boot code below the application has the same table. It installs the
  * spare slot over the application once the spare slot's activation record

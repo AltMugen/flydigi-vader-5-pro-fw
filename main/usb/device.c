@@ -1,7 +1,9 @@
 #include "usb/device.h"
-#include "usb/hid.h"
-#include "usb/io.h"
 #include "startup/interrupts.h"
+#include "usb/descriptors.h"
+#include "usb/io.h"
+#include "usb/power.h"
+#include "usb/transfer.h"
 #include <stm32f10x_exti.h>
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>

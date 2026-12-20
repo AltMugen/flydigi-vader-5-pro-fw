@@ -1,4 +1,5 @@
-#include "usb/control.h"
+#include "usb/standard.h"
+#include "usb/descriptors.h"
 #include "usb/io.h"
 #include <stdbool.h>
 #include <stddef.h>

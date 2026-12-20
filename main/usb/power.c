@@ -1,5 +1,4 @@
-#include "usb/device.h"
-#include "usb/control.h"
+#include "usb/power.h"
 #include "usb/io.h"
 
 volatile uint32_t usb_state;

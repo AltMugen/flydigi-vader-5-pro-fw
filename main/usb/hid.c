@@ -1,6 +1,10 @@
 #include "usb/hid.h"
+#include "usb/descriptors.h"
 #include "usb/device.h"
+#include "usb/features.h"
 #include "usb/io.h"
+#include "usb/power.h"
+#include "usb/reports.h"
 #include <stdbool.h>
 #include <stddef.h>
 

@@ -1,5 +1,6 @@
-#include "usb/hid.h"
+#include "usb/features.h"
 #include "usb/image.h"
+#include "usb/regions.h"
 #include <stm32f10x.h>
 #include <string.h>
 

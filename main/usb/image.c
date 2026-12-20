@@ -1,6 +1,7 @@
 #include "usb/image.h"
-#include <stdbool.h>
+#include "usb/regions.h"
 #include <stm32f10x_flash.h>
+#include <stdbool.h>
 
 enum { PAGE_MASK = 0xfff, WRITE_TIMEOUT = 0x70000000 };
 

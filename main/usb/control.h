@@ -102,15 +102,8 @@ typedef struct {
 extern UsbDevice *usb_device;
 extern UsbProperties *usb_properties;
 extern UsbRequests *usb_requests;
-extern UsbRequests hid_requests;
-extern UsbProperties hid_properties;
-extern UsbLimits usb_limits;
-extern UsbCallback usb_in_handlers[7], usb_out_handlers[7];
+/* The interrupt sources that are enabled in the controller. */
 extern uint16_t usb_interrupt_mask;
-extern volatile uint16_t ep0_tx, ep0_rx;
-extern volatile uint16_t usb_irq;
-extern volatile uint8_t usb_frames;
-
 extern uint8_t usb_need_zero;
 
 /* Whom the request in progress addresses. The type bits stay in the value, so
@@ -121,21 +114,12 @@ static inline uint8_t recipient(void)
     return usb_device->request_type & ~USB_IN;
 }
 
-uint8_t *usb_get_configuration(uint16_t size);
-uint8_t *usb_get_interface(uint16_t size);
-uint8_t *usb_get_status(uint16_t size);
 void usb_send_control(void);
-UsbResult usb_set_configuration(void);
-UsbResult usb_set_interface(void);
-UsbResult usb_clear_feature(void);
-UsbResult usb_set_endpoint_feature(void);
 uint8_t usb_control_setup(void);
 uint8_t usb_control_in(void);
 uint8_t usb_control_out(void);
-uint8_t *usb_descriptor(uint16_t size, const UsbDescriptor *descriptor);
 void usb_address(uint8_t address);
 void usb_noop(void);
 void usb_init(void);
-void usb_transfer_irq(void);
 
 #endif

@@ -1,4 +1,8 @@
+#include "usb/reports.h"
+#include "usb/descriptors.h"
+#include "usb/features.h"
 #include "usb/hid.h"
+#include "usb/standard.h"
 #include <stddef.h>
 
 uint8_t hid_report_buffer[128];

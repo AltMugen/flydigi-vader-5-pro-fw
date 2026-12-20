@@ -1,4 +1,6 @@
+#include "usb/transfer.h"
 #include "usb/control.h"
+#include "usb/device.h"
 #include "usb/io.h"
 #include <stdbool.h>
 
