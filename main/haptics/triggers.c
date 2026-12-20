@@ -21,12 +21,11 @@ static struct {
     bool running[SIDES];  /* the channel was given a duty on the step before */
 } duty;
 
-/* The duty a trigger motor takes for the rumble levels of the two grips. A
- * side follows its own level and falls back to the other one's when its own
- * is 0. Not inlined, like filter_duty(): the emulator tests call each one by
- * name and put their own in its place under triggers_update(). */
-__attribute__((noinline)) uint8_t trigger_duty(Side side, uint8_t left, uint8_t right,
-                                               uint8_t value, uint8_t threshold)
+/* The duty a TRIGGER_WAVE motor takes for the rumble levels of the two grips.
+ * A side follows its own level and falls back to the other one's when its own
+ * is 0. It stays still below its threshold of travel. */
+static uint8_t trigger_duty(Side side, uint8_t left, uint8_t right, uint8_t value,
+                            uint8_t threshold)
 {
     uint8_t level = left;
     if (side) {
@@ -43,7 +42,7 @@ __attribute__((noinline)) uint8_t trigger_duty(Side side, uint8_t left, uint8_t 
 
 /* Adds DUTY_BOOST to the first duties after a channel starts, so the motor
  * gets going. */
-__attribute__((noinline)) uint8_t filter_duty(Side side, uint8_t level)
+static uint8_t filter_duty(Side side, uint8_t level)
 {
     if (side >= SIDES)
         return 0;

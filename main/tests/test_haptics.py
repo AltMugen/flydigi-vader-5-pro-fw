@@ -143,17 +143,6 @@ def check_triggers(fw):
     print("Trigger hysteresis, one-shot effects, sustained gain and restart timing passed")
 
 
-def check_duty(fw):
-    for side in (0, 1):
-        for level in range(256):
-            expected = 0 if level < 5 else (20 + level * 110 // 255) * 90 // 100
-            assert fw.call(sym("trigger_duty"), side, level, 0, 6, 6) == expected
-            assert fw.call(sym("trigger_duty"), side, 0, level, 5, 6) == 0
-        sequence = [fw.call(sym("filter_duty"), side, x) for x in (160, 90, 90, 90, 0, 50)]
-        assert sequence == [255, 190, 190, 90, 0, 150]
-    print("Duty curves, trigger gating and three-step startup boost passed")
-
-
 def check_stream_packets(fw):
     writes = []
     now = 0xfffffff0
@@ -229,11 +218,6 @@ def check_trigger_output(fw):
         fw.cpu.mem_write(out, bytes((28, 228, 228, 28)))
         return started
 
-    def duty(side, left, right, travel, threshold):
-        assert (left, right) == (80, 160)
-        assert (travel, threshold) == ((255, 10), (245, 11))[side]
-        return 40 + side
-
     def update(left_mode, right_mode):
         modes[:] = (left_mode, right_mode)
         writes.clear()
@@ -244,8 +228,6 @@ def check_trigger_output(fw):
         return list(report[1:5])
 
     fw.stub(sym("player_render"), render, 2)
-    fw.stub(sym("trigger_duty"), duty, 5)
-    fw.stub(sym("filter_duty"), lambda side, level: level + 2, 2)
     fw.stub(sym("drive_trigger"), lambda side, level: writes.append(("drive", side, level)), 2)
     modes = []
     streaming = started = 0
@@ -259,15 +241,20 @@ def check_trigger_output(fw):
     started = 1
     assert update(4, 1) == [58, 198, 218, 38]
     assert writes == ["render", "stop", *pair] + ["render", *pair] * 3
-    assert update(1, 2) == [58, 198, 43, 43]
+    # A side in TRIGGER_WAVE follows the grips' rumble: 48 for 80 on the
+    # left, 80 for 160 on the right, and 100 more for its first three steps.
+    assert update(1, 2) == [58, 198, 180, 180]
     assert writes == ["render", "stop", (58, 128), (198, 128)] + [
         "render", (58, 128), (198, 128)
-    ] * 3 + [("drive", 1, 43)]
+    ] * 3 + [("drive", 1, 180)]
     streaming = 1
-    assert update(2, 1) == [42, 42, 218, 38]
-    assert writes == ["render", ("drive", 0, 42)]
-    assert update(2, 2) == [42, 42, 43, 43]
-    assert writes == [("drive", 0, 42), ("drive", 1, 43)]
+    assert update(2, 1) == [148, 148, 218, 38]
+    assert writes == ["render", ("drive", 0, 148)]
+    assert update(2, 2) == [148, 148, 180, 180]
+    assert writes == [("drive", 0, 148), ("drive", 1, 180)]
+    assert update(2, 2) == [148, 148, 180, 180]
+    assert update(2, 2) == [48, 48, 80, 80]
+    assert writes == [("drive", 0, 48), ("drive", 1, 80)]
     print("Trigger attenuation, effect startup, streaming and duty output passed")
 
 
@@ -653,7 +640,6 @@ if __name__ == "__main__":
     check_pulses(Firmware(elf))
     check_effect_selection(Firmware(elf))
     check_triggers(Firmware(elf))
-    check_duty(Firmware(elf))
     check_stream_packets(Firmware(elf))
     check_trigger_output(Firmware(elf))
     check_grip_output(Firmware(elf))

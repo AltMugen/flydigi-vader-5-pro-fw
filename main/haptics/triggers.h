@@ -15,9 +15,4 @@ void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
  * the center value. */
 void triggers_write(const uint8_t *left, const uint8_t *right, uint32_t count);
 
-/* The two halves of a TRIGGER_WAVE duty. Only triggers_update() and the tests
- * call them. */
-uint8_t trigger_duty(Side side, uint8_t left, uint8_t right, uint8_t value, uint8_t threshold);
-uint8_t filter_duty(Side side, uint8_t level);
-
 #endif

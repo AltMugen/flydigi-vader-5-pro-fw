@@ -3,11 +3,14 @@
  * The motor outputs are recorded once per millisecond. */
 #include "base/clock.h"
 #include "base/motors.h"
+#include "haptics/channels.h"
 #include "haptics/grips.h"
 #include "haptics/haptics.h"
 #include "haptics/notify.h"
 #include "haptics/profile.h"
 #include "haptics/required.h"
+#include "haptics/triggers.h"
+#include "haptics/units.h"
 #include "profile/defaults.h"
 #include <assert.h>
 #include <stdio.h>
@@ -19,6 +22,7 @@ enum { HISTORY = 4000 };
 static uint32_t now;
 static HapticProfile profile;
 static uint8_t left, right;
+static uint16_t trigger_duty_now[SIDES];
 static uint8_t left_at[HISTORY], right_at[HISTORY];
 static unsigned recorded;
 static Controls controls;
@@ -42,7 +46,7 @@ void drive_grips(uint8_t l, uint8_t r)
 
 void drive_trigger(Side side, uint16_t duty)
 {
-    (void)side, (void)duty;
+    trigger_duty_now[side] = duty;
 }
 
 void trigger_sample(uint8_t l, uint8_t r)
@@ -263,6 +267,52 @@ static void check_grip_levels(void)
     grips_silence();
 }
 
+enum { WAVE_THRESHOLD = 6 };
+
+/* The duty a TRIGGER_WAVE motor runs at for a rumble level, once it has
+ * started: none for a level under 5, otherwise 20% and up to 110% more for
+ * the full level, of which the motor takes 90%. */
+static unsigned steady_duty(unsigned level)
+{
+    return level < 5 ? 0 : (20 + level * 110 / 255) * 90 / 100;
+}
+
+/* From rest, a step for the grips' rumble levels l and r at the same travel
+ * on both triggers, repeated: each trigger takes its own level, the other
+ * one's when its own is 0, and 100 more for its first three steps. */
+static void expect_duty(uint8_t l, uint8_t r, uint8_t travel, unsigned steps)
+{
+    const uint8_t rest[SIDES] = {0, 0}, level[SIDES] = {l, r}, at[SIDES] = {travel, travel};
+    uint8_t out[SIDES][STEP_SAMPLES];
+    triggers_update(rest, at, out);
+    for (unsigned step = 0; step < steps; ++step) {
+        triggers_update(level, at, out);
+        for (Side side = LEFT; side < SIDES; ++side) {
+            uint8_t own = level[side] ? level[side] : level[!side];
+            unsigned want = travel < WAVE_THRESHOLD ? 0 : steady_duty(own);
+            if (want && step < 3)
+                want = want + 100 > 255 ? 255 : want + 100;
+            if (trigger_duty_now[side] != want || out[side][0] != want || out[side][1] != want) {
+                printf("trigger duty for %u, %u at %u, step %u: side %u has %u\n", l, r, travel,
+                       step, side, trigger_duty_now[side]);
+                exit(1);
+            }
+        }
+    }
+}
+
+static void check_trigger_duty(void)
+{
+    const uint8_t wave[] = {0, GAIN_UNITY, WAVE_THRESHOLD};
+    set_channel_mode(HAPTIC_BOTH, TRIGGER_WAVE, wave, sizeof wave);
+    for (unsigned level = 0; level <= 255; ++level) {
+        expect_duty(level, 0, WAVE_THRESHOLD, 5);
+        expect_duty(0, level, 255, 2);
+        expect_duty(level, 255 - level, WAVE_THRESHOLD, 2);
+        expect_duty(level, level, WAVE_THRESHOLD - 1, 2);
+    }
+}
+
 int main(void)
 {
     uint16_t size = 0;
@@ -278,6 +328,8 @@ int main(void)
     check_pulses();
     check_inactive();
     check_grip_levels();
-    puts("Host rumble, pulses, the long cue, a missing host and the grip levels passed");
+    check_trigger_duty();
+    puts("Host rumble, pulses, the long cue, a missing host, the grip levels and the trigger "
+         "duty passed");
     return 0;
 }
