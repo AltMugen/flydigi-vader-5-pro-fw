@@ -1,6 +1,7 @@
 #include "base/wire.h"
 #include "startup/interrupts.h"
 #include "serial.h"
+#include "driver/uart_dma.h"
 #include "delay.h"
 #include "mh2113.h"
 #include <misc.h>
@@ -48,19 +49,7 @@ void uart1_init(uint32_t baud)
     NVIC_Init(&irq);
 
     DMA_DeInit(DMA1_Channel5);
-    DMA_InitTypeDef dma;
-    dma.DMA_PeripheralBaseAddr = (uint32_t)&USART1->DR;
-    dma.DMA_MemoryBaseAddr = (uint32_t)rx;
-    dma.DMA_DIR = DMA_DIR_PeripheralSRC;
-    dma.DMA_BufferSize = sizeof rx;
-    dma.DMA_PeripheralInc = DMA_PeripheralInc_Disable;
-    dma.DMA_MemoryInc = DMA_MemoryInc_Enable;
-    dma.DMA_PeripheralDataSize = DMA_PeripheralDataSize_Byte;
-    dma.DMA_MemoryDataSize = DMA_MemoryDataSize_Byte;
-    dma.DMA_Mode = DMA_Mode_Normal;
-    dma.DMA_Priority = DMA_Priority_VeryHigh;
-    dma.DMA_M2M = DMA_M2M_Disable;
-    DMA_Init(DMA1_Channel5, &dma);
+    uart_dma_init(DMA1_Channel5, USART1, DMA_DIR_PeripheralSRC, rx, sizeof rx);
 
     USART_InitTypeDef config;
     config.USART_BaudRate = baud;

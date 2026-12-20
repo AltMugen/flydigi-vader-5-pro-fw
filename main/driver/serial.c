@@ -1,5 +1,6 @@
 #include "startup/interrupts.h"
 #include "serial.h"
+#include "driver/uart_dma.h"
 #include "mh2113.h"
 #include "base/wire.h"
 #include <misc.h>
@@ -47,21 +48,9 @@ void uart3_init(uint32_t baud)
     DMA_DeInit(DMA1_Channel2);
     DMA_DeInit(DMA1_Channel3);
 
-    DMA_InitTypeDef dma;
-    dma.DMA_PeripheralBaseAddr = (uint32_t)&USART3->DR;
-    dma.DMA_MemoryBaseAddr = 0;
-    dma.DMA_DIR = DMA_DIR_PeripheralDST;
-    dma.DMA_BufferSize = 0;
-    dma.DMA_PeripheralInc = DMA_PeripheralInc_Disable;
-    dma.DMA_MemoryInc = DMA_MemoryInc_Enable;
-    dma.DMA_PeripheralDataSize = DMA_PeripheralDataSize_Byte;
-    dma.DMA_MemoryDataSize = DMA_MemoryDataSize_Byte;
-    dma.DMA_Mode = DMA_Mode_Normal;
-    dma.DMA_Priority = DMA_Priority_VeryHigh;
-    dma.DMA_M2M = DMA_M2M_Disable;
-    DMA_Init(DMA1_Channel2, &dma);
-    dma.DMA_DIR = DMA_DIR_PeripheralSRC;
-    DMA_Init(DMA1_Channel3, &dma);
+    /* uart3_write() and restart_rx() give the channels their buffers. */
+    uart_dma_init(DMA1_Channel2, USART3, DMA_DIR_PeripheralDST, NULL, 0);
+    uart_dma_init(DMA1_Channel3, USART3, DMA_DIR_PeripheralSRC, NULL, 0);
 
     NVIC_InitTypeDef irq;
     irq.NVIC_IRQChannel = USART3_IRQn;
