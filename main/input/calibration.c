@@ -41,6 +41,14 @@ void calibration_begin(void)
     queue_notice("CAL_BEGIN");
 }
 
+void calibration_end_session(void)
+{
+    calibration.active = 0;
+    calibration.remaining_ms = 0;
+    calibration_indicate(0);
+    calibration_cue();
+}
+
 void calibration_cancel(void)
 {
     stick_cancel(&calibration.sticks);
@@ -54,10 +62,7 @@ void calibration_cancel(void)
     } else {
         gyro_load(&calibration.gyro, calibration.bias, calibration.accel);
     }
-    calibration.active = 0;
-    calibration.remaining_ms = 0;
-    calibration_indicate(0);
-    calibration_cue();
+    calibration_end_session();
     trace_log("cal timeout");
     queue_notice("CAL_TIMEOUT");
 }
@@ -153,10 +158,7 @@ void calibration_finish(void)
     }
     save_stick_calibration();
     save_gyro_calibration();
-    calibration.active = 0;
-    calibration.remaining_ms = 0;
-    calibration_indicate(0);
-    calibration_cue();
+    calibration_end_session();
     queue_notice("CAL_END");
 
     int32_t center[4], low[4], high[4];

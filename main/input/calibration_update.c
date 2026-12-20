@@ -97,10 +97,7 @@ static inline void end_factory(void)
     }
 
     calibration.factory = 0;
-    calibration.active = 0;
-    calibration.remaining_ms = 0;
-    calibration_indicate(0);
-    calibration_cue();
+    calibration_end_session();
     queue_notice("FACT_CAL_END %u", error);
     calibration_factory_result(0, error, calibration.coverage, mask, gyro_ok);
 }

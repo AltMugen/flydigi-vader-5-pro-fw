@@ -58,6 +58,11 @@ void save_stick_calibration(void);
 void save_gyro_calibration(void);
 void calibration_finish(void);
 
+/* How every session ends, whether it was accepted, cancelled or timed out:
+ * the pipeline runs again, the indication goes off and the cue plays. For
+ * the two calibration sources only. */
+void calibration_end_session(void);
+
 /* What the caller tells each update: two settings that shape the sticks. */
 typedef struct {
     uint8_t auto_center;
