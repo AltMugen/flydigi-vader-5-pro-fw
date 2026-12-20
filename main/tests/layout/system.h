@@ -1,6 +1,7 @@
 #include "driver/monitor.h"
 #include "input/inputs.h"
 #include "protocol/control_claim.h"
+#include "protocol/radio_commands.h"
 #include "protocol/transport.h"
 #include "system/boot.h"
 #include "system/device.h"
@@ -67,6 +68,7 @@ static inline void layout_system(void)
     OFFSET(MonitorReport, channels[2]);
     OFFSET(MonitorReport, flags);
     OFFSET(MonitorReport, seconds);
+    OFFSET(RadioCommands, version);
     OFFSET(Settings, global.stick_bits);
     OFFSET(Settings, global.trace_flags);
     OFFSET(Settings, global.xinput_home);

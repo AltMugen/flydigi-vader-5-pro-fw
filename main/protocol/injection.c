@@ -10,7 +10,7 @@
 #include "profile/current.h"
 #include "protocol/command.h"
 #include "protocol/keyboard.h"
-#include "protocol/modes.h"
+#include "protocol/radio_commands.h"
 #include "protocol/signals.h"
 #include "protocol/trace.h"
 #include "system/reboot.h"

@@ -36,9 +36,4 @@ static inline int mode_for_switch(uint8_t position, uint8_t current)
     return target;
 }
 
-void update_link_flags(uint8_t flags);
-void set_dry_run(uint8_t enabled);
-uint8_t dry_run(void);
-void output_command(uint8_t command, const uint8_t *data, uint8_t size);
-
 #endif
