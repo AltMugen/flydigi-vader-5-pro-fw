@@ -34,7 +34,14 @@ def check_queue(fw):
 
 
 def check_receive(fw):
-    receive, read, take = sym("receive_frame"), sym("read_frame"), sym("take_link_event")
+    receive, peek = sym("receive_frame"), sym("peek_frame")
+    versions = []
+
+    def update_record(kind, data, size, flags):
+        versions.append(bytes(fw.cpu.mem_read(data + field("DeviceInfo.radio_version"), 2)))
+
+    # reports_update() stores the radio version of a link event it has not seen.
+    hooks = [fw.stub(sym("update_record"), update_record, 4), fw.stub(sym("send_next_frame"), lambda: None, 0)]
     fw.call(sym("transport_init"))
 
     def report(prefix):
@@ -45,28 +52,34 @@ def check_receive(fw):
         fw.cpu.mem_write(PACKET, frame)
         fw.call(receive, PACKET, len(frame))
 
+    def link_event():
+        versions.clear()
+        fw.call(sym("reports_update"))
+        return versions
+
     event = report(b"\x5a\xa5\xee\xf0\x00\x00\x12\x34")
     fw.call(receive, 0, 32)
     send(event[:-1])
     send(event[:-1] + bytes([event[-1] ^ 1]))
-    assert not fw.call(read, BUFFER)
-    assert not fw.call(take, BUFFER)
+    assert not fw.call(peek, BUFFER)
+    assert not link_event()
 
-    frames = [report(bytes([0x5a, 0xa5, 0xee, i])) for i in range(4)]
+    frames = [report(bytes([0x5a, 0xa5, 0x30, i])) for i in range(4)]
     for frame in frames:
         send(frame)
-    assert not fw.call(take, BUFFER)
+    assert not link_event()
     # Link events are latched before the queue capacity check.
     send(event)
-    assert not fw.call(take, 0)
-    assert fw.call(take, BUFFER) == 1
-    assert fw.cpu.mem_read(BUFFER, 2) == b"\x12\x34"
-    assert not fw.call(take, BUFFER)
+    assert link_event() == [b"\x12\x34"]
+    assert not link_event()
     for frame in frames:
-        assert fw.call(read, BUFFER) == 1
+        assert fw.call(peek, BUFFER) == 1
         assert fw.cpu.mem_read(BUFFER, 32) == frame
-        fw.call(sym("discard_frame"))
-    assert not fw.call(read, BUFFER)
+        assert fw.call(sym("poll_frame"), PACKET) == 1
+        assert fw.cpu.mem_read(PACKET, 32) == frame
+    assert not fw.call(peek, BUFFER)
+    for hook in hooks:
+        fw.cpu.hook_del(hook)
     fw.call(sym("transport_stats"), BUFFER)
     assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (8, 4, 1, 2, 1, 4)
     print("Receive errors, counters and link events with a full queue passed")
@@ -86,8 +99,8 @@ def check_transmit(fw):
         fw.call(sym("queue_frame"), PACKET, i >= 2)
     fw.cpu.mem_write(PACKET, b"!" * 32)
     fw.call(sym("queue_priority"), PACKET)
-    assert fw.call(sym("tx_depth")) == 4
-    assert fw.call(sym("priority_depth")) == 1
+    assert fw.call(sym("send_depth"), 0) == 4
+    assert fw.call(sym("send_depth"), 1) == 1
     for _ in range(6):
         fw.call(sym("send_next_frame"))
     fw.cpu.hook_del(hook)

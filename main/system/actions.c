@@ -22,7 +22,7 @@ void finish_run(DeviceStatus *s)
 
 int start_boot(DeviceStatus *s)
 {
-    report_stop();
+    transport_init();
     route_wireless();
     select_output(0);
     return 1;
@@ -32,7 +32,7 @@ int start_factory(DeviceStatus *s)
 {
     route_wired();
     select_output(5);
-    report_start();
+    transport_init();
     return 1;
 }
 
@@ -46,7 +46,7 @@ int prepare_boot(DeviceStatus *s)
 
 void leave_run(DeviceStatus *s)
 {
-    report_stop();
+    transport_init();
     route_wireless();
     if (s->power == DEVICE_STANDBY)
         return;
@@ -108,7 +108,7 @@ static inline void configure_link(DeviceStatus *s)
 int start_run(DeviceStatus *s)
 {
     configure_link(s);
-    report_start();
+    transport_init();
     return 1;
 }
 

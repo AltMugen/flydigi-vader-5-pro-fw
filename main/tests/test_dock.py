@@ -83,7 +83,8 @@ def check_dock(fw):
     assert cpu.mem_read(link + field("LinkState.cable"), 1) == b"\0"
 
     for i in range(3):
-        fw.call(sym("post_dock_status"), 1, i, 0, 1)
+        receive(frame(1, bytes([i, 0, 1])))
+        fw.call(sym("feedback_update"), 0)
     assert event() == (2, b"\1\0\0\1")
     assert event() == (2, b"\1\1\0\1")
     assert event() is None

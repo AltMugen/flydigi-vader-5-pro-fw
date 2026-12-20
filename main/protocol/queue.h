@@ -20,7 +20,6 @@ typedef struct {
 
 extern PacketQueue rx_queue, priority_queue, tx_queue;
 
-void reset_queues(void);
 uint8_t queue_count(const PacketQueue *queue);
 int queue_push(PacketQueue *queue, const void *data, uint32_t size);
 Packet *queue_peek(const PacketQueue *queue);

@@ -4,11 +4,32 @@
 #include "command.h"
 #include "companion.h"
 #include "queue.h"
+#include "system/device.h"
+#include "system/settings.h"
 #include <string.h>
+
+static Packet tx_buffer[QUEUE_SIZE];
+static Packet priority_buffer[QUEUE_SIZE];
+static Packet rx_buffer[QUEUE_SIZE];
+
+PacketQueue tx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)tx_buffer};
+PacketQueue priority_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)priority_buffer};
+PacketQueue rx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)rx_buffer};
+
+static void reset_queues(void)
+{
+    tx_queue.write = tx_queue.read = 0;
+    priority_queue.write = priority_queue.read = 0;
+    rx_queue.write = rx_queue.read = 0;
+}
 
 static volatile uint8_t event_ready;
 static volatile uint8_t link_event[2];
 static TransportStats stats;
+
+/* The last frame answered through the priority queue, to answer a repeat once. */
+static uint8_t replied;
+static uint8_t last_reply[REPORT_SIZE];
 
 static void update_link(const uint8_t *frame)
 {
@@ -40,7 +61,7 @@ void receive_frame(const uint8_t *bytes, uint32_t size)
         ++stats.full;
 }
 
-int read_frame(uint8_t *frame)
+int peek_frame(uint8_t *frame)
 {
     if (!queue_count(&rx_queue))
         return 0;
@@ -51,7 +72,7 @@ int read_frame(uint8_t *frame)
     return 1;
 }
 
-int take_link_event(uint8_t *event)
+static int take_link_event(uint8_t *event)
 {
     if (!event || !event_ready)
         return 0;
@@ -61,7 +82,7 @@ int take_link_event(uint8_t *event)
     return 1;
 }
 
-void discard_frame(void)
+static void discard_frame(void)
 {
     queue_pop(&rx_queue);
     ++stats.consumed;
@@ -79,22 +100,12 @@ void queue_frame(const uint8_t *frame, int allow_pending)
         ++stats.dropped;
 }
 
-int tx_depth(void)
-{
-    return queue_count(&tx_queue);
-}
-
 void queue_priority(const uint8_t *frame)
 {
     if (queue_push(&priority_queue, frame, REPORT_SIZE) == 0)
         ++stats.priority_queued;
     else
         ++stats.priority_dropped;
-}
-
-int priority_depth(void)
-{
-    return queue_count(&priority_queue);
 }
 
 static void send_packet(PacketQueue *queue)
@@ -131,4 +142,82 @@ void transport_stats(TransportStats *out)
     out->rx_depth = queue_count(&rx_queue);
     out->tx_depth = queue_count(&tx_queue);
     out->priority_depth = queue_count(&priority_queue);
+}
+
+uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending)
+{
+    if (!frame)
+        return 0;
+    if (priority == 1)
+        queue_priority(frame);
+    else
+        queue_frame(frame, allow_pending != 0);
+    return 1;
+}
+
+int poll_frame(uint8_t *out)
+{
+    uint8_t frame[REPORT_SIZE];
+    int received = peek_frame(frame);
+    if (!received)
+        return 0;
+    if (has_sync(frame)) {
+        if (frame[2] == CMD_DINPUT) {
+            discard_frame();
+            return 0;
+        }
+        if (frame[2] == CMD_INPUT) {
+            if (handle_companion(frame) &&
+                (!replied || memcmp(frame, last_reply, sizeof frame) != 0)) {
+                queue_priority(frame);
+                memcpy(last_reply, frame, sizeof frame);
+                replied = 1;
+            }
+            discard_frame();
+            return 0;
+        }
+    }
+    if (out)
+        memcpy(out, frame, sizeof frame);
+    discard_frame();
+    return received;
+}
+
+int send_depth(uint8_t priority)
+{
+    return queue_count(priority == 1 ? &priority_queue : &tx_queue);
+}
+
+int send_capacity(uint8_t priority)
+{
+    int used = send_depth(priority);
+    return used < QUEUE_SIZE ? QUEUE_SIZE - used : 0;
+}
+
+void route_wired(void)
+{
+    set_usb_route(1);
+}
+
+void route_wireless(void)
+{
+    set_usb_route(0);
+}
+
+static void update_radio_version(void)
+{
+    uint8_t version[2];
+    if (!take_link_event(version))
+        return;
+
+    DeviceInfo info;
+    memcpy(&info, device_info(), sizeof(info));
+    memcpy(info.radio_version, version, sizeof(version));
+    update_record(UPDATE_DEVICE, &info, sizeof(info), 0);
+}
+
+void reports_update(void)
+{
+    update_radio_version();
+    send_next_frame();
 }

@@ -1,5 +1,5 @@
 #include "command.h"
-#include "dock_internal.h"
+#include "dock.h"
 #include "checksum.h"
 #include "driver/serial.h"
 #include "system/board.h"
@@ -83,7 +83,7 @@ void process_dock_frame(void)
     }
 }
 
-void dock_serial_stats(DockStats *out)
+void dock_stats(DockStats *out)
 {
     if (!out)
         return;

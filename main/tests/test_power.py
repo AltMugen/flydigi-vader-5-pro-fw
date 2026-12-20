@@ -243,7 +243,7 @@ def check_polling(fw):
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("peek_frame"), peek, 1)
     fw.stub(sym("poll_frame"), pop, 1)
-    fw.stub(sym("link_stats"), stats, 1)
+    fw.stub(sym("transport_stats"), stats, 1)
     fw.call(sym("set_sequence_mode"), 2)
     frame = bytes.fromhex("5a a5 ee f0 00 00 01 02") + bytes(24)
     frames.extend([frame] * 5)

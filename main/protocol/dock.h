@@ -2,6 +2,7 @@
 #define MAIN_DOCK_H
 
 #include <stdint.h>
+#include "lighting/animation.h"
 
 typedef struct {
     uint32_t sent, received, accepted, busy, bad_length, bad_checksum;
@@ -14,9 +15,15 @@ enum { DOCK_LIGHTS = 1, DOCK_CONNECTION = 2 };
 
 void feedback_init(void);
 void feedback_update(uint32_t elapsed);
-void post_dock_status(uint8_t active, uint8_t first, uint8_t second, uint8_t connected);
 uint8_t dock_active(void);
 int next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length);
 void dock_stats(DockStats *stats);
+
+/* Between dock.c and the serial framing in dock_serial.c. */
+void dock_serial_init(void);
+void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t length);
+void process_dock_frame(void);
+void handle_dock_status(const uint8_t *data, uint8_t size);
+void handle_dock_colors(const uint8_t *data, uint8_t size);
 
 #endif

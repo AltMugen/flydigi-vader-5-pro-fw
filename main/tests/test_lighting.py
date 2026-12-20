@@ -81,6 +81,22 @@ def check_indication(fw):
     fw.stub(sym("send_colors"), lambda addr, size: colors.append(fw.cpu.mem_read(addr, size)), 2)
     fw.stub(sym("ticks"), lambda: now, 0)
 
+    # The dock's events reach the lights through these two functions.
+    dock_events = []
+
+    def next_dock_event(kind, data, capacity, length):
+        if not dock_events:
+            return 0
+        event, payload = dock_events.pop(0)
+        payload = payload[:capacity]
+        fw.cpu.mem_write(kind, bytes([event]))
+        fw.cpu.mem_write(data, payload)
+        fw.cpu.mem_write(length, bytes([len(payload)]))
+        return 1
+
+    fw.stub(sym("dock_active"), lambda: len(dock_events) != 0, 0)
+    fw.stub(sym("next_dock_event"), next_dock_event, 4)
+
     for old in range(12):
         for new in range(12):
             fw.call(sym("indication_init"))
@@ -105,7 +121,7 @@ def check_indication(fw):
     fw.call(sym("indication_init"))
     fw.cpu.mem_write(link, bytes(field("LinkState")))
     notices.clear()
-    fw.call(sym("post_dock_status"), 1, 1, 0, 0)
+    dock_events.append((2, bytes([1, 1, 0, 0])))
     assert step(1999) == ("set", 3)
     assert step() == ("set", 3)
     assert step() == ("set", 4)
@@ -113,9 +129,7 @@ def check_indication(fw):
 
     # A dock frame contains two extra RGB values before the ten controller LEDs.
     frame = bytes(range(36))
-    fw.cpu.mem_write(fw.call(sym("dock_colors")), frame)
-    fw.call(sym("mark_dock_colors"))
-    fw.call(sym("feedback_update"), 0)
+    dock_events.append((1, frame))
     step()
     step()
     assert not colors
@@ -123,10 +137,10 @@ def check_indication(fw):
     assert colors == [frame[6:]]
 
     fw.cpu.mem_write(link + field("LinkState.active"), b"\x01")
-    fw.call(sym("post_dock_status"), 1, 0, 0, 1)
+    dock_events.append((2, bytes([1, 0, 0, 1])))
     assert step() == ("set", 0)
     assert notices[-2:] == [25, 5]
-    fw.call(sym("post_dock_status"), 0, 0, 0, 0)
+    dock_events.append((2, bytes(4)))
     assert step() == ("set", 2)
     fw.call(sym("test_color"), 2)
     fw.call(sym("override_indication"), 4)

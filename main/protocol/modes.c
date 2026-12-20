@@ -199,3 +199,22 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
             break;
     }
 }
+
+uint8_t normalize_mode(uint8_t mode)
+{
+    if (mode < CONNECTION_DONGLE || mode > CONNECTION_LAST)
+        return CONNECTION_DONGLE;
+    if (mode == CONNECTION_DONGLE_ALIAS)
+        return CONNECTION_DONGLE;
+    if (mode == CONNECTION_BLUETOOTH_ALIAS)
+        return CONNECTION_BLUETOOTH;
+    return mode;
+}
+
+ModeChange resolve_mode(uint8_t current, uint8_t requested)
+{
+    if (requested < CONNECTION_DONGLE || requested > CONNECTION_LAST)
+        return (ModeChange){0, MODE_INVALID};
+    uint8_t mode = normalize_mode(requested);
+    return (ModeChange){mode, mode == current ? MODE_SAME : MODE_CHANGED};
+}

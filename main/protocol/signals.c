@@ -2,6 +2,7 @@
 #include "command.h"
 #include "keyboard.h"
 #include "transport.h"
+#include "companion.h"
 #include <stddef.h>
 
 static uint8_t pairing, connected, menu_home, factory;
@@ -37,11 +38,11 @@ void process_signals(void)
 {
     if (pairing) {
         pairing = 0;
-        start_companion_pairing();
+        send_pairing_request();
     }
     if (connected) {
         connected = 0;
-        set_companion_resolution();
+        send_resolution();
     }
     if (menu_home) {
         menu_home = 0;

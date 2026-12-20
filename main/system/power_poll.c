@@ -45,7 +45,7 @@ void reset_power_poll(void)
     started_at = ticks();
     read_wake_frames(NULL);
     TransportStats stats;
-    link_stats(&stats);
+    transport_stats(&stats);
     accepted = stats.accepted;
     last_frame = started_at;
     idle = 0;
@@ -111,7 +111,7 @@ int radio_update_poll(void)
     int seen = read_wake_frames(version);
     uint32_t now = ticks();
     TransportStats stats;
-    link_stats(&stats);
+    transport_stats(&stats);
     if (stats.accepted != accepted) {
         accepted = stats.accepted;
         last_frame = now;
