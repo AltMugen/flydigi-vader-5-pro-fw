@@ -1,6 +1,6 @@
 #include "protocol/snapshot.h"
 #include "base/util.h"
-#include "display/display.h"
+#include "display/board_pairing.h"
 #include "driver/monitor.h"
 #include "haptics/stats.h"
 #include "protocol/command.h"

@@ -1,4 +1,5 @@
 #include "protocol/companion.h"
+#include "display/board_pairing.h"
 #include "display/display.h"
 #include "input/buttons.h"
 #include "mapping/keys.h"

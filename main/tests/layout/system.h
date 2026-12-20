@@ -1,3 +1,4 @@
+#include "display/board_pairing.h"
 #include "driver/monitor.h"
 #include "input/inputs.h"
 #include "protocol/control_claim.h"
@@ -13,6 +14,10 @@
 
 static inline void layout_system(void)
 {
+    OFFSET(BoardPairing, allowed);
+    OFFSET(BoardPairing, requested);
+    OFFSET(BoardPairing, seen);
+    OFFSET(BoardPairing, waiting);
     OFFSET(BootState, reason);
     SIZE(ChannelReport);
     OFFSET(ControlClaim, owner);

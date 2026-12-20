@@ -1,4 +1,5 @@
 #include "display/display.h"
+#include "display/board_pairing.h"
 #include "display/link.h"
 #include "lighting/animation.h"
 #include "driver/board.h"
@@ -20,25 +21,6 @@ typedef struct {
 
 enum { EVENT_CAPACITY = 4 };
 
-/* The pairing byte of a board report: who reports in the high nibble, a
- * PairState in the low one. */
-typedef enum {
-    PAIR_KIND_CABLE = 1,   /* applied as TRANSPORT_CABLE */
-    PAIR_KIND_WIRELESS = 3 /* applied as TRANSPORT_WIRELESS */
-} PairKind;
-
-/* request_pairing() takes the value as the new LinkStatus. What 3 means is
- * not known; it is accepted like the others. */
-typedef enum {
-    PAIR_STATE_SEARCHING,
-    PAIR_STATE_LINKED,
-    PAIR_STATE_RESET, /* the board dropped its peer, so the stored pairing goes too */
-    PAIR_STATE_LAST = 3
-} PairState;
-
-/* The action byte of board_select() and board_pair(). */
-typedef enum { BOARD_OFF, BOARD_CONNECT, BOARD_PAIR } BoardAction;
-
 /* Switching the board off for OUTPUT_SHUTDOWN: wait, tell it to switch off
  * until it accepts or the retries run out, then wait for it to answer a
  * version request. */
@@ -53,8 +35,6 @@ enum {
     POWER_OFF_MS = 500, /* the board stays off this long when the output changes */
     POWER_ON_MS = 300,  /* and gets this long before the first version request */
     OUTPUT_PROBES = 300,
-    PAIRING_QUIET_MS = 900, /* no version request this soon after a pairing request */
-    PAIRING_TIMEOUT_MS = 3000,
     SHUTDOWN_SETTLE_MS = 4000,
     SHUTDOWN_INTERVAL_MS = 100,
     SHUTDOWN_RETRIES = 50
@@ -73,15 +53,6 @@ static uint32_t sequence;
 static BoardDisplay previous;
 static uint8_t display_valid;
 
-/* Pairing. The board reports a pairing code; the last one and how often it
- * changed or repeated are kept for the host. allow_pairing says that codes
- * are acted on in this output mode. A pairing request waits in
- * pairing_requested for lights_update(), and pairing_wait is set while the
- * board is left alone after one. */
-static uint8_t allow_pairing, pairing_seen, last_pairing, changes, repeats;
-static uint8_t pairing_wait, pairing_requested;
-static uint32_t pairing_start_ms, last_probe;
-
 /* The OutputMode that select_output() set the board up for. */
 static uint8_t output_mode;
 
@@ -96,29 +67,6 @@ static struct {
     DisplayEvent queue[EVENT_CAPACITY];
     uint8_t head, tail, count;
 } events;
-
-void handle_pairing_code(uint8_t code)
-{
-    uint8_t kind = code >> 4, state = code & 15;
-    if (state > PAIR_STATE_LAST || (kind != PAIR_KIND_CABLE && kind != PAIR_KIND_WIRELESS))
-        return;
-    if (pairing_seen && last_pairing == code) {
-        if (repeats < 255)
-            ++repeats;
-        return;
-    }
-    pairing_seen = 1;
-    last_pairing = code;
-    if (changes < 255)
-        ++changes;
-    if (!allow_pairing)
-        return;
-    if (state == PAIR_STATE_RESET)
-        reset_current_pairing();
-    else if (state == PAIR_STATE_LINKED && kind != PAIR_KIND_CABLE)
-        mark_paired();
-    request_pairing(kind == PAIR_KIND_CABLE ? TRANSPORT_CABLE : TRANSPORT_WIRELESS, state);
-}
 
 static bool direct_mode(const DeviceStatus *s)
 {
@@ -222,26 +170,6 @@ int take_display_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *
     return 1;
 }
 
-uint8_t pairing_code(void)
-{
-    return last_pairing;
-}
-
-uint8_t pairing_enabled(void)
-{
-    return allow_pairing;
-}
-
-uint8_t pairing_changes(void)
-{
-    return changes;
-}
-
-uint8_t pairing_repeats(void)
-{
-    return repeats;
-}
-
 /* A forced DISPLAY_TRANSITION also keeps the board's indicator on, see
  * board_indicator(). */
 static void request_display(uint8_t mode, bool force)
@@ -286,12 +214,6 @@ int display_ready(uint8_t mode, uint32_t before)
            sequence != before;
 }
 
-void request_pairing_display(void)
-{
-    if (!pairing_requested && !pairing_wait)
-        pairing_requested = 1;
-}
-
 static int select_board(uint8_t mode, uint8_t action)
 {
     const DeviceInfo *info = device_info();
@@ -327,23 +249,14 @@ static bool match_pairing(void)
     }
 }
 
-static void wait_for_pairing(void)
-{
-    uint32_t now = ticks();
-    pairing_wait = 1;
-    pairing_start_ms = now;
-    last_probe = now;
-}
-
 static inline void finish_output(uint8_t mode, uint8_t group)
 {
     output_mode = mode;
-    allow_pairing = mode != OUTPUT_WIRED;
-    pairing_seen = 0;
+    board_pairing_begin(mode != OUTPUT_WIRED);
     display_valid = 0;
     if (match_pairing()) {
         select_board(group, BOARD_PAIR);
-        wait_for_pairing();
+        board_pairing_wait();
     } else {
         select_board(group, BOARD_CONNECT);
     }
@@ -419,10 +332,7 @@ void select_output(uint8_t mode)
     if (mode > OUTPUT_SHUTDOWN)
         return;
     if (mode == OUTPUT_OFF) {
-        pairing_requested = 0;
-        pairing_wait = 0;
-        allow_pairing = 0;
-        pairing_seen = 0;
+        board_pairing_stop();
         events.head = 0;
         events.tail = 0;
         events.count = 0;
@@ -433,20 +343,6 @@ void select_output(uint8_t mode)
     }
 
     reset_display(mode);
-}
-
-static bool tick_pairing(void)
-{
-    uint32_t now = ticks();
-    uint32_t elapsed = now - pairing_start_ms;
-    uint8_t version[2];
-    if (elapsed >= PAIRING_TIMEOUT_MS)
-        return true;
-    if (elapsed >= PAIRING_QUIET_MS && now - last_probe >= PROBE_INTERVAL_MS) {
-        last_probe = now;
-        return link_probe(version) != 0;
-    }
-    return false;
 }
 
 /* Queue an event without data; a full queue drops it. */
@@ -489,28 +385,4 @@ void poll_shutdown(void)
             push_event(DISPLAY_EVENT_SHUTDOWN);
         }
     }
-}
-
-static bool wait_active(void)
-{
-    if (pairing_wait == 1)
-        return true;
-    return false;
-}
-
-bool service_pairing(void)
-{
-    if (pairing_requested) {
-        pairing_requested = 0;
-        display_valid = 0;
-        board_pair(BOARD_PAIR);
-        wait_for_pairing();
-        return true;
-    }
-    if (wait_active()) {
-        if (tick_pairing())
-            pairing_wait = 0;
-        return true;
-    }
-    return false;
 }

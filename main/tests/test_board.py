@@ -7,6 +7,12 @@ from elf import field, status, sym
 
 MAIN_VERSION = field("DeviceInfo.main_version")
 SERIAL = field("DeviceInfo.serial")
+PAIRING = sym("board_pairing.c:pairing")
+
+
+def pairing_byte(name):
+    """One byte of the pairing state in board_pairing.c."""
+    return PAIRING + field("BoardPairing." + name)
 
 
 def frame(command, payload):
@@ -206,7 +212,7 @@ def check_output_modes(fw):
         for link, pairing in ((2, 2), (5, 2), (6, 2), (6, 1), (1, 2)):
             failures = 300 if link == 1 else 2
             fw.cpu.mem_write(BUFFER, status(mode=link))
-            fw.cpu.mem_write(sym("pairing_wait"), b"\0")
+            fw.cpu.mem_write(pairing_byte("waiting"), b"\0")
             fw.call(sym("select_output"), mode, limit=20000)
             assert pins == [("mode", 3 if mode <= 3 else 0), ("power", 0),
                             ("pin", int(mode != 5)), ("power", 1)]
@@ -215,8 +221,10 @@ def check_output_modes(fw):
             requested = pairing == 2 and (mode, link) in ((1, 2), (3, 5), (4, 6))
             assert selections == [(group, 2 if requested else 1)]
             assert fw.cpu.mem_read(sym("output_mode"), 1)[0] == mode
-            assert fw.cpu.mem_read(sym("pairing_seen"), 3) == bytes([0, group != 5, 0])
-            assert fw.cpu.mem_read(sym("pairing_wait"), 1)[0] == requested
+            assert not fw.cpu.mem_read(pairing_byte("seen"), 1)[0]
+            assert fw.cpu.mem_read(pairing_byte("allowed"), 1)[0] == (group != 5)
+            assert not fw.cpu.mem_read(pairing_byte("requested"), 1)[0]
+            assert fw.cpu.mem_read(pairing_byte("waiting"), 1)[0] == requested
             for record in (pins, waits, versions, selections):
                 record.clear()
 
@@ -382,7 +390,7 @@ def check_pairing(fw):
     fw.stub(sym("reset_current_pairing"), lambda: actions.append("reset"), 0)
     fw.stub(sym("request_pairing"), lambda radio, state: actions.append((radio, state)), 2)
 
-    fw.cpu.mem_write(sym("allow_pairing"), b"\x01")
+    fw.cpu.mem_write(pairing_byte("allowed"), b"\x01")
     assert fw.call(sym("pairing_enabled")) == 1
     changes = 0
     for code in range(256):
@@ -401,7 +409,7 @@ def check_pairing(fw):
         assert fw.call(sym("pairing_repeats")) == changes
 
     # Muting pairing actions leaves both diagnostic counters active.
-    fw.cpu.mem_write(sym("allow_pairing"), b"\x00")
+    fw.cpu.mem_write(pairing_byte("allowed"), b"\x00")
     for i in range(300):
         fw.call(sym("handle_pairing_code"), 0x10 + i % 2)
         fw.call(sym("handle_pairing_code"), 0x10 + i % 2)

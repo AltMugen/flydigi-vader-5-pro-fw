@@ -1,4 +1,5 @@
 #include "display/link.h"
+#include "display/board_pairing.h"
 #include "display/display.h"
 #include "driver/delay.h"
 #include "driver/monitor.h"
@@ -230,7 +231,7 @@ void lights_update(Inputs *inputs)
     CompanionInput *input = inputs ? &inputs->companion : NULL;
     update_feedback(input, (CompanionFeedback){0});
 
-    if (service_pairing() || process_uploads()) {
+    if (board_pairing_service() || process_uploads()) {
         if (input)
             input->valid = 0;
         return;
