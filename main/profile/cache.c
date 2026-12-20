@@ -1,6 +1,7 @@
-#include "cache.h"
+#include "profile/cache.h"
 #include "base/crc.h"
-#include "defaults.h"
+#include "profile/convert.h"
+#include "profile/defaults.h"
 #include "storage/records.h"
 #include <string.h>
 
@@ -36,8 +37,8 @@ int validate_mapping(const uint8_t *data, uint16_t size)
     if (status)
         return status;
     unsigned length;
-    int rc = convert_mapping(data + MAPPING_HEADER, size - MAPPING_HEADER, NULL, MAPPING_PAYLOAD,
-                             &length);
+    ConvertResult rc = convert_mapping(data + MAPPING_HEADER, size - MAPPING_HEADER, NULL,
+                                       MAPPING_PAYLOAD, &length);
     if (rc < 0)
         return rc == CONVERT_BAD_GYRO ? MAP_CONVERSION : MAP_SIZE;
     return MAP_OK;
@@ -143,7 +144,8 @@ static int upgrade(uint16_t *size)
 {
     unsigned length;
     uint8_t *payload = cache.data + MAPPING_HEADER;
-    int rc = convert_mapping(payload, *size - MAPPING_HEADER, payload, MAPPING_PAYLOAD, &length);
+    ConvertResult rc =
+        convert_mapping(payload, *size - MAPPING_HEADER, payload, MAPPING_PAYLOAD, &length);
     if (rc < 0)
         return rc == CONVERT_BAD_GYRO ? MAP_CONVERSION : MAP_SIZE;
     if (rc == CONVERT_UPGRADED) {

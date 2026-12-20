@@ -1,4 +1,4 @@
-#include "cache.h"
+#include "profile/convert.h"
 #include "mapping/format.h"
 #include <string.h>
 
@@ -192,8 +192,8 @@ static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
     return 1;
 }
 
-int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsigned capacity,
-                    unsigned *written)
+ConvertResult convert_mapping(const uint8_t *source, unsigned length, uint8_t *out,
+                              unsigned capacity, unsigned *written)
 {
     if (!source || !written || length < 8)
         return CONVERT_MALFORMED;
