@@ -1,4 +1,5 @@
-#include "protocol/modes.h"
+#include "system/connection_mode.h"
+#include "system/modes.h"
 
 uint8_t normalize_mode(uint8_t mode)
 {
@@ -17,4 +18,18 @@ ModeChange resolve_mode(uint8_t current, uint8_t requested)
         return (ModeChange){0, MODE_INVALID};
     uint8_t mode = normalize_mode(requested);
     return (ModeChange){mode, mode == current ? MODE_SAME : MODE_CHANGED};
+}
+
+uint8_t mode_for_switch(uint8_t position, uint8_t current)
+{
+    switch (position) {
+        case SWITCH_AT_DONGLE:
+            return CONNECTION_DONGLE;
+        case SWITCH_AT_BLUETOOTH:
+            return current == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
+        case SWITCH_AT_NS:
+            return CONNECTION_SWITCH;
+        default:
+            return current;
+    }
 }

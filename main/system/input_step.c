@@ -1,10 +1,10 @@
 #include "system/input_step.h"
+#include "system/connection_mode.h"
 #include "system/mode_switch.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include "driver/delay.h"
 #include "protocol/companion.h"
-#include "protocol/modes.h"
 
 /* Runs the input filters over a fresh sample and carries what they find to
  * the link state, the stored status and the mode logic. */

@@ -1,6 +1,7 @@
 #include "system/settings.h"
 #include "system/change_queue.h"
 #include "system/companion_power.h"
+#include "system/connection_mode.h"
 #include "system/input_step.h"
 #include "system/live_records.h"
 #include "system/local_edit.h"
@@ -16,7 +17,6 @@
 #include "profile/cache.h"
 #include "profile/records.h"
 #include "protocol/events.h"
-#include "protocol/modes.h"
 #include "protocol/profiles.h"
 #include "storage/records.h"
 #include <stdbool.h>
