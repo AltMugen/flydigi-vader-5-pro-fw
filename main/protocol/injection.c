@@ -417,6 +417,13 @@ typedef struct __attribute__((packed)) {
 
 _Static_assert(sizeof(BatteryArgs) == 3, "battery injection");
 
+typedef struct __attribute__((packed)) {
+    uint8_t flags;    /* which controls follow, see override_controls() */
+    uint8_t values[]; /* laid out as input/overrides.c reads them */
+} ControlsArgs;
+
+_Static_assert(sizeof(ControlsArgs) == 1, "controls injection");
+
 static uint8_t inject_stick(uint8_t op, const DiagnosticCall *call)
 {
     switch (op) {
@@ -428,11 +435,10 @@ static uint8_t inject_stick(uint8_t op, const DiagnosticCall *call)
             break;
         }
         case OP_OVERRIDE_CONTROLS: {
-            /* The flags, then the values that input/overrides.c lays out. */
-            const uint8_t *data = call->data;
-            if (!call->size)
+            const ControlsArgs *args = (const ControlsArgs *)call->data;
+            if (call->size < sizeof *args)
                 return DIAGNOSTIC_INVALID;
-            override_controls(data[0], data + 1, call->size - 1);
+            override_controls(args->flags, args->values, call->size - sizeof *args);
             break;
         }
         case OP_CLEAR_OVERRIDES:
@@ -498,11 +504,15 @@ static uint8_t inject_patch(uint8_t op, const DiagnosticCall *call)
         case OP_SAVE_CALIBRATION:
             save_stick_calibration();
             return 0;
-        case OP_REQUEST_MODE:
-            if (!call->size || data[0] < CONNECTION_DONGLE || data[0] > CONNECTION_LAST)
+        case OP_REQUEST_MODE: {
+            if (!call->size)
                 return DIAGNOSTIC_INVALID;
-            request_mode(data[0]);
+            uint8_t mode = data[0];
+            if (mode < CONNECTION_DONGLE || mode > CONNECTION_LAST)
+                return DIAGNOSTIC_INVALID;
+            request_mode(mode);
             return 0;
+        }
         case OP_LOCAL_EDIT:
             return local_edit(call);
         default:
@@ -517,11 +527,13 @@ static uint8_t inject_power(uint8_t op, const DiagnosticCall *call)
             trace_log("PWR reset inject");
             request_reboot();
             return 0;
-        case OP_SET_PERCENT:
+        case OP_SET_PERCENT: {
             if (!call->size)
                 return DIAGNOSTIC_INVALID;
-            status_percent(call->data[0] > LAST_BATTERY_LEVEL ? LAST_BATTERY_LEVEL : call->data[0]);
+            uint8_t level = call->data[0];
+            status_percent(level > LAST_BATTERY_LEVEL ? LAST_BATTERY_LEVEL : level);
             return 0;
+        }
         default:
             return DIAGNOSTIC_UNKNOWN;
     }
