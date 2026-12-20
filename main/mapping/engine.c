@@ -10,13 +10,14 @@
 /* What the engine runs with until a mapping is loaded. */
 enum { DEFAULT_VERSION = 5, DEFAULT_HOLD_MS = 300, DEFAULT_DOUBLE_MS = 200 };
 
-/* What the engine works on. Only this file names the three; every stage gets
- * the ones it needs as arguments. */
-static MappingRuntime runtime;       /* what the keys and their actions carry between samples */
-static MappingConfig mapping_config; /* the loaded blob; load_mapping() replaces it */
-static MappingLayer layer;           /* the layer in use, expanded from the blob */
-
-static bool ready; /* engine_reset() has run; nothing steps or loads before it */
+/* What the engine works on. Only this file names it; every stage gets the
+ * parts it needs as arguments. */
+static struct {
+    MappingRuntime runtime; /* what the keys and their actions carry between samples */
+    MappingConfig config;   /* the loaded blob; load_mapping() replaces it */
+    MappingLayer layer;     /* the layer in use, expanded from the blob */
+    bool ready;             /* engine_reset() has run; nothing steps or loads before it */
+} mapping_engine;
 
 /* Put the runtime, the configuration and the expanded layer back to what they
  * are before a mapping is loaded. engine_init() does this once; a test calls
@@ -24,23 +25,23 @@ static bool ready; /* engine_reset() has run; nothing steps or loads before it *
  * state. */
 void engine_reset(void)
 {
-    memset(&runtime, 0, sizeof runtime);
-    runtime_init(&runtime);
-    memset(&mapping_config, 0, sizeof mapping_config);
-    mapping_config.version = DEFAULT_VERSION;
-    mapping_config.hold_ms = DEFAULT_HOLD_MS;
-    mapping_config.double_ms = DEFAULT_DOUBLE_MS;
-    mapping_config.layer_count = 1;
-    mapping_config.slot_count = 1;
-    clear_layer(&layer);
-    ready = true;
-    reset_buttons(&runtime, &mapping_config);
+    memset(&mapping_engine.runtime, 0, sizeof mapping_engine.runtime);
+    runtime_init(&mapping_engine.runtime);
+    memset(&mapping_engine.config, 0, sizeof mapping_engine.config);
+    mapping_engine.config.version = DEFAULT_VERSION;
+    mapping_engine.config.hold_ms = DEFAULT_HOLD_MS;
+    mapping_engine.config.double_ms = DEFAULT_DOUBLE_MS;
+    mapping_engine.config.layer_count = 1;
+    mapping_engine.config.slot_count = 1;
+    clear_layer(&mapping_engine.layer);
+    mapping_engine.ready = true;
+    reset_buttons(&mapping_engine.runtime, &mapping_engine.config);
     curves_init();
 }
 
 void engine_init(void)
 {
-    if (!ready)
+    if (!mapping_engine.ready)
         engine_reset();
 }
 
@@ -48,22 +49,24 @@ static bool controls_idle(const MappingInput *input)
 {
     if (input->sticks[0] || input->sticks[1] || input->sticks[2] || input->sticks[3] || input->lt ||
         input->rt || input->gyro[0] || input->gyro[1] || input->gyro[2] || input->left ||
-        input->right || input->local_left || input->local_right || runtime.events.count)
+        input->right || input->local_left || input->local_right ||
+        mapping_engine.runtime.events.count)
         return false;
 
     for (int i = 0; i < KEY_COUNT; ++i) {
-        const ButtonState *key = &runtime.keys[i];
-        if (key->gesture || key->edge || key->down || key->latched || runtime.holds[i])
+        const ButtonState *key = &mapping_engine.runtime.keys[i];
+        if (key->gesture || key->edge || key->down || key->latched ||
+            mapping_engine.runtime.holds[i])
             return false;
     }
     for (int i = 0; i < 4; ++i) {
-        if (runtime.players[i].active || runtime.players[i].stopping)
+        if (mapping_engine.runtime.players[i].active || mapping_engine.runtime.players[i].stopping)
             return false;
     }
-    if (runtime.turbo[0].phase || runtime.turbo[1].phase)
+    if (mapping_engine.runtime.turbo[0].phase || mapping_engine.runtime.turbo[1].phase)
         return false;
 
-    const HeldOutputs *out = &runtime.outputs;
+    const HeldOutputs *out = &mapping_engine.runtime.outputs;
     return !(out->has_keyboard || out->has_mouse || out->has_media || out->has_analog ||
              out->has_feedback || out->force_left || out->force_right || out->force_lt ||
              out->force_rt);
@@ -81,7 +84,7 @@ static bool can_skip_frame(const MappingInput *input)
 
 MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed)
 {
-    if (!ready)
+    if (!mapping_engine.ready)
         return MAPPING_NOT_READY;
     if (!input || !out)
         return MAPPING_NO_DATA;
@@ -89,7 +92,7 @@ MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t 
         return MAPPING_NO_TIME;
 
     clear_outputs(&out->extra);
-    runtime.time += elapsed;
+    mapping_engine.runtime.time += elapsed;
     if (can_skip_frame(input)) {
         memset(out, 0, sizeof *out);
         return MAPPING_OK;
@@ -97,23 +100,26 @@ MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t 
     /* One sample, in order: sample the keys, shape the axes with the curves,
      * run the action stages (sources, bindings, events, layer switch, timers,
      * suppression, merge; see process_actions()), then map the tilt. */
-    sample_keys(&runtime, input);
-    process_curves(&runtime, input, out, elapsed);
-    process_actions(&runtime, &mapping_config, &layer, input, out, elapsed);
-    tilt_apply(&runtime, input, out, elapsed);
+    sample_keys(&mapping_engine.runtime, input);
+    process_curves(&mapping_engine.runtime, input, out, elapsed);
+    process_actions(&mapping_engine.runtime, &mapping_engine.config, &mapping_engine.layer, input,
+                    out, elapsed);
+    tilt_apply(&mapping_engine.runtime, input, out, elapsed);
     return MAPPING_OK;
 }
 
 MappingStatus engine_load(const uint8_t *data, uint32_t size)
 {
-    if (!ready)
+    if (!mapping_engine.ready)
         return MAPPING_NOT_READY;
     if (!data)
         return MAPPING_NO_DATA;
     if (!size)
         return MAPPING_EMPTY;
-    return load_mapping(&runtime, &mapping_config, &layer, data, size) ? MAPPING_OK
-                                                                       : MAPPING_REFUSED;
+    return load_mapping(&mapping_engine.runtime, &mapping_engine.config, &mapping_engine.layer,
+                        data, size)
+               ? MAPPING_OK
+               : MAPPING_REFUSED;
 }
 
 static const MappingVersion version = {1, 10, "Oct 30 2026 17:00:56", "standard", 16, 4};

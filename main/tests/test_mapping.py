@@ -8,6 +8,19 @@ from elf import field, sym
 
 INPUTS = BUFFER + 512
 CONTROLS = INPUTS + field("Inputs.controls")
+# Room for a runtime, a configuration and a layer that a test hands to the
+# mapping stages itself, apart from those of the engine.
+RUNTIME, CONFIG, LAYER = BUFFER + 0x4000, BUFFER + 0x4400, BUFFER + 0x4800
+
+
+def engine_parts(fw):
+    """The runtime, configuration and layer of the engine, as engine_load()
+    hands them to the loader. The engine must have been set up."""
+    parts = []
+    hook = fw.stub(sym("load_mapping"), lambda *args: parts.append(args[:3]) or 0, 5)
+    assert fw.call(sym("engine_load"), BUFFER, 1) == 5
+    fw.cpu.hook_del(hook)
+    return parts[0]
 
 
 def check_requests(fw):
@@ -103,7 +116,7 @@ def check_feedback(fw):
 
 def check_buttons(fw):
     mask = 0x305a5a
-    runtime = sym("runtime")
+    runtime = RUNTIME
     for value, active in [(464, 0), (559, 0), (560, 1), (465, 1), (464, 0), (1023, 1)]:
         fw.cpu.mem_write(BUFFER + 8, struct.pack("<IHH", mask, value, 0))
         assert fw.call(sym("button_mask"), runtime, BUFFER) == mask | active << 22
@@ -129,7 +142,7 @@ def check_buttons(fw):
 
 
 def check_gestures(fw):
-    config, runtime, layer = BUFFER, BUFFER + 64, sym("layer")
+    config, runtime, layer = BUFFER, BUFFER + 64, LAYER
     key = 17
     state = runtime + key * field("ButtonState")
     bit = 1 << key
@@ -278,7 +291,7 @@ def check_mapped_actions(fw):
 
 
 def check_activation(fw):
-    config, runtime, action = sym("mapping_config"), BUFFER, BUFFER + 1024
+    config, runtime, action = CONFIG, BUFFER, BUFFER + 1024
     queue = runtime + field("MappingRuntime.events")
 
     def activate(kind, code, value=0, pulse=True):
@@ -304,7 +317,7 @@ def check_activation(fw):
 
 def check_macros(fw):
     config, runtime, macro = BUFFER, BUFFER + 64, BUFFER + 1024
-    player, out, layer = runtime + field("MappingRuntime.players"), runtime + field("MappingRuntime.outputs"), sym("layer")
+    player, out, layer = runtime + field("MappingRuntime.players"), runtime + field("MappingRuntime.outputs"), LAYER
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     write(config + field("MappingConfig.version"), struct.pack("<I", 10))
     write(layer + field("MappingLayer.macro_count"), struct.pack("<H", 1))
@@ -358,25 +371,27 @@ def check_macros(fw):
 
 
 def check_engine(fw):
-    runtime, config, layer = sym("runtime"), sym("mapping_config"), sym("layer")
-    calls = []
+    calls, parts = [], []
     fw.stub(sym("tilt_reset"), lambda: None, 0)
-    fw.stub(sym("clear_layer"), lambda target: calls.append("clear" if target == layer else target), 1)
+    fw.stub(sym("clear_layer"), lambda target: calls.append(("clear", target)), 1)
     fw.stub(sym("curves_init"), lambda: calls.append("curves"), 0)
-    fw.stub(sym("load_mapping"),
-            lambda *args: int(args == (runtime, config, layer, BUFFER, 24)), 5)
+    fw.stub(sym("load_mapping"), lambda *args: parts.append(args[:3]) or int(args[3:] == (BUFFER, 24)), 5)
     assert fw.call(sym("engine_load"), BUFFER, 24) == 1
+    assert not parts
     for _ in range(2):
         fw.call(sym("engine_init"), limit=8000)
-    assert calls == ["clear", "curves"]
+    assert fw.call(sym("engine_load"), BUFFER, 24) == 0
+    runtime, config, layer = parts[0]
+    assert calls == [("clear", layer), "curves"]
     # A reset starts over where a second initialization does nothing.
     fw.cpu.mem_write(runtime + field("MappingRuntime.time"), b"\xff" * 4)
     fw.call(sym("engine_reset"), limit=8000)
-    assert calls == ["clear", "curves"] * 2
+    assert calls == [("clear", layer), "curves"] * 2
     assert fw.cpu.mem_read(runtime + field("MappingRuntime.time"), 4) == bytes(4)
     assert struct.unpack_from("<IB3xHH4xB", fw.cpu.mem_read(config, 48), 4) == (5, 1, 300, 200, 1)
     for data, size, expected in [(0, 20, 2), (BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
         assert fw.call(sym("engine_load"), data, size) == expected
+    assert set(parts) == {(runtime, config, layer)}
     for keys in [0x123, 0x45000, 0x45001, 0]:
         fw.cpu.mem_write(BUFFER + 8, struct.pack("<I", keys))
         fw.call(sym("sample_keys"), runtime, BUFFER)
@@ -455,17 +470,17 @@ def check_engine_output(fw):
 
 
 def check_engine_step(fw):
-    step, ready, runtime = sym("engine_step"), sym("ready"), sym("runtime")
+    step = sym("engine_step")
     frame, result = BUFFER, BUFFER + 64
     assert fw.call(step, frame, result, 1) == 1
-    fw.cpu.mem_write(ready, b"\1")
+    fw.call(sym("engine_init"), limit=200000)
+    runtime, config, layer = engine_parts(fw)
     assert fw.call(step, 0, result, 1) == fw.call(step, frame, 0, 1) == 2
     assert fw.call(step, frame, result, 0) == 3
 
     calls = []
     mapped = 0
     fw.stub(sym("tilt_mapped"), lambda: mapped, 0)
-    config, layer = sym("mapping_config"), sym("layer")
     for name, count in [("sample_keys", 2), ("process_curves", 4), ("process_actions", 6), ("tilt_apply", 4)]:
         fw.stub(sym(name), lambda *args, name=name: calls.append((name, *args)), count)
 
@@ -505,7 +520,7 @@ def check_engine_step(fw):
 
 
 def check_action_stages(fw):
-    runtime, layer, config = sym("runtime"), sym("layer"), sym("mapping_config")
+    runtime, layer, config = RUNTIME, LAYER, CONFIG
     events = runtime + field("MappingRuntime.events")
     calls = []
 
@@ -572,7 +587,7 @@ def check_action_stages(fw):
 
 
 def check_merge(fw):
-    runtime, layer = sym("runtime"), sym("layer")
+    runtime, layer = RUNTIME, LAYER
     # The held outputs, addressed like the frame they are merged into.
     actions = runtime + field("MappingRuntime.outputs") - field("FrameResult.extra")
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
@@ -620,7 +635,7 @@ def check_merge(fw):
 
 
 def check_timers(fw):
-    config, layer = sym("mapping_config"), sym("layer")
+    config, layer = CONFIG, LAYER
     queue = BUFFER + field("MappingRuntime.events")
     held = BUFFER + field("MappingRuntime.held")
     for kind, delay in [(1, 10), (2, 30), (20, 0), (21, 0)]:
@@ -647,7 +662,7 @@ def check_timers(fw):
         assert fw.cpu.mem_read(held, 4) == struct.pack("<I", 40 if remaining else 32)
     fw.call(sym("remove_turbo_owner"), BUFFER, config, 5, 64)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
-    fw.cpu.mem_write((sym("mapping_config") + field("MappingConfig.version")), struct.pack("<I", 9))
+    fw.cpu.mem_write(CONFIG + field("MappingConfig.version"), struct.pack("<I", 9))
     fw.call(sym("add_turbo_owner"), BUFFER, config, 3, 1, 2)
     fw.call(sym("remove_turbo_owner"), BUFFER, config, 3, 5)
     assert fw.cpu.mem_read(held, 4) == bytes(4)
@@ -677,12 +692,12 @@ def check_zone_sizes(fw):
 def check_trigger_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     rt, out = BUFFER, BUFFER + 800
-    bindings = sym("layer") + field("MappingLayer.triggers")
-    version = (sym("mapping_config") + field("MappingConfig.version"))
+    bindings = LAYER + field("MappingLayer.triggers")
+    version = CONFIG + field("MappingConfig.version")
 
     def scan(left, right=0):
         write(out + field("FrameResult.lt"), struct.pack("<HH", left, right))
-        fw.call(sym("update_zones"), rt, sym("mapping_config"), sym("layer"), 0, out, 4, limit=8000)
+        fw.call(sym("update_zones"), rt, CONFIG, LAYER, 0, out, 4, limit=8000)
 
     # Move from zone 0 to 1 and back. A held zone must not press the key twice.
     write(bindings, bytes([1, 2, 6, 80, 0, 7, 0, 0, 85, 255, 0, 9, 0, 0]))
@@ -706,12 +721,12 @@ def check_trigger_zones(fw):
 def check_stick_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     rt, out = BUFFER, BUFFER + 800
-    left = sym("layer") + field("MappingLayer.sticks")
+    left = LAYER + field("MappingLayer.sticks")
     right = left + field("StickZones")
 
     def scan(x, y, right=0):
         write(out, struct.pack("<4h", x, y, 0, right))
-        fw.call(sym("update_zones"), rt, sym("mapping_config"), sym("layer"), 0, out, 4, limit=8000)
+        fw.call(sym("update_zones"), rt, CONFIG, LAYER, 0, out, 4, limit=8000)
 
     # At 45 degrees, movement in the up and right sectors adds and saturates.
     write(left, bytes([1, 0, 2, 1, 255, 0, 40, 90, 166, 0, 1, 255, 3, 40, 70, 176, 0]))
@@ -737,7 +752,7 @@ def check_stick_zones(fw):
         write(rt + flag, b"\x00")
 
     # Left and right sticks use separate slots even when sharing one turbo action.
-    write((sym("mapping_config") + field("MappingConfig.version")), struct.pack("<I", 10))
+    write(CONFIG + field("MappingConfig.version"), struct.pack("<I", 10))
     for stick in (left, right):
         write(stick, bytes([1, 0, 1, 1, 255, 0, 10, 7, 25, 0]))
     for left, right, mask in [(20000, 0, 1), (20000, 20000, 257), (0, 20000, 256), (0, 0, 0)]:
@@ -782,7 +797,7 @@ def check_geometry(fw):
 
 
 def check_layer_switch(fw):
-    layer, runtime = sym("layer"), BUFFER + 64
+    layer, runtime = LAYER, BUFFER + 64
     queue = runtime + field("MappingRuntime.events")
     state, out = runtime + 13 * field("ButtonState"), BUFFER + 1408
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
@@ -825,7 +840,7 @@ def check_layer_switch(fw):
 
 def check_modifiers(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
-    layer = sym("layer")
+    layer = LAYER
     keys = layer + field("MappingLayer.keys")
 
     # A pure shift, layer change or motion modifier must leave the source visible.
@@ -1000,7 +1015,7 @@ def check_grip_curves(fw):
 
 
 def check_load_mapping(fw):
-    runtime, config, layer = sym("runtime"), BUFFER + 1024, sym("layer")
+    runtime, config, layer = RUNTIME, BUFFER + 1024, LAYER
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
     curves, reset = [], []
     curves_ok = False
@@ -1091,7 +1106,7 @@ def check_load_mapping(fw):
 
 
 def check_layer(fw):
-    layer = sym("layer")
+    layer = LAYER
     size = field("MappingLayer")
     fw.cpu.mem_write(layer, b"\xff" * size)
     fw.call(sym("clear_layer"), layer, limit=80000)

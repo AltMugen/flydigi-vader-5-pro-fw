@@ -10,10 +10,10 @@ from test_command import BUFFER, Firmware
 from elf import field, sym
 
 TILT = sym("tilt_mapping")
-LAYER = sym("layer")
 # Room for a profile, its index and a pass state that a test hands to the
-# curve functions itself.
+# curve functions itself, and for a runtime and a layer for the mapping stages.
 PROFILE, INDEX, STATE = BUFFER + 0x1000, BUFFER + 0x1400, BUFFER + 0x1800
+RUNTIME, LAYER = BUFFER + 0x2000, BUFFER + 0x2400
 
 
 def spy(fw, name, count):
@@ -501,7 +501,7 @@ def check_feedback(fw):
 
 
 def check_motion_output(fw):
-    frame, out, runtime = BUFFER, BUFFER + 64, sym("runtime")
+    frame, out, runtime = BUFFER, BUFFER + 64, RUNTIME
     sticks = out + field("FrameResult.sticks")
     samples = []
 
