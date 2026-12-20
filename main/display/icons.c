@@ -1,5 +1,13 @@
 #include "display/icons.h"
-#include "lighting/animation.h"
+
+/* What the board's transport byte carries in its low digit for the modes
+ * from CONNECTION_DONGLE_ALIAS on. The other modes send 1. */
+static const uint8_t mode_icons[] = {
+    [CONNECTION_DONGLE_ALIAS - CONNECTION_DONGLE_ALIAS] = 2,
+    [CONNECTION_BLUETOOTH_ALIAS - CONNECTION_DONGLE_ALIAS] = 2,
+    [CONNECTION_SWITCH - CONNECTION_DONGLE_ALIAS] = 3,
+    [CONNECTION_FLASHPLAY - CONNECTION_DONGLE_ALIAS] = 4,
+};
 
 static bool direct_mode(const DeviceStatus *s)
 {
@@ -20,8 +28,8 @@ static uint8_t transport_icon(const DeviceStatus *s, const IconContext *context)
     uint8_t group = 0x10;
     if (transport != TRANSPORT_CABLE)
         group = direct_mode(s) ? 0x20 : 0x30;
-    uint8_t index = s->mode - 3;
-    return group | (index < 4 ? button_leds[index] : 1);
+    uint8_t index = s->mode - CONNECTION_DONGLE_ALIAS;
+    return group | (index < sizeof mode_icons ? mode_icons[index] : 1);
 }
 
 static LinkStatus link_icon(const DeviceStatus *s, const IconContext *context)

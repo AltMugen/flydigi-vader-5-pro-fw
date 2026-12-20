@@ -17,7 +17,4 @@ typedef struct {
     Color frames[FRAME_COUNT][LED_COUNT];
 } Animation;
 
-/* Light group of each strip position and of each face button. */
-extern const uint8_t strip_leds[6], button_leds[4];
-
 #endif

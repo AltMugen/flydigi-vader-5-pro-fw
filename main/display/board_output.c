@@ -5,7 +5,6 @@
 #include "display/link.h"
 #include "driver/pins.h"
 #include "driver/power_pins.h"
-#include "lighting/animation.h"
 #include "protocol/board.h"
 #include "system/device.h"
 #include "system/pairing.h"
@@ -108,24 +107,21 @@ static void probe_output(OutputMode mode, uint8_t group, uint16_t attempts)
     finish_output(mode, group);
 }
 
-/* What the pins are set to before the board is switched on for an output. */
+/* What the pins are set to before the board is switched on for an output, and
+ * the group the board is then told to select. */
 static const struct {
     RadioPower power_mode;
     PinState pin_mode;
+    uint8_t group;
 } output_setup[] = {
-    [OUTPUT_BLUETOOTH] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE},
-    [OUTPUT_BLUETOOTH_ALIAS] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE},
-    [OUTPUT_SWITCH] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE},
-    [OUTPUT_FLASHPLAY] = {RADIO_POWER_LOW_LOW, PIN_STATE_IDLE},
-    [OUTPUT_WIRED] = {RADIO_POWER_LOW_LOW, PIN_STATE_SLEEP},
-    [OUTPUT_SHUTDOWN] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE}, /* leaves the pins as they are */
+    [OUTPUT_BLUETOOTH] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE, 2},
+    [OUTPUT_BLUETOOTH_ALIAS] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE, 2},
+    [OUTPUT_SWITCH] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE, 1},
+    [OUTPUT_FLASHPLAY] = {RADIO_POWER_LOW_LOW, PIN_STATE_IDLE, 4},
+    [OUTPUT_WIRED] = {RADIO_POWER_LOW_LOW, PIN_STATE_SLEEP, 5},
+    /* leaves the pins as they are */
+    [OUTPUT_SHUTDOWN] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE, 3},
 };
-
-/* The group the board is told to select for an output other than OUTPUT_OFF. */
-static uint8_t output_group(OutputMode mode)
-{
-    return strip_leds[mode - 1];
-}
 
 static void begin_shutdown(void)
 {
@@ -153,7 +149,7 @@ static void reset_display(OutputMode mode)
     set_pin_mode(output_setup[mode].pin_mode);
     set_board_power(true);
     delay_ms(POWER_ON_MS);
-    probe_output(mode, output_group(mode), OUTPUT_PROBES);
+    probe_output(mode, output_setup[mode].group, OUTPUT_PROBES);
 }
 
 void select_output(OutputMode mode)
@@ -199,7 +195,8 @@ void poll_shutdown(void)
         if (now - output.shutdown.last_off < SHUTDOWN_INTERVAL_MS)
             return;
         output.shutdown.last_off = now;
-        if (output.shutdown.retries && !select_board(output_group(OUTPUT_SHUTDOWN), BOARD_OFF))
+        if (output.shutdown.retries &&
+            !select_board(output_setup[OUTPUT_SHUTDOWN].group, BOARD_OFF))
             --output.shutdown.retries;
         else
             output.shutdown.stage = SHUTDOWN_CONFIRM;
