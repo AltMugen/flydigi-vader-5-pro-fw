@@ -100,7 +100,7 @@ static void copy_default(void *out, uint16_t capacity, DefaultGetter get)
     memset((uint8_t *)out + size, 0, capacity - size);
 }
 
-int reset_record(uint8_t index, void *out, uint16_t size)
+RecordStatus reset_record(uint8_t index, void *out, uint16_t size)
 {
     if (!out)
         return RECORD_UNKNOWN;
@@ -122,7 +122,7 @@ static bool stored_enough(StoredRule rule, uint16_t stored, uint16_t size)
     }
 }
 
-int load_record(uint8_t index, void *out, uint16_t size)
+RecordStatus load_record(uint8_t index, void *out, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
     if (!key || !out)
@@ -145,7 +145,7 @@ static bool accepts(const RecordRule *rule, const void *data, uint16_t size)
     return !rule->size || size == rule->size;
 }
 
-int save_record(uint8_t index, const void *data, uint16_t size)
+RecordStatus save_record(uint8_t index, const void *data, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
     if (!key)

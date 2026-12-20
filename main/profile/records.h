@@ -19,9 +19,9 @@ typedef enum {
     RECORD_INVALID = -6,           /* save: no data, the wrong size or not a saved record */
 } RecordStatus;
 
-/* Each returns a RecordStatus. reset_record() writes the default into out. */
-int reset_record(uint8_t index, void *out, uint16_t size);
-int load_record(uint8_t index, void *out, uint16_t size);
-int save_record(uint8_t index, const void *data, uint16_t size);
+/* reset_record() writes the default into out. */
+RecordStatus reset_record(uint8_t index, void *out, uint16_t size);
+RecordStatus load_record(uint8_t index, void *out, uint16_t size);
+RecordStatus save_record(uint8_t index, const void *data, uint16_t size);
 
 #endif
