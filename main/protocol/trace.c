@@ -9,28 +9,34 @@
 
 enum { TRACE_COUNT = 32, TRACE_LENGTH = 28 };
 
-static char messages[TRACE_COUNT][TRACE_LENGTH];
-static uint8_t lengths[TRACE_COUNT];
-static uint8_t trace_read_index, trace_write_index, trace_count;
+/* The ring: count lines, the oldest at read_index. */
+static struct {
+    char messages[TRACE_COUNT][TRACE_LENGTH];
+    uint8_t lengths[TRACE_COUNT];
+    uint8_t read_index, write_index, count;
+} ring;
+
+/* Bit 0 lets trace_log() write; the other bits ask single modules for more
+ * lines. trace_init() loads it from the settings and any module reads it. */
 volatile uint16_t trace_flags;
 
 /* A full trace queue drops its oldest message, even if the host has
  * not yet requested it. */
 static void append_trace(const char *format, va_list args)
 {
-    if (trace_count >= TRACE_COUNT) {
-        trace_read_index = (trace_read_index + 1) % TRACE_COUNT;
-        --trace_count;
+    if (ring.count >= TRACE_COUNT) {
+        ring.read_index = (ring.read_index + 1) % TRACE_COUNT;
+        --ring.count;
     }
-    ++trace_count;
-    uint8_t index = trace_write_index;
-    trace_write_index = (trace_write_index + 1) % TRACE_COUNT;
+    ++ring.count;
+    uint8_t index = ring.write_index;
+    ring.write_index = (ring.write_index + 1) % TRACE_COUNT;
     char line[TRACE_LENGTH];
     (void)vsnprintf(line, sizeof line, format, args);
-    int length = snprintf(messages[index], TRACE_LENGTH, "%s", line);
+    int length = snprintf(ring.messages[index], TRACE_LENGTH, "%s", line);
     if (length < 1 || length >= TRACE_LENGTH)
         length = TRACE_LENGTH - 1;
-    lengths[index] = length;
+    ring.lengths[index] = length;
 }
 
 void trace_init(void)
@@ -62,18 +68,18 @@ void trace_output(const char *format, ...)
 
 uint8_t trace_read(uint8_t discard, uint8_t *frame, uint8_t capacity)
 {
-    if (!trace_count)
+    if (!ring.count)
         return 0;
     if (discard) {
-        trace_read_index = (trace_read_index + 1) % TRACE_COUNT;
-        --trace_count;
+        ring.read_index = (ring.read_index + 1) % TRACE_COUNT;
+        --ring.count;
     } else {
         if (!frame || capacity < REPORT_SIZE)
             return 0;
-        uint8_t index = trace_read_index;
-        trace_read_index = (trace_read_index + 1) % TRACE_COUNT;
-        --trace_count;
-        legacy_frame(frame, LEGACY_TRACE, messages[index], lengths[index]);
+        uint8_t index = ring.read_index;
+        ring.read_index = (ring.read_index + 1) % TRACE_COUNT;
+        --ring.count;
+        legacy_frame(frame, LEGACY_TRACE, ring.messages[index], ring.lengths[index]);
         return 1;
     }
     return 0;

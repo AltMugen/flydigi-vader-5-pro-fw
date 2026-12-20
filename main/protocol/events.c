@@ -14,19 +14,22 @@ typedef struct {
     uint8_t data[22], size;
 } Event;
 
-static Event events[EVENT_COUNT];
-static uint8_t event_read_index, event_write_index, event_count;
+/* The queue: count events, the oldest at read_index. */
+static struct {
+    Event events[EVENT_COUNT];
+    uint8_t read_index, write_index, count;
+} queue;
 
 void queue_event(uint8_t group, uint8_t code, uint8_t arg0, uint8_t arg1, const void *data,
                  uint8_t size)
 {
-    if (event_count >= EVENT_COUNT) {
-        event_read_index = (event_read_index + 1) % EVENT_COUNT;
-        --event_count;
+    if (queue.count >= EVENT_COUNT) {
+        queue.read_index = (queue.read_index + 1) % EVENT_COUNT;
+        --queue.count;
     }
-    ++event_count;
-    Event *event = &events[event_write_index];
-    event_write_index = (event_write_index + 1) % EVENT_COUNT;
+    ++queue.count;
+    Event *event = &queue.events[queue.write_index];
+    queue.write_index = (queue.write_index + 1) % EVENT_COUNT;
     event->group = group;
     event->code = code;
     event->args[0] = arg0;
@@ -43,11 +46,11 @@ void queue_event(uint8_t group, uint8_t code, uint8_t arg0, uint8_t arg1, const 
 
 uint8_t event_poll(uint8_t *frame, uint8_t capacity)
 {
-    if (!frame || capacity < REPORT_SIZE || !event_count)
+    if (!frame || capacity < REPORT_SIZE || !queue.count)
         return 0;
-    Event *event = &events[event_read_index];
-    event_read_index = (event_read_index + 1) % EVENT_COUNT;
-    --event_count;
+    Event *event = &queue.events[queue.read_index];
+    queue.read_index = (queue.read_index + 1) % EVENT_COUNT;
+    --queue.count;
     uint8_t payload[MAX_REQUEST];
     payload[0] = event->group;
     payload[1] = event->code;
