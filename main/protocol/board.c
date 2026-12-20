@@ -15,26 +15,18 @@ enum {
     CHUNK_SIZE = 24
 };
 
-static inline uint8_t checksum(const uint8_t *bytes, uint8_t length)
-{
-    uint8_t sum = 0;
-    for (int i = 0; i < length; ++i)
-        sum += bytes[i];
-    return sum;
-}
-
 static int valid(const uint8_t *frame)
 {
     if (!has_sync(frame) || frame[3] != REPORT_SIZE)
         return 0;
-    if (checksum(frame + 2, REPORT_SIZE - 3) != frame[REPORT_SIZE - 1])
+    if (frame_checksum(frame) != frame[REPORT_SIZE - 1])
         return 0;
     return 1;
 }
 
 static void transfer(uint8_t *tx, uint8_t *rx)
 {
-    tx[REPORT_SIZE - 1] = checksum(tx + 2, REPORT_SIZE - 3);
+    finish_frame(tx);
     board_transfer(tx, rx, REPORT_SIZE);
 }
 
@@ -62,7 +54,7 @@ static int upload_chunks(const uint8_t *data, uint16_t length, uint8_t command)
             tx[5] = count;
             tx[6] = size;
             memcpy(tx + 7, data + offset, size);
-            tx[REPORT_SIZE - 1] = checksum(tx + 2, REPORT_SIZE - 3);
+            finish_frame(tx);
             board_transfer_slow(tx, rx, REPORT_SIZE);
 
             if (!valid(rx) || rx[4] != index)
