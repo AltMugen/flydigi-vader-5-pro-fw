@@ -121,7 +121,7 @@ void motor_test_init(void)
 static void stream_frame(void)
 {
     uint8_t data[1 + 3 * SAMPLES_PER_FRAME];
-    uint8_t grips = has_grip_stream();
+    bool grips = has_grip_stream();
     data[0] = !grips ? TRIGGER_PAIR : TRIGGER_PAIR | STREAM_GRIPS;
     for (unsigned i = 0; i < SAMPLES_PER_FRAME; ++i) {
         uint8_t sample = SAMPLE_CENTER + pulse_samples[test.stream_phase >> 26] * 38 / 127;
