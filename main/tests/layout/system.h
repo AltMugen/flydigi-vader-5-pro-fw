@@ -4,6 +4,7 @@
 #include "system/boot.h"
 #include "system/device.h"
 #include "system/settings.h"
+#include "system/shortcut_actions.h"
 #include "system/status.h"
 #include "driver/timebase.h"
 #include "usb/control.h"
@@ -67,6 +68,8 @@ static inline void layout_system(void)
     OFFSET(Settings, global.trace_flags);
     OFFSET(Settings, global.xinput_home);
     OFFSET(Settings, slot);
+    OFFSET(ShortcutActions, reset_delay_ms);
+    OFFSET(ShortcutActions, reset_pending);
     SIZE(Timebase);
     OFFSET(Timebase, ms5);
     OFFSET(Timebase, second);

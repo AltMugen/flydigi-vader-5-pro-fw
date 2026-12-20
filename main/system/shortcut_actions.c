@@ -1,17 +1,18 @@
-#include "shortcut_actions.h"
-#include "pairing.h"
-#include "system/reboot.h"
-#include "system/service_sequence.h"
-#include "settings.h"
-#include "sleep.h"
-#include "status.h"
+#include "system/shortcut_actions.h"
+#include "display/display.h"
 #include "haptics/pulse.h"
 #include "input/calibration.h"
 #include "input/shortcuts.h"
-#include "display/display.h"
 #include "protocol/log.h"
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
+#include "system/change_queue.h"
+#include "system/pairing.h"
+#include "system/reboot.h"
+#include "system/service_sequence.h"
+#include "system/settings.h"
+#include "system/sleep.h"
+#include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -26,9 +27,13 @@ static const Pulse reset_pulse = {
 static const Pulse remap_pulse = {
     .type = PULSE_CUSTOM, .left = 128, .right = 128, .on_ms = 200, .off_ms = 200, .repeat = 2};
 
-static uint8_t mode_switch;
-static uint8_t reset_pending;
-static uint16_t reset_delay;
+enum {
+    /* From the pulse that announces a factory reset to the reset: the pulse
+     * and a little more. */
+    RESET_DELAY_MS = 220,
+};
+
+static ShortcutActions actions;
 
 /* The mode a Menu + D-pad chord selects: only with the switch at Bluetooth
  * and off the cable. Up is Flashplay, right is Bluetooth, left is nothing. */
@@ -41,10 +46,10 @@ static uint8_t shortcut_mode(uint8_t direction, uint8_t selector, uint8_t transp
     return direction == 2 ? CONNECTION_BLUETOOTH : 0;
 }
 
-static int can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link)
+static bool can_send_menu_home(uint8_t mode, uint8_t transport, uint8_t link)
 {
     if (link != LINK_CONNECTED)
-        return 0;
+        return false;
     if (transport == TRANSPORT_CABLE)
         return mode >= CONNECTION_DONGLE && mode <= CONNECTION_BLUETOOTH_ALIAS;
     return mode == CONNECTION_DONGLE && transport == TRANSPORT_WIRELESS;
@@ -81,7 +86,7 @@ static void toggle_turbo(uint8_t button, bool extra)
 
 static void select_mode(uint8_t direction)
 {
-    uint8_t mode = shortcut_mode(direction, mode_switch, device_status()->transport);
+    uint8_t mode = shortcut_mode(direction, actions.mode_switch, device_status()->transport);
     if (mode && mode != device_status()->mode)
         request_mode(mode);
 }
@@ -89,7 +94,7 @@ static void select_mode(uint8_t direction)
 static inline uint8_t pairing_target(void)
 {
     uint8_t mode = device_status()->mode;
-    if (mode_switch == SWITCH_AT_BLUETOOTH)
+    if (actions.mode_switch == SWITCH_AT_BLUETOOTH)
         return mode == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
     if (!on_dongle(mode) && device_status()->transport)
         return mode;
@@ -118,11 +123,11 @@ static void clear_pairing(void)
 static void request_factory_reset(void)
 {
     trace_log("[COMBO] factory reset\r\n");
-    if (reset_pending)
+    if (actions.reset_pending)
         return;
     play_pulse(reset_pulse);
-    reset_delay = 220;
-    reset_pending = 1;
+    actions.reset_delay_ms = RESET_DELAY_MS;
+    actions.reset_pending = true;
 }
 
 static void select_slot(uint8_t slot)
@@ -235,17 +240,17 @@ static void on_remap(const RemapEvent *event)
 
 void shortcuts_step(uint32_t elapsed, Inputs *inputs)
 {
-    if (reset_pending) {
-        if (reset_delay > elapsed) {
-            reset_delay -= elapsed;
+    if (actions.reset_pending) {
+        if (actions.reset_delay_ms > elapsed) {
+            actions.reset_delay_ms -= elapsed;
         } else {
-            reset_delay = 0;
-            reset_pending = 0;
-            request_reset(0xfd);
+            actions.reset_delay_ms = 0;
+            actions.reset_pending = false;
+            request_reset(RESET_WITH_PAIRING);
         }
     }
     bool valid = inputs && inputs->controls.buttons_valid;
-    mode_switch = valid ? inputs->switches.mode : 0;
+    actions.mode_switch = valid ? inputs->switches.mode : 0;
     static const ShortcutHandlers handlers = {on_shortcut, on_remap};
     shortcuts_update(elapsed, inputs, settings()->global.local_mapping, &handlers);
 }

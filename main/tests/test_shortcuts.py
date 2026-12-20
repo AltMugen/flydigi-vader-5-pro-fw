@@ -96,15 +96,17 @@ def check_shortcuts(fw):
 
     resets = []
     fw.stub(sym("request_reset"), resets.append, 1)
-    pending = sym("shortcut_actions.c:reset_pending")
-    fw.cpu.mem_write(sym("reset_delay"), struct.pack("<H", 100))
+    actions = sym("shortcut_actions.c:actions")
+    pending = actions + field("ShortcutActions.reset_pending")
+    delay = actions + field("ShortcutActions.reset_delay_ms")
+    fw.cpu.mem_write(delay, struct.pack("<H", 100))
     fw.cpu.mem_write(pending, b"\x01")
     fw.call(sym("shortcuts_step"), 99, 0)
     assert not resets
     fw.call(sym("shortcuts_step"), 1, 0)
     fw.call(sym("shortcuts_step"), 100, 0)
     assert resets == [0xfd]
-    assert fw.cpu.mem_read(sym("reset_delay"), 2) == bytes(2) and fw.cpu.mem_read(pending, 1) == b"\0"
+    assert fw.cpu.mem_read(delay, 2) == bytes(2) and fw.cpu.mem_read(pending, 1) == b"\0"
     print("41 shortcuts, tap and hold thresholds, overlapping buttons and delayed reset passed")
 
 
