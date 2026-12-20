@@ -23,9 +23,8 @@ struct fields by the offsets that `tests/layout.c` lists from the headers.
 `make lint` runs GCC's static analyzer and clang-tidy with the project's
 checks; pass `CLANG_TIDY=` to name another binary. The project's sources build
 with `-Wall -Wextra -Werror`.
-Override `PYTHON`, `CROSS`, `MH_CC`, `ST_DIR` or `EF_DIR` as needed.
+Override `PYTHON`, `CROSS`, `ST_DIR` or `EF_DIR` as needed.
 
 Setup installs Arm GCC 12.3.1, STM32F10x StdPeriph 3.5.0 and EasyFlash next to
-the checkout. GCC 10.3.1 builds the [MH21xx PLL helper](driver/pll.c).
-Existing directories are reused. [OpenFlydigi](https://github.com/mkaliaha/openflydigi/blob/main/docs/research/vader5.md)
+the checkout. Existing directories are reused. [OpenFlydigi](https://github.com/mkaliaha/openflydigi/blob/main/docs/research/vader5.md)
 provided the image URL, initial entry points and independent GPA6 protocol checks.

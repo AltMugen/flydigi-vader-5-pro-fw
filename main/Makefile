@@ -4,7 +4,6 @@
 CROSS ?= arm-none-eabi-
 CC := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
-MH_CC ?= ../../gcc10/bin/arm-none-eabi-gcc
 PYTHON ?= python3
 OUT ?= out
 EF_DIR ?= ../../EasyFlash/easyflash
@@ -61,10 +60,6 @@ $(OUT)/easyflash/%.o: $(EF_DIR)/src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
-# The PLL helper in libmh2103_gnu10.a was built separately from the application.
-$(OUT)/driver/pll.o: CC := $(MH_CC)
-$(OUT)/driver/pll.o: OPT := -O1
-
 # Warnings are errors in this project's sources. The libraries build with
 # their own. Most unused parameters belong to handlers that share a table's
 # signature, so that warning stays off.
@@ -91,11 +86,11 @@ $(LAYOUT): tests/layout.c FORCE
 check: $(BIN) $(LAYOUT)
 	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done
 
-# GCC's static analyzer, then clang-tidy with the project's checks. The PLL
-# helper builds with another compiler and is left out. clang reads the same
-# sources as Thumb code and takes the C library headers from the Arm toolchain.
+# GCC's static analyzer, then clang-tidy with the project's checks. clang reads
+# the same sources as Thumb code and takes the C library headers from the Arm
+# toolchain.
 CLANG_TIDY ?= clang-tidy
-LINTED := $(filter-out driver/pll.c,$(filter %.c,$(SOURCES)))
+LINTED := $(filter %.c,$(SOURCES))
 TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
              -Wno-unused-parameter -I. -Idriver -Istorage -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER \
              -isystem $(SPL)/inc -isystem $(CMSIS)/CoreSupport \
