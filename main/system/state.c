@@ -1,5 +1,5 @@
 #include "status.h"
-#include "actions.h"
+#include "system/transitions.h"
 #include "display/indication.h"
 #include "protocol/output.h"
 #include "system/sleep.h"

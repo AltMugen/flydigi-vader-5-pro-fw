@@ -26,6 +26,4 @@ void set_state(RunState state);
 RunState update_state(void);
 void check_link(void);
 
-int transition(RunState from, RunState to);
-
 #endif

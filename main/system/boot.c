@@ -8,6 +8,7 @@
 #include "system/scheduler.h"
 #include "system/sleep.h"
 #include "system/state.h"
+#include "system/transitions.h"
 #include "driver/timebase.h"
 #include "driver/delay.h"
 #include "haptics/engine.h"
