@@ -1,7 +1,7 @@
 #ifndef MAIN_INPUT_SNAPSHOT_H
 #define MAIN_INPUT_SNAPSHOT_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 
 void save_inputs(const Inputs *inputs);
 const Inputs *latest_inputs(void);

@@ -2,7 +2,7 @@
 #define MAIN_POWER_STATE_H
 
 #include "system/modes.h"
-#include "input/inputs.h"
+#include "base/frame.h"
 
 /* Whether the controller is on or in standby, and the once-a-pass work that
  * decides it: the deferred requests, the change of connection mode, the

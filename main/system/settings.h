@@ -2,7 +2,7 @@
 #define MAIN_SETTINGS_H
 
 #include "input/calibration.h"
-#include "input/inputs.h"
+#include "base/frame.h"
 #include "input/shortcuts.h"
 #include "profile/global_config.h"
 /* The requests that change the settings, until the files that make them

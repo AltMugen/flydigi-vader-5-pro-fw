@@ -1,7 +1,7 @@
 #ifndef MAIN_DEVICE_H
 #define MAIN_DEVICE_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
 #include <stdint.h>
 

@@ -1,7 +1,7 @@
 #ifndef MAIN_COMPANION_H
 #define MAIN_COMPANION_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
 #include <stdint.h>
 

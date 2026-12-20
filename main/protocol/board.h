@@ -1,7 +1,7 @@
 #ifndef MAIN_BOARD_PROTOCOL_H
 #define MAIN_BOARD_PROTOCOL_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
 #include <stdint.h>
 

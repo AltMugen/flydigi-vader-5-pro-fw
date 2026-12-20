@@ -3,6 +3,7 @@
 #include "display/board_pairing.h"
 #include "driver/monitor.h"
 #include "haptics/stats.h"
+#include "input/mode_switch.h"
 #include "protocol/command.h"
 #include "protocol/diagnostic_commands.h"
 #include "protocol/dock.h"

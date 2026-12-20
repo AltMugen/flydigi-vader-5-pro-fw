@@ -3,7 +3,7 @@
 #include "display/display.h"
 #include "display/indication.h"
 #include "driver/monitor.h"
-#include "input/inputs.h"
+#include "base/frame.h"
 #include "protocol/control_claim.h"
 #include "protocol/radio_commands.h"
 #include "protocol/transport.h"

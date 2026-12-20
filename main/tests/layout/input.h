@@ -3,7 +3,7 @@
 #include "input/battery.h"
 #include "input/calibration.h"
 #include "input/calibration_session.h"
-#include "input/inputs.h"
+#include "base/frame.h"
 #include "input/motion.h"
 #include "input/remap.h"
 #include "system/settings.h"

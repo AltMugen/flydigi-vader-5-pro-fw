@@ -1,5 +1,7 @@
 #include "system/input_step.h"
 #include "base/clock.h"
+#include "input/mode_switch.h"
+#include "input/process.h"
 #include "system/companion_power.h"
 #include "system/connection_mode.h"
 #include "system/mode_switch.h"

@@ -2,7 +2,7 @@
 #define MAIN_SYSTEM_SLEEP_H
 
 #include "system/modes.h"
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
 
 /* When the controller goes to sleep: the idle timer, the lost link, the held

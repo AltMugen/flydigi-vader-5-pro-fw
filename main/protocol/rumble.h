@@ -1,7 +1,7 @@
 #ifndef MAIN_RUMBLE_H
 #define MAIN_RUMBLE_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdint.h>
 
 void clear_output(void);

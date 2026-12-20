@@ -1,7 +1,7 @@
 #ifndef MAIN_KEYBOARD_H
 #define MAIN_KEYBOARD_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
 
 static inline int8_t mouse_delta(int16_t value)
