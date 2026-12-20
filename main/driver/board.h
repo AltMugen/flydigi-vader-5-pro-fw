@@ -8,13 +8,10 @@
 
 #include "base/sampling.h"
 #include "driver/hardware.h"
-#include "driver/peripherals.h"
 #include "driver/power_pins.h"
 #include "driver/reset.h"
 #include <stdint.h>
 
 void adc_start(void);
-/* Stops the PWM of both grip motors. */
-void board_wake(void);
 
 #endif

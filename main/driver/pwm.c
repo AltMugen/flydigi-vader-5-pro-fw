@@ -1,10 +1,11 @@
 #include "driver/pwm.h"
+#include "driver/board_pins.h"
 #include "driver/timer.h"
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
 #include <stdbool.h>
 
-enum { DUTY_MAX = 255, COUNTER_HZ = 8000000 };
+enum { DUTY_MAX = 255, COUNTER_HZ = 8000000, FREQUENCY_HZ = 200 };
 
 /* A trigger output is gated: stopping it disconnects the timer channel and
  * drives the pin low. A grip output stays connected and stops on its compare
@@ -70,7 +71,7 @@ static TIM_OCInitTypeDef output_config(uint16_t complementary_polarity)
     return oc;
 }
 
-void pwm_tim1_init(uint32_t frequency)
+static void pwm_tim1_init(uint32_t frequency)
 {
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM1, ENABLE);
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB, ENABLE);
@@ -89,7 +90,7 @@ void pwm_tim1_init(uint32_t frequency)
     TIM_Cmd(TIM1, ENABLE);
 }
 
-void pwm_tim4_init(uint32_t frequency)
+static void pwm_tim4_init(uint32_t frequency)
 {
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM4, ENABLE);
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB, ENABLE);
@@ -133,4 +134,21 @@ void pwm_start(PwmChannel channel, uint16_t duty)
         TIM_CCxCmd(output->timer, output->channel, TIM_CCx_Enable);
     else
         TIM_Cmd(output->timer, ENABLE);
+}
+
+void pwm_stop_grips(void)
+{
+    pwm_stop(PWM_GRIP_LEFT);
+    pwm_stop(PWM_GRIP_RIGHT);
+}
+
+void pwm_init(void)
+{
+    pwm_tim1_init(FREQUENCY_HZ);
+    pwm_tim4_init(FREQUENCY_HZ);
+    pwm_start(PWM_GRIP_LEFT, 0);
+    pwm_start(PWM_GRIP_RIGHT, 0);
+    pwm_stop(PWM_TRIGGER_RIGHT);
+    pwm_stop(PWM_TRIGGER_LEFT);
+    GPIO_WriteBit(PIN_STANDBY_0, Bit_SET);
 }

@@ -9,6 +9,7 @@
 #include "system/status.h"
 #include "driver/board.h"
 #include "driver/delay.h"
+#include "driver/pwm.h"
 #include "driver/timebase.h"
 #include "haptics/motor.h"
 #include "haptics/pulse.h"
@@ -40,7 +41,7 @@ static struct {
 void stop_effects(void)
 {
     silence_grips();
-    board_wake();
+    pwm_stop_grips();
     delay_ms(DISPLAY_WAKE_DELAY_MS);
 }
 

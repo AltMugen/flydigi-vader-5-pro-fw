@@ -3,6 +3,7 @@
 #include "display/indication.h"
 #include "driver/board.h"
 #include "driver/pins.h"
+#include "driver/pwm.h"
 #include "haptics/pulse.h"
 #include "protocol/output.h"
 #include "protocol/rumble.h"
@@ -74,7 +75,7 @@ static bool prepare_boot(const DeviceStatus *s)
 {
     set_board_power(0);
     set_pin_mode(PIN_STATE_ACTIVE);
-    board_wake();
+    pwm_stop_grips();
     return true;
 }
 

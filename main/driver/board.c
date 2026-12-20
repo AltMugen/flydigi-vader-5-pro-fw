@@ -1,6 +1,5 @@
 #include "driver/board.h"
 #include "driver/adc.h"
-#include "driver/pwm.h"
 #include "driver/board_pins.h"
 #include <stm32f10x_gpio.h>
 
@@ -43,10 +42,4 @@ uint8_t read_mode_switch(void)
     if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_3))
         return 3;
     return 0;
-}
-
-void board_wake(void)
-{
-    pwm_stop(PWM_GRIP_LEFT);
-    pwm_stop(PWM_GRIP_RIGHT);
 }

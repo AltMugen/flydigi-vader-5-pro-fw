@@ -13,10 +13,11 @@ typedef enum {
     PWM_CHANNELS
 } PwmChannel;
 
-void pwm_tim1_init(uint32_t frequency);
-void pwm_tim4_init(uint32_t frequency);
+/* Starts the timers with every motor at rest. */
+void pwm_init(void);
 void pwm_stop(PwmChannel channel);
 /* duty is out of 255; more than that counts as 255. */
 void pwm_start(PwmChannel channel, uint16_t duty);
+void pwm_stop_grips(void);
 
 #endif

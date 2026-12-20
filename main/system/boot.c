@@ -16,6 +16,7 @@
 #include "driver/irq.h"
 #include "driver/mh2113_unlock.h"
 #include "driver/pins.h"
+#include "driver/pwm.h"
 #include "driver/spi.h"
 #include "driver/timebase.h"
 #include "haptics/engine.h"
@@ -71,7 +72,7 @@ static void init_hardware(void)
     pins_init();
     delay_init();
     storage_init();
-    board_pwm_init();
+    pwm_init();
     spi_init();
     wake_pin_init();
     adc_configure();
