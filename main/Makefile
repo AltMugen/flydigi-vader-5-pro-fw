@@ -13,7 +13,9 @@ SPL := $(ST_DIR)/STM32F10x_StdPeriph_Driver
 CPU := -mcpu=cortex-m3 -mthumb
 OPT := -O2
 CFLAGS = $(CPU) -std=gnu11 $(OPT) -ffunction-sections -fdata-sections -Wall -I. --specs=nano.specs
-CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver -I$(SPL)/inc \
+# driver/spl holds nothing but the configuration header that the peripheral
+# library looks for. The project's own headers are included with their directory.
+CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver/spl -I$(SPL)/inc \
           -I$(CMSIS)/CoreSupport -I$(CMSIS)/DeviceSupport/ST/STM32F10x
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 
@@ -115,7 +117,7 @@ native: $(NATIVE_TESTS)
 CLANG_TIDY ?= clang-tidy
 LINTED := $(filter %.c,$(SOURCES))
 TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
-             -Wno-unused-parameter -I. -Idriver -Istorage -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER \
+             -Wno-unused-parameter -I. -Idriver/spl -Istorage -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER \
              -isystem $(SPL)/inc -isystem $(CMSIS)/CoreSupport \
              -isystem $(CMSIS)/DeviceSupport/ST/STM32F10x -isystem $(EF_DIR)/inc \
              --sysroot=$(shell $(CC) -print-sysroot)

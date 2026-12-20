@@ -1,7 +1,7 @@
 #ifndef MAIN_SAMPLING_H
 #define MAIN_SAMPLING_H
 
-#include "frame.h"
+#include "base/frame.h"
 #include <stdint.h>
 
 /* What the input code reads from the board: the ADC channels, the button

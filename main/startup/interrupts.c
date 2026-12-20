@@ -1,4 +1,4 @@
-#include "interrupts.h"
+#include "startup/interrupts.h"
 
 void NMI_Handler(void) {}
 
