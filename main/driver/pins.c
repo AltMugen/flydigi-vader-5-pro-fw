@@ -100,7 +100,11 @@ void enter_standby(void)
 
 void set_pin_mode(uint8_t mode)
 {
-    void (*modes[])(void) = {pins_sleep, pins_idle, pins_active};
-    if (mode < 3)
+    void (*modes[PIN_STATE_COUNT])(void) = {
+        [PIN_STATE_SLEEP] = pins_sleep,
+        [PIN_STATE_IDLE] = pins_idle,
+        [PIN_STATE_ACTIVE] = pins_active,
+    };
+    if (mode < PIN_STATE_COUNT)
         modes[mode]();
 }
