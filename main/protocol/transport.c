@@ -4,6 +4,7 @@
 #include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/queue.h"
+#include "system/board_port.h"
 #include "system/device.h"
 #include "system/settings.h"
 #include <stdbool.h>

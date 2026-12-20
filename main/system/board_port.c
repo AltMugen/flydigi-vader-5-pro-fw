@@ -1,6 +1,9 @@
-#include "driver/board.h"
-#include "driver/serial.h"
+#include "system/board_port.h"
+#include "driver/dock_uart.h"
+#include "driver/link_uart.h"
 #include "protocol/transport.h"
+
+enum { DOCK_BAUD = 115200, LINK_BAUD = 1500000 };
 
 void serial_write(uint8_t port, const uint8_t *bytes, uint32_t size, uint8_t flags)
 {
@@ -14,7 +17,7 @@ void serial_write_half_duplex(const uint8_t *bytes, uint32_t size, uint8_t flags
 
 void serial_init(void)
 {
-    uart1_init(115200);
-    uart3_init(1500000);
+    uart1_init(DOCK_BAUD);
+    uart3_init(LINK_BAUD);
     uart3_set_callback(receive_frame);
 }

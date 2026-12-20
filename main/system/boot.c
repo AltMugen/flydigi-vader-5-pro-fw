@@ -1,5 +1,6 @@
 #include "system/boot.h"
 #include "driver/board.h"
+#include "system/board_port.h"
 #include "system/device.h"
 #include "system/factory.h"
 #include "system/power_state.h"

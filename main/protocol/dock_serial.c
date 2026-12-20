@@ -1,9 +1,9 @@
 #include "protocol/dock_serial.h"
-#include "driver/board.h"
-#include "driver/serial.h"
+#include "driver/dock_uart.h"
 #include "protocol/checksum.h"
 #include "protocol/command.h"
 #include "protocol/dock.h"
+#include "system/board_port.h"
 #include <string.h>
 
 static struct {
