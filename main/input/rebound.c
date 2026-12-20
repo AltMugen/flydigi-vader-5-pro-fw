@@ -373,12 +373,6 @@ static inline void update_gate(ReboundStick *stick, const Sample *sample, bool s
     }
 }
 
-static inline void release_tick(ReboundStick *stick, uint16_t ms)
-{
-    uint16_t delay = stick->release_ms;
-    stick->release_ms = ms >= delay ? 0 : delay - ms;
-}
-
 static inline uint16_t release_shift(uint16_t delay)
 {
     uint16_t shift = (delay + RELEASE_STEP_MS - 1u) / RELEASE_STEP_MS;
@@ -387,13 +381,24 @@ static inline uint16_t release_shift(uint16_t delay)
     return shift;
 }
 
+/* One sample of the ramp back to full scale. */
 static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *out_x, int16_t *out_y,
                                   uint16_t ms)
 {
-    uint16_t shift = release_shift(stick->release_ms);
+    uint16_t delay = stick->release_ms;
+    uint16_t shift = release_shift(delay);
     *out_x = (int16_t)(x >> shift);
     *out_y = (int16_t)(y >> shift);
-    release_tick(stick, ms);
+    stick->release_ms = ms >= delay ? 0 : delay - ms;
+}
+
+/* Axis units per millisecond since the sample before. */
+static inline int32_t measure_speed(const ReboundStick *stick, const Sample *sample, uint16_t ms)
+{
+    int vx = (sample->x - stick->x) / ms;
+    int vy = (sample->y - stick->y) / ms;
+    uint32_t velocity = distance_sq(vx, vy);
+    return velocity ? (int32_t)estimate_nonzero(velocity) : 0;
 }
 
 void rebound_init(Rebound *rebound)
@@ -412,36 +417,23 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
 
     if (!ms)
         ms = 1;
-    int vx = (x - stick->x) / ms;
-    int vy = (y - stick->y) / ms;
-    uint32_t velocity = distance_sq(vx, vy);
-    stick->speed = velocity ? (int32_t)estimate_nonzero(velocity) : 0;
-
+    stick->speed = measure_speed(stick, &sample, ms);
     bool started = false;
     if (sample.crossing)
         started = begin_gate(stick, event, &sample, label);
     stick->last_speed = stick->speed;
 
-    /* Export the gate state on entry, even when this sample closes it. */
-    bool active = stick->gate.active;
-    if (active) {
+    if (stick->gate.active)
         update_gate(stick, &sample, started, ms, label);
-        if (stick->gate.active) {
-            *out_x = (int16_t)(x >> GATE_ATTENUATION_SHIFT);
-            *out_y = (int16_t)(y >> GATE_ATTENUATION_SHIFT);
-        } else {
-            uint16_t shift = 0;
-            if (stick->release_ms)
-                shift = release_shift(stick->release_ms);
-            *out_x = (int16_t)(x >> shift);
-            *out_y = (int16_t)(y >> shift);
-            release_tick(stick, ms);
-        }
+
+    /* A gate that ended with this sample has started the ramp, and this is the
+     * ramp's first sample. */
+    if (stick->gate.active) {
+        *out_x = (int16_t)(x >> GATE_ATTENUATION_SHIFT);
+        *out_y = (int16_t)(y >> GATE_ATTENUATION_SHIFT);
     } else if (stick->release_ms) {
         release_sample(stick, x, y, out_x, out_y, ms);
     } else {
-        *out_x = (int16_t)x;
-        *out_y = (int16_t)y;
         stick->free_x = x;
         stick->free_y = y;
         stick->gate.held_ms = 0;
