@@ -1,4 +1,4 @@
-#include "gyro.h"
+#include "input/gyro.h"
 #include "base/axis_math.h"
 #include "base/ram_code.h"
 #include <string.h>

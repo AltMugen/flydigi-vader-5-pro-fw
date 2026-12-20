@@ -1,5 +1,5 @@
-#include "calibration.h"
-#include "inputs.h"
+#include "input/calibration.h"
+#include "input/inputs.h"
 #include "input/magnet_compensation.h"
 #include "input/stick_pipeline.h"
 #include "input/stick_shape.h"

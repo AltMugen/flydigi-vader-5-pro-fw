@@ -1,4 +1,4 @@
-#include "triggers.h"
+#include "input/triggers.h"
 #include <string.h>
 
 void trigger_guard_init(TriggerGuard *guard)

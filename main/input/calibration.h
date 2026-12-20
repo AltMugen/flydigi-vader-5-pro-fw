@@ -1,10 +1,10 @@
 #ifndef MAIN_CALIBRATION_H
 #define MAIN_CALIBRATION_H
 
-#include "gyro.h"
-#include "inputs.h"
-#include "stick.h"
-#include "triggers.h"
+#include "input/gyro.h"
+#include "input/inputs.h"
+#include "input/stick.h"
+#include "input/triggers.h"
 #include <stdbool.h>
 
 enum { STICK_SIGNATURE = 0xca1c, GYRO_SIGNATURE = 0x1ca1 };
