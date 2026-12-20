@@ -139,7 +139,7 @@ static int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
     if (data[0] >= 0xfe)
         request_reset(data[0]);
     else
-        request_config_reset(data[0]);
+        request_record_reset(data[0]);
     trace_log("mbx U AF id=%02X post", data[0]);
     build_reply(PROFILE_RESET, 0, NULL, 0, reply);
     return REPORT_SIZE;

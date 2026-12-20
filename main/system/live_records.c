@@ -91,7 +91,7 @@ void publish_gyro(const GyroRecord *record)
 
 /* Queues the write of a record. A record that has a live copy is written from
  * that copy as it is when the delay runs out, whatever the caller passed; only
- * the live.gyro calibration is written from the caller's bytes. */
+ * the gyro calibration is written from the caller's bytes. */
 void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay)
 {
     switch (key) {

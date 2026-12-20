@@ -117,7 +117,7 @@ def check_mode_switch(fw, ready):
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("start_display"), lambda mode: 123, 1)
     fw.stub(sym("display_ready"), lambda mode, seq: ready and seq == 123 and mode == 0, 2)
-    fw.stub(sym("queue_mode_switch"), lambda mode: events.append(("mode", mode)), 1)
+    fw.stub(sym("request_mode_switch"), lambda mode: events.append(("mode", mode)), 1)
     fw.stub(sym("mute_output"), lambda flag: events.append(("mute", flag)), 1)
     fw.stub(sym("board_power_off"), lambda: events.append("off"), 0)
     fw.stub(sym("save_sleep_state"), lambda state: events.append(("store", state)), 1)

@@ -203,7 +203,7 @@ static ResetScope reset_scope(uint8_t mask)
 
 /* Deletes the records the mask names and loads the selected slot again. The
  * mode, the selected slot and the pairings are left to reset_settings(). */
-void reset_config(uint8_t mask)
+void reset_records(uint8_t mask)
 {
     ResetScope scope = reset_scope(mask);
     if (!scope.valid)
@@ -301,7 +301,7 @@ static void reset_settings(uint8_t mask)
         reset_mode();
     if (scope.selection)
         select_default_slot();
-    reset_config(mask);
+    reset_records(mask);
     if (scope.pairing) {
         reset_mode_pairing(CONNECTION_BLUETOOTH);
         reset_mode_pairing(CONNECTION_SWITCH);
@@ -360,7 +360,7 @@ static void apply_changes(void)
             case SELECT_SLOT:
                 select_slot(change.source, change.value);
                 break;
-            case RESET_CONFIG:
+            case RESET_SETTINGS:
                 reset_settings(change.value);
                 break;
             case EDIT_MAPPING:
@@ -387,7 +387,7 @@ void request_save(uint8_t type, uint8_t key)
     save_pending = 1;
 }
 
-void request_config_reset(uint8_t mask)
+void request_record_reset(uint8_t mask)
 {
     reset_mask = mask;
     reset_pending = 1;
@@ -411,7 +411,7 @@ static void process_config_requests(void)
     if (reset_pending) {
         uint8_t mask = reset_mask;
         reset_pending = 0;
-        reset_config(mask);
+        reset_records(mask);
         trace_log("CFG rst %02X ok", mask);
     }
 }

@@ -308,7 +308,7 @@ def check_resets(fw):
         for key in keys:
             writes.extend(struct.pack("<B3xIHHB3x", key, BUFFER, 16, 40, 1))
         fw.cpu.mem_write(WRITES, bytes(writes))
-        fw.call(sym("reset_config"), mask, limit=30000)
+        fw.call(sym("reset_records"), mask, limit=30000)
 
         expected, cancelled = [], set()
         if mask == 0x80 or mask >= 0xfd:
@@ -486,13 +486,13 @@ def check_updates(fw):
     fw.stub(sym("trace_log"), lambda: None, 0)
     fw.stub(sym("power_state"), lambda: 1, 0)
     fw.stub(sym("restart_pairing"), lambda: events.append("restart"), 0)
-    fw.stub(sym("reset_config"), lambda mask: events.append(("reset", mask)), 1)
+    fw.stub(sym("reset_records"), lambda mask: events.append(("reset", mask)), 1)
     fw.stub(sym("reset_mode_pairing"), lambda mode: events.append(("unpair", mode)), 1)
     fw.stub(sym("request_reboot"), lambda: events.append("reboot"), 0)
     fw.stub(sym("queue_event"), lambda *args: events.append(args), 6)
 
     # A mode request persists, a hardware switch event only changes the live mode.
-    for request in (sym("request_mode"), sym("queue_mode_switch")):
+    for request in (sym("request_mode"), sym("request_mode_switch")):
         for current in (1, 2, 5, 6):
             for value in range(256):
                 events.clear()

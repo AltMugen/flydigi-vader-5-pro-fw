@@ -44,7 +44,7 @@ void request_slot(uint8_t source, uint8_t slot)
 
 void request_reset(uint8_t mask)
 {
-    enqueue(RESET_CONFIG, 0, mask);
+    enqueue(RESET_SETTINGS, 0, mask);
 }
 
 void request_edit(const LocalEdit *edit)
@@ -68,7 +68,7 @@ void request_mode(uint8_t mode)
     enqueue(SET_MODE, 0, mode);
 }
 
-void queue_mode_switch(uint8_t mode)
+void request_mode_switch(uint8_t mode)
 {
     enqueue(SWITCH_MODE, 0, mode);
 }

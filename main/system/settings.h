@@ -27,9 +27,13 @@ void settings_set_global(const void *data, uint16_t size);
 void settings_clamp_slot(void);
 /* One pass of the settings: queued changes, delayed writes, deferred requests. */
 void settings_update(Inputs *inputs);
+/* Done on the next pass of settings_update(): every waiting record is
+ * written, or the records a ResetMask names are deleted. request_reset() in
+ * change_queue.h asks for more: it also puts back the mode, the slot and the
+ * pairings, and restarts. */
 void request_save(uint8_t type, uint8_t key);
-void request_config_reset(uint8_t mask);
+void request_record_reset(uint8_t mask);
 uint8_t settings_busy(void);
-void reset_config(uint8_t mask);
+void reset_records(uint8_t mask);
 
 #endif

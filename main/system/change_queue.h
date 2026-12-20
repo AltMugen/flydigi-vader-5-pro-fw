@@ -12,7 +12,7 @@
  * nothing queued. */
 typedef enum {
     SELECT_SLOT = 1,
-    RESET_CONFIG,
+    RESET_SETTINGS,
     EDIT_MAPPING,
     PAIR_RADIO,
     SET_MODE,
@@ -38,12 +38,14 @@ void change_queue_init(void);
 /* Takes the oldest change out. False when there is none. */
 bool change_queue_take(Change *change);
 
-/* A request that finds the queue full is dropped. */
+/* A request that finds the queue full is dropped. request_mode() is the
+ * user's choice and is saved; request_mode_switch() follows the slide switch
+ * and is not. */
 void request_slot(uint8_t source, uint8_t slot);
 void request_reset(uint8_t mask);
 void request_edit(const LocalEdit *edit);
 void request_mode(uint8_t mode);
-void queue_mode_switch(uint8_t mode);
+void request_mode_switch(uint8_t mode);
 void request_pairing(uint8_t radio, uint8_t state);
 
 #endif
