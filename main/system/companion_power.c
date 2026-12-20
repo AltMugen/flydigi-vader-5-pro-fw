@@ -6,7 +6,8 @@
 static struct {
     /* What the display board reported last: where its power comes from, in
      * the low four bits of the byte, and its link. */
-    uint8_t power, link;
+    uint8_t power;
+    CompanionLink link;
     /* The link it reported before that, UINT8_MAX until it has reported. */
     uint8_t previous_link;
 } companion = {.previous_link = UINT8_MAX};
@@ -14,14 +15,9 @@ static struct {
 void companion_power_init(void)
 {
     companion.power = 0;
-    companion.link = 0;
+    companion.link = COMPANION_LINK_NONE;
     companion.previous_link = UINT8_MAX;
 }
-
-/* What the display board reports as its link. Only two values are told
- * apart here: 0 is taken as nothing on the cable and 2 as a host on it. What
- * 1 stands for is not known. */
-typedef enum { COMPANION_LINK_NONE = 0, COMPANION_LINK_HOST = 2 } CompanionLink;
 
 static bool direct_mode(void)
 {
@@ -29,7 +25,7 @@ static bool direct_mode(void)
 }
 
 /* A host has appeared on the cable while the controller is on the radio. */
-static bool link_ready(uint8_t link)
+static bool link_ready(CompanionLink link)
 {
     if (link != COMPANION_LINK_HOST)
         return false;
@@ -44,7 +40,7 @@ static bool link_ready(uint8_t link)
  * for as long as a host is reported and back when that report ends. The NS
  * and Flashplay modes are left alone. previous_link is the report before
  * this one, UINT8_MAX until there has been one. */
-static void update_pairing(uint8_t link)
+static void update_pairing(CompanionLink link)
 {
     ConnectionMode mode = device_status()->mode;
     if (on_bluetooth(mode)) {
@@ -71,13 +67,13 @@ static void update_pairing(uint8_t link)
     }
 }
 
-static void update_power_flags(uint8_t active)
+static void update_power_flags(bool active)
 {
-    status_active(active != 0);
+    status_active(active);
     status_charging(companion.power != 0);
 }
 
-void companion_status(uint8_t active, uint8_t power, uint8_t link)
+void companion_status(bool active, uint8_t power, CompanionLink link)
 {
     companion.power = power & 15;
     companion.link = link;
@@ -96,7 +92,7 @@ bool companion_powered(void)
     return companion.power == 1 || companion.power == 2;
 }
 
-uint8_t companion_mode(void)
+CompanionLink companion_mode(void)
 {
     return companion.link;
 }

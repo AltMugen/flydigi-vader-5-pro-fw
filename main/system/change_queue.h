@@ -47,6 +47,6 @@ void request_reset(uint8_t mask);
 void request_edit(const LocalEdit *edit);
 void request_mode(ConnectionMode mode);
 void request_mode_switch(ConnectionMode mode);
-void request_pairing(uint8_t radio, uint8_t state);
+void request_pairing(Transport transport, LinkStatus link);
 
 #endif

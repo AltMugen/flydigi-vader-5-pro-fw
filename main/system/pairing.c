@@ -82,15 +82,15 @@ void reset_current_pairing(void)
     reset_mode_pairing(device_status()->mode);
 }
 
-void apply_pairing(uint8_t transport, uint8_t state)
+void apply_pairing(Transport transport, LinkStatus link)
 {
-    if (transport > TRANSPORT_INJECTED || state > 3)
+    if (transport > TRANSPORT_INJECTED || link > LINK_LAST)
         return;
-    if (!transport) {
+    if (transport == TRANSPORT_CABLE) {
         ConnectionMode mode = device_status()->mode;
         if (mode >= CONNECTION_DONGLE && mode <= CONNECTION_BLUETOOTH_ALIAS)
-            state = LINK_CONNECTED;
+            link = LINK_CONNECTED;
     }
     status_transport(transport);
-    status_link(state);
+    status_link(link);
 }

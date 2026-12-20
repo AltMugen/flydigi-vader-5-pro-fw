@@ -6,28 +6,29 @@ static bool direct_mode(const DeviceStatus *s)
     return on_dongle(s->mode);
 }
 
-uint8_t icons_transport(const DeviceStatus *s, uint8_t companion_mode)
+Transport icons_transport(const DeviceStatus *s, CompanionLink companion_mode)
 {
-    if (direct_mode(s) && (!s->transport || companion_mode == 2))
-        return 0;
+    if (direct_mode(s) &&
+        (s->transport == TRANSPORT_CABLE || companion_mode == COMPANION_LINK_HOST))
+        return TRANSPORT_CABLE;
     return s->transport;
 }
 
 static uint8_t transport_icon(const DeviceStatus *s, const IconContext *context)
 {
-    uint8_t transport = icons_transport(s, context->companion_mode);
+    Transport transport = icons_transport(s, context->companion_mode);
     uint8_t group = 0x10;
-    if (transport)
+    if (transport != TRANSPORT_CABLE)
         group = direct_mode(s) ? 0x20 : 0x30;
     uint8_t index = s->mode - 3;
     return group | (index < 4 ? button_leds[index] : 1);
 }
 
-static uint8_t link_icon(const DeviceStatus *s, const IconContext *context)
+static LinkStatus link_icon(const DeviceStatus *s, const IconContext *context)
 {
-    uint8_t transport = icons_transport(s, context->companion_mode);
-    if (!transport && on_dongle(s->mode))
-        return 1;
+    Transport transport = icons_transport(s, context->companion_mode);
+    if (transport == TRANSPORT_CABLE && on_dongle(s->mode))
+        return LINK_CONNECTED;
     return s->link;
 }
 
@@ -39,9 +40,10 @@ bool icons_indicator(const DeviceStatus *s, const IconContext *context)
         return false;
     if (context->forced_transition)
         return true;
-    if (link_icon(s, context) == 1 || (direct_mode(s) && context->companion_mode == 2))
+    if (link_icon(s, context) == LINK_CONNECTED ||
+        (direct_mode(s) && context->companion_mode == COMPANION_LINK_HOST))
         return true;
-    if (!s->transport)
+    if (s->transport == TRANSPORT_CABLE)
         return true;
     /* The remote path samples the power flags again after querying the board. */
     if (!s->active && (s->charging || s->cable))

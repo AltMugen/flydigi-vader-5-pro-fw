@@ -10,7 +10,8 @@ bool policy_profile_active(const DeviceStatus *state)
 {
     if (!state->active && state->charging)
         return false;
-    return state->link == LINK_CONNECTED || (on_dongle(state->mode) && !state->transport);
+    return state->link == LINK_CONNECTED ||
+           (on_dongle(state->mode) && state->transport == TRANSPORT_CABLE);
 }
 
 bool policy_dock_lights(uint8_t mode)
@@ -30,7 +31,8 @@ IndicationMode choose_indication(const DockState *dock, const DeviceStatus *stat
                 return IND_DOCK_CONNECTED;
             return holds_device ? IND_DOCK_CHARGING : IND_CHARGING;
         }
-        return state->charging && state->transport ? IND_CHARGING_LOW : IND_CHARGING;
+        return state->charging && state->transport != TRANSPORT_CABLE ? IND_CHARGING_LOW
+                                                                      : IND_CHARGING;
     }
     if (dock->active && dock->connected)
         return IND_DOCK_CONNECTED;

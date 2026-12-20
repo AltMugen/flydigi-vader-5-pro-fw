@@ -61,8 +61,9 @@ void reset_inactivity(void)
  * standby, and not at all when the sleep setting turns it off. */
 static bool idle_timer_runs(void)
 {
-    return battery_state() != POWER_SLEEP && !startup_stage() && device_status()->transport &&
-           power_state() != DEVICE_STANDBY && sleep_state.timeout;
+    return battery_state() != POWER_SLEEP && startup_stage() == STAGE_NORMAL &&
+           device_status()->transport != TRANSPORT_CABLE && power_state() != DEVICE_STANDBY &&
+           sleep_state.timeout;
 }
 
 void activity_update(const Inputs *inputs)

@@ -13,6 +13,8 @@ PairingState mode_pairing(ConnectionMode mode);
 void mark_paired(void);
 void reset_mode_pairing(ConnectionMode mode);
 void reset_current_pairing(void);
-void apply_pairing(uint8_t transport, uint8_t state);
+/* Carries out a request_pairing(): stores the transport and the link. On the
+ * cable a dongle or Bluetooth mode counts as connected whatever the link is. */
+void apply_pairing(Transport transport, LinkStatus link);
 
 #endif

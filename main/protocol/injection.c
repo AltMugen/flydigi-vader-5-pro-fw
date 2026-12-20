@@ -55,9 +55,6 @@ enum {
 /* INJECT_MODE */
 enum { OP_SHOW_PAIRING = 1, OP_REQUEST_PAIRING = 2 };
 
-/* The largest radio and state that request_pairing() is given here. */
-enum { LAST_PAIRING_RADIO = 2, LAST_PAIRING_STATE = 3 };
-
 /* INJECT_EVENT. Operations 1 to 17 are in check_event(). */
 enum { OP_DRY_RUN = 0x80, OP_RADIO_COMMAND = 0x81 };
 
@@ -126,8 +123,7 @@ static uint8_t inject_mode(uint8_t op, const DiagnosticCall *call)
             request_pairing_display();
             return 0;
         case OP_REQUEST_PAIRING:
-            if (!data || call->size < 2 || data[0] > LAST_PAIRING_RADIO ||
-                data[1] > LAST_PAIRING_STATE)
+            if (!data || call->size < 2 || data[0] > TRANSPORT_INJECTED || data[1] > LINK_LAST)
                 return DIAGNOSTIC_INVALID;
             request_pairing(data[0], data[1]);
             return 0;

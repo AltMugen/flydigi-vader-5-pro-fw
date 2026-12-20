@@ -96,7 +96,7 @@ static inline ConnectionMode pairing_target(void)
     ConnectionMode mode = device_status()->mode;
     if (actions.mode_switch == SWITCH_AT_BLUETOOTH)
         return mode == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
-    if (!on_dongle(mode) && device_status()->transport)
+    if (!on_dongle(mode) && device_status()->transport != TRANSPORT_CABLE)
         return mode;
     return CONNECTION_NONE;
 }
@@ -110,7 +110,7 @@ static void clear_pairing(void)
             request_mode(target);
         else
             request_pairing_display();
-    } else if (on_dongle(device_status()->mode) || !device_status()->transport) {
+    } else if (on_dongle(device_status()->mode) || device_status()->transport == TRANSPORT_CABLE) {
         signal_pairing();
     } else {
         reset_current_pairing();

@@ -162,7 +162,7 @@ def check_companion_power(fw):
         requests.clear()
 
         power = 0xf0 | after
-        fw.call(sym("companion_status"), mode, power, after)
+        fw.call(sym("companion_status"), bool(mode), power, after)
         expected = bytearray(raw)
         expected[field("DeviceStatus.active")] = bool(mode)
         expected[field("DeviceStatus.charging")] = bool(after)

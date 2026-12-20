@@ -48,8 +48,8 @@ int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uin
 
 static uint8_t connection_type(void)
 {
-    uint8_t transport = device_status()->transport;
-    if (!transport)
+    Transport transport = device_status()->transport;
+    if (transport == TRANSPORT_CABLE)
         return 0;
     return transport == TRANSPORT_INJECTED ? 2 : 1;
 }

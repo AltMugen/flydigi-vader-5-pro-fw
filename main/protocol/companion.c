@@ -61,16 +61,16 @@ void send_resolution(void)
 bool handle_companion(uint8_t *frame)
 {
     if (frame[3] == INPUT_LINK_STATUS) {
-        uint8_t state;
+        LinkStatus link;
         if (frame[4] == 1) {
-            state = 1;
+            link = LINK_CONNECTED;
         } else if (frame[4] == 2) {
             if (frame[5] == 1)
-                state = 1;
+                link = LINK_CONNECTED;
             else if (frame[5] == 2)
-                state = 2;
+                link = LINK_UNSYNCED;
             else if (frame[5] == 0)
-                state = 0;
+                link = LINK_SEARCHING;
             else
                 return false;
         } else {
@@ -78,17 +78,17 @@ bool handle_companion(uint8_t *frame)
         }
 
         set_radio_version(frame + 6);
-        uint8_t radio;
+        Transport transport;
         if (frame[4] == 1) {
-            radio = 0;
+            transport = TRANSPORT_CABLE;
         } else {
-            if (frame[4] == 2 && companion_mode() == 2)
+            if (frame[4] == 2 && companion_mode() == COMPANION_LINK_HOST)
                 return false;
             if (!on_dongle(device_status()->mode))
                 return false;
-            radio = 1;
+            transport = TRANSPORT_WIRELESS;
         }
-        request_pairing(radio, state);
+        request_pairing(transport, link);
     } else if (frame[3] == INPUT_FORGET_PEER) {
         if (frame[4] == 1)
             memset(frame + 4, 0, REPORT_SIZE - 4);

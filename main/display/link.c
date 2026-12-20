@@ -15,7 +15,11 @@
 
 /* What a poll of the board tells the boot code. */
 typedef struct {
-    uint8_t status, active, power, link, buttons[4];
+    uint8_t status;
+    bool active;
+    uint8_t power;
+    uint8_t link; /* a CompanionLink */
+    uint8_t buttons[4];
 } WakeReport;
 
 enum {
@@ -43,8 +47,7 @@ static bool slow_receive(void)
 {
     const DeviceStatus *s = device_status();
     if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH) {
-        uint8_t transport = icons_transport(s, companion_mode());
-        if (!transport)
+        if (icons_transport(s, companion_mode()) == TRANSPORT_CABLE)
             return false;
     }
     return true;

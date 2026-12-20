@@ -15,13 +15,12 @@ typedef enum {
     PAIR_KIND_WIRELESS = 3 /* applied as TRANSPORT_WIRELESS */
 } PairKind;
 
-/* request_pairing() takes the value as the new LinkStatus. What 3 means is
- * not known; it is accepted like the others. */
+/* request_pairing() takes the value as the new LinkStatus. */
 typedef enum {
     PAIR_STATE_SEARCHING,
     PAIR_STATE_LINKED,
     PAIR_STATE_RESET, /* the board dropped its peer, so the stored pairing goes too */
-    PAIR_STATE_LAST = 3
+    PAIR_STATE_LAST = LINK_LAST
 } PairState;
 
 enum {

@@ -9,6 +9,8 @@ typedef struct {
     uint8_t version[2], ready;
 } BoardIdentity;
 
+/* What the display board is told to show. The transport is drawn by
+ * display/icons.c, link is a LinkStatus and mode a DisplayMode. */
 typedef struct {
     uint8_t transport, link, enabled, battery, mode;
 } BoardDisplay;

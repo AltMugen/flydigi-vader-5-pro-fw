@@ -27,8 +27,10 @@ typedef enum {
  * state by hand; the scheduler stays in its boot state while it is set. */
 typedef enum { TRANSPORT_CABLE, TRANSPORT_WIRELESS, TRANSPORT_INJECTED } Transport;
 
-/* Without a peer, connected, or paired with a peer that is not answering yet. */
-typedef enum { LINK_SEARCHING, LINK_CONNECTED, LINK_UNSYNCED } LinkStatus;
+/* Without a peer, connected, or paired with a peer that is not answering yet.
+ * The display board and the host may also ask for LINK_LAST. What it means is
+ * not known; it is stored like the others and counts as not connected. */
+typedef enum { LINK_SEARCHING, LINK_CONNECTED, LINK_UNSYNCED, LINK_LAST } LinkStatus;
 
 static inline bool on_dongle(ConnectionMode mode)
 {

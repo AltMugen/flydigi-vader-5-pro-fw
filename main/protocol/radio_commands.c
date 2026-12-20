@@ -71,7 +71,7 @@ static void set_mode(const uint8_t *data, uint8_t size)
             trace_log("mbx L Mode raw00 pair dry1");
         } else {
             trace_log("mbx L Mode raw00 pair dry0");
-            if (on_dongle(device_status()->mode) || !device_status()->transport) {
+            if (on_dongle(device_status()->mode) || device_status()->transport == TRANSPORT_CABLE) {
                 signal_pairing();
             } else {
                 reset_current_pairing();

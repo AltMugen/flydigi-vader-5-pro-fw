@@ -58,9 +58,9 @@ void request_edit(const LocalEdit *edit)
     put(&change);
 }
 
-void request_pairing(uint8_t radio, uint8_t state)
+void request_pairing(Transport transport, LinkStatus link)
 {
-    enqueue(PAIR_RADIO, radio, state);
+    enqueue(PAIR_RADIO, transport, link);
 }
 
 void request_mode(ConnectionMode mode)
