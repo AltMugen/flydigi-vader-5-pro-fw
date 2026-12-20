@@ -1,9 +1,13 @@
-#ifndef MAIN_BOARD_PROTOCOL_H
-#define MAIN_BOARD_PROTOCOL_H
+#ifndef MAIN_BOARD_CLIENT_H
+#define MAIN_BOARD_CLIENT_H
 
 #include "base/frame.h"
 #include <stdbool.h>
 #include <stdint.h>
+
+/* The frames to and from the display board. A call is true when the board's
+ * answer is well formed and does not turn the request down. board_exchange()
+ * without an output sends nothing and only reads the board's report. */
 
 typedef struct {
     uint8_t version[2], ready;

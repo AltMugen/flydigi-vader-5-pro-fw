@@ -1,7 +1,7 @@
 #ifndef MAIN_DISPLAY_H
 #define MAIN_DISPLAY_H
 
-#include "protocol/board.h"
+#include "display/board_client.h"
 #include <stdbool.h>
 #include <stdint.h>
 

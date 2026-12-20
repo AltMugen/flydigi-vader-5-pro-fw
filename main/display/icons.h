@@ -1,8 +1,8 @@
 #ifndef MAIN_ICONS_H
 #define MAIN_ICONS_H
 
+#include "display/board_client.h"
 #include "display/display.h"
-#include "protocol/board.h"
 #include "system/companion_power.h"
 #include "system/status.h"
 #include <stdbool.h>

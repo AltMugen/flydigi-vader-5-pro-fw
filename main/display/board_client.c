@@ -1,6 +1,6 @@
-#include "protocol/board.h"
+#include "display/board_client.h"
+#include "base/wire.h"
 #include "driver/display_bus.h"
-#include "protocol/command.h"
 #include "system/device.h"
 #include <string.h>
 

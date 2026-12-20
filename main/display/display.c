@@ -1,6 +1,6 @@
 #include "display/display.h"
+#include "display/board_client.h"
 #include "display/icons.h"
-#include "protocol/board.h"
 #include "system/companion_power.h"
 #include "system/status.h"
 #include <stdbool.h>
