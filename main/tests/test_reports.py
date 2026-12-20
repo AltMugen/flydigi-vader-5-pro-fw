@@ -400,19 +400,19 @@ def check_controller(fw):
     slots = 0
     cpu.mem_write(PACKET, bytes(3) + b"\5\6")
     fw.call(sym("apply_rumble"), PACKET)
-    assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
+    assert cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2) == bytes(2)
     now = 1500
     fw.call(sym("apply_rumble"), PACKET)
     for _ in range(99):
         fw.call(sym("protocol_update"), BUFFER)
-        assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes((5, 6))
+        assert cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2) == bytes((5, 6))
     fw.call(sym("protocol_update"), BUFFER)
-    assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
+    assert cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2) == bytes(2)
     for active, power in ((0, 0), (1, 1)):
         cpu.mem_write(state + field("DeviceStatus.active"), bytes([active]))
         fw.call(sym("apply_rumble"), PACKET)
         fw.call(sym("protocol_update"), BUFFER)
-        assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
+        assert cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2) == bytes(2)
     print("Frame priority, queue limits, idle notices and feedback timeout passed")
 
 

@@ -79,7 +79,7 @@ static inline void layout_system(void)
     OFFSET(Inputs, controls.mapped.sticks);
     OFFSET(Inputs, controls.mapped.valid);
     OFFSET(Inputs, controls.sticks);
-    OFFSET(Inputs, feedback_left);
+    OFFSET(Inputs, feedback.left);
     OFFSET(Inputs, left_analog);
     OFFSET(Inputs, output);
     OFFSET(Inputs, raw.axes);

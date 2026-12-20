@@ -115,7 +115,7 @@ static void expect_span(unsigned first, unsigned last, uint8_t l, uint8_t r, con
 static void check_rumble(void)
 {
     /* With no request the motors are off. */
-    inputs.feedback_active = 1;
+    inputs.feedback.active = 1;
     rumble(0, 0);
     run(20, true);
     expect_span(0, 20, 0, 0, "idle");
@@ -144,11 +144,11 @@ static void check_rumble(void)
     assert(!left && right);
 
     /* A host that has not enabled feedback gets none. */
-    inputs.feedback_active = 0;
+    inputs.feedback.active = 0;
     rumble(200, 200);
     run(20, true);
     expect_span(0, 20, 0, 0, "feedback disabled");
-    inputs.feedback_active = 1;
+    inputs.feedback.active = 1;
     rumble(0, 0);
     run(3, true);
 }

@@ -98,7 +98,7 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
         const uint8_t rumble[SIDES] = {mapped->left, mapped->right};
         const uint8_t travel[SIDES] = {controls->lt, controls->rt};
         triggers_update(mapped->status, travel, trigger);
-        grips_update(rumble, inputs->feedback_active, notify_locked(), grip);
+        grips_update(rumble, inputs->feedback.active, notify_locked(), grip);
         record_haptics(lt_mode, rt_mode, left_mode, right_mode, trigger[LEFT], trigger[RIGHT],
                        grip[LEFT], grip[RIGHT], STEP_SAMPLES);
         notify_tick();

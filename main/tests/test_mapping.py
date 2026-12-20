@@ -89,11 +89,11 @@ def check_feedback(fw):
     fw.call(sym("mapping_enqueue"), 0, BUFFER, 16)
     for remote in (0, 1):
         for left, right in ((0, 0), (0, 7), (12, 0), (100, 200)):
-            fw.cpu.mem_write(INPUTS + field("Inputs.feedback_left"), bytes((left, right)))
+            fw.cpu.mem_write(INPUTS + field("Inputs.feedback.left"), bytes((left, right)))
             fw.cpu.mem_write(INPUTS + field("Inputs.companion.feedback"), bytes((right, left, remote)))
             fw.call(sym("mapping_update"), 1, INPUTS)
             a, b = (right, left) if remote else (left, right)
-            assert fw.cpu.mem_read(INPUTS + field("Inputs.feedback_active"), 1)[0] == bool(a | b)
+            assert fw.cpu.mem_read(INPUTS + field("Inputs.feedback.active"), 1)[0] == bool(a | b)
             assert fw.cpu.mem_read(CONTROLS + field("Controls.left"), 4) == (
                 bytes((a, b, 0, 0)) if remote else bytes((a, b, a, b)))
             assert fw.cpu.mem_read(CONTROLS + field("Controls.mapped.left"), 2) == bytes((35 if a else 0, 66 if b else 0))

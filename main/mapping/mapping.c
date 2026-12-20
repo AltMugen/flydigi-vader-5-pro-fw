@@ -20,9 +20,11 @@ typedef struct {
     uint8_t remote;
 } FeedbackSources;
 
+/* The levels of the source that counts. local_left and local_right are 0
+ * when that is the radio module. */
 typedef struct {
     uint8_t left, right, local_left, local_right, active;
-} Feedback;
+} ChosenFeedback;
 
 typedef struct {
     uint8_t slot; /* the profile the record belongs to; nothing reads it */
@@ -110,7 +112,7 @@ bool mapping_clamps_stick(Side side)
     return stick->options.clamp;
 }
 
-static void select_feedback(const FeedbackSources *sources, Feedback *out)
+static void select_feedback(const FeedbackSources *sources, ChosenFeedback *out)
 {
     if (!sources || !out)
         return;
@@ -227,19 +229,19 @@ void mapping_update(uint16_t elapsed, Inputs *inputs)
     mapping_drain();
     if (!mapping.loaded || !inputs)
         return;
-    FeedbackSources sources = {inputs->feedback_left, inputs->feedback_right,
+    FeedbackSources sources = {inputs->feedback.left, inputs->feedback.right,
                                inputs->companion.feedback.left, inputs->companion.feedback.right,
                                inputs->companion.feedback_enabled};
-    Feedback feedback;
-    select_feedback(&sources, &feedback);
-    inputs->controls.left = feedback.left;
-    inputs->controls.right = feedback.right;
-    inputs->controls.local_left = feedback.local_left;
-    inputs->controls.local_right = feedback.local_right;
-    inputs->feedback_active = feedback.active;
+    ChosenFeedback chosen;
+    select_feedback(&sources, &chosen);
+    inputs->controls.left = chosen.left;
+    inputs->controls.right = chosen.right;
+    inputs->controls.local_left = chosen.local_left;
+    inputs->controls.local_right = chosen.local_right;
+    inputs->feedback.active = chosen.active;
     mapping_apply(&inputs->controls, elapsed);
-    if (!feedback.left)
+    if (!chosen.left)
         inputs->controls.mapped.left = 0;
-    if (!feedback.right)
+    if (!chosen.right)
         inputs->controls.mapped.right = 0;
 }

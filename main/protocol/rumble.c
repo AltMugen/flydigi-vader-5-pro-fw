@@ -42,8 +42,8 @@ void clear_output(void)
     rumble.left = 0;
     rumble.right = 0;
     if (rumble.inputs) {
-        rumble.inputs->feedback_left = 0;
-        rumble.inputs->feedback_right = 0;
+        rumble.inputs->feedback.left = 0;
+        rumble.inputs->feedback.right = 0;
     }
 }
 
@@ -55,8 +55,8 @@ static void set_levels(uint8_t left, uint8_t right)
     rumble.left = left;
     rumble.right = right;
     if (rumble.inputs) {
-        rumble.inputs->feedback_left = left;
-        rumble.inputs->feedback_right = right;
+        rumble.inputs->feedback.left = left;
+        rumble.inputs->feedback.right = right;
     }
 }
 
@@ -70,8 +70,8 @@ void rumble_update(Inputs *inputs)
         rumble.right = 0;
     }
     if (inputs) {
-        inputs->feedback_left = rumble.left;
-        inputs->feedback_right = rumble.right;
+        inputs->feedback.left = rumble.left;
+        inputs->feedback.right = rumble.right;
     }
 }
 

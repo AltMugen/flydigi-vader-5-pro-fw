@@ -121,6 +121,17 @@ typedef struct {
     uint8_t valid; /* it has been measured */
 } BatteryReading;
 
+/* The rumble the host asked for, 0 to 255 for each grip. A request writes the
+ * levels as it comes in, and rumble_update() repeats them in every pass and
+ * ends them when no new request comes. The levels that arrive through the
+ * display board are in CompanionInput. */
+typedef struct {
+    uint8_t left, right;
+    /* Set by mapping_update(): the source it chose, these levels or the
+     * display board's, has one other than 0. */
+    uint8_t active;
+} Feedback;
+
 typedef struct {
     CompanionInput companion;
     CompanionOutput output;
@@ -128,7 +139,7 @@ typedef struct {
     Switches switches;
     uint8_t left_analog, right_analog;
     RawSample raw;
-    uint8_t feedback_left, feedback_right, feedback_active;
+    Feedback feedback;
     BatteryReading battery;
     Controls controls;
     uint8_t changed, sequence;

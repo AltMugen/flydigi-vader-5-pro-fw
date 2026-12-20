@@ -18,8 +18,8 @@ static inline void layout_mapping(void)
     OFFSET(Controls, mapped.left);
     OFFSET(Inputs, companion.feedback);
     OFFSET(Inputs, controls);
-    OFFSET(Inputs, feedback_active);
-    OFFSET(Inputs, feedback_left);
+    OFFSET(Inputs, feedback.active);
+    OFFSET(Inputs, feedback.left);
     SIZE(MacroPlayer);
     OFFSET(MacroPlayer, active);
     OFFSET(MacroPlayer, held);
