@@ -15,7 +15,7 @@ void override_battery(uint16_t mv, uint8_t enabled);
 void smooth_inputs(Inputs *inputs);
 /* Measures the battery once a second, and otherwise repeats the stored
  * percentage. True when it measured; *changed when the level moved. */
-bool sample_battery(Inputs *inputs, uint32_t now, uint8_t charging, uint8_t percent, bool *changed);
+bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent, bool *changed);
 void count_inputs(Inputs *inputs);
 
 #endif

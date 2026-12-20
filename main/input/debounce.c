@@ -11,7 +11,7 @@ void debounce_init(Debounce *button)
     }
 }
 
-uint8_t debounce(Debounce *button, uint8_t pressed)
+uint8_t debounce(Debounce *button, bool pressed)
 {
     if (!button)
         return UINT8_MAX;

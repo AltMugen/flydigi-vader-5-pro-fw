@@ -1,6 +1,7 @@
 #ifndef MAIN_DEBOUNCE_H
 #define MAIN_DEBOUNCE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
@@ -8,6 +9,7 @@ typedef struct {
 } Debounce;
 
 void debounce_init(Debounce *button);
-uint8_t debounce(Debounce *button, uint8_t pressed);
+/* The settled level, UINT8_MAX until there is one. */
+uint8_t debounce(Debounce *button, bool pressed);
 
 #endif

@@ -1,6 +1,7 @@
 #ifndef MAIN_BATTERY_H
 #define MAIN_BATTERY_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
@@ -12,6 +13,6 @@ extern const uint16_t charging_mv[11], discharging_mv[11];
 void battery_gauge_init(BatteryGauge *gauge);
 void battery_set_voltage(uint16_t mv, uint8_t enabled);
 uint16_t battery_voltage(uint16_t measured);
-uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, uint8_t charging);
+uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, bool charging);
 
 #endif

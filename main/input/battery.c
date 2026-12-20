@@ -12,7 +12,7 @@ const uint16_t charging_mv[11] = {
 
 static struct {
     uint16_t mv;
-    uint8_t enabled;
+    bool enabled;
 } forced;
 
 void battery_gauge_init(BatteryGauge *gauge)
@@ -49,7 +49,7 @@ static inline uint8_t bars(uint8_t step)
     return 5;
 }
 
-static uint8_t pick_step(const BatteryGauge *gauge, uint16_t average, uint8_t charging)
+static uint8_t pick_step(const BatteryGauge *gauge, uint16_t average, bool charging)
 {
     const uint16_t *curve = charging ? charging_mv : discharging_mv;
     uint8_t previous = gauge->step;
@@ -76,7 +76,7 @@ static uint8_t pick_step(const BatteryGauge *gauge, uint16_t average, uint8_t ch
     return step;
 }
 
-uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, uint8_t charging)
+uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, bool charging)
 {
     gauge->samples[gauge->cursor] = mv;
     gauge->cursor = (gauge->cursor + 1) % 5;

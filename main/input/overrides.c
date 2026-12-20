@@ -1,4 +1,5 @@
 #include "input/overrides.h"
+#include <stdbool.h>
 #include <string.h>
 
 enum {
@@ -29,7 +30,8 @@ _Static_assert(AT_AXES + sizeof(RawAxes) == AT_COMPANION_VALID,
 static struct {
     uint8_t flags;
     uint8_t buttons[4];
-    uint8_t mode, present;
+    uint8_t mode;
+    bool present;
     RawAxes axes;
     uint8_t valid, link, power, active;
 } overrides;

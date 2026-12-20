@@ -11,7 +11,7 @@ static struct {
     uint8_t last_level;
     uint32_t last_sample;
     uint16_t override_mv;
-    uint8_t override_enabled, override_pending;
+    bool override_enabled, override_pending;
 } filters;
 
 void input_filters_init(void)
@@ -20,8 +20,8 @@ void input_filters_init(void)
     battery_gauge_init(&filters.gauge);
     filters.last_level = UINT8_MAX;
     switch_debounce_init();
-    filters.override_pending = 0;
-    filters.override_enabled = 0;
+    filters.override_pending = false;
+    filters.override_enabled = false;
     filters.override_mv = 0;
 }
 
@@ -29,13 +29,13 @@ void override_battery(uint16_t mv, uint8_t enabled)
 {
     filters.override_mv = mv;
     filters.override_enabled = enabled != 0;
-    filters.override_pending = 1;
+    filters.override_pending = true;
 }
 
 void smooth_inputs(Inputs *inputs)
 {
     if (filters.override_pending) {
-        filters.override_pending = 0;
+        filters.override_pending = false;
         battery_set_voltage(filters.override_mv, filters.override_enabled);
     }
     int32_t raw[6] = {inputs->axes.ly, inputs->axes.lx, inputs->axes.ry,
@@ -51,7 +51,7 @@ void smooth_inputs(Inputs *inputs)
     inputs->axes_valid = 1;
 }
 
-bool sample_battery(Inputs *inputs, uint32_t now, uint8_t charging, uint8_t percent, bool *changed)
+bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent, bool *changed)
 {
     *changed = false;
     if (now - filters.last_sample < 1000) {
