@@ -2,6 +2,7 @@
 #include "mapping/curves.h"
 #include "mapping/runtime.h"
 #include "base/axis_math.h"
+#include "base/side.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,9 +83,9 @@ void mask_axes(const MappingLayer *layer, FrameResult *out)
 
     /* A suppressed stick can still receive gyro input. */
     if (mask & MASK_LEFT)
-        curves_gyro_stick(LEFT, &out->sticks[0]);
+        curves_gyro_stick(LEFT, &out->sticks[AXIS_LX]);
     if (mask & MASK_RIGHT)
-        curves_gyro_stick(RIGHT, &out->sticks[2]);
+        curves_gyro_stick(RIGHT, &out->sticks[AXIS_RX]);
 }
 
 static uint16_t mouse_level(uint32_t radius)
@@ -93,13 +94,6 @@ static uint16_t mouse_level(uint32_t radius)
         return INT16_MAX;
 
     return radius;
-}
-
-static bool has_tilt(void)
-{
-    if (tilt_mapping.tilt_enabled)
-        return true;
-    return false;
 }
 
 static bool tilt_active(MappingRuntime *rt, const MappingInput *input)
@@ -139,37 +133,26 @@ static void apply_tilt(int16_t *axes, int32_t x, int32_t y)
     axes[1] = clamp_axis(axes[1] + y);
 }
 
-/* Return the offset of the right stick if the left one was skipped. */
-static unsigned apply_left_tilt(int16_t *axes, int32_t x, int32_t y)
+/* The X axis of the stick a mapping names; Y follows it. A mapping names the
+ * left stick with zero and the right one with anything else. */
+static StickAxis stick_x_axis(uint8_t stick)
 {
-    if (tilt_mapping.stick) {
-        return 2;
-    }
-    apply_tilt(axes, x, y);
-    return 0;
+    return stick ? AXIS_RX : AXIS_LX;
 }
 
 void tilt_apply(MappingRuntime *rt, const MappingInput *input, FrameResult *out, uint32_t elapsed)
 {
-    if (has_tilt() && tilt_active(rt, input)) {
+    if (tilt_mapping.tilt_enabled && tilt_active(rt, input)) {
         int32_t x = tilt_deflection(input, tilt_mapping.axis_x, tilt_mapping.invert & 1);
         int32_t y = tilt_deflection(input, tilt_mapping.axis_y, (tilt_mapping.invert >> 1) & 1);
-        unsigned offset = apply_left_tilt(out->sticks, x, y);
-        if (offset)
-            apply_tilt(out->sticks + offset, x, y);
+        apply_tilt(&out->sticks[stick_x_axis(tilt_mapping.stick)], x, y);
     }
 
     if (!tilt_mapping.mouse_enabled)
         return;
 
-    int x, y;
-    if (tilt_mapping.mouse_stick) {
-        x = input->sticks[2];
-        y = input->sticks[3];
-    } else {
-        x = input->sticks[0];
-        y = input->sticks[1];
-    }
+    const int16_t *stick = &input->sticks[stick_x_axis(tilt_mapping.mouse_stick)];
+    int x = stick[0], y = stick[1];
     uint32_t radius = integer_sqrt((uint32_t)(x * x) + (uint32_t)(y * y));
     uint16_t level = mouse_level(radius);
     if (!level || level < tilt_mapping.mouse.start.x) {
