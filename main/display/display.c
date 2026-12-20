@@ -1,44 +1,10 @@
 #include "display/display.h"
-#include "display/board_pairing.h"
-#include "display/link.h"
 #include "lighting/animation.h"
-#include "driver/board.h"
-#include "driver/delay.h"
-#include "driver/pins.h"
 #include "protocol/board.h"
 #include "protocol/companion.h"
-#include "protocol/output.h"
-#include "system/device.h"
-#include "system/pairing.h"
-#include "system/settings.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
-
-typedef struct {
-    uint8_t type, data[4], length;
-} DisplayEvent;
-
-enum { EVENT_CAPACITY = 4 };
-
-/* Switching the board off for OUTPUT_SHUTDOWN: wait, tell it to switch off
- * until it accepts or the retries run out, then wait for it to answer a
- * version request. */
-typedef enum {
-    SHUTDOWN_IDLE,
-    SHUTDOWN_SETTLE,
-    SHUTDOWN_SWITCH_OFF,
-    SHUTDOWN_CONFIRM
-} ShutdownStage;
-
-enum {
-    POWER_OFF_MS = 500, /* the board stays off this long when the output changes */
-    POWER_ON_MS = 300,  /* and gets this long before the first version request */
-    OUTPUT_PROBES = 300,
-    SHUTDOWN_SETTLE_MS = 4000,
-    SHUTDOWN_INTERVAL_MS = 100,
-    SHUTDOWN_RETRIES = 50
-};
 
 /* The statics below are still separate variables, in this order: the
  * emulator tests find them by name, and some by the bytes that follow them. */
@@ -52,21 +18,6 @@ static uint8_t display_set, forced;
 static uint32_t sequence;
 static BoardDisplay previous;
 static uint8_t display_valid;
-
-/* The OutputMode that select_output() set the board up for. */
-static uint8_t output_mode;
-
-/* Switching the board off, see ShutdownStage. The times are in ticks. */
-static uint8_t shutdown_stage; /* ShutdownStage */
-static uint32_t shutdown_start, last_off, last_version;
-static uint8_t shutdown_retries;
-
-/* What the board driver has to tell the app, oldest at head. Filled by
- * push_event(), emptied by take_display_event() and by OUTPUT_OFF. */
-static struct {
-    DisplayEvent queue[EVENT_CAPACITY];
-    uint8_t head, tail, count;
-} events;
 
 static bool direct_mode(const DeviceStatus *s)
 {
@@ -151,25 +102,6 @@ void update_display(uint8_t force)
     }
 }
 
-int display_event_pending(void)
-{
-    return events.count != 0;
-}
-
-int take_display_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length)
-{
-    if (!events.count)
-        return 0;
-    const DisplayEvent *event = &events.queue[events.head];
-    *type = event->type;
-    *length = event->length;
-    if (data && capacity)
-        memcpy(data, event->data, capacity < event->length ? capacity : event->length);
-    events.head = (events.head + 1) % EVENT_CAPACITY;
-    --events.count;
-    return 1;
-}
-
 /* A forced DISPLAY_TRANSITION also keeps the board's indicator on, see
  * board_indicator(). */
 static void request_display(uint8_t mode, bool force)
@@ -196,11 +128,6 @@ void display_invalidate(void)
     display_valid = 0;
 }
 
-uint8_t display_output_mode(void)
-{
-    return output_mode;
-}
-
 uint32_t start_display(uint8_t mode)
 {
     force_display(mode);
@@ -212,177 +139,4 @@ int display_ready(uint8_t mode, uint32_t before)
 {
     return mode <= DISPLAY_CALIBRATION && display_valid && previous.mode == mode &&
            sequence != before;
-}
-
-static int select_board(uint8_t mode, uint8_t action)
-{
-    const DeviceInfo *info = device_info();
-    return board_select(mode, action, &info->serial, sizeof info->serial);
-}
-
-static int read_board_version(void)
-{
-    uint8_t version[2];
-    int ok = link_probe(version);
-    if (ok)
-        set_board_version(version);
-    return ok;
-}
-
-static bool wants_pairing(const DeviceStatus *s, uint8_t mode)
-{
-    return s->mode == mode && mode_pairing(s->mode) == PAIR_REQUESTED;
-}
-
-static bool match_pairing(void)
-{
-    const DeviceStatus *s = device_status();
-    switch (output_mode) {
-        case OUTPUT_BLUETOOTH:
-            return wants_pairing(s, CONNECTION_BLUETOOTH);
-        case OUTPUT_SWITCH:
-            return wants_pairing(s, CONNECTION_SWITCH);
-        case OUTPUT_FLASHPLAY:
-            return wants_pairing(s, CONNECTION_FLASHPLAY);
-        default:
-            return false;
-    }
-}
-
-static inline void finish_output(uint8_t mode, uint8_t group)
-{
-    output_mode = mode;
-    board_pairing_begin(mode != OUTPUT_WIRED);
-    display_valid = 0;
-    if (match_pairing()) {
-        select_board(group, BOARD_PAIR);
-        board_pairing_wait();
-    } else {
-        select_board(group, BOARD_CONNECT);
-    }
-}
-
-static void probe_output(uint8_t mode, uint8_t group, uint16_t attempts)
-{
-    for (uint16_t i = 0; i < attempts; ++i) {
-        if (read_board_version()) {
-            finish_output(mode, group);
-            return;
-        }
-        delay_ms(PROBE_INTERVAL_MS);
-    }
-    /* A version timeout does not cancel the mode change. */
-    finish_output(mode, group);
-}
-
-/* set_pin_mode() values. */
-enum { PINS_SLEEP, PINS_IDLE };
-
-/* What the pins are set to before the board is switched on for an output.
- * The power mode goes to set_power_mode(); what its two values mean to the
- * board is not known. */
-static const struct {
-    uint8_t power_mode, pin_mode;
-} output_setup[] = {
-    [OUTPUT_BLUETOOTH] = {3, PINS_IDLE},
-    [OUTPUT_BLUETOOTH_ALIAS] = {3, PINS_IDLE},
-    [OUTPUT_SWITCH] = {3, PINS_IDLE},
-    [OUTPUT_FLASHPLAY] = {0, PINS_IDLE},
-    [OUTPUT_WIRED] = {0, PINS_SLEEP},
-    [OUTPUT_SHUTDOWN] = {3, PINS_IDLE}, /* leaves the pins as they are */
-};
-
-/* The group the board is told to select for an output other than OUTPUT_OFF. */
-static uint8_t output_group(uint8_t mode)
-{
-    return strip_leds[mode - 1];
-}
-
-static void begin_shutdown(void)
-{
-    uint32_t now = ticks();
-    shutdown_retries = SHUTDOWN_RETRIES;
-    shutdown_start = now;
-    last_off = now;
-    last_version = now;
-    shutdown_stage = SHUTDOWN_SETTLE;
-}
-
-static void reset_display(uint8_t mode)
-{
-    set_power_mode(output_setup[mode].power_mode);
-
-    if (mode == OUTPUT_SHUTDOWN) {
-        set_board_power(1);
-        output_mode = mode;
-        begin_shutdown();
-        return;
-    }
-
-    set_board_power(0);
-    delay_ms(POWER_OFF_MS);
-    set_pin_mode(output_setup[mode].pin_mode);
-    set_board_power(1);
-    delay_ms(POWER_ON_MS);
-    probe_output(mode, output_group(mode), OUTPUT_PROBES);
-}
-
-void select_output(uint8_t mode)
-{
-    if (mode > OUTPUT_SHUTDOWN)
-        return;
-    if (mode == OUTPUT_OFF) {
-        board_pairing_stop();
-        events.head = 0;
-        events.tail = 0;
-        events.count = 0;
-        output_mode = OUTPUT_OFF;
-        set_board_power(0);
-        display_valid = 0;
-        return;
-    }
-
-    reset_display(mode);
-}
-
-/* Queue an event without data; a full queue drops it. */
-static void push_event(uint8_t type)
-{
-    if (events.count >= EVENT_CAPACITY)
-        return;
-    events.queue[events.tail].type = type;
-    events.queue[events.tail].length = 0;
-    events.tail = (events.tail + 1) % EVENT_CAPACITY;
-    ++events.count;
-}
-
-void poll_shutdown(void)
-{
-    if (shutdown_stage == SHUTDOWN_IDLE)
-        return;
-    if (shutdown_stage == SHUTDOWN_SETTLE) {
-        if (ticks() - shutdown_start < SHUTDOWN_SETTLE_MS)
-            return;
-        shutdown_stage = SHUTDOWN_SWITCH_OFF;
-    }
-    if (shutdown_stage == SHUTDOWN_SWITCH_OFF) {
-        uint32_t now = ticks();
-        if (now - last_off < SHUTDOWN_INTERVAL_MS)
-            return;
-        last_off = now;
-        if (shutdown_retries && !select_board(output_group(OUTPUT_SHUTDOWN), BOARD_OFF))
-            --shutdown_retries;
-        else
-            shutdown_stage = SHUTDOWN_CONFIRM;
-    } else {
-        uint32_t now = ticks();
-        if (now - last_version < SHUTDOWN_INTERVAL_MS)
-            return;
-        last_version = now;
-        uint8_t version[2];
-        if (link_probe(version)) {
-            shutdown_stage = SHUTDOWN_IDLE;
-            push_event(DISPLAY_EVENT_SHUTDOWN);
-        }
-    }
 }

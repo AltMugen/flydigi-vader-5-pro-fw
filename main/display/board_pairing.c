@@ -1,4 +1,5 @@
 #include "display/board_pairing.h"
+#include "display/board_output.h"
 #include "display/display.h"
 #include "display/link.h"
 #include "driver/delay.h"

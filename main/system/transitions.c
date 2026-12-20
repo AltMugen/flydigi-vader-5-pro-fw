@@ -1,5 +1,5 @@
 #include "system/transitions.h"
-#include "display/display.h"
+#include "display/board_output.h"
 #include "display/indication.h"
 #include "driver/board.h"
 #include "driver/pins.h"

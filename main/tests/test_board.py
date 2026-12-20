@@ -8,6 +8,8 @@ from elf import field, status, sym
 MAIN_VERSION = field("DeviceInfo.main_version")
 SERIAL = field("DeviceInfo.serial")
 PAIRING = sym("board_pairing.c:pairing")
+OUTPUT = sym("board_output.c:output")
+OUTPUT_MODE = OUTPUT + field("BoardOutput.mode")
 
 
 def pairing_byte(name):
@@ -220,7 +222,7 @@ def check_output_modes(fw):
             assert versions == ([] if failures == 300 else [b"\x07\x31"])
             requested = pairing == 2 and (mode, link) in ((1, 2), (3, 5), (4, 6))
             assert selections == [(group, 2 if requested else 1)]
-            assert fw.cpu.mem_read(sym("output_mode"), 1)[0] == mode
+            assert fw.cpu.mem_read(OUTPUT_MODE, 1)[0] == mode
             assert not fw.cpu.mem_read(pairing_byte("seen"), 1)[0]
             assert fw.cpu.mem_read(pairing_byte("allowed"), 1)[0] == (group != 5)
             assert not fw.cpu.mem_read(pairing_byte("requested"), 1)[0]
@@ -233,11 +235,15 @@ def check_output_modes(fw):
     assert not pins and not selections
     fw.call(sym("select_output"), 6)
     assert pins == [("mode", 3), ("power", 1)]
-    assert fw.cpu.mem_read(sym("shutdown_retries"), 14) == b"\x32" + b"\xf0\xff\xff\xff" * 3 + b"\1"
+    assert fw.cpu.mem_read(OUTPUT + field("BoardOutput.shutdown.stage"), 1)[0] == 1
+    assert fw.cpu.mem_read(OUTPUT + field("BoardOutput.shutdown.retries"), 1)[0] == 50
+    for name in ("start", "last_off", "last_version"):
+        tick = fw.cpu.mem_read(OUTPUT + field("BoardOutput.shutdown." + name), 4)
+        assert tick == b"\xf0\xff\xff\xff"
     fw.call(sym("select_output"), 0)
     assert pins[-1] == ("power", 0)
     assert not waits and not selections
-    assert not fw.cpu.mem_read(sym("output_mode"), 1)[0]
+    assert not fw.cpu.mem_read(OUTPUT_MODE, 1)[0]
     print("Output modes, pairing eligibility and 300-attempt timeout passed")
 
 
@@ -265,7 +271,7 @@ def check_lights(fw):
         enabled = mode in (1, 2, 3)
         feedback = report[8:] if enabled and not flags and not power else b"\0\0"
         fw.cpu.mem_write(BUFFER + field("DeviceStatus.flags"), bytes([flags]))
-        fw.cpu.mem_write(sym("output_mode"), bytes([mode]))
+        fw.cpu.mem_write(OUTPUT_MODE, bytes([mode]))
         fw.cpu.mem_write(sym("display_valid"), b"\1")
         fw.cpu.mem_write(PACKET, b"!" * field("Inputs.output") + pending + b"\1")
         for ok in (False, True):

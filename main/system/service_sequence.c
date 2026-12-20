@@ -6,7 +6,7 @@
 #include "driver/board.h"
 #include "driver/delay.h"
 #include "driver/pins.h"
-#include "display/display.h"
+#include "display/board_output.h"
 #include "haptics/pulse.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"

@@ -1,3 +1,4 @@
+#include "display/board_output.h"
 #include "display/board_pairing.h"
 #include "driver/monitor.h"
 #include "input/inputs.h"
@@ -14,6 +15,12 @@
 
 static inline void layout_system(void)
 {
+    OFFSET(BoardOutput, mode);
+    OFFSET(BoardOutput, shutdown.last_off);
+    OFFSET(BoardOutput, shutdown.last_version);
+    OFFSET(BoardOutput, shutdown.retries);
+    OFFSET(BoardOutput, shutdown.stage);
+    OFFSET(BoardOutput, shutdown.start);
     OFFSET(BoardPairing, allowed);
     OFFSET(BoardPairing, requested);
     OFFSET(BoardPairing, seen);

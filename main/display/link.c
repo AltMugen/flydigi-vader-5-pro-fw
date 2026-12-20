@@ -1,11 +1,11 @@
 #include "display/link.h"
+#include "display/board_output.h"
 #include "display/board_pairing.h"
 #include "display/display.h"
 #include "driver/delay.h"
 #include "driver/monitor.h"
 #include "protocol/board.h"
 #include "protocol/companion.h"
-#include "protocol/output.h"
 #include "system/device.h"
 #include "system/status.h"
 #include <stdbool.h>
@@ -180,7 +180,7 @@ static inline void update_feedback(CompanionInput *input, CompanionFeedback feed
     if (!input)
         return;
     uint8_t enabled = 0;
-    uint8_t mode = display_output_mode();
+    OutputMode mode = board_output_mode();
     if (mode >= OUTPUT_BLUETOOTH && mode <= OUTPUT_SWITCH) {
         enabled = 1;
         if (device_status()->flags || power_state() == DEVICE_STANDBY)
