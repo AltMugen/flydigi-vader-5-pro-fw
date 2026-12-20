@@ -2,7 +2,12 @@
 #include "driver/pwm.h"
 #include <stdbool.h>
 
-static volatile uint32_t trigger_produced, trigger_consumed;
+/* Trigger samples played since motor_stats() last read and cleared the
+ * counts. trigger_sample() plays each sample as it arrives, so the two
+ * always agree. */
+static struct {
+    volatile uint32_t produced, consumed;
+} counters;
 
 static bool clipped(uint16_t magnitude)
 {
@@ -51,8 +56,8 @@ void trigger_sample(uint8_t left, uint8_t right)
     uint16_t r = amplitude(right);
     trigger_pwm(PWM_TRIGGER_LEFT, l);
     trigger_pwm(PWM_TRIGGER_RIGHT, r);
-    ++trigger_produced;
-    ++trigger_consumed;
+    ++counters.produced;
+    ++counters.consumed;
 }
 
 /* Kept from the factory image. Always 0: no output here can be busy. */
@@ -79,12 +84,12 @@ void motor_stats(MotorStats *stats)
     if (!stats)
         return;
 
-    stats->triggers.produced = trigger_produced;
-    stats->triggers.consumed = trigger_consumed;
+    stats->triggers.produced = counters.produced;
+    stats->triggers.consumed = counters.consumed;
     stats->triggers.underruns = 0;
     stats->grips.produced = 0;
     stats->grips.consumed = 0;
     stats->grips.underruns = 0;
-    trigger_produced = 0;
-    trigger_consumed = 0;
+    counters.produced = 0;
+    counters.consumed = 0;
 }
