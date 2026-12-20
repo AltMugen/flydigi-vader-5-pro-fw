@@ -12,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { OFF, SOLID, PULSE, FADE, RAINBOW, GRADIENT };
 enum { ORANGE_MODEL = 0x90, CORAL_MODEL = 0x91, PLAIN_MODEL = 0x82 };
 
 typedef struct {
@@ -94,7 +93,7 @@ static void check_modes(void)
     Animation a;
 
     /* A solid colour at half brightness is that colour halved, everywhere. */
-    const uint8_t solid[] = {SOLID, 200, 100, 50, 50, 0};
+    const uint8_t solid[] = {LIGHT_SOLID, 200, 100, 50, 50, 0};
     for (int wrapped = 0; wrapped < 2; ++wrapped) {
         assert(decode(solid, sizeof solid, wrapped, &a));
         assert(a.led_count == LED_COUNT && a.last_frame == FRAME_COUNT - 1);
@@ -103,19 +102,19 @@ static void check_modes(void)
     }
 
     /* Brightness above 100 percent is 100 percent. */
-    const uint8_t bright[] = {SOLID, 200, 100, 50, 250, 0};
+    const uint8_t bright[] = {LIGHT_SOLID, 200, 100, 50, 250, 0};
     assert(decode(bright, sizeof bright, 0, &a));
     expect_all(&a, 0, (Color){200, 100, 50});
 
     /* Off is dark. */
-    const uint8_t off[] = {OFF, 0};
+    const uint8_t off[] = {LIGHT_OFF, 0};
     assert(decode(off, sizeof off, 0, &a));
     for (unsigned frame = 0; frame < FRAME_COUNT; ++frame)
         expect_all(&a, frame, (Color){0, 0, 0});
 
     /* A pulse starts dark, peaks at the set brightness half way and comes
      * back the way it went. */
-    const uint8_t pulse[] = {PULSE, 50, 40, 1, 200, 100, 0, 0};
+    const uint8_t pulse[] = {LIGHT_PULSE, 50, 40, 1, 200, 100, 0, 0};
     assert(decode(pulse, sizeof pulse, 1, &a));
     expect_all(&a, 0, (Color){0, 0, 0});
     expect_all(&a, FRAME_COUNT / 2, (Color){100, 50, 0});
@@ -126,7 +125,7 @@ static void check_modes(void)
 
     /* A fade between two colours starts on the first, is on the second half
      * way through and in between is a mix that moves towards it. */
-    const uint8_t fade[] = {FADE, 100, 40, 2, 200, 0, 0, 0, 0, 100, 0};
+    const uint8_t fade[] = {LIGHT_FADE, 100, 40, 2, 200, 0, 0, 0, 0, 100, 0};
     assert(decode(fade, sizeof fade, 1, &a));
     expect_all(&a, 0, (Color){200, 0, 0});
     expect_all(&a, FRAME_COUNT / 2, (Color){0, 0, 100});
@@ -138,7 +137,7 @@ static void check_modes(void)
 
     /* The rainbow moves along the strip one position per frame, and its
      * brightness scales every colour. */
-    const uint8_t rainbow[] = {RAINBOW, 100, 40, 0}, dim[] = {RAINBOW, 50, 40, 0};
+    const uint8_t rainbow[] = {LIGHT_RAINBOW, 100, 40, 0}, dim[] = {LIGHT_RAINBOW, 50, 40, 0};
     Animation half;
     assert(decode(rainbow, sizeof rainbow, 1, &a) && decode(dim, sizeof dim, 1, &half));
     for (unsigned frame = 0; frame < FRAME_COUNT; ++frame) {
@@ -155,7 +154,7 @@ static void check_modes(void)
     /* A higher speed never plays slower. */
     uint8_t previous = UINT8_MAX;
     for (unsigned speed = 0; speed <= 255; ++speed) {
-        const uint8_t body[] = {RAINBOW, 100, speed, 0};
+        const uint8_t body[] = {LIGHT_RAINBOW, 100, speed, 0};
         assert(decode(body, sizeof body, 0, &a));
         assert(a.interval >= 1 && a.interval <= previous);
         previous = a.interval;
@@ -165,7 +164,7 @@ static void check_modes(void)
 static void check_rejection(void)
 {
     Animation a;
-    const uint8_t fade[] = {FADE, 100, 40, 2, 200, 0, 0, 0, 0, 100, 0};
+    const uint8_t fade[] = {LIGHT_FADE, 100, 40, 2, 200, 0, 0, 0, 0, 100, 0};
 
     for (int wrapped = 0; wrapped < 2; ++wrapped) {
         Record record = build(fade, sizeof fade, wrapped);
@@ -194,7 +193,7 @@ static void check_rejection(void)
      * colour count says. */
     for (unsigned count = 0; count <= 255; ++count) {
         for (unsigned colours = 0; colours <= 9; ++colours) {
-            uint8_t body[5 + 3 * 9] = {PULSE, 100, 40, count};
+            uint8_t body[5 + 3 * 9] = {LIGHT_PULSE, 100, 40, count};
             int ok = decode(body, 5 + 3 * colours, 1, &a);
             assert(ok == (count >= 1 && count <= 8 && colours == count));
         }
@@ -205,12 +204,12 @@ static void check_rejection(void)
         for (unsigned length = 1; length <= 12; ++length) {
             uint8_t body[12] = {mode, 100, 40, 1};
             int ok = decode(body, length, 0, &a);
-            unsigned wanted = mode == OFF        ? 2
-                              : mode == SOLID    ? 6
-                              : mode == PULSE    ? 8
-                              : mode == FADE     ? 8
-                              : mode <= GRADIENT ? 4
-                                                 : 0;
+            unsigned wanted = mode == LIGHT_OFF        ? 2
+                              : mode == LIGHT_SOLID    ? 6
+                              : mode == LIGHT_PULSE    ? 8
+                              : mode == LIGHT_FADE     ? 8
+                              : mode <= LIGHT_GRADIENT ? 4
+                                                       : 0;
             assert(ok == (length == wanted));
         }
     }
@@ -246,7 +245,7 @@ static void check_defaults(void)
     assert(decode_lighting(lighting_data(), lighting_size(), &a) && a.gradient == 1);
 
     /* Any other record is kept as sent. */
-    const uint8_t solid[] = {SOLID, 10, 20, 30, 100, 0};
+    const uint8_t solid[] = {LIGHT_SOLID, 10, 20, 30, 100, 0};
     Record custom = build(solid, sizeof solid, 1);
     set_lighting(custom.data, custom.size, ORANGE_MODEL);
     assert(lighting_size() == custom.size && !memcmp(lighting_data(), custom.data, custom.size));

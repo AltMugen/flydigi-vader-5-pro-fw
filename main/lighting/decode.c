@@ -7,10 +7,9 @@
 #include <stddef.h>
 #include <string.h>
 
-enum { OFF, SOLID, PULSE, FADE, RAINBOW, GRADIENT };
-
 typedef struct {
-    uint8_t mode, brightness, speed, count;
+    LightMode mode;
+    uint8_t brightness, speed, count;
     const Color *colors;
 } Lighting;
 
@@ -112,21 +111,21 @@ static bool parse_body(const uint8_t *body, uint16_t length, Lighting *lighting)
         return false;
 
     memset(lighting, 0, sizeof(*lighting));
-    lighting->mode = body[0];
+    lighting->mode = (LightMode)body[0];
     uint8_t expected;
     switch (lighting->mode) {
-        case OFF:
+        case LIGHT_OFF:
             expected = 2;
             break;
-        case SOLID:
+        case LIGHT_SOLID:
             if (length != 6)
                 return false;
             lighting->brightness = body[4];
             lighting->colors = (const Color *)(body + 1);
             lighting->count = 1;
             return true;
-        case PULSE:
-        case FADE:
+        case LIGHT_PULSE:
+        case LIGHT_FADE:
             if (length < 5)
                 return false;
             lighting->brightness = body[1];
@@ -137,8 +136,8 @@ static bool parse_body(const uint8_t *body, uint16_t length, Lighting *lighting)
             lighting->colors = (const Color *)(body + 4);
             expected = 5 + sizeof(Color) * lighting->count;
             break;
-        case RAINBOW:
-        case GRADIENT:
+        case LIGHT_RAINBOW:
+        case LIGHT_GRADIENT:
             if (length != 4)
                 return false;
             lighting->brightness = body[1];
@@ -209,16 +208,16 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
     out->led_count = LED_COUNT;
 
     switch (lighting.mode) {
-        case OFF:
+        case LIGHT_OFF:
             return 1;
-        case SOLID: {
+        case LIGHT_SOLID: {
             Color color = scale(lighting.colors[0], lighting.brightness);
             for (uint8_t i = 0; i < FRAME_COUNT; ++i)
                 for (uint8_t led = 0; led < LED_COUNT; ++led)
                     out->frames[i][led] = color;
             return 1;
         }
-        case PULSE:
+        case LIGHT_PULSE:
             for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
                 uint8_t amount = i <= FRAME_COUNT / 2 ? 20 * i : 20 * (FRAME_COUNT - i);
                 uint8_t brightness = lighting.brightness * amount / 100u;
@@ -227,7 +226,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                     out->frames[i][led] = scale(lighting.colors[index], brightness);
             }
             return 1;
-        case FADE: {
+        case LIGHT_FADE: {
             uint16_t cycle = lighting.count * FRAME_COUNT;
             for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
                 Color color = fade(&lighting, i, cycle);
@@ -237,7 +236,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
             }
             return 1;
         }
-        case RAINBOW:
+        case LIGHT_RAINBOW:
             for (uint8_t i = 0; i < FRAME_COUNT; ++i)
                 for (unsigned led = 0; led < LED_COUNT; ++led) {
                     uint8_t index = (i + led) % LED_COUNT;
@@ -245,7 +244,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                     out->frames[i][led] = scale(color, lighting.brightness);
                 }
             return 1;
-        case GRADIENT:
+        case LIGHT_GRADIENT:
             out->interval = 4;
             out->brightness = 20;
             out->gradient = 1;

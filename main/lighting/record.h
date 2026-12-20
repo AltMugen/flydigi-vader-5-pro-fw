@@ -12,11 +12,22 @@ typedef struct __attribute__((packed)) {
     uint16_t checksum;
 } LightHeader;
 
+/* How the lights move. It is the first byte of a record's body. */
+typedef enum {
+    LIGHT_OFF,
+    LIGHT_SOLID,
+    LIGHT_PULSE,
+    LIGHT_FADE,
+    LIGHT_RAINBOW,
+    LIGHT_GRADIENT,
+} LightMode;
+
 typedef struct {
     uint16_t length;
     uint16_t crc;
     LightHeader header;
-    uint8_t mode, brightness, speed, vibration;
+    uint8_t mode; /* a LightMode */
+    uint8_t brightness, speed, vibration;
     uint16_t checksum;
 } DefaultLighting;
 
@@ -29,7 +40,7 @@ typedef struct {
         .length = sizeof(DefaultLighting),                                                         \
         .crc = 0x8f62,                                                                             \
         .header = {{'L', 'G', 'H', 'T'}, 2, 4, 0x0135},                                            \
-        .mode = 5,                                                                                 \
+        .mode = LIGHT_GRADIENT,                                                                    \
         .brightness = 80,                                                                          \
         .speed = 50,                                                                               \
         .checksum = 135,                                                                           \

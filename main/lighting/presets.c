@@ -10,14 +10,14 @@ enum { ORANGE_MODEL = 0x90, CORAL_MODEL = 0x91 };
 /* These model-specific presets are bare LGHT records. */
 typedef struct {
     LightHeader header;
-    uint8_t mode, red, green, blue, brightness, vibration;
+    uint8_t mode; /* a LightMode */
+    uint8_t red, green, blue, brightness, vibration;
     uint16_t checksum;
 } SolidLighting;
 
 /* The header's checksum is the sum of the bytes in front of it, the one that
  * closes the record is the sum of the body's bytes. */
 enum {
-    SOLID_MODE = 1,
     SOLID_BODY_SIZE = 6,
     FULL_BRIGHTNESS = 100,
     HEADER_SUM = 'L' + 'G' + 'H' + 'T' + 2 + SOLID_BODY_SIZE,
@@ -26,12 +26,12 @@ enum {
 #define SOLID_LIGHTING(r, g, b)                                                                    \
     {                                                                                              \
         .header = {{'L', 'G', 'H', 'T'}, 2, SOLID_BODY_SIZE, HEADER_SUM},                          \
-        .mode = SOLID_MODE,                                                                        \
+        .mode = LIGHT_SOLID,                                                                       \
         .red = (r),                                                                                \
         .green = (g),                                                                              \
         .blue = (b),                                                                               \
         .brightness = FULL_BRIGHTNESS,                                                             \
-        .checksum = SOLID_MODE + (r) + (g) + (b) + FULL_BRIGHTNESS,                                \
+        .checksum = LIGHT_SOLID + (r) + (g) + (b) + FULL_BRIGHTNESS,                               \
     }
 
 static const SolidLighting orange = SOLID_LIGHTING(255, 30, 0);
