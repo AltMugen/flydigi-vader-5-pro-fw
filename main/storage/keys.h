@@ -3,12 +3,19 @@
 
 #include <stdint.h>
 
-enum { RECORD_CALIBRATION = 1, RECORD_MAPPING, RECORD_LIGHTING, RECORD_CONFIG, RECORD_AUDIO };
+/* What a numbered record holds. */
+typedef enum {
+    RECORD_CALIBRATION = 1,
+    RECORD_MAPPING,
+    RECORD_LIGHTING,
+    RECORD_CONFIG,
+    RECORD_AUDIO
+} RecordKind;
 
 typedef struct {
     const char *name;
     uint16_t size; /* Zero for variable-length records. */
-    uint8_t kind;
+    uint8_t kind;  /* a RecordKind, kept in a byte for the size of the table */
 } StorageKey;
 
 #define STICK_KEY         "fdg_stick_cal"
