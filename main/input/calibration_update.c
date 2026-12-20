@@ -1,5 +1,6 @@
 #include "calibration.h"
 #include "inputs.h"
+#include "input/stick_pipeline.h"
 #include "base/trace.h"
 #include "base/ram_code.h"
 #include <string.h>

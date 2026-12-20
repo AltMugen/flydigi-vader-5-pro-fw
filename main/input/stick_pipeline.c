@@ -1,4 +1,7 @@
-#include "stick.h"
+/* Turns the raw readings of the four stick axes into axis values: follows the
+ * centers, scales to the calibrated travel, filters the rebound and holds
+ * back jitter. */
+#include "input/stick_pipeline.h"
 #include "base/ram_code.h"
 #include <stdbool.h>
 

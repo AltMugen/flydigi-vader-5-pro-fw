@@ -81,7 +81,6 @@ void stick_limits(const StickCalibration *cal, int32_t *minimum, int32_t *maximu
                   int32_t *low, int32_t *high);
 void stick_apply_radius(uint8_t left, uint8_t right, int16_t *axes);
 
-void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, uint16_t ms);
 void rebound_init(Rebound *rebound);
 void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, const char *label,
                     uint16_t ms);
