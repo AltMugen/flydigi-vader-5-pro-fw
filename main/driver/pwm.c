@@ -1,6 +1,7 @@
 #include "pwm.h"
-#include "mh2113.h"
+#include "driver/timer.h"
 #include <stm32f10x_gpio.h>
+#include <stm32f10x_rcc.h>
 #include <stdbool.h>
 
 enum { DUTY_MAX = 255, COUNTER_HZ = 8000000 };

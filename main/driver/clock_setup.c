@@ -1,9 +1,11 @@
 /* The two steps that bring the clocks up. SystemInit runs from the reset
  * handler and takes the 8 MHz crystal to 72 MHz the standard way.
  * configure_clocks runs later from SRAM and switches to 144 MHz. */
-#include "mh2113.h"
+#include "driver/clock_setup.h"
+#include "driver/mh2113_unlock.h"
 #include "base/ram_code.h"
 #include <stm32f10x_flash.h>
+#include <stm32f10x_rcc.h>
 
 /* How many times the ready flag of the crystal oscillator is polled. */
 #define HSE_START_ATTEMPTS 0xf00

@@ -3,10 +3,11 @@
 #include "serial.h"
 #include "driver/uart_dma.h"
 #include "delay.h"
-#include "mh2113.h"
+#include "driver/uart.h"
 #include <misc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>
+#include <stm32f10x_rcc.h>
 #include <string.h>
 
 static uint8_t frame[100];

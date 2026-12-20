@@ -1,6 +1,6 @@
 /* MH2113 clock tree. The SPL interface is shared with the other drivers,
  * but the PLL multiplier and the USB and ADC dividers have extra bits. */
-#include "mh2113.h"
+#include <stm32f10x_rcc.h>
 
 #define USB_DIV_MASK 0x80c00000u
 #define ADC_DIV_MASK 0x6000c000u

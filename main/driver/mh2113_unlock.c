@@ -1,6 +1,6 @@
 /* MH2113 registers outside the standard STM32 peripheral map: the control
  * block that the PLL setup unlocks with key words, and the auxiliary device. */
-#include "mh2113.h"
+#include "driver/mh2113_unlock.h"
 #include <stddef.h>
 
 typedef struct {

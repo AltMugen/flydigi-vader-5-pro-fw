@@ -1,7 +1,7 @@
 /* The five basic timers that can call a function at a fixed interval. Each
  * counts microseconds and raises its update interrupt once a period. */
 #include "driver/tick_timer.h"
-#include "driver/mh2113.h"
+#include "driver/timer.h"
 #include "startup/interrupts.h"
 #include <misc.h>
 #include <stm32f10x_rcc.h>

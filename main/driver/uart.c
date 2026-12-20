@@ -2,7 +2,8 @@
  * The library multiplies the bus clock by 25 first, which overflows 32 bits
  * above 171 MHz. This one divides the clock and the baud rate by 100 before,
  * so the divider can differ from the library's in the last fraction step. */
-#include "mh2113.h"
+#include "driver/uart.h"
+#include <stm32f10x_rcc.h>
 
 void uart_init(USART_TypeDef *uart, const USART_InitTypeDef *config)
 {

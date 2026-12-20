@@ -1,10 +1,12 @@
 #include "board.h"
 #include "delay.h"
-#include "mh2113.h"
+#include "driver/clock_setup.h"
+#include "driver/mh2113_unlock.h"
 #include "pins.h"
 #include <misc.h>
 #include <stm32f10x_iwdg.h>
 #include <stm32f10x_pwr.h>
+#include <stm32f10x_rcc.h>
 
 enum {
     /* The 40 kHz LSI divided by 64 counts 625 times a second. */
