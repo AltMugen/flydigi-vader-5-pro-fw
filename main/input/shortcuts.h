@@ -37,9 +37,9 @@ typedef enum { TRIGGER_SIMPLE, TRIGGER_TAP, TRIGGER_HOLD } ShortcutTrigger;
 
 typedef struct {
     uint8_t index; /* the row of the shortcut table */
-    uint8_t trigger;
-    uint8_t action;
-    uint8_t argument;
+    ShortcutTrigger trigger;
+    ShortcutAction action;
+    uint8_t argument; /* see ShortcutAction */
 } ShortcutEvent;
 
 /* This module only recognises chords and remapping gestures. It hands each
