@@ -1,6 +1,7 @@
 #ifndef MAIN_SLEEP_POLICY_H
 #define MAIN_SLEEP_POLICY_H
 
+#include "system/modes.h"
 #include <stdint.h>
 
 typedef struct {
@@ -16,8 +17,6 @@ enum { HOLD_IDLE, HOLD_STARTED, HOLD_DONE };
 /* How standby ends: the Home button restarts the controller, and taking it
  * off the charger puts it to sleep. */
 enum { STANDBY_STAY, STANDBY_RESTART, STANDBY_SLEEP };
-enum { SLEEP_IDLE, SLEEP_USER, SLEEP_BATTERY, SLEEP_LINK, SLEEP_UNPLUGGED };
-enum { SAVED_IDLE = 1, SAVED_WAKE, SAVED_UNPLUGGED, SAVED_RESUME, SAVED_QUICK };
 enum { POWER_BOOT = 1, POWER_ACTIVE, POWER_LOW, POWER_CRITICAL, POWER_SLEEP };
 
 uint8_t wake_action(uint8_t low_power, uint8_t cable, uint8_t charging, uint8_t home);

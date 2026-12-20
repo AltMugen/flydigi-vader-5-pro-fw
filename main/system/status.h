@@ -1,46 +1,9 @@
 #ifndef MAIN_STATUS_H
 #define MAIN_STATUS_H
 
+#include "system/modes.h"
 #include <stdbool.h>
 #include <stdint.h>
-
-/* How the controller reaches its host. The switch on the back selects the
- * dongle, Bluetooth or NS position; a shortcut in the Bluetooth position
- * swaps between the two Bluetooth modes. Modes 3 and 4 are accepted from the
- * host and stored as modes 1 and 2. */
-enum {
-    CONNECTION_DONGLE = 1, /* the 2.4 GHz receiver, or the cable */
-    CONNECTION_BLUETOOTH,  /* pairs as an Xbox Wireless Controller */
-    CONNECTION_DONGLE_ALIAS,
-    CONNECTION_BLUETOOTH_ALIAS,
-    CONNECTION_SWITCH,    /* the NS position */
-    CONNECTION_FLASHPLAY, /* Bluetooth for the phone app; the manual's Flashplay mode */
-    CONNECTION_LAST = CONNECTION_FLASHPLAY
-};
-
-enum { SWITCH_AT_DONGLE = 1, SWITCH_AT_BLUETOOTH, SWITCH_AT_NS };
-
-/* TRANSPORT_INJECTED comes only from the test command that sets the link
- * state by hand; the scheduler stays in its boot state while it is set. */
-enum { TRANSPORT_CABLE, TRANSPORT_WIRELESS, TRANSPORT_INJECTED };
-
-/* Without a peer, connected, or paired with a peer that is not answering yet. */
-enum { LINK_SEARCHING, LINK_CONNECTED, LINK_UNSYNCED };
-
-static inline bool on_dongle(uint8_t mode)
-{
-    return mode == CONNECTION_DONGLE || mode == CONNECTION_DONGLE_ALIAS;
-}
-
-static inline bool on_bluetooth(uint8_t mode)
-{
-    return mode == CONNECTION_BLUETOOTH || mode == CONNECTION_BLUETOOTH_ALIAS;
-}
-
-/* DeviceStatus.power: what the state machine is asked for. In standby the
- * controller is off and only charges; it is resuming from the moment it wakes
- * from sleep until it is ready. */
-enum { DEVICE_ON, DEVICE_STANDBY, DEVICE_RESUMING };
 
 /* What the controller knows about its link, its power and its battery. One
  * copy, in status.c: everyone reads it through device_status() and changes it

@@ -24,19 +24,13 @@
 #include "scheduler.h"
 #include "settings.h"
 #include "status.h"
+#include "system/modes.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
 const char global_key[] = "sys.gcfg";
 const char mode_key[] = "sys.mode";
-
-enum {
-    RESET_GLOBAL = 0x80,
-    RESET_WITH_PAIRING = 0xfd,
-    RESET_PROFILES = 0xfe,
-    RESET_WITH_CALIBRATION = 0xff
-};
 
 static SettingsManager manager;
 

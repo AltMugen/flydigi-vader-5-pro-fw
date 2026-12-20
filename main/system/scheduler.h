@@ -1,9 +1,8 @@
 #ifndef MAIN_SCHEDULER_H
 #define MAIN_SCHEDULER_H
 
+#include "system/modes.h"
 #include <stdint.h>
-
-enum { STAGE_NORMAL, STAGE_SEQUENCE, STAGE_FACTORY };
 
 void scheduler_bind(void);
 void scheduler_step(void);
