@@ -1,8 +1,14 @@
-/* Boot on the 8 MHz oscillator. The SRAM clock routine switches to 144 MHz later. */
-#include <stm32f10x.h>
+/* The two steps that bring the clocks up. SystemInit runs from the reset
+ * handler and takes the 8 MHz crystal to 72 MHz the standard way.
+ * configure_clocks runs later from SRAM and switches to 144 MHz. */
+#include "mh2113.h"
+#include "base/ram_code.h"
+#include <stm32f10x_flash.h>
 
 /* How many times the ready flag of the crystal oscillator is polled. */
 #define HSE_START_ATTEMPTS 0xf00
+/* Multiplier 18 needs the extra high bit of the MH2113. */
+#define PLL_MUL18 0x10040000u
 
 static void start_pll(void)
 {
@@ -46,4 +52,29 @@ void SystemInit(void)
     RCC->CIR = 0x009f0000u;
     start_pll();
     SCB->VTOR = FLASH_BASE + 0x5000;
+}
+
+RAM_CODE void configure_clocks(void)
+{
+    RCC_DeInit();
+    RCC_HSEConfig(RCC_HSE_ON);
+    while (!RCC_GetFlagStatus(RCC_FLAG_HSERDY)) {
+    }
+    RCC_PLLCmd(DISABLE);
+    FLASH_SetLatency(FLASH_Latency_2);
+    FLASH->ACR |= FLASH_ACR_PRFTBE;
+    MH_RCC_PLLConfig(RCC_PLLSource_HSE_Div1, PLL_MUL18, 1);
+    RCC_PLLCmd(ENABLE);
+    while (!RCC_GetFlagStatus(RCC_FLAG_PLLRDY)) {
+    }
+    RCC_SYSCLKConfig(RCC_SYSCLKSource_PLLCLK);
+    RCC_HCLKConfig(RCC_SYSCLK_Div1);
+    RCC_PCLK1Config(RCC_HCLK_Div2);
+    RCC_PCLK2Config(RCC_HCLK_Div1);
+    RCC_LSICmd(ENABLE);
+    while (!RCC_GetFlagStatus(RCC_FLAG_LSIRDY)) {
+    }
+    RCC_HSICmd(ENABLE);
+    while (!RCC_GetFlagStatus(RCC_FLAG_HSIRDY)) {
+    }
 }
