@@ -4,7 +4,7 @@ from pathlib import Path
 import struct
 import sys
 
-from test_command import BUFFER, Firmware
+from test_command import BUFFER, SRAM, Firmware
 from elf import field, sym
 
 DECODE = sym("decode_lighting")
@@ -66,6 +66,13 @@ def check_rejections(fw):
     for body in ([6, 0], [1, 1], [2, 50, 100, 0, 0], [3, 30, 60, 9] + [0] * 28):
         decode(fw, preset(bytes(body)), False)
     assert fw.call(DECODE, 0, 32, OUT) == 0
+
+    # A solid colour cut short is refused before its brightness is read: the
+    # record ends on the last mapped byte, and a read past it stops the emulator.
+    short = preset(bytes([1]))
+    end = SRAM + 0x20000
+    fw.cpu.mem_write(end - len(short), short)
+    assert fw.call(DECODE, end - len(short), len(short), OUT) == 0
     assert fw.call(DECODE, BUFFER, 32, 0) == 0
 
 

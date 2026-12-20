@@ -98,11 +98,11 @@ static int read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
             expected = 2;
             break;
         case SOLID:
+            if (length != 6)
+                return 0;
             lighting->brightness = body[4];
             lighting->colors = (const Color *)(body + 1);
             lighting->count = 1;
-            if (length != 6)
-                return 0;
             return 1;
         case PULSE:
         case FADE:
@@ -118,10 +118,11 @@ static int read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
             break;
         case RAINBOW:
         case GRADIENT:
+            if (length != 4)
+                return 0;
             lighting->brightness = body[1];
             lighting->speed = body[2];
-            expected = 4;
-            break;
+            return 1;
         default:
             return 0;
     }
