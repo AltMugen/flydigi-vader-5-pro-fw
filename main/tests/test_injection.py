@@ -64,7 +64,7 @@ def check_commands(fw):
 
 def check_mapping(fw):
     fw.stub(sym("trace_log"), lambda: None, 0)
-    fw.stub(sym("mapping_active"), lambda: 0, 0)
+    fw.stub(sym("cache_active"), lambda: 0, 0)
     assert inject(fw, 4, 1, capacity=3) == (0xff, b"")
     assert inject(fw, 4, 0)[0] == UNKNOWN
 

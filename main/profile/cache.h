@@ -32,6 +32,9 @@ const uint8_t *cache_data(void);
  * it sets the new size and marks the cache dirty. */
 uint8_t *cache_edit(void);
 uint16_t cache_capacity(void);
+/* The envelope of a slot's mapping: its length and its CRC-16, as the cache
+ * holds it or else from flash. False when the slot has no mapping. */
+bool cache_header(uint8_t slot, uint8_t out[MAPPING_HEADER]);
 void cache_invalidate(void);
 MapStatus cache_resize(uint8_t slot, uint16_t size);
 void cache_schedule(uint8_t slot, uint32_t delay);

@@ -194,37 +194,3 @@ uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, Sav
             return 1;
     }
 }
-
-uint8_t mapping_active(void)
-{
-    return cache_active() != 0;
-}
-
-uint8_t mapping_slot(void)
-{
-    return cache_slot();
-}
-
-const uint8_t *mapping_data(void)
-{
-    return cache_data();
-}
-
-uint16_t mapping_size(void)
-{
-    return cache_size();
-}
-
-uint8_t mapping_header(uint8_t slot, uint8_t *out)
-{
-    if (cache_active() && cache_slot() == slot && cache_size() >= MAPPING_HEADER) {
-        const uint8_t *data = cache_data();
-        out[0] = data[0];
-        out[1] = data[1];
-        out[2] = data[2];
-        out[3] = data[3];
-        return MAPPING_HEADER;
-    }
-    return read_blob(KEY_MAPPING + slot, out, MAPPING_HEADER) >= MAPPING_HEADER ? MAPPING_HEADER
-                                                                                : 0;
-}

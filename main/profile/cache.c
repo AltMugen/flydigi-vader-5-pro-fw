@@ -202,6 +202,15 @@ MapStatus cache_select(uint8_t slot)
     return cache_load(slot);
 }
 
+bool cache_header(uint8_t slot, uint8_t out[MAPPING_HEADER])
+{
+    if (cache_active() && cache_slot() == slot && cache.size >= MAPPING_HEADER) {
+        memcpy(out, cache.data, MAPPING_HEADER);
+        return true;
+    }
+    return read_blob(KEY_MAPPING + slot, out, MAPPING_HEADER) >= MAPPING_HEADER;
+}
+
 MapStatus cache_replace(const uint8_t *data, uint16_t size)
 {
     uint16_t length = size;

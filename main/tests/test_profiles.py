@@ -20,14 +20,14 @@ def check_slots(fw):
 
     def header(slot, out):
         fw.cpu.mem_write(out, struct.pack("<HH", 256, 0x1234 + slot))
-        return 3 if slot == 1 else 4
+        return slot != 1
 
     def send(frame):
         notifications.append(fw.cpu.mem_read(frame, 32))
 
     config = bytes(range(80))
     fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.global"), config)
-    fw.stub(sym("mapping_header"), header, 2)
+    fw.stub(sym("cache_header"), header, 2)
     fw.stub(sym("request_slot"), lambda source, slot: changes.append((source, slot)), 2)
     fw.stub(sym("send_reply"), send, 1)
     crc = crc_hqx(b"XMUL" + config, 0xffff)

@@ -8,7 +8,7 @@
 #include "haptics/pulse.h"
 #include "input/calibration.h"
 #include "mapping/mapping.h"
-#include "profile/current.h"
+#include "profile/cache.h"
 #include "protocol/command.h"
 #include "protocol/keyboard.h"
 #include "protocol/radio_commands.h"
@@ -274,13 +274,13 @@ static uint8_t inject_haptics(uint8_t op, const DiagnosticCall *call)
  * and size. */
 static uint8_t reload_mapping(const DiagnosticCall *call)
 {
-    if (!mapping_active()) {
+    if (!cache_active()) {
         trace_log("mbx Mp RldFail noRAM");
         return DIAGNOSTIC_NOT_READY;
     }
-    uint8_t slot = mapping_slot();
-    uint16_t length = mapping_size();
-    mapping_enqueue(slot, mapping_data(), length);
+    uint8_t slot = cache_slot();
+    uint16_t length = cache_size();
+    mapping_enqueue(slot, cache_data(), length);
     trace_log("mbx Mp RldPost sl%u n%u", slot, length);
     if (call->capacity >= 3) {
         call->out[0] = slot;

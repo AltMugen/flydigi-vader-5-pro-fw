@@ -3,6 +3,7 @@
 #include "base/trace.h"
 #include "base/wire.h"
 #include "mapping/format.h"
+#include "profile/cache.h"
 #include "profile/current.h"
 #include "protocol/command.h"
 #include "protocol/handlers.h"
@@ -125,8 +126,8 @@ int profile_save(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 
 static uint16_t slot_crc(uint8_t slot)
 {
-    uint8_t header[4];
-    if (mapping_header(slot, header) >= sizeof(header))
+    uint8_t header[MAPPING_HEADER];
+    if (cache_header(slot, header))
         return header[2] | header[3] << 8;
     return 0;
 }
