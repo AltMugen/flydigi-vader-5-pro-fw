@@ -23,7 +23,8 @@ static void send_zero_length(void)
     ep0_tx = EP_TX_VALID;
 }
 
-static uint8_t finish_transfer(void)
+/* Says whether the class driver deferred the request. */
+static bool finish_transfer(void)
 {
     usb_rx_count(0, hid_properties.packet_size);
     if (usb_device->state == CONTROL_STALLED) {
@@ -42,7 +43,7 @@ static bool valid_address(void)
     return true;
 }
 
-static uint32_t no_data_request(void)
+static ControlState no_data_request(void)
 {
     UsbResult result = USB_UNSUPPORTED;
     uint8_t request = usb_device->request;
@@ -94,11 +95,11 @@ static uint32_t no_data_request(void)
     return CONTROL_STATUS_IN;
 }
 
-static uint8_t send_next(void)
+static ControlState send_next(void)
 {
     UsbTransfer *transfer = &usb_device->transfer;
     uint16_t size = transfer->remaining;
-    uint8_t state = usb_device->state;
+    ControlState state = usb_device->state;
 
     /* A short response ending on a packet boundary needs a zero-length packet. */
     if (size == 0 && state == CONTROL_LAST_IN) {
@@ -127,8 +128,7 @@ static uint8_t send_next(void)
 
 void usb_send_control(void)
 {
-    uint8_t state = send_next();
-    usb_device->state = state;
+    usb_device->state = send_next();
 }
 
 /* GET_STATUS answers for the device, for the one interface once the device is
@@ -245,7 +245,7 @@ static void data_request(void)
     start_data_stage();
 }
 
-uint8_t usb_control_setup(void)
+bool usb_control_setup(void)
 {
     const uint16_t *address = (const uint16_t *)packet_field(0, 4);
     if (usb_device->state != CONTROL_PAUSED) {
@@ -265,9 +265,9 @@ uint8_t usb_control_setup(void)
     return finish_transfer();
 }
 
-uint8_t usb_control_in(void)
+bool usb_control_in(void)
 {
-    uint32_t state = usb_device->state;
+    ControlState state = usb_device->state;
     if (state == CONTROL_IN || state == CONTROL_LAST_IN) {
         usb_send_control();
         state = usb_device->state;
@@ -316,9 +316,9 @@ static void receive_control(void)
     }
 }
 
-uint8_t usb_control_out(void)
+bool usb_control_out(void)
 {
-    uint8_t state = usb_device->state;
+    ControlState state = usb_device->state;
     /* The first and the last arm both stall. The order of the tests stays as
      * it is so that the update path keeps its listing. */
     // NOLINTNEXTLINE(bugprone-branch-clone)

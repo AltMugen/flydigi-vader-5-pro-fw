@@ -1,6 +1,7 @@
 #ifndef MAIN_USB_CONTROL_H
 #define MAIN_USB_CONTROL_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Control transfers use copy(0) to obtain the response length. */
@@ -32,18 +33,19 @@ enum {
     USB_SELF_POWERED = 0x40
 };
 
-enum {
+/* Where the control transfer on endpoint 0 stands. */
+typedef enum {
     CONTROL_WAIT,
-    CONTROL_SETTING_UP,
-    CONTROL_IN,
-    CONTROL_OUT,
-    CONTROL_LAST_IN,
-    CONTROL_LAST_OUT,
-    CONTROL_STATUS_IN,
-    CONTROL_STATUS_OUT,
-    CONTROL_STALLED,
-    CONTROL_PAUSED
-};
+    CONTROL_SETTING_UP, /* a SETUP packet is being decoded */
+    CONTROL_IN,         /* sending data, more packets follow */
+    CONTROL_OUT,        /* receiving data, a full packet or more left */
+    CONTROL_LAST_IN,    /* the last data packet to the host is armed */
+    CONTROL_LAST_OUT,   /* receiving data, less than a packet left */
+    CONTROL_STATUS_IN,  /* the zero-length packet that ends a request is armed */
+    CONTROL_STATUS_OUT, /* waiting for the host to acknowledge the data sent */
+    CONTROL_STALLED,    /* the request was refused; both directions stall */
+    CONTROL_PAUSED      /* the class driver deferred the request */
+} ControlState;
 
 /* wValue and wIndex are stored byte-swapped by the SETUP handler. */
 typedef union {
@@ -64,7 +66,8 @@ typedef struct {
     uint8_t request_type, request;
     UsbParameter value, index;
     uint16_t length;
-    uint8_t state, features, configuration, interface, alternate;
+    ControlState state;
+    uint8_t features, configuration, interface, alternate;
     UsbTransfer transfer;
 } UsbDevice;
 
@@ -115,9 +118,11 @@ static inline uint8_t recipient(void)
 }
 
 void usb_send_control(void);
-uint8_t usb_control_setup(void);
-uint8_t usb_control_in(void);
-uint8_t usb_control_out(void);
+/* Each handles one packet on endpoint 0 and says whether the class driver
+ * deferred the request. */
+bool usb_control_setup(void);
+bool usb_control_in(void);
+bool usb_control_out(void);
 void usb_address(uint8_t address);
 void usb_noop(void);
 void usb_init(void);
