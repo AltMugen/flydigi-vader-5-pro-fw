@@ -101,89 +101,39 @@ static void receive_command(void)
     }
 }
 
-static bool idle(uint8_t busy)
+/* What waits for room in the normal queue goes out in this order, one frame
+ * of each per tick: a chunk of a large reply, a frame of a test stream, a key
+ * event, the notice that control of the outputs changed hands, a line of
+ * trace. A running transfer holds back everything behind it, and a running
+ * stream holds back the last three. Transfers and streams are served even on
+ * ticks without a new input frame. */
+static void send_buffered(bool transfer, bool stream)
 {
-    if (busy)
-        return false;
-    return true;
-}
-
-static bool has_slots(int space)
-{
-    if (space <= 0)
-        return false;
-    return true;
-}
-
-static bool can_notify(int transfer, uint8_t stream)
-{
-    if (transfer <= 0)
-        return idle(stream);
-    return false;
-}
-
-static int send_event(int space, uint8_t *frame)
-{
-    if (!space)
-        return 0;
-    if (event_poll(frame, REPORT_SIZE)) {
-        post_frame(0, frame, 1);
-        return space - 1;
-    }
-    return space;
-}
-
-static int read_stream(uint8_t *frame)
-{
-    if (stream_poll(frame, REPORT_SIZE) == REPORT_SIZE)
-        return REPORT_SIZE;
-    return 0;
-}
-
-static int send_control_notice(uint8_t *frame)
-{
-    if (control_notice(frame)) {
-        post_frame(0, frame, 1);
-        return REPORT_SIZE;
-    }
-    return 0;
-}
-
-static int read_trace(uint8_t *frame)
-{
-    if (trace_read(settings()->global.suppress_trace, frame, REPORT_SIZE))
-        return REPORT_SIZE;
-    return 0;
-}
-
-static void send_background(int space, uint8_t *frame)
-{
-    space = send_event(space, frame);
-    if (space > 0)
-        space -= send_control_notice(frame) / REPORT_SIZE;
-    if (space > 0 && read_trace(frame))
-        post_frame(0, frame, 1);
-}
-
-/* Transfers and test streams take priority even on ticks without a new frame. */
-static void send_buffered(uint8_t transfer, uint8_t stream)
-{
-    int space = send_capacity(0);
     uint8_t frame[REPORT_SIZE];
-    if (space > 0) {
-        if (transfer_poll(frame, sizeof(frame)) == REPORT_SIZE) {
-            post_frame(0, frame, 1);
-            --space;
-        }
-        if (idle(transfer)) {
-            if (has_slots(space) && read_stream(frame)) {
-                post_frame(0, frame, 1);
-                --space;
-            }
-            if (idle(stream))
-                send_background(space, frame);
-        }
+    int space = send_capacity(0);
+
+    if (space > 0 && transfer_poll(frame, sizeof(frame)) == REPORT_SIZE) {
+        post_frame(0, frame, 1);
+        --space;
     }
+    if (transfer)
+        return;
+    if (space > 0 && stream_poll(frame, REPORT_SIZE) == REPORT_SIZE) {
+        post_frame(0, frame, 1);
+        --space;
+    }
+    if (stream)
+        return;
+    if (space > 0 && event_poll(frame, REPORT_SIZE)) {
+        post_frame(0, frame, 1);
+        --space;
+    }
+    if (space > 0 && control_notice(frame)) {
+        post_frame(0, frame, 1);
+        --space;
+    }
+    if (space > 0 && trace_read(settings()->global.suppress_trace, frame, REPORT_SIZE))
+        post_frame(0, frame, 1);
 }
 
 static void send_neutral(uint8_t *frame, uint8_t claimed, uint8_t dinput)
@@ -209,27 +159,13 @@ static void send_mouse(uint8_t *frame)
         post_frame(0, frame, 0);
 }
 
-static bool priority_pending(void)
-{
-    if (send_depth(1) > 0)
-        return true;
-    return false;
-}
-
-static bool allow_dinput(uint8_t due, const Inputs *inputs)
-{
-    if (!due)
-        return false;
-    return inputs != NULL;
-}
-
 static void send_input(Inputs *inputs, uint8_t *frame, uint8_t claimed, uint8_t dinput)
 {
     if (test_mouse_active()) {
         send_mouse(frame);
         return;
     }
-    if (allow_dinput(dinput, inputs) && build_dinput(frame, inputs)) {
+    if (dinput && inputs && build_dinput(frame, inputs)) {
         post_frame(0, frame, 0);
         return;
     }
@@ -250,6 +186,11 @@ static void send_input(Inputs *inputs, uint8_t *frame, uint8_t claimed, uint8_t 
         post_frame(0, frame, pending);
 }
 
+/* One tick of the protocol. Requests are answered first. Then come the frames
+ * that wait in send_buffered() and the notices, which may queue behind each
+ * other. The tick's own report goes out last and only into empty queues, so
+ * it is the newest state when it is sent: the snapshot changes a host
+ * subscribed to, or else one input report. */
 void protocol_update(Inputs *inputs)
 {
     update_output(inputs);
@@ -259,18 +200,18 @@ void protocol_update(Inputs *inputs)
     process_signals();
     transfer_tick();
 
-    uint8_t transfer = transfer_active();
-    uint8_t stream = stream_active();
+    bool transfer = transfer_active();
+    bool stream = stream_active();
     send_buffered(transfer, stream);
-    if (can_notify(transfer, stream)) {
+    if (!transfer && !stream) {
         send_notice();
         send_mapping_notice();
         report_key_events(inputs);
     }
 
-    if (send_depth(0) > 0 || priority_pending())
+    if (send_depth(0) > 0 || send_depth(1) > 0)
         return;
-    if (power_state() == DEVICE_STANDBY || !idle(transfer))
+    if (power_state() == DEVICE_STANDBY || transfer)
         return;
 
     uint8_t changes[REPORT_SIZE];
