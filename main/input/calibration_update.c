@@ -176,7 +176,7 @@ static inline void process_axes(Inputs *inputs, uint16_t ms, const CalibrationOp
     int16_t sticks[4] = {(int16_t)inputs->axes.lx, (int16_t)inputs->axes.ly,
                          (int16_t)inputs->axes.rx, (int16_t)inputs->axes.ry};
     int16_t filtered[4] = {0};
-    uint8_t idle[2] = {1, 1};
+    bool idle[2] = {true, true};
 
     if (calibration.active == 1) {
         if (calibration.lt_min > inputs->axes.lt)

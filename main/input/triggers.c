@@ -10,17 +10,17 @@ void trigger_guard_init(TriggerGuard *guard)
 /* Allow automatic centering again after a second at rest. */
 enum { TRIGGER_HELD = -1, TRIGGER_IDLE = 1 };
 
-static int center_status(TriggerGuard *guard, unsigned i, uint8_t value, uint8_t analog,
+static int center_status(TriggerGuard *guard, unsigned i, uint8_t value, bool analog,
                          uint16_t elapsed)
 {
     if (!analog) {
-        guard->held[i] = 0;
+        guard->held[i] = false;
         guard->timeout[i] = 0;
         return TRIGGER_IDLE;
     }
 
     if (value > 25) {
-        guard->held[i] = 1;
+        guard->held[i] = true;
         guard->timeout[i] = 1000;
         return TRIGGER_HELD;
     }
@@ -31,7 +31,7 @@ static int center_status(TriggerGuard *guard, unsigned i, uint8_t value, uint8_t
         }
         if (guard->timeout[i] <= elapsed) {
             guard->timeout[i] = 0;
-            guard->held[i] = 0;
+            guard->held[i] = false;
         } else {
             guard->timeout[i] -= elapsed;
             return TRIGGER_HELD;
@@ -41,7 +41,7 @@ static int center_status(TriggerGuard *guard, unsigned i, uint8_t value, uint8_t
 }
 
 void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
-                          uint8_t left_analog, uint8_t right_analog, uint16_t ms, uint8_t *idle)
+                          bool left_analog, bool right_analog, uint16_t ms, bool *idle)
 {
     if (!guard || !idle)
         return;
@@ -58,27 +58,26 @@ void trigger_stops_init(TriggerStops *stops)
 
 /* A digital press overrides the analog reading. After release, ignore
  * travel until it exceeds the value at the stop by more than 50. */
-static inline uint8_t apply_stop(TriggerStops *stops, unsigned i, uint8_t down, uint8_t *value)
+static inline bool apply_stop(TriggerStops *stops, unsigned i, bool down, uint8_t *value)
 {
     if (down) {
-        stops->pressed[i] = 1;
+        stops->pressed[i] = true;
         stops->threshold[i] = *value;
         *value = UINT8_MAX;
-        return 0;
+        return false;
     }
     if (stops->pressed[i]) {
         if (*value > stops->threshold[i] + 50u)
-            stops->pressed[i] = 0;
+            stops->pressed[i] = false;
         else {
             *value = 0;
-            return 0;
+            return false;
         }
     }
-    return 1;
+    return true;
 }
 
-TriggerValues trigger_stops(TriggerStops *stops, uint8_t left, uint8_t lt, uint8_t right,
-                            uint8_t rt)
+TriggerValues trigger_stops(TriggerStops *stops, bool left, uint8_t lt, bool right, uint8_t rt)
 {
     TriggerValues result;
     result.left_analog = apply_stop(stops, 0, left, &lt);
