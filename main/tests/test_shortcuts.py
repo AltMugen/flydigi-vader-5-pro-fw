@@ -28,9 +28,9 @@ def check_masks(fw):
         fw.cpu.mem_write(BUFFER, struct.pack("<I", (mask << 16) | 0xffff))
         result = fw.call(sym("extra_button"), BUFFER, BUFFER + 4)
         if mask.bit_count() == 1:
-            assert result == 0 and fw.cpu.mem_read(BUFFER + 4, 1)[0] == mask.bit_length() + 13
+            assert result == 1 and fw.cpu.mem_read(BUFFER + 4, 1)[0] == mask.bit_length() + 13
         else:
-            assert result == 0xffffffff
+            assert result == 0
     print("41 shortcut masks and 256 combinations of extra buttons passed")
 
 

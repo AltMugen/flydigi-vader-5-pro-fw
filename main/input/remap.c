@@ -87,14 +87,15 @@ static bool one_pressed(const Buttons *buttons, unsigned first, unsigned end, ui
     return true;
 }
 
-static int extra_button(const Buttons *buttons, uint8_t *out)
+/* Gives the key of the extra button when exactly one of them is pressed. */
+static bool extra_button(const Buttons *buttons, uint8_t *out)
 {
     uint8_t selected;
     if (!one_pressed(buttons, EXTRA_FIRST, EXTRA_END, &selected) || selected < STANDARD_KEYS ||
         selected >= LOCAL_KEYS)
-        return -1;
+        return false;
     *out = selected;
-    return 0;
+    return true;
 }
 
 uint8_t shortcut_button(uint8_t button)
@@ -109,7 +110,7 @@ void remap_init(void)
 
 static bool in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elapsed)
 {
-    if (remap.gesture.target != NO_KEY && !extra_button(buttons, from) &&
+    if (remap.gesture.target != NO_KEY && extra_button(buttons, from) &&
         *from == remap.gesture.source) {
         if ((uint32_t)remap.gesture.gap_ms + elapsed <= UINT16_MAX) {
             remap.gesture.gap_ms += elapsed;
@@ -131,7 +132,7 @@ static Direction stick_direction(int16_t x, int16_t y)
 }
 
 /* The direction of a stick binding when exactly one stick is pushed clearly. */
-static uint8_t single_direction(const int16_t *sticks, uint8_t valid)
+static uint8_t single_direction(const int16_t *sticks, bool valid)
 {
     if (!sticks || !valid)
         return NO_DIRECTION;
@@ -238,7 +239,7 @@ static void remap_when_disabled(const Buttons *buttons, RemapSink sink)
     uint8_t from;
     if (!pressed(buttons, GP_MODE)) {
         remap.ignored = NO_KEY;
-    } else if (__builtin_popcount(buttons->mask) >= 2 && extra_button(buttons, &from) == 0 &&
+    } else if (__builtin_popcount(buttons->mask) >= 2 && extra_button(buttons, &from) &&
                remap.ignored != from) {
         remap.ignored = from;
         report(sink, REMAP_IGNORED, from, from);
@@ -249,11 +250,11 @@ static void remap_when_disabled(const Buttons *buttons, RemapSink sink)
 /* Mode and one more button. An extra button is the source of a binding, and
  * may be held alone. A standard button is the target for the source that was
  * picked before it, while Mode stayed held. */
-static bool remap_single(const Buttons *buttons, const int16_t sticks[4], uint8_t valid,
-                         int elapsed, RemapSink sink)
+static bool remap_single(const Buttons *buttons, const int16_t sticks[4], bool valid, int elapsed,
+                         RemapSink sink)
 {
     uint8_t from, to;
-    if (!extra_button(buttons, &from))
+    if (extra_button(buttons, &from))
         return hold_extra(from, single_direction(sticks, valid), elapsed, sink);
 
     if (remap.gesture.candidate != NO_KEY && match_candidate(buttons, &from, &to)) {
@@ -280,19 +281,19 @@ static bool remap_pair(const Buttons *buttons, int elapsed, RemapSink sink)
     return true;
 }
 
-/* Returns nonzero while a remapping gesture holds the buttons, so that the
- * caller does not read them as a chord. */
-uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed,
-                     bool enabled, RemapSink on_remap)
+/* True while a remapping gesture holds the buttons, so that the caller does
+ * not read them as a chord. */
+bool remap_update(const Buttons *buttons, const int16_t sticks[4], bool valid, int elapsed,
+                  bool enabled, RemapSink on_remap)
 {
     if (!buttons) {
         remap_init();
-        return 0;
+        return false;
     }
 
     if (!enabled) {
         remap_when_disabled(buttons, on_remap);
-        return 0;
+        return false;
     }
 
     remap.ignored = NO_KEY;
@@ -307,5 +308,5 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
         }
     }
     remap_init();
-    return 0;
+    return false;
 }

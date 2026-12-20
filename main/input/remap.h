@@ -22,7 +22,8 @@ typedef enum {
 } RemapKind;
 
 typedef struct {
-    uint8_t kind, from, to;
+    RemapKind kind;
+    uint8_t from, to; /* keys of a local mapping; to is a direction for REMAP_STICK */
 } RemapEvent;
 
 typedef void (*RemapSink)(const RemapEvent *event);
@@ -48,7 +49,9 @@ typedef struct {
 } RemapState;
 
 void remap_init(void);
-uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed,
-                     bool enabled, RemapSink on_remap);
+/* buttons is NULL when there is no valid sample; valid says whether sticks
+ * holds one. */
+bool remap_update(const Buttons *buttons, const int16_t sticks[4], bool valid, int elapsed,
+                  bool enabled, RemapSink on_remap);
 
 #endif
