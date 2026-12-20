@@ -2,6 +2,7 @@
 #include "inputs.h"
 #include "input/magnet_compensation.h"
 #include "input/stick_pipeline.h"
+#include "input/stick_shape.h"
 #include "base/trace.h"
 #include "base/ram_code.h"
 #include <string.h>

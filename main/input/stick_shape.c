@@ -1,6 +1,6 @@
 /* Makes a stick's output proportional to its travel, from the factory's
  * measurements in radius_tables.c. */
-#include "stick.h"
+#include "input/stick_shape.h"
 #include "base/axis_math.h"
 #include "base/ram_code.h"
 #include "input/radius_tables.h"
@@ -139,4 +139,14 @@ RAM_CODE void correct_sticks(int16_t *axes)
         return;
     correct_radius(0, axes, axes + 1);
     correct_radius(1, axes + 2, axes + 3);
+}
+
+void stick_apply_radius(uint8_t left, uint8_t right, int16_t *axes)
+{
+    if (!axes)
+        return;
+    if (left)
+        correct_radius(0, axes, axes + 1);
+    if (right)
+        correct_radius(1, axes + 2, axes + 3);
 }

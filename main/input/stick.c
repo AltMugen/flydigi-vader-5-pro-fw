@@ -209,13 +209,3 @@ void stick_limits(const StickCalibration *cal, int32_t *minimum, int32_t *maximu
             high[i] = cal->high[i];
     }
 }
-
-void stick_apply_radius(uint8_t left, uint8_t right, int16_t *axes)
-{
-    if (!axes)
-        return;
-    if (left)
-        correct_radius(0, axes, axes + 1);
-    if (right)
-        correct_radius(1, axes + 2, axes + 3);
-}
