@@ -48,9 +48,7 @@ static uint32_t remap_held_ms;
 static uint16_t remap_gap_ms;
 static bool remap_applied;
 
-static RemapSink sink;
-
-static void report(RemapKind kind, uint8_t from, uint8_t to)
+static void report(RemapSink sink, RemapKind kind, uint8_t from, uint8_t to)
 {
     RemapEvent event = {kind, from, to};
     sink(&event);
@@ -154,9 +152,9 @@ static uint8_t single_direction(const int16_t *sticks, uint8_t valid)
 }
 
 /* The hold is complete: tell the caller once and wait for the release. */
-static void apply(RemapKind kind, uint8_t from, uint8_t to)
+static void apply(RemapSink sink, RemapKind kind, uint8_t from, uint8_t to)
 {
-    report(kind, from, to);
+    report(sink, kind, from, to);
     remap_applied = true;
 }
 
@@ -165,42 +163,42 @@ static bool mapping_changed(uint8_t from, uint8_t to)
     return remap_source != from || remap_target != to;
 }
 
-static inline void begin_hold(uint8_t from, uint8_t to)
+static inline void begin_hold(uint8_t from, uint8_t to, RemapSink sink)
 {
     remap_source = from;
     remap_target = to;
     remap_held_ms = 0;
     remap_gap_ms = 0;
     remap_applied = false;
-    report(REMAP_HOLD, from, to);
+    report(sink, REMAP_HOLD, from, to);
 }
 
-static void continue_hold(uint8_t from, uint8_t to, int elapsed)
+static void continue_hold(uint8_t from, uint8_t to, int elapsed, RemapSink sink)
 {
     remap_gap_ms = 0;
     if (!remap_applied) {
         remap_held_ms += elapsed;
         if (remap_held_ms >= HOLD_MS)
-            apply(REMAP_BUTTON, from, to);
+            apply(sink, REMAP_BUTTON, from, to);
     }
 }
 
-static void hold_buttons(uint8_t from, uint8_t to, int elapsed)
+static void hold_buttons(uint8_t from, uint8_t to, int elapsed, RemapSink sink)
 {
     if (mapping_changed(from, to))
-        begin_hold(from, to);
-    continue_hold(from, to, elapsed);
+        begin_hold(from, to, sink);
+    continue_hold(from, to, elapsed, sink);
 }
 
 /* Holding the extra button alone restores its own binding; holding it with
  * one stick pushed binds it to that direction. */
-static bool hold_extra(uint8_t from, uint8_t direction, int elapsed)
+static bool hold_extra(uint8_t from, uint8_t direction, int elapsed, RemapSink sink)
 {
     bool pushed = direction != NO_DIRECTION;
     if (remap_candidate != from) {
         remap_init();
         remap_candidate = from;
-        report(REMAP_CANDIDATE, from, from);
+        report(sink, REMAP_CANDIDATE, from, from);
     }
     if (remap_direction != direction) {
         remap_direction = direction;
@@ -211,9 +209,9 @@ static bool hold_extra(uint8_t from, uint8_t direction, int elapsed)
         remap_held_ms += elapsed;
         if (remap_held_ms >= HOLD_MS) {
             if (pushed)
-                apply(REMAP_STICK, from, direction);
+                apply(sink, REMAP_STICK, from, direction);
             else
-                apply(REMAP_BUTTON, from, from);
+                apply(sink, REMAP_BUTTON, from, from);
         }
     }
     return pushed;
@@ -242,7 +240,7 @@ static bool read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
 }
 
 /* Local mapping is off: say so once for each extra button tried with Mode. */
-static void remap_when_disabled(const Buttons *buttons)
+static void remap_when_disabled(const Buttons *buttons, RemapSink sink)
 {
     uint8_t from;
     if (!pressed(buttons, GP_MODE)) {
@@ -250,7 +248,7 @@ static void remap_when_disabled(const Buttons *buttons)
     } else if (__builtin_popcount(buttons->mask) >= 2 && extra_button(buttons, &from) == 0 &&
                remap_ignored != from) {
         remap_ignored = from;
-        report(REMAP_IGNORED, from, from);
+        report(sink, REMAP_IGNORED, from, from);
     }
     remap_init();
 }
@@ -259,14 +257,14 @@ static void remap_when_disabled(const Buttons *buttons)
  * may be held alone. A standard button is the target for the source that was
  * picked before it, while Mode stayed held. */
 static bool remap_single(const Buttons *buttons, const int16_t sticks[4], uint8_t valid,
-                         int elapsed)
+                         int elapsed, RemapSink sink)
 {
     uint8_t from, to;
     if (!extra_button(buttons, &from))
-        return hold_extra(from, single_direction(sticks, valid), elapsed);
+        return hold_extra(from, single_direction(sticks, valid), elapsed, sink);
 
     if (remap_candidate != NO_KEY && match_candidate(buttons, &from, &to)) {
-        hold_buttons(from, to, elapsed);
+        hold_buttons(from, to, elapsed, sink);
         return true;
     }
     /* Never true: it needs the lone extra button that was just ruled out.
@@ -278,14 +276,14 @@ static bool remap_single(const Buttons *buttons, const int16_t sticks[4], uint8_
 }
 
 /* Mode, an extra button and a standard button together. */
-static bool remap_pair(const Buttons *buttons, int elapsed)
+static bool remap_pair(const Buttons *buttons, int elapsed, RemapSink sink)
 {
     uint8_t from, to;
     if (!read_pair(buttons, &from, &to)) {
         remap_init();
         return false;
     }
-    hold_buttons(from, to, elapsed);
+    hold_buttons(from, to, elapsed, sink);
     return true;
 }
 
@@ -299,9 +297,8 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
         return 0;
     }
 
-    sink = on_remap;
     if (!enabled) {
-        remap_when_disabled(buttons);
+        remap_when_disabled(buttons, on_remap);
         return 0;
     }
 
@@ -309,9 +306,9 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
     if (pressed(buttons, GP_MODE)) {
         switch (__builtin_popcount(buttons->mask)) {
             case 2:
-                return remap_single(buttons, sticks, valid, elapsed);
+                return remap_single(buttons, sticks, valid, elapsed, on_remap);
             case 3:
-                return remap_pair(buttons, elapsed);
+                return remap_pair(buttons, elapsed, on_remap);
             default:
                 break;
         }

@@ -93,12 +93,10 @@ void shortcuts_init(void)
     remap_init();
 }
 
-static const ShortcutHandlers *sinks;
-
-static inline void run_shortcut(const Shortcut *key, unsigned index)
+static inline void run_shortcut(const Shortcut *key, unsigned index, ShortcutSink sink)
 {
     ShortcutEvent event = {index, key->trigger, key->action, key->argument};
-    sinks->shortcut(&event);
+    sink(&event);
 }
 
 static inline int hold_elapsed(Press *press, const Shortcut *key, uint32_t elapsed)
@@ -117,7 +115,7 @@ static void reset_hold(Press *press)
     press->fired = 0;
 }
 
-static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
+static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed, ShortcutSink sink)
 {
     const Shortcut *key = &shortcuts[i];
     /* No row has TRIGGER_SIMPLE; its branches here and in on_release() are
@@ -125,7 +123,7 @@ static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
     if (key->trigger != TRIGGER_SIMPLE) {
         if (key->trigger == TRIGGER_HOLD) {
             if (hold_elapsed(press, key, elapsed))
-                run_shortcut(key, i);
+                run_shortcut(key, i, sink);
         } else {
             /* Releasing part of a larger chord must not start a tap. */
             if (!press->pressed && combos.previous_count > count)
@@ -135,11 +133,12 @@ static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
                 press->fired = 1;
         }
     } else if (hold_elapsed(press, key, elapsed)) {
-        run_shortcut(key, i);
+        run_shortcut(key, i, sink);
     }
 }
 
-static void on_release(Press *press, const Shortcut *key, unsigned i, uint8_t count)
+static void on_release(Press *press, const Shortcut *key, unsigned i, uint8_t count,
+                       ShortcutSink sink)
 {
     if (key->trigger == TRIGGER_SIMPLE || key->trigger == TRIGGER_HOLD) {
         reset_hold(press);
@@ -148,21 +147,21 @@ static void on_release(Press *press, const Shortcut *key, unsigned i, uint8_t co
             if (count > key->count)
                 press->blocked = 1;
             if (!press->fired && !press->blocked && press->elapsed < key->max_ms)
-                run_shortcut(key, i);
+                run_shortcut(key, i, sink);
         }
         reset_hold(press);
         press->blocked = 0;
     }
 }
 
-static void update_press(int i, uint8_t pressed, uint8_t count, uint32_t elapsed)
+static void update_press(int i, uint8_t pressed, uint8_t count, uint32_t elapsed, ShortcutSink sink)
 {
     Press *press = &combos.press[i];
     const Shortcut *key = &shortcuts[i];
     if (pressed)
-        on_match(press, i, count, elapsed);
+        on_match(press, i, count, elapsed, sink);
     else
-        on_release(press, key, i, count);
+        on_release(press, key, i, count, sink);
     press->pressed = pressed;
 }
 
@@ -175,7 +174,6 @@ void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
         return;
     }
 
-    sinks = handlers;
     uint32_t mask = inputs->controls.buttons.mask;
     uint8_t count = __builtin_popcount(mask);
     int16_t sticks[4] = {
@@ -185,7 +183,7 @@ void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
         inputs->controls.sticks[3],
     };
     if (remap_update(&inputs->controls.buttons, sticks, inputs->controls.axes_valid, (int)elapsed,
-                     local_mapping, sinks->remap)) {
+                     local_mapping, handlers->remap)) {
         memset(combos.press, 0, sizeof combos.press);
         combos.previous_count = count;
         return;
@@ -195,7 +193,7 @@ void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
         const Shortcut *key = &shortcuts[i];
         uint32_t required = combos.masks[i];
         uint8_t pressed = (mask & required) == required && count == key->count;
-        update_press(i, pressed, count, elapsed);
+        update_press(i, pressed, count, elapsed, handlers->shortcut);
     }
     combos.previous_count = count;
 }
