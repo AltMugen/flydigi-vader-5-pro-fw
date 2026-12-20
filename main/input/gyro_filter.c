@@ -1,6 +1,6 @@
 #include "gyro.h"
 #include "axis_math.h"
-#include "startup/ram_calls.h"
+#include "startup/ram_code.h"
 #include <string.h>
 
 enum { SAMPLE_MS = 4, SKIP_SAMPLES = 50, STARTUP_SAMPLES = 50, STABLE_MS = 3000 };

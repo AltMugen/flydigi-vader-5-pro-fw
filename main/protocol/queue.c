@@ -1,5 +1,5 @@
 #include "queue.h"
-#include "startup/ram_calls.h"
+#include "startup/ram_code.h"
 #include <string.h>
 
 /* The counters wrap at 256. Only the slot index wraps at the queue capacity. */

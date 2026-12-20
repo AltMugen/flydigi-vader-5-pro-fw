@@ -5,7 +5,7 @@
 #include "protocol/log.h"
 #include "protocol/signals.h"
 #include "system/settings.h"
-#include "startup/ram_calls.h"
+#include "startup/ram_code.h"
 #include <string.h>
 
 static const uint8_t axis_mask[4] = {1, 2, 4, 8};
