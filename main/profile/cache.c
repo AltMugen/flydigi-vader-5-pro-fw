@@ -8,7 +8,7 @@
 typedef struct {
     int16_t slot;
     uint16_t size;
-    uint8_t dirty;
+    bool dirty;
     struct {
         uint32_t delay;
         uint8_t slot;
@@ -18,7 +18,7 @@ typedef struct {
 
 static MappingCache cache = {.slot = -1};
 
-int check_mapping(const uint8_t *data, uint16_t size)
+MapStatus check_mapping(const uint8_t *data, uint16_t size)
 {
     if (!data || size < 8 || size > MAPPING_CAPACITY)
         return MAP_SIZE;
@@ -28,12 +28,12 @@ int check_mapping(const uint8_t *data, uint16_t size)
     if (data[4] != 'X' || data[5] != 'M' || data[6] != 'U' || data[7] != 'L')
         return MAP_INVALID;
     uint16_t crc = data[2] | data[3] << 8;
-    return crc != crc16(data + MAPPING_HEADER, size - MAPPING_HEADER);
+    return crc == crc16(data + MAPPING_HEADER, size - MAPPING_HEADER) ? MAP_OK : MAP_INVALID;
 }
 
-int validate_mapping(const uint8_t *data, uint16_t size)
+MapStatus validate_mapping(const uint8_t *data, uint16_t size)
 {
-    int status = check_mapping(data, size);
+    MapStatus status = check_mapping(data, size);
     if (status)
         return status;
     unsigned length;
@@ -44,12 +44,12 @@ int validate_mapping(const uint8_t *data, uint16_t size)
     return MAP_OK;
 }
 
-uint8_t cache_active(void)
+bool cache_active(void)
 {
     return cache.slot >= 0;
 }
 
-uint8_t cache_dirty(void)
+bool cache_dirty(void)
 {
     return cache.dirty;
 }
@@ -79,12 +79,12 @@ void cache_invalidate(void)
     cache.slot = -1;
 }
 
-int cache_resize(uint8_t slot, uint16_t size)
+MapStatus cache_resize(uint8_t slot, uint16_t size)
 {
     if (cache.slot < 0 || (uint8_t)cache.slot != slot || !size || size > MAPPING_CAPACITY)
         return MAP_SIZE;
     cache.size = size;
-    cache.dirty = 1;
+    cache.dirty = true;
     return MAP_OK;
 }
 
@@ -93,7 +93,7 @@ static void flush(uint8_t slot)
     if (cache.slot < 0 || !cache.size)
         return;
     if (write_blob(KEY_MAPPING + slot, cache.data, cache.size) == 0) {
-        cache.dirty = 0;
+        cache.dirty = false;
         cache.pending.delay = 0;
     }
 }
@@ -140,7 +140,7 @@ void seal_mapping(uint8_t *data, uint16_t length)
     data[3] = crc >> 8;
 }
 
-static int upgrade(uint16_t *size)
+static MapStatus upgrade(uint16_t *size)
 {
     unsigned length;
     uint8_t *payload = cache.data + MAPPING_HEADER;
@@ -156,7 +156,7 @@ static int upgrade(uint16_t *size)
 }
 
 /* The cache holds nothing usable: no slot owns it. */
-static int cache_drop(int status)
+static MapStatus cache_drop(MapStatus status)
 {
     cache.slot = -1;
     cache.size = 0;
@@ -164,15 +164,15 @@ static int cache_drop(int status)
 }
 
 /* The checked and upgraded bytes in the cache become the mapping of `slot`. */
-static int cache_adopt(uint8_t slot, uint16_t size)
+static MapStatus cache_adopt(uint8_t slot, uint16_t size)
 {
     cache.slot = slot;
     cache.size = size;
-    cache.dirty = 0;
+    cache.dirty = false;
     return MAP_OK;
 }
 
-int cache_load(uint8_t slot)
+MapStatus cache_load(uint8_t slot)
 {
     uint16_t size = read_blob(KEY_MAPPING + slot, cache.data, sizeof(cache.data));
     if (!size || check_mapping(cache.data, size)) {
@@ -184,23 +184,23 @@ int cache_load(uint8_t slot)
             return cache_drop(MAP_CONVERSION);
         return cache_adopt(slot, size);
     }
-    int status = upgrade(&size);
+    MapStatus status = upgrade(&size);
     if (status)
         return cache_drop(status);
     return cache_adopt(slot, size);
 }
 
-int cache_select(uint8_t slot)
+MapStatus cache_select(uint8_t slot)
 {
     if (cache.slot >= 0 && (uint8_t)cache.slot == slot)
         return cache.size ? MAP_OK : MAP_SIZE;
     return cache_load(slot);
 }
 
-int cache_replace(const uint8_t *data, uint16_t size)
+MapStatus cache_replace(const uint8_t *data, uint16_t size)
 {
     uint16_t length = size;
-    int status = validate_mapping(data, size);
+    MapStatus status = validate_mapping(data, size);
     if (status)
         return status;
     if (cache.slot >= 0 && cache.size == size && !memcmp(cache.data, data, size))
@@ -208,6 +208,6 @@ int cache_replace(const uint8_t *data, uint16_t size)
     memmove(cache.data, data, size);
     upgrade(&length);
     cache.size = length;
-    cache.dirty = 1;
+    cache.dirty = true;
     return MAP_OK;
 }

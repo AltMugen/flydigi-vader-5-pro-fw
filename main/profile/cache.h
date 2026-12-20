@@ -1,34 +1,41 @@
-#ifndef MAIN_CACHE_H
-#define MAIN_CACHE_H
+#ifndef MAIN_PROFILE_CACHE_H
+#define MAIN_PROFILE_CACHE_H
 
 #include "mapping/format.h"
+#include <stdbool.h>
 #include <stdint.h>
 
-enum {
+/* What a check of a mapping record or a change of the cache came to. */
+typedef enum {
     MAP_OK = 0,
-    MAP_INVALID = 1,
-    MAP_SIZE = 2,
-    MAP_CONVERSION = 3,
-    MAP_MISSING = 32,
-};
+    MAP_INVALID = 1,    /* no XMUL magic, or the CRC does not match */
+    MAP_SIZE = 2,       /* the length is out of range or is not the one in the envelope */
+    MAP_CONVERSION = 3, /* the legacy gyro record has no XMUL 10 form */
+    MAP_MISSING = 32,   /* neither the slot nor the factory mapping is usable */
+} MapStatus;
 
-int check_mapping(const uint8_t *data, uint16_t size);
-int validate_mapping(const uint8_t *data, uint16_t size);
+/* The mapping record as flash keeps it: an envelope of length and CRC-16,
+ * then the XMUL payload. check_mapping() tests the envelope and the magic,
+ * validate_mapping() also that the payload can be upgraded, and
+ * seal_mapping() writes the envelope for a payload of `length` bytes. */
+MapStatus check_mapping(const uint8_t *data, uint16_t size);
+MapStatus validate_mapping(const uint8_t *data, uint16_t size);
 void seal_mapping(uint8_t *data, uint16_t length);
 
-uint8_t cache_active(void);
-uint8_t cache_dirty(void);
+/* The one mapping record held in RAM, and the slot it belongs to. */
+bool cache_active(void);
+bool cache_dirty(void);
 uint8_t cache_slot(void);
 uint16_t cache_size(void);
 uint8_t *cache_data(void);
 uint16_t cache_capacity(void);
 void cache_invalidate(void);
-int cache_resize(uint8_t slot, uint16_t size);
+MapStatus cache_resize(uint8_t slot, uint16_t size);
 void cache_schedule(uint8_t slot, uint32_t delay);
 void cache_cancel(uint8_t slot);
 void cache_tick(uint32_t elapsed);
-int cache_load(uint8_t slot);
-int cache_select(uint8_t slot);
-int cache_replace(const uint8_t *data, uint16_t size);
+MapStatus cache_load(uint8_t slot);
+MapStatus cache_select(uint8_t slot);
+MapStatus cache_replace(const uint8_t *data, uint16_t size);
 
 #endif
