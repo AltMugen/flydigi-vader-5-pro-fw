@@ -32,7 +32,4 @@ const HapticProfile *haptic_overrides(void);
 /* Provided by the app, and called only there. */
 void set_trigger_type(uint8_t side, uint8_t type);
 
-/* system/ and protocol/ still take the port through this header. */
-#include "haptics/required.h"
-
 #endif

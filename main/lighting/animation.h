@@ -20,7 +20,4 @@ typedef struct {
 /* Light group of each strip position and of each face button. */
 extern const uint8_t strip_leds[6], button_leds[4];
 
-/* The display includes this header for the decoder too. */
-#include "lighting/decode.h"
-
 #endif

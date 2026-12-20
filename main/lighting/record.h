@@ -46,8 +46,4 @@ typedef struct {
         .checksum = 135,                                                                           \
     }
 
-/* The app includes this header for the presets and the live copy too. */
-#include "lighting/live.h"
-#include "lighting/presets.h"
-
 #endif
