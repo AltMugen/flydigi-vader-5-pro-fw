@@ -1,8 +1,10 @@
 #ifndef MAIN_CALIBRATION_H
 #define MAIN_CALIBRATION_H
 
-/* Includes the session's header for the files outside input/ that reach
- * calibration_update() and the session's state through this one. */
+/* The stored calibration: its two records, their loading at start and their
+ * saving. The session's header comes along for the files outside input/
+ * that reach calibration_update() and the request functions through this
+ * one. */
 #include "input/calibration_session.h"
 #include "input/gyro.h"
 #include "input/inputs.h"
