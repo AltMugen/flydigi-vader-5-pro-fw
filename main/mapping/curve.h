@@ -3,6 +3,14 @@
 
 #include <stdint.h>
 
+/* A curve is a polyline through its start, up to two interior points and its
+ * end, so it has at most four nodes and three segments. */
+enum {
+    CURVE_POINTS_MAX = 2,
+    CURVE_NODES_MAX = CURVE_POINTS_MAX + 2,
+    CURVE_SEGMENTS_MAX = CURVE_NODES_MAX - 1
+};
+
 typedef struct {
     uint8_t x, y;
 } Point8;
@@ -14,15 +22,15 @@ typedef struct {
 typedef struct {
     Point8 start, end;
     uint8_t count;
-    Point8 points[2];
-    int32_t slope[3];
+    Point8 points[CURVE_POINTS_MAX];
+    int32_t slope[CURVE_SEGMENTS_MAX]; /* Q16, one for each segment */
 } Curve8;
 
 typedef struct {
     Point start, end;
     uint8_t count;
-    Point points[2];
-    int32_t slope[3];
+    Point points[CURVE_POINTS_MAX];
+    int32_t slope[CURVE_SEGMENTS_MAX]; /* Q16, one for each segment */
 } Curve;
 
 _Static_assert(sizeof(Curve8) == 24, "profile curve");

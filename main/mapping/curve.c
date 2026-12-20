@@ -1,6 +1,44 @@
 #include "mapping/curve.h"
 #include "base/ram_code.h"
 
+/* eval_curve() and eval_feedback() run from SRAM, so what they share with the
+ * code in flash has to be inlined into them. */
+#define INLINE static inline __attribute__((always_inline))
+
+/* Lists the nodes of a curve in order: the start, the interior points, the
+ * end. A curve holds two interior points, whatever its count says. Returns
+ * the number of nodes. */
+INLINE uint8_t curve_points(const Curve *curve, uint16_t *x, uint16_t *y)
+{
+    uint8_t points = curve->count > CURVE_POINTS_MAX ? CURVE_POINTS_MAX : curve->count;
+
+    x[0] = curve->start.x;
+    y[0] = curve->start.y;
+    for (uint8_t i = 0; i < points; ++i) {
+        x[i + 1] = curve->points[i].x;
+        y[i + 1] = curve->points[i].y;
+    }
+    x[points + 1] = curve->end.x;
+    y[points + 1] = curve->end.y;
+    return points + 2;
+}
+
+/* The same for a curve in profile bytes. */
+INLINE uint8_t curve_points8(const Curve8 *curve, uint8_t *x, uint8_t *y)
+{
+    uint8_t points = curve->count > CURVE_POINTS_MAX ? CURVE_POINTS_MAX : curve->count;
+
+    x[0] = curve->start.x;
+    y[0] = curve->start.y;
+    for (uint8_t i = 0; i < points; ++i) {
+        x[i + 1] = curve->points[i].x;
+        y[i + 1] = curve->points[i].y;
+    }
+    x[points + 1] = curve->end.x;
+    y[points + 1] = curve->end.y;
+    return points + 2;
+}
+
 /* Each intermediate point adds one segment. Repeated x values have zero
  * slope. Expanded coordinates need a 64-bit numerator for the Q16 ratio. */
 void calc_slopes8(Curve8 *curve)
@@ -8,34 +46,15 @@ void calc_slopes8(Curve8 *curve)
     if (!curve)
         return;
 
-    /* A curve holds two points, whatever its count says. */
-    uint8_t points = curve->count > 2 ? 2 : curve->count;
-    uint8_t count = points + 2;
-    uint8_t x[4] = {curve->start.x, 0, 0, 0};
-    uint8_t y[4] = {curve->start.y, 0, 0, 0};
-    if (points) {
-        x[1] = curve->points[0].x;
-        y[1] = curve->points[0].y;
-        if (points > 1) {
-            x[2] = curve->points[1].x;
-            y[2] = curve->points[1].y;
-            x[3] = curve->end.x;
-            y[3] = curve->end.y;
-        } else {
-            x[2] = curve->end.x;
-            y[2] = curve->end.y;
-        }
-    } else {
-        x[1] = curve->end.x;
-        y[1] = curve->end.y;
-    }
+    uint8_t x[CURVE_NODES_MAX], y[CURVE_NODES_MAX];
+    uint8_t count = curve_points8(curve, x, y);
 
     for (uint8_t i = 0; i < (uint8_t)(count - 1); ++i) {
         int32_t dx = x[i + 1] - x[i];
         int32_t dy = y[i + 1] - y[i];
         curve->slope[i] = dx ? dy * 65536 / dx : 0;
     }
-    for (uint8_t i = (uint8_t)(count - 1); i < 3; ++i)
+    for (uint8_t i = (uint8_t)(count - 1); i < CURVE_SEGMENTS_MAX; ++i)
         curve->slope[i] = 0;
 }
 
@@ -44,34 +63,15 @@ void calc_slopes(Curve *curve)
     if (!curve)
         return;
 
-    /* A curve holds two points, whatever its count says. */
-    uint8_t points = curve->count > 2 ? 2 : curve->count;
-    uint8_t count = points + 2;
-    uint16_t x[4] = {curve->start.x, 0, 0, 0};
-    uint16_t y[4] = {curve->start.y, 0, 0, 0};
-    if (points) {
-        x[1] = curve->points[0].x;
-        y[1] = curve->points[0].y;
-        if (points > 1) {
-            x[2] = curve->points[1].x;
-            y[2] = curve->points[1].y;
-            x[3] = curve->end.x;
-            y[3] = curve->end.y;
-        } else {
-            x[2] = curve->end.x;
-            y[2] = curve->end.y;
-        }
-    } else {
-        x[1] = curve->end.x;
-        y[1] = curve->end.y;
-    }
+    uint16_t x[CURVE_NODES_MAX], y[CURVE_NODES_MAX];
+    uint8_t count = curve_points(curve, x, y);
 
     for (uint8_t i = 0; i < (uint8_t)(count - 1); ++i) {
         int32_t dx = x[i + 1] - x[i];
         int32_t dy = y[i + 1] - y[i];
         curve->slope[i] = dx ? (int32_t)((int64_t)dy * 65536 / dx) : 0;
     }
-    for (uint8_t i = (uint8_t)(count - 1); i < 3; ++i)
+    for (uint8_t i = (uint8_t)(count - 1); i < CURVE_SEGMENTS_MAX; ++i)
         curve->slope[i] = 0;
 }
 
@@ -143,32 +143,10 @@ void setup_motion_curve(const Curve8 *raw, Curve *curve, unsigned mode)
         expand_motion_curve(raw, curve);
 }
 
-static inline uint8_t insert_control_points(uint8_t *x, uint8_t *y, const Curve8 *curve)
-{
-    uint8_t count = 2;
-    if (curve->count) {
-        x[1] = curve->points[0].x;
-        y[1] = curve->points[0].y;
-        x[2] = curve->end.x;
-        y[2] = curve->end.y;
-        count = 3;
-        if (curve->count > 1) {
-            x[2] = curve->points[1].x;
-            y[2] = curve->points[1].y;
-            x[3] = curve->end.x;
-            y[3] = curve->end.y;
-            count = 4;
-        }
-    }
-
-    return count;
-}
-
 static inline uint8_t interpolate_feedback(const Curve8 *curve, uint8_t value)
 {
-    uint8_t x[4] = {curve->start.x, curve->end.x, 0, 0};
-    uint8_t y[4] = {curve->start.y, curve->end.y, 0, 0};
-    uint8_t count = insert_control_points(x, y, curve);
+    uint8_t x[CURVE_NODES_MAX], y[CURVE_NODES_MAX];
+    uint8_t count = curve_points8(curve, x, y);
 
     uint8_t i;
     for (i = 1; i < count; ++i) {
@@ -205,23 +183,8 @@ RAM_CODE uint16_t eval_curve(uint16_t value, const Curve *curve, int clamp)
     if (clamp && value >= curve->end.x)
         return curve->end.y;
 
-    uint16_t x[4] = {curve->start.x, curve->end.x};
-    uint16_t y[4] = {curve->start.y, curve->end.y};
-    uint8_t count = 2;
-    if (curve->count) {
-        x[1] = curve->points[0].x;
-        y[1] = curve->points[0].y;
-        x[2] = curve->end.x;
-        y[2] = curve->end.y;
-        count = 3;
-        if (curve->count > 1) {
-            x[2] = curve->points[1].x;
-            y[2] = curve->points[1].y;
-            x[3] = curve->end.x;
-            y[3] = curve->end.y;
-            count = 4;
-        }
-    }
+    uint16_t x[CURVE_NODES_MAX], y[CURVE_NODES_MAX];
+    uint8_t count = curve_points(curve, x, y);
 
     uint8_t i = 1;
     while (i < count && value >= x[i])
