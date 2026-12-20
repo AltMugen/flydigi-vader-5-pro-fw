@@ -172,7 +172,7 @@ def check_spi(fw):
         sent.clear()
         cpu.mem_write(PACKET, tx)
         cpu.mem_write(BUFFER, bytes(48))
-        fw.call(sym("board_transfer"), PACKET, BUFFER, size, limit=50000)
+        fw.call(sym("display_bus_transfer"), PACKET, size, BUFFER, size, limit=50000)
         n = min(size, 32)
         assert bytes(sent) == tx[:n] + bytes(n)
         assert cpu.mem_read(PACKET, 48) == bytes(x ^ 255 for x in tx[:n]) + tx[n:]

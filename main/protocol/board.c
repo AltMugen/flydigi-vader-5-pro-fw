@@ -1,5 +1,5 @@
 #include "protocol/board.h"
-#include "driver/board.h"
+#include "driver/display_bus.h"
 #include "protocol/command.h"
 #include "system/device.h"
 #include <string.h>
@@ -30,7 +30,7 @@ static bool valid(const uint8_t *frame)
 static void transfer(uint8_t *tx, uint8_t *rx)
 {
     finish_frame(tx);
-    board_transfer(tx, rx, REPORT_SIZE);
+    display_bus_transfer(tx, REPORT_SIZE, rx, REPORT_SIZE);
 }
 
 static uint8_t chunk_count(const uint8_t *data, uint16_t length)
@@ -58,7 +58,7 @@ static bool upload_chunks(const uint8_t *data, uint16_t length, BoardCommand com
             tx[6] = size;
             memcpy(tx + 7, data + offset, size);
             finish_frame(tx);
-            board_transfer_slow(tx, rx, REPORT_SIZE);
+            display_bus_transfer_slow(tx, REPORT_SIZE, rx, REPORT_SIZE);
 
             if (!valid(rx) || rx[4] != index)
                 return false;
@@ -160,7 +160,7 @@ bool board_exchange(const CompanionOutput *output, BoardReport *report, bool slo
         memcpy(tx + 4, output, sizeof *output);
         transfer(tx, rx);
     } else {
-        board_receive(rx, REPORT_SIZE, slow);
+        display_bus_receive(rx, REPORT_SIZE, slow);
     }
     if (!valid(rx) || rx[2] != EXCHANGE)
         return false;

@@ -26,15 +26,15 @@ def frame(command, payload):
 
 
 def check_identity(fw):
-    def transfer(tx, rx, size):
-        assert size == 32
+    def transfer(tx, size, rx, reply_size):
+        assert size == reply_size == 32
         assert fw.cpu.mem_read(tx, 32) == expected
         fw.cpu.mem_write(rx, bytes(reply))
 
     info = bytes(range(field("DeviceInfo")))
     fw.cpu.mem_write(PACKET, info)
     fw.stub(sym("device_info"), lambda: PACKET, 0)
-    fw.stub(sym("board_transfer"), transfer, 3)
+    fw.stub(sym("display_bus_transfer"), transfer, 4)
     version = PACKET + MAIN_VERSION
     serial = PACKET + SERIAL
     for present in (False, True):
@@ -66,16 +66,16 @@ def check_identity(fw):
 
 
 def check_display(fw):
-    def transfer(tx, rx, size):
-        assert size == 32 and fw.cpu.mem_read(tx, size) == expected
+    def transfer(tx, size, rx, reply_size):
+        assert size == reply_size == 32 and fw.cpu.mem_read(tx, size) == expected
         fw.cpu.mem_write(rx, bytes(reply))
 
     def receive(rx, size, mode):
         assert size == 32 and mode == slow
         fw.cpu.mem_write(rx, bytes(reply))
 
-    fw.stub(sym("board_transfer"), transfer, 3)
-    fw.stub(sym("board_receive"), receive, 3)
+    fw.stub(sym("display_bus_transfer"), transfer, 4)
+    fw.stub(sym("display_bus_receive"), receive, 3)
     assert not fw.call(sym("board_display"), 0)
     for enabled in (0, 1, 2, 255):
         display = bytes([3, 4, enabled, 76, 5])
@@ -315,9 +315,9 @@ def check_pairing_wait(fw):
 
 
 def check_upload(fw):
-    def transfer(tx, rx, size):
+    def transfer(tx, size, rx, reply_size):
         nonlocal index
-        assert size == 32
+        assert size == reply_size == 32
         chunk = data[24 * index:24 * (index + 1)]
         header = bytes([index, count, len(chunk)])
         assert fw.cpu.mem_read(tx, size) == frame(command, header + chunk)
@@ -328,7 +328,7 @@ def check_upload(fw):
         fw.cpu.mem_write(rx, bytes(reply))
         index += 1
 
-    fw.stub(sym("board_transfer_slow"), transfer, 3)
+    fw.stub(sym("display_bus_transfer_slow"), transfer, 4)
     for entry, command in ((sym("upload_animation"), 0x31), (sym("upload_colors"), 0x33)):
         assert not fw.call(entry, 0, 4)
         for length in (0, 1, 23, 24, 25, 73, 24 * 255, 24 * 256, 24 * 256 + 1):

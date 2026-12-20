@@ -2,7 +2,6 @@
 #include "base/sampling.h"
 #include "driver/imu.h"
 #include "driver/pwm.h"
-#include "driver/display_bus.h"
 #include "driver/board_pins.h"
 #include <stm32f10x_gpio.h>
 
@@ -28,19 +27,4 @@ void board_pwm_init(void)
     pwm_stop(PWM_TRIGGER_RIGHT);
     pwm_stop(PWM_TRIGGER_LEFT);
     GPIO_WriteBit(PIN_STANDBY_0, Bit_SET);
-}
-
-void board_transfer(uint8_t *tx, uint8_t *rx, uint16_t size)
-{
-    display_bus_transfer(tx, size, rx, size);
-}
-
-void board_receive(uint8_t *rx, uint16_t size, uint8_t slow)
-{
-    display_bus_receive(rx, size, slow);
-}
-
-void board_transfer_slow(uint8_t *tx, uint8_t *rx, uint16_t size)
-{
-    display_bus_transfer_slow(tx, size, rx, size);
 }
