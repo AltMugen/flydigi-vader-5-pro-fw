@@ -10,6 +10,7 @@
 #include <string.h>
 
 enum {
+    STEPS_AHEAD = 3,     /* the steps queued in advance when a waveform starts */
     DUTY_BOOST = 100,    /* added to a duty while a channel starts */
     DUTY_BOOST_STEPS = 3 /* the steps a channel takes the boost for */
 };
@@ -122,8 +123,7 @@ static void queue_step(const TriggerStep *step, uint8_t samples[SIDES][STEP_SAMP
                   STEP_SAMPLES);
 }
 
-void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
-                     uint8_t out[SIDES][STEP_SAMPLES])
+static TriggerStep plan_step(const uint8_t travel[SIDES])
 {
     TriggerStep step;
     for (Side side = LEFT; side < SIDES; ++side) {
@@ -132,37 +132,43 @@ void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
         step.duty[side] = mode == TRIGGER_WAVE;
         step.position[side] = step.duty[side] ? 0 : travel[side];
     }
-    bool playing = step.player[LEFT] || step.player[RIGHT];
+    return step;
+}
+
+/* Renders and queues the steps after this one. They are not reported. */
+static void queue_ahead(const TriggerStep *step, const uint8_t travel[SIDES])
+{
+    for (uint8_t ahead = 0; ahead < STEPS_AHEAD; ++ahead) {
+        uint8_t raw[SIDES][STEP_SAMPLES], samples[SIDES][STEP_SAMPLES];
+        player_render(travel, raw);
+        shape_samples(step, raw, samples);
+        queue_step(step, samples);
+    }
+}
+
+void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
+                     uint8_t out[SIDES][STEP_SAMPLES])
+{
+    const TriggerStep step = plan_step(travel);
+    /* Stream packets supply their own samples. The players go on without being
+     * heard, and the duty channels still run locally. */
     bool streaming = motor_stream_active();
 
     uint8_t raw[SIDES][STEP_SAMPLES];
     bool started = false;
-    if (playing)
+    if (step.player[LEFT] || step.player[RIGHT])
         started = player_render(travel, raw);
     else
         memset(raw, SAMPLE_CENTER, sizeof raw);
     shape_samples(&step, raw, out);
 
-    /* Stream packets supply their own samples. Duty channels still run locally. */
-    if (streaming) {
-        drive_duties(step.duty, level, travel, out);
-        return;
-    }
-
-    if (started)
-        stop_triggers();
-    if (!step.duty[LEFT] || !step.duty[RIGHT]) {
-        queue_step(&step, out);
-        if (started) {
-            /* Preload three more steps. Only the first one goes in the report. */
-            for (uint8_t ahead = 0; ahead < 3; ++ahead) {
-                uint8_t next[SIDES][STEP_SAMPLES];
-                if (playing)
-                    player_render(travel, raw);
-                shape_samples(&step, raw, next);
-                queue_step(&step, next);
-            }
-        }
+    if (!streaming) {
+        if (started)
+            stop_triggers();
+        if (!step.duty[LEFT] || !step.duty[RIGHT])
+            queue_step(&step, out);
+        if (started)
+            queue_ahead(&step, travel);
     }
     drive_duties(step.duty, level, travel, out);
 }
