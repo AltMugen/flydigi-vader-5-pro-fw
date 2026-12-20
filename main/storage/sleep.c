@@ -1,5 +1,6 @@
 #include "sleep.h"
 #include <easyflash.h>
+#include <stdbool.h>
 #include <stm32f10x_bkp.h>
 #include <stm32f10x_pwr.h>
 #include <stm32f10x_rcc.h>
@@ -18,16 +19,17 @@ static void access_backup(void)
     PWR_BackupAccessCmd(ENABLE);
 }
 
-static uint8_t read_backup(uint8_t *state)
+/* Reads the state the backup registers hold. False, and state is left alone,
+ * when they do not carry the signature or the value is not a state. */
+static bool backup_state(uint8_t *state)
 {
     access_backup();
     uint16_t signature = BACKUP_SIGNATURE;
     uint16_t value = BACKUP_STATE;
-    if (signature == SLEEP_SIGNATURE && value <= LAST_STATE) {
-        *state = value;
-        return 1;
-    }
-    return 0;
+    if (signature != SLEEP_SIGNATURE || value > LAST_STATE)
+        return false;
+    *state = (uint8_t)value;
+    return true;
 }
 
 uint8_t load_sleep_state(uint8_t *state)
@@ -35,7 +37,7 @@ uint8_t load_sleep_state(uint8_t *state)
     uint32_t value = 0;
     if (!state)
         return 0;
-    if (read_backup(state))
+    if (backup_state(state))
         return 1;
     if (ef_get_env_blob(sleep_key, &value, sizeof(value), NULL) != sizeof(value)) {
         *state = 0;
@@ -74,12 +76,10 @@ uint8_t save_sleep_state(uint8_t state)
 
 uint8_t consume_wake_flag(void)
 {
-    access_backup();
-    uint16_t signature = BACKUP_SIGNATURE;
-    uint16_t value = BACKUP_STATE;
-    if (signature != SLEEP_SIGNATURE || value > LAST_STATE)
+    uint8_t state;
+    if (!backup_state(&state))
         return 0;
-    if ((uint8_t)value == WAKE_ONCE) {
+    if (state == WAKE_ONCE) {
         write_backup(0);
         return 1;
     }
