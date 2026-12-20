@@ -7,9 +7,9 @@
 #include "base/motors.h"
 #include <string.h>
 
-static inline int check_mode(uint8_t channel, uint8_t mode, uint8_t length)
+static inline int check_mode(bool grip, uint8_t mode, uint8_t length)
 {
-    if ((channel & 0xf0) == HAPTIC_GRIP) {
+    if (grip) {
         switch (mode) {
             case GRIP_OFF:
                 break;
@@ -58,7 +58,11 @@ int motor_control(const uint8_t *data, uint8_t size)
     uint8_t area = data[0], channel = data[1], mode = data[2];
     const uint8_t *parameters = size > 3 ? data + 3 : NULL;
     uint8_t length = size - 3;
-    int status = check_mode(channel, mode, length);
+    /* A byte that names no channel still edits the profile, as parse_channel()
+     * reads it. Only an override refuses it. */
+    Target target;
+    (void)parse_channel(channel, &target);
+    int status = check_mode(target.grip, mode, length);
     if (status)
         return status;
     if (area == 1)
@@ -66,21 +70,10 @@ int motor_control(const uint8_t *data, uint8_t size)
     if (area)
         return HAPTIC_UNAVAILABLE;
 
-    uint8_t group = (channel & 0xf0) == HAPTIC_GRIP ? UPDATE_GRIPS : UPDATE_TRIGGERS;
-    uint8_t side = channel & 15;
+    uint8_t group = target.grip ? UPDATE_GRIPS : UPDATE_TRIGGERS;
     HapticProfile profile = *haptic_profile();
-    uint8_t sides[2], count;
-    if (side == HAPTIC_LEFT) {
-        sides[0] = HAPTIC_LEFT;
-        count = 1;
-    } else if (side == HAPTIC_RIGHT) {
-        sides[0] = HAPTIC_RIGHT;
-        count = 1;
-    } else {
-        sides[0] = HAPTIC_LEFT;
-        sides[1] = HAPTIC_RIGHT;
-        count = 2;
-    }
+    const uint8_t *sides = target.sides;
+    uint8_t count = target.count;
 
     if (group == UPDATE_TRIGGERS) {
         uint8_t limit = sizeof profile.triggers[0].parameters;

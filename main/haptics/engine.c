@@ -43,32 +43,16 @@ void haptics_init(void)
     load_profile(haptic_profile());
 }
 
-static bool select_sides(uint8_t which, uint8_t *sides, uint8_t *count)
-{
-    if (which == HAPTIC_LEFT) {
-        sides[0] = HAPTIC_LEFT;
-        *count = 1;
-    } else if (which == HAPTIC_RIGHT) {
-        sides[0] = HAPTIC_RIGHT;
-        *count = 1;
-    } else if (which == HAPTIC_BOTH) {
-        sides[0] = HAPTIC_LEFT;
-        sides[1] = HAPTIC_RIGHT;
-        *count = 2;
-    } else {
-        return false;
-    }
-    return true;
-}
-
 int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size)
 {
     const HapticProfile *profile = haptic_profile();
-    uint8_t group = channel & 0xf0;
-    uint8_t which = channel & 0x0f;
-    uint8_t sides[2], count;
+    Target target;
+    if (!parse_channel(channel, &target))
+        return HAPTIC_BAD_CHANNEL;
+    const uint8_t *sides = target.sides;
+    uint8_t count = target.count;
 
-    if (group == HAPTIC_GRIP && select_sides(which, sides, &count)) {
+    if (target.grip) {
         if (!mode) {
             for (uint8_t i = 0; i < count; ++i) {
                 uint8_t side = sides[i];
@@ -96,9 +80,6 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
         }
         return HAPTIC_OK;
     }
-
-    if (channel >= HAPTIC_GRIP || !select_sides(which, sides, &count))
-        return HAPTIC_BAD_CHANNEL;
 
     if (!mode) {
         for (uint8_t i = 0; i < count; ++i) {

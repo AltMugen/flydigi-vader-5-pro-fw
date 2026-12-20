@@ -109,32 +109,37 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
     return HAPTIC_OK;
 }
 
+bool parse_channel(uint8_t channel, Target *target)
+{
+    uint8_t group = channel & 0xf0, which = channel & 0x0f;
+    target->grip = group == HAPTIC_GRIP;
+    if (which == HAPTIC_LEFT || which == HAPTIC_RIGHT) {
+        target->sides[0] = which;
+        target->sides[1] = which;
+        target->count = 1;
+    } else {
+        target->sides[0] = HAPTIC_LEFT;
+        target->sides[1] = HAPTIC_RIGHT;
+        target->count = 2;
+    }
+    return (target->grip || !group) && which <= HAPTIC_BOTH;
+}
+
+/* The first side that refuses the effect ends the call, so a refusal on the
+ * right leaves the left changed. */
 static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters,
                                uint8_t size)
 {
-    uint8_t grip = (channel & 0xf0) == HAPTIC_GRIP;
-    uint8_t side = channel & 0xf;
-    if (!grip && (channel & 0xf0))
+    Target target;
+    if (!parse_channel(channel, &target))
         return HAPTIC_BAD_CHANNEL;
-    int result;
-    if (side == HAPTIC_BOTH) {
-        result = set_channel(0, grip, mode, parameters, size);
-        if (result < 0)
-            return result;
-        result = set_channel(1, grip, mode, parameters, size);
+    for (uint8_t i = 0; i < target.count; ++i) {
+        int result = set_channel(target.sides[i], target.grip, mode, parameters, size);
         if (result)
             return result;
-        refresh_stream_gains();
-        return HAPTIC_OK;
     }
-    if (side <= 1) {
-        result = set_channel(side, grip, mode, parameters, size);
-    } else {
-        return HAPTIC_BAD_CHANNEL;
-    }
-    if (!result)
-        refresh_stream_gains();
-    return result;
+    refresh_stream_gains();
+    return HAPTIC_OK;
 }
 
 static inline int apply_grip(uint8_t side, const HapticProfile *profile)

@@ -52,6 +52,18 @@ extern HapticProfile overrides;
 extern uint8_t custom_trigger[2], custom_grip[2];
 extern uint8_t grip_stream;
 
+/* A command's channel byte taken apart. */
+typedef struct {
+    bool grip;        /* the grip motors, otherwise the triggers */
+    uint8_t sides[2]; /* HAPTIC_LEFT, HAPTIC_RIGHT, or both in that order */
+    uint8_t count;    /* how many of sides are meant */
+} Target;
+
+/* False when the byte names no channel. The target is filled in either way:
+ * an unknown group reads as the triggers and an unknown side as both, which
+ * is what a profile edit has always taken such a byte to mean. */
+bool parse_channel(uint8_t channel, Target *target);
+
 void load_grip(uint8_t side, const HapticProfile *profile);
 void load_trigger(uint8_t side, const HapticProfile *profile);
 
