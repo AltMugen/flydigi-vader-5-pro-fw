@@ -180,44 +180,35 @@ static uint8_t radio_command(const DiagnosticCall *call)
 /* Operations 1 to 17 of the event group: a value and a detail byte, checked
  * against the range of each operation and then dropped. Kept from the factory
  * image, where they do no more than this; a host can reach them. */
+typedef struct __attribute__((packed)) {
+    uint8_t value;
+    uint8_t detail; /* always zero */
+} EventArgs;
+
+_Static_assert(sizeof(EventArgs) == 2, "event injection");
+
+/* The values each operation takes. An operation that is not here is unknown. */
+static const struct {
+    uint8_t op, first, last;
+} event_ranges[] = {
+    {1, 1, 2},  {5, 0, 0},  {6, 0, 1},  {7, 0, 1},  {8, 0, 1},  {11, 0, 0},
+    {12, 0, 1}, {13, 0, 5}, {14, 0, 4}, {15, 0, 1}, {16, 0, 1}, {17, 0, 0},
+};
+
 static uint8_t check_event(uint8_t op, const DiagnosticCall *call)
 {
-    if (call->size < 2)
+    const EventArgs *args = (const EventArgs *)call->data;
+    if (call->size < sizeof *args)
         return DIAGNOSTIC_INVALID;
-    uint8_t value = call->data[0];
-    uint8_t detail = call->data[1];
-    switch (op) {
-        case 1:
-            if ((value != 1 && value != 2) || detail)
-                return DIAGNOSTIC_INVALID;
-            break;
-        case 5:
-        case 11:
-        case 17:
-            if (value || detail)
-                return DIAGNOSTIC_INVALID;
-            break;
-        case 6:
-        case 7:
-        case 8:
-        case 12:
-        case 15:
-        case 16:
-            if (value > 1 || detail)
-                return DIAGNOSTIC_INVALID;
-            break;
-        case 13:
-            if (value > 5 || detail)
-                return DIAGNOSTIC_INVALID;
-            break;
-        case 14:
-            if (value > 4 || detail)
-                return DIAGNOSTIC_INVALID;
-            break;
-        default:
-            return DIAGNOSTIC_UNKNOWN;
+    for (unsigned i = 0; i < ARRAY_SIZE(event_ranges); ++i) {
+        if (event_ranges[i].op != op)
+            continue;
+        if (args->value < event_ranges[i].first || args->value > event_ranges[i].last ||
+            args->detail)
+            return DIAGNOSTIC_INVALID;
+        return 0;
     }
-    return 0;
+    return DIAGNOSTIC_UNKNOWN;
 }
 
 static uint8_t inject_event(uint8_t op, const DiagnosticCall *call)
