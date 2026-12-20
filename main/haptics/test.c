@@ -43,6 +43,16 @@ static void test_channels(void)
     set_effect(HAPTIC_GRIP | HAPTIC_BOTH, GRIP_STREAM, grips, sizeof grips);
 }
 
+/* Puts the sweep back at its start, with no channel chosen. */
+static void reset_sweep(void)
+{
+    sweep_channel = 0;
+    sweep_time = 0;
+    sweep_ms = 0;
+    sweep_phase = 0;
+    sweep_index = 0;
+}
+
 static void stop_sweep(void)
 {
     test_channels();
@@ -50,11 +60,7 @@ static void stop_sweep(void)
     stop_test_motors();
     streaming = 0;
     stream_ms = 0;
-    sweep_channel = 0;
-    sweep_time = 0;
-    sweep_ms = 0;
-    sweep_phase = 0;
-    sweep_index = 0;
+    reset_sweep();
     if (test_state == SWEEP)
         test_state = MANUAL;
 }
@@ -96,11 +102,7 @@ uint8_t motor_test_active(void)
 void motor_test_init(void)
 {
     test_state = OFF;
-    sweep_channel = 0;
-    sweep_time = 0;
-    sweep_ms = 0;
-    sweep_phase = 0;
-    sweep_index = 0;
+    reset_sweep();
     strength = 255;
     streaming = 0;
     idle_ms = 0;
@@ -227,11 +229,8 @@ void motor_test_command(uint8_t op, uint8_t value, uint8_t *status)
             reset_stream_inputs();
             test_stream_gains(GAIN_UNITY, GAIN_UNITY, GAIN_UNITY, GAIN_UNITY);
             strength = value;
+            reset_sweep();
             sweep_channel = op;
-            sweep_time = 0;
-            sweep_ms = 0;
-            sweep_phase = 0;
-            sweep_index = 0;
             test_state = SWEEP;
             *status = 0;
             break;
