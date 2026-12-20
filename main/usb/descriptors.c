@@ -43,9 +43,9 @@ const uint8_t product_descriptor[44] = {
     ' ', 0, 'D', 0, 'o', 0, 'w', 0, 'n', 0, 'l', 0, 'o', 0, 'a', 0, 'd', 0, 'e', 0, 'r', 0,
 };
 
-UsbLimits usb_limits = {1, 1};
+const UsbLimits usb_limits = {1, 1};
 
-UsbProperties hid_properties = {
+const UsbProperties hid_properties = {
     .init = hid_init,
     .reset = hid_reset,
     .status_in = hid_status_in,
@@ -59,7 +59,7 @@ UsbProperties hid_properties = {
     .packet_size = 64,
 };
 
-UsbRequests hid_requests = {
+const UsbRequests hid_requests = {
     .get_configuration = usb_noop,
     .set_configuration = hid_set_configuration,
     .get_interface = usb_noop,
@@ -71,12 +71,12 @@ UsbRequests hid_requests = {
     .set_address = hid_set_address,
 };
 
-UsbDescriptor hid_device = {device_descriptor, sizeof device_descriptor};
-UsbDescriptor hid_config = {config_descriptor, sizeof config_descriptor};
-UsbDescriptor hid_report = {hid_report_descriptor, sizeof hid_report_descriptor};
+const UsbDescriptor hid_device = {device_descriptor, sizeof device_descriptor};
+const UsbDescriptor hid_config = {config_descriptor, sizeof config_descriptor};
+const UsbDescriptor hid_report = {hid_report_descriptor, sizeof hid_report_descriptor};
 
 /* The factory string lookup accepts index 4, which aliases the HID descriptor. */
-UsbDescriptor hid_strings[5] = {
+const UsbDescriptor hid_strings[5] = {
     {language_descriptor, sizeof language_descriptor},
     {manufacturer_descriptor, sizeof manufacturer_descriptor},
     {product_descriptor, sizeof product_descriptor},

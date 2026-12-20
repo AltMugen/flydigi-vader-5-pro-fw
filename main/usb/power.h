@@ -25,9 +25,9 @@ typedef enum {
  * address or a configuration. */
 extern volatile UsbState usb_state;
 /* Whether a suspend on the bus puts the controller into low power. When it
- * is false the device answers a suspend by signalling a resume. Nothing
- * clears it. */
-extern bool usb_allow_suspend;
+ * is false the device answers a suspend by signalling a resume. It is never
+ * false in this firmware. */
+extern const bool usb_allow_suspend;
 
 UsbResult usb_power_on(void);
 void usb_suspend(void);

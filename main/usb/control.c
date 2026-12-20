@@ -7,10 +7,10 @@
 #include <stddef.h>
 
 UsbDevice *usb_device;
-UsbProperties *usb_properties;
+const UsbProperties *usb_properties;
 uint16_t usb_interrupt_mask;
 static UsbDevice device;
-UsbRequests *usb_requests;
+const UsbRequests *usb_requests;
 bool usb_need_zero;
 
 /* Arms endpoint 0 to send a packet without data: the status stage of a request

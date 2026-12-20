@@ -4,7 +4,7 @@
 #include "usb/control.h"
 
 /* Called when a packet completes on endpoints 1 to 7. The loader uses none. */
-extern UsbCallback usb_in_handlers[7], usb_out_handlers[7];
+extern const UsbCallback usb_in_handlers[7], usb_out_handlers[7];
 /* The interrupt status register as the interrupt in progress last read it. */
 extern volatile uint16_t usb_irq;
 /* Counts start-of-frame interrupts. Kept from the factory image, unused. */

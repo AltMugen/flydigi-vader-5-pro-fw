@@ -11,10 +11,10 @@
 #include <misc.h>
 #include <stdbool.h>
 
-UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
-                                  usb_noop, usb_noop, usb_noop};
-UsbCallback usb_out_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
-                                   usb_noop, usb_noop, usb_noop};
+const UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
+                                        usb_noop, usb_noop, usb_noop};
+const UsbCallback usb_out_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
+                                         usb_noop, usb_noop, usb_noop};
 
 uint8_t usb_serial[26] = {26, 3, 'M', 0, 'H', 0, ' ', 0, ' ', 0, ' ', 0};
 volatile uint16_t usb_irq;

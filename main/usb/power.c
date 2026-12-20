@@ -3,7 +3,7 @@
 
 volatile UsbState usb_state;
 
-bool usb_allow_suspend = true;
+const bool usb_allow_suspend = true;
 /* What suspend and resume remember. The interrupt is the only writer. */
 static volatile struct {
     /* The step of leaving suspend, and the start-of-frame ticks left in it. */

@@ -103,8 +103,8 @@ typedef struct {
 } UsbDescriptor;
 
 extern UsbDevice *usb_device;
-extern UsbProperties *usb_properties;
-extern UsbRequests *usb_requests;
+extern const UsbProperties *usb_properties;
+extern const UsbRequests *usb_requests;
 /* The interrupt sources that are enabled in the controller. */
 extern uint16_t usb_interrupt_mask;
 /* Set when a response is shorter than the host asked for and ends on a packet
