@@ -1,6 +1,7 @@
 #include "hid.h"
 #include "hardware.h"
 #include "io.h"
+#include <stdbool.h>
 #include <stddef.h>
 
 enum { DETACHED = 0, ATTACHED = 1, ADDRESSED = 4, CONFIGURED = 5 };
@@ -18,6 +19,14 @@ void hid_set_address(void)
 
 void hid_status_out(void) {}
 
+/* The control code reads a length of 0xffff as a deferred request and then
+ * answers no further SETUP packet, so a host could lock endpoint 0 with one
+ * request. No report is longer than the buffer it is exchanged through. */
+static bool fits_buffer(void)
+{
+    return usb_device->length <= sizeof hid_report_buffer;
+}
+
 UsbResult hid_data_setup(uint8_t request)
 {
     UsbCopy copy = NULL;
@@ -31,17 +40,24 @@ UsbResult hid_data_setup(uint8_t request)
         switch (request) {
             case GET_REPORT: {
                 uint8_t id = usb_device->value.low;
-                if (id >= 1 && id <= 3) {
+                if (id >= 1 && id <= 3 && fits_buffer()) {
                     uint8_t index = 2 * id - 1;
                     hid_features[index](hid_report_buffer + 1);
                     copy = hid_get_report;
                 }
                 break;
             }
-            case SET_REPORT:
-                hid_pending_request = SET_REPORT;
-                copy = hid_set_report;
+            case SET_REPORT: {
+                /* A report shorter than its descriptor says would leave the
+                 * handler reading what the previous report left behind. */
+                uint8_t id = usb_device->value.low;
+                if (id >= 1 && id <= 5 && fits_buffer() &&
+                    usb_device->length > hid_report_sizes[id - 1]) {
+                    hid_pending_request = SET_REPORT;
+                    copy = hid_set_report;
+                }
                 break;
+            }
             default:
                 break;
         }

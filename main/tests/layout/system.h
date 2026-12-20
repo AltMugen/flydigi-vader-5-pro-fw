@@ -65,10 +65,13 @@ static inline void layout_system(void)
     OFFSET(TransportStats, accepted);
     OFFSET(UsbDevice, features);
     OFFSET(UsbDevice, index.low);
+    OFFSET(UsbDevice, length);
+    OFFSET(UsbDevice, request_type);
     OFFSET(UsbDevice, state);
     OFFSET(UsbDevice, transfer);
     OFFSET(UsbDevice, transfer.offset);
     OFFSET(UsbDevice, transfer.remaining);
+    OFFSET(UsbDevice, value.high);
     OFFSET(UsbDevice, value.low);
     OFFSET(UsbTransfer, offset);
 }

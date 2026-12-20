@@ -3,6 +3,10 @@
 
 const uint8_t hid_set_report_index[] = {0, 2, 4, 6, 7};
 
+/* Bytes in each feature report after its ID. */
+enum { POSITION_SIZE = 8, CHUNK_SIZE = 62, RECORD_SIZE = 12, ERASE_SIZE = 4, RESET_SIZE = 4 };
+const uint8_t hid_report_sizes[] = {POSITION_SIZE, CHUNK_SIZE, RECORD_SIZE, ERASE_SIZE, RESET_SIZE};
+
 const uint8_t device_descriptor[] = {
     18, 1, 0, 2, 0, 0, 0, 64, 0x83, 0x04, 0x20, 0x57, 0, 2, 1, 2, 3, 1,
 };
@@ -22,11 +26,11 @@ const uint8_t hid_report_descriptor[] = {
     1,
     0xa1,
     1,
-    FEATURE(1, 8),
-    FEATURE(2, 62),
-    FEATURE(3, 12),
-    FEATURE(4, 4),
-    FEATURE(5, 4),
+    FEATURE(1, POSITION_SIZE),
+    FEATURE(2, CHUNK_SIZE),
+    FEATURE(3, RECORD_SIZE),
+    FEATURE(4, ERASE_SIZE),
+    FEATURE(5, RESET_SIZE),
     0xc0,
 };
 

@@ -6,6 +6,7 @@
 extern const uint8_t device_descriptor[18], config_descriptor[27], hid_report_descriptor[103];
 extern const uint8_t manufacturer_descriptor[18], product_descriptor[44], language_descriptor[4];
 extern const uint8_t hid_set_report_index[5];
+extern const uint8_t hid_report_sizes[5];
 extern uint8_t usb_serial[26];
 
 enum { GET_REPORT = 1, SET_REPORT = 9, HID_DESCRIPTOR = 0x21, REPORT_DESCRIPTOR = 0x22 };

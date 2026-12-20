@@ -340,14 +340,38 @@ def check_update(fw, binary):
     fw.stub(sym("FLASH_WaitForLastOperation"), lambda timeout: 4, 1)
     buffer, pending = sym("hid_report_buffer"), sym("hid_pending_request")
 
+    def setup(kind, request, report, length):
+        write(fw, DEVICE + field("UsbDevice.request_type"), kind, 1)
+        write(fw, DEVICE + field("UsbDevice.value.low"), report, 1)
+        write(fw, DEVICE + field("UsbDevice.value.high"), 3, 1)
+        write(fw, DEVICE + field("UsbDevice.length"), length, 2)
+        return fw.call(sym("hid_data_setup"), request)
+
     def send(report):
-        fw.cpu.mem_write(buffer, report)
-        write(fw, pending, 9, 1)
+        # The flasher pads every feature report to 63 bytes.
+        assert setup(0x21, 9, report[0], 63) == 0
+        fw.cpu.mem_write(buffer, report.ljust(63, b"\0"))
         fw.call(sym("hid_status_in"))
+        assert not read(fw, pending, 1)
 
     def get(index):
-        fw.call(read(fw, sym("hid_features") + 4 * index) & ~1, buffer + 1)
+        assert setup(0xa1, 1, (index + 1) // 2, 63) == 0
         return bytes(fw.cpu.mem_read(buffer + 1, 62))
+
+    # A request is refused at SETUP when its length cannot be right: longer than the
+    # buffer, which includes the 0xffff that would lock endpoint 0, or shorter than
+    # the report, which would run the handler on the previous report's bytes.
+    for report, body in enumerate((8, 62, 12, 4, 4), 1):
+        for length in (1, body, body + 1, 63, 128, 129, 0xffff):
+            write(fw, pending, 0, 1)
+            accepted = body < length <= 128
+            assert (setup(0x21, 9, report, length) == 0) == accepted
+            assert read(fw, pending, 1) == (9 if accepted else 0)
+    for report in (0, 6):
+        assert setup(0x21, 9, report, 63)
+    for length in (129, 0xffff):
+        assert setup(0xa1, 1, 2, length)
+    write(fw, pending, 0, 1)
 
     rewind = bytes([1]) + bytes(8)
     send(rewind)
