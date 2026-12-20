@@ -77,6 +77,18 @@ uint8_t gyro_complete(const GyroCalibration *gyro)
 
 enum { SAMPLE_MS = 4, SKIP_SAMPLES = 50, STARTUP_SAMPLES = 50, STABLE_MS = 3000 };
 
+/* Without a bias the gyro reports nothing: the first samples after power-on
+ * go into an average that becomes the bias, unless a saved one was loaded
+ * before that. With a bias the samples go out corrected, and the bias
+ * follows the sensor whenever it lies still. The ready field holds which of
+ * the two it is. */
+typedef enum { GYRO_STARTUP, GYRO_TRACKING } GyroPhase;
+
+static inline GyroPhase gyro_phase(const GyroCalibration *gyro)
+{
+    return gyro->ready ? GYRO_TRACKING : GYRO_STARTUP;
+}
+
 static inline void clear_axes(int16_t *output)
 {
     if (output)
@@ -186,19 +198,22 @@ RAM_CODE void gyro_process(GyroCalibration *gyro, const int16_t *raw, const int1
         clear_axes(out_accel);
         return;
     }
-    if (!gyro->ready) {
-        clear_axes(filtered);
-        clear_axes(out_accel);
-        startup(gyro, raw, ms);
-    } else {
-        if (out_accel) {
-            for (unsigned i = 0; i < 3; ++i)
-                out_accel[i] = accel[i];
-        }
-        track_bias(gyro, raw, ms);
-        if (filtered) {
-            for (unsigned i = 0; i < 3; ++i)
-                filtered[i] = clamp_axis(raw[i] - gyro_round(gyro->bias_q8[i]));
-        }
+    switch (gyro_phase(gyro)) {
+        case GYRO_STARTUP:
+            clear_axes(filtered);
+            clear_axes(out_accel);
+            startup(gyro, raw, ms);
+            break;
+        case GYRO_TRACKING:
+            if (out_accel) {
+                for (unsigned i = 0; i < 3; ++i)
+                    out_accel[i] = accel[i];
+            }
+            track_bias(gyro, raw, ms);
+            if (filtered) {
+                for (unsigned i = 0; i < 3; ++i)
+                    filtered[i] = clamp_axis(raw[i] - gyro_round(gyro->bias_q8[i]));
+            }
+            break;
     }
 }
