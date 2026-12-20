@@ -3,7 +3,10 @@
 
 #include <stdint.h>
 
-enum { MONITOR_CHANNELS = 3 };
+/* Whose frames are counted: the exchange with the display board alone.
+ * Nothing in this firmware feeds the other two channels; the host reads
+ * MONITOR_SPARE in the runtime snapshot. */
+typedef enum { MONITOR_DISPLAY = 0, MONITOR_SPARE = 2, MONITOR_CHANNELS } MonitorChannel;
 
 /* What monitor_mode() takes. Every mode clears the counters first. The two
  * periodic modes count as MONITOR_COUNTING does and set
@@ -42,13 +45,14 @@ typedef struct {
 } MonitorReport;
 
 void monitor_init(void);
-/* Takes a MonitorMode. Any other value changes nothing. */
-void monitor_mode(uint8_t mode);
+/* A value that is no MonitorMode changes nothing. */
+void monitor_mode(MonitorMode mode);
 void monitor_update(uint32_t time);
-void monitor_sent(uint8_t channel);
-void monitor_received(uint8_t channel);
-/* Takes a MonitorError. Any other value is not counted. */
-void monitor_error(uint8_t channel, uint8_t error);
+/* A channel past MONITOR_CHANNELS is ignored. */
+void monitor_sent(MonitorChannel channel);
+void monitor_received(MonitorChannel channel);
+/* A value that is no MonitorError is not counted. */
+void monitor_error(MonitorChannel channel, MonitorError error);
 const MonitorReport *monitor_report(void);
 
 #endif

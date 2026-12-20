@@ -150,7 +150,7 @@ static void run_sequence(Inputs *inputs)
 void scheduler_bind(void)
 {
     monitor_init();
-    monitor_mode(1);
+    monitor_mode(MONITOR_COUNTING);
     load_settings();
 }
 

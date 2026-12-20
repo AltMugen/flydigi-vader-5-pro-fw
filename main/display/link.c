@@ -54,13 +54,13 @@ static bool slow_receive(void)
  * also makes the next pass send the display again. */
 static bool exchange(const CompanionOutput *output, BoardReport *report)
 {
-    monitor_sent(0);
+    monitor_sent(MONITOR_DISPLAY);
     if (!board_exchange(output, report, slow_receive())) {
-        monitor_error(0, 2);
+        monitor_error(MONITOR_DISPLAY, MONITOR_ERROR_EXCHANGE);
         display_invalidate();
         return false;
     }
-    monitor_received(0);
+    monitor_received(MONITOR_DISPLAY);
     return true;
 }
 
@@ -172,10 +172,10 @@ static bool take_output(Inputs *inputs, CompanionOutput *output)
 static void finish_upload(bool ok)
 {
     if (!ok) {
-        monitor_error(0, 2);
+        monitor_error(MONITOR_DISPLAY, MONITOR_ERROR_EXCHANGE);
     } else {
-        monitor_sent(0);
-        monitor_received(0);
+        monitor_sent(MONITOR_DISPLAY);
+        monitor_received(MONITOR_DISPLAY);
     }
 }
 

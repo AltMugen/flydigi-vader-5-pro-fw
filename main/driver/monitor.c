@@ -43,7 +43,7 @@ void monitor_init(void)
     memset(&monitor.counters, 0, sizeof monitor.counters);
 }
 
-void monitor_mode(uint8_t mode)
+void monitor_mode(MonitorMode mode)
 {
     switch (mode) {
         case MONITOR_OFF:
@@ -124,19 +124,19 @@ void monitor_update(uint32_t time)
     }
 }
 
-void monitor_sent(uint8_t channel)
+void monitor_sent(MonitorChannel channel)
 {
     if (monitor.counters.enabled && channel < MONITOR_CHANNELS)
         ++monitor.counters.channels[channel].sent;
 }
 
-void monitor_received(uint8_t channel)
+void monitor_received(MonitorChannel channel)
 {
     if (monitor.counters.enabled && channel < MONITOR_CHANNELS)
         ++monitor.counters.channels[channel].received;
 }
 
-void monitor_error(uint8_t channel, uint8_t error)
+void monitor_error(MonitorChannel channel, MonitorError error)
 {
     if (!monitor.counters.enabled || channel >= MONITOR_CHANNELS)
         return;

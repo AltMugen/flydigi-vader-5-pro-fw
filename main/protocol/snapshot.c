@@ -105,10 +105,6 @@ typedef struct __attribute__((packed)) {
 } RuntimeSnapshot;
 _Static_assert(sizeof(RuntimeSnapshot) == 24, "RuntimeSnapshot size");
 
-/* The link monitor's channels that the runtime snapshot reports. Only the
- * display board's is counted on; nothing in this firmware feeds the other. */
-enum { MONITOR_DISPLAY = 0, MONITOR_SPARE = 2 };
-
 typedef struct __attribute__((packed)) {
     uint8_t rx_depth, tx_depth, priority_depth;
     uint8_t id;
