@@ -1,4 +1,5 @@
 #include "indication.h"
+#include "base/util.h"
 #include "lighting/animation.h"
 #include "display.h"
 #include "driver/delay.h"
@@ -304,46 +305,21 @@ void clear_indication(void)
     status.override.command = OVERRIDE_CLEAR;
 }
 
-static void test_rgb(uint8_t color, uint8_t *red, uint8_t *green, uint8_t *blue)
-{
-    switch (color) {
-        default:
-            *red = 0;
-            *green = 0;
-            *blue = 0;
-            return;
-        case 1:
-            *red = 0;
-            *green = 255;
-            *blue = 0;
-            return;
-        case 2:
-            *red = 255;
-            *green = 0;
-            *blue = 0;
-            return;
-        case 3:
-            *red = 0;
-            *green = 0;
-            *blue = 255;
-            return;
-        case 4:
-            *red = 255;
-            *green = 255;
-            *blue = 255;
-            return;
-    }
-}
+/* The colours the factory test can ask for, by its colour number. Any other
+ * number switches the lights off. */
+static const Color test_colors[] = {
+    {0, 0, 0},       /* off */
+    {0, 255, 0},     /* green */
+    {255, 0, 0},     /* red */
+    {0, 0, 255},     /* blue */
+    {255, 255, 255}, /* white */
+};
 
 void test_color(uint8_t color)
 {
-    uint8_t red, blue, green;
-    test_rgb(color, &red, &green, &blue);
-    for (unsigned i = 0; i < LED_COUNT; ++i) {
-        status.test.colors[i].red = red;
-        status.test.colors[i].green = green;
-        status.test.colors[i].blue = blue;
-    }
+    Color shown = test_colors[color < ARRAY_SIZE(test_colors) ? color : 0];
+    for (unsigned i = 0; i < LED_COUNT; ++i)
+        status.test.colors[i] = shown;
     status.test.pending = 1;
 }
 
@@ -530,7 +506,7 @@ static void refresh_dock_colors(void)
         status.refresh.defer = delay - 1;
     } else {
         /* The controller takes the last ten colors of the 12-LED frame. */
-        send_colors(status.dock.frame + 2 * sizeof(Color), sizeof status.test.colors);
+        send_colors(status.dock.frame + 2 * sizeof(Color), LED_COUNT * sizeof(Color));
         status.refresh.pending = 0;
         status.refresh.defer = 0;
     }
