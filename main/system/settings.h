@@ -20,9 +20,7 @@ typedef struct {
 
 void load_settings(void);
 const Settings *settings(void);
-/* For live_records.c, which puts a changed record into use. */
-void settings_set_mode(uint8_t mode);
-void settings_set_slot(uint8_t slot);
+/* For update_global() in live_records.h, which the rest calls instead. */
 void settings_set_global(const GlobalConfig *config);
 /* An out-of-range selected slot becomes the first one. */
 void settings_clamp_slot(void);

@@ -194,37 +194,13 @@ def check_queries(fw):
 
 
 def check_record_updates(fw):
-    config, link = fw.call(sym("settings")), fw.call(sym("device_status"))
+    config = fw.call(sym("settings"))
     sticks, gyro, audio = (fw.call(sym(name)) for name in ("stick_record", "gyro_record", "haptic_profile"))
-    device = fw.call(sym("device_info"))
     events = []
     fw.stub(sym("write_queue_schedule"), lambda *args: events.append(args), 4)
     fw.stub(sym("startup_stage"), lambda: stage, 0)
     fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
     fw.stub(sym("signal_connected"), lambda: events.append("connected"), 0)
-    fw.stub(sym("set_lighting"), lambda data, size: events.append(("lights", data, size)), 2)
-    fw.stub(sym("lighting_data"), lambda: BUFFER + 544, 0)
-    fw.stub(sym("lighting_size"), lambda: 6, 0)
-    fw.stub(sym("post_link_ready"), lambda: events.append("ready"), 0)
-    fw.stub(sym("cache_replace"), lambda data, size: events.append(("cache", data, size)), 2)
-    fw.stub(sym("cache_active"), lambda: cached, 0)
-    fw.stub(sym("cache_slot"), lambda: 2, 0)
-    fw.stub(sym("cache_data"), lambda: BUFFER + 96, 0)
-    fw.stub(sym("cache_size"), lambda: 17, 0)
-    fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
-    fw.stub(sym("cache_schedule"), lambda slot, delay: events.append((slot, delay)), 2)
-
-    def update(key, size, delay, data=BUFFER):
-        events.clear()
-        fw.call(sym("update_record"), key, data, size, delay, limit=10000)
-
-    def queued(key):
-        # The record is written from its live copy.
-        if 12 <= key < 21:
-            return BUFFER + 544, 6
-        if 22 <= key < 30:
-            return audio, 32
-        return {21: (config + field("Settings.slot"), 1), 30: (config, 1)}[key]
 
     payload = bytes(range(4, 84))
     fw.cpu.mem_write(BUFFER, payload)
@@ -254,38 +230,23 @@ def check_record_updates(fw):
             assert events == (["mapping"] + (["connected"] if bits == 0x21 else []) +
                               ([] if delay is None else [(31, shared, 80, delay)]))
 
-    for key in range(3, 256):
-        cached = 1
-        update(key, 1, 70)
-        expected = []
-        if 3 <= key < 12:
-            expected.extend([("cache", BUFFER, 1), (2, BUFFER + 96, 17), (2, 70)])
-        elif key <= 30:
-            if 12 <= key < 21:
-                expected.extend([("lights", BUFFER, 1), "ready"])
-            if key == 21:
-                expected.append("mapping")
-                assert fw.cpu.mem_read(config + field("Settings.slot"), 1) == b"\x04"
-            if key == 30:
-                assert fw.cpu.mem_read(config, 1) == fw.cpu.mem_read(link + field("DeviceStatus.mode"), 1) == b"\x02"
-            expected.append((key, *queued(key), 70))
-        assert events == expected
-
-    cached = 0
-    update(3, 0, 65535, 0)
-    assert events == [(2, 65535)]
-    for size in (0, 31, 32, 33):
-        old = b"!" * 32
-        fw.cpu.mem_write(audio, old)
-        update(22, size, 65535)
-        assert fw.cpu.mem_read(audio, 32) == (payload[:size] + old[size:] if size <= 32 else old)
-        assert not events
-
-    for i in range(8):
-        fw.cpu.mem_write(WRITES + 16 * i, struct.pack("<B3xIHHB3x", 22 + i, audio, 32, 70, 1))
-    update(25, 0, 65535, 0)
-    assert fw.cpu.mem_read(WRITES, 128)[12::16] == bytes([1, 1, 1, 0, 1, 1, 1, 1])
-    print("Record update dispatch, partial copies and volatile changes passed")
+    fw.cpu.mem_write(config + field("Settings.slot"), b"\3")
+    fw.stub(sym("refresh_haptics"), lambda group: events.append(("refresh", group)), 1)
+    events.clear()
+    fw.cpu.mem_write(audio, b"!" * 32)
+    fw.call(sym("save_haptic_profile"), BUFFER)
+    assert fw.cpu.mem_read(audio, 32) == payload[:32]
+    assert events == [(25, audio, 32, 30000)]
+    # A trigger type is saved at once, and only when it is a new one.
+    fw.cpu.mem_write(audio, bytes(32))
+    for side, kind, changes in ((0, 5, True), (0, 5, False), (1, 3, True), (2, 1, False), (0, 6, False)):
+        events.clear()
+        before = bytes(fw.cpu.mem_read(audio, 32))
+        fw.call(sym("set_trigger_type"), side, kind)
+        after = bytes(fw.cpu.mem_read(audio, 32))
+        assert sum(old != new for old, new in zip(before, after)) == changes
+        assert events == ([(25, audio, 32, 0), ("refresh", 1)] if changes else [])
+    print("Record updates, save policies and trigger type changes passed")
 
 
 def check_resets(fw):
@@ -471,11 +432,12 @@ def check_changes(fw):
 
     saves = []
     fw.stub(SAVE, lambda key, data, size: saves.append((key, data, size)), 3)
-    for key in range(22, 30):
-        fw.call(SCHEDULE, key, BUFFER, 8, 100)
-    fw.call(SCHEDULE, 31, BUFFER, 1, 0)
-    fw.call(SCHEDULE, 24, BUFFER, 1, 25)
     audio = fw.call(sym("haptic_profile"))
+    enqueue = sym("write_queue_schedule")
+    for key in range(22, 30):
+        fw.call(enqueue, key, audio, 32, 100)
+    fw.call(enqueue, 31, BUFFER, 1, 0)
+    fw.call(enqueue, 24, audio, 32, 25)
     for i in range(8):
         record = fw.cpu.mem_read(WRITES + i * 16, 16)
         assert struct.unpack("<B3xIHHB3x", record) == (22 + i, audio, 32, 25 if i == 2 else 100, 1)

@@ -2,7 +2,6 @@
 #include "system/device.h"
 #include "system/stage.h"
 #include "system/settings.h"
-#include "system/status.h"
 #include "system/write_queue.h"
 #include "display/indication.h"
 #include "haptics/notify.h"
@@ -17,7 +16,6 @@
 #include "profile/cache.h"
 #include "profile/current.h"
 #include "profile/records.h"
-#include "protocol/modes.h"
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
 #include "storage/records.h"
@@ -100,17 +98,9 @@ void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay
             data = lighting_data();
             size = lighting_size();
             break;
-        case KEY_MODE:
-            data = &settings()->mode;
-            size = sizeof(settings()->mode);
-            break;
         case KEY_SLOT:
             data = &settings()->slot;
             size = sizeof(settings()->slot);
-            break;
-        case KEY_AUDIO ... KEY_MODE - 1:
-            data = &live.haptics;
-            size = sizeof(live.haptics);
             break;
         default:
             break;
@@ -149,6 +139,17 @@ void update_global(const GlobalConfig *config, SavePolicy save)
     save_live(KEY_GLOBAL, &settings()->global, sizeof(settings()->global), save, SAVE_DELAY);
 }
 
+/* An edit from the host is written half a minute after the last one. */
+enum { HAPTICS_SAVE_DELAY = 30000 };
+
+/* Makes the profile the selected slot's. */
+static void update_haptics(const HapticProfile *profile, SavePolicy save)
+{
+    uint8_t key = KEY_AUDIO + settings()->slot;
+    live.haptics = *profile;
+    save_live(key, &live.haptics, sizeof(live.haptics), save, HAPTICS_SAVE_DELAY);
+}
+
 enum { NO_SAVE = UINT16_MAX };
 
 void enqueue_mapping(void)
@@ -166,56 +167,9 @@ static int enqueue_active_mapping(void)
     return 0;
 }
 
-void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
-{
-    const uint8_t *bytes = data;
-    switch (key) {
-        case KEY_MAPPING ... KEY_LIGHTING - 1:
-            if (data && size)
-                cache_replace(data, size);
-            enqueue_active_mapping();
-            cache_schedule(cache_slot(), delay);
-            break;
-        case KEY_LIGHTING ... KEY_SLOT - 1:
-            set_lighting(data, size, device_info()->model);
-            post_link_ready();
-            if (delay != NO_SAVE)
-                schedule_write(key, data, size, delay);
-            break;
-        case KEY_SLOT:
-            if (data && size >= sizeof(settings()->slot)) {
-                settings_set_slot(*bytes);
-                notify_mapping();
-            }
-            if (delay != NO_SAVE)
-                schedule_write(key, data, size, delay);
-            break;
-        case KEY_AUDIO ... KEY_MODE - 1:
-            if (data && size <= sizeof(live.haptics))
-                memcpy(&live.haptics, data, size);
-            if (delay != NO_SAVE)
-                schedule_write(key, data, size, delay);
-            else
-                write_queue_cancel(key);
-            break;
-        case KEY_MODE:
-            if (data && size >= sizeof(settings()->mode)) {
-                uint8_t mode = normalize_mode(*bytes);
-                settings_set_mode(mode);
-                status_mode(mode);
-            }
-            if (delay != NO_SAVE)
-                schedule_write(key, data, size, delay);
-            break;
-        default:
-            break;
-    }
-}
-
-/* An edit from the host is written half a minute after the last one. */
 void save_haptic_profile(const HapticProfile *profile)
 {
-    update_record(KEY_AUDIO + settings()->slot, profile, sizeof(*profile), 30000);
+    update_haptics(profile, SAVE_LATER);
 }
 
 void set_trigger_type(uint8_t side, uint8_t type)
@@ -224,8 +178,9 @@ void set_trigger_type(uint8_t side, uint8_t type)
         return;
     if (live.haptics.presets[side].type == type)
         return;
-    live.haptics.presets[side].type = type;
-    update_record(KEY_AUDIO + settings()->slot, &live.haptics, sizeof(live.haptics), 0);
+    HapticProfile profile = live.haptics;
+    profile.presets[side].type = type;
+    update_haptics(&profile, SAVE_NOW);
     refresh_haptics(1);
 }
 

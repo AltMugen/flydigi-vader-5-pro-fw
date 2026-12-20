@@ -125,16 +125,6 @@ const Settings *settings(void)
     return &state.config;
 }
 
-void settings_set_mode(uint8_t mode)
-{
-    state.config.mode = mode;
-}
-
-void settings_set_slot(uint8_t slot)
-{
-    state.config.slot = slot;
-}
-
 void settings_set_global(const GlobalConfig *config)
 {
     state.config.global = *config;

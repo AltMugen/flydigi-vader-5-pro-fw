@@ -27,10 +27,8 @@ void update_gyro(const GyroRecord *record);
 /* Puts the settings every slot shares into use, for the modules that follow
  * them too, and saves them. */
 void update_global(const GlobalConfig *config, SavePolicy save);
-/* Puts a record into use and queues its write to flash after `delay` passes
- * of the device task; UINT16_MAX means it is not written. `key` is a
- * RecordId. */
-void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay);
+/* Queues the write of a record after `delay` passes of the device task. `key`
+ * is a RecordId. */
 void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay);
 /* Hands the cached mapping to the mapping engine. */
 void enqueue_mapping(void);

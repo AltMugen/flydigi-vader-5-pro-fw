@@ -451,7 +451,7 @@ def check_motor_commands(fw):
     def save(key, address, size, delay):
         calls.append((key, bytes(fw.cpu.mem_read(address, size)), delay))
 
-    fw.stub(sym("update_record"), save, 4)
+    fw.stub(sym("write_queue_schedule"), save, 4)
 
     def send(area, channel, mode, size):
         fw.cpu.mem_write(BUFFER + 128, bytes((area, channel, mode)) + payload)
