@@ -121,7 +121,7 @@ void companion_reports_update(Inputs *inputs)
         if (controls->imu_valid) {
             out.gyro[0] = inputs->gyro[2];
             out.gyro[1] = inputs->gyro[1];
-            out.gyro[2] = -inputs->gyro[0];
+            out.gyro[2] = (int16_t)(-inputs->gyro[0]);
             out.accel[0] = inputs->accel[1];
             out.accel[1] = inputs->accel[0];
             out.accel[2] = inputs->accel[2];

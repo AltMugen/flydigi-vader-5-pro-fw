@@ -248,7 +248,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
             entry.binding.action.extra = 0;
     }
 
-    int bytes = XMUL_ACTIVATOR + 1 + stride;
+    int bytes = (int)(XMUL_ACTIVATOR + 1 + stride);
     if (used + bytes > sizeof scratch)
         return NO_SPACE;
     memcpy(scratch + used, &entry, bytes);
@@ -309,7 +309,7 @@ static int find_curves(const uint8_t *data, unsigned size, unsigned *result)
         *result = XMUL_LAYERS;
     } else {
         unsigned offset = XMUL_LAYERS;
-        int stride = action_size(version);
+        int stride = (int)action_size(version);
         for (int i = 0; i < count; ++i) {
             unsigned payload = offset + XMUL_LAYER;
             if (payload > size)

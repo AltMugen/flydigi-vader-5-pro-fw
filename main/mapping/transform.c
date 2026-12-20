@@ -9,7 +9,7 @@ static inline int16_t axis_direction(int16_t value, bool invert)
 {
     if (!invert)
         return value;
-    return value == INT16_MIN ? INT16_MAX : -value;
+    return value == INT16_MIN ? INT16_MAX : (int16_t)(-value);
 }
 
 /* Scale both components by the same Q12 factor. The curve still sees
@@ -27,8 +27,8 @@ static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp, 
 
     if (radius) {
         uint32_t scale = ((uint32_t)mapped << 12) / radius;
-        dx = ((int64_t)x * scale) >> 12;
-        dy = ((int64_t)y * scale) >> 12;
+        dx = (int32_t)(((int64_t)x * scale) >> 12);
+        dy = (int32_t)(((int64_t)y * scale) >> 12);
     }
 
     if (invert_x)
@@ -45,8 +45,8 @@ static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp, 
     if (dy > INT16_MAX)
         dy = INT16_MAX;
 
-    *out_x = dx;
-    *out_y = dy;
+    *out_x = (int16_t)dx;
+    *out_y = (int16_t)dy;
 }
 
 static inline void map_stick(const StickCurve *stick, const AxisPair *input, int16_t *out_x,
@@ -147,7 +147,7 @@ static inline void apply_gyro(const GyroCurve *gyro, GyroState *state)
             else if (gyro->options.target == MOTION_RIGHT)
                 clamp = curves.right.options.clamp;
 
-            radial(&gyro->curve, x, state->sample.y, clamp, gyro->invert.x, gyro->invert.y,
+            radial(&gyro->curve, (int16_t)x, state->sample.y, clamp, gyro->invert.x, gyro->invert.y,
                    &state->stick_x, &state->stick_y);
             state->dx = 0;
             state->dy = 0;

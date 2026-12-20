@@ -94,7 +94,7 @@ static int interpolate_band(const RumbleBand *bands, uint8_t count, uint8_t leve
         if (level >= band->first && level <= band->last) {
             float t = 0;
             if (band->last > band->first)
-                t = (float)(level - band->first) / (band->last - band->first);
+                t = (float)(level - band->first) / (float)(band->last - band->first);
             out->hz = band->min_hz + t * (band->max_hz - band->min_hz);
             out->gain = band->min_gain + t * (band->max_gain - band->min_gain);
             out->flags = band->flags;

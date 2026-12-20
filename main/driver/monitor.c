@@ -77,8 +77,8 @@ static void update_channel(Channel *c)
     if (monitor.seconds)
         c->average = sent / monitor.seconds;
     if (received) {
-        c->success_percent = (received - failed) * 100.0f / received;
-        c->error_percent = failed * 100.0f / received;
+        c->success_percent = (float)(received - failed) * 100.0f / (float)received;
+        c->error_percent = (float)failed * 100.0f / (float)received;
     }
 
     c->last_sent = sent;
@@ -150,7 +150,7 @@ const MonitorReport *monitor_report(void)
         report.channels[i].sent_rate = c->sent_rate;
         report.channels[i].received_rate = c->received_rate;
         report.channels[i].error_rate = c->error_rate;
-        report.channels[i].success_percent_x100 = c->success_percent * 100.0f;
+        report.channels[i].success_percent_x100 = (uint16_t)(c->success_percent * 100.0f);
         report.channels[i].peak = c->peak;
         report.channels[i].average = c->average;
     }

@@ -14,10 +14,10 @@ static bool clipped(uint16_t magnitude)
 
 static inline uint16_t amplitude(uint8_t sample)
 {
-    int16_t centered = sample - 128;
+    int16_t centered = (int16_t)(sample - 128);
     int16_t magnitude;
     if (centered < 0) {
-        magnitude = -centered;
+        magnitude = (int16_t)(-centered);
     } else {
         magnitude = centered;
     }

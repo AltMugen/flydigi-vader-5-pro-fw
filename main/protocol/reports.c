@@ -55,7 +55,7 @@ void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4], uin
 
 static int pressed(const Buttons *buttons, enum Button key)
 {
-    return buttons->bytes[key / 8] & (1u << (key % 8));
+    return (int)(buttons->bytes[key / 8] & (1u << (key % 8)));
 }
 
 /* The radio forwards this EE 10 payload to the receiver. Mouse movement
@@ -163,10 +163,10 @@ uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
         return 0;
     const Controls *controls = &inputs->controls;
     uint8_t raw = raw_axes_enabled();
-    int16_t lx = raw ? inputs->axes.lx : controls->sticks[0];
-    int16_t ly = raw ? inputs->axes.ly : controls->sticks[1];
-    int16_t rx = raw ? inputs->axes.rx : controls->sticks[2];
-    int16_t ry = raw ? inputs->axes.ry : controls->sticks[3];
+    int16_t lx = raw ? (int16_t)inputs->axes.lx : controls->sticks[0];
+    int16_t ly = raw ? (int16_t)inputs->axes.ly : controls->sticks[1];
+    int16_t rx = raw ? (int16_t)inputs->axes.rx : controls->sticks[2];
+    int16_t ry = raw ? (int16_t)inputs->axes.ry : controls->sticks[3];
     memset(frame, 0, REPORT_SIZE);
     frame[0] = 0x5a;
     frame[1] = 0xa5;

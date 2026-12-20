@@ -96,7 +96,7 @@ static inline void hold_motion(int16_t *accel, int16_t *gyro)
             if (value > 0)
                 recovery.gyro[i] -= value > 300 ? 300 : value;
             else if (value < 0)
-                recovery.gyro[i] += value < -300 ? 300 : -value;
+                recovery.gyro[i] += value < -300 ? 300 : (int16_t)(-value);
         }
         memcpy(accel, last_accel, sizeof last_accel);
         memcpy(gyro, recovery.gyro, sizeof last_gyro);
@@ -117,12 +117,12 @@ static int decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
     int error = VALID;
 
     if ((raw[0] & MOTION_READY) == MOTION_READY) {
-        accel[0] = sample(raw + 1) / 2;
-        accel[1] = sample(raw + 3) / 2;
-        accel[2] = sample(raw + 5) / 2;
-        gyro[0] = sample(raw + 7) / 4;
-        gyro[1] = sample(raw + 9) / 4;
-        gyro[2] = sample(raw + 11) / 4;
+        accel[0] = (int16_t)(sample(raw + 1) / 2);
+        accel[1] = (int16_t)(sample(raw + 3) / 2);
+        accel[2] = (int16_t)(sample(raw + 5) / 2);
+        gyro[0] = (int16_t)(sample(raw + 7) / 4);
+        gyro[1] = (int16_t)(sample(raw + 9) / 4);
+        gyro[2] = (int16_t)(sample(raw + 11) / 4);
     } else {
         error = NOT_READY;
     }

@@ -22,7 +22,7 @@ static inline int32_t smooth(int32_t sample, int32_t previous)
         value = INT32_MAX;
     if (value < INT32_MIN)
         value = INT32_MIN;
-    return value;
+    return (int32_t)value;
 }
 
 /* Initialize on the first sample. Small changes have a 10% weight, while

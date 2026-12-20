@@ -178,7 +178,7 @@ static uint8_t inject_mapping(uint8_t op, const uint8_t *data, uint8_t size, uin
         state.dx = (int8_t)data[6];
         state.dy = (int8_t)data[7];
         if (size >= 12)
-            state.wheel = data[11];
+            state.wheel = (int8_t)data[11];
         state.consumer_keys = data[8];
         state.system_bytes[0] = data[9];
         state.system_bytes[1] = data[10];

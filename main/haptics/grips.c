@@ -78,7 +78,7 @@ static uint8_t level_sample(uint8_t level, uint32_t *phase)
         *phase = 0;
         return 128;
     }
-    float gain = ((uint32_t)level / 255.0f) * 0.18f;
+    float gain = ((float)level / 255.0f) * 0.18f;
     if (gain < 0.04f)
         gain = 0.04f;
     return (render_wave(0, 80.0f, gain, 2000, phase) + 32768) >> 8;

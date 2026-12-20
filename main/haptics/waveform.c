@@ -87,7 +87,7 @@ static int16_t sine(uint32_t phase)
 {
     unsigned quadrant = phase >> 30;
     unsigned index = (phase >> 22) & 255;
-    int fraction = (phase >> 14) & 252;
+    int fraction = (int)((phase >> 14) & 252);
     int16_t a, b;
     switch (quadrant) {
         case 0:
@@ -99,27 +99,27 @@ static int16_t sine(uint32_t phase)
             b = quarter_sine[255 - index];
             break;
         case 2:
-            a = -quarter_sine[index];
-            b = -quarter_sine[index + 1];
+            a = (int16_t)(-quarter_sine[index]);
+            b = (int16_t)(-quarter_sine[index + 1]);
             break;
         default:
-            a = -quarter_sine[256 - index];
-            b = -quarter_sine[255 - index];
+            a = (int16_t)(-quarter_sine[256 - index]);
+            b = (int16_t)(-quarter_sine[255 - index]);
             break;
     }
-    return a + (((b - a) * fraction) >> 8);
+    return (int16_t)(a + (((b - a) * fraction) >> 8));
 }
 
 static int16_t carrier(const int16_t *table, unsigned length, uint32_t phase)
 {
     uint32_t position = phase * length;
     unsigned index = position >> 16;
-    int fraction = position & 0xffff;
+    int fraction = (int)(position & 0xffff);
     unsigned next = index + 1;
     if (next >= length)
         next = 0;
     int16_t a = table[index], b = table[next];
-    return a + (((b - a) * fraction) >> 16);
+    return (int16_t)(a + (((b - a) * fraction) >> 16));
 }
 
 int16_t wave_sample(uint8_t shape, uint32_t phase)
@@ -131,12 +131,12 @@ int16_t wave_sample(uint8_t shape, uint32_t phase)
         case 1:
             return cycle & 0x80000000 ? -32767 : 32767;
         case 2:
-            return (uint16_t)phase - 32768;
+            return (int16_t)((uint16_t)phase - 32768);
         case 3: {
             uint32_t ramp = phase & 65535;
             if (ramp & 0x8000)
                 ramp = 65535 - ramp;
-            return (ramp - 16384) * 2;
+            return (int16_t)((ramp - 16384) * 2);
         }
         default:
             break;
@@ -174,9 +174,9 @@ int16_t render_wave(uint8_t shape, float hz, float gain, uint32_t rate, uint32_t
         gain = 0;
     if (gain > 1)
         gain = 1;
-    int amplitude = gain * 32767;
+    int amplitude = (int)(gain * 32767);
     int sample = wave_sample(shape, *phase);
-    uint32_t increment = hz * 65536 / rate;
+    uint32_t increment = (uint32_t)(hz * 65536 / (float)rate);
     *phase += increment ? increment : 1;
-    return (sample * amplitude) >> 15;
+    return (int16_t)((sample * amplitude) >> 15);
 }

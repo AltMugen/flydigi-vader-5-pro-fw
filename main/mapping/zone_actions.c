@@ -73,7 +73,7 @@ static inline int8_t clip_movement(int16_t value)
         return INT8_MAX;
     if (value < INT8_MIN)
         return INT8_MIN;
-    return value;
+    return (int8_t)value;
 }
 
 static inline bool stick_active(const uint16_t *active, uint8_t i)
@@ -116,8 +116,8 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y, uint16_t 
             if (active && (*active & (1u << i)))
                 was_moving = true;
             if (inside[i]) {
-                dx += zone->action.x;
-                dy += zone->action.y;
+                dx = (int16_t)(dx + zone->action.x);
+                dy = (int16_t)(dy + zone->action.y);
                 moving = true;
             }
         }

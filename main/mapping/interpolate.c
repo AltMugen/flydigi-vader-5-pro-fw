@@ -38,7 +38,7 @@ static inline uint8_t interpolate_feedback(const Curve8 *curve, uint8_t value)
         return y[i];
 
     int32_t delta = value - x[i];
-    int32_t result = y[i] + (((int64_t)delta * curve->slope[i]) >> 16);
+    int32_t result = (int32_t)(y[i] + (((int64_t)delta * curve->slope[i]) >> 16));
     if (result < 0)
         return 0;
     if (result > UINT8_MAX)
@@ -97,7 +97,7 @@ RAM_CODE uint16_t eval_curve(uint16_t value, const Curve *curve, int clamp)
         }
     }
     int32_t delta = value - x[i];
-    int32_t result = y[i] + (((int64_t)delta * curve->slope[i]) >> 16);
+    int32_t result = (int32_t)(y[i] + (((int64_t)delta * curve->slope[i]) >> 16));
     if (result < 0)
         return 0;
     if (result > UINT16_MAX)

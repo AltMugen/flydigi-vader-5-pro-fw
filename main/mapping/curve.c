@@ -66,7 +66,7 @@ void calc_slopes(Curve *curve)
     for (uint8_t i = 0; i < (uint8_t)(count - 1); ++i) {
         int32_t dx = x[i + 1] - x[i];
         int32_t dy = y[i + 1] - y[i];
-        curve->slope[i] = dx ? (int64_t)dy * 65536 / dx : 0;
+        curve->slope[i] = dx ? (int32_t)((int64_t)dy * 65536 / dx) : 0;
     }
     for (uint8_t i = (uint8_t)(count - 1); i < 3; ++i)
         curve->slope[i] = 0;

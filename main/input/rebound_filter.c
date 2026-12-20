@@ -96,7 +96,7 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
     *crossing = 0;
     if (square <= CENTER_SQ && previous > CENTER_SQ) {
         stick->crossing_speed = 0;
-        stick->crossing_radius = estimate_root((uint32_t)square);
+        stick->crossing_radius = (int32_t)estimate_root((uint32_t)square);
         *crossing = 1;
         return 'C';
     }
@@ -108,7 +108,7 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
         if (cross_x || cross_y) {
             uint32_t nearest = closest_square(stick->x, stick->y, x, y);
             if (nearest <= CENTER_SQ) {
-                stick->crossing_radius = nearest ? estimate_nonzero(nearest) : 0;
+                stick->crossing_radius = nearest ? (int32_t)estimate_nonzero(nearest) : 0;
                 *crossing = 1;
                 return 'X';
             }
@@ -350,8 +350,8 @@ static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *ou
                                   uint16_t ms)
 {
     uint16_t shift = release_shift(stick->release_ms);
-    *out_x = x >> shift;
-    *out_y = y >> shift;
+    *out_x = (int16_t)(x >> shift);
+    *out_y = (int16_t)(y >> shift);
     release_tick(stick, ms);
 }
 
@@ -390,7 +390,7 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     int vx = (x - stick->x) / ms;
     int vy = (y - stick->y) / ms;
     uint32_t velocity = distance_sq(vx, vy);
-    stick->speed = velocity ? estimate_nonzero(velocity) : 0;
+    stick->speed = velocity ? (int32_t)estimate_nonzero(velocity) : 0;
 
     uint8_t started = 0;
     if (crossing)
@@ -402,21 +402,21 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     if (active) {
         update_gate(stick, square, radius, x, y, crossing, started, ms, label);
         if (stick->active) {
-            *out_x = x >> 6;
-            *out_y = y >> 6;
+            *out_x = (int16_t)(x >> 6);
+            *out_y = (int16_t)(y >> 6);
         } else {
             uint16_t shift = 0;
             if (stick->release_ms)
                 shift = release_shift(stick->release_ms);
-            *out_x = x >> shift;
-            *out_y = y >> shift;
+            *out_x = (int16_t)(x >> shift);
+            *out_y = (int16_t)(y >> shift);
             release_tick(stick, ms);
         }
     } else if (stick->release_ms) {
         release_sample(stick, x, y, out_x, out_y, ms);
     } else {
-        *out_x = x;
-        *out_y = y;
+        *out_x = (int16_t)x;
+        *out_y = (int16_t)y;
         stick->free_x = x;
         stick->free_y = y;
         stick->held_ms = 0;
@@ -425,8 +425,8 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     }
 
     stick->radius_sq = square;
-    stick->x = x;
-    stick->y = y;
+    stick->x = (int16_t)x;
+    stick->y = (int16_t)y;
     *gated = active;
 }
 

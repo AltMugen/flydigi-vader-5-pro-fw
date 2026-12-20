@@ -20,12 +20,12 @@ static inline int has_output(const MappingResult *result)
 static inline void apply_overrides(MappingResult *out)
 {
     if (out->force_left) {
-        out->sticks[0] = out->analog.left_stick[0] * 256;
-        out->sticks[1] = out->analog.left_stick[1] * 256;
+        out->sticks[0] = (int16_t)(out->analog.left_stick[0] * 256);
+        out->sticks[1] = (int16_t)(out->analog.left_stick[1] * 256);
     }
     if (out->force_right) {
-        out->sticks[2] = out->analog.right_stick[0] * 256;
-        out->sticks[3] = out->analog.right_stick[1] * 256;
+        out->sticks[2] = (int16_t)(out->analog.right_stick[0] * 256);
+        out->sticks[3] = (int16_t)(out->analog.right_stick[1] * 256);
     }
     if (out->force_lt)
         out->lt = out->analog.left_trigger;
@@ -72,9 +72,9 @@ RAM_CODE void merge_actions(MappingRuntime *rt, MappingResult *out)
         out->has_feedback = true;
     }
     if (have_mouse) {
-        int16_t dx = out->mouse.dx + mouse.dx;
-        int16_t dy = out->mouse.dy + mouse.dy;
-        int16_t wheel = out->mouse.wheel + mouse.wheel;
+        int16_t dx = (int16_t)(out->mouse.dx + mouse.dx);
+        int16_t dy = (int16_t)(out->mouse.dy + mouse.dy);
+        int16_t wheel = (int16_t)(out->mouse.wheel + mouse.wheel);
         out->mouse.dx = clamp_mouse(dx);
         out->mouse.dy = clamp_mouse(dy);
         out->mouse.wheel = clamp_mouse(wheel);

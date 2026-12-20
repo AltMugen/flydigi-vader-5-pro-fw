@@ -79,7 +79,7 @@ int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t
         movement = current - edge;
         *center += movement;
     } else {
-        int32_t step = margin / 48;
+        int32_t step = (int32_t)(margin / 48);
         step = step > 1 ? step : 1;
         int32_t drift = current - anchor;
         int32_t negative = -step;
@@ -99,5 +99,5 @@ int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t
         *fraction = 0;
         pixels = pixels < 0 ? INT8_MIN : INT8_MAX;
     }
-    return pixels;
+    return (int8_t)pixels;
 }

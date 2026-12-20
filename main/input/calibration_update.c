@@ -170,19 +170,20 @@ static inline int trigger_position(int value, int finish, int start)
         value = high;
     int travel = value - low - LOWER_MARGIN;
     if (travel > 0)
-        position = travel >= span ? 255 : (unsigned)travel * 255 / span;
+        position = travel >= span ? 255 : (int)((unsigned)travel * 255 / span);
     return inverted ? 255 - position : position;
 }
 
 static inline int16_t invert_axis(int16_t value)
 {
-    return value == INT16_MIN ? INT16_MAX : -value;
+    return value == INT16_MIN ? INT16_MAX : (int16_t)(-value);
 }
 
 static inline void process_axes(Inputs *inputs, uint16_t ms)
 {
     Controls *out = &inputs->controls;
-    int16_t sticks[4] = {inputs->axes.lx, inputs->axes.ly, inputs->axes.rx, inputs->axes.ry};
+    int16_t sticks[4] = {(int16_t)inputs->axes.lx, (int16_t)inputs->axes.ly,
+                         (int16_t)inputs->axes.rx, (int16_t)inputs->axes.ry};
     int16_t filtered[4] = {0};
     uint8_t idle[2] = {1, 1};
 

@@ -3,7 +3,7 @@
 int8_t mouse_delta(int16_t *sum, int8_t delta)
 {
     if (delta) {
-        *sum += delta;
+        *sum = (int16_t)(*sum + delta);
         int16_t steps = 0;
         if (*sum >= 20) {
             do {
@@ -20,7 +20,7 @@ int8_t mouse_delta(int16_t *sum, int8_t delta)
             return INT8_MAX;
         if (steps < INT8_MIN)
             return INT8_MIN;
-        return steps;
+        return (int8_t)steps;
     }
     *sum = 0;
     return 0;

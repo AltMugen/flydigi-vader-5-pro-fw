@@ -469,7 +469,8 @@ void shortcuts_update(uint32_t elapsed, Inputs *inputs)
         inputs->controls.sticks[2],
         inputs->controls.sticks[3],
     };
-    if (remap_update(&inputs->controls.buttons, sticks, inputs->controls.axes_valid, elapsed)) {
+    if (remap_update(&inputs->controls.buttons, sticks, inputs->controls.axes_valid,
+                     (int)elapsed)) {
         memset(combos.press, 0, sizeof combos.press);
         combos.previous_count = count;
         return;

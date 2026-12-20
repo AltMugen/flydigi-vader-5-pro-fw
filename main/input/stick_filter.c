@@ -37,13 +37,15 @@ static inline int16_t scale_axis(const StickCalibration *cal, unsigned i, int32_
     if (delta >= 0) {
         if (above < 1)
             above = 1;
-        int32_t scaled = (uint32_t)delta * INT16_MAX / above;
-        return scaled > INT16_MAX ? INT16_MAX : scaled;
+        int32_t scaled = (int32_t)((uint32_t)delta * INT16_MAX / above);
+        /* With an explicit cast GCC 12 compares unsigned here, which differs
+         * for a quotient above INT32_MAX. The implicit conversion stays. */
+        return scaled > INT16_MAX ? INT16_MAX : scaled; // NOLINT(bugprone-narrowing-conversions)
     }
     if (below < 1)
         below = 1;
     uint32_t scaled = (uint32_t)-delta * 32768 / below;
-    return scaled > 32768 ? INT16_MIN : -(int32_t)scaled;
+    return scaled > 32768 ? INT16_MIN : (int16_t)(-(int32_t)scaled);
 }
 
 static bool update_center(StickCalibration *cal, unsigned i, int32_t span)

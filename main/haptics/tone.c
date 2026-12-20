@@ -32,8 +32,8 @@ static uint32_t phase_step(uint32_t hz)
 
 static void set_period(Tone *tone, float hz)
 {
-    tone->burst = (int)(tones.rate * 2 / 60.0f);
-    int gap = (int)((60.0f / hz - 1.0f) * tone->burst + 0.5f);
+    tone->burst = (int)((float)(tones.rate * 2) / 60.0f);
+    int gap = (int)((60.0f / hz - 1.0f) * (float)tone->burst + 0.5f);
     tone->gap = gap < 0 ? 0 : gap;
     tone->period = tone->burst + tone->gap;
     tone->position = 0;
@@ -47,10 +47,10 @@ static void render_tone(Tone *tone)
     tone->wave.flags = tone->next.flags;
     tone->wave.shape = tone->next.shape;
     tone->pending = 0;
-    tone->amplitude = tone->wave.gain * 32767 + 0.5f;
+    tone->amplitude = (int16_t)(tone->wave.gain * 32767 + 0.5f);
     tone->phase = 0;
     tone->carrier = 0;
-    tone->step = phase_step(tone->wave.hz);
+    tone->step = phase_step((uint32_t)tone->wave.hz);
     tone->carrier_step = phase_step(CARRIER_HZ);
     if (tone->wave.flags == 1 && tone->wave.hz <= CARRIER_HZ)
         set_period(tone, tone->wave.hz);
@@ -84,7 +84,7 @@ static inline void fill_buffer(Tone *tone, uint16_t *buffer, uint16_t length, ui
 
 static inline void init_oscillator(Tone *tone)
 {
-    tone->amplitude = tone->wave.gain * 32767 + 0.5f;
+    tone->amplitude = (int16_t)(tone->wave.gain * 32767 + 0.5f);
     tone->step = phase_step(DEFAULT_HZ);
     tone->carrier_step = phase_step(CARRIER_HZ);
     set_period(tone, CARRIER_HZ);

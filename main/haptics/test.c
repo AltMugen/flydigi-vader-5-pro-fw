@@ -144,7 +144,7 @@ static void sweep_frame(void)
                                            : STREAM_TRIGGERS | HAPTIC_LEFT;
         for (uint8_t i = 0; i < SAMPLES_PER_FRAME; ++i) {
             uint8_t amplitude = strength * 38u / 255;
-            int16_t sample = 128 + pulse_samples[sweep_phase >> 26] * amplitude / 127;
+            int16_t sample = (int16_t)(128 + pulse_samples[sweep_phase >> 26] * amplitude / 127);
             unsigned freq = 60 + 90 * sweep_index / SWEEP_SAMPLES;
             sweep_phase += PHASE_STEP * freq;
             data[3 * i + 1] = sample;

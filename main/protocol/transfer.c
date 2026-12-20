@@ -82,7 +82,7 @@ uint8_t transfer_retry(uint8_t id, uint16_t chunk)
         return 2;
     if (chunk >= transfer.chunks)
         return 3;
-    transfer.retry = chunk;
+    transfer.retry = (int16_t)chunk;
     transfer.repeats = RETRY_COUNT;
     transfer.timeout = RETRY_TIMEOUT;
     return 0;

@@ -62,7 +62,7 @@ static inline int8_t clip_wheel(int wheel)
         return INT8_MAX;
     if (wheel < INT8_MIN)
         return INT8_MIN;
-    return wheel;
+    return (int8_t)wheel;
 }
 
 static inline uint8_t mouse_buttons(const uint8_t *buttons)
@@ -185,8 +185,8 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
         }
         if (buttons || last_mouse || dx || dy || wheel) {
             flags |= MOUSE;
-            out->dx = dx;
-            out->dy = dy;
+            out->dx = (int16_t)dx;
+            out->dy = (int16_t)dy;
             out->wheel = clip_wheel(wheel);
         }
         last_mouse = buttons;

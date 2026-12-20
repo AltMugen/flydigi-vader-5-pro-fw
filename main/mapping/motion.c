@@ -237,7 +237,7 @@ static int32_t scale_gyro(const MappingInput *input, uint8_t axis, uint8_t inver
     int result = 0;
     const Curve *curve = &motion_mapping.tilt;
     if (level && level >= curve->start.x)
-        result = (uint32_t)eval_curve(level, curve, 1) * INT16_MAX / (255u << 8);
+        result = (int)((uint32_t)eval_curve(level, curve, 1) * INT16_MAX / (255u << 8));
     return negative != invert ? -result : result;
 }
 
@@ -382,7 +382,7 @@ static int8_t clamp_mouse_y(int32_t value)
         return INT8_MAX;
     if (value < INT8_MIN)
         return INT8_MIN;
-    return value;
+    return (int8_t)value;
 }
 
 static uint16_t mouse_level(uint32_t radius)
@@ -428,7 +428,7 @@ static int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius, uint3
     int64_t velocity = (int64_t)axis * speed / radius;
     int64_t sum = velocity * elapsed + *remainder;
     *remainder = sum % units_per_pixel;
-    return sum / units_per_pixel;
+    return (int32_t)(sum / units_per_pixel);
 }
 
 static void apply_tilt(int16_t *axes, int32_t x, int32_t y)

@@ -85,7 +85,7 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     put_version(info + 22, device->radio_version);
     info[24] = device->features;
 
-    int16_t radio = read_version(device->radio_version);
+    int16_t radio = (int16_t)read_version(device->radio_version);
     int tl = link_state()->mode == 1 || link_state()->mode == 3;
     const char *chip = NULL;
     uint16_t minimum = 0;

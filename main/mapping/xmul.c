@@ -106,7 +106,7 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
                     if (key < 14)
                         button_id = key;
                 } else if (type == ACTION_LEFT_STICK || type == ACTION_RIGHT_STICK) {
-                    int8_t x = key, y = action[2];
+                    int8_t x = (int8_t)key, y = (int8_t)action[2];
                     if (type == ACTION_LEFT_STICK) {
                         if (read_direction(0, x, y, &direction))
                             stick = 1;

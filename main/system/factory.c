@@ -95,8 +95,8 @@ static void update_test_mouse(const Inputs *inputs)
     dx = 0;
     dy = 0;
     if (mouse && controls->imu_valid) {
-        dx = controls->gyro[0] / 80;
-        dy = -(controls->gyro[1] / 80);
+        dx = (int16_t)(controls->gyro[0] / 80);
+        dy = (int16_t)(-(controls->gyro[1] / 80));
     }
 }
 
