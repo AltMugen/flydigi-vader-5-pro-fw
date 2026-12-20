@@ -16,8 +16,12 @@
  * until the boot code has seen that the controller really is meant to start. battery_level is set
  * once the battery has been sampled. */
 typedef struct {
-    uint8_t mode, transport, link;
-    uint8_t stage, power, resume;
+    ConnectionMode mode;
+    Transport transport;
+    LinkStatus link;
+    StartupStage stage;
+    PowerState power;
+    uint8_t resume;
     uint8_t active, charging, cable, connected;
     uint8_t percent, battery_step, battery_level;
     uint8_t flags, extra;
