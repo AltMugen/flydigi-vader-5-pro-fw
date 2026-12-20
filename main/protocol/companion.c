@@ -44,7 +44,7 @@ void send_pairing_request(void)
     start_frame(frame, CMD_INPUT);
     frame[3] = INPUT_FORGET_PEER;
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
-    queue_priority(frame);
+    send_priority(frame);
 }
 
 void send_resolution(void)
@@ -54,7 +54,7 @@ void send_resolution(void)
     frame[3] = INPUT_STICK_BITS;
     frame[4] = resolution();
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
-    queue_priority(frame);
+    send_priority(frame);
 }
 
 static int radio_connected(const uint8_t *frame)

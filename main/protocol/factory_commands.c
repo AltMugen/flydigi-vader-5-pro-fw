@@ -132,6 +132,6 @@ void send_model_result(void)
     }
     if (send_capacity(0) <= 0)
         return;
-    if (post_frame(0, reply, 1))
-        factory_commands.model_command = 0;
+    send_reply(reply);
+    factory_commands.model_command = 0;
 }

@@ -430,5 +430,5 @@ void send_mapping_notice(void)
     profiles.notice_pending = false;
     uint8_t frame[REPORT_SIZE];
     profile_reply(frame);
-    post_frame(0, frame, 1);
+    send_reply(frame);
 }

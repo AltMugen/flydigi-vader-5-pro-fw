@@ -47,7 +47,7 @@ void send_notice(void)
         sum += *++p;
     } while (p != end);
     frame[REPORT_SIZE - 1] = sum;
-    post_frame(0, frame, 1);
+    send_reply(frame);
     notices.read_index = (notices.read_index + 1) % NOTICE_SLOTS;
     --notices.count;
 }

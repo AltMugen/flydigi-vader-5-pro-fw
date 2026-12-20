@@ -94,9 +94,9 @@ def check_transmit(fw):
     fw.call(sym("transport_init"))
     for i in range(6):
         fw.cpu.mem_write(PACKET, bytes([i]) * 32)
-        fw.call(sym("queue_frame"), PACKET, i >= 2)
+        fw.call(sym("send_reply" if i >= 2 else "send_report"), PACKET)
     fw.cpu.mem_write(PACKET, b"!" * 32)
-    fw.call(sym("queue_priority"), PACKET)
+    fw.call(sym("send_priority"), PACKET)
     assert fw.call(sym("send_depth"), 0) == 4
     assert fw.call(sym("send_depth"), 1) == 1
     for _ in range(6):
@@ -182,8 +182,7 @@ def check_spi(fw):
 
 def check_notices(fw):
     frames = []
-    fw.stub(sym("post_frame"), lambda priority, frame, allow: frames.append(
-        (priority, bytes(fw.cpu.mem_read(frame, 32)), allow)), 3)
+    fw.stub(sym("send_reply"), lambda frame: frames.append(bytes(fw.cpu.mem_read(frame, 32))), 1)
     fw.cpu.mem_write(BUFFER, b"slot %u\0")
     for cycle in range(2):
         for i in range(10):
@@ -191,8 +190,7 @@ def check_notices(fw):
         for _ in range(10):
             fw.call(sym("send_notice"))
     assert len(frames) == 16
-    for i, (priority, frame, allow) in enumerate(frames):
-        assert (priority, allow) == (0, 1)
+    for i, frame in enumerate(frames):
         assert frame[:5] == b"\x5a\xa5\x21\x01\x00"
         assert frame[5:31].rstrip(b"\0") == f"slot {i + (i // 8) * 2}".encode()
         assert frame[31] == sum(frame[2:31]) & 255

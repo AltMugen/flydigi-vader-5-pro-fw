@@ -106,19 +106,24 @@ static void discard_frame(void)
     ++stats.consumed;
 }
 
-void queue_frame(const uint8_t *frame, int allow_pending)
+void send_reply(const uint8_t *frame)
 {
-    if (!allow_pending && queue_count(&tx_queue)) {
-        ++stats.dropped;
-        return;
-    }
     if (queue_push(&tx_queue, frame, REPORT_SIZE) == 0)
         ++stats.queued;
     else
         ++stats.dropped;
 }
 
-void queue_priority(const uint8_t *frame)
+void send_report(const uint8_t *frame)
+{
+    if (queue_count(&tx_queue)) {
+        ++stats.dropped;
+        return;
+    }
+    send_reply(frame);
+}
+
+void send_priority(const uint8_t *frame)
 {
     if (queue_push(&priority_queue, frame, REPORT_SIZE) == 0)
         ++stats.priority_queued;
@@ -162,17 +167,6 @@ void transport_stats(TransportStats *out)
     out->priority_depth = queue_count(&priority_queue);
 }
 
-uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending)
-{
-    if (!frame)
-        return 0;
-    if (priority == 1)
-        queue_priority(frame);
-    else
-        queue_frame(frame, allow_pending != 0);
-    return 1;
-}
-
 int poll_frame(uint8_t *out)
 {
     uint8_t frame[REPORT_SIZE];
@@ -186,7 +180,7 @@ int poll_frame(uint8_t *out)
     }
     if (kind == FRAME_COMPANION) {
         if (handle_companion(frame) && (!replied || memcmp(frame, last_reply, sizeof frame) != 0)) {
-            queue_priority(frame);
+            send_priority(frame);
             memcpy(last_reply, frame, sizeof frame);
             replied = 1;
         }

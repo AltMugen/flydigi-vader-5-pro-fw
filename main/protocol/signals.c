@@ -71,6 +71,6 @@ void process_signals(void)
         uint8_t result = signals.result;
         signals.factory = false;
         build_reply(CMD_FACTORY, result, result ? NULL : data, result ? 0 : sizeof(data), frame);
-        post_frame(0, frame, 1);
+        send_reply(frame);
     }
 }

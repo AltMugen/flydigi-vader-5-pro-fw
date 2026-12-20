@@ -53,7 +53,7 @@ static void receive_command(void)
     memset(reply, 0, sizeof(reply));
     if (dispatch_command(request, reply)) {
         reply[REPORT_SIZE - 1] = frame_checksum(reply);
-        post_frame(0, reply, 1);
+        send_reply(reply);
     }
 }
 
@@ -69,27 +69,27 @@ static void send_buffered(bool transfer, bool stream)
     int space = send_capacity(0);
 
     if (space > 0 && transfer_poll(frame, sizeof(frame)) == REPORT_SIZE) {
-        post_frame(0, frame, 1);
+        send_reply(frame);
         --space;
     }
     if (transfer)
         return;
     if (space > 0 && stream_poll(frame, REPORT_SIZE) == REPORT_SIZE) {
-        post_frame(0, frame, 1);
+        send_reply(frame);
         --space;
     }
     if (stream)
         return;
     if (space > 0 && event_poll(frame, REPORT_SIZE)) {
-        post_frame(0, frame, 1);
+        send_reply(frame);
         --space;
     }
     if (space > 0 && control_notice(frame)) {
-        post_frame(0, frame, 1);
+        send_reply(frame);
         --space;
     }
     if (space > 0 && trace_read(settings()->global.suppress_trace, frame, REPORT_SIZE))
-        post_frame(0, frame, 1);
+        send_reply(frame);
 }
 
 static void send_neutral(uint8_t *frame, bool claimed, bool dinput)
@@ -98,7 +98,7 @@ static void send_neutral(uint8_t *frame, bool claimed, bool dinput)
     memset(&empty, 0, sizeof(empty));
     empty.controls.mapped.valid = 1;
     if ((dinput && build_dinput(frame, &empty)) || (!claimed && build_xinput(frame, &empty)))
-        post_frame(0, frame, 0);
+        send_report(frame);
 }
 
 static void send_mouse(uint8_t *frame)
@@ -112,7 +112,7 @@ static void send_mouse(uint8_t *frame)
     mouse.controls.keyboard.dx = x;
     mouse.controls.keyboard.dy = y;
     if (build_xinput(frame, &mouse))
-        post_frame(0, frame, 0);
+        send_report(frame);
 }
 
 static void send_input(Inputs *inputs, uint8_t *frame, bool claimed, bool dinput)
@@ -122,7 +122,7 @@ static void send_input(Inputs *inputs, uint8_t *frame, bool claimed, bool dinput
         return;
     }
     if (dinput && inputs && build_dinput(frame, inputs)) {
-        post_frame(0, frame, 0);
+        send_report(frame);
         return;
     }
     if (claimed || !inputs)
@@ -130,16 +130,20 @@ static void send_input(Inputs *inputs, uint8_t *frame, bool claimed, bool dinput
 
     KeyboardMouse kb;
     Inputs override;
-    uint8_t pending = take_keyboard(&kb);
-    if (pending || website_shortcut(&kb)) {
+    bool keys = take_keyboard(&kb) || website_shortcut(&kb);
+    if (keys) {
         override = *inputs;
         override.controls.keyboard = kb;
         override.controls.mapped.valid = 1;
         inputs = &override;
-        pending = 1;
     }
-    if (build_xinput(frame, inputs))
-        post_frame(0, frame, pending);
+    if (!build_xinput(frame, inputs))
+        return;
+    /* A report with key presses is not dropped behind a queued frame. */
+    if (keys)
+        send_reply(frame);
+    else
+        send_report(frame);
 }
 
 /* One tick of the protocol. Requests are answered first. Then come the frames
@@ -172,7 +176,7 @@ void protocol_update(Inputs *inputs)
 
     uint8_t changes[REPORT_SIZE];
     if (poll_snapshots(changes, sizeof(changes))) {
-        post_frame(0, changes, 0);
+        send_report(changes);
     } else {
         uint8_t frame[REPORT_SIZE];
         bool claimed = third_party_active();

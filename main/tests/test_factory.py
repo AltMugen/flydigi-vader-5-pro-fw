@@ -97,13 +97,12 @@ def check_model(fw):
     sent = []
     capacity = 0
 
-    def post(priority, frame, queue):
+    def post(frame):
         sent.append(bytes(fw.cpu.mem_read(frame, 32)))
-        return 1
 
     fw.stub(sym("startup_stage"), lambda: 2, 0)
     fw.stub(sym("send_capacity"), lambda priority: capacity, 1)
-    fw.stub(sym("post_frame"), post, 3)
+    fw.stub(sym("send_reply"), post, 1)
     change = fw.call(sym("model_change"))
     for cmd, handler, value in ((0xfe, sym("change_model"), b"\x90"), (0xfa, sym("factory_command"), b"\x06\x91")):
         assert request(fw, handler, cmd, value) is None

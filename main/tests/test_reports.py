@@ -371,17 +371,15 @@ def check_controller(fw):
         cpu.mem_write(frame, name.encode() * 32)
         return 32 if name in available else 0
 
-    def post(priority, frame, pending):
-        assert (priority, pending) == (0, 1)
+    def post(frame):
         sent.append(bytes(cpu.mem_read(frame, 32)))
-        return 1
 
     fw.stub(sym("transfer_poll"), lambda p: poll("T", p), 1)
     fw.stub(sym("stream_poll"), lambda p: poll("S", p), 1)
     fw.stub(sym("event_poll"), lambda p: poll("E", p), 1)
     fw.stub(sym("control_notice"), lambda p: bool(poll("C", p)), 1)
     fw.stub(sym("trace_read"), lambda discard, p: poll("L", p), 2)
-    fw.stub(sym("post_frame"), post, 3)
+    fw.stub(sym("send_reply"), post, 1)
     for address in (sym("send_notice"), sym("send_mapping_notice"), sym("report_key_events")):
         fw.stub(address, lambda a=address: notices.append(a), 0)
 
