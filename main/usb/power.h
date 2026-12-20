@@ -3,22 +3,30 @@
 
 #include "usb/control.h"
 
-enum {
-    RESUME_EXTERNAL,
-    RESUME_INTERNAL,
-    RESUME_DELAYED,
-    RESUME_WAIT,
-    RESUME_START,
-    RESUME_SIGNAL,
-    RESUME_OFF,
-    RESUME_TICK
-};
+/* How far the host has brought the device up. The values are the factory
+ * image's. */
+typedef enum { USB_DETACHED = 0, USB_ATTACHED = 1, USB_ADDRESSED = 4, USB_CONFIGURED = 5 } UsbState;
 
-extern volatile uint32_t usb_state;
+/* The steps of leaving suspend. usb_resume() takes one as the event that
+ * starts a sequence, or RESUME_TICK to advance the sequence in progress. */
+typedef enum {
+    RESUME_EXTERNAL, /* the host woke the bus */
+    RESUME_INTERNAL, /* the device wakes the host */
+    RESUME_DELAYED,  /* a suspend was refused: signal a resume two ticks later */
+    RESUME_WAIT,     /* counting those ticks */
+    RESUME_START,    /* start driving the resume signal */
+    RESUME_SIGNAL,   /* driving it for ten ticks */
+    RESUME_OFF,      /* nothing in progress */
+    RESUME_TICK      /* an event only: the tick of an expected start of frame */
+} ResumeState;
+
+/* Set by the HID class driver on a bus reset and when the host assigns an
+ * address or a configuration. */
+extern volatile UsbState usb_state;
 extern uint8_t usb_allow_suspend;
 
 UsbResult usb_power_on(void);
 void usb_suspend(void);
-void usb_resume(uint8_t event);
+void usb_resume(ResumeState event);
 
 #endif

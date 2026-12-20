@@ -1,12 +1,12 @@
 #include "usb/power.h"
 #include "usb/io.h"
 
-volatile uint32_t usb_state;
+volatile UsbState usb_state;
 
 uint8_t usb_allow_suspend = 1;
 volatile uint32_t saved_endpoints[8];
 static volatile struct {
-    uint8_t state;
+    ResumeState state;
     uint8_t ticks;
 } resume;
 static volatile uint32_t remote_wakeup;
@@ -54,7 +54,7 @@ static inline void leave_suspend(void)
     USB_CONTROL = USB_IRQ_MASK;
 }
 
-void usb_resume(uint8_t event)
+void usb_resume(ResumeState event)
 {
     uint16_t control;
     if (event != RESUME_TICK)

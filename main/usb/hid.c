@@ -8,17 +8,15 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-enum { DETACHED = 0, ATTACHED = 1, ADDRESSED = 4, CONFIGURED = 5 };
-
 void hid_set_configuration(void)
 {
     if (usb_device->configuration)
-        usb_state = CONFIGURED;
+        usb_state = USB_CONFIGURED;
 }
 
 void hid_set_address(void)
 {
-    usb_state = ADDRESSED;
+    usb_state = USB_ADDRESSED;
 }
 
 void hid_status_out(void) {}
@@ -92,7 +90,7 @@ void hid_init(void)
     usb_device->configuration = 0;
     usb_power_on();
     usb_enable_interrupts();
-    usb_state = DETACHED;
+    usb_state = USB_DETACHED;
 }
 
 void hid_reset(void)
@@ -108,5 +106,5 @@ void hid_reset(void)
     usb_clear_kind(0);
     usb_rx_valid(0);
     usb_address(0);
-    usb_state = ATTACHED;
+    usb_state = USB_ATTACHED;
 }
