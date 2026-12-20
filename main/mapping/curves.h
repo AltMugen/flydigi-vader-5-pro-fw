@@ -4,6 +4,7 @@
 #include "mapping/curve.h"
 #include "mapping/engine_io.h"
 #include "mapping/format.h"
+#include "base/side.h"
 
 typedef struct {
     bool invert_x, invert_y, clamp, enabled;
@@ -96,10 +97,6 @@ typedef struct {
     uint32_t time;
 } CurveState;
 
-extern CurveProfile curves;
-extern CurveIndex curve_index;
-extern CurveState curve_state;
-
 /* The gyro's mouse speed and the remainder kept between reports are in
  * 1/256 pixel. */
 enum { MOUSE_FRACTION_BITS = 8 };
@@ -108,6 +105,13 @@ typedef bool (*KeyReader)(const MappingInput *input, uint8_t key);
 
 void curves_init(void);
 void reset_curves(void);
+/* Takes the curves the loader read. */
+void curves_configure(const CurveProfile *profile);
+/* The curves in use: those of the loaded profile, or the defaults. */
+const CurveProfile *curves_profile(void);
+/* What the gyro alone gives a stick in this sample: zeros when it drives
+ * something else. */
+void curves_gyro_stick(Side side, int16_t axes[2]);
 void default_curves(CurveProfile *profile);
 void init_lt_curve(TriggerCurve *lt);
 void init_rt_curve(TriggerCurve *rt);

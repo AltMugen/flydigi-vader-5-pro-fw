@@ -82,22 +82,10 @@ void mask_axes(FrameResult *out)
         out->rt = 0;
 
     /* A suppressed stick can still receive gyro input. */
-    if (mask & MASK_LEFT) {
-        out->sticks[0] = 0;
-        out->sticks[1] = 0;
-        if (curves.gyro.enabled && curves.gyro.options.target == GYRO_TO_LEFT) {
-            out->sticks[0] = curve_state.gyro.stick_x;
-            out->sticks[1] = curve_state.gyro.stick_y;
-        }
-    }
-    if (mask & MASK_RIGHT) {
-        out->sticks[2] = 0;
-        out->sticks[3] = 0;
-        if (curves.gyro.enabled && curves.gyro.options.target == GYRO_TO_RIGHT) {
-            out->sticks[2] = curve_state.gyro.stick_x;
-            out->sticks[3] = curve_state.gyro.stick_y;
-        }
-    }
+    if (mask & MASK_LEFT)
+        curves_gyro_stick(LEFT, &out->sticks[0]);
+    if (mask & MASK_RIGHT)
+        curves_gyro_stick(RIGHT, &out->sticks[2]);
 }
 
 static uint16_t mouse_level(uint32_t radius)

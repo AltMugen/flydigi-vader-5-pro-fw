@@ -108,7 +108,8 @@ void mapping_drain(void)
 
 bool mapping_clamps_stick(Side side)
 {
-    const StickCurve *stick = side == LEFT ? &curves.left : &curves.right;
+    const CurveProfile *curves = curves_profile();
+    const StickCurve *stick = side == LEFT ? &curves->left : &curves->right;
     return stick->options.clamp;
 }
 

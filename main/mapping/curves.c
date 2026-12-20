@@ -6,9 +6,16 @@
 #include <stdbool.h>
 #include <string.h>
 
-CurveProfile curves;
-CurveIndex curve_index;
-CurveState curve_state;
+/* The curves of the loaded profile. curves_configure() replaces them. */
+static CurveProfile curves;
+
+/* What the curves need, worked out whenever they change. Only gyro is read. */
+static CurveIndex curve_index;
+
+/* The inputs and outputs of the last pass and what the gyro carries from one
+ * pass to the next. process_curves() writes the inputs, transform_axes() the
+ * outputs; reset_curves() clears the gyro. */
+static CurveState curve_state;
 
 static struct {
     bool ready;    /* set by the first curves_init() */
@@ -20,7 +27,7 @@ void curves_init(void)
     if (curve_pass.ready)
         return;
     default_curves(&curves);
-    index_curves();
+    index_curves(&curves, &curve_index);
     memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
     curve_pass.ready = true;
 }
@@ -28,6 +35,28 @@ void curves_init(void)
 void reset_curves(void)
 {
     memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
+}
+
+void curves_configure(const CurveProfile *profile)
+{
+    curves = *profile;
+    index_curves(&curves, &curve_index);
+}
+
+const CurveProfile *curves_profile(void)
+{
+    return &curves;
+}
+
+void curves_gyro_stick(Side side, int16_t axes[2])
+{
+    GyroTarget target = side == LEFT ? GYRO_TO_LEFT : GYRO_TO_RIGHT;
+    axes[0] = 0;
+    axes[1] = 0;
+    if (curves.gyro.enabled && curves.gyro.options.target == target) {
+        axes[0] = curve_state.gyro.stick_x;
+        axes[1] = curve_state.gyro.stick_y;
+    }
 }
 
 /* The gyro keys are read from the engine's runtime, which keeps the trigger
@@ -89,7 +118,7 @@ void process_curves(const MappingInput *input, FrameResult *out, uint32_t elapse
                        input->local_right, curve_pass.time);
     if (curve_index.gyro)
         select_curve_input(key_down, input);
-    transform_axes(out);
+    transform_axes(&curves, &curve_state, out);
 }
 
 void select_curve_input(KeyReader read, const MappingInput *input)

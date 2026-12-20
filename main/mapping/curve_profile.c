@@ -1,5 +1,4 @@
 #include "mapping/curve_profile.h"
-#include "mapping/curves.h"
 #include "mapping/format.h"
 #include <stdbool.h>
 #include <string.h>
@@ -44,28 +43,28 @@ typedef struct {
     uint8_t slots, custom;
 } GyroGates;
 
-static inline unsigned index_axes(CurveIndex *index)
+static inline unsigned index_axes(const CurveProfile *profile, CurveIndex *index)
 {
     unsigned axes = 0;
 
-    if (curves.left.options.enabled) {
+    if (profile->left.options.enabled) {
         axes |= 1;
-        if (!curve_is_linear(&curves.left.curve, STICK_LEVEL_FULL, STICK_LEVEL_FULL))
+        if (!curve_is_linear(&profile->left.curve, STICK_LEVEL_FULL, STICK_LEVEL_FULL))
             index->custom_axes |= 1;
     }
-    if (curves.right.options.enabled) {
+    if (profile->right.options.enabled) {
         axes |= 2;
-        if (!curve_is_linear(&curves.right.curve, STICK_LEVEL_FULL, STICK_LEVEL_FULL))
+        if (!curve_is_linear(&profile->right.curve, STICK_LEVEL_FULL, STICK_LEVEL_FULL))
             index->custom_axes |= 2;
     }
-    if (curves.lt.enabled) {
+    if (profile->lt.enabled) {
         axes |= 4;
-        if (!curve_is_linear(&curves.lt.curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL))
+        if (!curve_is_linear(&profile->lt.curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL))
             index->custom_axes |= 4;
     }
-    if (curves.rt.enabled) {
+    if (profile->rt.enabled) {
         unsigned active = axes | 8;
-        if (!curve_is_linear(&curves.rt.curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL))
+        if (!curve_is_linear(&profile->rt.curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL))
             index->custom_axes |= 8;
         return active;
     }
@@ -106,13 +105,13 @@ static inline uint8_t curve_flags(const CurveIndex *index)
     return flags;
 }
 
-void index_curves(void)
+void index_curves(const CurveProfile *profile, CurveIndex *result)
 {
     GyroGates gates = {0};
     CurveIndex index = {0};
-    unsigned enabled_axes = index_axes(&index);
+    unsigned enabled_axes = index_axes(profile, &index);
 
-    const GyroCurve *gyro = &curves.gyro;
+    const GyroCurve *gyro = &profile->gyro;
     index.options.target = gyro->options.target;
     index.options.axis_x = gyro->options.axis_x;
     index.options.axis_y = gyro->options.axis_y;
@@ -139,7 +138,7 @@ void index_curves(void)
     index.custom_gyro = gates.custom;
 
     /* The local motors are always enabled. Bits 2 and 3 are the grips. */
-    const FeedbackCurves *feedback = &curves.feedback;
+    const FeedbackCurves *feedback = &profile->feedback;
     index.motors = 3;
     if (!curve8_is_linear(&feedback->local_left))
         index.custom_motors |= 1;
@@ -150,7 +149,7 @@ void index_curves(void)
     index.axes = enabled_axes;
     index.flags = curve_flags(&index);
 
-    curve_index = index;
+    *result = index;
 }
 
 /* A curve takes eleven bytes of a record: the two endpoints, the count and
@@ -435,7 +434,6 @@ bool load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
     restore_invalid(&load.profile);
     finish_curves(&load.profile);
 
-    curves = load.profile;
-    index_curves();
+    curves_configure(&load.profile);
     return true;
 }
