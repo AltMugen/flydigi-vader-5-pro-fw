@@ -76,12 +76,8 @@ int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed)
         memset(out, 0, sizeof *out);
         return 0;
     }
-    profile_begin(0);
     sample_keys(input);
-    profile_end(0);
-    profile_begin(18);
     apply_curves(input, out, elapsed);
-    profile_end(18);
     process_actions(input, out, elapsed);
     map_gyro(input, out, elapsed);
     return 0;

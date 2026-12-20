@@ -117,7 +117,6 @@ static uint8_t inject_pairing(uint8_t op, const uint8_t *data, uint8_t size, uin
     case 3:
         if (!size)
             return INVALID;
-        signal_reset(data[0]);
         break;
     default:
         return UNKNOWN;

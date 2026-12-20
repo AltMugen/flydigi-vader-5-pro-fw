@@ -36,7 +36,7 @@ static uint8_t step;
 void board_init(void)
 {
     wake = consume_wake_flag();
-    hardware_init(0xa5a50014);
+    hardware_init();
     check_boot_reason(wake);
     resume = take_resume_flag();
     quick = take_quick_flag();

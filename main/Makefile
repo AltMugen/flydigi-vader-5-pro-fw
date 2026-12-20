@@ -60,7 +60,7 @@ MODULES += system/sequence system/power_poll system/power_modes system/power_sta
            system/requests system/power system/companion_power system/sleep \
            system/sleep_policy
 MODULES += mapping/version mapping/merge mapping/transform mapping/interpolate \
-           mapping/engine mapping/output mapping/profiling mapping/stages mapping/index \
+           mapping/engine mapping/output mapping/stages mapping/index \
            mapping/config mapping/sectors mapping/edit mapping/xmul mapping/runtime \
            mapping/buttons mapping/events mapping/holds mapping/actions mapping/activation \
            mapping/result mapping/bindings mapping/macros mapping/turbo mapping/turbo_owners \

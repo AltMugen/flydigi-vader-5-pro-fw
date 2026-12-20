@@ -768,7 +768,6 @@ static void select_slot(uint8_t source, uint8_t slot)
         return;
     }
     record_event(8, 0, 0);
-    signal_reset(slot);
     flush_changes();
     if (cache_load(slot)) {
         trace_log("mbx F SlotErr load");

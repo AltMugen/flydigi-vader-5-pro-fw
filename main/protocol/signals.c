@@ -33,10 +33,6 @@ void signal_factory_result(uint8_t status, uint8_t error, uint8_t covered,
     factory = 1;
 }
 
-void signal_reset(uint8_t mask)
-{
-}
-
 void process_signals(void)
 {
     if (pairing) {

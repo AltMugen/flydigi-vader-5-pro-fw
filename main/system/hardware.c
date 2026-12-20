@@ -6,12 +6,10 @@
 #include <stm32f10x_iwdg.h>
 #include <stm32f10x_pwr.h>
 
-void hardware_init(uint32_t key)
+void hardware_init(void)
 {
-    RCC_ClocksTypeDef clocks;
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_3);
     configure_clocks();
-    RCC_GetClocksFreq(&clocks);
     serial_init();
     board_usb_init();
     board_pins_init();

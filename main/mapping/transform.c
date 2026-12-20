@@ -226,24 +226,19 @@ RAM_CODE void transform_axes(MappingResult *out)
     if (!out)
         return;
 
-    profile_begin(23);
     apply_stick(&curves.left, &axes.left_stick, &out->sticks[0]);
     apply_stick(&curves.right, &axes.right_stick, &out->sticks[2]);
-    profile_end(23);
 
-    profile_begin(24);
     apply_trigger(&curves.lt, &axes.lt);
     apply_trigger(&curves.rt, &axes.rt);
     if (curves.lt.enabled)
         out->lt = axes.lt.output;
     if (curves.rt.enabled)
         out->rt = axes.rt.output;
-    profile_end(24);
 
     apply_gyro(&curves.gyro, &axes.gyro);
     write_gyro(out);
 
-    profile_begin(9);
     const FeedbackCurves *feedback = &curves.feedback;
     apply_feedback(&feedback->left.curve, axes.left, &axes.left_out,
                    feedback->left.enabled);
@@ -252,5 +247,4 @@ RAM_CODE void transform_axes(MappingResult *out)
     apply_feedback(&feedback->local_left, axes.local_left, &axes.local_left_out, true);
     apply_feedback(&feedback->local_right, axes.local_right, &axes.local_right_out, true);
     write_feedback(feedback, out);
-    profile_end(9);
 }

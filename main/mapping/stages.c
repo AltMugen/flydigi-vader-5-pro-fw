@@ -19,27 +19,13 @@ void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapse
     process_curves(input, out, elapsed);
 }
 
-static inline void poll_buttons(bool keys)
-{
-    profile_begin(10);
-    if (!keys) {
-        profile_end(10);
-        return;
-    }
-    update_buttons(&mapping_config, &runtime, runtime.time);
-    profile_end(10);
-}
-
 static inline void poll_sources(const MappingInput *input, MappingResult *out,
                                 uint16_t elapsed, bool keys, bool zones)
 {
-    profile_begin(19);
-    poll_buttons(keys);
-    profile_begin(11);
+    if (keys)
+        update_buttons(&mapping_config, &runtime, runtime.time);
     if (zones)
         update_zones(&mapping_config, &runtime, input, out, elapsed);
-    profile_end(11);
-    profile_end(19);
 }
 
 static inline bool macros_active(void)
@@ -54,7 +40,6 @@ static inline bool macros_active(void)
 
 void process_actions(const MappingInput *input, MappingResult *out, uint16_t elapsed)
 {
-    profile_begin(22);
     uint8_t features = layer.features;
     bool has_keys = layer.enabled.keys;
     bool timed = features & (FEATURE_TURBO | FEATURE_MACROS);
@@ -68,33 +53,21 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
     bool timers = false;
     if (timed)
         timers = macros_active() || runtime.turbo[0].phase || runtime.turbo[1].phase;
-    profile_end(22);
 
     bool zones = features & (FEATURE_TRIGGERS | FEATURE_STICKS);
     if (zones || keys || queued || modifier || timers) {
-        /* Specialize the keys-only path without skipping the timing hooks. */
-        if (!zones && keys)
-            poll_sources(input, out, elapsed, true, false);
-        else
-            poll_sources(input, out, elapsed, keys, zones);
+        poll_sources(input, out, elapsed, keys, zones);
 
-        profile_begin(20);
-        profile_begin(12);
         if (keys)
             execute_mappings(&mapping_config, &runtime, input, &runtime.events, elapsed);
-        profile_end(12);
 
         /* Version 10 also delivers events created by this sample. */
-        profile_begin(13);
         if (queued || (mapping_config.version >= 10 && runtime.events.count))
             run_events(&runtime.events, &runtime, out, elapsed);
-        profile_end(13);
 
-        profile_begin(14);
         int changed = 0;
         if (queued || modifier)
             changed = switch_layer(&mapping_config, &runtime, &runtime.events, input, out);
-        profile_end(14);
 
         /* Re-evaluate held keys using the new bindings before ticking timers. */
         if (changed) {
@@ -106,19 +79,14 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
             run_events(&runtime.events, &runtime, out, elapsed);
         }
 
-        profile_begin(4);
         if (timers ||
             (mapping_config.version >= 10 &&
              (macros_active() || runtime.turbo[1].phase || runtime.turbo[0].phase))) {
             run_macros(&mapping_config, &runtime, out, elapsed);
             run_turbo(&runtime, elapsed);
         }
-        profile_end(4);
-        profile_end(20);
     }
 
-    profile_begin(21);
     mask_axes(out);
     merge_actions(&runtime, out);
-    profile_end(21);
 }
