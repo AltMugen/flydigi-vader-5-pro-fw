@@ -1,6 +1,8 @@
 #include "test.h"
 #include "engine.h"
+#include "channels.h"
 #include "commands.h"
+#include "haptics/units.h"
 
 enum { OFF, MANUAL, SWEEP };
 enum { TEST_LT = 16, TEST_RT, TEST_LEFT, TEST_RIGHT };
@@ -37,8 +39,8 @@ static void test_channels(void)
 {
     uint8_t triggers[4] = {0, 5, 64, 0};
     uint8_t grips[2] = {64, 0};
-    set_effect(HAPTIC_BOTH, 3, triggers, sizeof triggers);
-    set_effect(HAPTIC_GRIP | HAPTIC_BOTH, 2, grips, sizeof grips);
+    set_effect(HAPTIC_BOTH, TRIGGER_STREAM, triggers, sizeof triggers);
+    set_effect(HAPTIC_GRIP | HAPTIC_BOTH, GRIP_STREAM, grips, sizeof grips);
 }
 
 static void stop_sweep(void)
@@ -75,7 +77,8 @@ void set_test_motors(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt)
         stop_sweep();
     idle_ms = 0;
     reset_stream_inputs();
-    test_stream_gains(lt * 64u / 255, rt * 64u / 255, left * 64u / 255, right * 64u / 255);
+    test_stream_gains(lt * GAIN_UNITY / 255, rt * GAIN_UNITY / 255, left * GAIN_UNITY / 255,
+                      right * GAIN_UNITY / 255);
     if (!active) {
         stop_stream();
         return;
@@ -113,11 +116,11 @@ static void stream_frame(void)
     uint8_t grips = has_grip_stream();
     data[0] = !grips ? TRIGGER_PAIR : TRIGGER_PAIR | STREAM_GRIPS;
     for (unsigned i = 0; i < SAMPLES_PER_FRAME; ++i) {
-        uint8_t sample = 128 + pulse_samples[stream_phase >> 26] * 38 / 127;
+        uint8_t sample = SAMPLE_CENTER + pulse_samples[stream_phase >> 26] * 38 / 127;
         stream_phase += PHASE_STEP * 150;
         data[3 * i + 1] = sample;
-        data[3 * i + 2] = grips ? sample : 128;
-        data[3 * i + 3] = grips ? sample : 128;
+        data[3 * i + 2] = grips ? sample : SAMPLE_CENTER;
+        data[3 * i + 3] = grips ? sample : SAMPLE_CENTER;
     }
     timed_motor(data);
 }
@@ -144,12 +147,13 @@ static void sweep_frame(void)
                                            : STREAM_TRIGGERS | HAPTIC_LEFT;
         for (uint8_t i = 0; i < SAMPLES_PER_FRAME; ++i) {
             uint8_t amplitude = strength * 38u / 255;
-            int16_t sample = (int16_t)(128 + pulse_samples[sweep_phase >> 26] * amplitude / 127);
+            int16_t sample =
+                (int16_t)(SAMPLE_CENTER + pulse_samples[sweep_phase >> 26] * amplitude / 127);
             unsigned freq = 60 + 90 * sweep_index / SWEEP_SAMPLES;
             sweep_phase += PHASE_STEP * freq;
             data[3 * i + 1] = sample;
-            data[3 * i + 2] = 128;
-            data[3 * i + 3] = 128;
+            data[3 * i + 2] = SAMPLE_CENTER;
+            data[3 * i + 3] = SAMPLE_CENTER;
             if (sweep_index < SWEEP_SAMPLES)
                 ++sweep_index;
         }
@@ -221,7 +225,7 @@ void motor_test_command(uint8_t op, uint8_t value, uint8_t *status)
             if (test_state == SWEEP)
                 stop_sweep();
             reset_stream_inputs();
-            test_stream_gains(64, 64, 64, 64);
+            test_stream_gains(GAIN_UNITY, GAIN_UNITY, GAIN_UNITY, GAIN_UNITY);
             strength = value;
             sweep_channel = op;
             sweep_time = 0;

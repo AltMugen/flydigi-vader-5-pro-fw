@@ -28,17 +28,17 @@ void process_pulses(void)
         Pulse pulse = request;
         pending = 0;
         switch (pulse.type) {
-            case 0:
+            case PULSE_CUSTOM:
                 if (!pulse_locked())
                     start_pulse(pulse.on_ms, pulse.off_ms, pulse.left, pulse.right, pulse.repeat);
                 break;
-            case 1:
+            case PULSE_CANCEL:
                 cancel_pulse();
                 break;
-            case 2:
+            case PULSE_LONG:
                 start_long_pulse();
                 break;
-            case 3:
+            case PULSE_SHORT:
                 start_short_pulse();
                 break;
             default:

@@ -1,14 +1,15 @@
 #include "channels.h"
 #include "engine.h"
 #include "stream.h"
+#include "haptics/units.h"
 #include <string.h>
 
 static void refresh_stream_gains(void)
 {
-    set_stream_gains(engine.trigger[0].mode == TRIGGER_STREAM ? engine.trigger[0].gain : 64,
-                     engine.trigger[1].mode == TRIGGER_STREAM ? engine.trigger[1].gain : 64,
-                     engine.grip[0].mode == GRIP_STREAM ? engine.grip[0].gain : 64,
-                     engine.grip[1].mode == GRIP_STREAM ? engine.grip[1].gain : 64);
+    set_stream_gains(engine.trigger[0].mode == TRIGGER_STREAM ? engine.trigger[0].gain : GAIN_UNITY,
+                     engine.trigger[1].mode == TRIGGER_STREAM ? engine.trigger[1].gain : GAIN_UNITY,
+                     engine.grip[0].mode == GRIP_STREAM ? engine.grip[0].gain : GAIN_UNITY,
+                     engine.grip[1].mode == GRIP_STREAM ? engine.grip[1].gain : GAIN_UNITY);
 }
 
 static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *data, uint8_t size)
@@ -33,7 +34,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
                 if (size < 2)
                     return HAPTIC_TOO_SHORT;
                 channel->mode = GRIP_STREAM;
-                channel->gain = 64;
+                channel->gain = GAIN_UNITY;
                 channel->flags = data[1];
                 refresh_stream_gains();
                 break;
@@ -65,7 +66,8 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             program.effect = data[8];
             program.release_effect = data[9];
             if (!program.sustained && program.release >= program.press)
-                program.release = program.press > 10 ? program.press - 10 : 0;
+                program.release =
+                    program.press > RELEASE_HYSTERESIS ? program.press - RELEASE_HYSTERESIS : 0;
             channel->program = program;
             load_trigger_program(side, &program);
             break;
@@ -83,7 +85,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
                 return HAPTIC_TOO_SHORT;
             channel->mode = TRIGGER_STREAM;
             channel->start = 6;
-            channel->gain = 64;
+            channel->gain = GAIN_UNITY;
             channel->threshold = size >= 3 ? data[2] : 0;
             channel->flags = size >= 4 ? data[3] : 0;
             trigger_reset(side);

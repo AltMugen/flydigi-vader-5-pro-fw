@@ -1,5 +1,6 @@
 #include "stats.h"
 #include "engine.h"
+#include "haptics/units.h"
 
 uint8_t trigger_counts[2][5], grip_counts[2][3];
 static uint8_t accepted, ignored, peak_lt, peak_rt, peak_left, peak_right;
@@ -17,7 +18,7 @@ static uint8_t amplitude(const uint8_t *samples, uint8_t count)
         return 0;
     for (uint8_t i = 0; i < count; ++i) {
         uint8_t sample = samples[i];
-        uint8_t value = sample >= 128 ? sample - 128 : 128 - sample;
+        uint8_t value = sample >= SAMPLE_CENTER ? sample - SAMPLE_CENTER : SAMPLE_CENTER - sample;
         if (value > peak)
             peak = value;
     }

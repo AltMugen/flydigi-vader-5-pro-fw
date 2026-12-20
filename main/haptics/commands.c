@@ -3,6 +3,7 @@
 #include "channels.h"
 #include "stats.h"
 #include "stream.h"
+#include "haptics/units.h"
 #include "base/motors.h"
 #include <string.h>
 
@@ -103,7 +104,7 @@ int motor_control(const uint8_t *data, uint8_t size)
             return HAPTIC_NOT_STORED;
     }
 
-    profile.version = 2;
+    profile.version = PROFILE_VERSION;
     profile.reserved = 0;
     save_haptic_profile(&profile);
     refresh_haptics(group);

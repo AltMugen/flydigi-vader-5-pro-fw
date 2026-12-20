@@ -29,11 +29,11 @@ static int apply_preset(uint8_t side, const HapticProfile *profile)
     switch (profile->presets[side].type) {
         case 1:
         case 3:
-            return set_effect(side, 2, trigger_filter, 3);
+            return set_effect(side, TRIGGER_WAVE, trigger_filter, 3);
         case 2:
-            return set_effect(side, 4, trigger_range, 4);
+            return set_effect(side, TRIGGER_EFFECT, trigger_range, 4);
         case 4:
-            return set_effect(side, 4, trigger_press, 4);
+            return set_effect(side, TRIGGER_EFFECT, trigger_press, 4);
         default:
             return NO_PRESET;
     }

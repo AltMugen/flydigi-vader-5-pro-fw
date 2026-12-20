@@ -2,6 +2,7 @@
 #include "channels.h"
 #include "stats.h"
 #include "stream.h"
+#include "haptics/units.h"
 #include "waveform.h"
 #include "base/clock.h"
 #include "base/motors.h"
@@ -28,16 +29,16 @@ void haptics_init(void)
     grip_stream = 0;
     effects_init();
     memset(&overrides, 0, sizeof overrides);
-    overrides.version = 2;
+    overrides.version = PROFILE_VERSION;
     memset(custom_trigger, 0, sizeof custom_trigger);
     memset(custom_grip, 0, sizeof custom_grip);
     for (uint8_t i = 0; i < 2; ++i) {
         engine.trigger[i].mode = TRIGGER_WAVE;
         engine.trigger[i].start = 0;
-        engine.trigger[i].gain = 64;
+        engine.trigger[i].gain = GAIN_UNITY;
         engine.trigger[i].threshold = 1;
         engine.grip[i].mode = GRIP_WAVE;
-        engine.grip[i].gain = 64;
+        engine.grip[i].gain = GAIN_UNITY;
     }
     load_profile(haptic_profile());
 }
@@ -135,7 +136,7 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
 
 const HapticProfile *haptic_overrides(void)
 {
-    overrides.version = 2;
+    overrides.version = PROFILE_VERSION;
     return &overrides;
 }
 
