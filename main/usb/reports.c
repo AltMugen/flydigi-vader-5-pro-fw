@@ -44,7 +44,7 @@ void hid_status_in(void)
         hid_pending_request = 0;
         const FeatureReport *report = feature_report(hid_report_buffer[0]);
         if (report)
-            hid_features[report->set](hid_report_buffer + 1);
+            feature_run(report->set, hid_report_buffer + 1);
     }
 }
 
@@ -72,7 +72,7 @@ UsbCopy hid_report_request(uint8_t request)
         case GET_REPORT:
             if (report->get == NO_FEATURE)
                 return NULL;
-            hid_features[report->get](hid_report_buffer + 1);
+            feature_run(report->get, hid_report_buffer + 1);
             return hid_report_data;
         case SET_REPORT:
             /* A report shorter than its descriptor says would leave the

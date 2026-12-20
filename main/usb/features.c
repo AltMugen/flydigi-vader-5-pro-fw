@@ -106,7 +106,7 @@ enum {
 };
 
 /* The order is the factory image's, and tests/test_image.py holds it. */
-HidFeature hid_features[] = {
+static const HidFeature hid_features[] = {
     [SET_POSITION] = set_position,     [READ_POSITION] = read_position,
     [WRITE_IMAGE] = write_image,       [READ_IMAGE] = read_image,
     [WRITE_METADATA] = write_metadata, [READ_METADATA] = read_metadata,
@@ -127,4 +127,9 @@ const FeatureReport *feature_report(uint8_t id)
     if (id < 1 || id > ARRAY_SIZE(reports))
         return NULL;
     return &reports[id - 1];
+}
+
+bool feature_run(uint8_t handler, uint8_t *data)
+{
+    return hid_features[handler](data);
 }

@@ -47,7 +47,9 @@ def check_update(image):
     assert slots == (sym("regions") + 12, sym("regions"))
     names = ("set_position", "read_position", "write_image", "read_image",
              "write_metadata", "read_metadata", "erase_image", "reset_device")
-    at = sym("_sidata") + sym("hid_features") - SRAM - APP
+    # The table of report handlers is constant, so it is read from the image.
+    at = sym("hid_features") - APP
+    assert 0 <= at <= len(image) - 32
     assert struct.unpack_from("<8I", image, at) == tuple(sym(name) | 1 for name in names)
     print("Update slots, activation records and loader report handlers passed")
 
