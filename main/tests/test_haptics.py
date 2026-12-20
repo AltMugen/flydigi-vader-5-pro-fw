@@ -307,12 +307,11 @@ def check_motor_test(fw):
 
     effects, gains, grips = [], [], []
     fw.stub(sym("set_effect"), lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
-    fw.stub(sym("reset_stream_inputs"), lambda: None, 0)
-    fw.stub(sym("test_stream_gains"), lambda *args: gains.append(args), 4)
+    fw.stub(sym("motor_stream_set_gains"), lambda *args: gains.append(args), 4)
     grip_stream = 0
     fw.stub(sym("has_grip_stream"), lambda: grip_stream, 0)
-    fw.stub(sym("test_grips"), lambda l, r: grips.append((l, r)), 2)
-    fw.stub(sym("stop_test_motors"), lambda: None, 0)
+    fw.stub(sym("drive_grips"), lambda l, r: grips.append((l, r)), 2)
+    fw.stub(sym("stop_motors"), lambda: None, 0)
     fw.call(sym("motor_test_init"))
     assert not fw.call(sym("motor_test_active"))
     assert command(1) == 1 and command(16) == 1 and command(20) == 255

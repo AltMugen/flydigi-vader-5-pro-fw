@@ -1,8 +1,9 @@
 #include "haptics/motor_test.h"
 #include "haptics/channels.h"
 #include "haptics/commands.h"
-#include "haptics/haptics.h"
+#include "haptics/motor_stream.h"
 #include "haptics/units.h"
+#include "base/motors.h"
 
 typedef enum { OFF, MANUAL, SWEEP } TestState;
 enum { TEST_LT = 16, TEST_RT, TEST_LEFT, TEST_RIGHT };
@@ -49,6 +50,21 @@ static void test_channels(void)
     set_effect(HAPTIC_GRIP | HAPTIC_BOTH, GRIP_STREAM, grips, sizeof grips);
 }
 
+/* Drives the grips straight, past grips.c, unless they take their samples from
+ * the stream like the triggers. */
+static void test_grips(uint8_t left, uint8_t right)
+{
+    if (!has_grip_stream())
+        drive_grips(left, right);
+}
+
+/* A trigger at rest is not to silence the test's samples. */
+static void reset_stream_inputs(void)
+{
+    motor_stream_set_thresholds(0, 0);
+    motor_stream_set_inputs(0, 0);
+}
+
 /* Puts the sweep back at its start, with no channel chosen. */
 static void reset_sweep(void)
 {
@@ -63,7 +79,7 @@ static void stop_sweep(void)
 {
     test_channels();
     test_grips(0, 0);
-    stop_test_motors();
+    stop_motors();
     test.streaming = false;
     test.stream_ms = 0;
     reset_sweep();
@@ -73,9 +89,8 @@ static void stop_sweep(void)
 
 static void stop_stream(void)
 {
-    if (!has_grip_stream())
-        test_grips(0, 0);
-    stop_test_motors();
+    test_grips(0, 0);
+    stop_motors();
     test.streaming = false;
     test.stream_ms = 0;
 }
@@ -89,14 +104,13 @@ void set_test_motors(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt)
         stop_sweep();
     test.idle_ms = 0;
     reset_stream_inputs();
-    test_stream_gains(lt * GAIN_UNITY / 255, rt * GAIN_UNITY / 255, left * GAIN_UNITY / 255,
-                      right * GAIN_UNITY / 255);
+    motor_stream_set_gains(lt * GAIN_UNITY / 255, rt * GAIN_UNITY / 255, left * GAIN_UNITY / 255,
+                           right * GAIN_UNITY / 255);
     if (!active) {
         stop_stream();
         return;
     }
-    if (!has_grip_stream())
-        test_grips(left, right);
+    test_grips(left, right);
     test.streaming = true;
 }
 
@@ -234,7 +248,7 @@ void motor_test_command(uint8_t op, uint8_t value, uint8_t *status)
             if (test.state == SWEEP)
                 stop_sweep();
             reset_stream_inputs();
-            test_stream_gains(GAIN_UNITY, GAIN_UNITY, GAIN_UNITY, GAIN_UNITY);
+            motor_stream_set_gains(GAIN_UNITY, GAIN_UNITY, GAIN_UNITY, GAIN_UNITY);
             test.strength = value;
             reset_sweep();
             test.sweep_channel = op;

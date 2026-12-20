@@ -32,28 +32,6 @@ void haptics_init(void)
     load_profile(haptic_profile());
 }
 
-void test_grips(uint8_t left, uint8_t right)
-{
-    if (!has_grip_stream())
-        drive_grips(left, right);
-}
-
-void reset_stream_inputs(void)
-{
-    motor_stream_set_thresholds(0, 0);
-    motor_stream_set_inputs(0, 0);
-}
-
-void test_stream_gains(uint8_t lt, uint8_t rt, uint8_t left, uint8_t right)
-{
-    motor_stream_set_gains(lt, rt, left, right);
-}
-
-void stop_test_motors(void)
-{
-    stop_motors();
-}
-
 static bool maps_trigger(TriggerMode mode)
 {
     return mode == TRIGGER_PROGRAM || mode == TRIGGER_EFFECT;

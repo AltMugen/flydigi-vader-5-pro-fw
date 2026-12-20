@@ -26,12 +26,6 @@ void haptics_init(void);
  * pulse that was running or requested is dropped. */
 void haptics_update(Inputs *inputs, uint32_t elapsed, bool active);
 
-/* What the motor test drives the motors through. */
-void test_grips(uint8_t left, uint8_t right);
-void reset_stream_inputs(void);
-void test_stream_gains(uint8_t lt, uint8_t rt, uint8_t left, uint8_t right);
-void stop_test_motors(void);
-
 void reload_effects(uint8_t group);
 
 #endif
