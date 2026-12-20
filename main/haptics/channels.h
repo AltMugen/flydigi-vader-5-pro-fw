@@ -35,16 +35,6 @@ typedef struct {
 typedef struct {
     TriggerChannel trigger[2];
     GripChannel grip[2];
-    uint8_t left, right;
-    uint16_t remaining, long_delay, short_delay;
-    bool playing;
-    uint16_t on, off;
-    uint8_t pulse_left, pulse_right, repeat, count;
-    bool high;
-    uint16_t phase_ms;
-    uint8_t locked;
-    /* Kept from the factory image, unused: both are only ever cleared. */
-    uint16_t lock_ms, silence_ms;
     /* Kept from the factory image, unused: nothing in the firmware sets paused,
      * so the 250 ms hold-off it starts from pause_start never runs. */
     uint8_t paused;

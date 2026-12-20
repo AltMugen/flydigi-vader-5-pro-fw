@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "channels.h"
+#include "haptics/notify.h"
 #include "stats.h"
 #include "stream.h"
 #include "haptics/units.h"
@@ -15,6 +16,8 @@ HapticProfile overrides;
 uint8_t custom_trigger[2], custom_grip[2];
 uint8_t grip_stream;
 static uint32_t report_ms;
+
+enum { GRIP_PREVIEW_MS = 50 };
 
 static void load_profile(const HapticProfile *profile)
 {
@@ -178,85 +181,6 @@ void stop_test_motors(void)
     stop_motors();
 }
 
-void cancel_pulse(void)
-{
-    engine.left = 0;
-    engine.right = 0;
-    engine.remaining = 0;
-    engine.long_delay = 0;
-    engine.short_delay = 0;
-    engine.playing = false;
-    engine.locked = 0;
-    engine.lock_ms = 0;
-    engine.silence_ms = 0;
-    silence_grips();
-}
-
-void start_pulse(uint16_t on, uint16_t off, uint8_t left, uint8_t right, uint8_t repeat)
-{
-    engine.on = on;
-    engine.off = off;
-    engine.pulse_left = left;
-    engine.pulse_right = right;
-    engine.repeat = repeat;
-    engine.count = 0;
-    engine.playing = true;
-    engine.high = true;
-    engine.phase_ms = on;
-    engine.left = left;
-    engine.right = right;
-    engine.remaining = on;
-    set_grip_levels(left, right);
-}
-
-static void pulse(uint8_t left, uint8_t right, uint16_t duration)
-{
-    engine.left = left;
-    engine.right = right;
-    engine.remaining = duration;
-    set_grip_levels(left, right);
-}
-
-typedef struct {
-    uint8_t left, right; /* grip levels */
-    uint16_t ms;
-} Burst;
-
-/* A notification is a strong burst and a weaker one that takes over
- * SECOND_BURST_MS after the first began. Nothing else may pulse the grips
- * until the second has ended. */
-typedef struct {
-    Burst first, second;
-} Notification;
-
-enum { SECOND_BURST_MS = 50 };
-
-static const Notification long_notification = {{190, 200, 400}, {75, 85, 350}};
-static const Notification short_notification = {{165, 171, 200}, {65, 71, 150}};
-
-static void play_burst(const Burst *burst)
-{
-    pulse(burst->left, burst->right, burst->ms);
-}
-
-void start_long_pulse(void)
-{
-    engine.locked = 1;
-    engine.playing = false;
-    engine.long_delay = SECOND_BURST_MS;
-    engine.short_delay = 0;
-    play_burst(&long_notification.first);
-}
-
-void start_short_pulse(void)
-{
-    engine.locked = 1;
-    engine.playing = false;
-    engine.short_delay = SECOND_BURST_MS;
-    engine.long_delay = 0;
-    play_burst(&short_notification.first);
-}
-
 static bool maps_trigger(uint8_t mode)
 {
     return mode == TRIGGER_PROGRAM || mode == TRIGGER_EFFECT;
@@ -278,50 +202,6 @@ static uint8_t active_grip(uint8_t mode)
     if (mode == GRIP_STREAM)
         return GRIP_STREAM;
     return GRIP_OFF;
-}
-
-static void advance_pulse(void)
-{
-    if (!engine.playing)
-        return;
-    if (engine.phase_ms)
-        --engine.phase_ms;
-    if (engine.phase_ms)
-        return;
-
-    if (engine.high) {
-        engine.high = false;
-        engine.left = 0;
-        engine.right = 0;
-        engine.remaining = 1;
-        engine.phase_ms = engine.off;
-        set_grip_levels(0, 0);
-    } else {
-        ++engine.count;
-        if (!engine.repeat || engine.count < engine.repeat) {
-            engine.high = true;
-            engine.phase_ms = engine.on;
-            pulse(engine.pulse_left, engine.pulse_right, engine.on);
-        } else {
-            engine.playing = false;
-        }
-    }
-}
-
-static void pulse_tick(void)
-{
-    advance_pulse();
-    if (engine.long_delay && !--engine.long_delay)
-        play_burst(&long_notification.second);
-    if (engine.short_delay && !--engine.short_delay)
-        play_burst(&short_notification.second);
-    if (engine.remaining && !--engine.remaining) {
-        engine.left = 0;
-        engine.right = 0;
-        engine.locked = 0;
-        engine.lock_ms = 0;
-        set_grip_levels(0, 0);
-    }
 }
 
 static const char log_grip[] = "RT g p%u c%u u%u";
@@ -366,9 +246,9 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
         uint8_t lt[2], rt[2], left[2], right[2];
         uint8_t low = mapped->left, high = mapped->right;
         update_triggers(mapped->status[0], mapped->status[1], controls->lt, controls->rt, lt, rt);
-        update_grips(low, high, inputs->feedback_active, engine.locked, left, right);
+        update_grips(low, high, inputs->feedback_active, pulse_locked(), left, right);
         record_haptics(lt_mode, rt_mode, left_mode, right_mode, lt, rt, left, right, 2);
-        pulse_tick();
+        notify_tick();
     }
 
     report_ms += elapsed;
@@ -386,11 +266,6 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
         mapped->rt = trigger_engaged(1, controls->rt);
 }
 
-uint8_t pulse_locked(void)
-{
-    return engine.locked != 0;
-}
-
 void reload_effects(uint8_t group)
 {
     const HapticProfile *profile = haptic_profile();
@@ -406,13 +281,7 @@ void reload_effects(uint8_t group)
         load_grip(1, profile);
     }
 
-    /* Preview a grip edit for 50 ms. A full profile reload is silent. */
-    if (group != UPDATE_GRIPS)
-        return;
-    uint8_t left = profile->grips[0].level;
-    uint8_t right = profile->grips[1].level;
-    engine.left = left;
-    engine.right = right;
-    engine.remaining = 50;
-    set_grip_levels(left, right);
+    /* A grip edit is played back briefly. A full profile reload is silent. */
+    if (group == UPDATE_GRIPS)
+        notify_play(profile->grips[0].level, profile->grips[1].level, GRIP_PREVIEW_MS);
 }

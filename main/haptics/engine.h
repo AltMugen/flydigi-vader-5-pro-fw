@@ -34,12 +34,6 @@ void reset_stream_inputs(void);
 void test_stream_gains(uint8_t lt, uint8_t rt, uint8_t left, uint8_t right);
 void stop_test_motors(void);
 
-void cancel_pulse(void);
-void start_pulse(uint16_t on, uint16_t off, uint8_t left, uint8_t right, uint8_t repeat);
-void start_long_pulse(void);
-void start_short_pulse(void);
-uint8_t pulse_locked(void);
 void reload_effects(uint8_t group);
-void process_pulses(void);
 
 #endif

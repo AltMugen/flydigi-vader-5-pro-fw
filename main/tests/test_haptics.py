@@ -550,11 +550,11 @@ def check_reload(fw):
     grips = [("grip", side, BUFFER) for side in (0, 1)]
     expected = {1: triggers, 2: grips + [("preview", 24, 26)], 255: triggers + grips}
     for group in range(256):
-        fw.cpu.mem_write((sym("engine") + field("HapticEngine.left")), bytes(4))
+        fw.cpu.mem_write(sym("notify") + field("NotifyState.shot"), bytes(4))
         fw.call(sym("reload_effects"), group)
         assert calls == expected.get(group, [])
         calls.clear()
-        preview = fw.cpu.mem_read((sym("engine") + field("HapticEngine.left")), 4)
+        preview = fw.cpu.mem_read(sym("notify") + field("NotifyState.shot"), 4)
         assert preview == (struct.pack("<BBH", 24, 26, 50) if group == 2 else bytes(4))
     print("All haptic reload groups and the 50 ms grip preview passed")
 
@@ -611,7 +611,7 @@ def check_update(fw):
     now += 1
     update(1)
     assert len(frames) == 1
-    fw.call(sym("start_pulse"), 2, 3, 40, 50, 2)
+    fw.call(sym("play_pulse"), *struct.unpack("<III", struct.pack("<BBBxHHB3x", 0, 40, 50, 2, 3, 2)))
     update(7)
     # On a repeat the duration counter already ticks down on the rising edge.
     assert levels == [(40, 50), (0, 0), (0, 0), (40, 50), (0, 0), (0, 0), (0, 0)]
