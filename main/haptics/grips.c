@@ -8,6 +8,19 @@
 uint8_t left_level, right_level;
 uint8_t grip_modes[2];
 
+/* What a grip motor is given for the level a host asks for, as points to
+ * interpolate between. The left grip takes the weak table, the right one the
+ * strong. */
+const LevelPoint weak_levels[13] = {
+    {0, 0},     {15, 73},   {31, 83},   {46, 88},   {61, 98},   {77, 113},  {92, 120},
+    {107, 126}, {121, 135}, {138, 144}, {153, 153}, {204, 184}, {255, 214},
+};
+
+const LevelPoint strong_levels[13] = {
+    {0, 0},     {15, 104},  {31, 120},  {46, 134},  {61, 142},  {77, 152},  {92, 162},
+    {107, 172}, {121, 179}, {138, 187}, {153, 194}, {204, 218}, {255, 242},
+};
+
 static uint8_t grip_level(uint8_t side, uint8_t level)
 {
     const LevelPoint *curve = side == 0 ? weak_levels : strong_levels;
