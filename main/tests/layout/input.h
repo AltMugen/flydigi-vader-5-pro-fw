@@ -9,16 +9,16 @@
 static inline void layout_input(void)
 {
     OFFSET(AxisFilter, value);
+    OFFSET(AxisState, gyro);
+    OFFSET(AxisState, gyro.bias_q8);
+    OFFSET(AxisState, gyro.complete);
+    OFFSET(AxisState, sticks.limits.center);
+    OFFSET(AxisState, sticks.run.centered);
+    OFFSET(AxisState, sticks.run.low);
     OFFSET(BatteryGauge, step);
-    OFFSET(Calibration, coverage);
-    OFFSET(Calibration, gyro);
-    OFFSET(Calibration, gyro.bias_q8);
-    OFFSET(Calibration, gyro.complete);
-    OFFSET(Calibration, lt_min);
-    OFFSET(Calibration, remaining_ms);
-    OFFSET(Calibration, sticks.limits.center);
-    OFFSET(Calibration, sticks.run.centered);
-    OFFSET(Calibration, sticks.run.low);
+    OFFSET(CalibrationSession, coverage);
+    OFFSET(CalibrationSession, lt_min);
+    OFFSET(CalibrationSession, remaining_ms);
     OFFSET(GyroCalibration, bias_q8);
     SIZE(Inputs);
     OFFSET(Inputs, axes);

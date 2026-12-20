@@ -31,34 +31,34 @@ int valid_stick_record(const StickRecord *record)
 
 void calibration_init(void)
 {
-    stick_init(&calibration.sticks);
-    trigger_guard_init(&calibration.guard);
-    trigger_stops_init(&calibration.stops);
-    gyro_reset(&calibration.gyro);
-    calibration.gyro_saved = 0;
-    calibration.rt_min = calibration.lt_min = UINT16_MAX;
-    calibration.buttons_seen = 0;
+    stick_init(&axis_state.sticks);
+    trigger_guard_init(&axis_state.guard);
+    trigger_stops_init(&axis_state.stops);
+    gyro_reset(&axis_state.gyro);
+    axis_state.gyro_saved = 0;
+    calibration_session_init();
+    axis_state.buttons_seen = 0;
 
     const StickRecord *stick = stick_record();
     if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {
-        stick_load(&calibration.sticks, stick->minimum, stick->maximum, stick->center, 15);
-        trigger_load(&calibration.sticks, (TriggerRange){stick->lt_min, stick->lt_max},
+        stick_load(&axis_state.sticks, stick->minimum, stick->maximum, stick->center, 15);
+        trigger_load(&axis_state.sticks, (TriggerRange){stick->lt_min, stick->lt_max},
                      (TriggerRange){stick->rt_min, stick->rt_max});
     }
     const GyroRecord *gyro = gyro_record();
     if (gyro->signature == GYRO_SIGNATURE)
-        gyro_load(&calibration.gyro, gyro->bias, gyro->accel);
+        gyro_load(&axis_state.gyro, gyro->bias, gyro->accel);
 }
 
 void save_stick_calibration(void)
 {
     memset(&saved.sticks, 0, sizeof saved.sticks);
     saved.sticks.signature = STICK_SIGNATURE;
-    const AxisLimits *limits = stick_limits(&calibration.sticks);
+    const AxisLimits *limits = stick_limits(&axis_state.sticks);
     memcpy(saved.sticks.minimum, limits->minimum, sizeof saved.sticks.minimum);
     memcpy(saved.sticks.maximum, limits->maximum, sizeof saved.sticks.maximum);
     memcpy(saved.sticks.center, limits->center, sizeof saved.sticks.center);
-    const TriggerRange *trigger = trigger_ranges(&calibration.sticks);
+    const TriggerRange *trigger = trigger_ranges(&axis_state.sticks);
     saved.sticks.lt_min = trigger[LEFT].minimum;
     saved.sticks.lt_max = trigger[LEFT].maximum;
     saved.sticks.rt_min = trigger[RIGHT].minimum;
@@ -77,7 +77,7 @@ static void write_gyro(GyroRecord *record, uint16_t revision)
     memset(record, 0, sizeof *record);
     record->signature = GYRO_SIGNATURE;
     record->revision = revision;
-    gyro_offsets(&calibration.gyro, record->bias, record->accel);
+    gyro_offsets(&axis_state.gyro, record->bias, record->accel);
     calibration_save(CALIBRATION_GYRO, record, sizeof *record);
 }
 

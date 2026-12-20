@@ -17,73 +17,66 @@ enum { MIN_SPAN = 10000 };
 /* A session that is not ended by then is cancelled. */
 enum { CAL_TIMEOUT_MS = 60000 };
 
-Calibration calibration;
-/* What the request functions ask the next update for, in the order the
- * update looks at them. */
-typedef enum {
-    REQUEST_CANCEL,
-    REQUEST_FACTORY_BEGIN,
-    REQUEST_FACTORY_END,
-    REQUEST_TOGGLE, /* begin a user's session, or accept the one that runs */
-    REQUEST_END,
-    REQUEST_COUNT
-} Request;
-
-/* Set by the request functions and taken by the update. Each request is a
- * byte of its own and not a bit of a mask, so that setting one is a single
- * store and cannot lose another. */
-static volatile bool requested[REQUEST_COUNT];
+AxisState axis_state;
+static CalibrationSession session;
 
 void request_calibration(void)
 {
-    requested[REQUEST_TOGGLE] = true;
+    session.requested[CAL_REQUEST_TOGGLE] = true;
 }
 
 void request_calibration_end(void)
 {
-    requested[REQUEST_END] = true;
+    session.requested[CAL_REQUEST_END] = true;
 }
 
 void request_factory_calibration(void)
 {
-    requested[REQUEST_FACTORY_BEGIN] = true;
+    session.requested[CAL_REQUEST_FACTORY_BEGIN] = true;
 }
 
 void request_factory_end(void)
 {
-    requested[REQUEST_FACTORY_END] = true;
+    session.requested[CAL_REQUEST_FACTORY_END] = true;
 }
 
 void request_calibration_cancel(void)
 {
-    requested[REQUEST_CANCEL] = true;
+    session.requested[CAL_REQUEST_CANCEL] = true;
+}
+
+/* A session that has not begun must not look like one that has seen the
+ * triggers: the smallest reading so far starts at the top. */
+void calibration_session_init(void)
+{
+    session.rt_min = session.lt_min = UINT16_MAX;
 }
 
 bool calibration_active(void)
 {
-    return calibration.mode != CAL_IDLE;
+    return session.mode != CAL_IDLE;
 }
 
-static bool take_request(Request request)
+static bool take_request(CalibrationRequest request)
 {
-    if (!requested[request])
+    if (!session.requested[request])
         return false;
-    requested[request] = false;
+    session.requested[request] = false;
     return true;
 }
 
 static void begin_session(void)
 {
     trace_log("mbx A CalBeg");
-    trigger_guard_init(&calibration.guard);
-    stick_begin(&calibration.sticks);
-    calibration.lt_min = calibration.rt_min = UINT16_MAX;
-    calibration.lt_max = calibration.rt_max = 0;
-    calibration.coverage = 0;
-    memset(calibration.center_logged, 0, sizeof calibration.center_logged);
-    gyro_offsets(&calibration.gyro, calibration.bias, calibration.accel);
-    calibration.mode = CAL_USER;
-    calibration.remaining_ms = CAL_TIMEOUT_MS;
+    trigger_guard_init(&axis_state.guard);
+    stick_begin(&axis_state.sticks);
+    session.lt_min = session.rt_min = UINT16_MAX;
+    session.lt_max = session.rt_max = 0;
+    session.coverage = 0;
+    memset(session.center_logged, 0, sizeof session.center_logged);
+    gyro_offsets(&axis_state.gyro, session.bias, session.accel);
+    session.mode = CAL_USER;
+    session.remaining_ms = CAL_TIMEOUT_MS;
     calibration_indicate(1);
     calibration_cue();
     trace_log("cal enter");
@@ -94,23 +87,23 @@ static void begin_session(void)
  * the pipeline runs again, the indication goes off and the cue plays. */
 static void end_session(void)
 {
-    calibration.mode = CAL_IDLE;
-    calibration.remaining_ms = 0;
+    session.mode = CAL_IDLE;
+    session.remaining_ms = 0;
     calibration_indicate(0);
     calibration_cue();
 }
 
 static void cancel_session(void)
 {
-    stick_cancel(&calibration.sticks);
-    if (calibration.mode == CAL_FACTORY) {
-        gyro_end(&calibration.gyro);
-        if (calibration.had_bias)
-            gyro_load(&calibration.gyro, calibration.saved_bias, calibration.saved_accel);
+    stick_cancel(&axis_state.sticks);
+    if (session.mode == CAL_FACTORY) {
+        gyro_end(&axis_state.gyro);
+        if (session.had_bias)
+            gyro_load(&axis_state.gyro, session.saved_bias, session.saved_accel);
         else
-            gyro_reset(&calibration.gyro);
+            gyro_reset(&axis_state.gyro);
     } else {
-        gyro_load(&calibration.gyro, calibration.bias, calibration.accel);
+        gyro_load(&axis_state.gyro, session.bias, session.accel);
     }
     end_session();
     trace_log("cal timeout");
@@ -120,22 +113,22 @@ static void cancel_session(void)
 static void finish_session(void)
 {
     trace_log("mbx A CalEnd");
-    stick_finish(&calibration.sticks);
-    if (calibration.lt_min < calibration.lt_max || calibration.rt_min < calibration.rt_max) {
-        const TriggerRange *old = trigger_ranges(&calibration.sticks);
+    stick_finish(&axis_state.sticks);
+    if (session.lt_min < session.lt_max || session.rt_min < session.rt_max) {
+        const TriggerRange *old = trigger_ranges(&axis_state.sticks);
         TriggerRange left = old[LEFT], right = old[RIGHT];
-        if (calibration.lt_min < calibration.lt_max)
-            left = (TriggerRange){calibration.lt_min, calibration.lt_max};
-        if (calibration.rt_min < calibration.rt_max)
-            right = (TriggerRange){calibration.rt_min, calibration.rt_max};
-        trigger_load(&calibration.sticks, left, right);
+        if (session.lt_min < session.lt_max)
+            left = (TriggerRange){session.lt_min, session.lt_max};
+        if (session.rt_min < session.rt_max)
+            right = (TriggerRange){session.rt_min, session.rt_max};
+        trigger_load(&axis_state.sticks, left, right);
     }
     save_stick_calibration();
     save_gyro_calibration();
     end_session();
     queue_notice("CAL_END");
 
-    const AxisLimits *limits = stick_limits(&calibration.sticks);
+    const AxisLimits *limits = stick_limits(&axis_state.sticks);
     trace_log("cal exit");
     trace_log("cL %d %d", limits->center[0], limits->center[1]);
     trace_log("cR %d %d", limits->center[2], limits->center[3]);
@@ -147,7 +140,7 @@ static void finish_session(void)
 
 static inline void toggle_calibration(void)
 {
-    switch (calibration.mode) {
+    switch (session.mode) {
         case CAL_IDLE:
             begin_session();
             break;
@@ -161,29 +154,29 @@ static inline void toggle_calibration(void)
 
 static inline void begin_factory(void)
 {
-    if (calibration.mode != CAL_IDLE)
+    if (session.mode != CAL_IDLE)
         cancel_session();
-    calibration.had_bias = gyro_ready(&calibration.gyro);
-    gyro_offsets(&calibration.gyro, calibration.saved_bias, calibration.saved_accel);
+    session.had_bias = gyro_ready(&axis_state.gyro);
+    gyro_offsets(&axis_state.gyro, session.saved_bias, session.saved_accel);
     begin_session();
-    calibration.mode = CAL_FACTORY;
-    gyro_load(&calibration.gyro, zero_bias, zero_bias);
-    gyro_begin(&calibration.gyro);
+    session.mode = CAL_FACTORY;
+    gyro_load(&axis_state.gyro, zero_bias, zero_bias);
+    gyro_begin(&axis_state.gyro);
     queue_notice("FACT_CAL_BEGIN");
 }
 
 static inline void accept_factory(void)
 {
-    stick_finish(&calibration.sticks);
-    trigger_load(&calibration.sticks, (TriggerRange){calibration.lt_min, calibration.lt_max},
-                 (TriggerRange){calibration.rt_min, calibration.rt_max});
+    stick_finish(&axis_state.sticks);
+    trigger_load(&axis_state.sticks, (TriggerRange){session.lt_min, session.lt_max},
+                 (TriggerRange){session.rt_min, session.rt_max});
 
     StickRecord record = {.signature = STICK_SIGNATURE};
-    const AxisLimits *limits = stick_limits(&calibration.sticks);
+    const AxisLimits *limits = stick_limits(&axis_state.sticks);
     memcpy(record.minimum, limits->minimum, sizeof record.minimum);
     memcpy(record.maximum, limits->maximum, sizeof record.maximum);
     memcpy(record.center, limits->center, sizeof record.center);
-    const TriggerRange *trigger = trigger_ranges(&calibration.sticks);
+    const TriggerRange *trigger = trigger_ranges(&axis_state.sticks);
     record.lt_min = trigger[LEFT].minimum;
     record.lt_max = trigger[LEFT].maximum;
     record.rt_min = trigger[RIGHT].minimum;
@@ -193,15 +186,15 @@ static inline void accept_factory(void)
 
 static inline void end_factory(void)
 {
-    if (calibration.mode != CAL_FACTORY) {
+    if (session.mode != CAL_FACTORY) {
         calibration_factory_result(FACTORY_STATUS_NOT_RUNNING, FACTORY_ERROR_NONE, 0, 0, 0);
         return;
     }
 
-    const StickRun *run = stick_run(&calibration.sticks);
+    const StickRun *run = stick_run(&axis_state.sticks);
     uint8_t mask = 0;
     int complete = 1;
-    if ((calibration.coverage & COVERED_ALL) != COVERED_ALL)
+    if ((session.coverage & COVERED_ALL) != COVERED_ALL)
         complete = 0;
     for (uint8_t i = 0; i < 4; ++i) {
         if (run->centered[i])
@@ -210,17 +203,17 @@ static inline void end_factory(void)
             complete = 0;
     }
 
-    uint8_t gyro_ok = gyro_complete(&calibration.gyro);
-    gyro_end(&calibration.gyro);
+    uint8_t gyro_ok = gyro_complete(&axis_state.gyro);
+    gyro_end(&axis_state.gyro);
     uint8_t error = FACTORY_ERROR_NONE;
     if (complete && gyro_ok) {
         accept_factory();
     } else {
-        stick_cancel(&calibration.sticks);
-        if (calibration.had_bias)
-            gyro_load(&calibration.gyro, calibration.saved_bias, calibration.saved_accel);
+        stick_cancel(&axis_state.sticks);
+        if (session.had_bias)
+            gyro_load(&axis_state.gyro, session.saved_bias, session.saved_accel);
         else
-            gyro_reset(&calibration.gyro);
+            gyro_reset(&axis_state.gyro);
 
         if (!complete)
             error |= FACTORY_ERROR_TRAVEL;
@@ -230,23 +223,23 @@ static inline void end_factory(void)
 
     end_session();
     queue_notice("FACT_CAL_END %u", error);
-    calibration_factory_result(FACTORY_STATUS_OK, error, calibration.coverage, mask, gyro_ok);
+    calibration_factory_result(FACTORY_STATUS_OK, error, session.coverage, mask, gyro_ok);
 }
 
 static inline void handle_requests(void)
 {
-    if (take_request(REQUEST_CANCEL)) {
-        if (calibration.mode != CAL_IDLE)
+    if (take_request(CAL_REQUEST_CANCEL)) {
+        if (session.mode != CAL_IDLE)
             cancel_session();
     }
-    if (take_request(REQUEST_FACTORY_BEGIN))
+    if (take_request(CAL_REQUEST_FACTORY_BEGIN))
         begin_factory();
-    if (take_request(REQUEST_FACTORY_END))
+    if (take_request(CAL_REQUEST_FACTORY_END))
         end_factory();
-    if (take_request(REQUEST_TOGGLE))
+    if (take_request(CAL_REQUEST_TOGGLE))
         toggle_calibration();
-    if (take_request(REQUEST_END)) {
-        if (calibration.mode == CAL_USER)
+    if (take_request(CAL_REQUEST_END)) {
+        if (session.mode == CAL_USER)
             finish_session();
     }
 }
@@ -299,39 +292,39 @@ static inline void process_axes(Inputs *inputs, uint16_t ms, const CalibrationOp
     int16_t filtered[4] = {0};
     bool idle[2] = {true, true};
 
-    if (calibration.mode != CAL_IDLE) {
-        if (calibration.lt_min > inputs->axes.lt)
-            calibration.lt_min = inputs->axes.lt;
-        if (calibration.lt_max < inputs->axes.lt)
-            calibration.lt_max = inputs->axes.lt;
-        if (calibration.rt_min > inputs->axes.rt)
-            calibration.rt_min = inputs->axes.rt;
-        if (calibration.rt_max < inputs->axes.rt)
-            calibration.rt_max = inputs->axes.rt;
+    if (session.mode != CAL_IDLE) {
+        if (session.lt_min > inputs->axes.lt)
+            session.lt_min = inputs->axes.lt;
+        if (session.lt_max < inputs->axes.lt)
+            session.lt_max = inputs->axes.lt;
+        if (session.rt_min > inputs->axes.rt)
+            session.rt_min = inputs->axes.rt;
+        if (session.rt_max < inputs->axes.rt)
+            session.rt_max = inputs->axes.rt;
     }
 
-    const TriggerRange *range = trigger_ranges(&calibration.sticks);
+    const TriggerRange *range = trigger_ranges(&axis_state.sticks);
     uint8_t lt = trigger_position(inputs->axes.lt, range[LEFT].maximum, range[LEFT].minimum);
     uint8_t rt = trigger_position(inputs->axes.rt, range[RIGHT].maximum, range[RIGHT].minimum);
     TriggerValues triggers =
-        trigger_stops(&calibration.stops, out->buttons.lt, lt, out->buttons.rt, rt);
+        trigger_stops(&axis_state.stops, out->buttons.lt, lt, out->buttons.rt, rt);
     inputs->left_analog = triggers.left_analog;
     inputs->right_analog = triggers.right_analog;
     out->lt = triggers.left;
     out->rt = triggers.right;
 
-    if (calibration.mode == CAL_IDLE) {
-        trigger_guard_update(&calibration.guard, sticks, out->lt, out->rt, inputs->left_analog,
+    if (session.mode == CAL_IDLE) {
+        trigger_guard_update(&axis_state.guard, sticks, out->lt, out->rt, inputs->left_analog,
                              inputs->right_analog, ms, idle);
-        stick_center_mask(&calibration.sticks, (!idle[0]) | (!idle[1] << 1));
+        stick_center_mask(&axis_state.sticks, (!idle[0]) | (!idle[1] << 1));
     } else {
-        trigger_guard_init(&calibration.guard);
-        stick_center_mask(&calibration.sticks, 0);
+        trigger_guard_init(&axis_state.guard);
+        stick_center_mask(&axis_state.sticks, 0);
     }
 
-    stick_auto_center(&calibration.sticks, options->auto_center);
-    process_sticks(&calibration.sticks, sticks, filtered, ms);
-    if (calibration.mode == CAL_IDLE) {
+    stick_auto_center(&axis_state.sticks, options->auto_center);
+    process_sticks(&axis_state.sticks, sticks, filtered, ms);
+    if (session.mode == CAL_IDLE) {
         stick_apply_radius(options->clamp_left, options->clamp_right, filtered);
         if (inputs->left_analog)
             compensate_left(out->lt, filtered, filtered + 1);
@@ -354,23 +347,23 @@ static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)
     for (unsigned i = 0; i < 3; ++i)
         accel[i] = inputs->accel[i];
 
-    gyro_process(&calibration.gyro, gyro, accel, out_gyro, out_accel, ms);
-    if (gyro_take_change(&calibration.gyro) && !calibration.gyro_saved) {
-        calibration.gyro_saved = 1;
+    gyro_process(&axis_state.gyro, gyro, accel, out_gyro, out_accel, ms);
+    if (gyro_take_change(&axis_state.gyro) && !axis_state.gyro_saved) {
+        axis_state.gyro_saved = 1;
         save_learned_bias();
     }
 
     GyroRecord record = {0};
-    record.signature = gyro_ready(&calibration.gyro) ? GYRO_SIGNATURE : 0;
-    record.revision = gyro_adjustments(&calibration.gyro);
-    gyro_offsets(&calibration.gyro, record.bias, record.accel);
+    record.signature = gyro_ready(&axis_state.gyro) ? GYRO_SIGNATURE : 0;
+    record.revision = gyro_adjustments(&axis_state.gyro);
+    gyro_offsets(&axis_state.gyro, record.bias, record.accel);
     publish_gyro(&record);
 
     for (unsigned i = 0; i < 3; ++i)
         inputs->controls.gyro[i] = out_gyro[i];
     for (unsigned i = 0; i < 3; ++i)
         inputs->controls.accel[i] = out_accel[i];
-    return gyro_ready(&calibration.gyro);
+    return gyro_ready(&axis_state.gyro);
 }
 
 static inline uint16_t axis_distance(int16_t value)
@@ -385,9 +378,9 @@ static inline int detect_activity(const Controls *out)
 {
     if (out->buttons_valid) {
         uint32_t buttons = out->buttons.mask;
-        if (!calibration.buttons_seen || buttons != calibration.previous_buttons) {
-            calibration.previous_buttons = buttons;
-            calibration.buttons_seen = 1;
+        if (!axis_state.buttons_seen || buttons != axis_state.previous_buttons) {
+            axis_state.previous_buttons = buttons;
+            axis_state.buttons_seen = 1;
             return 1;
         }
     }
@@ -401,14 +394,14 @@ static inline int detect_activity(const Controls *out)
 
 static inline void update_coverage(uint16_t ms)
 {
-    if (calibration.remaining_ms <= ms) {
+    if (session.remaining_ms <= ms) {
         cancel_session();
         return;
     }
-    calibration.remaining_ms -= ms;
+    session.remaining_ms -= ms;
 
-    uint8_t coverage = calibration.coverage;
-    const StickRun *run = stick_run(&calibration.sticks);
+    uint8_t coverage = session.coverage;
+    const StickRun *run = stick_run(&axis_state.sticks);
     for (unsigned i = 0; i < 4; ++i) {
         uint8_t bit = COVERED_LX << i;
         if (coverage & bit)
@@ -419,18 +412,18 @@ static inline void update_coverage(uint16_t ms)
             coverage |= bit;
     }
 
-    if (!(coverage & COVERED_LT) && calibration.lt_max > calibration.lt_min &&
-        (unsigned)(calibration.lt_max - calibration.lt_min) >= MIN_SPAN)
+    if (!(coverage & COVERED_LT) && session.lt_max > session.lt_min &&
+        (unsigned)(session.lt_max - session.lt_min) >= MIN_SPAN)
         coverage |= COVERED_LT;
-    if (!(coverage & COVERED_RT) && calibration.rt_max > calibration.rt_min &&
-        (unsigned)(calibration.rt_max - calibration.rt_min) >= MIN_SPAN)
+    if (!(coverage & COVERED_RT) && session.rt_max > session.rt_min &&
+        (unsigned)(session.rt_max - session.rt_min) >= MIN_SPAN)
         coverage |= COVERED_RT;
-    calibration.coverage = coverage;
+    session.coverage = coverage;
 
     for (unsigned i = 0; i < 4; ++i) {
-        if (run->centered[i] && !calibration.center_logged[i]) {
-            trace_log("cvg%u %d", i, stick_limits(&calibration.sticks)->center[i]);
-            calibration.center_logged[i] = 1;
+        if (run->centered[i] && !session.center_logged[i]) {
+            trace_log("cvg%u %d", i, stick_limits(&axis_state.sticks)->center[i]);
+            session.center_logged[i] = 1;
         }
     }
 }
@@ -448,6 +441,6 @@ RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationO
         inputs->changed = detect_activity(&inputs->controls);
     }
 
-    if (calibration.mode != CAL_IDLE)
+    if (session.mode != CAL_IDLE)
         update_coverage(ms);
 }
