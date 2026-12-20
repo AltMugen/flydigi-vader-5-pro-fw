@@ -387,9 +387,9 @@ def check_calibration(fw, values):
         assert fw.cpu.mem_read(fw.call(sym("gyro_record")), 16) == gyro
         for kind, record in ((3, expected), (7, gyro)):
             fw.cpu.mem_write(BUFFER, b"!" * 61)
-            assert fw.call(sym("read_current"), kind, BUFFER, len(record) - 1) == 0
+            assert fw.call(sym("get_snapshot"), kind, BUFFER, len(record) - 1) == 0
             assert fw.cpu.mem_read(BUFFER, 61) == b"!" * 61
-            assert fw.call(sym("read_current"), kind, BUFFER, len(record)) == len(record)
+            assert fw.call(sym("get_snapshot"), kind, BUFFER, len(record)) == len(record)
             assert fw.cpu.mem_read(BUFFER, len(record) + 1) == record + b"!"
     print("Stick and gyro calibration including truncated and missing records passed")
 

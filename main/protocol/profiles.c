@@ -4,13 +4,13 @@
 #include "base/wire.h"
 #include "mapping/format.h"
 #include "profile/cache.h"
-#include "profile/current.h"
 #include "protocol/command.h"
 #include "protocol/handlers.h"
 #include "protocol/profile_upload.h"
 #include "protocol/transport.h"
 #include "system/change_queue.h"
 #include "system/modes.h"
+#include "system/record_reads.h"
 #include "system/settings.h"
 #include <stdbool.h>
 #include <stddef.h>

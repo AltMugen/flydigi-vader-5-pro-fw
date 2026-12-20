@@ -1,6 +1,6 @@
 #include "protocol/profile_upload.h"
 #include "base/crc.h"
-#include "profile/current.h"
+#include "system/live_records.h"
 #include <string.h>
 
 static PROFILE_BUFFER Upload upload;

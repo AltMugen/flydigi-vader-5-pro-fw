@@ -1,3 +1,4 @@
+#include "system/record_reads.h"
 #include "system/device.h"
 #include "system/live_records.h"
 #include "system/settings.h"
@@ -14,15 +15,11 @@
 #include "protocol/diagnostic_commands.h"
 #include "protocol/transfer.h"
 #include "profile/cache.h"
-#include "profile/current.h"
 #include "profile/defaults.h"
 #include "storage/records.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-
-/* What the host can read back: whole live structures, single records as
- * they are in use, and single records as flash holds them. */
 
 /* Copies a record out whole. Returns its size, or 0 when there is no record
  * or it does not fit. */
@@ -46,7 +43,7 @@ static uint16_t read_link(uint8_t *out, uint16_t capacity)
 
 /* GPA6 RAM IDs select complete snapshots. Flash keys identify individual
  * records and include a slot number for mapping, lighting and motors. */
-static uint16_t read_current(CurrentRecord kind, uint8_t *out, uint16_t capacity)
+uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
 {
     if (!out || !capacity)
         return 0;
@@ -121,11 +118,6 @@ static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t c
     *written = TRANSFER_REPLY_SIZE;
     trace_log("mbx U BlbDS %c r%u id%u", source, key, id);
     return DIAGNOSTIC_DONE;
-}
-
-uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
-{
-    return read_current(kind, out, capacity);
 }
 
 static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
@@ -250,7 +242,7 @@ static uint8_t start_read(uint8_t op, uint8_t id, uint8_t *out, uint8_t capacity
         case OP_READ_LIVE:
             return dispatch_blob(read_live(id, data, limit), id, out, capacity, written, 'R');
         default:
-            return dispatch_blob(read_current(id, data, limit), id, out, capacity, written, 'B');
+            return dispatch_blob(get_snapshot(id, data, limit), id, out, capacity, written, 'B');
     }
 }
 

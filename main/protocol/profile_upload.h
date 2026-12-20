@@ -2,7 +2,7 @@
 #define MAIN_PROFILE_UPLOAD_H
 
 #include "mapping/format.h"
-#include "profile/current.h"
+#include "system/record_reads.h"
 #include <stdbool.h>
 #include <stdint.h>
 
