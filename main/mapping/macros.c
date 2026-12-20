@@ -2,9 +2,16 @@
 #include "mapping/activation.h"
 #include "mapping/layers.h"
 
-enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY };
-enum { MACRO_ONCE, MACRO_REPEAT, MACRO_FINISH_REPEAT, MACRO_HOLD };
-enum { STEP_PRESS, STEP_RELEASE };
+/* MacroPlayer.active. START is the sample on which the macro was started. */
+typedef enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY } PlayerState;
+
+/* Macro.mode: what happens after the last step, and what a stop request does.
+ * ONCE and FINISH_REPEAT play the round to its end, REPEAT and HOLD stop at
+ * once. */
+typedef enum { MACRO_ONCE, MACRO_REPEAT, MACRO_FINISH_REPEAT, MACRO_HOLD } MacroMode;
+
+/* MacroStep.event */
+typedef enum { STEP_PRESS, STEP_RELEASE } StepEvent;
 
 static inline const Macro *find_macro(const MappingLayer *current, uint8_t id)
 {
@@ -173,6 +180,69 @@ static inline uint16_t macro_duration(const Macro *macro)
     return duration;
 }
 
+/* The player has played the last step of its macro. The mode decides whether
+ * it stops, waits for the next round or keeps its outputs held. */
+static void finish_cycle(MacroPlayer *player, const Macro *macro, MappingRuntime *rt,
+                         const MappingLayer *current)
+{
+    switch (macro->mode) {
+        case MACRO_ONCE:
+            /* Keep zero-duration actions visible for one sample. */
+            if (!player->elapsed && !macro_duration(macro)) {
+                player->active = PLAYER_RUNNING;
+            } else {
+                player->active = PLAYER_IDLE;
+                release_macro(player, rt, current);
+            }
+            break;
+        case MACRO_REPEAT:
+        case MACRO_FINISH_REPEAT:
+            if (player->stopping) {
+                player->active = PLAYER_IDLE;
+                player->stopping = 0;
+            } else {
+                player->elapsed = 0;
+                player->active = PLAYER_DELAY;
+            }
+            release_macro(player, rt, current);
+            break;
+        case MACRO_HOLD:
+            player->active = PLAYER_RUNNING;
+            break;
+        default:
+            break;
+    }
+}
+
+/* The first sample of a macro plays the steps at time zero without advancing
+ * the clock. */
+static void play_macro(MacroPlayer *player, const Macro *macro, MappingRuntime *rt,
+                       const MappingLayer *current, uint32_t elapsed)
+{
+    if (player->active == PLAYER_RUNNING)
+        player->elapsed += elapsed;
+    if (advance_macro(rt, player, current))
+        finish_cycle(player, macro, rt, current);
+    else if (player->active == PLAYER_START)
+        player->active = PLAYER_RUNNING;
+}
+
+/* Between two rounds of a repeating macro. */
+static void wait_macro(MacroPlayer *player, const Macro *macro, MappingRuntime *rt,
+                       const MappingLayer *current, uint32_t elapsed)
+{
+    player->elapsed += elapsed;
+    if (player->stopping) {
+        player->active = PLAYER_IDLE;
+        player->stopping = 0;
+    } else if (player->elapsed >= macro->interval) {
+        player->elapsed = 0;
+        player->next = 0;
+        player->active = PLAYER_RUNNING;
+        advance_macro(rt, player, current);
+    }
+}
+
 void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *out,
                 uint32_t elapsed)
 {
@@ -192,46 +262,10 @@ void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *
             continue;
         }
 
-        if (player->active == PLAYER_START || player->active == PLAYER_RUNNING) {
-            if (player->active == PLAYER_RUNNING)
-                player->elapsed += elapsed;
-            if (advance_macro(rt, player, current)) {
-                if (macro->mode == MACRO_ONCE) {
-                    /* Keep zero-duration actions visible for one sample. */
-                    if (!player->elapsed && !macro_duration(macro)) {
-                        player->active = PLAYER_RUNNING;
-                    } else {
-                        player->active = PLAYER_IDLE;
-                        release_macro(player, rt, current);
-                    }
-                } else if (macro->mode == MACRO_REPEAT || macro->mode == MACRO_FINISH_REPEAT) {
-                    if (player->stopping) {
-                        player->active = PLAYER_IDLE;
-                        player->stopping = 0;
-                        release_macro(player, rt, current);
-                    } else {
-                        player->elapsed = 0;
-                        player->active = PLAYER_DELAY;
-                        release_macro(player, rt, current);
-                    }
-                } else if (macro->mode == MACRO_HOLD) {
-                    player->active = PLAYER_RUNNING;
-                }
-            } else if (player->active == PLAYER_START) {
-                player->active = PLAYER_RUNNING;
-            }
-        } else if (player->active == PLAYER_DELAY) {
-            player->elapsed += elapsed;
-            if (player->stopping) {
-                player->active = PLAYER_IDLE;
-                player->stopping = 0;
-            } else if (player->elapsed >= macro->interval) {
-                player->elapsed = 0;
-                player->next = 0;
-                player->active = PLAYER_RUNNING;
-                advance_macro(rt, player, current);
-            }
-        }
+        if (player->active == PLAYER_START || player->active == PLAYER_RUNNING)
+            play_macro(player, macro, rt, current, elapsed);
+        else if (player->active == PLAYER_DELAY)
+            wait_macro(player, macro, rt, current, elapsed);
     }
 }
 
