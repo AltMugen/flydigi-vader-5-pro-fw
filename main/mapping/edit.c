@@ -24,14 +24,14 @@ static bool skip_extras(Cursor *cursor, const LayerHeader *header, unsigned vers
     for (uint16_t i = 0; i < header->macros; ++i)
         if (!take_macro(cursor, version))
             return false;
-    return version < 7 || take_zones(cursor, version, NULL);
+    return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
 }
 
 static inline int edit_header(const uint8_t *data, unsigned size)
 {
     if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4) != 0)
         return BAD_HEADER;
-    if (data[4] < 5 || data[4] > 10)
+    if (!xmul_supported(data[4]))
         return UNSUPPORTED;
     return 0;
 }
@@ -228,7 +228,7 @@ static int find_curves(const uint8_t *data, unsigned size, unsigned *result)
 {
     if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4) != 0)
         return BAD_HEADER;
-    if (data[4] < 6 || data[4] > 10)
+    if (!xmul_supported(data[4]) || !xmul_has_curves(data[4]))
         return UNSUPPORTED;
     uint8_t version = data[4];
     uint8_t count = data[XMUL_GLOBAL];

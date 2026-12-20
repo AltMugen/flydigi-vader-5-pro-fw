@@ -1,6 +1,7 @@
 #ifndef MAIN_MAPPING_FORMAT_H
 #define MAIN_MAPPING_FORMAT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -41,9 +42,56 @@ static inline uint16_t read_u16(const uint8_t *src)
     return value;
 }
 
+/* The format grew by version. A blob says which one it is in its header, and
+ * the readers ask these what that version carries. */
+enum {
+    XMUL_FIRST_VERSION = 5,
+    XMUL_CURVES_VERSION = 6,
+    XMUL_ZONES_VERSION = 7,
+    XMUL_WIDE_ACTIONS_VERSION = 8,
+    XMUL_LAST_VERSION = 10
+};
+
+static inline bool xmul_supported(unsigned version)
+{
+    return version >= XMUL_FIRST_VERSION && version <= XMUL_LAST_VERSION;
+}
+
+/* The curve records that follow the layers. */
+static inline bool xmul_has_curves(unsigned version)
+{
+    return version >= XMUL_CURVES_VERSION;
+}
+
+/* The trigger and stick zones that end a layer. */
+static inline bool xmul_has_zones(unsigned version)
+{
+    return version >= XMUL_ZONES_VERSION;
+}
+
+/* The fourth byte of an action. */
+static inline bool xmul_has_wide_actions(unsigned version)
+{
+    return version >= XMUL_WIDE_ACTIONS_VERSION;
+}
+
+/* The tagged motion mappings between the layers and the curves. */
+static inline bool xmul_has_motion_mappings(unsigned version)
+{
+    return version >= XMUL_LAST_VERSION;
+}
+
+/* The last version is checked whole before any of it is loaded: one bad
+ * action, mapping or curve record refuses the blob. Earlier versions load
+ * what they can. */
+static inline bool xmul_is_strict(unsigned version)
+{
+    return version >= XMUL_LAST_VERSION;
+}
+
 static inline unsigned action_size(unsigned version)
 {
-    return version >= 8 ? 4 : 3;
+    return xmul_has_wide_actions(version) ? 4 : 3;
 }
 
 /* A position in a blob. Every read goes through take(), which hands out

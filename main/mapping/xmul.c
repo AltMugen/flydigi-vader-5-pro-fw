@@ -15,7 +15,7 @@ static int compare_header(const uint8_t *data, unsigned size)
 
 static int check_version(uint8_t version)
 {
-    return version < 5 || version > 10 ? UNSUPPORTED : 0;
+    return xmul_supported(version) ? 0 : UNSUPPORTED;
 }
 
 static bool read_up(int y, uint8_t first, uint8_t *out)

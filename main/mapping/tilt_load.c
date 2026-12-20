@@ -36,7 +36,7 @@ int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint
                        uint8_t layers)
 {
     MotionMapping config = {0};
-    if (version >= 10) {
+    if (xmul_has_motion_mappings(version)) {
         uint8_t seen[4] = {0};
         int tilt = 0, mouse = 0;
         for (;;) {

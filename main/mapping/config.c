@@ -254,7 +254,6 @@ static bool expand_layer(Cursor *cursor, unsigned version)
     layer.activator_count = header.activators;
     layer.macro_count = header.macros;
 
-    /* XMUL 8 adds the fourth action byte. */
     unsigned width = action_size(version);
     reset_index();
 
@@ -279,8 +278,7 @@ static bool expand_layer(Cursor *cursor, unsigned version)
         layer.macro_index[i] = &layer.macros[i];
     }
 
-    /* The zone section was added in XMUL 7. */
-    if (version >= 7) {
+    if (xmul_has_zones(version)) {
         ZoneSections zones;
         if (!take_zones(cursor, version, &zones))
             return false;
@@ -394,7 +392,7 @@ static bool layer_fits(Cursor *cursor, unsigned version)
             return false;
     }
 
-    return version < 7 || take_zones(cursor, version, NULL);
+    return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
 }
 
 /* The caller's configuration is usually the live one, so it changes only
@@ -448,8 +446,8 @@ int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
 
     if (!load_gyro_mappings(data, offset, size, config->version, config->layer_count))
         return 0;
-    if (config->version >= 6 && offset < size) {
-        if (!load_curves(data, offset, size) && config->version >= 10)
+    if (xmul_has_curves(config->version) && offset < size) {
+        if (!load_curves(data, offset, size) && xmul_is_strict(config->version))
             return 0;
     }
     *live = parsed;

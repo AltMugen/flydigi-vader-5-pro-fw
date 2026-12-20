@@ -99,13 +99,13 @@ static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
         return false;
 
     for (uint16_t i = 0; i < header.activators; ++i) {
-        const uint8_t *key = take_activator(cursor, 10);
+        const uint8_t *key = take_activator(cursor, XMUL_LAST_VERSION);
         if (!key || !validate_bindings(key, used, layers))
             return false;
     }
 
     for (uint16_t i = 0; i < header.macros; ++i) {
-        const uint8_t *macro = take_macro(cursor, 10);
+        const uint8_t *macro = take_macro(cursor, XMUL_LAST_VERSION);
         if (!macro)
             return false;
         uint8_t macro_id = macro[0];
@@ -118,7 +118,7 @@ static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
     }
 
     ZoneSections zones;
-    if (!take_zones(cursor, 10, &zones))
+    if (!take_zones(cursor, XMUL_LAST_VERSION, &zones))
         return false;
     for (unsigned i = 0; i < 2; ++i) {
         const TriggerSection *trigger = &zones.trigger[i];
@@ -148,9 +148,9 @@ static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
     return true;
 }
 
-/* Version 10 validates the complete set of references in each layer before
- * loading any bindings. Something must follow the layers: the list of
- * mappings that ends the blob. */
+/* The last version validates the complete set of references in each layer
+ * before loading any bindings, and its actions are always four bytes wide.
+ * Something must follow the layers: the list of mappings that ends the blob. */
 int validate_actions(const uint8_t *data, uint32_t size)
 {
     if (size < XMUL_LAYERS || data[8] != 1 || !data[XMUL_GLOBAL] || data[XMUL_GLOBAL] > 4)
@@ -171,9 +171,9 @@ int check_config(const uint8_t *data, uint32_t size)
     if (memcmp(data, "XMUL", 4) != 0)
         return 0;
     uint8_t version = data[4];
-    if (version < 5 || version > 10)
+    if (!xmul_supported(version))
         return 0;
-    if (version == 10) {
+    if (xmul_is_strict(version)) {
         if (data[5] || data[6] || data[7])
             return 0;
         return validate_actions(data, size);
