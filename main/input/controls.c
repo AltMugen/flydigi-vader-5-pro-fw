@@ -11,6 +11,26 @@ enum {
     OVERRIDE_COMPANION = 16
 };
 
+/* Where each part sits in the override payload. A part is taken only when
+ * its flag is set and the payload reaches the end of it. */
+enum {
+    AT_BUTTONS = 0,
+    AT_MODE = 4,
+    AT_PRESENT = 5,
+    AT_AXES = 6,
+    AT_COMPANION_VALID = 18,
+    AT_COMPANION_LINK = 19,
+    AT_COMPANION_POWER = 20,
+    AT_COMPANION_ACTIVE = 21,
+    OVERRIDE_SIZE = 22
+};
+
+_Static_assert(AT_AXES + sizeof(RawAxes) == AT_COMPANION_VALID,
+               "the axes fill the payload up to the companion state");
+
+/* The lines of ButtonPins that the scan reads. */
+enum { LEVEL_HOME = 0, LEVEL_PRESENT = 3 };
+
 static struct {
     uint8_t flags;
     uint8_t buttons[4];
@@ -39,33 +59,33 @@ void override_controls(uint8_t flags, const uint8_t *values, uint8_t size)
         return;
     uint8_t mode = flags & OVERRIDE_MODE;
     if (flags & OVERRIDE_BUTTONS) {
-        if (size < 4)
+        if (size < AT_MODE)
             return;
-        memcpy(overrides.buttons, values, 4);
+        memcpy(overrides.buttons, values + AT_BUTTONS, sizeof overrides.buttons);
     }
     if (mode) {
-        if (size < 5)
+        if (size < AT_PRESENT)
             return;
-        overrides.mode = values[4];
+        overrides.mode = values[AT_MODE];
     }
     if (flags & OVERRIDE_PRESENT) {
-        if (size < 6)
+        if (size < AT_AXES)
             return;
-        overrides.present = values[5] != 0;
+        overrides.present = values[AT_PRESENT] != 0;
     }
     if (flags & OVERRIDE_AXES) {
-        if (size < 18)
+        if (size < AT_COMPANION_VALID)
             return;
         /* Six 16-bit values in the order and byte order of RawAxes. */
-        memcpy(&overrides.axes, values + 6, sizeof overrides.axes);
+        memcpy(&overrides.axes, values + AT_AXES, sizeof overrides.axes);
     }
     if (flags & OVERRIDE_COMPANION) {
-        if (size < 22)
+        if (size < OVERRIDE_SIZE)
             return;
-        overrides.valid = values[18];
-        overrides.link = values[19];
-        overrides.power = values[20];
-        overrides.active = values[21];
+        overrides.valid = values[AT_COMPANION_VALID];
+        overrides.link = values[AT_COMPANION_LINK];
+        overrides.power = values[AT_COMPANION_POWER];
+        overrides.active = values[AT_COMPANION_ACTIVE];
     }
 }
 
@@ -124,10 +144,10 @@ void controls_sample(Inputs *inputs)
     inputs->axes = axes;
     ButtonPins pins;
     read_buttons(&pins);
-    uint8_t pressed = debounce(&home, pins.level[0] != 0);
+    uint8_t pressed = debounce(&home, pins.level[LEVEL_HOME] != 0);
     if (pressed == UINT8_MAX)
         pressed = 0;
-    inputs->switches.present = pins.level[3] != 0;
+    inputs->switches.present = pins.level[LEVEL_PRESENT] != 0;
     inputs->switches.mode = read_mode_switch();
 
     /* Hold the last companion packet through five missed scans. */
