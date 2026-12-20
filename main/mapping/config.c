@@ -12,13 +12,6 @@ void clear_layer(MappingLayer *layer)
 {
     memset(layer, 0, sizeof *layer);
     layer->shift_key = KEY_COUNT;
-    memset(layer->activators, 0, sizeof layer->activators);
-    memset(layer->macros, 0, sizeof layer->macros);
-    memset((void *)layer->macro_index, 0, sizeof layer->macro_index);
-    for (int i = 0; i < KEY_COUNT; ++i) {
-        layer->keys[i].flags = 0;
-        layer->keys[i].consumed = 0;
-    }
 }
 
 static void read_bindings(Activator *key, const uint8_t *record, unsigned width)
@@ -201,6 +194,49 @@ static void read_trigger(TriggerZones *trigger, const TriggerSection *section, u
     }
 }
 
+static bool expand_activators(MappingLayer *layer, Cursor *cursor, unsigned version)
+{
+    memset(layer->activators, 0, sizeof layer->activators);
+    for (uint16_t i = 0; i < layer->activator_count; ++i) {
+        const uint8_t *record = take_activator(cursor, version);
+        if (!record || record[1] > XMUL_MAX_BINDINGS)
+            return false;
+        read_bindings(&layer->activators[i], record, action_size(version));
+        index_key(layer, &layer->activators[i]);
+    }
+    return true;
+}
+
+static bool expand_macros(MappingLayer *layer, Cursor *cursor, unsigned version)
+{
+    memset(layer->macros, 0, sizeof layer->macros);
+    memset((void *)layer->macro_index, 0, sizeof layer->macro_index);
+    for (uint16_t i = 0; i < layer->macro_count; ++i) {
+        const uint8_t *record = take_macro(cursor, version);
+        if (!record || record[4] > XMUL_MAX_STEPS)
+            return false;
+        layer->features |= FEATURE_MACROS;
+        layer->actions |= BINDS_MACRO;
+        read_macro(layer, &layer->macros[i], record, action_size(version));
+        layer->macro_index[i] = &layer->macros[i];
+    }
+    return true;
+}
+
+static bool expand_zones(MappingLayer *layer, Cursor *cursor, unsigned version)
+{
+    unsigned width = action_size(version);
+    ZoneSections zones;
+    if (!take_zones(cursor, version, &zones))
+        return false;
+    for (Side side = LEFT; side < SIDES; ++side)
+        read_trigger(&layer->triggers[side], &zones.trigger[side], width);
+    for (Side side = LEFT; side < SIDES; ++side)
+        read_stick(&layer->sticks[side], &zones.stick[side], width);
+    index_zones(layer);
+    return true;
+}
+
 /* Only one layer is expanded at a time. Changing layers replays the slot
  * from the addresses collected by load_mapping(), which has already
  * refused a layer that does not fit. */
@@ -216,41 +252,11 @@ static bool expand_layer(MappingLayer *layer, Cursor *cursor, unsigned version)
     layer->activator_count = header.activators;
     layer->macro_count = header.macros;
 
-    unsigned width = action_size(version);
     reset_index(layer);
-
-    memset(layer->activators, 0, sizeof layer->activators);
-    for (uint16_t i = 0; i < header.activators; ++i) {
-        const uint8_t *record = take_activator(cursor, version);
-        if (!record || record[1] > XMUL_MAX_BINDINGS)
-            return false;
-        read_bindings(&layer->activators[i], record, width);
-        index_key(layer, &layer->activators[i]);
-    }
-
-    memset(layer->macros, 0, sizeof layer->macros);
-    memset((void *)layer->macro_index, 0, sizeof layer->macro_index);
-    for (uint16_t i = 0; i < header.macros; ++i) {
-        const uint8_t *record = take_macro(cursor, version);
-        if (!record || record[4] > XMUL_MAX_STEPS)
-            return false;
-        layer->features |= FEATURE_MACROS;
-        layer->actions |= 1u << 6;
-        read_macro(layer, &layer->macros[i], record, width);
-        layer->macro_index[i] = &layer->macros[i];
-    }
-
-    if (xmul_has_zones(version)) {
-        ZoneSections zones;
-        if (!take_zones(cursor, version, &zones))
-            return false;
-        for (Side side = LEFT; side < SIDES; ++side)
-            read_trigger(&layer->triggers[side], &zones.trigger[side], width);
-        for (Side side = LEFT; side < SIDES; ++side)
-            read_stick(&layer->sticks[side], &zones.stick[side], width);
-    }
-
-    index_zones(layer);
+    if (!expand_activators(layer, cursor, version) || !expand_macros(layer, cursor, version))
+        return false;
+    if (xmul_has_zones(version) && !expand_zones(layer, cursor, version))
+        return false;
     index_modifiers(layer);
     return true;
 }
@@ -301,13 +307,6 @@ static bool apply_config(MappingRuntime *rt, const MappingConfig *config, Mappin
     return true;
 }
 
-static bool too_many_layers(uint8_t count)
-{
-    if (count > XMUL_MAX_LAYERS)
-        return true;
-    return false;
-}
-
 /* Walk one layer and refuse counts beyond what the expanded layer holds. */
 static bool layer_fits(Cursor *cursor, unsigned version)
 {
@@ -331,6 +330,24 @@ static bool layer_fits(Cursor *cursor, unsigned version)
     return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
 }
 
+/* Note where each layer starts and where the last one ends. A blob without
+ * layers still has a base layer, which binds nothing. */
+static bool locate_layers(MappingConfig *config, const uint8_t *data, uint32_t size, uint8_t layers)
+{
+    if (layers > XMUL_MAX_LAYERS)
+        return false;
+    Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
+    for (uint8_t i = 0; i < layers; ++i) {
+        config->layers[i] = cursor.at;
+        if (!layer_fits(&cursor, config->version))
+            return false;
+    }
+    config->layer_count = layers ? layers : 1;
+    config->address = (uintptr_t)data;
+    config->size = cursor.at - data;
+    return true;
+}
+
 /* The caller's configuration is the live one, so it changes only after the
  * whole blob has been checked. */
 bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, const uint8_t *data,
@@ -341,52 +358,20 @@ bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, 
     if (!check_config(data, size))
         return false;
 
-    MappingConfig parsed;
-    MappingConfig *config = &parsed;
-    memset(config, 0, sizeof *config);
-    memcpy(config->magic, XMUL_MAGIC, sizeof config->magic);
-    config->version = 3;
-    config->slot_count = 1;
-    config->hold_ms = 300;
-    config->double_ms = 400;
-    config->layer_count = 1;
-
+    MappingConfig config;
+    memset(&config, 0, sizeof config);
     uint8_t layers;
-    if (!read_header(config, data, size, &layers))
+    if (!read_header(&config, data, size, &layers) || !locate_layers(&config, data, size, layers))
         return false;
-    unsigned offset = XMUL_LAYERS;
 
-    switch (layers) {
-        case 0:
-            config->layer_count = 1;
-            for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i)
-                config->layers[i] = NULL;
-            config->address = (uintptr_t)data;
-            config->size = offset;
-            break;
-        default:
-            config->layer_count = layers;
-            if (too_many_layers(layers))
-                return false;
-            config->address = (uintptr_t)data;
-
-            Cursor cursor = cursor_at(data + offset, size - offset);
-            for (uint8_t i = 0; i < layers; ++i) {
-                config->layers[i] = cursor.at;
-                if (!layer_fits(&cursor, config->version))
-                    return false;
-            }
-            offset = cursor.at - data;
-            config->size = offset;
-            break;
-    }
-
-    if (!load_gyro_mappings(data, offset, size, config->version, config->layer_count))
+    /* The motion mappings and the curves follow the last layer. */
+    uint32_t offset = config.size;
+    if (!load_gyro_mappings(data, offset, size, config.version, config.layer_count))
         return false;
-    if (xmul_has_curves(config->version) && offset < size) {
-        if (!load_curves(data, offset, size) && xmul_is_strict(config->version))
+    if (xmul_has_curves(config.version) && offset < size) {
+        if (!load_curves(data, offset, size) && xmul_is_strict(config.version))
             return false;
     }
-    *live = parsed;
+    *live = config;
     return apply_config(rt, live, layer);
 }
