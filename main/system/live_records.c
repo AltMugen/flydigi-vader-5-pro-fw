@@ -104,10 +104,6 @@ void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay
             data = &settings()->mode;
             size = sizeof(settings()->mode);
             break;
-        case KEY_GLOBAL:
-            data = &settings()->global;
-            size = sizeof(settings()->global);
-            break;
         case KEY_SLOT:
             data = &settings()->slot;
             size = sizeof(settings()->slot);
@@ -133,6 +129,24 @@ void update_gyro(const GyroRecord *record)
 {
     live.gyro = *record;
     write_queue_schedule(KEY_IMU, record, sizeof(*record), 0);
+}
+
+/* Queues the write of a live copy, which is read when the write happens.
+ * `later` is how many passes SAVE_LATER waits. */
+static void save_live(uint8_t key, const void *data, uint16_t size, SavePolicy save, uint16_t later)
+{
+    if (save != SAVE_NEVER)
+        write_queue_schedule(key, data, size, save == SAVE_LATER ? later : 0);
+}
+
+void update_global(const GlobalConfig *config, SavePolicy save)
+{
+    uint8_t stick_bits = settings()->global.stick_bits;
+    settings_set_global(config);
+    notify_mapping();
+    if (config->stick_bits != stick_bits)
+        signal_connected();
+    save_live(KEY_GLOBAL, &settings()->global, sizeof(settings()->global), save, SAVE_DELAY);
 }
 
 enum { NO_SAVE = UINT16_MAX };
@@ -193,22 +207,6 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
             break;
-        case KEY_GLOBAL: {
-            unsigned bits = settings()->global.stick_bits;
-            if (data && size <= sizeof(GlobalConfig)) {
-                /* Only a full profile can signal a resolution change. */
-                unsigned next = bits;
-                if (size == sizeof(GlobalConfig))
-                    next = ((const GlobalConfig *)data)->stick_bits;
-                settings_set_global(data, size);
-                notify_mapping();
-                if (next != bits)
-                    signal_connected();
-            }
-            if (delay != NO_SAVE)
-                schedule_write(key, data, size, delay);
-            break;
-        }
         default:
             break;
     }

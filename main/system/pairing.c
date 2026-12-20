@@ -1,7 +1,7 @@
 #include "system/pairing.h"
+#include "system/live_records.h"
 #include "system/settings.h"
 #include "system/status.h"
-#include "storage/records.h"
 
 /* A mode that pairs has a place in GlobalConfig.pairing. */
 enum { NO_PAIRING_SLOT = 0xff };
@@ -39,7 +39,7 @@ void init_pairing(void)
             }
         }
         if (changed)
-            update_record(KEY_GLOBAL, &config, sizeof(config), 0);
+            update_global(&config, SAVE_NOW);
     }
     status_transport(TRANSPORT_WIRELESS);
     status_link(LINK_SEARCHING);
@@ -63,7 +63,7 @@ void mark_paired(void)
     uint8_t value = config.pairing[slot];
     if (uninitialized(value) || value == PAIR_REQUESTED) {
         config.pairing[slot] = PAIRED;
-        update_record(KEY_GLOBAL, &config, sizeof(config), 0);
+        update_global(&config, SAVE_NOW);
     }
 }
 
@@ -74,7 +74,7 @@ void reset_mode_pairing(uint8_t mode)
         return;
     GlobalConfig config = settings()->global;
     config.pairing[slot] = PAIR_REQUESTED;
-    update_record(KEY_GLOBAL, &config, sizeof(config), 0);
+    update_global(&config, SAVE_NOW);
 }
 
 void reset_current_pairing(void)

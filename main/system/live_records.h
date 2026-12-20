@@ -2,6 +2,8 @@
 #define MAIN_LIVE_RECORDS_H
 
 #include "input/calibration.h"
+#include "profile/global_config.h"
+#include "profile/save_policy.h"
 #include <stdint.h>
 
 /* The stick and gyro calibration and the selected slot's haptic profile as
@@ -22,6 +24,9 @@ const GyroRecord *published_gyro(void);
  * run is on; the gyro is written from `record`, which has to last until then. */
 void update_sticks(const StickRecord *record);
 void update_gyro(const GyroRecord *record);
+/* Puts the settings every slot shares into use, for the modules that follow
+ * them too, and saves them. */
+void update_global(const GlobalConfig *config, SavePolicy save);
 /* Puts a record into use and queues its write to flash after `delay` passes
  * of the device task; UINT16_MAX means it is not written. `key` is a
  * RecordId. */

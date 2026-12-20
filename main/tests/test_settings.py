@@ -14,6 +14,8 @@ LOAD_SLEEP, SAVE_SLEEP, WAKE, CLEAR = sym("load_sleep_state"), sym("save_sleep_s
 QUEUE, WRITES = sym("change_queue"), sym("pending_writes")
 SCHEDULE, FLUSH, SAVE = sym("schedule_write"), sym("write_queue_flush"), sym("save_record")
 
+SAVE_NOW, SAVE_LATER, SAVE_NEVER = range(3)  # SavePolicy
+
 
 def mock_storage(fw):
     values = {}
@@ -222,8 +224,7 @@ def check_record_updates(fw):
             return BUFFER + 544, 6
         if 22 <= key < 30:
             return audio, 32
-        return {21: (config + field("Settings.slot"), 1), 30: (config, 1),
-                31: (config + field("Settings.global"), 80)}[key]
+        return {21: (config + field("Settings.slot"), 1), 30: (config, 1)}[key]
 
     payload = bytes(range(4, 84))
     fw.cpu.mem_write(BUFFER, payload)
@@ -240,18 +241,30 @@ def check_record_updates(fw):
         assert fw.cpu.mem_read(address, size) == payload[:size]
         assert events == [(*written, size, 0)]
 
+    # The mapping follows every change of the global settings, and the host is
+    # told when the stick resolution is a new one.
+    shared = config + field("Settings.global")
+    for policy, delay in ((SAVE_NOW, 0), (SAVE_LATER, 10000), (SAVE_NEVER, None)):
+        for bits in (payload[field("GlobalConfig.stick_bits")], 0x21):
+            events.clear()
+            fw.cpu.mem_write(shared, b"!" * 80)
+            fw.cpu.mem_write(shared + field("GlobalConfig.stick_bits"), bytes([bits]))
+            fw.call(sym("update_global"), BUFFER, policy)
+            assert fw.cpu.mem_read(shared, 80) == payload
+            assert events == (["mapping"] + (["connected"] if bits == 0x21 else []) +
+                              ([] if delay is None else [(31, shared, 80, delay)]))
+
     for key in range(3, 256):
         cached = 1
         update(key, 1, 70)
         expected = []
         if 3 <= key < 12:
             expected.extend([("cache", BUFFER, 1), (2, BUFFER + 96, 17), (2, 70)])
-        elif key <= 31:
+        elif key <= 30:
             if 12 <= key < 21:
                 expected.extend([("lights", BUFFER, 1), "ready"])
-            if key in (21, 31):
-                expected.append("mapping")
             if key == 21:
+                expected.append("mapping")
                 assert fw.cpu.mem_read(config + field("Settings.slot"), 1) == b"\x04"
             if key == 30:
                 assert fw.cpu.mem_read(config, 1) == fw.cpu.mem_read(link + field("DeviceStatus.mode"), 1) == b"\x02"
@@ -261,20 +274,12 @@ def check_record_updates(fw):
     cached = 0
     update(3, 0, 65535, 0)
     assert events == [(2, 65535)]
-    for key, address, capacity in ((22, audio, 32),
-                                   (31, config + field("Settings.global"), 80)):
-        for size in (0, capacity - 1, capacity, capacity + 1):
-            old = b"!" * capacity
-            fw.cpu.mem_write(address, old)
-            update(key, size, 65535)
-            expected = payload[:size] + old[size:] if size <= capacity else old
-            assert fw.cpu.mem_read(address, capacity) == expected
-            expected_events = []
-            if key == 31 and size <= capacity:
-                expected_events.append("mapping")
-                if size == capacity:
-                    expected_events.append("connected")
-            assert events == expected_events
+    for size in (0, 31, 32, 33):
+        old = b"!" * 32
+        fw.cpu.mem_write(audio, old)
+        update(22, size, 65535)
+        assert fw.cpu.mem_read(audio, 32) == (payload[:size] + old[size:] if size <= 32 else old)
+        assert not events
 
     for i in range(8):
         fw.cpu.mem_write(WRITES + 16 * i, struct.pack("<B3xIHHB3x", 22 + i, audio, 32, 70, 1))
@@ -350,11 +355,11 @@ def check_options(fw):
     events = []
     address = fw.call(sym("settings")) + field("Settings.global")
 
-    def save(key, data, size, delay):
-        assert (key, size, delay) == (31, 80, 10000)
-        events.append(bytes(fw.cpu.mem_read(data, size)))
+    def save(config, policy):
+        assert policy == SAVE_LATER
+        events.append(bytes(fw.cpu.mem_read(config, 80)))
 
-    fw.stub(sym("update_record"), save, 4)
+    fw.stub(sym("update_global"), save, 2)
     fw.stub(sym("request_sleep_update"), lambda: events.append("sleep"), 0)
     fw.stub(sym("revoke_control"), lambda: events.append("revoke"), 0)
     original = bytes(range(80))
@@ -600,12 +605,12 @@ def check_pairing(fw):
     states = config + field("Settings.global.pairing")
     updates = []
 
-    def update(key, src, size, delay):
-        assert (key, size, delay) == (31, 80, 0)
-        fw.cpu.mem_write(config + field("Settings.global"), bytes(fw.cpu.mem_read(src, size)))
+    def update(src, policy):
+        assert policy == SAVE_NOW
+        fw.cpu.mem_write(config + field("Settings.global"), bytes(fw.cpu.mem_read(src, 80)))
         updates.append(bytes(fw.cpu.mem_read(states, 4)))
 
-    hook = fw.stub(sym("update_record"), update, 4)
+    hook = fw.stub(sym("update_global"), update, 2)
     fw.cpu.mem_write(config, b"\x05")
     fw.cpu.mem_write(states, bytes([0, 1, 255, 0]))
     fw.call(sym("init_pairing"))

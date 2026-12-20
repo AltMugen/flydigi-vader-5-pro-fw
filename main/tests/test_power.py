@@ -208,7 +208,7 @@ def check_battery(fw):
     assert sleeps == [2]
 
     sleeps.clear()
-    fw.stub(sym("update_record"), lambda *args: None, 4)
+    fw.stub(sym("update_global"), lambda *args: None, 2)
     fw.call(sym("companion_status"), 1, 0xf2, 0)
     assert second(0) == 3
     assert second(3) == 2

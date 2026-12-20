@@ -135,9 +135,9 @@ void settings_set_slot(uint8_t slot)
     state.config.slot = slot;
 }
 
-void settings_set_global(const void *data, uint16_t size)
+void settings_set_global(const GlobalConfig *config)
 {
-    memcpy(&state.config.global, data, size);
+    state.config.global = *config;
 }
 
 void settings_clamp_slot(void)

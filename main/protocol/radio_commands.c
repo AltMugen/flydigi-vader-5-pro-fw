@@ -3,7 +3,7 @@
 #include "protocol/command.h"
 #include "protocol/signals.h"
 #include "protocol/trace.h"
-#include "storage/records.h"
+#include "system/live_records.h"
 #include "system/pairing.h"
 #include "system/reboot.h"
 #include "system/settings.h"
@@ -11,8 +11,7 @@
 #include <stdbool.h>
 
 enum {
-    FLAG_COMMANDS = 50,      /* every 50th RADIO_CMD_LINK_FLAGS is looked at */
-    SLEEP_SAVE_DELAY = 10000 /* passes of the device task before a new sleep time is saved */
+    FLAG_COMMANDS = 50 /* every 50th RADIO_CMD_LINK_FLAGS is looked at */
 };
 
 /* Received mode IDs start at 1. Unassigned IDs have no transition. */
@@ -148,9 +147,9 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
             if (!size)
                 return;
             trace_log("mbx L Sleep %u", data[0]);
-            Settings copy = *settings();
-            copy.global.sleep_minutes = data[0];
-            update_record(KEY_GLOBAL, &copy.global, sizeof copy.global, SLEEP_SAVE_DELAY);
+            GlobalConfig config = settings()->global;
+            config.sleep_minutes = data[0];
+            update_global(&config, SAVE_LATER);
             return;
         }
         case RADIO_CMD_GRIP_LEVEL: {

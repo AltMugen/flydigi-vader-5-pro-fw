@@ -2,17 +2,12 @@
 #include "protocol/command.h"
 #include "base/util.h"
 #include "protocol/control_claim.h"
-#include "storage/records.h"
+#include "system/live_records.h"
 #include "system/settings.h"
 #include "system/reboot.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-
-static void save(const GlobalConfig *config)
-{
-    update_record(KEY_GLOBAL, config, sizeof(*config), 10000);
-}
 
 /* How the payload of an option becomes its field. */
 typedef enum {
@@ -60,7 +55,7 @@ static bool change_name(GlobalConfig *config, const uint8_t *data, uint8_t size)
         return false;
     memset(config->name, 0, sizeof(config->name));
     memcpy(config->name, data, size);
-    save(config);
+    update_global(config, SAVE_LATER);
     return true;
 }
 
@@ -87,7 +82,7 @@ static bool change_setting(uint8_t key, const uint8_t *data, uint8_t size)
         *field = data[0] != 0;
     else
         memcpy(field, data, option->size);
-    save(&config);
+    update_global(&config, SAVE_LATER);
     if (key == OPTION_SLEEP_MINUTES)
         request_sleep_update();
     return true;

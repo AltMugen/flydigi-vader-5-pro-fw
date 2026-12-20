@@ -20,7 +20,7 @@ typedef enum {
 
 /* What save_record() needs before it writes. */
 typedef enum {
-    SAVE_NEVER,    /* not saved through save_record() */
+    SAVE_REFUSED,  /* not saved through save_record() */
     SAVE_DATA,     /* a buffer */
     SAVE_NONEMPTY, /* a buffer and a size above zero */
 } SaveRule;
@@ -50,7 +50,7 @@ static const RecordRule rules[] = {
     /* Mappings use their own storage path. */
     {.first = KEY_MAPPING, .last = KEY_LIGHTING - 1, .fallback = default_mapping,
      .stored = STORED_NEVER,
-     .save = SAVE_NEVER, .refused = RECORD_NOT_SAVED},
+     .save = SAVE_REFUSED, .refused = RECORD_NOT_SAVED},
     {.first = KEY_LIGHTING, .last = KEY_SLOT - 1, .fallback = default_model_lighting,
      .stored = STORED_ANY,
      .save = SAVE_NONEMPTY, .refused = RECORD_EMPTY_LIGHTING, .failed = RECORD_LIGHTING_FAILED},
@@ -75,7 +75,7 @@ static const RecordRule rules[] = {
 /* An index outside the table resets to zeros and is neither loaded nor saved. */
 static const RecordRule unlisted = {
     .stored = STORED_NEVER,
-    .save = SAVE_NEVER,
+    .save = SAVE_REFUSED,
     .refused = RECORD_INVALID,
 };
 
@@ -139,7 +139,7 @@ RecordStatus load_record(uint8_t index, void *out, uint16_t size)
 
 static bool accepts(const RecordRule *rule, const void *data, uint16_t size)
 {
-    if (rule->save == SAVE_NEVER || !data)
+    if (rule->save == SAVE_REFUSED || !data)
         return false;
     if (rule->save == SAVE_NONEMPTY && !size)
         return false;

@@ -11,6 +11,7 @@ from test_command import BUFFER, PACKET, Firmware
 
 BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW = range(1, 10)
 TIMEBASE = sym("timebase")
+SAVE_LATER = 1  # SavePolicy
 
 
 def check_entry(fw, image):
@@ -134,8 +135,8 @@ def check_commands(fw):
     fw.stub(sym("settings"), lambda: BUFFER + 128, 0)
     fw.stub(sym("device_status"), lambda: BUFFER + 256, 0)
     fw.stub(sym("request_edit"), lambda addr: actions.append(('edit', bytes(fw.cpu.mem_read(addr, 3)))), 1)
-    fw.stub(sym("update_record"), lambda key, data, size, delay: actions.append(
-        (key, bytes(fw.cpu.mem_read(data, size)), delay)), 4)
+    fw.stub(sym("update_global"), lambda config, save: actions.append(
+        ("global", bytes(fw.cpu.mem_read(config, 80)), save)), 2)
     fw.stub(sym("status_flags"), lambda flags: actions.append((sym("status_flags"), (flags,))), 1)
 
     def run(cmd, *data):
@@ -184,7 +185,7 @@ def check_commands(fw):
     assert not run(0x35, 2, 3)
     # Dry-run applies to mode, reset and trigger commands only.
     assert run(0x32, 2) == [(hooks[0], (0, 2))]
-    assert run(0x33, 10) == [(31, bytes(3) + b"\x0a" + bytes(76), 10000)]
+    assert run(0x33, 10) == [("global", bytes(3) + b"\x0a" + bytes(76), SAVE_LATER)]
     assert run(0x34, 29) == [("edit", bytes((3, 0, 29)))]
     print("Trigger types, vibration clamping, link changes and dry-run suppression passed")
 
