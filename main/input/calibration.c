@@ -2,6 +2,9 @@
 #include "base/trace.h"
 #include <string.h>
 
+/* A session that is not ended by then is cancelled. */
+enum { CAL_TIMEOUT_MS = 60000 };
+
 static StickRecord stick_data;
 static GyroRecord gyro_data;
 
@@ -34,7 +37,7 @@ void calibration_begin(void)
     memset(calibration.center_logged, 0, sizeof calibration.center_logged);
     gyro_offsets(&calibration.gyro, calibration.bias, calibration.accel);
     calibration.active = 1;
-    calibration.remaining_ms = 60000;
+    calibration.remaining_ms = CAL_TIMEOUT_MS;
     calibration_indicate(1);
     calibration_cue();
     trace_log("cal enter");

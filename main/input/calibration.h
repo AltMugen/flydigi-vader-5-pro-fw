@@ -20,6 +20,18 @@ typedef struct {
     int16_t bias[3], accel[3];
 } GyroRecord;
 
+/* Which controls have shown enough travel during a session, one bit each.
+ * The axes come in the order of the sticks array: bit n is axis n. */
+typedef enum {
+    COVERED_LX = 1 << 0,
+    COVERED_LY = 1 << 1,
+    COVERED_RX = 1 << 2,
+    COVERED_RY = 1 << 3,
+    COVERED_LT = 1 << 4,
+    COVERED_RT = 1 << 5,
+    COVERED_ALL = 0x3f
+} Coverage;
+
 typedef struct {
     StickCalibration sticks;
     GyroCalibration gyro;
@@ -27,7 +39,8 @@ typedef struct {
     uint8_t active;
     uint32_t remaining_ms;
     int16_t bias[3], accel[3];
-    uint8_t coverage, factory, had_bias;
+    uint8_t coverage; /* Coverage bits */
+    uint8_t factory, had_bias;
     int16_t saved_bias[3], saved_accel[3];
     uint8_t center_logged[4];
     uint32_t previous_buttons;
@@ -77,6 +90,20 @@ typedef struct {
 
 void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationOptions *options);
 
+/* How a request to end a factory run went. The host gets it as the status
+ * of the reply, so the values are those of the protocol's reply statuses. */
+typedef enum {
+    FACTORY_STATUS_OK = 0,
+    FACTORY_STATUS_NOT_RUNNING = 5 /* no factory run to end */
+} FactoryStatus;
+
+/* Why a factory run was turned down, as bits; zero means it was accepted. */
+typedef enum {
+    FACTORY_ERROR_NONE = 0,
+    FACTORY_ERROR_TRAVEL = 1, /* a stick or a trigger was not moved far enough or not centered */
+    FACTORY_ERROR_GYRO = 2    /* the gyro did not settle on a bias */
+} FactoryError;
+
 /* What calibration needs from the rest of the firmware and does not do
  * itself: show that it is running, give the cue that marks its start and
  * end, keep a record, and report a factory run to the host. The three
@@ -85,6 +112,8 @@ enum { CALIBRATION_STICKS = 1, CALIBRATION_GYRO = 2 };
 void calibration_indicate(uint8_t active);
 void calibration_cue(void);
 void calibration_save(uint8_t record, const void *data, uint16_t size);
+/* status is a FactoryStatus, error holds FactoryError bits and covered holds
+ * Coverage bits. */
 void calibration_factory_result(uint8_t status, uint8_t error, uint8_t covered,
                                 uint8_t centered_axes, uint8_t gyro_ok);
 

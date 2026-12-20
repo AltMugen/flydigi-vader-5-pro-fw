@@ -4,15 +4,11 @@
 #include "base/ram_code.h"
 #include <string.h>
 
-static const uint8_t axis_mask[4] = {1, 2, 4, 8};
 static const int16_t zero_bias[3] = {0};
 
-enum {
-    LEFT_TRIGGER = 1 << 4,
-    RIGHT_TRIGGER = 1 << 5,
-    FULL_TRAVEL = 0x3f,
-    MIN_SPAN = 10000,
-};
+/* The raw travel an axis or a trigger has to show before it counts as
+ * covered. */
+enum { MIN_SPAN = 10000 };
 
 Calibration calibration;
 volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
@@ -60,7 +56,7 @@ static inline void accept_factory(void)
 static inline void end_factory(void)
 {
     if (calibration.active != 1 || !calibration.factory) {
-        calibration_factory_result(5, 0, 0, 0, 0);
+        calibration_factory_result(FACTORY_STATUS_NOT_RUNNING, FACTORY_ERROR_NONE, 0, 0, 0);
         return;
     }
 
@@ -68,7 +64,7 @@ static inline void end_factory(void)
     uint8_t mask = 0;
     stick_centered(&calibration.sticks, centered);
     int complete = 1;
-    if ((calibration.coverage & FULL_TRAVEL) != FULL_TRAVEL)
+    if ((calibration.coverage & COVERED_ALL) != COVERED_ALL)
         complete = 0;
     for (uint8_t i = 0; i < 4; ++i) {
         if (centered[i])
@@ -79,7 +75,7 @@ static inline void end_factory(void)
 
     uint8_t gyro_ok = gyro_complete(&calibration.gyro);
     gyro_end(&calibration.gyro);
-    uint8_t error = 0;
+    uint8_t error = FACTORY_ERROR_NONE;
     if (complete && gyro_ok) {
         accept_factory();
     } else {
@@ -89,17 +85,16 @@ static inline void end_factory(void)
         else
             gyro_reset(&calibration.gyro);
 
-        /* Error bits report missing stick or trigger travel (1) and gyro failure (2). */
-        if (complete)
-            error = 2;
-        else
-            error = gyro_ok ? 1 : 3;
+        if (!complete)
+            error |= FACTORY_ERROR_TRAVEL;
+        if (!gyro_ok)
+            error |= FACTORY_ERROR_GYRO;
     }
 
     calibration.factory = 0;
     calibration_end_session();
     queue_notice("FACT_CAL_END %u", error);
-    calibration_factory_result(0, error, calibration.coverage, mask, gyro_ok);
+    calibration_factory_result(FACTORY_STATUS_OK, error, calibration.coverage, mask, gyro_ok);
 }
 
 static inline void handle_requests(void)
@@ -304,7 +299,7 @@ static inline void update_coverage(uint16_t ms)
     int32_t low[4], high[4];
     stick_limits(&calibration.sticks, NULL, NULL, NULL, low, high);
     for (unsigned i = 0; i < 4; ++i) {
-        uint8_t bit = axis_mask[i];
+        uint8_t bit = COVERED_LX << i;
         if (coverage & bit)
             continue;
         if (high[i] <= low[i])
@@ -313,12 +308,12 @@ static inline void update_coverage(uint16_t ms)
             coverage |= bit;
     }
 
-    if (!(coverage & LEFT_TRIGGER) && calibration.lt_max > calibration.lt_min &&
+    if (!(coverage & COVERED_LT) && calibration.lt_max > calibration.lt_min &&
         (unsigned)(calibration.lt_max - calibration.lt_min) >= MIN_SPAN)
-        coverage |= LEFT_TRIGGER;
-    if (!(coverage & RIGHT_TRIGGER) && calibration.rt_max > calibration.rt_min &&
+        coverage |= COVERED_LT;
+    if (!(coverage & COVERED_RT) && calibration.rt_max > calibration.rt_min &&
         (unsigned)(calibration.rt_max - calibration.rt_min) >= MIN_SPAN)
-        coverage |= RIGHT_TRIGGER;
+        coverage |= COVERED_RT;
     calibration.coverage = coverage;
 
     uint8_t centered[4];
