@@ -3,6 +3,7 @@
 
 #include "base/side.h"
 #include "input/rebound.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 /* One window of samples of an axis that is expected to be at rest: their sum
@@ -10,7 +11,7 @@
 typedef struct {
     int32_t sum, minimum, maximum;
     uint16_t remaining;
-    uint8_t started;
+    bool started;
 } CenterWindow;
 
 /* Follows where the sticks rest. An axis whose window stayed within the
@@ -22,7 +23,7 @@ typedef struct {
     int32_t tolerance;
     CenterWindow axis[STICK_AXES];
     /* The centers follow the sticks outside a calibration run, */
-    _Bool auto_center;
+    bool auto_center;
     /* unless a bit is set here: bit 0 is the left stick, bit 1 the right. */
     uint8_t disabled;
 } CenterTracker;
@@ -39,14 +40,14 @@ typedef struct {
 
 /* A calibration run, from stick_begin() to stick_finish() or stick_cancel(). */
 typedef struct {
-    uint32_t active;
+    bool active;
     /* The lowest and the highest reading of each axis during the run. */
     int32_t low[STICK_AXES], high[STICK_AXES];
     /* The centers from before the run, for the axes that find no new one and
      * for a cancelled run. */
     int32_t saved[STICK_AXES];
     /* Set for an axis once the run has found its center. */
-    uint8_t centered[STICK_AXES];
+    bool centered[STICK_AXES];
 } StickRun;
 
 typedef struct {
@@ -70,7 +71,7 @@ static inline void reset_axis(CenterWindow *axis, uint16_t window)
     axis->minimum = 0;
     axis->maximum = 0;
     axis->remaining = window;
-    axis->started = 0;
+    axis->started = false;
 }
 
 static inline void reset_windows(CenterTracker *tracker)
@@ -79,14 +80,14 @@ static inline void reset_windows(CenterTracker *tracker)
         reset_axis(&tracker->axis[i], tracker->window);
 }
 
-uint8_t stick_near_center(const StickCalibration *cal, unsigned axis, int32_t value);
+bool stick_near_center(const StickCalibration *cal, unsigned axis, int32_t value);
 void stick_init(StickCalibration *cal);
 void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *maximum,
                 const int32_t *center, uint8_t mask);
 void stick_begin(StickCalibration *cal);
 void stick_finish(StickCalibration *cal);
 void stick_cancel(StickCalibration *cal);
-void stick_auto_center(StickCalibration *cal, uint8_t enabled);
+void stick_auto_center(StickCalibration *cal, bool enabled);
 void stick_center_mask(StickCalibration *cal, uint8_t mask);
 void trigger_load(StickCalibration *cal, TriggerRange left, TriggerRange right);
 

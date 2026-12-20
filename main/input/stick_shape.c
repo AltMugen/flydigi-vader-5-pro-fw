@@ -62,18 +62,14 @@ static inline uint16_t radial_sample(const uint16_t *row, uint16_t angle)
     return (a * (256 - weight) + b * weight + 128) >> 8;
 }
 
-static inline _Bool at_center(uint16_t radius)
+static inline bool at_center(uint16_t radius)
 {
-    if (radius <= CENTER)
-        return 1;
-    return 0;
+    return radius <= CENTER;
 }
 
-static inline _Bool outside_axis_range(uint16_t radius)
+static inline bool outside_axis_range(uint16_t radius)
 {
-    if (radius > INT16_MAX)
-        return 1;
-    return 0;
+    return radius > INT16_MAX;
 }
 
 static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int16_t y)
@@ -113,12 +109,12 @@ static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int1
 }
 
 /* Keep a single SRAM entry point for both sticks, including the null checks. */
-__attribute__((noinline)) RAM_CODE void correct_radius(uint8_t stick, int16_t *x, int16_t *y)
+__attribute__((noinline)) RAM_CODE void correct_radius(Side stick, int16_t *x, int16_t *y)
 {
     if (!x || !y)
         return;
 
-    const uint16_t (*table)[RADIUS_SECTORS] = radius_tables[stick == 1 ? RIGHT : LEFT];
+    const uint16_t (*table)[RADIUS_SECTORS] = radius_tables[stick == RIGHT ? RIGHT : LEFT];
     uint16_t original = magnitude(*x, *y);
     if (at_center(original))
         return;
@@ -137,16 +133,16 @@ RAM_CODE void correct_sticks(int16_t *axes)
 {
     if (!axes)
         return;
-    correct_radius(0, axes, axes + 1);
-    correct_radius(1, axes + 2, axes + 3);
+    correct_radius(LEFT, axes, axes + 1);
+    correct_radius(RIGHT, axes + 2, axes + 3);
 }
 
-void stick_apply_radius(uint8_t left, uint8_t right, int16_t *axes)
+void stick_apply_radius(bool left, bool right, int16_t *axes)
 {
     if (!axes)
         return;
     if (left)
-        correct_radius(0, axes, axes + 1);
+        correct_radius(LEFT, axes, axes + 1);
     if (right)
-        correct_radius(1, axes + 2, axes + 3);
+        correct_radius(RIGHT, axes + 2, axes + 3);
 }

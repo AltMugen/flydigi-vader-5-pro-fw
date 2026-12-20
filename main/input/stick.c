@@ -29,17 +29,17 @@ static inline int32_t magnitude_between(int32_t a, int32_t b)
     return distance;
 }
 
-uint8_t stick_near_center(const StickCalibration *cal, unsigned axis, int32_t value)
+bool stick_near_center(const StickCalibration *cal, unsigned axis, int32_t value)
 {
     if (cal && axis != 4) {
         int32_t range = magnitude_between(cal->limits.maximum[axis], cal->limits.minimum[axis]);
         int32_t radius = range * 5 >> 5;
         if (radius <= 0)
-            return 0;
+            return false;
         int32_t distance = magnitude_between(value, cal->limits.center[axis]);
         return distance < radius;
     }
-    return 0;
+    return false;
 }
 
 void stick_init(StickCalibration *cal)
@@ -50,7 +50,7 @@ void stick_init(StickCalibration *cal)
     cal->tracker.window = 2500;
     cal->tracker.tolerance = 80;
     cal->default_range = 6000;
-    cal->tracker.auto_center = 1;
+    cal->tracker.auto_center = true;
     for (unsigned i = 0; i < 4; ++i) {
         cal->tracker.axis[i].remaining = cal->tracker.window;
         cal->run.low[i] = INT32_MAX;
@@ -90,12 +90,12 @@ void stick_begin(StickCalibration *cal)
 {
     if (!cal)
         return;
-    cal->run.active = 1;
+    cal->run.active = true;
     for (unsigned i = 0; i < 4; ++i) {
         cal->run.low[i] = INT32_MAX;
         cal->run.high[i] = INT32_MIN;
         cal->run.saved[i] = cal->limits.center[i];
-        cal->run.centered[i] = 0;
+        cal->run.centered[i] = false;
     }
     reset_windows(&cal->tracker);
 }
@@ -117,7 +117,7 @@ void stick_finish(StickCalibration *cal)
                 cal->limits.center[i] = cal->run.saved[i];
         }
     }
-    cal->run.active = 0;
+    cal->run.active = false;
     reset_windows(&cal->tracker);
     memset(cal->previous, 0, sizeof cal->previous);
 }
@@ -127,7 +127,7 @@ void stick_cancel(StickCalibration *cal)
     if (!cal || !cal->run.active)
         return;
     memcpy(cal->limits.center, cal->run.saved, sizeof cal->limits.center);
-    cal->run.active = 0;
+    cal->run.active = false;
     reset_windows(&cal->tracker);
 }
 
@@ -136,11 +136,10 @@ const StickRun *stick_run(const StickCalibration *cal)
     return &cal->run;
 }
 
-void stick_auto_center(StickCalibration *cal, uint8_t enabled)
+void stick_auto_center(StickCalibration *cal, bool enabled)
 {
     if (!cal)
         return;
-    enabled = enabled != 0;
     if (cal->tracker.auto_center != enabled) {
         reset_windows(&cal->tracker);
         cal->tracker.auto_center = enabled;

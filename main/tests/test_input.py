@@ -299,7 +299,7 @@ def check_stick_calibration(fw):
     assert axes("limits.center") == (original[0], measured[1], original[2], original[3])
     assert axes("limits.minimum") == (7000, 9000, 10000, 7026)
     assert axes("limits.maximum") == (16000, 13000, 10001, 18467)
-    assert fw.cpu.mem_read(at("run.active"), 4) == bytes(4)
+    assert fw.cpu.mem_read(at("run.active"), 1) == bytes(1)
     print("Stick centers, cancellation and travel trimming boundaries passed")
 
 

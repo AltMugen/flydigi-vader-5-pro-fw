@@ -11,7 +11,7 @@ static inline void sample_axis(StickCalibration *cal, unsigned i, int32_t value)
     CenterWindow *axis = &cal->tracker.axis[i];
     if (!axis->started) {
         axis->minimum = axis->maximum = value;
-        axis->started = 1;
+        axis->started = true;
     } else {
         if (value < axis->minimum)
             axis->minimum = value;
@@ -82,7 +82,7 @@ static inline void calibrate_axis(StickCalibration *cal, unsigned i, int32_t val
         return;
     }
     if (update_center(cal, i, span))
-        cal->run.centered[i] = 1;
+        cal->run.centered[i] = true;
     reset_axis(axis, window);
 }
 
@@ -90,9 +90,9 @@ static inline bool windows_stable(const StickCalibration *cal)
 {
     for (uint8_t i = 0; i < 4; ++i) {
         if (cal->tracker.axis[i].maximum - cal->tracker.axis[i].minimum > cal->tracker.tolerance)
-            return 0;
+            return false;
     }
-    return 1;
+    return true;
 }
 
 /* Outside calibration only move the centers when both sticks are at rest. */
