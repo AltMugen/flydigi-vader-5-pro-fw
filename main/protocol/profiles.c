@@ -1,10 +1,12 @@
-#include "profiles.h"
-#include "command.h"
-#include "transport.h"
-#include "log.h"
-#include "profile/cache.h"
+#include "protocol/profiles.h"
 #include "base/crc.h"
+#include "base/trace.h"
+#include "base/wire.h"
+#include "mapping/format.h"
 #include "profile/current.h"
+#include "protocol/command.h"
+#include "protocol/transport.h"
+#include "system/change_queue.h"
 #include "system/settings.h"
 #include <stdbool.h>
 #include <stddef.h>
