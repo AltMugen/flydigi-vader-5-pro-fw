@@ -245,49 +245,40 @@ static inline bool finish_peak(ReboundStick *stick, const char *label)
     return growing;
 }
 
-/* A reversal larger than the noise floor restarts the quiet interval. */
-static inline void track_reversal(ReboundStick *stick, uint16_t radius, const char *label)
+/* Follows the radius from one end of a swing to the other. The swing turns when
+ * the radius comes back from its end by more than noise. A fall that follows a
+ * rise larger than noise restarts the quiet interval. */
+static inline void track_reversal(Gate *gate, uint16_t radius, const char *label)
 {
-    if (!stick->gate.direction) {
-        if (radius > stick->gate.last_radius) {
-            stick->gate.direction = 1;
-            stick->gate.valley = stick->gate.last_radius;
-            stick->gate.crest = radius;
-            stick->gate.last_radius = radius;
-        } else if (radius < stick->gate.last_radius) {
-            stick->gate.direction = -1;
-            stick->gate.crest = stick->gate.last_radius;
-            stick->gate.valley = radius;
-            stick->gate.last_radius = radius;
-        } else {
-            stick->gate.last_radius = radius;
+    uint16_t last = gate->last_radius;
+    gate->last_radius = radius;
+    if (!gate->direction) {
+        if (radius > last) {
+            gate->direction = 1;
+            gate->valley = last;
+            gate->crest = radius;
+        } else if (radius < last) {
+            gate->direction = -1;
+            gate->crest = last;
+            gate->valley = radius;
         }
-    } else if (stick->gate.direction > 0) {
-        if (radius > stick->gate.crest) {
-            stick->gate.crest = radius;
-            stick->gate.last_radius = radius;
-        } else if (stick->gate.crest > (unsigned)radius + SETTLED_RADIUS) {
-            uint16_t swing =
-                stick->gate.crest > stick->gate.valley ? stick->gate.crest - stick->gate.valley : 0;
-            stick->gate.direction = -1;
-            stick->gate.valley = radius;
-            stick->gate.last_radius = radius;
+    } else if (gate->direction > 0) {
+        if (radius > gate->crest) {
+            gate->crest = radius;
+        } else if (gate->crest > (unsigned)radius + SETTLED_RADIUS) {
+            uint16_t swing = gate->crest > gate->valley ? gate->crest - gate->valley : 0;
+            gate->direction = -1;
+            gate->valley = radius;
             if (swing > SETTLED_RADIUS) {
-                stick->gate.quiet_ms = 0;
+                gate->quiet_ms = 0;
                 rb_trace("RB%s OS a%u", label, trace_percent(swing));
             }
-        } else {
-            stick->gate.last_radius = radius;
         }
-    } else if (radius < stick->gate.valley) {
-        stick->gate.valley = radius;
-        stick->gate.last_radius = radius;
-    } else if (radius > (unsigned)stick->gate.valley + SETTLED_RADIUS) {
-        stick->gate.direction = 1;
-        stick->gate.crest = radius;
-        stick->gate.last_radius = radius;
-    } else {
-        stick->gate.last_radius = radius;
+    } else if (radius < gate->valley) {
+        gate->valley = radius;
+    } else if (radius > (unsigned)gate->valley + SETTLED_RADIUS) {
+        gate->direction = 1;
+        gate->crest = radius;
     }
 }
 
@@ -347,7 +338,7 @@ static inline void update_gate(ReboundStick *stick, const Sample *sample, bool s
                 stick->gate.peak = radius;
         }
     }
-    track_reversal(stick, radius, label);
+    track_reversal(&stick->gate, radius, label);
 
     /* A stick that has settled ends the gate, and its edge timer is left alone. */
     if (stick->gate.settled_ms < DWELL_MS) {
