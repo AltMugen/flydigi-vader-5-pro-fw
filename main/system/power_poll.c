@@ -7,6 +7,16 @@
 #include "protocol/wake.h"
 #include <string.h>
 
+enum {
+    /* A power sequence that has not finished by then restarts the controller.
+     * This also ends the USB loader mode, which is the suspend sequence. */
+    SEQUENCE_TIMEOUT_MS = 120000,
+    /* Scheduler passes between two polls of the running sequence. */
+    POLL_PASSES = 500,
+    /* The link counts as idle after this long without an accepted frame. */
+    LINK_IDLE_MS = 1000,
+};
+
 static uint32_t poll_ticks, started_at, accepted, last_frame;
 static uint8_t idle;
 
@@ -43,7 +53,7 @@ void reset_power_poll(void)
 
 int sequence_timed_out(void)
 {
-    return ticks() - started_at >= 120000;
+    return ticks() - started_at >= SEQUENCE_TIMEOUT_MS;
 }
 
 int poll_sequence(void)
@@ -51,7 +61,7 @@ int poll_sequence(void)
     const PowerMode *mode = power_mode(sequence_mode());
     if (!mode || !mode->poll)
         return 0;
-    if (++poll_ticks < 500)
+    if (++poll_ticks < POLL_PASSES)
         return 0;
     poll_ticks = 0;
     return mode->poll();
@@ -109,7 +119,7 @@ int suspend_poll(void)
         last_frame = now;
         if (idle && seen)
             return seen;
-    } else if (!idle && now - last_frame >= 1000) {
+    } else if (!idle && now - last_frame >= LINK_IDLE_MS) {
         idle = 1;
     }
     return 0;

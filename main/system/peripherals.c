@@ -2,6 +2,7 @@
 #include "driver/imu.h"
 #include "driver/pwm.h"
 #include "driver/spi.h"
+#include "driver/board_pins.h"
 #include <stm32f10x_gpio.h>
 
 int board_imu_init(void)
@@ -25,7 +26,7 @@ void board_pwm_init(void)
     pwm_start(3, 0, 0);
     pwm_stop(1);
     pwm_stop(0);
-    GPIO_WriteBit(GPIOC, GPIO_Pin_15, Bit_SET);
+    GPIO_WriteBit(PIN_STANDBY_0, Bit_SET);
 }
 
 void board_transfer(uint8_t *tx, uint8_t *rx, uint16_t size)

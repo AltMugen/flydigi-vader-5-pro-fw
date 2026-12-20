@@ -26,6 +26,15 @@
 
 enum { CHECK_INPUT, CHECK_WAKE, READ_STATUS, ENTER_STATE, RUNNING };
 
+enum {
+    /* Time for the supplies and the ADC to settle after a cold start. */
+    SETTLE_MS = 500,
+    /* Pause between two looks at the startup indicator after a wake-up. */
+    WAKE_RETRY_MS = 100,
+    WAKE_RETRIES = 2,
+    INDICATE_DELAY_MS = 500,
+};
+
 static uint8_t wake;
 static uint8_t resume;
 static uint8_t quick;
@@ -43,7 +52,7 @@ void board_init(void)
     timebase_init();
     adc_start();
     if (!quick)
-        delay_ms(500);
+        delay_ms(SETTLE_MS);
     watchdog_feed();
     scheduler_bind();
 }
@@ -104,7 +113,7 @@ static void enter_state(void)
         if (quick)
             indicate_now();
         else
-            indicate_after(500);
+            indicate_after(INDICATE_DELAY_MS);
     }
     record_event(6, 1, 0);
     record_event(8, 0, 0);
@@ -118,9 +127,9 @@ void boot_step(void)
             step = CHECK_WAKE;
             break;
         }
-        if (!startup_indicator() && (wake || resume) && attempts < 2) {
+        if (!startup_indicator() && (wake || resume) && attempts < WAKE_RETRIES) {
             ++attempts;
-            delay_ms(100);
+            delay_ms(WAKE_RETRY_MS);
             return;
         }
         step = CHECK_WAKE;

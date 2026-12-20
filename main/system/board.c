@@ -2,6 +2,7 @@
 #include "driver/adc.h"
 #include "driver/pins.h"
 #include "driver/pwm.h"
+#include "driver/board_pins.h"
 #include <easyflash.h>
 #include <stm32f10x_gpio.h>
 
@@ -39,7 +40,7 @@ void storage_init(void)
 
 void read_buttons(ButtonPins *pins)
 {
-    pins->level[0] = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0);
+    pins->level[0] = GPIO_ReadInputDataBit(PIN_WAKE);
     pins->level[1] = 0;
     pins->level[2] = 0;
     pins->level[3] = 1;
@@ -47,11 +48,11 @@ void read_buttons(ButtonPins *pins)
 
 uint8_t read_mode_switch(void)
 {
-    if (!GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_14))
+    if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_1))
         return 1;
-    if (!GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_13))
+    if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_2))
         return 2;
-    if (!GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_10))
+    if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_3))
         return 3;
     return 0;
 }
@@ -65,17 +66,17 @@ void set_power_mode(uint8_t mode)
 {
     switch (mode) {
     case 0:
-        GPIO_WriteBit(GPIOC, GPIO_Pin_14, Bit_RESET);
-        GPIO_WriteBit(GPIOA, GPIO_Pin_14, Bit_RESET);
+        GPIO_WriteBit(PIN_POWER_MODE_0, Bit_RESET);
+        GPIO_WriteBit(PIN_POWER_MODE_1, Bit_RESET);
         break;
     case 1:
     case 2:
-        GPIO_WriteBit(GPIOC, GPIO_Pin_14, Bit_SET);
-        GPIO_WriteBit(GPIOA, GPIO_Pin_14, Bit_SET);
+        GPIO_WriteBit(PIN_POWER_MODE_0, Bit_SET);
+        GPIO_WriteBit(PIN_POWER_MODE_1, Bit_SET);
         break;
     default:
-        GPIO_WriteBit(GPIOC, GPIO_Pin_14, Bit_RESET);
-        GPIO_WriteBit(GPIOA, GPIO_Pin_14, Bit_SET);
+        GPIO_WriteBit(PIN_POWER_MODE_0, Bit_RESET);
+        GPIO_WriteBit(PIN_POWER_MODE_1, Bit_SET);
         break;
     }
 }
@@ -83,40 +84,40 @@ void set_power_mode(uint8_t mode)
 void set_board_power(uint8_t enabled)
 {
     if (enabled)
-        GPIO_WriteBit(GPIOB, GPIO_Pin_12, Bit_SET);
+        GPIO_WriteBit(PIN_BOARD_POWER, Bit_SET);
     else
-        GPIO_WriteBit(GPIOB, GPIO_Pin_12, Bit_RESET);
+        GPIO_WriteBit(PIN_BOARD_POWER, Bit_RESET);
 }
 
 void board_power_off(void)
 {
-    GPIO_WriteBit(GPIOB, GPIO_Pin_12, Bit_RESET);
+    GPIO_WriteBit(PIN_BOARD_POWER, Bit_RESET);
 }
 
 void set_usb_route(uint8_t enabled)
 {
     if (enabled)
-        GPIO_WriteBit(GPIOB, GPIO_Pin_7, Bit_SET);
+        GPIO_WriteBit(PIN_USB_ROUTE, Bit_SET);
     else
-        GPIO_WriteBit(GPIOB, GPIO_Pin_7, Bit_RESET);
+        GPIO_WriteBit(PIN_USB_ROUTE, Bit_RESET);
 }
 
 void pins_power_down(void)
 {
-    GPIO_WriteBit(GPIOC, GPIO_Pin_14, Bit_RESET);
-    GPIO_WriteBit(GPIOA, GPIO_Pin_14, Bit_RESET);
-    GPIO_WriteBit(GPIOB, GPIO_Pin_7, Bit_RESET);
-    GPIO_WriteBit(GPIOB, GPIO_Pin_12, Bit_SET);
-    GPIO_WriteBit(GPIOB, GPIO_Pin_2, Bit_SET);
+    GPIO_WriteBit(PIN_POWER_MODE_0, Bit_RESET);
+    GPIO_WriteBit(PIN_POWER_MODE_1, Bit_RESET);
+    GPIO_WriteBit(PIN_USB_ROUTE, Bit_RESET);
+    GPIO_WriteBit(PIN_BOARD_POWER, Bit_SET);
+    GPIO_WriteBit(PIN_STANDBY_1, Bit_SET);
 }
 
 void pins_standby(void)
 {
-    GPIO_WriteBit(GPIOC, GPIO_Pin_14, Bit_RESET);
-    GPIO_WriteBit(GPIOA, GPIO_Pin_14, Bit_RESET);
-    GPIO_WriteBit(GPIOB, GPIO_Pin_7, Bit_RESET);
-    GPIO_WriteBit(GPIOB, GPIO_Pin_12, Bit_RESET);
-    GPIO_WriteBit(GPIOB, GPIO_Pin_2, Bit_SET);
+    GPIO_WriteBit(PIN_POWER_MODE_0, Bit_RESET);
+    GPIO_WriteBit(PIN_POWER_MODE_1, Bit_RESET);
+    GPIO_WriteBit(PIN_USB_ROUTE, Bit_RESET);
+    GPIO_WriteBit(PIN_BOARD_POWER, Bit_RESET);
+    GPIO_WriteBit(PIN_STANDBY_1, Bit_SET);
 }
 
 int board_pin_status(void)

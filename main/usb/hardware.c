@@ -35,6 +35,7 @@ static void hex_string(uint32_t value, uint8_t *dest, uint8_t digits)
 
 void usb_read_serial(void)
 {
+    /* 96-bit unique device ID. */
     const uint32_t *uid = (const uint32_t *)0x1ffff7e8u;
     uint32_t middle = uid[1];
     uint32_t id = uid[0] + uid[2];

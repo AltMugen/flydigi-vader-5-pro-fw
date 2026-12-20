@@ -3,7 +3,14 @@
 #include <stm32f10x.h>
 #include <string.h>
 
-enum { BACKUP_SLOT = 1, CHUNK = 60, METADATA_SIZE = 12 };
+enum {
+    /* Index into image_regions of the spare slot, the only one written. */
+    BACKUP_SLOT = 1,
+    /* Image bytes in one report, after a two-byte length. */
+    CHUNK = 60,
+    /* Activation record: a magic word, the CRC and the length of the image. */
+    METADATA_SIZE = 12,
+};
 static struct {
     uint32_t offset;
     uint8_t busy;
@@ -81,6 +88,8 @@ uint8_t erase_image(uint8_t *data)
     return error;
 }
 
+/* SET_REPORT takes reports 1 to 5 through hid_set_report_index. GET_REPORT
+ * takes reports 1 to 3, the odd entries. */
 HidFeature hid_features[] = {
     set_position, read_position,
     write_image, read_image,
