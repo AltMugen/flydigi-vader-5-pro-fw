@@ -1,4 +1,5 @@
-#include "inputs.h"
+#include "input/motion.h"
+#include "base/sampling.h"
 
 int imu_init(void)
 {
