@@ -17,6 +17,14 @@
 /* What the controller does about each chord that input/shortcuts.c
  * recognises. */
 
+/* One pulse on both motors before a factory reset. */
+static const Pulse reset_pulse = {
+    .type = PULSE_CUSTOM, .left = 64, .right = 64, .on_ms = 200, .off_ms = 0, .repeat = 1};
+
+/* Two stronger pulses when a remapping gesture is taken. */
+static const Pulse remap_pulse = {
+    .type = PULSE_CUSTOM, .left = 128, .right = 128, .on_ms = 200, .off_ms = 200, .repeat = 2};
+
 static uint8_t mode_switch;
 static uint8_t reset_pending;
 static uint16_t reset_delay;
@@ -111,8 +119,7 @@ static void request_factory_reset(void)
     trace_log("[COMBO] factory reset\r\n");
     if (reset_pending)
         return;
-    Pulse pulse = {0, 64, 64, 200, 0, 1};
-    play_pulse(pulse);
+    play_pulse(reset_pulse);
     reset_delay = 220;
     reset_pending = 1;
 }
@@ -121,7 +128,7 @@ static void select_slot(uint8_t slot)
 {
     if (!settings()->global.quick_switch)
         return;
-    play_pulse((Pulse){.type = 3});
+    play_pulse((Pulse){.type = PULSE_SHORT});
     request_slot(0, slot);
 }
 
@@ -222,8 +229,7 @@ static void on_remap(const RemapEvent *event)
                      to);
     request_edit(&edit);
     notify_mapping();
-    Pulse pulse = {0, 128, 128, 200, 200, 2};
-    play_pulse(pulse);
+    play_pulse(remap_pulse);
 }
 
 void shortcuts_step(uint32_t elapsed, Inputs *inputs)

@@ -35,7 +35,7 @@ void check_link(void)
         silence_outputs();
     }
     if (previous != LINK_CONNECTED && link == LINK_CONNECTED) {
-        play_pulse((Pulse){.type = 2});
+        play_pulse((Pulse){.type = PULSE_LONG});
         if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH)
             signal_connected();
     }

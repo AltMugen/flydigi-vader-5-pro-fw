@@ -102,7 +102,7 @@ int start_run(const DeviceStatus *s)
 void silence_outputs(void)
 {
     clear_output();
-    play_pulse((Pulse){.type = 1});
+    play_pulse((Pulse){.type = PULSE_CANCEL});
 }
 
 void finish_silent(const DeviceStatus *s)
