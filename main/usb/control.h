@@ -117,14 +117,15 @@ typedef struct {
     bool need_zero;
 } UsbControl;
 
-extern UsbDevice *usb_device;
+/* The request in progress and what the host has set. */
+const UsbDevice *usb_device(void);
 
 /* Whom the request in progress addresses. The type bits stay in the value, so
  * a class or a vendor request never compares equal to a plain USB_DEVICE,
  * USB_INTERFACE or USB_ENDPOINT. */
 static inline uint8_t recipient(void)
 {
-    return usb_device->request_type & ~USB_IN;
+    return usb_device()->request_type & ~USB_IN;
 }
 
 /* Changes to the device that the standard requests and the class driver make.

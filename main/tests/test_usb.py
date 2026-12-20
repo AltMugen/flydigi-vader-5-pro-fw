@@ -30,7 +30,7 @@ def initialize(elf):
     fw.cpu.mem_map(0x40005000, 0x2000)
     fw.cpu.mem_map(0x1ffff000, 0x1000)
     fw.call(sym("usb_init"))
-    assert read(fw, sym("usb_device")) == DEVICE
+    assert fw.call(sym("usb_device")) == DEVICE
     assert read(fw, USB + 0x40) == 0xbf00
     return fw
 

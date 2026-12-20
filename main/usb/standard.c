@@ -4,10 +4,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* The data of GET_STATUS, GET_CONFIGURATION or GET_INTERFACE, from the call
+ * that supplies it until the control code has put it into packet memory. */
 static union {
     uint16_t word;
     uint8_t bytes[2];
-} status;
+} reply;
 
 uint8_t *usb_get_configuration(uint16_t size)
 {
@@ -16,7 +18,8 @@ uint8_t *usb_get_configuration(uint16_t size)
         return NULL;
     }
     hid_requests.get_configuration();
-    return &usb_device->configuration;
+    reply.bytes[0] = usb_device()->configuration;
+    return reply.bytes;
 }
 
 uint8_t *usb_get_interface(uint16_t size)
@@ -26,78 +29,81 @@ uint8_t *usb_get_interface(uint16_t size)
         return NULL;
     }
     hid_requests.get_interface();
-    return &usb_device->alternate;
+    reply.bytes[0] = usb_device()->alternate;
+    return reply.bytes;
 }
 
 uint8_t *usb_get_status(uint16_t size)
 {
+    const UsbDevice *device = usb_device();
     if (!size) {
         usb_set_length(2);
         return NULL;
     }
 
-    status.word = 0;
+    reply.word = 0;
     unsigned target = recipient();
     if (target == USB_DEVICE) {
-        if (usb_device->features & USB_REMOTE_WAKEUP)
-            status.bytes[0] |= 2;
-        if (usb_device->features & USB_SELF_POWERED)
-            status.bytes[0] |= 1;
+        if (device->features & USB_REMOTE_WAKEUP)
+            reply.bytes[0] |= 2;
+        if (device->features & USB_SELF_POWERED)
+            reply.bytes[0] |= 1;
         else
-            status.bytes[0] &= ~1;
+            reply.bytes[0] &= ~1;
     } else if (target == USB_INTERFACE) {
-        return status.bytes;
+        return reply.bytes;
     } else if (target == USB_ENDPOINT) {
-        uint8_t index = usb_device->index.low;
+        uint8_t index = device->index.low;
         unsigned ep = index & EP_ADDRESS;
         bool in = index & USB_IN;
         if (endpoint_status(ep, in) == (in ? EP_TX_STALL : EP_RX_STALL))
-            status.bytes[0] = 1;
+            reply.bytes[0] = 1;
     } else {
         return NULL;
     }
     hid_requests.get_status();
-    return status.bytes;
+    return reply.bytes;
 }
 
 UsbResult usb_set_configuration(void)
 {
-    if (usb_device->value.low > usb_limits.configurations || usb_device->value.high ||
-        usb_device->index.word)
+    const UsbDevice *device = usb_device();
+    if (device->value.low > usb_limits.configurations || device->value.high || device->index.word)
         return USB_UNSUPPORTED;
 
-    usb_configure(usb_device->value.low);
+    usb_configure(device->value.low);
     hid_requests.set_configuration();
     return USB_OK;
 }
 
 UsbResult usb_set_interface(void)
 {
-    UsbResult result = hid_properties.check_interface(usb_device->index.low, usb_device->value.low);
-    if (!usb_device->configuration || result != USB_OK || usb_device->index.high ||
-        usb_device->value.high)
+    const UsbDevice *device = usb_device();
+    UsbResult result = hid_properties.check_interface(device->index.low, device->value.low);
+    if (!device->configuration || result != USB_OK || device->index.high || device->value.high)
         return USB_UNSUPPORTED;
 
     hid_requests.set_interface();
-    usb_select_interface(usb_device->index.low, usb_device->value.low);
+    usb_select_interface(device->index.low, device->value.low);
     return USB_OK;
 }
 
 UsbResult usb_clear_feature(void)
 {
+    const UsbDevice *device = usb_device();
     unsigned target = recipient();
     if (target == USB_DEVICE) {
-        usb_set_features(usb_device->features & ~USB_REMOTE_WAKEUP);
+        usb_set_features(device->features & ~USB_REMOTE_WAKEUP);
         return USB_OK;
     }
     if (target == USB_ENDPOINT) {
-        if (usb_device->value.word || usb_device->index.high)
+        if (device->value.word || device->index.high)
             return USB_UNSUPPORTED;
 
-        uint8_t index = usb_device->index.low;
+        uint8_t index = device->index.low;
         unsigned ep = index & ~USB_IN;
         uint16_t state = endpoint_status(ep, index & USB_IN);
-        if (ep >= usb_limits.endpoints || !state || !usb_device->configuration)
+        if (ep >= usb_limits.endpoints || !state || !device->configuration)
             return USB_UNSUPPORTED;
 
         if (index & USB_IN) {
@@ -120,11 +126,11 @@ UsbResult usb_clear_feature(void)
 
 UsbResult usb_set_endpoint_feature(void)
 {
-    uint8_t index = usb_device->index.low;
+    const UsbDevice *device = usb_device();
+    uint8_t index = device->index.low;
     unsigned ep = index & ~USB_IN;
     uint16_t state = endpoint_status(ep, index & USB_IN);
-    if (ep >= usb_limits.endpoints || usb_device->value.word || !state ||
-        !usb_device->configuration)
+    if (ep >= usb_limits.endpoints || device->value.word || !state || !device->configuration)
         return USB_UNSUPPORTED;
 
     if (index & USB_IN)
@@ -137,7 +143,7 @@ UsbResult usb_set_endpoint_feature(void)
 
 uint8_t *usb_descriptor(uint16_t size, const UsbDescriptor *descriptor)
 {
-    uint16_t offset = usb_device->transfer.offset;
+    uint16_t offset = usb_device()->transfer.offset;
     if (!size) {
         usb_set_length(descriptor->size - offset);
         return NULL;

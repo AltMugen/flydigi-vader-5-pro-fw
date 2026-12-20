@@ -5,7 +5,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-UsbDevice *usb_device;
 static UsbControl control;
 
 /* Arms endpoint 0 to send a packet without data: the status stage of a request
@@ -20,18 +19,18 @@ static void send_zero_length(void)
 static bool finish_transfer(void)
 {
     usb_rx_count(0, hid_properties.packet_size);
-    if (usb_device->state == CONTROL_STALLED) {
+    if (control.device.state == CONTROL_STALLED) {
         control.ep0_rx = EP_RX_STALL;
         control.ep0_tx = EP_TX_STALL;
     }
-    return usb_device->state == CONTROL_PAUSED;
+    return control.device.state == CONTROL_PAUSED;
 }
 
 static bool valid_address(void)
 {
-    if (usb_device->value.low > 127)
+    if (control.device.value.low > 127)
         return false;
-    if (usb_device->value.high || usb_device->index.word || usb_device->configuration)
+    if (control.device.value.high || control.device.index.word || control.device.configuration)
         return false;
     return true;
 }
@@ -39,9 +38,9 @@ static bool valid_address(void)
 static UsbResult device_request(void)
 {
     /* The one feature of a device that a host can set or clear. */
-    bool remote_wakeup = usb_device->value.low == 1 && !usb_device->index.word;
+    bool remote_wakeup = control.device.value.low == 1 && !control.device.index.word;
 
-    switch (usb_device->request) {
+    switch (control.device.request) {
         case USB_SET_CONFIGURATION:
             return usb_set_configuration();
         case USB_SET_ADDRESS:
@@ -49,11 +48,11 @@ static UsbResult device_request(void)
         case USB_SET_FEATURE:
             if (!remote_wakeup)
                 return USB_UNSUPPORTED;
-            usb_device->features |= USB_REMOTE_WAKEUP;
+            control.device.features |= USB_REMOTE_WAKEUP;
             hid_requests.set_device_feature();
             return USB_OK;
         case USB_CLEAR_FEATURE:
-            if (!remote_wakeup || !(usb_device->features & USB_REMOTE_WAKEUP))
+            if (!remote_wakeup || !(control.device.features & USB_REMOTE_WAKEUP))
                 return USB_UNSUPPORTED;
             return usb_clear_feature();
         default:
@@ -65,7 +64,7 @@ static UsbResult device_request(void)
  * request to the class driver. */
 static UsbResult standard_request(void)
 {
-    uint8_t request = usb_device->request;
+    uint8_t request = control.device.request;
     switch (recipient()) {
         case USB_DEVICE:
             return device_request();
@@ -86,7 +85,7 @@ static ControlState no_data_request(void)
 {
     UsbResult result = standard_request();
     if (result == USB_UNSUPPORTED)
-        result = hid_properties.no_data_setup(usb_device->request);
+        result = hid_properties.no_data_setup(control.device.request);
     if (result == USB_NOT_READY)
         return CONTROL_PAUSED;
     if (result != USB_OK)
@@ -98,9 +97,9 @@ static ControlState no_data_request(void)
 
 static ControlState send_next(void)
 {
-    UsbTransfer *transfer = &usb_device->transfer;
+    UsbTransfer *transfer = &control.device.transfer;
     uint16_t size = transfer->remaining;
-    ControlState state = usb_device->state;
+    ControlState state = control.device.state;
 
     /* A short response ending on a packet boundary needs a zero-length packet. */
     if (size == 0 && state == CONTROL_LAST_IN) {
@@ -129,7 +128,7 @@ static ControlState send_next(void)
 
 void usb_send_control(void)
 {
-    usb_device->state = send_next();
+    control.device.state = send_next();
 }
 
 /* GET_STATUS answers for the device, for the one interface once the device is
@@ -138,14 +137,14 @@ static UsbCopy status_source(void)
 {
     switch (recipient()) {
         case USB_DEVICE:
-            return usb_device->index.word ? NULL : usb_get_status;
+            return control.device.index.word ? NULL : usb_get_status;
         case USB_INTERFACE:
-            if (hid_properties.check_interface(usb_device->index.low, 0) == USB_OK &&
-                usb_device->configuration)
+            if (hid_properties.check_interface(control.device.index.low, 0) == USB_OK &&
+                control.device.configuration)
                 return usb_get_status;
             return NULL;
         case USB_ENDPOINT: {
-            uint8_t index = usb_device->index.low;
+            uint8_t index = control.device.index.low;
             unsigned ep = index & EP_ADDRESS;
             uint16_t state = endpoint_status(ep, index & USB_IN);
             if (ep < usb_limits.endpoints && !(index & 0x70) && state)
@@ -164,11 +163,11 @@ static UsbCopy standard_source(void)
 {
     enum { DEVICE_DESCRIPTOR = 1, CONFIG_DESCRIPTOR = 2, STRING_DESCRIPTOR = 3 };
 
-    switch (usb_device->request) {
+    switch (control.device.request) {
         case USB_GET_DESCRIPTOR:
             if (recipient() != USB_DEVICE)
                 return NULL;
-            switch (usb_device->value.high) {
+            switch (control.device.value.high) {
                 case DEVICE_DESCRIPTOR:
                     return hid_properties.device;
                 case CONFIG_DESCRIPTOR:
@@ -179,15 +178,17 @@ static UsbCopy standard_source(void)
                     return NULL;
             }
         case USB_GET_STATUS:
-            if (usb_device->value.word || usb_device->index.high || usb_device->length != 2)
+            if (control.device.value.word || control.device.index.high ||
+                control.device.length != 2)
                 return NULL;
             return status_source();
         case USB_GET_CONFIGURATION:
             return recipient() == USB_DEVICE ? usb_get_configuration : NULL;
         case USB_GET_INTERFACE:
-            if (recipient() == USB_INTERFACE && usb_device->configuration &&
-                !usb_device->value.word && !usb_device->index.high && usb_device->length == 1 &&
-                hid_properties.check_interface(usb_device->index.low, 0) == USB_OK)
+            if (recipient() == USB_INTERFACE && control.device.configuration &&
+                !control.device.value.word && !control.device.index.high &&
+                control.device.length == 1 &&
+                hid_properties.check_interface(control.device.index.low, 0) == USB_OK)
                 return usb_get_interface;
             return NULL;
         default:
@@ -199,9 +200,9 @@ static UsbCopy standard_source(void)
  * data is in transfer.remaining. */
 static void start_data_stage(void)
 {
-    UsbTransfer *transfer = &usb_device->transfer;
-    if (usb_device->request_type & USB_IN) {
-        uint16_t requested = usb_device->length;
+    UsbTransfer *transfer = &control.device.transfer;
+    if (control.device.request_type & USB_IN) {
+        uint16_t requested = control.device.length;
         if (transfer->remaining > requested) {
             transfer->remaining = requested;
         } else if (transfer->remaining < requested) {
@@ -213,7 +214,7 @@ static void start_data_stage(void)
         transfer->packet_size = hid_properties.packet_size;
         usb_send_control();
     } else {
-        usb_device->state = CONTROL_OUT;
+        control.device.state = CONTROL_OUT;
         control.ep0_rx = EP_RX_VALID;
     }
 }
@@ -225,20 +226,20 @@ static void data_request(void)
     if (copy) {
         usb_start_copy(copy);
     } else {
-        result = hid_properties.data_setup(usb_device->request);
+        result = hid_properties.data_setup(control.device.request);
         if (result == USB_NOT_READY) {
-            usb_device->state = CONTROL_PAUSED;
+            control.device.state = CONTROL_PAUSED;
             return;
         }
     }
 
     /* The class driver can defer a request by leaving the length at 0xffff. */
-    if (usb_device->transfer.remaining == UINT16_MAX) {
-        usb_device->state = CONTROL_PAUSED;
+    if (control.device.transfer.remaining == UINT16_MAX) {
+        control.device.state = CONTROL_PAUSED;
         return;
     }
-    if (result == USB_UNSUPPORTED || !usb_device->transfer.remaining) {
-        usb_device->state = CONTROL_STALLED;
+    if (result == USB_UNSUPPORTED || !control.device.transfer.remaining) {
+        control.device.state = CONTROL_STALLED;
         return;
     }
     start_data_stage();
@@ -247,18 +248,18 @@ static void data_request(void)
 bool usb_control_setup(void)
 {
     const uint16_t *address = (const uint16_t *)packet_field(0, 4);
-    if (usb_device->state != CONTROL_PAUSED) {
+    if (control.device.state != CONTROL_PAUSED) {
         /* Each pair of bytes occupies the low half of a PMA bus word. */
         const uint8_t *setup = (const uint8_t *)(USB_PMA + 2 * *address);
-        usb_device->request_type = setup[0];
-        usb_device->request = setup[1];
-        usb_device->value.word = usb_swap16(*(const uint16_t *)(setup + 4));
-        usb_device->index.word = usb_swap16(*(const uint16_t *)(setup + 8));
-        usb_device->length = *(const uint16_t *)(setup + 12);
+        control.device.request_type = setup[0];
+        control.device.request = setup[1];
+        control.device.value.word = usb_swap16(*(const uint16_t *)(setup + 4));
+        control.device.index.word = usb_swap16(*(const uint16_t *)(setup + 8));
+        control.device.length = *(const uint16_t *)(setup + 12);
     }
-    usb_device->state = CONTROL_SETTING_UP;
-    if (!usb_device->length)
-        usb_device->state = no_data_request();
+    control.device.state = CONTROL_SETTING_UP;
+    if (!control.device.length)
+        control.device.state = no_data_request();
     else
         data_request();
     return finish_transfer();
@@ -266,14 +267,14 @@ bool usb_control_setup(void)
 
 bool usb_control_in(void)
 {
-    ControlState state = usb_device->state;
+    ControlState state = control.device.state;
     if (state == CONTROL_IN || state == CONTROL_LAST_IN) {
         usb_send_control();
-        state = usb_device->state;
+        state = control.device.state;
     } else if (state == CONTROL_STATUS_IN) {
         /* SET_ADDRESS takes effect after the host acknowledges the status packet. */
-        if (usb_device->request == USB_SET_ADDRESS && recipient() == USB_DEVICE) {
-            usb_address(usb_device->value.low);
+        if (control.device.request == USB_SET_ADDRESS && recipient() == USB_DEVICE) {
+            usb_address(control.device.value.low);
             hid_requests.set_address();
         }
         hid_properties.status_in();
@@ -283,13 +284,13 @@ bool usb_control_in(void)
     } else {
         state = CONTROL_STALLED;
     }
-    usb_device->state = state;
+    control.device.state = state;
     return finish_transfer();
 }
 
 static void receive_control(void)
 {
-    UsbTransfer *transfer = &usb_device->transfer;
+    UsbTransfer *transfer = &control.device.transfer;
     if (transfer->copy && transfer->remaining) {
         uint16_t size = transfer->remaining;
         if (size > transfer->packet_size)
@@ -306,18 +307,18 @@ static void receive_control(void)
     }
 
     if (transfer->remaining >= transfer->packet_size) {
-        usb_device->state = CONTROL_OUT;
+        control.device.state = CONTROL_OUT;
     } else if (transfer->remaining) {
-        usb_device->state = CONTROL_LAST_OUT;
+        control.device.state = CONTROL_LAST_OUT;
     } else {
-        usb_device->state = CONTROL_STATUS_IN;
+        control.device.state = CONTROL_STATUS_IN;
         send_zero_length();
     }
 }
 
 bool usb_control_out(void)
 {
-    ControlState state = usb_device->state;
+    ControlState state = control.device.state;
     /* The first and the last arm both stall. The order of the tests stays as
      * it is so that the update path keeps its listing. */
     // NOLINTNEXTLINE(bugprone-branch-clone)
@@ -329,11 +330,11 @@ bool usb_control_out(void)
         control.ep0_tx = EP_TX_STALL;
     } else if (state == CONTROL_LAST_OUT || state == CONTROL_OUT) {
         receive_control();
-        state = usb_device->state;
+        state = control.device.state;
     } else {
         state = CONTROL_STALLED;
     }
-    usb_device->state = state;
+    control.device.state = state;
     return finish_transfer();
 }
 
@@ -380,6 +381,11 @@ void usb_address(uint8_t address)
     USB_ADDRESS = address | USB_ENABLED;
 }
 
+const UsbDevice *usb_device(void)
+{
+    return &control.device;
+}
+
 void usb_start_copy(UsbCopy copy)
 {
     control.device.transfer.copy = copy;
@@ -412,7 +418,6 @@ void usb_noop(void) {}
 
 void usb_init(void)
 {
-    usb_device = &control.device;
-    usb_device->state = CONTROL_IN;
+    control.device.state = CONTROL_IN;
     hid_properties.init();
 }

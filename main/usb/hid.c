@@ -17,7 +17,7 @@ static volatile UsbState usb_state;
 
 void hid_set_configuration(void)
 {
-    if (usb_device->configuration)
+    if (usb_device()->configuration)
         usb_state = USB_CONFIGURED;
 }
 
@@ -30,12 +30,13 @@ void hid_status_out(void) {}
 
 UsbResult hid_data_setup(uint8_t request)
 {
+    const UsbDevice *device = usb_device();
     UsbCopy copy = NULL;
     uint8_t target = recipient();
     if (request == USB_GET_DESCRIPTOR && target == USB_INTERFACE) {
-        if (usb_device->value.high == REPORT_DESCRIPTOR)
+        if (device->value.high == REPORT_DESCRIPTOR)
             copy = hid_get_report_descriptor;
-        else if (usb_device->value.high == HID_DESCRIPTOR)
+        else if (device->value.high == HID_DESCRIPTOR)
             copy = hid_get_descriptor;
     } else if (target == (USB_CLASS | USB_INTERFACE)) {
         copy = hid_report_request(request);

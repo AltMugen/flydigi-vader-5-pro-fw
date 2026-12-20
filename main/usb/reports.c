@@ -22,7 +22,7 @@ uint8_t *hid_get_config(uint16_t size)
 
 uint8_t *hid_get_string(uint16_t size)
 {
-    uint8_t index = usb_device->value.low;
+    uint8_t index = usb_device()->value.low;
     if (index > 4)
         return NULL;
     return usb_descriptor(size, &hid_strings[index]);
@@ -53,7 +53,7 @@ void hid_status_in(void)
 static uint8_t *hid_report_data(uint16_t size)
 {
     if (!size) {
-        usb_set_length(usb_device->length);
+        usb_set_length(usb_device()->length);
         return NULL;
     }
     return hid_report_buffer;
@@ -64,8 +64,9 @@ static uint8_t *hid_report_data(uint16_t size)
  * host could lock endpoint 0 with one request. */
 UsbCopy hid_report_request(uint8_t request)
 {
-    const FeatureReport *report = feature_report(usb_device->value.low);
-    if (!report || usb_device->length > sizeof hid_report_buffer)
+    const UsbDevice *device = usb_device();
+    const FeatureReport *report = feature_report(device->value.low);
+    if (!report || device->length > sizeof hid_report_buffer)
         return NULL;
 
     switch (request) {
@@ -77,7 +78,7 @@ UsbCopy hid_report_request(uint8_t request)
         case SET_REPORT:
             /* A report shorter than its descriptor says would leave the
              * handler reading what the previous report left behind. */
-            if (usb_device->length <= report->size)
+            if (device->length <= report->size)
                 return NULL;
             hid_pending_request = SET_REPORT;
             return hid_report_data;
