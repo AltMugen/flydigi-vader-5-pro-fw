@@ -3,7 +3,7 @@
 #include "haptics/pulse.h"
 #include "input/calibration.h"
 #include "input/shortcuts.h"
-#include "protocol/log.h"
+#include "protocol/trace.h"
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
 #include "system/change_queue.h"

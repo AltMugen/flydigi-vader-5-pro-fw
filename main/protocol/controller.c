@@ -7,7 +7,7 @@
 #include "key_events.h"
 #include "keyboard.h"
 #include "transport.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "output.h"
 #include "profiles.h"
 #include "reports.h"

@@ -1,5 +1,5 @@
 #include "command.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "system/device.h"
 #include "system/status.h"
 #include "mapping/mapping.h"

@@ -1,5 +1,5 @@
 #include "modes.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "signals.h"
 #include "haptics/profile.h"
 #include "storage/records.h"

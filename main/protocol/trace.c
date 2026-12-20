@@ -1,5 +1,5 @@
 /* The trace: lines of text for the host, kept in a ring until it reads them. */
-#include "protocol/log.h"
+#include "protocol/trace.h"
 #include "protocol/command.h"
 #include "protocol/legacy.h"
 #include "system/settings.h"

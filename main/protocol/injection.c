@@ -3,7 +3,7 @@
 #include "command.h"
 #include "diagnostics.h"
 #include "keyboard.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "modes.h"
 #include "signals.h"
 #include "base/bytes.h"

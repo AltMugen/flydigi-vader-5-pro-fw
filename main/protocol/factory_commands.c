@@ -2,7 +2,7 @@
 #include "factory.h"
 #include "command.h"
 #include "transport.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "input/calibration.h"
 #include "system/device.h"
 #include "system/factory.h"

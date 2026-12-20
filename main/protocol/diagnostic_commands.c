@@ -4,7 +4,7 @@
 #include "protocol/command.h"
 #include "protocol/diagnostics.h"
 #include "protocol/events.h"
-#include "protocol/log.h"
+#include "protocol/trace.h"
 #include "base/bytes.h"
 #include "system/settings.h"
 #include <string.h>

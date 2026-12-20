@@ -1,6 +1,6 @@
 #include "key_events.h"
 #include "command.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "input/buttons.h"
 #include <string.h>
 

@@ -1,6 +1,6 @@
 #include "transfer.h"
 #include "command.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "base/bytes.h"
 #include <string.h>
 

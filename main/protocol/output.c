@@ -1,6 +1,6 @@
 #include "output.h"
 #include "command.h"
-#include "log.h"
+#include "protocol/trace.h"
 #include "haptics/commands.h"
 #include "system/settings.h"
 #include "system/status.h"

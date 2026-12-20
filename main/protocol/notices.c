@@ -1,4 +1,4 @@
-#include "log.h"
+#include "protocol/trace.h"
 #include "transport.h"
 #include "command.h"
 #include <stdarg.h>
