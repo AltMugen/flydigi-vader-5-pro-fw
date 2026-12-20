@@ -207,8 +207,8 @@ void load_effect(uint8_t side, const TriggerProgram *program)
     p->gain = program->gain;
     p->start_gain = program->start_gain;
     p->end_gain = program->end_gain;
-    p->down = program->effect < 10 ? effects[program->effect] : NULL;
-    p->up = program->release_effect < 10 ? effects[program->release_effect] : NULL;
+    p->down = program->effect < 10 ? &effects[program->effect] : NULL;
+    p->up = program->release_effect < 10 ? &effects[program->release_effect] : NULL;
     p->active = NULL;
     p->state = IDLE;
     p->index = 0;
