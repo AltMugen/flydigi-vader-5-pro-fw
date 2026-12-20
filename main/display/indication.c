@@ -23,8 +23,6 @@ typedef enum {
     CODE_PAIRING = 25
 } IndicationCode;
 
-typedef enum { OVERRIDE_NONE, OVERRIDE_SET, OVERRIDE_CLEAR } OverrideCommand;
-
 enum {
     TRANSITION_MS = 1600,      /* how long indicate_now() shows the transition */
     TRANSITION_LOCK_MS = 4000, /* how long transition_busy() holds after indicate_now() */
@@ -35,35 +33,37 @@ enum {
 static Indication status;
 
 /* Return true when the caller still has to issue the pairing indication. */
-static _Bool scan_unless_pairing(uint8_t started)
+static bool scan_unless_pairing(bool started)
 {
     if (!started) {
         indicate_scan();
-        return 0;
+        return false;
     }
-    return 1;
+    return true;
 }
 
-static void indicate_charging(uint8_t started)
+static void indicate_charging(bool started)
 {
     if (scan_unless_pairing(started))
         indicate_pairing();
 }
 
-static void remember_mode(uint8_t charging, uint8_t mode)
+static void remember_mode(bool charging, IndicationMode mode)
 {
     status.mode = mode;
     status.charging = charging;
 }
 
-static int notify_mode(uint8_t mode, uint8_t started)
+/* Tell the peripheral about the new mode. True when the caller still has to
+ * issue the pairing indication. */
+static bool notify_mode(IndicationMode mode, bool started)
 {
     switch (mode) {
         case IND_DOCK_CONNECTED:
         case IND_DOCK_LIGHTS:
             indicate_charging(started);
             indicate_connected();
-            return 0;
+            return false;
         case IND_CHARGING:
         case IND_CHARGING_LOW:
         case IND_DOCK_CHARGING:
@@ -71,16 +71,16 @@ static int notify_mode(uint8_t mode, uint8_t started)
         default:
             indicate_charging(started);
             indicate_disconnected();
-            return 0;
+            return false;
     }
 }
 
-static void set_indication(uint8_t charging, uint8_t mode)
+static void set_indication(bool charging, IndicationMode mode)
 {
     if (status.mode == mode && status.charging == charging)
         return;
 
-    uint8_t started = status.charging != charging && charging;
+    bool started = status.charging != charging && charging;
     status_extra(mode);
 
     if (notify_mode(mode, started)) {
@@ -94,16 +94,16 @@ static void set_indication(uint8_t charging, uint8_t mode)
 static void update_animation(void)
 {
     const DeviceStatus *state = device_status();
-    uint8_t mode = status.mode;
+    IndicationMode mode = status.mode;
     if (!policy_profile_active(state) || policy_dock_lights(mode) || status.override.active ||
         status.transition.active) {
-        status.animation.loaded = 0;
+        status.animation.loaded = false;
         return;
     }
     if (!status.animation.reload && status.animation.loaded)
         return;
-    status.animation.reload = 0;
-    status.animation.loaded = 1;
+    status.animation.reload = false;
+    status.animation.loaded = true;
     const uint8_t *data = lighting_data();
     uint16_t size = lighting_size();
     Animation animation;
@@ -142,7 +142,7 @@ void indicate_connected(void)
 
 void post_link_ready(void)
 {
-    status.animation.reload = 1;
+    status.animation.reload = true;
     send_indication(CODE_LINK_READY);
 }
 
@@ -160,9 +160,9 @@ void refresh_indication(void)
 
 void indicate_after(uint16_t delay)
 {
-    status.transition.locked = 0;
-    status.transition.active = 0;
-    status.transition.pending = 1;
+    status.transition.locked = false;
+    status.transition.active = false;
+    status.transition.pending = true;
     status.transition.duration = delay ? delay : 1;
     status.transition.sequence = start_display(DISPLAY_TRANSITION);
 }
@@ -170,41 +170,32 @@ void indicate_after(uint16_t delay)
 void indicate_now(void)
 {
     uint32_t now = ticks();
-    status.transition.locked = 1;
+    status.transition.locked = true;
     status.transition.deadline = now + TRANSITION_LOCK_MS;
-    status.transition.active = 0;
-    status.transition.pending = 1;
+    status.transition.active = false;
+    status.transition.pending = true;
     status.transition.duration = TRANSITION_MS;
     status.transition.sequence = start_display(DISPLAY_TRANSITION);
 }
 
-int transition_busy(void)
+bool transition_busy(void)
 {
     return status.transition.locked && (int32_t)(ticks() - status.transition.deadline) < 0;
 }
 
 void indicate_calibration(uint8_t active)
 {
-    status.calibration = !!active;
-}
-
-static int set_muted(uint8_t muted)
-{
-    if (!muted) {
-        status.muted = 0;
-        return 0;
-    }
-    status.muted = 1;
-    return 1;
+    status.calibration = active != 0;
 }
 
 void mute_output(uint8_t muted)
 {
-    if (set_muted(muted))
+    status.muted = muted != 0;
+    if (muted)
         force_display(DISPLAY_OFF);
 }
 
-void override_indication(uint8_t mode)
+void override_indication(DisplayMode mode)
 {
     if (mode > DISPLAY_CALIBRATION || mode == DISPLAY_IDLE)
         return;
@@ -232,7 +223,7 @@ void test_color(uint8_t color)
     Color shown = test_colors[color < ARRAY_SIZE(test_colors) ? color : 0];
     for (unsigned i = 0; i < LED_COUNT; ++i)
         status.test.colors[i] = shown;
-    status.test.pending = 1;
+    status.test.pending = true;
 }
 
 /* Take what the dock sent. Colours that arrive while its lights are shown
@@ -266,15 +257,15 @@ static bool advance_transition(void)
     if (status.transition.pending) {
         if (!display_ready(DISPLAY_TRANSITION, status.transition.sequence))
             return true;
-        status.transition.active = 1;
-        status.transition.pending = 0;
+        status.transition.active = true;
+        status.transition.pending = false;
         status.transition.until = ticks() + status.transition.duration;
     }
     if (status.transition.active) {
         if ((int32_t)(ticks() - status.transition.until) < 0)
             return true;
-        status.transition.active = 0;
-        status.transition.locked = 0;
+        status.transition.active = false;
+        status.transition.locked = false;
     }
     return false;
 }
@@ -304,7 +295,7 @@ static void send_test_colors(void)
 {
     if (!status.test.pending)
         return;
-    status.test.pending = 0;
+    status.test.pending = false;
     send_colors(status.test.colors, sizeof status.test.colors);
 }
 
@@ -312,10 +303,10 @@ static void apply_override(void)
 {
     switch (status.override.command) {
         case OVERRIDE_SET:
-            status.override.active = 1;
+            status.override.active = true;
             break;
         case OVERRIDE_CLEAR:
-            status.override.active = 0;
+            status.override.active = false;
             status.override.requested = DISPLAY_PROFILE;
             break;
         default:
@@ -354,7 +345,7 @@ void indication_update(uint16_t elapsed)
 
     /* Reevaluate the dock one tick after the debounce timer runs out. */
     if (dock_state_debounce(elapsed))
-        set_indication(0, IND_IDLE);
+        set_indication(false, IND_IDLE);
     else
         update_dock();
 

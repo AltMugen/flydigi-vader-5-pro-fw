@@ -1,22 +1,28 @@
 #ifndef MAIN_INDICATION_H
 #define MAIN_INDICATION_H
 
+#include "display/display.h"
+#include "display/policy.h"
 #include "lighting/animation.h"
+#include <stdbool.h>
 #include <stdint.h>
+
+/* What the host asked to be done with its display override on the next pass. */
+typedef enum { OVERRIDE_NONE, OVERRIDE_SET, OVERRIDE_CLEAR } OverrideCommand;
 
 /* What indication.c keeps. It is declared here for the tests, which read
  * it; nothing else does. */
 typedef struct {
-    uint8_t mode;     /* IndicationMode last given to set_indication() */
-    uint8_t charging; /* its other argument; tracks the dock only */
+    IndicationMode mode; /* last given to set_indication() */
+    bool charging;       /* its other argument; tracks the dock only */
 
     /* The factory test's colours, from test_color() until the next pass sends them. */
     struct {
-        uint8_t pending;
+        bool pending;
         Color colors[LED_COUNT];
     } test;
 
-    uint8_t muted; /* mute_output(): the display stays off */
+    bool muted; /* mute_output(): the display stays off */
 
     /* The transition display. indicate_after() and indicate_now() set
      * pending and ask the board for it; once the board shows it (its frame
@@ -25,25 +31,27 @@ typedef struct {
      * transition_busy() reports up to the tick in deadline. */
     struct {
         uint32_t sequence, until, deadline;
-        uint8_t pending, active;
+        bool pending, active;
         uint16_t duration;
-        uint8_t locked;
+        bool locked;
     } transition;
 
-    /* A display mode the host asked for. The request waits in command
-     * (OverrideCommand) and requested for the next pass, which sets active. */
+    /* A display mode the host asked for. The request waits in command and
+     * requested for the next pass, which sets active. */
     struct {
-        uint8_t active, command, requested;
+        bool active;
+        OverrideCommand command;
+        DisplayMode requested;
     } override;
 
     /* The profile's animation: loaded says the board has it, reload asks to
      * send it again after the link came up. */
     struct {
-        uint8_t reload, loaded;
+        bool reload, loaded;
     } animation;
 
-    uint8_t calibration; /* indicate_calibration() */
-    uint8_t reserved;    /* kept from the factory image, never set */
+    bool calibration; /* indicate_calibration() */
+    uint8_t reserved; /* kept from the factory image, never set */
 
     /* The dock's colours go to the board defer passes after they are asked
      * for; pending holds REFRESH_PASSES while they wait. */
@@ -64,10 +72,10 @@ void indicate_link(void);
 void refresh_indication(void);
 void indicate_after(uint16_t delay);
 void indicate_now(void);
-int transition_busy(void);
+bool transition_busy(void);
 void indicate_calibration(uint8_t active);
 void mute_output(uint8_t muted);
-void override_indication(uint8_t mode);
+void override_indication(DisplayMode mode);
 void clear_indication(void);
 void test_color(uint8_t color);
 
