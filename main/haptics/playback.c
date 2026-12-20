@@ -153,10 +153,7 @@ static inline void play_loop(Playback *p, const Effect *effect, uint8_t position
 {
     if (released > 0) {
         clear_loop(p);
-    } else if (state < PLAYING) {
-        started = 1;
-        play(p, effect, scale(gain_at(p, position), p->gain));
-    } else if (tick_gap(p) == 0) {
+    } else if (state < PLAYING || tick_gap(p) == 0) {
         started = 1;
         play(p, effect, scale(gain_at(p, position), p->gain));
     }
