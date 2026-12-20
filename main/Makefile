@@ -55,19 +55,11 @@ $(OUT)/spl/stm32f10x_flash.o: $(SPL)/src/stm32f10x_flash.c Makefile
 	sed -E '/^#define (Erase|Program)Timeout/s/0x[0-9A-Fa-f]+/0x70000000/' $< > $(@:.o=.c)
 	$(CC) $(CFLAGS) -MMD -MP -c $(@:.o=.c) -o $@
 
-# The diagnostic messages include the original __FILE__ value.
-EF_SRC := D:/work/MH2103/F5_MH2113_actor_rewrite/Firmware/Driver/easyflash/src
 FLASH_OBJECTS := $(filter $(OUT)/storage/% $(OUT)/easyflash/%,$(OBJECTS))
 $(FLASH_OBJECTS) $(OUT)/system/board.o: CFLAGS += -Istorage -I$(EF_DIR)/inc
 $(OUT)/easyflash/%.o: $(EF_DIR)/src/%.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -fmacro-prefix-map=$(EF_DIR)/src=$(EF_SRC) -MMD -MP -c $< -o $@
-
-# This release omits one debug message but keeps the original assertion line numbers.
-$(OUT)/easyflash/ef_env.o: $(EF_DIR)/src/ef_env.c Makefile
-	@mkdir -p $(@D)
-	sed '/EF_DEBUG("ENV start address/s/.*//' $< > $(@D)/ef_env.c
-	$(CC) $(CFLAGS) -fmacro-prefix-map=$(@D)=$(EF_SRC) -MMD -MP -c $(@D)/ef_env.c -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 # The PLL helper in libmh2103_gnu10.a was built separately from the application.
 $(OUT)/driver/pll.o: CC := $(MH_CC)
