@@ -24,6 +24,10 @@ struct fields by the offsets that `tests/layout.c` lists from the headers.
 checks; pass `CLANG_TIDY=` to name another binary. The project's sources build
 with `-Wall -Wextra -Werror`.
 Override `PYTHON`, `CROSS`, `ST_DIR` or `EF_DIR` as needed.
+It starts with [tools/layers.py](tools/layers.py), which checks that the
+directories include each other only downwards: board, core, services, app.
+[tools/layers.allow](tools/layers.allow) lists the includes that still break
+that rule; the list may only shrink.
 
 Setup installs Arm GCC 12.3.1, STM32F10x StdPeriph 3.5.0 and EasyFlash next to
 the checkout. Existing directories are reused. [OpenFlydigi](https://github.com/mkaliaha/openflydigi/blob/main/docs/research/vader5.md)
