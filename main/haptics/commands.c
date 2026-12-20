@@ -55,7 +55,7 @@ int motor_control(const uint8_t *data, uint8_t size)
             return HAPTIC_NOT_STORED;
     }
 
-    profile.version = PROFILE_VERSION;
+    profile.version = HAPTIC_PROFILE_VERSION;
     profile.reserved = 0;
     save_haptic_profile(&profile);
     refresh_haptics(group);

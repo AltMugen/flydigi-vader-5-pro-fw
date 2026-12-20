@@ -6,7 +6,7 @@
 #include "lighting/record.h"
 #include "lighting/presets.h"
 #include "lighting/live.h"
-#include "haptics/profile.h"
+#include "haptics/channels.h"
 #include "haptics/required.h"
 #include "input/calibration.h"
 #include "profile/cache.h"

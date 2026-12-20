@@ -309,7 +309,7 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
 
 const HapticProfile *haptic_overrides(void)
 {
-    channels.overrides.version = PROFILE_VERSION;
+    channels.overrides.version = HAPTIC_PROFILE_VERSION;
     return &channels.overrides;
 }
 
@@ -343,7 +343,7 @@ void channels_init(void)
 {
     channels.grip_stream = false;
     memset(&channels.overrides, 0, sizeof channels.overrides);
-    channels.overrides.version = PROFILE_VERSION;
+    channels.overrides.version = HAPTIC_PROFILE_VERSION;
     memset(channels.custom_trigger, 0, sizeof channels.custom_trigger);
     memset(channels.custom_grip, 0, sizeof channels.custom_grip);
     for (uint8_t i = 0; i < 2; ++i) {

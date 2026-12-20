@@ -1,7 +1,6 @@
 #ifndef MAIN_HAPTIC_PROFILE_H
 #define MAIN_HAPTIC_PROFILE_H
 
-#include "base/side.h"
 #include <stdint.h>
 
 /* Each dev_aud_N record describes both sides of the controller. */
@@ -17,8 +16,11 @@ typedef struct {
     uint8_t type, reserved;
 } TriggerPreset;
 
+/* HapticProfile.version of a record this firmware accepts. */
+enum { HAPTIC_PROFILE_VERSION = 2 };
+
 typedef struct {
-    uint8_t version;
+    uint8_t version; /* HAPTIC_PROFILE_VERSION */
     TriggerEffect triggers[2];
     GripEffect grips[2];
     TriggerPreset presets[2];
@@ -26,11 +28,5 @@ typedef struct {
 } HapticProfile;
 
 _Static_assert(sizeof(HapticProfile) == 32, "haptic profile size");
-
-/* The overrides a host has set, in the shape of a profile. channels.c
- * defines it; system/ reads it through this header. */
-const HapticProfile *haptic_overrides(void);
-/* Provided by the app, and called only there. */
-void set_trigger_type(Side side, uint8_t type);
 
 #endif

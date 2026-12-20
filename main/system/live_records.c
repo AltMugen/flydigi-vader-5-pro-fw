@@ -7,7 +7,6 @@
 #include "haptics/notify.h"
 #include "haptics/profile.h"
 #include "haptics/required.h"
-#include "haptics/units.h"
 #include "input/calibration.h"
 #include "lighting/record.h"
 #include "lighting/live.h"
@@ -58,7 +57,7 @@ void load_haptics(uint8_t slot)
 {
     RecordId key = KEY_AUDIO + slot;
     if (load_record(key, &live.haptics, sizeof(live.haptics)) ||
-        live.haptics.version != PROFILE_VERSION)
+        live.haptics.version != HAPTIC_PROFILE_VERSION)
         reset_record(key, &live.haptics, sizeof(live.haptics));
 }
 

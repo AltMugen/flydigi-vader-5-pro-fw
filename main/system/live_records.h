@@ -1,6 +1,7 @@
 #ifndef MAIN_LIVE_RECORDS_H
 #define MAIN_LIVE_RECORDS_H
 
+#include "base/side.h"
 #include "input/calibration.h"
 #include "profile/global_config.h"
 #include "profile/save_policy.h"
@@ -10,7 +11,7 @@
 
 /* The stick and gyro calibration and the selected slot's haptic profile as
  * they are in use, and the one place where a changed record is put into use
- * and queued for flash. haptics/profile.h and input/calibration.h declare the
+ * and queued for flash. haptics/required.h and input/calibration.h declare the
  * getters their modules read these through. */
 
 /* Read the record from flash into its live copy, or the default when flash
@@ -26,6 +27,10 @@ const GyroRecord *published_gyro(void);
  * run is on; the gyro is written from `record`, which has to last until then. */
 void update_sticks(const StickRecord *record);
 void update_gyro(const GyroRecord *record);
+/* Changes the trigger preset of the selected slot's haptic profile, saves the
+ * profile and loads the triggers again. A type above 5 and the type the side
+ * already has are ignored. */
+void set_trigger_type(Side side, uint8_t type);
 /* Puts the settings every slot shares into use, for the modules that follow
  * them too, and saves them. */
 void update_global(const GlobalConfig *config, SavePolicy save);

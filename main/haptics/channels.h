@@ -92,5 +92,7 @@ TriggerMode trigger_mode(Side side);
 GripMode grip_mode(Side side);
 uint32_t trigger_threshold(Side side);
 bool has_grip_stream(void);
+/* The overrides a host has set, in the shape of a profile. */
+const HapticProfile *haptic_overrides(void);
 
 #endif

@@ -1,6 +1,5 @@
 #include "protocol/radio_commands.h"
 #include "base/util.h"
-#include "haptics/profile.h"
 #include "protocol/command.h"
 #include "protocol/signals.h"
 #include "protocol/trace.h"
