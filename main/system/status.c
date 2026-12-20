@@ -1,5 +1,5 @@
-#include "status.h"
-#include "scheduler.h"
+#include "system/status.h"
+#include "system/scheduler.h"
 
 static DeviceStatus status;
 
@@ -81,6 +81,13 @@ void status_flags(uint8_t flags)
 void status_extra(uint8_t extra)
 {
     status.extra = extra;
+}
+
+/* What the dock is told about the battery: the low four bits of the charge
+ * and the charging flag above them. */
+uint32_t battery_status(void)
+{
+    return (uint8_t)((status.percent & 15) | (status.charging << 4));
 }
 
 /* The startup stage and the power state have their own owners; this copies
