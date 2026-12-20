@@ -1,6 +1,6 @@
 /* The diagnostic commands, 0x30 to 0x3d, which do not go through the command
  * table. */
-#include "protocol/legacy.h"
+#include "protocol/diagnostic_commands.h"
 #include "protocol/command.h"
 #include "protocol/diagnostics.h"
 #include "protocol/events.h"

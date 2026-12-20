@@ -1,7 +1,7 @@
 /* The trace: lines of text for the host, kept in a ring until it reads them. */
 #include "protocol/trace.h"
 #include "protocol/command.h"
-#include "protocol/legacy.h"
+#include "protocol/diagnostic_commands.h"
 #include "system/settings.h"
 #include <stdarg.h>
 #include <stdio.h>

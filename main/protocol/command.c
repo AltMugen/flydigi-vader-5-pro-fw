@@ -1,5 +1,5 @@
 #include "command.h"
-#include "legacy.h"
+#include "protocol/diagnostic_commands.h"
 #include <string.h>
 
 typedef struct {

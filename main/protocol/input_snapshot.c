@@ -1,6 +1,6 @@
 /* The inputs of the last pass, kept for the diagnostic snapshots, and the
  * three legacy reports made from them. */
-#include "protocol/legacy.h"
+#include "protocol/input_snapshot.h"
 #include "protocol/keyboard.h"
 #include "base/bytes.h"
 #include <string.h>
@@ -54,7 +54,7 @@ static void button_transition(uint8_t *event, uint8_t buttons)
 
 /* Controls and motor feedback describe the current frame. Keyboard and
  * system reports encode a single transition since the previous frame. */
-void update_legacy_reports(const Inputs *inputs)
+static void update_legacy_reports(const Inputs *inputs)
 {
     const Controls *c = &inputs->controls;
     const MappedControls *m = &c->mapped;

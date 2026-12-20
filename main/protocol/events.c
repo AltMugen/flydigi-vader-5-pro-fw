@@ -2,7 +2,7 @@
  * time. */
 #include "protocol/events.h"
 #include "protocol/command.h"
-#include "protocol/legacy.h"
+#include "protocol/diagnostic_commands.h"
 #include <string.h>
 
 enum { EVENT_COUNT = 16 };

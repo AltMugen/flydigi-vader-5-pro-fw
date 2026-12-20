@@ -13,7 +13,7 @@
 #include "protocol/companion.h"
 #include "protocol/controller.h"
 #include "protocol/dock.h"
-#include "protocol/legacy.h"
+#include "protocol/input_snapshot.h"
 #include "protocol/transport.h"
 #include "system/device.h"
 #include "system/factory.h"

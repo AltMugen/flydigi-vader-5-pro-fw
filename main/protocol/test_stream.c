@@ -2,7 +2,7 @@
  * count what the link loses in each direction. */
 #include "protocol/events.h"
 #include "protocol/command.h"
-#include "protocol/legacy.h"
+#include "protocol/diagnostic_commands.h"
 #include "base/bytes.h"
 #include "driver/delay.h"
 #include <string.h>

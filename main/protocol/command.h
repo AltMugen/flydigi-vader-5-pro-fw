@@ -22,7 +22,7 @@ enum {
     CMD_SERVICE = 0x1f, /* update modes, see request_service() */
     CMD_KEY_EVENTS = 0x20,
     CMD_NOTICE = 0x21, /* sent unasked: a line of text for the host */
-    /* The diagnostic commands, which legacy.c names one by one. A request in
+    /* The diagnostic commands, which diagnostic_commands.h names one by one. A request in
      * this range goes to handle_legacy() and not to the command table. */
     CMD_LEGACY_FIRST = 0x30,
     CMD_TRANSFER_CHUNK = 0x39, /* sent unasked: one piece of a large reply */
