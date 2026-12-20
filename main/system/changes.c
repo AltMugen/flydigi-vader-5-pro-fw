@@ -23,6 +23,27 @@ uint8_t settings_busy(void)
     return save_pending || reset_pending;
 }
 
+/* A change that finds the queue full is dropped. */
+static void enqueue(ChangeOp operation, uint8_t source, uint8_t value)
+{
+    Change change;
+    memset(&change, 0, sizeof(change));
+    change.operation = operation;
+    change.source = source;
+    change.value = value;
+    enqueue_change(&change);
+}
+
+void request_slot(uint8_t source, uint8_t slot)
+{
+    enqueue(SELECT_SLOT, source, slot);
+}
+
+void request_reset(uint8_t mask)
+{
+    enqueue(RESET_CONFIG, 0, mask);
+}
+
 void request_edit(const LocalEdit *edit)
 {
     if (!edit)
@@ -36,30 +57,17 @@ void request_edit(const LocalEdit *edit)
 
 void request_pairing(uint8_t radio, uint8_t state)
 {
-    Change change;
-    memset(&change, 0, sizeof(change));
-    change.operation = PAIR_RADIO;
-    change.source = radio;
-    change.value = state;
-    enqueue_change(&change);
+    enqueue(PAIR_RADIO, radio, state);
 }
 
 void request_mode(uint8_t mode)
 {
-    Change change;
-    memset(&change, 0, sizeof(change));
-    change.operation = SET_MODE;
-    change.value = mode;
-    enqueue_change(&change);
+    enqueue(SET_MODE, 0, mode);
 }
 
 void queue_mode_switch(uint8_t mode)
 {
-    Change change;
-    memset(&change, 0, sizeof(change));
-    change.operation = SWITCH_MODE;
-    change.value = mode;
-    enqueue_change(&change);
+    enqueue(SWITCH_MODE, 0, mode);
 }
 
 void process_config_requests(void)

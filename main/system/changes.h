@@ -6,9 +6,10 @@
 #include "storage/records.h"
 #include <stdbool.h>
 
+/* Numbered from 1: the factory image had a record read as operation 0, which
+ * nothing queued. */
 typedef enum {
-    READ_RECORD,
-    SELECT_SLOT,
+    SELECT_SLOT = 1,
     RESET_CONFIG,
     EDIT_MAPPING,
     PAIR_RADIO,
@@ -19,11 +20,8 @@ typedef enum {
 
 typedef struct {
     ChangeOp operation;
-    RecordId key;
-    void *data;
-    uint16_t size;
-    uint8_t source, value, flags;
-    LocalEdit edit;
+    uint8_t source, value; /* what they mean depends on the operation */
+    LocalEdit edit;        /* EDIT_MAPPING only */
 } Change;
 
 typedef struct {

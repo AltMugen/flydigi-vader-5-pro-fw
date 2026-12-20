@@ -210,25 +210,6 @@ void load_settings(void)
     init_pairing();
 }
 
-void request_slot(uint8_t source, uint8_t slot)
-{
-    Change change;
-    memset(&change, 0, sizeof(change));
-    change.operation = SELECT_SLOT;
-    change.source = source;
-    change.value = slot;
-    enqueue_change(&change);
-}
-
-void request_reset(uint8_t mask)
-{
-    Change change;
-    memset(&change, 0, sizeof(change));
-    change.operation = RESET_CONFIG;
-    change.value = mask;
-    enqueue_change(&change);
-}
-
 uint8_t mapping_active(void)
 {
     return cache_active() != 0;
@@ -700,6 +681,7 @@ static void change_mode(ChangeOp operation, uint8_t requested)
     }
 }
 
+/* kept from the factory image, unused: nothing queues SET_TRIGGER_PROFILE */
 static void trigger_profile(uint8_t requested)
 {
     uint8_t mode = normalize_mode(requested);
@@ -723,10 +705,6 @@ static void apply_changes(void)
         manager.read = (manager.read + 1) % CHANGE_CAPACITY;
         manager.count--;
         switch (change.operation) {
-            case READ_RECORD:
-                trace_log("mbx F RdR r%u", change.key);
-                load_record(change.key, change.data, change.size);
-                break;
             case SELECT_SLOT:
                 select_slot(change.source, change.value);
                 break;
