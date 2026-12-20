@@ -121,6 +121,15 @@ static void profile_ack(uint8_t op, uint8_t status, uint8_t kind, uint16_t size,
     finish_frame(reply);
 }
 
+/* Drops the transfer in progress and tells the host why. */
+static int fail_upload(uint8_t op, uint8_t status, uint8_t kind, uint16_t size, uint32_t crc,
+                       uint8_t *reply)
+{
+    upload.mode = UPLOAD_IDLE;
+    profile_ack(op, status, kind, size, crc, reply);
+    return REPORT_SIZE;
+}
+
 static int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size) {
@@ -245,11 +254,8 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         unsigned length = read16(data + 2);
         uint32_t crc = read32(data + 4);
         uint8_t kind = data[1];
-        if (!valid_transfer(kind, length)) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(BEGIN, 1, kind, 0, 0, reply);
-            return REPORT_SIZE;
-        }
+        if (!valid_transfer(kind, length))
+            return fail_upload(BEGIN, 1, kind, 0, 0, reply);
         upload.mode = UPLOAD_FULL;
         upload.kind = kind;
         upload.used = 0;
@@ -266,11 +272,8 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         uint8_t available = size - 4;
         uint8_t count = data[3] < available ? data[3] : available;
         if ((unsigned)offset + count > upload.expected_size ||
-            (unsigned)offset + count > sizeof(upload.data)) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(WRITE, 2, upload.kind, upload.used, 0, reply);
-            return REPORT_SIZE;
-        }
+            (unsigned)offset + count > sizeof(upload.data))
+            return fail_upload(WRITE, 2, upload.kind, upload.used, 0, reply);
         if (count)
             memcpy(upload.data + offset, data + 4, count);
         uint16_t end = offset + count;
@@ -287,18 +290,12 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         uint32_t base_crc = read32(data + 4);
         uint16_t length = read16(data + 8);
         uint32_t crc = read32(data + 10);
-        if (kind != CURRENT_MAPPING || !length || length > sizeof(upload.data)) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(BEGIN_DELTA, 1, kind, 0, 0, reply);
-            return REPORT_SIZE;
-        }
+        if (kind != CURRENT_MAPPING || !length || length > sizeof(upload.data))
+            return fail_upload(BEGIN_DELTA, 1, kind, 0, 0, reply);
         uint16_t n = get_snapshot(kind, upload.data, sizeof(upload.data));
         uint32_t actual = crc32(upload.data, n);
-        if (!n || base_size != n || base_crc != actual) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(BEGIN_DELTA, 1, kind, n, actual, reply);
-            return REPORT_SIZE;
-        }
+        if (!n || base_size != n || base_crc != actual)
+            return fail_upload(BEGIN_DELTA, 1, kind, n, actual, reply);
         upload.mode = UPLOAD_DELTA;
         upload.kind = kind;
         upload.used = base_size;
@@ -316,17 +313,11 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         if (insert > (uint8_t)(size - 6))
             insert = size - 6;
         uint8_t kind = upload.kind;
-        if (offset > upload.used || remove > (uint16_t)(upload.used - offset)) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(SPLICE, 2, kind, upload.used, 0, reply);
-            return REPORT_SIZE;
-        }
+        if (offset > upload.used || remove > (uint16_t)(upload.used - offset))
+            return fail_upload(SPLICE, 2, kind, upload.used, 0, reply);
         uint16_t length = upload.used - remove + insert;
-        if (length > sizeof(upload.data)) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(SPLICE, 2, kind, upload.used, 0, reply);
-            return REPORT_SIZE;
-        }
+        if (length > sizeof(upload.data))
+            return fail_upload(SPLICE, 2, kind, upload.used, 0, reply);
         uint16_t from = offset + remove;
         uint16_t to = offset + insert;
         uint16_t tail = upload.used - from;
@@ -347,16 +338,10 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         uint32_t actual = crc32(upload.data, upload.used);
         uint8_t kind = upload.kind;
         if (length != upload.expected_size || crc != upload.expected_crc || length != upload.used ||
-            crc != actual) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(COMMIT, 4, kind, upload.used, actual, reply);
-            return REPORT_SIZE;
-        }
-        if (set_snapshot(kind, upload.data, length, 10000)) {
-            upload.mode = UPLOAD_IDLE;
-            profile_ack(COMMIT, 4, kind, upload.used, actual, reply);
-            return REPORT_SIZE;
-        }
+            crc != actual)
+            return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
+        if (set_snapshot(kind, upload.data, length, 10000))
+            return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
         upload.mode = UPLOAD_IDLE;
         profile_ack(COMMIT, 0, kind, length, crc, reply);
         return REPORT_SIZE;
