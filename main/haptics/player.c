@@ -39,8 +39,9 @@ typedef struct {
 
 static struct {
     Player side[SIDES];
-    /* A waveform began since the last player_render(), which clears it. */
-    volatile bool started;
+    /* A waveform began in this player_render(), which clears it before it
+     * returns. */
+    bool started;
 } player;
 
 static uint8_t scale(uint8_t level, uint8_t gain)
