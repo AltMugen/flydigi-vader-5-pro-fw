@@ -2,6 +2,7 @@
 #include "base/wire.h"
 #include "driver/display_bus.h"
 #include "system/device.h"
+#include <stddef.h>
 #include <string.h>
 
 /* The commands of the display board's frames. */
@@ -18,19 +19,70 @@ typedef enum {
 /* Bytes of an upload that one frame carries. */
 enum { CHUNK_SIZE = 24 };
 
-static bool valid(const uint8_t *frame)
+/* A frame to or from the display board. What the payload holds depends on the
+ * command and on the direction; the rest of it is zero in what is sent. */
+typedef struct __attribute__((packed)) {
+    uint8_t sync[2];
+    uint8_t command; /* a BoardCommand */
+    uint8_t size;    /* REPORT_SIZE */
+    union __attribute__((packed)) {
+        /* The whole payload. It comes first because a frame that is set up
+         * without one has the first member zeroed. */
+        uint8_t payload[REPORT_SIZE - 5];
+        /* Requests. */
+        struct {
+            uint8_t version[2], model;
+            uint8_t serial[13];
+        } identify;
+        struct {
+            uint8_t group, action; /* action is a BoardAction */
+        } select;
+        struct {
+            uint8_t action; /* a BoardAction */
+        } pair;
+        BoardDisplay display;
+        CompanionOutput output;
+        struct {
+            uint8_t index, count, size;
+            uint8_t data[CHUNK_SIZE];
+        } chunk;
+        /* Answers. */
+        struct {
+            uint8_t version[2], ready;
+        } identity;
+        BoardReport report;
+        uint8_t accepted;    /* 1 when the board takes the request */
+        uint8_t chunk_index; /* the chunk the board took */
+    };
+    uint8_t checksum;
+} BoardFrame;
+
+_Static_assert(sizeof(BoardFrame) == REPORT_SIZE, "display board frame");
+_Static_assert(offsetof(BoardFrame, payload) == 4, "display board frame payload");
+_Static_assert(sizeof(BoardDisplay) == 5, "display board state");
+_Static_assert(sizeof(BoardReport) == 10, "display board report");
+
+static BoardFrame request(BoardCommand command)
 {
-    if (!has_sync(frame) || frame[3] != REPORT_SIZE)
-        return false;
-    if (frame_checksum(frame) != frame[REPORT_SIZE - 1])
-        return false;
-    return true;
+    return (BoardFrame){.sync = {SYNC_FIRST, SYNC_SECOND}, .command = command, .size = REPORT_SIZE};
 }
 
-static void transfer(uint8_t *tx, uint8_t *rx)
+static bool valid(const BoardFrame *frame)
 {
-    finish_frame(tx);
-    display_bus_transfer(tx, REPORT_SIZE, rx, REPORT_SIZE);
+    const uint8_t *bytes = (const uint8_t *)frame;
+    return has_sync(bytes) && frame->size == REPORT_SIZE &&
+           frame_checksum(bytes) == frame->checksum;
+}
+
+/* Sends the request and reads the answer. True when the answer is well formed
+ * and belongs to the request's command. */
+static bool transfer(BoardFrame *tx, BoardFrame *rx)
+{
+    /* The bus writes over tx while it sends it. */
+    BoardCommand command = tx->command;
+    finish_frame((uint8_t *)tx);
+    display_bus_transfer((uint8_t *)tx, sizeof *tx, (uint8_t *)rx, sizeof *rx);
+    return valid(rx) && rx->command == command;
 }
 
 static uint8_t chunk_count(const uint8_t *data, uint16_t length)
@@ -44,54 +96,50 @@ static uint8_t chunk_count(const uint8_t *data, uint16_t length)
 static bool upload_chunks(const uint8_t *data, uint16_t length, BoardCommand command)
 {
     uint8_t count = chunk_count(data, length);
-    if (count) {
-        uint8_t index = 0;
-        uint16_t offset = 0;
-        while (offset < length) {
-            uint16_t size = length - offset;
-            if (size > CHUNK_SIZE)
-                size = CHUNK_SIZE;
-            uint8_t tx[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, command, REPORT_SIZE};
-            uint8_t rx[REPORT_SIZE];
-            tx[4] = index;
-            tx[5] = count;
-            tx[6] = size;
-            memcpy(tx + 7, data + offset, size);
-            finish_frame(tx);
-            display_bus_transfer_slow(tx, REPORT_SIZE, rx, REPORT_SIZE);
+    if (!count)
+        return false;
 
-            if (!valid(rx) || rx[4] != index)
-                return false;
-            if (++index == 0)
-                return false;
-            offset += size;
-        }
-        return true;
+    uint8_t index = 0;
+    uint16_t offset = 0;
+    while (offset < length) {
+        uint16_t size = length - offset;
+        if (size > CHUNK_SIZE)
+            size = CHUNK_SIZE;
+        BoardFrame tx = request(command), rx;
+        tx.chunk.index = index;
+        tx.chunk.count = count;
+        tx.chunk.size = size;
+        memcpy(tx.chunk.data, data + offset, size);
+        finish_frame((uint8_t *)&tx);
+        display_bus_transfer_slow((uint8_t *)&tx, sizeof tx, (uint8_t *)&rx, sizeof rx);
+
+        /* The command of the answer is not checked here. */
+        if (!valid(&rx) || rx.chunk_index != index)
+            return false;
+        if (++index == 0)
+            return false;
+        offset += size;
     }
-    return false;
+    return true;
 }
 
-bool identify_board(const uint8_t *version, BoardIdentity *identity, uint8_t model)
+/* Not inlined: the emulator test calls it by name. */
+__attribute__((noinline)) bool identify_board(const uint8_t *version, BoardIdentity *identity,
+                                              uint8_t model)
 {
     if (!identity)
         return false;
-    uint8_t tx[REPORT_SIZE] = {0};
-    uint8_t rx[REPORT_SIZE];
-    start_frame(tx, IDENTIFY);
-    tx[3] = REPORT_SIZE;
+    BoardFrame tx = request(IDENTIFY), rx;
     if (version) {
-        tx[4] = version[0];
-        tx[5] = version[1];
-        tx[6] = model;
-        memcpy(tx + 7, &device_info()->serial, 13);
+        memcpy(tx.identify.version, version, sizeof tx.identify.version);
+        tx.identify.model = model;
+        memcpy(tx.identify.serial, &device_info()->serial, sizeof tx.identify.serial);
     }
-    transfer(tx, rx);
-    if (valid(rx) && rx[2] == IDENTIFY) {
-        memcpy(identity->version, rx + 4, 2);
-        identity->ready = rx[6] == 1;
-        return true;
-    }
-    return false;
+    if (!transfer(&tx, &rx))
+        return false;
+    memcpy(identity->version, rx.identity.version, sizeof identity->version);
+    identity->ready = rx.identity.ready == 1;
+    return true;
 }
 
 bool board_version(const uint8_t *version, uint8_t *out, uint8_t model)
@@ -110,61 +158,44 @@ bool board_select(uint8_t group, BoardAction action, const void *serial, uint8_t
     /* The firmware checks the serial length here but only IDENTIFY sends it. */
     if (length > 13)
         return false;
-    uint8_t tx[REPORT_SIZE];
-    memset(tx, 0, sizeof tx);
-    uint8_t rx[REPORT_SIZE];
-    start_frame(tx, SELECT);
-    tx[3] = REPORT_SIZE;
-    tx[4] = group;
-    tx[5] = action;
-    transfer(tx, rx);
-    if (valid(rx) && rx[2] == SELECT)
-        return rx[4] == 1;
-    return false;
+    BoardFrame tx = request(SELECT), rx;
+    tx.select.group = group;
+    tx.select.action = action;
+    return transfer(&tx, &rx) && rx.accepted == 1;
 }
 
 bool board_pair(BoardAction action)
 {
-    uint8_t tx[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, PAIR, REPORT_SIZE, action};
-    uint8_t rx[REPORT_SIZE];
-    transfer(tx, rx);
-    if (!valid(rx) || rx[2] != PAIR)
-        return false;
-    return rx[4] == 1;
+    BoardFrame tx = request(PAIR), rx;
+    tx.pair.action = action;
+    return transfer(&tx, &rx) && rx.accepted == 1;
 }
 
 bool board_display(const BoardDisplay *display)
 {
-    uint8_t tx[REPORT_SIZE] = {0}, rx[REPORT_SIZE] = {0};
-    bool ok = false;
     if (!display || display->enabled > 1)
         return false;
-    start_frame(tx, DISPLAY);
-    tx[3] = REPORT_SIZE;
-    memcpy(tx + 4, display, sizeof *display);
-    transfer(tx, rx);
-    if (valid(rx) && rx[2] == DISPLAY)
-        ok = rx[4] == 1;
-    return ok;
+    BoardFrame tx = request(DISPLAY), rx;
+    tx.display = *display;
+    return transfer(&tx, &rx) && rx.accepted == 1;
 }
 
 bool board_exchange(const CompanionOutput *output, BoardReport *report, bool slow)
 {
     if (!report)
         return false;
-    uint8_t tx[REPORT_SIZE], rx[REPORT_SIZE];
+    BoardFrame rx;
     if (output) {
-        memset(tx, 0, sizeof tx);
-        start_frame(tx, EXCHANGE);
-        tx[3] = REPORT_SIZE;
-        memcpy(tx + 4, output, sizeof *output);
-        transfer(tx, rx);
+        BoardFrame tx = request(EXCHANGE);
+        tx.output = *output;
+        if (!transfer(&tx, &rx))
+            return false;
     } else {
-        display_bus_receive(rx, REPORT_SIZE, slow);
+        display_bus_receive((uint8_t *)&rx, sizeof rx, slow);
+        if (!valid(&rx) || rx.command != EXCHANGE)
+            return false;
     }
-    if (!valid(rx) || rx[2] != EXCHANGE)
-        return false;
-    memcpy(report, rx + 4, sizeof *report);
+    *report = rx.report;
     return true;
 }
 
