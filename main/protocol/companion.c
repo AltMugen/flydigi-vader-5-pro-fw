@@ -37,69 +37,93 @@ static uint8_t resolution(void)
     }
 }
 
+static void send_input_request(uint8_t type, uint8_t value)
+{
+    uint8_t bytes[REPORT_SIZE] = {0};
+    InputFrame *frame = (InputFrame *)bytes;
+    start_frame(bytes, CMD_INPUT);
+    frame->type = type;
+    frame->value = value;
+    finish_frame(bytes);
+    send_priority(bytes);
+}
+
 /* In radio mode the companion drops its saved receiver ID on this request. */
 void send_pairing_request(void)
 {
-    uint8_t frame[REPORT_SIZE] = {0};
-    start_frame(frame, CMD_INPUT);
-    frame[3] = INPUT_FORGET_PEER;
-    frame[REPORT_SIZE - 1] = frame_checksum(frame);
-    send_priority(frame);
+    send_input_request(INPUT_FORGET_PEER, 0);
 }
 
 void send_resolution(void)
 {
-    uint8_t frame[REPORT_SIZE] = {0};
-    start_frame(frame, CMD_INPUT);
-    frame[3] = INPUT_STICK_BITS;
-    frame[4] = resolution();
-    frame[REPORT_SIZE - 1] = frame_checksum(frame);
-    send_priority(frame);
+    send_input_request(INPUT_STICK_BITS, resolution());
+}
+
+/* The state of the link that the frame reports. False when it names none. */
+static bool reported_link(const InputFrame *frame, LinkStatus *link)
+{
+    if (frame->link.transport == LINK_OVER_USB) {
+        *link = LINK_CONNECTED;
+        return true;
+    }
+    if (frame->link.transport != LINK_OVER_RADIO)
+        return false;
+    switch (frame->link.peer) {
+        case PEER_SYNCED:
+            *link = LINK_CONNECTED;
+            return true;
+        case PEER_UNAVAILABLE:
+            *link = LINK_UNSYNCED;
+            return true;
+        case PEER_UNSYNCED:
+            *link = LINK_SEARCHING;
+            return true;
+        default:
+            return false;
+    }
+}
+
+/* Stores the radio's version and takes over the state of the link. The radio
+ * link counts only in a dongle mode and while the display board sees no host
+ * on the cable. False when the state was not taken. */
+static bool take_link_status(const InputFrame *frame)
+{
+    LinkStatus link;
+    if (!reported_link(frame, &link))
+        return false;
+    set_radio_version(frame->link.version);
+    if (frame->link.transport == LINK_OVER_USB) {
+        request_pairing(TRANSPORT_CABLE, link);
+        return true;
+    }
+    if (companion_mode() == COMPANION_LINK_HOST || !on_dongle(device_status()->mode))
+        return false;
+    request_pairing(TRANSPORT_WIRELESS, link);
+    return true;
 }
 
 /* Acts on a frame the radio chip sent on its own account and turns it into
  * the answer. The result is false when the frame gets none. */
-bool handle_companion(uint8_t *frame)
+bool handle_companion(uint8_t *bytes)
 {
-    if (frame[3] == INPUT_LINK_STATUS) {
-        LinkStatus link;
-        if (frame[4] == 1) {
-            link = LINK_CONNECTED;
-        } else if (frame[4] == 2) {
-            if (frame[5] == 1)
-                link = LINK_CONNECTED;
-            else if (frame[5] == 2)
-                link = LINK_UNSYNCED;
-            else if (frame[5] == 0)
-                link = LINK_SEARCHING;
-            else
+    InputFrame *frame = (InputFrame *)bytes;
+    switch (frame->type) {
+        case INPUT_LINK_STATUS:
+            if (!take_link_status(frame))
                 return false;
-        } else {
+            break;
+        case INPUT_FORGET_PEER:
+            if (frame->value == INPUT_ASK)
+                memset(frame->payload, 0, sizeof frame->payload);
+            break;
+        case INPUT_STICK_BITS:
+            if (frame->value == INPUT_ASK)
+                frame->value = resolution();
+            break;
+        default:
             return false;
-        }
-
-        set_radio_version(frame + 6);
-        Transport transport;
-        if (frame[4] == 1) {
-            transport = TRANSPORT_CABLE;
-        } else {
-            if (frame[4] == 2 && companion_mode() == COMPANION_LINK_HOST)
-                return false;
-            if (!on_dongle(device_status()->mode))
-                return false;
-            transport = TRANSPORT_WIRELESS;
-        }
-        request_pairing(transport, link);
-    } else if (frame[3] == INPUT_FORGET_PEER) {
-        if (frame[4] == 1)
-            memset(frame + 4, 0, REPORT_SIZE - 4);
-    } else if (frame[3] == INPUT_STICK_BITS) {
-        if (frame[4] == 1)
-            frame[4] = resolution();
-    } else {
-        return false;
     }
-    frame[REPORT_SIZE - 1] = frame_checksum(frame);
+    finish_frame(bytes);
     return true;
 }
 

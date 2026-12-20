@@ -61,10 +61,11 @@ FrameKind classify_frame(const uint8_t *frame)
 
 static void update_link(const uint8_t *frame)
 {
-    if (classify_frame(frame) != FRAME_COMPANION || frame[3] != INPUT_LINK_STATUS)
+    const InputFrame *status = (const InputFrame *)frame;
+    if (classify_frame(frame) != FRAME_COMPANION || status->type != INPUT_LINK_STATUS)
         return;
-    transport.link_event[0] = frame[6];
-    transport.link_event[1] = frame[7];
+    transport.link_event[0] = status->link.version[0];
+    transport.link_event[1] = status->link.version[1];
     transport.event_ready = true;
 }
 
