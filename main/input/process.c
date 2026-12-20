@@ -63,7 +63,7 @@ bool sample_battery(Inputs *inputs, uint32_t now, uint8_t charging, uint8_t perc
         return false;
     }
     filters.last_sample = now;
-    uint16_t mv = battery_voltage(battery_read_mv());
+    uint16_t mv = battery_voltage(read_battery());
     uint8_t level = battery_bars(&filters.gauge, mv, charging);
     inputs->battery_mv = mv;
     inputs->battery_step = filters.gauge.step;

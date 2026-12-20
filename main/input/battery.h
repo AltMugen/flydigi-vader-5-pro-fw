@@ -12,7 +12,6 @@ extern const uint16_t charging_mv[11], discharging_mv[11];
 void battery_gauge_init(BatteryGauge *gauge);
 void battery_set_voltage(uint16_t mv, uint8_t enabled);
 uint16_t battery_voltage(uint16_t measured);
-uint16_t battery_read_mv(void);
 uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, uint8_t charging);
 
 #endif

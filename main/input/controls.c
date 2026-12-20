@@ -159,8 +159,3 @@ void controls_sample(Inputs *inputs)
     inputs->controls.buttons_valid = 1;
     apply_overrides(inputs);
 }
-
-uint16_t battery_read_mv(void)
-{
-    return read_battery();
-}
