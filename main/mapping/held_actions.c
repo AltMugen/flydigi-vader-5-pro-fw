@@ -1,4 +1,5 @@
 #include "mapping/held_actions.h"
+#include "base/util.h"
 #include <stdbool.h>
 
 /* Multiple mappings can hold the same key or modifier. */
@@ -30,7 +31,7 @@ static void press_key(MappingRuntime *rt, const Action *action)
     uint8_t code = action->keycode;
     uint8_t modifiers = action->modifiers;
 
-    for (int i = 0; i < 8; ++i) {
+    for (unsigned i = 0; i < ARRAY_SIZE(rt->modifier_refs); ++i) {
         uint8_t bit = 1u << i;
         if (!(modifiers & bit))
             continue;
@@ -65,7 +66,7 @@ static void release_key(MappingRuntime *rt, const Action *action)
     uint8_t code = action->keycode;
     uint8_t modifiers = action->modifiers;
 
-    for (int i = 0; i < 8; ++i) {
+    for (unsigned i = 0; i < ARRAY_SIZE(rt->modifier_refs); ++i) {
         uint8_t bit = 1u << i;
         if (!(modifiers & bit))
             continue;
