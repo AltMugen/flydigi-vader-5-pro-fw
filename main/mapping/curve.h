@@ -22,9 +22,9 @@ enum {
     TRIGGER_LEVEL_FULL = 1023,
     /* The gyro curve takes a rate and gives a stick deflection or a mouse
      * speed. Neither end is rounded up to the top of a range. */
-    MOTION_RATE_SHIFT = 4,
-    MOTION_RATE_FULL = UINT8_MAX << MOTION_RATE_SHIFT,
-    MOTION_LEVEL_FULL = UINT8_MAX << STICK_LEVEL_SHIFT
+    GYRO_RATE_SHIFT = 4,
+    GYRO_RATE_FULL = UINT8_MAX << GYRO_RATE_SHIFT,
+    GYRO_LEVEL_FULL = UINT8_MAX << STICK_LEVEL_SHIFT
 };
 
 typedef struct {
@@ -69,8 +69,8 @@ void calc_slopes8(Curve8 *curve);
 void calc_slopes(Curve *curve);
 void expand_stick_curve(const Curve8 *raw, Curve *curve);
 void expand_trigger_curve(const Curve8 *raw, Curve *curve);
-void expand_motion_curve(const Curve8 *raw, Curve *curve);
-void setup_motion_curve(const Curve8 *raw, Curve *curve, unsigned mode);
+void expand_gyro_curve(const Curve8 *raw, Curve *curve);
+void set_gyro_curve(const Curve8 *raw, Curve *curve, unsigned target);
 uint16_t eval_curve(uint16_t value, const Curve *curve, int clamp);
 uint8_t eval_feedback(uint8_t value, const Curve8 *curve);
 

@@ -20,18 +20,23 @@ typedef struct {
     _Bool enabled;
 } TriggerCurve;
 
+/* What the gyro's rates drive. A profile stores it as the target byte of the
+ * gyro record. */
+typedef enum { GYRO_TO_NOTHING, GYRO_TO_LEFT, GYRO_TO_RIGHT, GYRO_TO_MOUSE } GyroTarget;
+
 typedef struct {
-    uint8_t target, axis_x, axis_y, margin;
-} MotionOptions;
+    uint8_t target; /* a GyroTarget */
+    uint8_t axis_x, axis_y, margin;
+} GyroOptions;
 
 typedef struct {
     uint8_t x, y;
-} MotionInversion;
+} GyroInversion;
 
 typedef struct {
     Curve curve;
-    MotionInversion invert;
-    MotionOptions options;
+    GyroInversion invert;
+    GyroOptions options;
     MotionKey keys[4];
     _Bool enabled;
 } GyroCurve;
@@ -56,10 +61,10 @@ typedef struct {
 
 typedef struct {
     uint8_t axes, custom_axes, motors, custom_motors;
-    uint8_t motion;
-    MotionOptions options;
+    uint8_t gyro;
+    GyroOptions options;
     uint32_t keys;
-    uint8_t slots, custom_motion, flags;
+    uint8_t slots, custom_gyro, flags;
 } CurveIndex;
 
 typedef struct {
@@ -106,7 +111,7 @@ void reset_curves(void);
 void default_curves(CurveProfile *profile);
 void init_lt_curve(TriggerCurve *lt);
 void init_rt_curve(TriggerCurve *rt);
-void init_motion_curve(GyroCurve *gyro);
+void init_gyro_curve(GyroCurve *gyro);
 void init_local_left(FeedbackCurves *feedback);
 void init_local_right(FeedbackCurves *feedback);
 void init_grip_left(FeedbackCurves *feedback);

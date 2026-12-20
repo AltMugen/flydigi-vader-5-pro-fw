@@ -116,15 +116,15 @@ void expand_trigger_curve(const Curve8 *raw, Curve *curve)
     calc_slopes(curve);
 }
 
-void expand_motion_curve(const Curve8 *raw, Curve *curve)
+void expand_gyro_curve(const Curve8 *raw, Curve *curve)
 {
-    curve->start.x = raw->start.x << MOTION_RATE_SHIFT;
+    curve->start.x = raw->start.x << GYRO_RATE_SHIFT;
     curve->count = raw->count;
 
     unsigned count = raw->count > 2 ? 2 : raw->count;
     for (uint8_t i = 0; i < count; ++i)
-        curve->points[i].x = raw->points[i].x << MOTION_RATE_SHIFT;
-    curve->end.x = raw->end.x << MOTION_RATE_SHIFT;
+        curve->points[i].x = raw->points[i].x << GYRO_RATE_SHIFT;
+    curve->end.x = raw->end.x << GYRO_RATE_SHIFT;
 
     curve->start.y = raw->start.y << STICK_LEVEL_SHIFT;
     curve->end.y = raw->end.y << STICK_LEVEL_SHIFT;
@@ -133,17 +133,17 @@ void expand_motion_curve(const Curve8 *raw, Curve *curve)
     calc_slopes(curve);
 }
 
-static _Bool valid_motion_target(unsigned mode)
+static _Bool valid_gyro_target(unsigned target)
 {
-    if (mode < 1 || mode > 3)
+    if (target < 1 || target > 3)
         return 0;
     return 1;
 }
 
-void setup_motion_curve(const Curve8 *raw, Curve *curve, unsigned mode)
+void set_gyro_curve(const Curve8 *raw, Curve *curve, unsigned target)
 {
-    if (valid_motion_target(mode))
-        expand_motion_curve(raw, curve);
+    if (valid_gyro_target(target))
+        expand_gyro_curve(raw, curve);
 }
 
 static inline uint8_t interpolate_feedback(const Curve8 *curve, uint8_t value)

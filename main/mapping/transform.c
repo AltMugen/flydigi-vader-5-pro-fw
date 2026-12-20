@@ -4,8 +4,6 @@
 #include "base/ram_code.h"
 #include <stdbool.h>
 
-enum MotionTarget { MOTION_LEFT = 1, MOTION_RIGHT, MOTION_MOUSE };
-
 enum {
     /* The ratio of the mapped radius to the measured one is Q12. */
     RADIAL_SHIFT = 12,
@@ -138,13 +136,13 @@ static inline void apply_gyro(const GyroCurve *gyro, GyroState *state)
 {
     if (gyro->enabled && gyro->options.target && state->active) {
         int32_t x = state->sample.x;
-        if (gyro->options.target == MOTION_MOUSE) {
+        if (gyro->options.target == GYRO_TO_MOUSE) {
             apply_mouse(gyro, state, x);
         } else {
             bool clamp = false;
-            if (gyro->options.target == MOTION_LEFT)
+            if (gyro->options.target == GYRO_TO_LEFT)
                 clamp = curves.left.options.clamp;
-            else if (gyro->options.target == MOTION_RIGHT)
+            else if (gyro->options.target == GYRO_TO_RIGHT)
                 clamp = curves.right.options.clamp;
 
             radial(&gyro->curve, (int16_t)x, state->sample.y, clamp, gyro->invert.x, gyro->invert.y,
@@ -169,14 +167,14 @@ static inline void write_gyro(MappingResult *out)
 {
     if (curves.gyro.enabled && curves.gyro.options.target) {
         uint8_t target = curves.gyro.options.target;
-        if (target == MOTION_MOUSE) {
+        if (target == GYRO_TO_MOUSE) {
             out->has_mouse = 1;
             out->mouse.dx = curve_state.gyro.dx;
             out->mouse.dy = curve_state.gyro.dy;
-        } else if (target == MOTION_LEFT) {
+        } else if (target == GYRO_TO_LEFT) {
             out->sticks[0] = clamp_axis(out->sticks[0] + curve_state.gyro.stick_x);
             out->sticks[1] = clamp_axis(out->sticks[1] + curve_state.gyro.stick_y);
-        } else if (target == MOTION_RIGHT) {
+        } else if (target == GYRO_TO_RIGHT) {
             out->sticks[2] = clamp_axis(out->sticks[2] + curve_state.gyro.stick_x);
             out->sticks[3] = clamp_axis(out->sticks[3] + curve_state.gyro.stick_y);
         }

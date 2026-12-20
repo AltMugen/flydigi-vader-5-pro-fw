@@ -42,7 +42,7 @@ static void read_curve(const uint8_t *data, Curve8 *curve)
 typedef struct {
     uint32_t keys;
     uint8_t slots, custom;
-} MotionIndex;
+} GyroGates;
 
 static inline unsigned index_axes(CurveIndex *index)
 {
@@ -97,7 +97,7 @@ static inline uint8_t curve_flags(const CurveIndex *index)
         flags |= 2;
     if (index->keys)
         flags |= 4;
-    if (index->custom_motion)
+    if (index->custom_gyro)
         flags |= 8;
     if (index->motors)
         flags |= 16;
@@ -108,7 +108,7 @@ static inline uint8_t curve_flags(const CurveIndex *index)
 
 void index_curves(void)
 {
-    MotionIndex gates = {0};
+    GyroGates gates = {0};
     CurveIndex index = {0};
     unsigned enabled_axes = index_axes(&index);
 
@@ -118,7 +118,7 @@ void index_curves(void)
     index.options.axis_y = gyro->options.axis_y;
     index.options.margin = gyro->options.margin;
     if (gyro->enabled) {
-        index.motion = 1;
+        index.gyro = 1;
         if (gyro->options.target) {
             /* A key can control several slots. Retain both masks. */
             uint32_t keys = 0;
@@ -130,13 +130,13 @@ void index_curves(void)
                 }
             }
             gates.keys = keys;
-            gates.custom = !curve_is_linear(&gyro->curve, MOTION_RATE_FULL, MOTION_LEVEL_FULL);
+            gates.custom = !curve_is_linear(&gyro->curve, GYRO_RATE_FULL, GYRO_LEVEL_FULL);
         }
     }
 
     index.keys = gates.keys;
     index.slots = gates.slots;
-    index.custom_motion = gates.custom;
+    index.custom_gyro = gates.custom;
 
     /* The local motors are always enabled. Bits 2 and 3 are the grips. */
     const FeedbackCurves *feedback = &curves.feedback;
@@ -160,30 +160,30 @@ enum {
     STICK_RECORD_SIZE = CURVE_BYTES + 1,    /* the curve, then the flags */
     TRIGGER_RECORD_SIZE = CURVE_BYTES,      /* the curve alone */
     FEEDBACK_RECORD_SIZE = 1 + CURVE_BYTES, /* the flags, then the curve */
-    /* The motion record grew three times. The shortest has a single gate,
+    /* The gyro record grew three times. The shortest has a single gate,
      * and longer ones add three more gates, the axis selectors and then the
      * margin of the mouse filter. */
-    MOTION_ONE_KEY_SIZE = 15,
-    MOTION_KEYS_SIZE = 21,
-    MOTION_AXES_SIZE = 23,
-    MOTION_MARGIN_SIZE = 24
+    GYRO_ONE_KEY_SIZE = 15,
+    GYRO_KEYS_SIZE = 21,
+    GYRO_AXES_SIZE = 23,
+    GYRO_MARGIN_SIZE = 24
 };
 
-/* Where the fields that follow the curve sit in a stick and a motion record. */
+/* Where the fields that follow the curve sit in a stick and a gyro record. */
 enum {
     RECORD_FLAGS = CURVE_BYTES,
-    MOTION_TARGET = 12,
-    MOTION_GATES = 13, /* a mode and a key for each */
-    MOTION_AXIS_X = 21,
-    MOTION_AXIS_Y = 22,
-    MOTION_MARGIN = 23
+    GYRO_TARGET = 12,
+    GYRO_GATES = 13, /* a mode and a key for each */
+    GYRO_AXIS_X = 21,
+    GYRO_AXIS_Y = 22,
+    GYRO_MARGIN = 23
 };
 
 enum { FLAG_INVERT_X = 1, FLAG_INVERT_Y = 2, FLAG_CLAMP = 4 };
 enum { GRIP_ENABLED = 1 };
 
-/* The highest target and axis selector a motion record may name. */
-enum { MOTION_SELECTOR_MAX = 3 };
+/* The highest target and axis selector a gyro record may name. */
+enum { GYRO_SELECTOR_MAX = 3 };
 
 typedef struct {
     Curve8 curve;
@@ -192,23 +192,23 @@ typedef struct {
 
 typedef struct {
     Curve8 curve;
-    MotionInversion invert;
-    MotionOptions options;
+    GyroInversion invert;
+    GyroOptions options;
     MotionKey keys[4];
     _Bool enabled;
-} MotionRecord;
+} GyroRecord;
 
-/* What a scan of the records has found so far. The sticks and the motion
+/* What a scan of the records has found so far. The sticks and the gyro
  * curve stay in profile bytes until they are known to be valid, because the
  * profile holds them expanded. */
 typedef struct {
     CurveProfile profile;
     StickRecord left, right;
-    MotionRecord motion;
-    bool have_left, have_right, have_motion;
+    GyroRecord gyro;
+    bool have_left, have_right, have_gyro;
 } CurveLoad;
 
-/* Only motion has a variable size. */
+/* Only the gyro record has a variable size. */
 static bool valid_record_length(unsigned tag, uint8_t length)
 {
     static const uint8_t lengths[] = {
@@ -221,8 +221,8 @@ static bool valid_record_length(unsigned tag, uint8_t length)
     if (tag > CURVE_GRIP_RIGHT)
         return false;
     if (tag == CURVE_MOTION)
-        return length == MOTION_ONE_KEY_SIZE || length == MOTION_KEYS_SIZE ||
-               length == MOTION_AXES_SIZE || length == MOTION_MARGIN_SIZE;
+        return length == GYRO_ONE_KEY_SIZE || length == GYRO_KEYS_SIZE ||
+               length == GYRO_AXES_SIZE || length == GYRO_MARGIN_SIZE;
     return length == lengths[tag];
 }
 
@@ -257,42 +257,42 @@ static void load_trigger(const uint8_t *record, TriggerCurve *trigger)
     }
 }
 
-static uint8_t motion_selector(uint8_t value, uint8_t fallback)
+static uint8_t gyro_selector(uint8_t value, uint8_t fallback)
 {
-    return value <= MOTION_SELECTOR_MAX ? value : fallback;
+    return value <= GYRO_SELECTOR_MAX ? value : fallback;
 }
 
 /* A field the record is too short to carry keeps the value it had. */
-static void load_motion(const uint8_t *record, uint8_t length, MotionRecord *motion, bool *have)
+static void load_gyro(const uint8_t *record, uint8_t length, GyroRecord *gyro, bool *have)
 {
     if (!has_data(record, length))
         return;
 
     uint8_t flags = record[RECORD_FLAGS];
-    read_curve(record, &motion->curve);
-    motion->invert.x = (flags & FLAG_INVERT_X) != 0;
-    motion->invert.y = (flags & FLAG_INVERT_Y) != 0;
-    motion->options.target = motion_selector(record[MOTION_TARGET], 0);
-    motion->options.axis_x = 1;
-    motion->options.axis_y = 2;
+    read_curve(record, &gyro->curve);
+    gyro->invert.x = (flags & FLAG_INVERT_X) != 0;
+    gyro->invert.y = (flags & FLAG_INVERT_Y) != 0;
+    gyro->options.target = gyro_selector(record[GYRO_TARGET], 0);
+    gyro->options.axis_x = 1;
+    gyro->options.axis_y = 2;
 
-    unsigned gates = length >= MOTION_KEYS_SIZE ? 4 : 1;
+    unsigned gates = length >= GYRO_KEYS_SIZE ? 4 : 1;
     for (unsigned i = 0; i < 4; ++i) {
         if (i < gates) {
-            motion->keys[i].mode = record[MOTION_GATES + 2 * i];
-            motion->keys[i].key = record[MOTION_GATES + 2 * i + 1];
+            gyro->keys[i].mode = record[GYRO_GATES + 2 * i];
+            gyro->keys[i].key = record[GYRO_GATES + 2 * i + 1];
         } else {
-            motion->keys[i].mode = 0;
-            motion->keys[i].key = UINT8_MAX;
+            gyro->keys[i].mode = 0;
+            gyro->keys[i].key = UINT8_MAX;
         }
     }
-    if (length >= MOTION_AXES_SIZE) {
-        motion->options.axis_x = motion_selector(record[MOTION_AXIS_X], 1);
-        motion->options.axis_y = motion_selector(record[MOTION_AXIS_Y], 2);
+    if (length >= GYRO_AXES_SIZE) {
+        gyro->options.axis_x = gyro_selector(record[GYRO_AXIS_X], 1);
+        gyro->options.axis_y = gyro_selector(record[GYRO_AXIS_Y], 2);
     }
-    if (length >= MOTION_MARGIN_SIZE)
-        motion->options.margin = record[MOTION_MARGIN];
-    motion->enabled = 1;
+    if (length >= GYRO_MARGIN_SIZE)
+        gyro->options.margin = record[GYRO_MARGIN];
+    gyro->enabled = 1;
     *have = true;
 }
 
@@ -330,7 +330,7 @@ static void load_record(CurveLoad *load, unsigned tag, const uint8_t *record, ui
             load_trigger(record, &profile->rt);
             break;
         case CURVE_MOTION:
-            load_motion(record, length, &load->motion, &load->have_motion);
+            load_gyro(record, length, &load->gyro, &load->have_gyro);
             break;
         case CURVE_LOCAL_LEFT:
             load_local(record, &profile->feedback.local_left);
@@ -366,11 +366,11 @@ static void scan_records(CurveLoad *load, const uint8_t *data, uint32_t offset, 
     }
 }
 
-/* A stick or motion record with a bad curve leaves the default in place. */
+/* A stick or gyro record with a bad curve leaves the default in place. */
 static void accept_records(CurveLoad *load)
 {
     CurveProfile *profile = &load->profile;
-    const MotionRecord *motion = &load->motion;
+    const GyroRecord *gyro = &load->gyro;
 
     if (load->have_left && valid_curve(&load->left.curve)) {
         expand_stick_curve(&load->left.curve, &profile->left.curve);
@@ -380,13 +380,13 @@ static void accept_records(CurveLoad *load)
         expand_stick_curve(&load->right.curve, &profile->right.curve);
         profile->right.options = load->right.options;
     }
-    if (load->have_motion && valid_curve(&motion->curve)) {
-        setup_motion_curve(&motion->curve, &profile->gyro.curve, motion->options.target);
-        profile->gyro.invert = motion->invert;
-        memcpy(&profile->gyro.options, &motion->options, sizeof motion->options);
+    if (load->have_gyro && valid_curve(&gyro->curve)) {
+        set_gyro_curve(&gyro->curve, &profile->gyro.curve, gyro->options.target);
+        profile->gyro.invert = gyro->invert;
+        memcpy(&profile->gyro.options, &gyro->options, sizeof gyro->options);
         for (int i = 0; i < 4; ++i)
-            profile->gyro.keys[i] = motion->keys[i];
-        profile->gyro.enabled = motion->enabled;
+            profile->gyro.keys[i] = gyro->keys[i];
+        profile->gyro.enabled = gyro->enabled;
     }
 }
 
@@ -426,8 +426,8 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
         return 0;
 
     CurveLoad load = {
-        .motion = {.options = {.axis_x = 1, .axis_y = 2, .margin = 32},
-                   .keys = {{0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}}}};
+        .gyro = {.options = {.axis_x = 1, .axis_y = 2, .margin = 32},
+                 .keys = {{0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}, {0, UINT8_MAX}}}};
     default_curves(&load.profile);
 
     scan_records(&load, data, offset, size);

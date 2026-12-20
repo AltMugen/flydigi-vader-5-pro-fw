@@ -179,7 +179,7 @@ def check_control_points(fw):
         for target in (0, 1, 2, 3, 4, 255):
             fw.cpu.mem_write(out, b"?" * field("Curve"))
             calls.clear()
-            fw.call(sym("setup_motion_curve"), raw, out, target)
+            fw.call(sym("set_gyro_curve"), raw, out, target)
             enabled = 1 <= target <= 3
             assert calls == ([out] if enabled else [])
             expected = bytearray(b"?" * field("Curve"))
@@ -191,7 +191,7 @@ def check_control_points(fw):
     fw.stub(sym("calc_slopes8"), lambda curve: None, 1)
     calls.clear()
     fw.cpu.mem_write(out, bytes(field("GyroCurve")))
-    fw.call(sym("init_motion_curve"), out)
+    fw.call(sym("init_gyro_curve"), out)
     assert calls == [out]
     assert struct.unpack("<4HB", fw.cpu.mem_read(out, 9)) == (32, 0, 4080, 32640, 0)
     options = bytes([0, 0, 2, 1, 2, 32])

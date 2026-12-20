@@ -68,17 +68,17 @@ int process_curves(const MappingInput *input, MappingResult *out, uint32_t elaps
     if (!curves_ready)
         curves_init();
     curve_time += elapsed;
-    AxisPair motion;
+    AxisPair rates;
     const AxisPair *gyro = NULL;
-    if (curve_index.motion) {
-        motion.x = read_axis(input, curves.gyro.options.axis_x);
-        motion.y = read_axis(input, curves.gyro.options.axis_y);
-        gyro = &motion;
+    if (curve_index.gyro) {
+        rates.x = read_axis(input, curves.gyro.options.axis_x);
+        rates.y = read_axis(input, curves.gyro.options.axis_y);
+        gyro = &rates;
     }
     update_curve_state(input->sticks[0], input->sticks[1], input->sticks[2], input->sticks[3],
                        input->lt, input->rt, gyro, input->left, input->right, input->local_left,
                        input->local_right, curve_time);
-    if (curve_index.motion)
+    if (curve_index.gyro)
         select_curve_input(button_down, input);
     transform_axes(out);
     return 0;
@@ -191,12 +191,12 @@ void init_rt_curve(TriggerCurve *rt)
     init_trigger(rt);
 }
 
-void init_motion_curve(GyroCurve *gyro)
+void init_gyro_curve(GyroCurve *gyro)
 {
     gyro->enabled = 1;
     gyro->invert.x = 0;
     gyro->invert.y = 0;
-    const MotionOptions options = {.target = 2, .axis_x = 1, .axis_y = 2, .margin = 32};
+    const GyroOptions options = {.target = GYRO_TO_RIGHT, .axis_x = 1, .axis_y = 2, .margin = 32};
     memcpy(&gyro->options, &options, sizeof(options));
 
     gyro->keys[0].mode = 0;
@@ -213,7 +213,7 @@ void init_motion_curve(GyroCurve *gyro)
     raw.end.y = UINT8_MAX;
     raw.count = 0;
     calc_slopes8(&raw);
-    setup_motion_curve(&raw, &gyro->curve, gyro->options.target);
+    set_gyro_curve(&raw, &gyro->curve, gyro->options.target);
 }
 
 void init_local_left(FeedbackCurves *feedback)
@@ -261,6 +261,6 @@ void default_curves(CurveProfile *profile)
     init_stick(&profile->right);
     init_lt_curve(&profile->lt);
     init_rt_curve(&profile->rt);
-    init_motion_curve(&profile->gyro);
+    init_gyro_curve(&profile->gyro);
     init_feedback_curves(&profile->feedback);
 }
