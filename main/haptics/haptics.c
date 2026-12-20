@@ -15,7 +15,7 @@
 
 static HapticEngine engine;
 
-enum { GRIP_PREVIEW_MS = 50 };
+enum { GRIP_PREVIEW_MS = 50, REPORT_MS = 1000 };
 
 static void load_profile(const HapticProfile *profile)
 {
@@ -58,8 +58,14 @@ static GripMode active_grip(GripMode mode)
 static const char log_grip[] = "RT g p%u c%u u%u";
 static const char log_trigger[] = "RT t p%u c%u u%u";
 
-static void report_motors(void)
+/* Traces the motor counters once a second. */
+static void report_motors(uint32_t elapsed)
 {
+    engine.report_ms += elapsed;
+    if (engine.report_ms < REPORT_MS)
+        return;
+    engine.report_ms = 0;
+
     MotorStats stats;
     motor_stats(&stats);
     if (trace_flags & 2)
@@ -103,11 +109,7 @@ void haptics_update(Controls *controls, const Feedback *feedback, uint32_t elaps
         notify_tick();
     }
 
-    engine.report_ms += elapsed;
-    if (engine.report_ms >= 1000) {
-        engine.report_ms = 0;
-        report_motors();
-    }
+    report_motors(elapsed);
 
     if (maps_trigger(trigger_mode(LEFT)))
         mapped->lt = player_latch(LEFT, controls->lt);
