@@ -1,7 +1,6 @@
 #include "display/board_pairing.h"
 #include "base/clock.h"
 #include "display/board_client.h"
-#include "display/board_output.h"
 #include "display/display.h"
 #include "display/link.h"
 #include "system/change_queue.h"

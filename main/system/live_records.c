@@ -4,7 +4,6 @@
 #include "haptics/profile.h"
 #include "haptics/required.h"
 #include "input/calibration.h"
-#include "lighting/record.h"
 #include "mapping/mapping.h"
 #include "profile/cache.h"
 #include "profile/live_lighting.h"

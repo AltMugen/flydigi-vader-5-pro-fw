@@ -32,7 +32,6 @@
 #include "display/indication.h"
 #include "mapping/mapping.h"
 #include "protocol/board_port.h"
-#include "protocol/companion.h"
 #include "protocol/dock.h"
 #include "protocol/protocol.h"
 #include "protocol/transport.h"

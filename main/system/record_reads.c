@@ -3,7 +3,6 @@
 #include "haptics/required.h"
 #include "input/calibration.h"
 #include "lighting/presets.h"
-#include "lighting/record.h"
 #include "profile/cache.h"
 #include "profile/defaults.h"
 #include "profile/live_lighting.h"

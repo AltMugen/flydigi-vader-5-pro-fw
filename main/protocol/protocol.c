@@ -1,7 +1,6 @@
 #include "protocol/protocol.h"
 #include "base/wire.h"
 #include "protocol/command.h"
-#include "protocol/companion.h"
 #include "protocol/control_claim.h"
 #include "protocol/events.h"
 #include "protocol/factory_commands.h"

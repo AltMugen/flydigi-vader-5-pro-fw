@@ -24,7 +24,6 @@
 #include "system/service_sequence.h"
 #include "system/settings.h"
 #include "system/shortcut_actions.h"
-#include "system/sleep.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "system/status.h"

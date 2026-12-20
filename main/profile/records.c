@@ -1,6 +1,5 @@
 #include "profile/records.h"
 #include "base/util.h"
-#include "lighting/record.h"
 #include "lighting/presets.h"
 #include "profile/defaults.h"
 #include "storage/keys.h"

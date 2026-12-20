@@ -8,7 +8,6 @@
 #include "driver/optional_peripheral.h"
 #include "lighting/animation.h"
 #include "lighting/decode.h"
-#include "lighting/record.h"
 #include "profile/live_lighting.h"
 #include "system/status.h"
 #include <stdbool.h>

@@ -4,7 +4,6 @@
 #include "base/trace.h"
 #include "haptics/notify.h"
 #include "mapping/edit.h"
-#include "mapping/mapping.h"
 #include "mapping/xmul.h"
 #include "protocol/profiles.h"
 #include "profile/cache.h"

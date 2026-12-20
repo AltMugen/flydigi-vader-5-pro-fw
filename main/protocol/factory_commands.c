@@ -7,8 +7,8 @@
 #include "protocol/transport.h"
 #include "system/device.h"
 #include "system/factory.h"
+#include "system/modes.h"
 #include "system/stage.h"
-#include "system/status.h"
 #include <stdbool.h>
 #include <stddef.h>
 
