@@ -1,16 +1,11 @@
 #include "protocol/dock.h"
+#include "display/policy.h"
 #include "lighting/animation.h"
 #include "protocol/dock_serial.h"
 #include "system/pairing.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <string.h>
-
-/* The indication modes in which the display shows the dock's lights. The
- * display code keeps the mode in DeviceStatus.extra; the values are those of
- * IND_DOCK_CHARGING and IND_DOCK_LIGHTS in display/indication.c, which has no
- * header to take them from yet. */
-enum { MODE_DOCK_CHARGING = 4, MODE_DOCK_LIGHTS = 5 };
 
 typedef struct {
     DockEventType type;
@@ -112,8 +107,7 @@ void handle_dock_colors(const uint8_t *data, uint8_t size)
         dock.line.lights[i].green = data[2 + i * 3];
         dock.line.lights[i].blue = data[3 + i * 3];
     }
-    uint8_t mode = device_status()->extra;
-    if (mode == MODE_DOCK_CHARGING || mode == MODE_DOCK_LIGHTS)
+    if (policy_dock_lights(device_status()->extra))
         dock.colors_pending = true;
 }
 
