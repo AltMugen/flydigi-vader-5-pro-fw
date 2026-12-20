@@ -1,4 +1,4 @@
-#include "protocol/command.h"
+#include "base/wire.h"
 #include "startup/interrupts.h"
 #include "serial.h"
 #include "delay.h"

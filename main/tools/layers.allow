@@ -1,5 +1,3 @@
-driver/half_duplex.c protocol/command.h
-driver/serial.c protocol/command.h
 startup/interrupts.c usb/hardware.h
 startup/main.c system/boot.h
 startup/main.c system/scheduler.h

@@ -1,7 +1,7 @@
 #include "startup/interrupts.h"
 #include "serial.h"
 #include "mh2113.h"
-#include "protocol/command.h"
+#include "base/wire.h"
 #include <misc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>
