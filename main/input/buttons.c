@@ -1,4 +1,4 @@
-#include "buttons.h"
+#include "input/buttons.h"
 
 const char *const button_names[32] = {
     "GP_DPAD_UP", "GP_DPAD_RIGHT", "GP_DPAD_DOWN", "GP_DPAD_LEFT", "GP_A",    "GP_B",

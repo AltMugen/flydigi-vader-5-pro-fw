@@ -1,4 +1,4 @@
-#include "battery.h"
+#include "input/battery.h"
 #include <string.h>
 
 /* Battery thresholds in millivolts for 0 through 100 percent. */

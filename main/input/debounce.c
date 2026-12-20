@@ -1,4 +1,4 @@
-#include "debounce.h"
+#include "input/debounce.h"
 
 /* Scans in a row at one level before the value follows it. */
 enum { DEBOUNCE_SAMPLES = 8 };
