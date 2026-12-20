@@ -200,7 +200,7 @@ def known_divergences():
     """The entries of divergences.md, by case. Text inside code fences is
     the template and is skipped."""
     entries, entry, fenced = {}, None, False
-    for line in DIVERGENCES.read_text(encoding="utf-8").split("\n"):
+    for line in DIVERGENCES.read_text(encoding="utf-8").splitlines():
         if line.startswith("```"):
             fenced = not fenced
             continue
