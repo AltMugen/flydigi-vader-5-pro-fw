@@ -213,9 +213,7 @@ void player_init(void)
     player.side[RIGHT] = fresh;
 }
 
-/* Not inlined: the emulator tests put their own in its place under
- * player_select(). */
-__attribute__((noinline)) void player_load(Side side, const TriggerProgram *program)
+void player_load(Side side, const TriggerProgram *program)
 {
     if (side >= SIDES || !program)
         return;

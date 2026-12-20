@@ -60,15 +60,58 @@ def check_pulses(fw):
     print("Profile refresh, pulse order, replacement, lock and cancellation passed")
 
 
+def play_trace(fw, positions):
+    """What both trigger players give for a travel, the same on both sides:
+    whether a waveform started, the samples and what the mapping sees."""
+    travel, out = BUFFER + 64, BUFFER + 68
+    trace = []
+    for position in positions:
+        fw.cpu.mem_write(travel, bytes((position, position)))
+        started = fw.call(sym("player_render"), travel, out)
+        samples = bytes(fw.cpu.mem_read(out, 4))
+        latched = tuple(fw.call(sym("player_latch"), side, position) for side in (0, 1))
+        trace.append((started, samples, latched))
+    return trace
+
+
 def check_effect_selection(fw):
-    calls = []
+    """player_select() builds a program from the range tables. Each selection
+    has to play as the program it stands for does when it is loaded
+    directly."""
     entry = sym("player_select")
-    fw.stub(sym("player_load"), lambda side, p: calls.append((side, bytes(fw.cpu.mem_read(p, 10)))), 2)
-    assert fw.call(entry, 3, 0, 1, 1, 0) == 0xffffffff
-    assert fw.call(entry, 0, 2, 1, 1, 0) == 0xfffffffe
-    assert fw.call(entry, 0, 0, 0, 1, 0) == 0xfffffffd
-    assert fw.call(entry, 0, 1, 0, 1, 0) == 0xfffffffd
-    assert not calls
+
+    def positions(press, release):
+        # Held long enough at full travel for the silent start of waveform 0.
+        points = (0, 0, press - 1, press, press, press, press + 1, *[255] * 30,
+                  release + 1, release, release, release - 1, 0, 0)
+        return [min(max(p, 0), 255) for p in points]
+
+    def selected(args, travel):
+        fw.call(sym("player_init"))
+        status = fw.call(entry, *args)
+        return status, play_trace(fw, travel)
+
+    def loaded(sides, program, travel):
+        fw.call(sym("player_init"))
+        fw.cpu.mem_write(BUFFER, program)
+        for side in sides:
+            fw.call(sym("player_load"), side, BUFFER)
+        return play_trace(fw, travel)
+
+    idle = loaded((), b"", positions(11, 1))
+    for args, status in (((3, 0, 1, 1, 0), 0xffffffff), ((0, 2, 1, 1, 0), 0xfffffffe),
+                         ((0, 0, 0, 1, 0), 0xfffffffd), ((0, 1, 0, 1, 0), 0xfffffffd)):
+        assert selected(args, positions(11, 1)) == (status, idle)
+
+    def expect(side, args, program):
+        press, release = program[1], program[2]
+        travel = positions(press, release)
+        status, trace = selected((side, *args), travel)
+        assert status == 0
+        assert trace == loaded([side] if side < 2 else [0, 1], program, travel)
+        # A program without a press point never crosses it and stays silent.
+        assert any(samples != b"\x80" * 4 for _, samples, _ in trace) == (press != 0)
+
     for kind, address, count in ((0, sym("sustained_ranges"), 21), (1, sym("short_ranges"), 6)):
         ranges = struct.iter_unpack("6B", fw.cpu.mem_read(address, count * 6))
         for x0, x1, y0, y1, effect, gain in ranges:
@@ -76,12 +119,9 @@ def check_effect_selection(fw):
                 for side in (0, 1, 2):
                     press = y if kind else 11
                     release = max(0, press - 10) if kind else 255
-                    expected = bytes((0, press, release, 1 - kind, 0, gain // 4, 64, 64, effect, 255))
-                    assert fw.call(entry, side, kind, x, 0 if kind else y, press) == 0
-                    assert calls == [(i, expected) for i in ([side] if side < 2 else [0, 1])]
-                    calls.clear()
-    assert fw.call(entry, 1, 1, 1, 255, 0) == 0
-    assert calls == [(1, bytes((0, 0, 0, 0, 0, 47, 64, 64, 1, 255)))]
+                    program = bytes((0, press, release, 1 - kind, 0, gain // 4, 64, 64, effect, 255))
+                    expect(side, (kind, x, 0 if kind else y, press), program)
+    expect(1, (1, 1, 255, 0), bytes((0, 0, 0, 0, 0, 47, 64, 64, 1, 255)))
     print("Both boundaries of 27 trigger ranges, per-side programs and zero press passed")
 
 
