@@ -1,4 +1,5 @@
 #include "protocol/profiles.h"
+#include "base/bytes.h"
 #include "base/crc.h"
 #include "base/trace.h"
 #include "base/wire.h"
@@ -31,7 +32,13 @@ typedef enum {
 
 /* PROFILE_LIST and PROFILE_SELECT answer with a slot number, the CRC16 of
  * each slot's mapping and the CRC16 of the global settings. */
-enum { CHECKSUM_LIST_SIZE = 1 + 2 * SLOT_COUNT + 2 };
+typedef struct __attribute__((packed)) {
+    uint8_t slot;
+    uint16_t mappings[SLOT_COUNT]; /* zero for a slot without one */
+    uint16_t global;
+} ChecksumList;
+
+_Static_assert(sizeof(ChecksumList) == 11, "profile checksum list");
 
 /* What the profile commands keep between requests. */
 static PROFILE_BUFFER struct {
@@ -107,12 +114,13 @@ int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply
 {
     if (!size)
         return reply_status(PROFILE_RESET, REPLY_BAD_LENGTH, reply);
+    uint8_t mask = data[0]; /* a ResetMask */
     /* These two also put back the selected slot, and restart. */
-    if (data[0] >= RESET_PROFILES)
-        request_reset(data[0]);
+    if (mask >= RESET_PROFILES)
+        request_reset(mask);
     else
-        request_record_reset(data[0]);
-    trace_log("mbx U AF id=%02X post", data[0]);
+        request_record_reset(mask);
+    trace_log("mbx U AF id=%02X post", mask);
     return reply_status(PROFILE_RESET, REPLY_OK, reply);
 }
 
@@ -120,42 +128,37 @@ int profile_save(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 2)
         return reply_status(PROFILE_SAVE, REPLY_BAD_LENGTH, reply);
-    request_save(data[0], data[1]);
-    trace_log("mbx U A7 type=%u id=%02X post", data[0], data[1]);
+    uint8_t type = data[0], key = data[1];
+    request_save(type, key);
+    trace_log("mbx U A7 type=%u id=%02X post", type, key);
     return reply_status(PROFILE_SAVE, REPLY_OK, reply);
 }
 
 static uint16_t slot_crc(uint8_t slot)
 {
-    uint8_t header[MAPPING_HEADER];
+    uint8_t header[MAPPING_HEADER]; /* the length, then the CRC */
     if (cache_header(slot, header))
-        return header[2] | header[3] << 8;
+        return get_le16(header + 2);
     return 0;
 }
 
-static void profile_checksums(uint8_t selected, uint8_t out[CHECKSUM_LIST_SIZE])
+static ChecksumList profile_checksums(uint8_t selected)
 {
-    memset(out, 0, CHECKSUM_LIST_SIZE);
-    out[0] = selected;
-    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot) {
-        uint16_t crc = slot_crc(slot);
-        out[1 + 2 * slot] = crc;
-        out[2 + 2 * slot] = crc >> 8;
-    }
+    ChecksumList list = {.slot = selected};
+    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot)
+        list.mappings[slot] = slot_crc(slot);
 
     uint8_t bytes[4 + sizeof(GlobalConfig)];
     memcpy(bytes, "XMUL", 4);
     memcpy(bytes + 4, &settings()->global, sizeof(GlobalConfig));
-    uint16_t crc = crc16(bytes, sizeof(bytes));
-    out[9] = crc;
-    out[10] = crc >> 8;
+    list.global = crc16(bytes, sizeof(bytes));
+    return list;
 }
 
 static void profile_reply(uint8_t *reply)
 {
-    uint8_t checksums[CHECKSUM_LIST_SIZE];
-    profile_checksums(settings()->slot, checksums);
-    build_reply(PROFILE_LIST, REPLY_OK, checksums, sizeof(checksums), reply);
+    ChecksumList list = profile_checksums(settings()->slot);
+    build_reply(PROFILE_LIST, REPLY_OK, &list, sizeof(list), reply);
 }
 
 int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
@@ -166,21 +169,20 @@ int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 
 int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    uint8_t checksums[CHECKSUM_LIST_SIZE];
     if (!size)
         return reply_status(PROFILE_SELECT, REPLY_BAD_LENGTH, reply);
-    if (data[0] >= SLOT_COUNT)
+    uint8_t slot = data[0];
+    if (slot >= SLOT_COUNT)
         return reply_status(PROFILE_SELECT, REPLY_BAD_VALUE, reply);
     uint8_t current = settings()->slot;
-    uint8_t slot = data[0];
-    profile_checksums(slot, checksums);
+    ChecksumList list = profile_checksums(slot);
     if (slot == current) {
         trace_log("mbx U A2 s%u skip", slot);
     } else {
         request_slot(0, slot);
         trace_log("mbx U A2 s%u post", slot);
     }
-    return reply_data(PROFILE_SELECT, checksums, sizeof(checksums), reply);
+    return reply_data(PROFILE_SELECT, &list, sizeof(list), reply);
 }
 
 /* The PROFILE_WRITE payloads, one per operation. Each starts with the
@@ -367,9 +369,8 @@ static uint16_t refresh(uint8_t kind)
     return size;
 }
 
-static void read_digest(const uint8_t *data, uint8_t *reply)
+static void read_digest(uint8_t kind, uint8_t *reply)
 {
-    uint8_t kind = data[1];
     uint16_t total = refresh(kind);
     if (!total) {
         send_digest(reply, REPLY_FAILED, kind, 0, 0);
@@ -388,33 +389,53 @@ static bool ensure_snapshot(uint8_t kind, uint8_t index)
     return true;
 }
 
+/* The PROFILE_READ payloads. */
+typedef struct __attribute__((packed)) {
+    uint8_t op;   /* READ_PAGE */
+    uint8_t kind; /* CurrentRecord */
+    uint8_t index;
+    uint8_t count; /* bytes on every page; 0 or too many is a full page */
+} PageRequest;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;   /* READ_DIGEST */
+    uint8_t kind; /* CurrentRecord */
+} DigestRequest;
+
+_Static_assert(sizeof(PageRequest) == 4 && sizeof(DigestRequest) == 2, "profile read requests");
+
+static void read_page(const PageRequest *request, uint8_t *reply)
+{
+    uint8_t kind = request->kind;
+    uint8_t index = request->index;
+    uint8_t count = request->count;
+    if (count == 0 || count > PAGE_SIZE)
+        count = PAGE_SIZE;
+
+    if (!ensure_snapshot(kind, index)) {
+        send_page(reply, REPLY_FAILED, kind, 0, index, NULL, 0);
+        return;
+    }
+    uint16_t total = profiles.read.size;
+    uint16_t offset = index * count;
+    if (offset >= total) {
+        send_page(reply, REPLY_BAD_LENGTH, kind, total, index, NULL, 0);
+        return;
+    }
+    uint16_t remaining = total - offset;
+    if (count > remaining)
+        count = remaining;
+    send_page(reply, REPLY_OK, kind, total, index, profiles.read.data + offset, count);
+}
+
 int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (size >= 4 && data[0] == READ_PAGE) {
-        uint8_t kind = data[1];
-        uint8_t index = data[2];
-        uint8_t count = data[3];
-        if (count == 0 || count > PAGE_SIZE)
-            count = PAGE_SIZE;
-
-        if (!ensure_snapshot(kind, index)) {
-            send_page(reply, REPLY_FAILED, kind, 0, index, NULL, 0);
-            return REPORT_SIZE;
-        }
-        uint16_t total = profiles.read.size;
-        uint16_t offset = index * count;
-        if (offset >= total) {
-            send_page(reply, REPLY_BAD_LENGTH, kind, total, index, NULL, 0);
-            return REPORT_SIZE;
-        }
-        uint16_t remaining = total - offset;
-        if (count > remaining)
-            count = remaining;
-        send_page(reply, REPLY_OK, kind, total, index, profiles.read.data + offset, count);
+    if (size >= sizeof(PageRequest) && data[0] == READ_PAGE) {
+        read_page((const PageRequest *)data, reply);
         return REPORT_SIZE;
     }
-    if (size == 2 && data[0] == READ_DIGEST) {
-        read_digest(data, reply);
+    if (size == sizeof(DigestRequest) && data[0] == READ_DIGEST) {
+        read_digest(((const DigestRequest *)data)->kind, reply);
         return REPORT_SIZE;
     }
     return reply_status(PROFILE_READ, REPLY_BAD_LENGTH, reply);
