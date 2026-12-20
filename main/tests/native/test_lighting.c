@@ -8,6 +8,7 @@
 #include "lighting/presets.h"
 #include "lighting/record.h"
 #include <assert.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,10 +58,10 @@ static Record build(const uint8_t *body, unsigned length, int wrapped)
     return record;
 }
 
-static int decode(const uint8_t *body, unsigned length, int wrapped, Animation *out)
+static bool decode(const uint8_t *body, unsigned length, int wrapped, Animation *out)
 {
     Record record = build(body, length, wrapped);
-    int ok = decode_lighting(record.data, record.size, out);
+    bool ok = decode_lighting(record.data, record.size, out);
     free(record.data);
     return ok;
 }
@@ -194,7 +195,7 @@ static void check_rejection(void)
     for (unsigned count = 0; count <= 255; ++count) {
         for (unsigned colours = 0; colours <= 9; ++colours) {
             uint8_t body[5 + 3 * 9] = {LIGHT_PULSE, 100, 40, count};
-            int ok = decode(body, 5 + 3 * colours, 1, &a);
+            bool ok = decode(body, 5 + 3 * colours, 1, &a);
             assert(ok == (count >= 1 && count <= 8 && colours == count));
         }
     }
@@ -203,7 +204,7 @@ static void check_rejection(void)
     for (unsigned mode = 0; mode <= 255; ++mode) {
         for (unsigned length = 1; length <= 12; ++length) {
             uint8_t body[12] = {mode, 100, 40, 1};
-            int ok = decode(body, length, 0, &a);
+            bool ok = decode(body, length, 0, &a);
             unsigned wanted = mode == LIGHT_OFF        ? 2
                               : mode == LIGHT_SOLID    ? 6
                               : mode == LIGHT_PULSE    ? 8

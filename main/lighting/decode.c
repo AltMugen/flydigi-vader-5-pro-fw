@@ -194,11 +194,11 @@ static Color fade(const Lighting *lighting, uint8_t frame, uint16_t cycle)
     };
 }
 
-int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
+bool decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
 {
     Lighting lighting;
     if (!out || !read_lighting(data, size, &lighting))
-        return 0;
+        return false;
 
     memset(out, 0, sizeof(*out));
     out->format = 3;
@@ -209,13 +209,13 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
 
     switch (lighting.mode) {
         case LIGHT_OFF:
-            return 1;
+            return true;
         case LIGHT_SOLID: {
             Color color = scale(lighting.colors[0], lighting.brightness);
             for (uint8_t i = 0; i < FRAME_COUNT; ++i)
                 for (uint8_t led = 0; led < LED_COUNT; ++led)
                     out->frames[i][led] = color;
-            return 1;
+            return true;
         }
         case LIGHT_PULSE:
             for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
@@ -225,7 +225,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                 for (uint8_t led = 0; led < LED_COUNT; ++led)
                     out->frames[i][led] = scale(lighting.colors[index], brightness);
             }
-            return 1;
+            return true;
         case LIGHT_FADE: {
             uint16_t cycle = lighting.count * FRAME_COUNT;
             for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
@@ -234,7 +234,7 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                 for (uint8_t led = 0; led < LED_COUNT; ++led)
                     out->frames[i][led] = result;
             }
-            return 1;
+            return true;
         }
         case LIGHT_RAINBOW:
             for (uint8_t i = 0; i < FRAME_COUNT; ++i)
@@ -243,15 +243,15 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
                     Color color = rainbow[index];
                     out->frames[i][led] = scale(color, lighting.brightness);
                 }
-            return 1;
+            return true;
         case LIGHT_GRADIENT:
             out->interval = 4;
             out->brightness = 20;
             out->gradient = 1;
             memset(out->mask, 0xff, sizeof(out->mask));
             memcpy(out->frames, gradient, sizeof(gradient));
-            return 1;
+            return true;
         default:
-            return 0;
+            return false;
     }
 }

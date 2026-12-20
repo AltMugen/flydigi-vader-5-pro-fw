@@ -1,5 +1,6 @@
 #include "lighting/live.h"
 #include "lighting/presets.h"
+#include <stdbool.h>
 #include <string.h>
 
 static uint8_t data[LIGHTING_CAPACITY];
@@ -25,7 +26,7 @@ uint16_t lighting_size(void)
     return size;
 }
 
-static int is_fallback(const void *record, uint16_t length)
+static bool is_fallback(const void *record, uint16_t length)
 {
     return record && length == sizeof(common_lighting) &&
            memcmp(record, &common_lighting, length) == 0;
