@@ -72,7 +72,9 @@ void update_zones(const MappingConfig *config, MappingRuntime *rt, const Mapping
     }
 }
 
-/* Up, down, left, right, then the four diagonals in eight-way mode. */
+/* Up, down, left, right, then the four diagonals in eight-way mode. The
+ * angles are kept from the factory image, unused: in_sector() only checks that
+ * a row exists and decides by slope. */
 const AngleRange direction_ranges[3][8] = {
     {{45, 135, 0}, {225, 315, 0}, {135, 225, 0}, {315, 45, 1}},
     {{67, 112, 0},

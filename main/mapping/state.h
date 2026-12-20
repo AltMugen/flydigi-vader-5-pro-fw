@@ -6,6 +6,8 @@
 #include "mapping/keys.h"
 #include <stdint.h>
 
+/* magic, options, policy and hold_ms are kept from the factory image, unused:
+ * the loader copies them from the XMUL header and nothing reads them. */
 typedef struct {
     uint8_t magic[4];
     uint32_t version;
