@@ -1,3 +1,4 @@
+#include "startup/interrupts.h"
 #include "serial.h"
 #include "delay.h"
 #include "mh2113.h"

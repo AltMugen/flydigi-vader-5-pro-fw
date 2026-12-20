@@ -113,6 +113,15 @@ int select_layer(uint8_t id);
 void index_modifiers(void);
 void index_layer(const Action *action);
 const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t width);
+/* One handler per activator kind. Each queues the actions its key state calls for. */
+void handle_edge(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+                 ButtonState *state, ActionQueue *queue, uint16_t elapsed);
+void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+                    ButtonState *state, ActionQueue *queue, uint16_t elapsed);
+void handle_toggle(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+                   ButtonState *state, ActionQueue *queue, uint16_t elapsed);
+void handle_hold(const MappingConfig *config, MappingRuntime *rt, const Activator *key,
+                 ButtonState *state, ActionQueue *queue, uint16_t elapsed);
 void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResult *out,
                    ActionQueue *queue, uint8_t keep_down);
 int switch_layer(const MappingConfig *config, MappingRuntime *rt, ActionQueue *queue,

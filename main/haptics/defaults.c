@@ -15,10 +15,6 @@ const uint8_t trigger_press[4] = {
     0, 180, 20, 1,
 };
 
-const char log_grip[] = "RT g p%u c%u u%u";
-
-const char log_trigger[] = "RT t p%u c%u u%u";
-
 enum { NO_PRESET = -1000 };
 
 static int apply_preset(uint8_t side, const HapticProfile *profile)

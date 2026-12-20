@@ -20,9 +20,6 @@ static const uint8_t scan_order[24] = {
     GP_C, GP_Z, GP_M1, GP_M2, GP_M3, GP_M4, GP_M5, GP_M6,
 };
 
-/* The two-button and three-button paths refer to the same target list. */
-extern const uint8_t remap_targets[STANDARD_KEYS] __attribute__((alias("scan_order")));
-
 static const uint8_t shortcut_ids[24] = {
     10, 13, 11, 12, 0, 1, 6, 2, 3, 7, 4, 5,
     UINT8_MAX, UINT8_MAX, 8, 9, 14, 15, 16, 17, 18, 19, 20, 21,
@@ -305,7 +302,7 @@ static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
 {
     uint8_t source, target;
     if (scan_extra_buttons(buttons, &source) ||
-        scan_target_buttons(buttons, remap_targets, &target) ||
+        scan_target_buttons(buttons, scan_order, &target) ||
         source < STANDARD_KEYS || source >= LOCAL_KEYS || target >= STANDARD_KEYS)
         return -1;
     *from = source;

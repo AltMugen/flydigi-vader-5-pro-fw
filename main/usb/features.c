@@ -17,26 +17,26 @@ static struct {
     uint8_t reserved[3];
 } transfer;
 
-uint8_t reset_device(uint8_t *data)
+static uint8_t reset_device(uint8_t *data)
 {
     __DSB();
     NVIC_SystemReset();
     return 0;
 }
 
-uint8_t read_position(uint8_t *data)
+static uint8_t read_position(uint8_t *data)
 {
     memcpy(data, &transfer, sizeof transfer);
     return 0;
 }
 
-uint8_t set_position(uint8_t *data)
+static uint8_t set_position(uint8_t *data)
 {
     memcpy(&transfer, data, sizeof transfer);
     return 0;
 }
 
-uint8_t read_image(uint8_t *data)
+static uint8_t read_image(uint8_t *data)
 {
     uint32_t offset = transfer.offset;
     const uint8_t *address = (const uint8_t *)(regions[0].start + offset);
@@ -47,7 +47,7 @@ uint8_t read_image(uint8_t *data)
     return 0;
 }
 
-uint8_t read_metadata(uint8_t *data)
+static uint8_t read_metadata(uint8_t *data)
 {
     memcpy(data, (const void *)regions[0].metadata, METADATA_SIZE);
     return 0;
@@ -60,7 +60,7 @@ static inline uint16_t chunk_size(const uint8_t *data)
     return size;
 }
 
-uint8_t write_image(uint8_t *data)
+static uint8_t write_image(uint8_t *data)
 {
     transfer.busy = 1;
     int error = image_write(BACKUP_SLOT, transfer.offset, data + 2, chunk_size(data));
@@ -70,7 +70,7 @@ uint8_t write_image(uint8_t *data)
     return error;
 }
 
-uint8_t write_metadata(uint8_t *data)
+static uint8_t write_metadata(uint8_t *data)
 {
     transfer.busy = 1;
     int error = image_metadata(BACKUP_SLOT, data, METADATA_SIZE);
@@ -78,7 +78,7 @@ uint8_t write_metadata(uint8_t *data)
     return error;
 }
 
-uint8_t erase_image(uint8_t *data)
+static uint8_t erase_image(uint8_t *data)
 {
     transfer.busy = 1;
     uint32_t size;

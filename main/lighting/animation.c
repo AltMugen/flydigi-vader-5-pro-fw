@@ -1,4 +1,4 @@
-#include <stdint.h>
+#include "animation.h"
 
 const uint8_t strip_leds[6] = {
     2, 2, 1, 4, 5, 3,

@@ -4,7 +4,19 @@
 #include <stdint.h>
 #include <sys/stat.h>
 
+/* The linker script places the heap. */
 extern char _heap_start[], _heap_end[];
+
+/* Newlib calls these by name and declares none of them. */
+void *_sbrk(int increment);
+int _write(int fd, const char *data, int size);
+int _read(int fd, char *data, int size);
+int _close(int fd);
+int _fstat(int fd, struct stat *info);
+int _isatty(int fd);
+int _lseek(int fd, int offset, int whence);
+void _init(void);
+void _fini(void);
 
 void *_sbrk(int increment)
 {

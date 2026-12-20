@@ -1,3 +1,4 @@
+#include "startup/interrupts.h"
 #include "interval.h"
 #include "mh2113.h"
 #include <misc.h>

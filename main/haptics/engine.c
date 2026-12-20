@@ -328,9 +328,11 @@ static void pulse_tick(void)
     }
 }
 
+static const char log_grip[] = "RT g p%u c%u u%u";
+static const char log_trigger[] = "RT t p%u c%u u%u";
+
 static void report_motors(void)
 {
-    extern const char log_trigger[], log_grip[];
     MotorStats stats;
     motor_stats(&stats);
     if (trace_flags & 2)

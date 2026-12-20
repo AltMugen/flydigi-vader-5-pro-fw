@@ -1,4 +1,5 @@
 #include "display.h"
+#include "animation.h"
 #include "driver/delay.h"
 #include "driver/monitor.h"
 #include "driver/pins.h"
@@ -12,7 +13,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-extern const uint8_t strip_leds[6], button_leds[4];
 
 typedef struct {
     uint8_t status, charging, power, link, buttons[4];

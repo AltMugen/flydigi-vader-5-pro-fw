@@ -16,7 +16,7 @@ static inline const Macro *find_macro(const MappingLayer *current, uint8_t id)
     return NULL;
 }
 
-_Bool advance_macro(MappingRuntime *rt, MacroPlayer *player, const MappingLayer *current)
+static _Bool advance_macro(MappingRuntime *rt, MacroPlayer *player, const MappingLayer *current)
 {
     if (!rt || !current || !player->active)
         return 0;
@@ -51,7 +51,7 @@ _Bool advance_macro(MappingRuntime *rt, MacroPlayer *player, const MappingLayer 
     return player->elapsed >= duration;
 }
 
-void release_macro(MacroPlayer *player, MappingRuntime *rt, const MappingLayer *current)
+static void release_macro(MacroPlayer *player, MappingRuntime *rt, const MappingLayer *current)
 {
     if (!player)
         return;

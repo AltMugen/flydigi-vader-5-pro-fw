@@ -2,7 +2,7 @@
 
 enum { LAYER_HELD = 1, LAYER_TOGGLE = 2 };
 
-int change_layer(const MappingConfig *config, MappingRuntime *rt,
+static int change_layer(const MappingConfig *config, MappingRuntime *rt,
                  uint8_t id, uint8_t source, _Bool held)
 {
     if (!config || !rt || id >= 4)

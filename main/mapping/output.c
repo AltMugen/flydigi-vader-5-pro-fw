@@ -2,7 +2,6 @@
 #include "runtime.h"
 #include <stdbool.h>
 
-extern const uint8_t mapping_bits[8];
 
 static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;
 static uint8_t last_media = UINT8_MAX;
@@ -102,7 +101,7 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
 
     if (result->has_media && code != UINT8_MAX) {
         if (code < 8) {
-            uint8_t key = mapping_bits[code];
+            uint8_t key = 1u << code;
             if (key) {
                 out->consumer_keys = key;
                 current = code;

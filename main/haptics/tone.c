@@ -40,7 +40,7 @@ static void set_period(Tone *tone, float hz)
 }
 
 /* Apply a pending change when the phase accumulator rolls over. */
-void render_tone(Tone *tone)
+static void render_tone(Tone *tone)
 {
     tone->wave.hz = tone->next.hz;
     tone->wave.gain = tone->next.gain;

@@ -262,7 +262,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
     return 0;
 }
 
-int find_curves(const uint8_t *data, unsigned size, unsigned *result)
+static int find_curves(const uint8_t *data, unsigned size, unsigned *result)
 {
     if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4))
         return BAD_HEADER;
