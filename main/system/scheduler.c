@@ -1,6 +1,7 @@
 #include "system/scheduler.h"
 #include "mapping/mapping.h"
 #include "system/input_step.h"
+#include "system/link_watch.h"
 #include "system/shortcut_actions.h"
 #include "driver/board.h"
 #include "system/device.h"
@@ -10,6 +11,7 @@
 #include "system/settings.h"
 #include "system/sleep.h"
 #include "system/state.h"
+#include "system/status.h"
 #include "driver/timebase.h"
 #include "driver/monitor.h"
 #include "haptics/engine.h"
@@ -202,7 +204,7 @@ void scheduler_step(void)
         monitor_update(uptime);
         update_state();
         if (current_state() != STATE_BOOT && current_state() != STATE_READY) {
-            check_link();
+            link_watch_update();
             lights_update(&inputs);
             imu_sample(&inputs);
             controls_sample(&inputs);

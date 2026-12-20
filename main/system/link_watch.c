@@ -1,0 +1,41 @@
+#include "system/link_watch.h"
+#include "haptics/pulse.h"
+#include "protocol/signals.h"
+#include "system/modes.h"
+#include "system/sleep.h"
+#include "system/status.h"
+#include "system/transitions.h"
+#include <stdint.h>
+
+enum { NOT_SEEN = 0xff };
+
+/* The link and the transport as the last pass found them, a LinkStatus and a
+ * Transport, or NOT_SEEN before the first pass. Only link_watch_update()
+ * writes them. */
+static struct {
+    uint8_t link, transport;
+} seen = {NOT_SEEN, NOT_SEEN};
+
+void link_watch_update(void)
+{
+    const DeviceStatus *s = device_status();
+    uint8_t link = s->link;
+    uint8_t previous = seen.link;
+    uint8_t transport = seen.transport;
+    if (previous == link) {
+        seen.transport = s->transport;
+        return;
+    }
+    seen.link = link;
+    link_changed(s->mode, transport, previous, link);
+    seen.transport = s->transport;
+    if (previous == LINK_CONNECTED && link != LINK_CONNECTED && link != LINK_UNSYNCED) {
+        silence_outputs();
+    }
+    if (previous != LINK_CONNECTED && link == LINK_CONNECTED) {
+        play_pulse((Pulse){.type = PULSE_LONG});
+        if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH)
+            signal_connected();
+    }
+    reset_inactivity();
+}

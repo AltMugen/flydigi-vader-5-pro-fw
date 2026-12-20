@@ -58,7 +58,7 @@ def check_boot(fw):
 
 def check_dispatch(fw):
     events = []
-    for addr in (sym("monitor_init"), sym("monitor_mode"), sym("load_settings"), sym("watchdog_feed"), sym("update_state"), sym("check_link"),
+    for addr in (sym("monitor_init"), sym("monitor_mode"), sym("load_settings"), sym("watchdog_feed"), sym("update_state"), sym("link_watch_update"),
                  sym("lights_update"), sym("imu_sample"), sym("controls_sample"), sym("device_update"), sym("power_update"), sym("sequence_update"),
                  sym("process_inputs"), sym("save_inputs"), sym("feedback_update"), sym("indication_update"), sym("calibration_update"), sym("shortcuts_update"),
                  sym("haptics_update")):
