@@ -15,14 +15,14 @@ static Packet priority_buffer[QUEUE_SIZE];
 static Packet rx_buffer[QUEUE_SIZE];
 
 /* Frames from the radio chip, pushed by receive_frame(), and the two queues
- * of frames for it, of which reports_update() sends one frame per call. */
+ * of frames for it, of which transport_update() sends one frame per call. */
 static PacketQueue tx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)tx_buffer};
 static PacketQueue priority_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)priority_buffer};
 static PacketQueue rx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)rx_buffer};
 
 static struct {
     /* The radio version of a link status report that receive_frame() saw and
-     * reports_update() has not stored yet. receive_frame() is the serial
+     * transport_update() has not stored yet. receive_frame() is the serial
      * driver's callback. */
     volatile bool event_ready;
     volatile uint8_t link_event[2];
@@ -236,7 +236,7 @@ static void update_radio_version(void)
     set_radio_version(version);
 }
 
-void reports_update(void)
+void transport_update(void)
 {
     update_radio_version();
     send_next_frame();

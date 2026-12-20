@@ -80,7 +80,7 @@ def check_dispatch(fw):
     fw.stub(sym("factory_update"), lambda: events.append("factory"), 0)
     fw.stub(sym("power_idle"), lambda: events.append("idle"), 0)
     fw.stub(sym("protocol_update"), lambda: events.append("protocol"), 0)
-    fw.stub(sym("reports_update"), lambda: events.append("send"), 0)
+    fw.stub(sym("transport_update"), lambda: events.append("send"), 0)
     fw.stub(sym("companion_reports_update"), lambda: events.append("companion"), 0)
     fw.call(sym("scheduler_bind"))
     for stage in (1, 1, 2, 0):

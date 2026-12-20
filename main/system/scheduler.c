@@ -64,7 +64,7 @@ static void run_wired(Inputs *inputs, uint16_t elapsed)
     haptics_update(inputs, elapsed, device_status()->active);
     save_inputs(inputs);
     protocol_update(inputs);
-    reports_update();
+    transport_update();
     dock_update(elapsed);
     indication_update(elapsed);
     device_update(inputs);
@@ -115,7 +115,7 @@ static void run_factory(Inputs *inputs, uint16_t elapsed)
     protocol_update(inputs);
     haptics_update(inputs, elapsed, device_status()->active);
     indication_update(elapsed);
-    reports_update();
+    transport_update();
     device_update(inputs);
     power_update(inputs);
 }
@@ -139,10 +139,10 @@ static void run_sequence(Inputs *inputs)
     uint8_t outputs = sequence_outputs();
     if (outputs & SEQUENCE_KEEPS_PROTOCOL) {
         protocol_update(inputs);
-        reports_update();
+        transport_update();
     }
     if (outputs & SEQUENCE_KEEPS_REPORTS)
-        reports_update();
+        transport_update();
     if (outputs & SEQUENCE_KEEPS_COMPANION)
         companion_reports_update(inputs);
 }

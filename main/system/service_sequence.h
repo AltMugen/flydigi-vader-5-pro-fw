@@ -47,9 +47,9 @@ void sequence_update(void);
  * sequence itself. */
 enum {
     SEQUENCE_RUNS = 1,            /* the scheduler does not read this one */
-    SEQUENCE_KEEPS_PROTOCOL = 2,  /* protocol_update() and reports_update() */
+    SEQUENCE_KEEPS_PROTOCOL = 2,  /* protocol_update() and transport_update() */
     SEQUENCE_KEEPS_COMPANION = 4, /* companion_reports_update(); no sequence asks for it */
-    SEQUENCE_KEEPS_REPORTS = 8,   /* reports_update() alone */
+    SEQUENCE_KEEPS_REPORTS = 8,   /* transport_update() alone */
 };
 uint8_t sequence_outputs(void);
 

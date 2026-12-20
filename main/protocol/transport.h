@@ -36,7 +36,7 @@ int send_capacity(uint8_t priority);
 
 void route_wired(void);
 void route_wireless(void);
-void reports_update(void);
+void transport_update(void);
 
 void receive_frame(const uint8_t *bytes, uint32_t size);
 void transport_init(void);

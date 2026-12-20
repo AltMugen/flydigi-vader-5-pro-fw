@@ -345,7 +345,7 @@ def check_priority(fw):
     assert fw.cpu.mem_read(PACKET, 32) == ordinary
     assert fw.call(sym("poll_frame"), PACKET) == 0
     for _ in range(3):
-        fw.call(sym("reports_update"))
+        fw.call(sym("transport_update"))
     assert sent == [priority, other]
     print("Companion acknowledgments, repeated responses and ordinary delivery passed")
 
