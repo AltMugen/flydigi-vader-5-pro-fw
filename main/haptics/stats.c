@@ -1,5 +1,5 @@
-#include "stats.h"
-#include "engine.h"
+#include "haptics/stats.h"
+#include "haptics/channels.h"
 #include "haptics/units.h"
 
 uint8_t trigger_counts[2][5], grip_counts[2][3];

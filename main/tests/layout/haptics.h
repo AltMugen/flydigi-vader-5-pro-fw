@@ -1,10 +1,16 @@
 #include "haptics/channels.h"
+#include "haptics/engine.h"
 #include "haptics/notify.h"
 
 static inline void layout_haptics(void)
 {
+    OFFSET(ChannelState, custom_grip);
+    OFFSET(ChannelState, custom_trigger);
+    OFFSET(ChannelState, grip);
+    OFFSET(ChannelState, overrides);
+    OFFSET(ChannelState, trigger);
+    SIZE(GripChannel);
     SIZE(GripEffect);
-    OFFSET(HapticEngine, grip);
     OFFSET(HapticEngine, paused);
     OFFSET(HapticEngine, pause_start);
     OFFSET(HapticProfile, grips);

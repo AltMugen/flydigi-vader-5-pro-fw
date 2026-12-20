@@ -387,7 +387,10 @@ def check_motor_test(fw):
 
 def check_profiles(fw):
     load_grip, load_trigger = sym("load_grip"), sym("load_trigger")
-    custom_grip, custom_trigger, overrides = sym("custom_grip"), sym("custom_trigger"), sym("overrides")
+    channels = sym("channels")
+    custom_grip = channels + field("ChannelState.custom_grip")
+    custom_trigger = channels + field("ChannelState.custom_trigger")
+    overrides = channels + field("ChannelState.overrides")
     calls = []
 
     def channel(side, is_grip, mode, data, size):
@@ -487,12 +490,29 @@ def check_motor_commands(fw):
 
 
 def check_overrides(fw):
-    flags, overrides = sym("custom_grip"), sym("overrides")
+    channels = sym("channels")
+    custom_grip = channels + field("ChannelState.custom_grip")
+    custom_trigger = channels + field("ChannelState.custom_trigger")
+    overrides = channels + field("ChannelState.overrides")
+
+    def flags():
+        return bytes(fw.cpu.mem_read(custom_grip, 2)) + bytes(fw.cpu.mem_read(custom_trigger, 2))
+
     calls = []
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
-    fw.stub(sym("load_grip"), lambda side, profile: calls.append(("grip", side, profile)), 2)
-    fw.stub(sym("load_trigger"), lambda side, profile: calls.append(("trigger", side, profile)), 2)
-    fw.stub(sym("set_effect"), lambda: result, 0)
+
+    def channel_set(side, is_grip, mode):
+        calls.append((side, is_grip, mode))
+        return result
+
+    fw.stub(sym("set_channel"), channel_set, 3)
+    fw.stub(sym("refresh_stream_gains"), lambda: None, 0)
+    # The profile plays mode 2 on the triggers and mode 1 on the grips.
+    profile = bytearray(32)
+    for side in (0, 1):
+        profile[field("HapticProfile.triggers") + side * field("TriggerEffect")] = 2
+        profile[field("HapticProfile.grips") + side * field("GripEffect")] = 1
+    fw.cpu.mem_write(BUFFER, bytes(profile))
     data = bytes(range(1, 14))
     fw.cpu.mem_write(BUFFER + 32, data)
 
@@ -507,22 +527,25 @@ def check_overrides(fw):
             channel = group | which
             original = b"\xcc" * 32
             fw.cpu.mem_write(overrides, original)
-            fw.cpu.mem_write(flags, bytes(8))
+            fw.cpu.mem_write(custom_grip, bytes(2))
+            fw.cpu.mem_write(custom_trigger, bytes(2))
             result = -4
             assert apply(channel, 1, minimum) == 0xfffffffe
             assert apply(channel, mode, minimum - 1) == 0xfffffffd
             assert apply(channel, mode, minimum, 0) == 0xfffffffd
+            assert not calls
             assert apply(channel, mode, minimum) == 0xfffffffc
             assert fw.cpu.mem_read(overrides, 32) == original
-            assert fw.cpu.mem_read(flags, 8) == bytes(8)
+            assert flags() == bytes(4)
+            calls.clear()
 
             result = 0
             expected = bytearray(original)
             for size in (minimum, 13, 0):
                 assert apply(channel, mode if size else 0, size) == 0
-                enabled = bytearray(8)
+                enabled = bytearray(4)
                 for side in sides:
-                    enabled[side + (0 if group else 4)] = int(size != 0)
+                    enabled[side + (0 if group else 2)] = int(size != 0)
                     if group:
                         start = field("HapticProfile.grips") + side * field("GripEffect")
                     else:
@@ -531,9 +554,10 @@ def check_overrides(fw):
                     record = bytes([mode]) + data[:size] if size else b""
                     expected[start:start + length] = record[:length].ljust(length, b"\0")
                 assert fw.cpu.mem_read(overrides, 32) == expected
-                assert fw.cpu.mem_read(flags, 8) == enabled
-                restored = [("grip" if group else "trigger", side, BUFFER) for side in sides]
-                assert calls == ([] if size else restored)
+                assert flags() == enabled
+                is_grip = int(group != 0)
+                playing = mode if size else (1 if group else 2)
+                assert calls == [(side, is_grip, playing) for side in sides]
                 calls.clear()
     print("Override validation, truncation and restoring selected motor channels passed")
 
@@ -561,7 +585,8 @@ def check_reload(fw):
 
 def check_update(fw):
     frames, levels, reports = [], [], []
-    engine = sym("engine")
+    engine, channels = sym("engine"), sym("channels")
+    trigger, grip = channels + field("ChannelState.trigger"), channels + field("ChannelState.grip")
     link = fw.call(sym("device_status"))
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
@@ -581,12 +606,13 @@ def check_update(fw):
     now = 0
     fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\x01")
     fw.cpu.mem_write(BUFFER + field("Inputs.controls.lt"), bytes([31, 63]))
-    fw.cpu.mem_write(engine + field("HapticEngine.grip"), bytes([1, 0, 0, 2]))
+    fw.cpu.mem_write(grip, b"\x01")
+    fw.cpu.mem_write(grip + field("GripChannel"), b"\x02")
     for streaming in (0, 1):
         for left in range(6):
             right = 5 - left
-            fw.cpu.mem_write(engine, bytes([left]))
-            fw.cpu.mem_write(engine + field("TriggerChannel"), bytes([right]))
+            fw.cpu.mem_write(trigger, bytes([left]))
+            fw.cpu.mem_write(trigger + field("TriggerChannel"), bytes([right]))
             enabled = {1, 2, 4}
             if streaming:
                 enabled.add(3)

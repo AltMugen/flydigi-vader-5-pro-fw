@@ -1,24 +1,42 @@
 #ifndef MAIN_HAPTICS_CHANNELS_H
 #define MAIN_HAPTICS_CHANNELS_H
 
-#include "motor.h"
+#include "haptics/motor.h"
 #include "haptics/profile.h"
 #include <stdbool.h>
 
-enum GripMode { GRIP_OFF, GRIP_WAVE, GRIP_STREAM };
+/* What each of the four motors plays: a mode and its parameters for the two
+ * triggers and the two grips, loaded from the profile or set by a host. */
 
-enum TriggerMode {
+/* A command's channel byte: a side, or both, and HAPTIC_GRIP for the grip
+ * motors. */
+enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };
+
+/* Why an effect was not taken. The functions that give one return int, as
+ * select_effect() does, and the host's trace prints the number. */
+typedef enum {
+    HAPTIC_OK = 0,
+    HAPTIC_BAD_CHANNEL = -1, /* no such motor, or no command to read one from */
+    HAPTIC_BAD_MODE = -2,    /* the channel has no such mode, or it cannot be an override */
+    HAPTIC_TOO_SHORT = -3,   /* the mode needs more parameter bytes than came */
+    HAPTIC_UNAVAILABLE = -4, /* no grip stream in this build, or no such storage area */
+    HAPTIC_NOT_STORED = -5   /* a mode a profile cannot keep */
+} HapticError;
+
+typedef enum { GRIP_OFF, GRIP_WAVE, GRIP_STREAM } GripMode;
+
+typedef enum {
     TRIGGER_OFF,
     TRIGGER_PROGRAM,
     TRIGGER_WAVE,
     TRIGGER_STREAM,
     TRIGGER_EFFECT,
-};
+} TriggerMode;
 
 enum { GRIP_MODES = GRIP_STREAM + 1, TRIGGER_MODES = TRIGGER_EFFECT + 1 };
 
 typedef struct {
-    uint8_t mode;
+    TriggerMode mode;
     union {
         TriggerProgram program;
         uint8_t parameters[4];
@@ -29,25 +47,22 @@ typedef struct {
 } TriggerChannel;
 
 typedef struct {
-    uint8_t mode, gain, flags;
+    GripMode mode;
+    uint8_t gain, flags;
 } GripChannel;
 
 typedef struct {
+    /* What plays now. set_effect() writes them. */
     TriggerChannel trigger[2];
     GripChannel grip[2];
-    /* Kept from the factory image, unused: nothing in the firmware sets paused,
-     * so the 250 ms hold-off it starts from pause_start never runs. */
-    uint8_t paused;
-    uint32_t pause_start;
-} HapticEngine;
-
-extern HapticEngine engine;
-
-extern HapticProfile overrides;
-extern uint8_t custom_trigger[2], custom_grip[2];
-/* Kept from the factory image, unused: always 0, so the grips never take
- * GRIP_STREAM and the branches that read it do not run. */
-extern uint8_t grip_stream;
+    /* What a host set with override_effect(), in the shape of a profile, and
+     * the sides that play it instead of the profile. */
+    HapticProfile overrides;
+    bool custom_trigger[2], custom_grip[2];
+    /* Kept from the factory image, unused: always false, so the grips never
+     * take GRIP_STREAM and the branches that read it do not run. */
+    bool grip_stream;
+} ChannelState;
 
 /* A command's channel byte taken apart. */
 typedef struct {
@@ -65,7 +80,15 @@ bool parse_channel(uint8_t channel, Target *target);
  * mode reads more parameter bytes than length. */
 int check_parameters(bool grip, uint8_t mode, uint8_t length);
 
+/* Every channel plays its start-up mode and no override is set. */
+void channels_init(void);
 void load_grip(uint8_t side, const HapticProfile *profile);
 void load_trigger(uint8_t side, const HapticProfile *profile);
+int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
+int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
+TriggerMode trigger_mode(uint8_t side);
+GripMode grip_mode(uint8_t side);
+uint32_t trigger_threshold(uint8_t side);
+bool has_grip_stream(void);
 
 #endif
