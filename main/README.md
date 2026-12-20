@@ -2,8 +2,9 @@
 
 Firmware for the MH2113 main processor, developed from a reconstruction of the
 factory image 7.2.2.8. The tag `main-reconstruction-v1` builds that 218,504-byte
-image byte for byte. Later commits no longer match it. Neither the reconstruction
-nor this firmware has run on hardware.
+image byte for byte. Later commits no longer match it. They have been flashed
+to one Vader 5 Pro through its USB loader and run there; what was tried on that
+controller is everyday use, not every code path.
 
 On Linux x86-64 or WSL, install GNU Make, curl, tar and sha256sum. Run from `main/`.
 
