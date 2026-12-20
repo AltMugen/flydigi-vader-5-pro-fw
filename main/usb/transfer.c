@@ -4,27 +4,7 @@
 #include "usb/io.h"
 #include <stdbool.h>
 
-volatile uint16_t ep0_rx, ep0_tx;
 static uint8_t usb_endpoint;
-
-static inline void acknowledge_in(uint8_t ep)
-{
-    USB_EP(ep) = USB_EP(ep) & (EP_PRESERVE & ~EP_TX_DONE);
-}
-
-static inline void acknowledge_out(uint8_t ep)
-{
-    USB_EP(ep) = USB_EP(ep) & (EP_PRESERVE & ~EP_RX_DONE);
-}
-
-/* Both directions must be updated together before we leave the control
- * endpoint. */
-static inline void restore_control(void)
-{
-    uint16_t rx = ep0_rx & EP_RX_STATUS;
-    uint16_t tx = ep0_tx & EP_TX_STATUS;
-    set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, rx | tx);
-}
 
 void usb_transfer_irq(void)
 {
@@ -46,29 +26,8 @@ void usb_transfer_irq(void)
         }
 
         if (usb_endpoint == 0) {
-            ep0_rx = USB_EP(0);
-            ep0_tx = ep0_rx & EP_TX_STATUS;
-            ep0_rx &= EP_RX_STATUS;
-            set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, EP_RX_NAK | EP_TX_NAK);
-            if (!out) {
-                acknowledge_in(0);
-                usb_control_in();
-                restore_control();
+            if (usb_control_packet(out))
                 return;
-            }
-            uint16_t status = USB_EP(0);
-            if (status & EP_SETUP) {
-                acknowledge_out(0);
-                usb_control_setup();
-                restore_control();
-                return;
-            }
-            if (status & EP_RX_DONE) {
-                acknowledge_out(0);
-                usb_control_out();
-                restore_control();
-                return;
-            }
         } else {
             uint16_t status = USB_EP(usb_endpoint);
             if (status & EP_RX_DONE) {

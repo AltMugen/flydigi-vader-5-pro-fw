@@ -117,6 +117,10 @@ void usb_send_control(void);
 bool usb_control_setup(void);
 bool usb_control_in(void);
 bool usb_control_out(void);
+/* Handles the packet that completed on endpoint 0, out or in. Returns false
+ * when an OUT packet is expected but the endpoint does not report one; both
+ * directions then stay at NAK. */
+bool usb_control_packet(bool out);
 void usb_address(uint8_t address);
 void usb_noop(void);
 void usb_init(void);

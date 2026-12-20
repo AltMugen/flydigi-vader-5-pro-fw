@@ -82,6 +82,18 @@ static inline void set_ep_status(unsigned ep, uint16_t mask, uint16_t status)
     USB_EP(ep) = value | EP_DONE;
 }
 
+/* Each clears the completion flag of one direction, which the controller sets
+ * after a packet. */
+static inline void acknowledge_in(uint8_t ep)
+{
+    USB_EP(ep) = USB_EP(ep) & (EP_PRESERVE & ~EP_TX_DONE);
+}
+
+static inline void acknowledge_out(uint8_t ep)
+{
+    USB_EP(ep) = USB_EP(ep) & (EP_PRESERVE & ~EP_RX_DONE);
+}
+
 void usb_pma_write(const uint8_t *src, uint16_t address, uint16_t size);
 void usb_pma_read(uint8_t *dest, uint16_t address, uint16_t size);
 void usb_set_status(uint16_t status);

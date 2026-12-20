@@ -2,12 +2,15 @@
 #include "usb/descriptors.h"
 #include "usb/io.h"
 #include "usb/standard.h"
-#include "usb/transfer.h"
 #include <stdbool.h>
 #include <stddef.h>
 
 UsbDevice *usb_device;
 static UsbDevice device;
+/* The STAT fields that endpoint 0 gets once its packet is handled.
+ * usb_control_packet() reads them from the register, and what handles the
+ * packet changes them. */
+static volatile uint16_t ep0_tx, ep0_rx;
 /* Set when a response is shorter than the host asked for and ends on a packet
  * boundary. Only a zero-length packet tells the host that it is complete. */
 static bool usb_need_zero;
@@ -333,6 +336,41 @@ bool usb_control_out(void)
     }
     usb_device->state = state;
     return finish_transfer();
+}
+
+/* Both directions must be updated together before we leave the control
+ * endpoint. */
+static inline void restore_control(void)
+{
+    uint16_t rx = ep0_rx & EP_RX_STATUS;
+    uint16_t tx = ep0_tx & EP_TX_STATUS;
+    set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, rx | tx);
+}
+
+bool usb_control_packet(bool out)
+{
+    ep0_rx = USB_EP(0);
+    ep0_tx = ep0_rx & EP_TX_STATUS;
+    ep0_rx &= EP_RX_STATUS;
+    set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, EP_RX_NAK | EP_TX_NAK);
+
+    if (!out) {
+        acknowledge_in(0);
+        usb_control_in();
+    } else {
+        uint16_t status = USB_EP(0);
+        if (status & EP_SETUP) {
+            acknowledge_out(0);
+            usb_control_setup();
+        } else if (status & EP_RX_DONE) {
+            acknowledge_out(0);
+            usb_control_out();
+        } else {
+            return false;
+        }
+    }
+    restore_control();
+    return true;
 }
 
 void usb_address(uint8_t address)
