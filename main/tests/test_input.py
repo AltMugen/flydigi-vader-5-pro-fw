@@ -305,6 +305,7 @@ def check_stick_calibration(fw):
 
 def check_calibration_update(fw):
     axes = sym("axis_state")
+    motion = sym("motion_state")
     session = sym("calibration_session.c:session")
     results = []
     writes = []
@@ -359,7 +360,7 @@ def check_calibration_update(fw):
     tick(1)
     fw.cpu.mem_write(axes + field("AxisState.sticks.run.low"), struct.pack("<8i", *([5000] * 4 + [19000] * 4)))
     fw.cpu.mem_write(axes + field("AxisState.sticks.run.centered"), bytes([1] * 4))
-    fw.cpu.mem_write(axes + field("AxisState.gyro.complete"), b"\x01")
+    fw.cpu.mem_write(motion + field("MotionState.gyro.complete"), b"\x01")
     ranges = struct.pack("<4H", 1500, 15000, 100, 14000)
     fw.cpu.mem_write(session + field("CalibrationSession.lt_min"), ranges)
     tick(1)
@@ -382,6 +383,7 @@ def check_calibration_update(fw):
 
 def check_calibration_records(fw):
     axes = sym("axis_state")
+    motion = sym("motion_state")
     gyro = BUFFER + 64
     fw.stub(sym("stick_record"), lambda: BUFFER, 0)
     fw.stub(sym("gyro_record"), lambda: gyro, 0)
@@ -394,12 +396,12 @@ def check_calibration_records(fw):
         fw.call(sym("calibration_init"), limit=10000)
         centers = struct.unpack("<4i", fw.cpu.mem_read(axes + field("AxisState.sticks.limits.center"), 16))
         assert centers == ((center,) * 4 if valid else (11892, 11302, 11548, 11846))
-        bias = fw.cpu.mem_read(axes + field("AxisState.gyro.bias_q8"), 12)
+        bias = fw.cpu.mem_read(motion + field("MotionState.gyro.bias_q8"), 12)
         assert struct.unpack("<3i", bias) == (-1280, 12800, 5632)
     fw.cpu.mem_write(gyro, bytes(2))
     fw.cpu.mem_write(BUFFER, bytes(2))
     fw.call(sym("calibration_init"), limit=10000)
-    assert fw.call(sym("gyro_ready"), axes + field("AxisState.gyro")) == 0
+    assert fw.call(sym("gyro_ready"), motion + field("MotionState.gyro")) == 0
     assert struct.unpack("<i", fw.cpu.mem_read(axes + field("AxisState.sticks.limits.center"), 4)) == (11892,)
     print("Calibration record signatures, stick bounds and gyro bias loading passed")
 

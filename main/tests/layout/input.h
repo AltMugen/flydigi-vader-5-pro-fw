@@ -1,7 +1,9 @@
+#include "input/axes.h"
 #include "input/axis_smoothing.h"
 #include "input/battery.h"
 #include "input/calibration.h"
 #include "input/inputs.h"
+#include "input/motion.h"
 #include "input/remap.h"
 #include "system/settings.h"
 #include "system/status.h"
@@ -9,9 +11,6 @@
 static inline void layout_input(void)
 {
     OFFSET(AxisFilter, value);
-    OFFSET(AxisState, gyro);
-    OFFSET(AxisState, gyro.bias_q8);
-    OFFSET(AxisState, gyro.complete);
     OFFSET(AxisState, sticks.limits.center);
     OFFSET(AxisState, sticks.run.centered);
     OFFSET(AxisState, sticks.run.low);
@@ -39,6 +38,9 @@ static inline void layout_input(void)
     OFFSET(ReboundStick, gate.active);
     OFFSET(ReboundStick, radius_sq);
     OFFSET(ReboundStick, release_ms);
+    OFFSET(MotionState, gyro);
+    OFFSET(MotionState, gyro.bias_q8);
+    OFFSET(MotionState, gyro.complete);
     OFFSET(RemapState, gesture.candidate);
     OFFSET(RemapState, gesture.direction);
     OFFSET(RemapState, gesture.source);

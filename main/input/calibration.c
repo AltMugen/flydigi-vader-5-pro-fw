@@ -1,5 +1,7 @@
 #include "input/calibration.h"
 #include "base/trace.h"
+#include "input/axes.h"
+#include "input/motion.h"
 #include <string.h>
 
 /* The records as they were last handed over to be kept. The write to flash
@@ -31,37 +33,23 @@ bool valid_stick_record(const StickRecord *record)
 
 void calibration_init(void)
 {
-    stick_init(&axis_state.sticks);
-    trigger_guard_init(&axis_state.guard);
-    trigger_stops_init(&axis_state.stops);
-    gyro_reset(&axis_state.gyro);
-    axis_state.gyro_saved = false;
+    axes_init();
+    motion_init();
     calibration_session_init();
 
     const StickRecord *stick = stick_record();
-    if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {
-        stick_load(&axis_state.sticks, stick->minimum, stick->maximum, stick->center, 15);
-        trigger_load(&axis_state.sticks, (TriggerRange){stick->lt_min, stick->lt_max},
-                     (TriggerRange){stick->rt_min, stick->rt_max});
-    }
+    if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick))
+        axes_load(stick);
     const GyroRecord *gyro = gyro_record();
     if (gyro->signature == GYRO_SIGNATURE)
-        gyro_load(&axis_state.gyro, gyro->bias, gyro->accel);
+        motion_load_bias(gyro->bias, gyro->accel);
 }
 
 void save_stick_calibration(void)
 {
     memset(&saved.sticks, 0, sizeof saved.sticks);
     saved.sticks.signature = STICK_SIGNATURE;
-    const AxisLimits *limits = stick_limits(&axis_state.sticks);
-    memcpy(saved.sticks.minimum, limits->minimum, sizeof saved.sticks.minimum);
-    memcpy(saved.sticks.maximum, limits->maximum, sizeof saved.sticks.maximum);
-    memcpy(saved.sticks.center, limits->center, sizeof saved.sticks.center);
-    const TriggerRange *trigger = trigger_ranges(&axis_state.sticks);
-    saved.sticks.lt_min = trigger[LEFT].minimum;
-    saved.sticks.lt_max = trigger[LEFT].maximum;
-    saved.sticks.rt_min = trigger[RIGHT].minimum;
-    saved.sticks.rt_max = trigger[RIGHT].maximum;
+    axes_store(&saved.sticks);
     if (saved.sticks.signature != STICK_SIGNATURE || !valid_stick_record(&saved.sticks)) {
         trace_log("cal stick invalid");
         return;
@@ -76,7 +64,7 @@ static void write_gyro(GyroRecord *record, uint16_t revision)
     memset(record, 0, sizeof *record);
     record->signature = GYRO_SIGNATURE;
     record->revision = revision;
-    gyro_offsets(&axis_state.gyro, record->bias, record->accel);
+    motion_bias(record->bias, record->accel);
     calibration_save_gyro(record);
 }
 

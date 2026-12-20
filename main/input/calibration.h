@@ -6,11 +6,8 @@
  * that reach calibration_update() and the request functions through this
  * one. */
 #include "input/calibration_session.h"
-#include "input/gyro.h"
-#include "input/inputs.h"
-#include "input/stick.h"
-#include "input/triggers.h"
 #include <stdbool.h>
+#include <stdint.h>
 
 enum { STICK_SIGNATURE = 0xca1c, GYRO_SIGNATURE = 0x1ca1 };
 

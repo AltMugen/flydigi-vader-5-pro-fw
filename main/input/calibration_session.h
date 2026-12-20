@@ -1,10 +1,7 @@
 #ifndef MAIN_CALIBRATION_SESSION_H
 #define MAIN_CALIBRATION_SESSION_H
 
-#include "input/gyro.h"
 #include "input/inputs.h"
-#include "input/stick.h"
-#include "input/triggers.h"
 #include <stdbool.h>
 
 /* Which controls have shown enough travel during a session, one bit each.
@@ -49,7 +46,7 @@ typedef struct {
     uint8_t coverage;      /* Coverage bits */
     bool center_logged[4]; /* the trace has shown this axis's new center */
     /* The gyro bias from before the session, for a session that is
-     * cancelled. accel is always zero: gyro_offsets() fills it so. */
+     * cancelled. accel is always zero: motion_bias() fills it so. */
     int16_t bias[3], accel[3];
     /* The same for a factory run, which starts the gyro from no bias, and
      * whether there was a bias at all. */
@@ -60,19 +57,6 @@ typedef struct {
      * single store and cannot lose another. */
     volatile bool requested[CAL_REQUEST_COUNT];
 } CalibrationSession;
-
-/* What the per-sample pipeline keeps from one sample to the next. A session
- * works on the same sticks and gyro, and calibration.c loads and saves them,
- * so the two files share this one. */
-typedef struct {
-    StickCalibration sticks;
-    GyroCalibration gyro;
-    TriggerGuard guard;
-    TriggerStops stops;
-    bool gyro_saved; /* the first bias learned at rest has been saved */
-} AxisState;
-
-extern AxisState axis_state;
 
 void calibration_session_init(void);
 bool calibration_active(void);
