@@ -9,7 +9,7 @@ const DeviceStatus *device_status(void)
     return &status;
 }
 
-void status_transport(uint8_t transport)
+void status_transport(Transport transport)
 {
     status.transport = transport & 15;
 }
@@ -19,22 +19,22 @@ void status_connected(uint8_t connected)
     status.connected = connected != 0;
 }
 
-void status_mode(uint8_t mode)
+void status_mode(ConnectionMode mode)
 {
     status.mode = mode;
 }
 
-void status_link(uint8_t link)
+void status_link(LinkStatus link)
 {
     status.link = link;
 }
 
-void status_stage(uint8_t stage)
+void status_stage(StartupStage stage)
 {
     status.stage = stage;
 }
 
-void status_power(uint8_t power)
+void status_power(PowerState power)
 {
     status.power = power;
 }

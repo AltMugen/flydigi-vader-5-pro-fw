@@ -28,11 +28,11 @@ typedef struct {
 } DeviceStatus;
 
 const DeviceStatus *device_status(void);
-void status_mode(uint8_t mode);
-void status_transport(uint8_t transport);
-void status_link(uint8_t link);
-void status_stage(uint8_t stage);
-void status_power(uint8_t power);
+void status_mode(ConnectionMode mode);
+void status_transport(Transport transport);
+void status_link(LinkStatus link);
+void status_stage(StartupStage stage);
+void status_power(PowerState power);
 void status_resume(uint8_t resume);
 void status_active(uint8_t active);
 void status_charging(uint8_t charging);
