@@ -1,7 +1,7 @@
 #include "input/motion.h"
 #include "base/sampling.h"
 
-int imu_init(void)
+bool imu_init(void)
 {
     return board_imu_init();
 }

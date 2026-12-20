@@ -148,7 +148,7 @@ def check_motion(fw):
     def sample(accel, gyro):
         fw.cpu.mem_write(accel, struct.pack("<3h", 12, -24, 3000))
         fw.cpu.mem_write(gyro, struct.pack("<3h", 7, 42, 99))
-        return 0
+        return 1
 
     fw.stub(sym("board_imu_sample"), sample, 2)
     fw.call(sym("imu_sample"), INPUTS)

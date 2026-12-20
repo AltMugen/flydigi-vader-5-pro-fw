@@ -40,15 +40,15 @@ SwitchPosition read_mode_switch(void)
     return SWITCH_UNREAD;
 }
 
-int board_imu_init(void)
+bool board_imu_init(void)
 {
     return imu_configure() == 0;
 }
 
-int board_imu_sample(int16_t accel[3], int16_t gyro[3])
+bool board_imu_sample(int16_t accel[3], int16_t gyro[3])
 {
     if (!accel || !gyro)
-        return 2;
+        return false;
     imu_read(accel, gyro);
-    return 0;
+    return true;
 }
