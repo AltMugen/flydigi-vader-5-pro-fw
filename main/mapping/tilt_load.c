@@ -179,7 +179,6 @@ bool load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uin
     TiltMapping config = {0};
     if (xmul_has_motion_mappings(version) && !load_records(data, offset, size, layers, &config))
         return false;
-    tilt_mapping = config;
-    tilt_reset();
+    tilt_configure(&config);
     return true;
 }

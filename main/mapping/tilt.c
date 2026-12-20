@@ -5,10 +5,16 @@
 #include "base/axis_math.h"
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
 
-TiltMapping tilt_mapping;
-static int64_t mouse_remainder_x, mouse_remainder_y;
-static bool tilt_previous[2], tilt_latched[2];
+/* The mappings of the loaded profile. tilt_configure() replaces them. */
+static TiltMapping tilt_mapping;
+
+/* What the mappings carry from one pass to the next. tilt_reset() clears it. */
+static struct {
+    int64_t remainder_x, remainder_y; /* of the mouse, in 1/256000 pixel */
+    bool previous[2], latched[2];     /* the gate keys: down last pass, toggled on */
+} tilt_state;
 
 enum {
     /* What the accelerometer reads for one g. */
@@ -43,10 +49,16 @@ bool tilt_mapped(void)
 
 void tilt_reset(void)
 {
-    mouse_remainder_y = 0;
-    mouse_remainder_x = 0;
-    memset(tilt_previous, 0, sizeof tilt_previous);
-    memset(tilt_latched, 0, sizeof tilt_latched);
+    tilt_state.remainder_y = 0;
+    tilt_state.remainder_x = 0;
+    memset(tilt_state.previous, 0, sizeof tilt_state.previous);
+    memset(tilt_state.latched, 0, sizeof tilt_state.latched);
+}
+
+void tilt_configure(const TiltMapping *mapping)
+{
+    tilt_mapping = *mapping;
+    tilt_reset();
 }
 
 enum { MASK_LT = 1, MASK_RT = 2, MASK_LEFT = 4, MASK_RIGHT = 8 };
@@ -111,13 +123,13 @@ static bool tilt_active(const MappingInput *input)
     for (uint8_t i = 0; i < tilt_mapping.key_count; ++i) {
         bool down = button_down(input, tilt_mapping.key[i]);
         if (tilt_mapping.toggle[i]) {
-            if (down && !tilt_previous[i])
-                tilt_latched[i] = !tilt_latched[i];
-            active = active || tilt_latched[i];
+            if (down && !tilt_state.previous[i])
+                tilt_state.latched[i] = !tilt_state.latched[i];
+            active = active || tilt_state.latched[i];
         } else {
             active = active || down;
         }
-        tilt_previous[i] = down;
+        tilt_state.previous[i] = down;
     }
     return active;
 }
@@ -174,14 +186,14 @@ void tilt_apply(const MappingInput *input, MappingResult *out, uint32_t elapsed)
     uint32_t radius = integer_sqrt((uint32_t)(x * x) + (uint32_t)(y * y));
     uint16_t level = mouse_level(radius);
     if (!level || level < tilt_mapping.mouse.start.x) {
-        mouse_remainder_y = 0;
-        mouse_remainder_x = 0;
+        tilt_state.remainder_y = 0;
+        tilt_state.remainder_x = 0;
         return;
     }
 
     uint32_t speed = eval_curve(level, &tilt_mapping.mouse, true) * MOUSE_SPEED_GAIN;
-    int32_t dx = integrate_mouse(x, speed, radius, elapsed, &mouse_remainder_x);
-    int32_t dy = integrate_mouse(-y, speed, radius, elapsed, &mouse_remainder_y);
+    int32_t dx = integrate_mouse(x, speed, radius, elapsed, &tilt_state.remainder_x);
+    int32_t dy = integrate_mouse(-y, speed, radius, elapsed, &tilt_state.remainder_y);
     /* clamp_mouse() takes 16 bits, and a long frame can give more. */
     out->mouse.dx = clamp_mouse(clamp_axis(out->mouse.dx + dx));
     out->mouse.dy = clamp_mouse(clamp_axis(out->mouse.dy + dy));

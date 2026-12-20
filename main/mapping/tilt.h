@@ -18,9 +18,8 @@ typedef struct {
     Curve tilt, mouse;
 } TiltMapping;
 
-/* Written by the loader in tilt_load.c, read by tilt.c. */
-extern TiltMapping tilt_mapping;
-
+/* Takes the mappings the loader read and starts them from rest. */
+void tilt_configure(const TiltMapping *mapping);
 bool tilt_mapped(void);
 void tilt_reset(void);
 void mask_axes(MappingResult *out);

@@ -9,17 +9,20 @@
 CurveProfile curves;
 CurveIndex curve_index;
 CurveState curve_state;
-static bool curves_ready;
-static uint32_t curve_time;
+
+static struct {
+    bool ready;    /* set by the first curves_init() */
+    uint32_t time; /* milliseconds of the passes so far; process_curves() adds to it */
+} curve_pass;
 
 void curves_init(void)
 {
-    if (curves_ready)
+    if (curve_pass.ready)
         return;
     default_curves(&curves);
     index_curves();
     memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
-    curves_ready = true;
+    curve_pass.ready = true;
 }
 
 void reset_curves(void)
@@ -64,9 +67,9 @@ static void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, u
 
 void process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed)
 {
-    if (!curves_ready)
+    if (!curve_pass.ready)
         curves_init();
-    curve_time += elapsed;
+    curve_pass.time += elapsed;
     AxisPair rates;
     const AxisPair *gyro = NULL;
     if (curve_index.gyro) {
@@ -76,7 +79,7 @@ void process_curves(const MappingInput *input, MappingResult *out, uint32_t elap
     }
     update_curve_state(input->sticks[0], input->sticks[1], input->sticks[2], input->sticks[3],
                        input->lt, input->rt, gyro, input->left, input->right, input->local_left,
-                       input->local_right, curve_time);
+                       input->local_right, curve_pass.time);
     if (curve_index.gyro)
         select_curve_input(button_down, input);
     transform_axes(out);
