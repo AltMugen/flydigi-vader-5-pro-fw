@@ -40,20 +40,22 @@ typedef enum {
  * each slot's mapping and the CRC16 of the global settings. */
 enum { CHECKSUM_LIST_SIZE = 1 + 2 * SLOT_COUNT + 2 };
 
-/* A3 caches one block by kind. The slot in each reply is read live, so a
- * slot change can label later pages of the old block with the new slot.
- * refresh() fills it; kind and size mean something only while valid is set. */
-typedef struct {
-    uint8_t data[MAPPING_CAPACITY];
-    uint16_t size;
-    CurrentRecord kind;
-    bool valid;
-} ReadCache;
-
-static PROFILE_BUFFER ReadCache read_cache;
-
-/* Set by notify_mapping(), cleared when send_mapping_notice() posts the list. */
-static PROFILE_BUFFER bool notice_pending;
+/* What the profile commands keep between requests. */
+static PROFILE_BUFFER struct {
+    /* A3 caches one block by kind. The slot in each reply is read live, so a
+     * slot change can label later pages of the old block with the new slot.
+     * refresh() fills it; kind and size mean something only while valid is
+     * set. */
+    struct {
+        uint8_t data[MAPPING_CAPACITY];
+        uint16_t size;
+        CurrentRecord kind;
+        bool valid;
+    } read;
+    /* Set by notify_mapping(), cleared when send_mapping_notice() posts the
+     * list. */
+    bool notice_pending;
+} profiles;
 
 /* A3 and A4 answer in a layout of their own, not build_reply()'s: the
  * operation comes back first and the live slot rides along. */
@@ -359,15 +361,15 @@ static void send_digest(uint8_t *reply, ReplyStatus error, uint8_t kind, uint16_
 
 static uint16_t refresh(uint8_t kind)
 {
-    uint16_t size = get_snapshot(kind, read_cache.data, sizeof(read_cache.data));
+    uint16_t size = get_snapshot(kind, profiles.read.data, sizeof(profiles.read.data));
     if (!size) {
-        read_cache.valid = false;
-        read_cache.size = 0;
+        profiles.read.valid = false;
+        profiles.read.size = 0;
         return 0;
     }
-    read_cache.valid = true;
-    read_cache.kind = kind;
-    read_cache.size = size;
+    profiles.read.valid = true;
+    profiles.read.kind = kind;
+    profiles.read.size = size;
     return size;
 }
 
@@ -379,14 +381,14 @@ static void read_digest(const uint8_t *data, uint8_t *reply)
         send_digest(reply, REPLY_FAILED, kind, 0, 0);
         return;
     }
-    uint32_t crc = crc32(read_cache.data, total);
+    uint32_t crc = crc32(profiles.read.data, total);
     send_digest(reply, REPLY_OK, kind, total, crc);
 }
 
 /* Page zero starts a new snapshot. Later pages read the same copy. */
 static bool ensure_snapshot(uint8_t kind, uint8_t index)
 {
-    if (!index || !read_cache.valid || read_cache.kind != kind)
+    if (!index || !profiles.read.valid || profiles.read.kind != kind)
         return refresh(kind) != 0;
 
     return true;
@@ -405,7 +407,7 @@ static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t 
             send_page(reply, REPLY_FAILED, kind, 0, index, NULL, 0);
             return REPORT_SIZE;
         }
-        uint16_t total = read_cache.size;
+        uint16_t total = profiles.read.size;
         uint16_t offset = index * count;
         if (offset >= total) {
             send_page(reply, REPLY_BAD_LENGTH, kind, total, index, NULL, 0);
@@ -414,7 +416,7 @@ static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t 
         uint16_t remaining = total - offset;
         if (count > remaining)
             count = remaining;
-        send_page(reply, REPLY_OK, kind, total, index, read_cache.data + offset, count);
+        send_page(reply, REPLY_OK, kind, total, index, profiles.read.data + offset, count);
         return REPORT_SIZE;
     }
     if (size == 2 && data[0] == READ_DIGEST) {
@@ -436,14 +438,14 @@ void register_profile_commands(void)
 
 void notify_mapping(void)
 {
-    notice_pending = true;
+    profiles.notice_pending = true;
 }
 
 void send_mapping_notice(void)
 {
-    if (!notice_pending)
+    if (!profiles.notice_pending)
         return;
-    notice_pending = false;
+    profiles.notice_pending = false;
     uint8_t frame[REPORT_SIZE];
     profile_reply(frame);
     post_frame(0, frame, 1);
