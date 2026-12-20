@@ -5,7 +5,6 @@
 
 void init_sleep(void);
 void reset_inactivity(void);
-void reset_sleep_timer(void);
 void activity_update(const Inputs *inputs);
 void link_changed(uint8_t mode, uint8_t transport, uint8_t old_link, uint8_t new_link);
 void cancel_disconnect(void);
