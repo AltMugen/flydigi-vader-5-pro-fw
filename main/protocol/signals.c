@@ -3,55 +3,73 @@
 #include "protocol/keyboard.h"
 #include "protocol/transport.h"
 #include "protocol/companion.h"
+#include <stdbool.h>
 #include <stddef.h>
 
-static uint8_t pairing, connected, menu_home, factory;
-static uint8_t result, calibration_error, coverage, centered, gyro_calibrated;
+/* What other modules asked the protocol to send. A signal_*() call raises a
+ * flag; process_signals() sends what is raised in the protocol tick and
+ * lowers it. */
+static struct {
+    bool pairing;
+    bool connected;
+    bool menu_home;
+    bool factory;
+    /* The outcome of the factory calibration, as signal_factory_result() got
+     * it, kept until the frame goes out. */
+    uint8_t result, calibration_error, coverage, centered, gyro_calibrated;
+} signals;
 
 void signal_pairing(void)
 {
-    pairing = 1;
+    signals.pairing = true;
 }
 
 void signal_connected(void)
 {
-    connected = 1;
+    signals.connected = true;
 }
 
 void signal_menu_home(void)
 {
-    menu_home = 1;
+    signals.menu_home = true;
 }
 
 void signal_factory_result(uint8_t status, uint8_t error, uint8_t covered, uint8_t centered_axes,
                            uint8_t gyro_ready)
 {
-    result = status;
-    calibration_error = error;
-    coverage = covered;
-    centered = centered_axes;
-    gyro_calibrated = gyro_ready;
-    factory = 1;
+    signals.result = status;
+    signals.calibration_error = error;
+    signals.coverage = covered;
+    signals.centered = centered_axes;
+    signals.gyro_calibrated = gyro_ready;
+    signals.factory = true;
 }
 
 void process_signals(void)
 {
-    if (pairing) {
-        pairing = 0;
+    if (signals.pairing) {
+        signals.pairing = false;
         send_pairing_request();
     }
-    if (connected) {
-        connected = 0;
+    if (signals.connected) {
+        signals.connected = false;
         send_resolution();
     }
-    if (menu_home) {
-        menu_home = 0;
+    if (signals.menu_home) {
+        signals.menu_home = false;
         start_website_shortcut();
     }
-    if (factory) {
+    if (signals.factory) {
         uint8_t frame[REPORT_SIZE];
-        uint8_t data[] = {2, 2, calibration_error, 1, coverage, centered, gyro_calibrated};
-        factory = 0;
+        uint8_t data[] = {2,
+                          2,
+                          signals.calibration_error,
+                          1,
+                          signals.coverage,
+                          signals.centered,
+                          signals.gyro_calibrated};
+        uint8_t result = signals.result;
+        signals.factory = false;
         build_reply(CMD_FACTORY, result, result ? NULL : data, result ? 0 : sizeof(data), frame);
         post_frame(0, frame, 1);
     }
