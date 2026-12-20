@@ -1,7 +1,19 @@
 #include "mapping/hid_report.h"
 #include <stdbool.h>
 
-static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;
+enum {
+    REPORT_KEYS = 3,   /* key slots in the keyboard report */
+    MOUSE_BUTTONS = 5, /* mouse buttons the report carries */
+    /* MediaResult.code: 0..7 are bits of the consumer report. 8..12 and
+     * 100..112 are bits of the system report, the second range counted from
+     * bit 0. */
+    CONSUMER_CODES = 8,
+    SYSTEM_DIRECT_LAST = 12,
+    SYSTEM_FIRST = 100,
+    SYSTEM_LAST = 112
+};
+
+static uint8_t last_modifiers, last_keys[REPORT_KEYS], last_mouse, last_system;
 static uint8_t last_media = UINT8_MAX;
 
 static inline int pending_release(void)
@@ -28,22 +40,22 @@ static inline int8_t clip_wheel(int wheel)
 static inline uint8_t mouse_buttons(const uint8_t *buttons)
 {
     uint8_t mask = 0;
-    for (unsigned i = 0; i < 5; ++i) {
+    for (unsigned i = 0; i < MOUSE_BUTTONS; ++i) {
         if (buttons[i])
             mask |= 1u << i;
     }
 
     /* Some actions put a single packed mask in the first byte. */
     if (mask == 1 && buttons[0] > 1 && !buttons[1] && !buttons[2] && !buttons[3] && !buttons[4])
-        mask = buttons[0] & 31;
+        mask = buttons[0] & ((1u << MOUSE_BUTTONS) - 1);
     return mask;
 }
 
 static inline uint16_t system_code(uint8_t code)
 {
-    if (code >= 100 && code <= 112)
-        return 1u << (code - 100);
-    if (code >= 8 && code <= 12)
+    if (code >= SYSTEM_FIRST && code <= SYSTEM_LAST)
+        return 1u << (code - SYSTEM_FIRST);
+    if (code >= CONSUMER_CODES && code <= SYSTEM_DIRECT_LAST)
         return 1u << code;
     return 0;
 }
@@ -57,7 +69,7 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
     uint8_t code = result->media.code;
 
     if (result->has_media && code != UINT8_MAX) {
-        if (code < 8) {
+        if (code < CONSUMER_CODES) {
             uint8_t key = 1u << code;
             if (key) {
                 out->consumer_keys = key;
@@ -111,10 +123,10 @@ void make_reports(KeyboardMouse *out, const MappingResult *result)
         out->system_keys = 0;
 
         uint8_t modifiers = 0;
-        uint8_t keys[3] = {0, 0, 0};
+        uint8_t keys[REPORT_KEYS] = {0, 0, 0};
         if (has_keyboard) {
             modifiers = result->keyboard.modifiers;
-            for (uint8_t i = 0; i < 3 && i < result->keyboard.count; ++i)
+            for (uint8_t i = 0; i < REPORT_KEYS && i < result->keyboard.count; ++i)
                 keys[i] = result->keyboard.keys[i];
         }
         if (previous_keys() || has_keyboard) {

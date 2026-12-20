@@ -1,6 +1,8 @@
 #include "mapping/buttons.h"
 #include "mapping/config.h"
 
+enum { LONG_PRESS_MS = 300 };
+
 void reset_button(ButtonState *button)
 {
     if (button)
@@ -95,7 +97,7 @@ int update_gesture(const MappingConfig *config, ButtonState *button, uint8_t key
         case FIRST_DOWN:
             if (down) {
                 /* This test uses a fixed threshold even if hold_ms differs. */
-                if (layer.keys[key].long_press && time - button->since >= 300) {
+                if (layer.keys[key].long_press && time - button->since >= LONG_PRESS_MS) {
                     button->gesture = LONG_PRESS;
                     break;
                 }

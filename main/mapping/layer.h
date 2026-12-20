@@ -19,6 +19,21 @@ enum {
     FEATURE_STICKS = 128
 };
 
+/* MappingLayer.actions: the kinds of action a layer binds. */
+enum {
+    BINDS_BUTTON = 1u << 0,
+    BINDS_KEY = 1u << 1,
+    BINDS_MOUSE = 1u << 2,
+    BINDS_MEDIA = 1u << 3,
+    BINDS_TURBO = 1u << 4,
+    BINDS_LAYER = 1u << 5, /* ACTION_SHIFT or ACTION_LAYER */
+    BINDS_MACRO = 1u << 6,
+    BINDS_POINTER = 1u << 7, /* ACTION_MOVE or ACTION_SCROLL */
+    BINDS_STICK = 1u << 8,
+    BINDS_TRIGGER = 1u << 9,
+    BINDS_MOTION = 1u << 10
+};
+
 typedef struct {
     uint8_t when;
     Action action;

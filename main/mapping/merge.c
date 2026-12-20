@@ -7,8 +7,11 @@
 
 enum {
     GAMEPAD_BUTTONS = (1u << GAMEPAD_KEYS) - 1,
-    EXTENDED_ACTIONS = (1u << 1) | (1u << 2) | (1u << 3) | (1u << 7) | (1u << 8) | (1u << 9) |
-        (1u << 10)
+    /* Actions whose output is more than a gamepad button. */
+    EXTENDED_ACTIONS = BINDS_KEY | BINDS_MOUSE | BINDS_MEDIA | BINDS_POINTER | BINDS_STICK |
+        BINDS_TRIGGER | BINDS_MOTION,
+    /* A stick action gives a signed byte; the frame carries 16 bits. */
+    STICK_ACTION_SCALE = 256
 };
 
 static inline int has_output(const MappingResult *result)
@@ -22,12 +25,12 @@ static inline int has_output(const MappingResult *result)
 static inline void apply_overrides(MappingResult *out)
 {
     if (out->force_left) {
-        out->sticks[0] = (int16_t)(out->analog.left_stick[0] * 256);
-        out->sticks[1] = (int16_t)(out->analog.left_stick[1] * 256);
+        out->sticks[0] = (int16_t)(out->analog.left_stick[0] * STICK_ACTION_SCALE);
+        out->sticks[1] = (int16_t)(out->analog.left_stick[1] * STICK_ACTION_SCALE);
     }
     if (out->force_right) {
-        out->sticks[2] = (int16_t)(out->analog.right_stick[0] * 256);
-        out->sticks[3] = (int16_t)(out->analog.right_stick[1] * 256);
+        out->sticks[2] = (int16_t)(out->analog.right_stick[0] * STICK_ACTION_SCALE);
+        out->sticks[3] = (int16_t)(out->analog.right_stick[1] * STICK_ACTION_SCALE);
     }
     if (out->force_lt)
         out->lt = out->analog.left_trigger;

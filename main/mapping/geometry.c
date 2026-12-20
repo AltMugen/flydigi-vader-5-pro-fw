@@ -2,6 +2,30 @@
 #include "mapping/zones.h"
 #include <stdlib.h>
 
+/* StickZones.mode and StickZone.sector. The wide mode lets neighbouring
+ * directions overlap, so a diagonal presses both. */
+enum { FOUR_WAY, EIGHT_WAY, FOUR_WAY_WIDE };
+enum {
+    SECTOR_UP,
+    SECTOR_DOWN,
+    SECTOR_LEFT,
+    SECTOR_RIGHT,
+    SECTOR_UP_LEFT,
+    SECTOR_UP_RIGHT,
+    SECTOR_DOWN_LEFT,
+    SECTOR_DOWN_RIGHT
+};
+
+/* |y| / |x| scaled by 1000: the tangents of 22.5, 45 and 67.5 degrees, and the
+ * value used when x is zero. */
+enum {
+    SLOPE_22 = 404,
+    SLOPE_45 = 1000,
+    SLOPE_67 = 2356,
+    SLOPE_SCALE = 1000,
+    SLOPE_VERTICAL = 10000
+};
+
 uint16_t zone_threshold(uint16_t value, uint16_t previous, uint16_t margin, uint16_t maximum)
 {
     if (value > (uint32_t)previous + margin) {
@@ -39,55 +63,55 @@ _Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
 
     uint16_t ax = abs(x);
     uint16_t ay = abs(y);
-    /* Slopes are scaled by 1000. Border directions can match two sectors. */
-    int slope = ax ? ay * 1000 / ax : 10000;
+    /* Border directions can match two sectors. */
+    int slope = ax ? ay * SLOPE_SCALE / ax : SLOPE_VERTICAL;
     switch (mode) {
         default:
             switch (sector) {
-                case 0:
-                    return y > 0 && slope >= 1000;
-                case 1:
-                    return y <= 0 && slope >= 1000;
-                case 2:
-                    return x <= 0 && slope <= 1000;
-                case 3:
-                    return x > 0 && slope <= 1000;
+                case SECTOR_UP:
+                    return y > 0 && slope >= SLOPE_45;
+                case SECTOR_DOWN:
+                    return y <= 0 && slope >= SLOPE_45;
+                case SECTOR_LEFT:
+                    return x <= 0 && slope <= SLOPE_45;
+                case SECTOR_RIGHT:
+                    return x > 0 && slope <= SLOPE_45;
                 default:
                     break;
             }
             break;
-        case 1:
+        case EIGHT_WAY:
             switch (sector) {
-                case 0:
-                    return y > 0 && slope >= 2356;
-                case 1:
-                    return y <= 0 && slope >= 2356;
-                case 2:
-                    return x <= 0 && slope <= 404;
-                case 3:
-                    return x > 0 && slope <= 404;
-                case 4:
-                    return x <= 0 && y > 0 && slope >= 404 && slope <= 2356;
-                case 5:
-                    return x > 0 && y > 0 && slope >= 404 && slope <= 2356;
-                case 6:
-                    return x <= 0 && y <= 0 && slope >= 404 && slope <= 2356;
-                case 7:
-                    return x > 0 && y <= 0 && slope >= 404 && slope <= 2356;
+                case SECTOR_UP:
+                    return y > 0 && slope >= SLOPE_67;
+                case SECTOR_DOWN:
+                    return y <= 0 && slope >= SLOPE_67;
+                case SECTOR_LEFT:
+                    return x <= 0 && slope <= SLOPE_22;
+                case SECTOR_RIGHT:
+                    return x > 0 && slope <= SLOPE_22;
+                case SECTOR_UP_LEFT:
+                    return x <= 0 && y > 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
+                case SECTOR_UP_RIGHT:
+                    return x > 0 && y > 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
+                case SECTOR_DOWN_LEFT:
+                    return x <= 0 && y <= 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
+                case SECTOR_DOWN_RIGHT:
+                    return x > 0 && y <= 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
                 default:
                     break;
             }
             break;
-        case 2:
+        case FOUR_WAY_WIDE:
             switch (sector) {
-                case 0:
-                    return y > 0 && slope >= 404;
-                case 1:
-                    return y <= 0 && slope >= 404;
-                case 2:
-                    return x <= 0 && slope <= 2356;
-                case 3:
-                    return x > 0 && slope <= 2356;
+                case SECTOR_UP:
+                    return y > 0 && slope >= SLOPE_22;
+                case SECTOR_DOWN:
+                    return y <= 0 && slope >= SLOPE_22;
+                case SECTOR_LEFT:
+                    return x <= 0 && slope <= SLOPE_67;
+                case SECTOR_RIGHT:
+                    return x > 0 && slope <= SLOPE_67;
                 default:
                     break;
             }

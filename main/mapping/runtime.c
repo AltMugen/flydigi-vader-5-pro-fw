@@ -6,14 +6,17 @@
 
 MappingRuntime runtime;
 
-/* Analog triggers have separate press and release thresholds. */
+/* An analog trigger counts as a key. It has separate press and release
+ * thresholds, on the 10-bit scale of MappingInput. */
+enum { TRIGGER_PRESS = 560, TRIGGER_RELEASE = 464 };
+
 static _Bool left_down, right_down;
 
 static inline _Bool trigger_down(uint16_t value, _Bool *down)
 {
-    if (value >= 560)
+    if (value >= TRIGGER_PRESS)
         *down = 1;
-    else if (value <= 464)
+    else if (value <= TRIGGER_RELEASE)
         *down = 0;
     return *down;
 }

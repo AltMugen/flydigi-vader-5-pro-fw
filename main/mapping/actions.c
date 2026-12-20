@@ -225,19 +225,23 @@ int release_action(MappingRuntime *rt, const Action *action)
     return 1;
 }
 
+/* A move action gives its speed in twentieths of a count per sample. The
+ * remainder stays in the sum for the next sample. */
+enum { MOVE_UNITS_PER_COUNT = 20 };
+
 int8_t mouse_delta(int16_t *sum, int8_t delta)
 {
     if (delta) {
         *sum = (int16_t)(*sum + delta);
         int16_t steps = 0;
-        if (*sum >= 20) {
+        if (*sum >= MOVE_UNITS_PER_COUNT) {
             do {
-                *sum -= 20;
+                *sum -= MOVE_UNITS_PER_COUNT;
                 ++steps;
-            } while (*sum >= 20);
+            } while (*sum >= MOVE_UNITS_PER_COUNT);
         } else {
-            while (*sum <= -20) {
-                *sum += 20;
+            while (*sum <= -MOVE_UNITS_PER_COUNT) {
+                *sum += MOVE_UNITS_PER_COUNT;
                 --steps;
             }
         }

@@ -5,6 +5,10 @@
 
 enum { TURBO_IDLE, TURBO_DOWN, TURBO_UP };
 
+/* Turbo.interval counts units of 10 ms; the button is down for one interval
+ * and up for the next. */
+enum { TURBO_INTERVAL_MS = 10 };
+
 static void start_turbo(uint8_t key, uint16_t interval, MappingRuntime *rt)
 {
     if (!rt)
@@ -15,7 +19,7 @@ static void start_turbo(uint8_t key, uint16_t interval, MappingRuntime *rt)
             turbo->button = key;
             turbo->interval = interval ? interval : 1;
             turbo->phase = TURBO_DOWN;
-            turbo->remaining = turbo->interval * 10;
+            turbo->remaining = turbo->interval * TURBO_INTERVAL_MS;
             hold_button(rt, key);
             return;
         }
@@ -36,11 +40,11 @@ void run_turbo(MappingRuntime *rt, uint32_t elapsed)
             turbo->remaining = 0;
             if (turbo->phase == TURBO_DOWN) {
                 turbo->phase = TURBO_UP;
-                turbo->remaining = turbo->interval * 10;
+                turbo->remaining = turbo->interval * TURBO_INTERVAL_MS;
                 release_button(rt, turbo->button);
             } else if (turbo->phase == TURBO_UP) {
                 turbo->phase = TURBO_DOWN;
-                turbo->remaining = turbo->interval * 10;
+                turbo->remaining = turbo->interval * TURBO_INTERVAL_MS;
                 hold_button(rt, turbo->button);
             }
         }

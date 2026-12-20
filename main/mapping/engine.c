@@ -9,6 +9,9 @@
 #include "base/buttons.h"
 #include <stdbool.h>
 
+/* What the engine runs with until a mapping is loaded. */
+enum { DEFAULT_VERSION = 5, DEFAULT_HOLD_MS = 300, DEFAULT_DOUBLE_MS = 200 };
+
 static uint8_t ready;
 
 int engine_init(void)
@@ -18,9 +21,9 @@ int engine_init(void)
     memset(&runtime, 0, sizeof runtime);
     runtime_init(&runtime);
     memset(&mapping_config, 0, sizeof mapping_config);
-    mapping_config.version = 5;
-    mapping_config.hold_ms = 300;
-    mapping_config.double_ms = 200;
+    mapping_config.version = DEFAULT_VERSION;
+    mapping_config.hold_ms = DEFAULT_HOLD_MS;
+    mapping_config.double_ms = DEFAULT_DOUBLE_MS;
     mapping_config.layer_count = 1;
     mapping_config.slot_count = 1;
     clear_layer();

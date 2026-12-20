@@ -32,8 +32,10 @@ void mapping_reload(const MappingRequest *request)
     loaded = 1;
 }
 
+enum { REQUEST_SLOTS = 4 };
+
 typedef struct {
-    MappingRequest items[4];
+    MappingRequest items[REQUEST_SLOTS];
     uint8_t read, write, count;
 } RequestQueue;
 
@@ -41,14 +43,14 @@ static RequestQueue queue;
 
 static inline int enqueue(RequestQueue *q, const MappingRequest *request)
 {
-    if (q->count >= 4)
+    if (q->count >= REQUEST_SLOTS)
         return -1;
     MappingRequest *entry = q->items + q->write;
     entry->action = request->action;
     entry->slot = request->slot;
     entry->record = request->record;
     entry->size = request->size;
-    q->write = (q->write + 1) % 4;
+    q->write = (q->write + 1) % REQUEST_SLOTS;
     ++q->count;
     return 0;
 }
@@ -64,7 +66,7 @@ static inline int dequeue(RequestQueue *q, MappingRequest *request)
     if (!q->count)
         return -1;
     *request = q->items[q->read];
-    q->read = (q->read + 1) % 4;
+    q->read = (q->read + 1) % REQUEST_SLOTS;
     --q->count;
     return 0;
 }
