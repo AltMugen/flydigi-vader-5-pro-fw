@@ -11,7 +11,7 @@ MODEL, STICKS = literal(b"f5.device_id_for_ip"), literal(b"fdg_stick_cal")
 FACTORY, IMU = literal(b"fdg_stick_cal_factory"), literal(b"fdg_imu_cal")
 SLEEP_KEY = sym("sleep_key")
 LOAD_SLEEP, SAVE_SLEEP, WAKE, CLEAR = sym("load_sleep_state"), sym("save_sleep_state"), sym("consume_wake_flag"), sym("clear_sleep_state")
-QUEUE, WRITES = sym("manager"), (sym("manager") + 452)
+QUEUE, WRITES = sym("manager"), sym("manager") + field("SettingsManager.pending")
 SCHEDULE, FLUSH, SAVE = sym("schedule_write"), sym("flush_changes"), sym("save_record")
 
 
@@ -434,14 +434,14 @@ def check_sleep(fw, values):
 def check_changes(fw):
     for i in range(16):
         fw.call(sym("request_slot"), i, i % 4)
-    queued = fw.cpu.mem_read(QUEUE, 451)
+    queued = fw.cpu.mem_read(QUEUE, field("SettingsManager.read") + 3)
     for i in range(16):
         change = queued[field("Change") * i:field("Change") * (i + 1)]
         source = field("Change.source")
         assert change[field("Change.operation")] == 1 and change[source:source + 2] == bytes([i, i % 4])
-    assert queued[448:] == bytes([0, 0, 16])
+    assert queued[field("SettingsManager.read"):] == bytes([0, 0, 16])
     fw.call(sym("request_reset"), 255)
-    assert fw.cpu.mem_read(QUEUE, 451) == queued
+    assert fw.cpu.mem_read(QUEUE, field("SettingsManager.read") + 3) == queued
 
     saves = []
     fw.stub(SAVE, lambda key, data, size: saves.append((key, data, size)), 3)

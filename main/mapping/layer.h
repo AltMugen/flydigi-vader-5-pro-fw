@@ -80,7 +80,6 @@ typedef struct {
             _Bool macros : 1, output : 1, triggers : 1, sticks : 1;
         } enabled;
     };
-    uint8_t reserved[3];
     Activator activators[XMUL_MAX_ACTIVATORS];
     Macro macros[16];
     const Macro *macro_index[16];

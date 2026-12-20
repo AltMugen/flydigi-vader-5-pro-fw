@@ -37,24 +37,6 @@ enum {
     RESET_WITH_CALIBRATION = 0xff
 };
 
-typedef struct {
-    RecordId key;
-    const void *data;
-    uint16_t size, delay;
-    uint8_t active;
-} PendingWrite;
-
-enum { CHANGE_CAPACITY = 16, WRITE_CAPACITY = 8 };
-
-/* Commands enqueue changes. The device task applies them in FIFO order and
- * coalesces delayed flash writes by key. */
-typedef struct {
-    Change queue[CHANGE_CAPACITY];
-    uint8_t read, write, count;
-    PendingWrite pending[WRITE_CAPACITY];
-    bool loading;
-} SettingsManager;
-
 static SettingsManager manager;
 static uint8_t saved_targets[8];
 
