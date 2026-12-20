@@ -3,8 +3,8 @@
 #include "protocol/test_stream.h"
 #include "protocol/command.h"
 #include "protocol/diagnostic_commands.h"
+#include "base/clock.h"
 #include "base/bytes.h"
-#include "driver/delay.h"
 #include <string.h>
 
 /* Where a request keeps its operation and that operation's arguments. */

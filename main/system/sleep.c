@@ -1,4 +1,5 @@
 #include "system/sleep.h"
+#include "base/clock.h"
 #include "system/battery_state.h"
 #include "system/power_state.h"
 #include "system/reboot.h"
@@ -6,7 +7,6 @@
 #include "system/settings.h"
 #include "system/sleep_policy.h"
 #include "system/status.h"
-#include "driver/delay.h"
 #include "driver/pins.h"
 #include "driver/power_pins.h"
 #include "display/indication.h"

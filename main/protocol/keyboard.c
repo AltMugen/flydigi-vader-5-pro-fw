@@ -1,6 +1,6 @@
 /* HID press/release sequence for https://space_station.flydigi.com/ */
+#include "base/clock.h"
 #include "protocol/keyboard.h"
-#include "driver/delay.h"
 #include <string.h>
 
 typedef struct {

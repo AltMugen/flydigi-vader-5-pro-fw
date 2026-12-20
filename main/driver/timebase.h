@@ -1,6 +1,8 @@
 #ifndef MAIN_TIMEBASE_H
 #define MAIN_TIMEBASE_H
 
+/* ticks(), which timebase.c provides for every layer. */
+#include "base/clock.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -17,6 +19,8 @@ typedef enum {
  * it. The main loop clears what the interrupt sets, so those fields are
  * volatile. */
 typedef struct {
+    /* What ticks() returns. Only the interrupt writes it. */
+    volatile uint32_t ticks;
     /* Milliseconds since timebase_take_elapsed() last took them. Stops at the
      * largest value instead of wrapping. */
     volatile uint16_t elapsed;
@@ -27,7 +31,7 @@ typedef struct {
     uint16_t phase;
 } Timebase;
 
-/* Starts the 1 kHz interrupt. */
+/* Starts the 1 kHz interrupt, which ticks() needs as well. */
 void timebase_init(void);
 /* The milliseconds since the last call, and starts counting again from 0. One
  * that ends between the read and the clear is not counted. */

@@ -1,5 +1,4 @@
 #include "driver/timebase.h"
-#include "driver/delay.h"
 #include "driver/tick_timer.h"
 
 enum {
@@ -13,7 +12,7 @@ static void timebase_tick(void)
     if (timebase.elapsed != UINT16_MAX)
         ++timebase.elapsed;
     ++timebase.phase;
-    tick_isr();
+    ++timebase.ticks;
 
     if (timebase.phase % 10 == 0)
         timebase.due[TIMEBASE_10MS] = true;
@@ -31,6 +30,11 @@ void timebase_init(void)
 {
     tick_timer_init(TICK_TIMER_6);
     tick_timer_start(TICK_TIMER_6, TICK_PERIOD_US, timebase_tick);
+}
+
+uint32_t ticks(void)
+{
+    return timebase.ticks;
 }
 
 uint16_t timebase_take_elapsed(void)

@@ -1,5 +1,5 @@
 #include "protocol/rumble.h"
-#include "driver/delay.h"
+#include "base/clock.h"
 #include "haptics/commands.h"
 #include "protocol/command.h"
 #include "protocol/handlers.h"

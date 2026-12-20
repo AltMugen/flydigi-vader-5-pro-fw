@@ -2,8 +2,6 @@
 #include <misc.h>
 
 static struct {
-    /* Milliseconds since timebase_init; the 1 kHz interrupt counts them. */
-    volatile uint32_t ticks;
     /* SysTick counts in a microsecond and in a millisecond, set by delay_init.
      * per_us is kept from the factory image, unused. */
     uint32_t per_us;
@@ -42,14 +40,4 @@ void delay_init(void)
     SysTick_CLKSourceConfig(SysTick_CLKSource_HCLK_Div8);
     state.per_us = 144 / 8;
     state.per_ms = 17380; /* Factory delay count at 144 MHz. */
-}
-
-uint32_t ticks(void)
-{
-    return state.ticks;
-}
-
-void tick_isr(void)
-{
-    ++state.ticks;
 }

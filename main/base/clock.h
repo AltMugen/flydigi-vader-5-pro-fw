@@ -3,9 +3,11 @@
 
 #include <stdint.h>
 
-/* Milliseconds since start, and a blocking wait. The board's tick timer
- * provides both. */
+/* Provided by the board. */
+
+/* Milliseconds since the 1 kHz interrupt started. */
 uint32_t ticks(void);
+/* A blocking wait. Needs no interrupt. */
 void delay_ms(uint32_t ms);
 
 #endif
