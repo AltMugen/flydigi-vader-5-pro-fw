@@ -6,6 +6,15 @@
 
 enum MotionTarget { MOTION_LEFT = 1, MOTION_RIGHT, MOTION_MOUSE };
 
+enum {
+    /* The ratio of the mapped radius to the measured one is Q12. */
+    RADIAL_SHIFT = 12,
+    /* The mouse filter's margin comes from the profile in units of 16. */
+    MARGIN_SHIFT = 4,
+    /* The fastest the gyro moves the cursor in one report, in 1/256 pixel. */
+    MOUSE_SPEED_MAX = INT8_MAX << MOUSE_FRACTION_BITS
+};
+
 static inline int16_t axis_direction(int16_t value, bool invert)
 {
     if (!invert)
@@ -27,9 +36,9 @@ static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp, 
     int32_t dx = 0, dy = 0;
 
     if (radius) {
-        uint32_t scale = ((uint32_t)mapped << 12) / radius;
-        dx = (int32_t)(((int64_t)x * scale) >> 12);
-        dy = (int32_t)(((int64_t)y * scale) >> 12);
+        uint32_t scale = ((uint32_t)mapped << RADIAL_SHIFT) / radius;
+        dx = (int32_t)(((int64_t)x * scale) >> RADIAL_SHIFT);
+        dy = (int32_t)(((int64_t)y * scale) >> RADIAL_SHIFT);
     }
 
     if (invert_x)
@@ -56,7 +65,7 @@ static inline void map_stick(const StickCurve *stick, const AxisPair *input, int
     const Curve *curve = &stick->curve;
     const StickOptions *options = &stick->options;
 
-    if (!options->clamp && curve_is_linear(curve, INT16_MAX, INT16_MAX)) {
+    if (!options->clamp && curve_is_linear(curve, STICK_LEVEL_FULL, STICK_LEVEL_FULL)) {
         *out_x = axis_direction(input->x, options->invert_x);
         *out_y = axis_direction(input->y, options->invert_y);
     } else {
@@ -87,15 +96,17 @@ static inline void apply_trigger(const TriggerCurve *trigger, TriggerState *stat
         return;
 
     const Curve *curve = &trigger->curve;
-    state->output = curve_is_linear(curve, 1023, 1023) ? value : eval_curve(value, curve, 1);
+    state->output = curve_is_linear(curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL)
+                        ? value
+                        : eval_curve(value, curve, 1);
 }
 
 /* Mouse deltas are in 1/256 pixel units until filter_mouse carries them. */
 static inline int32_t mouse_magnitude(uint16_t value, const GyroCurve *gyro, uint8_t *margin)
 {
     uint16_t speed = eval_curve(value, &gyro->curve, 1);
-    if (speed > (INT8_MAX << 8))
-        speed = INT8_MAX << 8;
+    if (speed > MOUSE_SPEED_MAX)
+        speed = MOUSE_SPEED_MAX;
     if (margin)
         *margin = gyro->options.margin;
     return speed;
@@ -122,12 +133,12 @@ static inline void apply_mouse(const GyroCurve *gyro, GyroState *state, int32_t 
     int32_t dx = mouse_speed(x, gyro, NULL);
     uint8_t margin = gyro->options.margin;
     state->dx = filter_mouse(dx, &state->fraction[0], &state->position[0], &state->center[0],
-                             margin ? margin << 4 : 1);
+                             margin ? margin << MARGIN_SHIFT : 1);
 
     /* A zero Y sample reuses the margin read for X. */
     int32_t dy = mouse_speed(y, gyro, &margin);
     state->dy = filter_mouse(dy, &state->fraction[1], &state->position[1], &state->center[1],
-                             margin ? margin << 4 : 1);
+                             margin ? margin << MARGIN_SHIFT : 1);
     state->stick_x = 0;
     state->stick_y = 0;
 }

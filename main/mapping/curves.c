@@ -114,6 +114,10 @@ void select_curve_input(KeyReader read, const MappingInput *input)
     state->active = active;
 }
 
+/* Inside the window the position creeps back to the center by this share of
+ * the margin on each report. The divisor is the factory image's. */
+enum { RECENTER_DIVISOR = 48 };
+
 static bool fits_mouse_report(int32_t pixels)
 {
     if (pixels >= INT8_MIN)
@@ -137,7 +141,7 @@ int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t
         movement = current - edge;
         *center += movement;
     } else {
-        int32_t step = (int32_t)(margin / 48);
+        int32_t step = (int32_t)(margin / RECENTER_DIVISOR);
         step = step > 1 ? step : 1;
         int32_t drift = current - anchor;
         int32_t negative = -step;
@@ -151,8 +155,8 @@ int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t
 
     /* Keep 1/256 pixel units between reports. Discard the carry on saturation. */
     int32_t sum = *fraction + movement;
-    int32_t pixels = sum < 0 ? -((-sum) >> 8) : sum >> 8;
-    *fraction = sum - pixels * 256;
+    int32_t pixels = sum < 0 ? -((-sum) >> MOUSE_FRACTION_BITS) : sum >> MOUSE_FRACTION_BITS;
+    *fraction = sum - pixels * (1 << MOUSE_FRACTION_BITS);
     if (!fits_mouse_report(pixels)) {
         *fraction = 0;
         pixels = pixels < 0 ? INT8_MIN : INT8_MAX;
@@ -164,8 +168,8 @@ static inline void linear_curve(Curve8 *curve)
 {
     curve->start.x = 0;
     curve->start.y = 0;
-    curve->end.x = 255;
-    curve->end.y = 255;
+    curve->end.x = UINT8_MAX;
+    curve->end.y = UINT8_MAX;
     curve->count = 0;
     calc_slopes8(curve);
 }
@@ -205,8 +209,8 @@ void init_motion_curve(GyroCurve *gyro)
     Curve8 raw;
     raw.start.x = 2;
     raw.start.y = 0;
-    raw.end.x = 255;
-    raw.end.y = 255;
+    raw.end.x = UINT8_MAX;
+    raw.end.y = UINT8_MAX;
     raw.count = 0;
     calc_slopes8(&raw);
     setup_motion_curve(&raw, &gyro->curve, gyro->options.target);

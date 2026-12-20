@@ -48,22 +48,22 @@ static inline unsigned index_axes(CurveIndex *index)
 
     if (curves.left.options.enabled) {
         axes |= 1;
-        if (!curve_is_linear(&curves.left.curve, INT16_MAX, INT16_MAX))
+        if (!curve_is_linear(&curves.left.curve, STICK_LEVEL_FULL, STICK_LEVEL_FULL))
             index->custom_axes |= 1;
     }
     if (curves.right.options.enabled) {
         axes |= 2;
-        if (!curve_is_linear(&curves.right.curve, INT16_MAX, INT16_MAX))
+        if (!curve_is_linear(&curves.right.curve, STICK_LEVEL_FULL, STICK_LEVEL_FULL))
             index->custom_axes |= 2;
     }
     if (curves.lt.enabled) {
         axes |= 4;
-        if (!curve_is_linear(&curves.lt.curve, 1023, 1023))
+        if (!curve_is_linear(&curves.lt.curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL))
             index->custom_axes |= 4;
     }
     if (curves.rt.enabled) {
         unsigned active = axes | 8;
-        if (!curve_is_linear(&curves.rt.curve, 1023, 1023))
+        if (!curve_is_linear(&curves.rt.curve, TRIGGER_LEVEL_FULL, TRIGGER_LEVEL_FULL))
             index->custom_axes |= 8;
         return active;
     }
@@ -128,7 +128,7 @@ void index_curves(void)
                 }
             }
             gates.keys = keys;
-            gates.custom = !curve_is_linear(&gyro->curve, 255 << 4, 255 << 7);
+            gates.custom = !curve_is_linear(&gyro->curve, MOTION_RATE_FULL, MOTION_LEVEL_FULL);
         }
     }
 

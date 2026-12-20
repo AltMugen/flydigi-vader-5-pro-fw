@@ -95,6 +95,10 @@ extern CurveProfile curves;
 extern CurveIndex curve_index;
 extern CurveState axes;
 
+/* The gyro's mouse speed and the remainder kept between reports are in
+ * 1/256 pixel. */
+enum { MOUSE_FRACTION_BITS = 8 };
+
 typedef _Bool (*KeyReader)(const MappingInput *input, uint8_t key);
 
 int curves_init(void);

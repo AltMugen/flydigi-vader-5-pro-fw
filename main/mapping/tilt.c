@@ -10,18 +10,29 @@ MotionMapping motion_mapping;
 static int64_t mouse_remainder_x, mouse_remainder_y;
 static uint8_t tilt_previous[2], tilt_latched[2];
 
+enum {
+    /* What the accelerometer reads for one g. */
+    ONE_G = 4096,
+    /* tilt_load.c widens the output bytes of the tilt and mouse curves by
+     * eight bits. */
+    TILT_LEVEL_FULL = UINT8_MAX << 8,
+    /* From the factory image. The top of the mouse curve comes to about 6400
+     * pixels a second. */
+    MOUSE_SPEED_GAIN = 25
+};
+
 static int32_t scale_gyro(const MappingInput *input, uint8_t axis, uint8_t invert)
 {
     /* Tilt is absolute, measured against one g on the accelerometer. */
     int value = axis == 0 ? -input->accel[0] : axis == 1 ? input->accel[1] : input->accel[2];
     uint8_t negative = value < 0;
-    unsigned level = (unsigned)abs(value) * INT16_MAX / 4096;
+    unsigned level = (unsigned)abs(value) * INT16_MAX / ONE_G;
     if (level > INT16_MAX)
         level = INT16_MAX;
     int result = 0;
     const Curve *curve = &motion_mapping.tilt;
     if (level && level >= curve->start.x)
-        result = (int)((uint32_t)eval_curve(level, curve, 1) * INT16_MAX / (255u << 8));
+        result = (int)((uint32_t)eval_curve(level, curve, 1) * INT16_MAX / TILT_LEVEL_FULL);
     return negative != invert ? -result : result;
 }
 
@@ -141,7 +152,7 @@ static bool tilt_active(const MappingInput *input)
 static int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius, uint32_t elapsed,
                                 int64_t *remainder)
 {
-    const int units_per_pixel = 1000 * 256;
+    const int units_per_pixel = 1000 * 256; /* milliseconds, and 1/256 pixel */
     int64_t velocity = (int64_t)axis * speed / radius;
     int64_t sum = velocity * elapsed + *remainder;
     *remainder = sum % units_per_pixel;
@@ -193,7 +204,7 @@ void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
         return;
     }
 
-    uint32_t speed = eval_curve(level, &motion_mapping.mouse, 1) * 25u;
+    uint32_t speed = eval_curve(level, &motion_mapping.mouse, 1) * MOUSE_SPEED_GAIN;
     int32_t dx = integrate_motion(x, speed, radius, elapsed, &mouse_remainder_x);
     int32_t dy = integrate_motion(-y, speed, radius, elapsed, &mouse_remainder_y);
     out->mouse.dx = clamp_mouse_x(out->mouse.dx + dx);

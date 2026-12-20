@@ -12,6 +12,21 @@ enum {
     CURVE_SEGMENTS_MAX = CURVE_NODES_MAX - 1
 };
 
+/* A profile stores curve coordinates as bytes. Each kind of axis widens them
+ * to its own range with a shift, and on a stick or a trigger a byte of 255
+ * means the top of that range and not 255 shifted. */
+enum {
+    STICK_LEVEL_SHIFT = 7,
+    STICK_LEVEL_FULL = INT16_MAX,
+    TRIGGER_LEVEL_SHIFT = 2,
+    TRIGGER_LEVEL_FULL = 1023,
+    /* The gyro curve takes a rate and gives a stick deflection or a mouse
+     * speed. Neither end is rounded up to the top of a range. */
+    MOTION_RATE_SHIFT = 4,
+    MOTION_RATE_FULL = UINT8_MAX << MOTION_RATE_SHIFT,
+    MOTION_LEVEL_FULL = UINT8_MAX << STICK_LEVEL_SHIFT
+};
+
 typedef struct {
     uint8_t x, y;
 } Point8;

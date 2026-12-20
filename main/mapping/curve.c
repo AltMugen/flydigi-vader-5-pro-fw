@@ -80,23 +80,23 @@ void calc_slopes(Curve *curve)
 
 static inline uint16_t stick_level(uint8_t value)
 {
-    return value == UINT8_MAX ? INT16_MAX : value << 7;
+    return value == UINT8_MAX ? STICK_LEVEL_FULL : value << STICK_LEVEL_SHIFT;
 }
 
 static inline uint16_t trigger_level(uint8_t value)
 {
-    return value == UINT8_MAX ? 1023 : value << 2;
+    return value == UINT8_MAX ? TRIGGER_LEVEL_FULL : value << TRIGGER_LEVEL_SHIFT;
 }
 
 void expand_stick_curve(const Curve8 *raw, Curve *curve)
 {
     curve->start.x = stick_level(raw->start.x);
-    curve->start.y = raw->start.y << 7;
+    curve->start.y = raw->start.y << STICK_LEVEL_SHIFT;
     curve->end.y = stick_level(raw->end.y);
     curve->count = raw->count;
     for (uint8_t i = 0; i < raw->count; ++i) {
         curve->points[i].x = stick_level(raw->points[i].x);
-        curve->points[i].y = raw->points[i].y << 7;
+        curve->points[i].y = raw->points[i].y << STICK_LEVEL_SHIFT;
     }
     curve->end.x = stick_level(raw->end.x);
     calc_slopes(curve);
@@ -118,18 +118,18 @@ void expand_trigger_curve(const Curve8 *raw, Curve *curve)
 
 void expand_motion_curve(const Curve8 *raw, Curve *curve)
 {
-    curve->start.x = raw->start.x << 4;
+    curve->start.x = raw->start.x << MOTION_RATE_SHIFT;
     curve->count = raw->count;
 
     unsigned count = raw->count > 2 ? 2 : raw->count;
     for (uint8_t i = 0; i < count; ++i)
-        curve->points[i].x = raw->points[i].x << 4;
-    curve->end.x = raw->end.x << 4;
+        curve->points[i].x = raw->points[i].x << MOTION_RATE_SHIFT;
+    curve->end.x = raw->end.x << MOTION_RATE_SHIFT;
 
-    curve->start.y = raw->start.y << 7;
-    curve->end.y = raw->end.y << 7;
+    curve->start.y = raw->start.y << STICK_LEVEL_SHIFT;
+    curve->end.y = raw->end.y << STICK_LEVEL_SHIFT;
     for (unsigned i = 0; i < count; ++i)
-        curve->points[i].y = raw->points[i].y << 7;
+        curve->points[i].y = raw->points[i].y << STICK_LEVEL_SHIFT;
     calc_slopes(curve);
 }
 
