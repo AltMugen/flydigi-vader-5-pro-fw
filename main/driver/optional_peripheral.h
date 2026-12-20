@@ -1,5 +1,5 @@
-#ifndef MAIN_WAKE_H
-#define MAIN_WAKE_H
+#ifndef MAIN_OPTIONAL_PERIPHERAL_H
+#define MAIN_OPTIONAL_PERIPHERAL_H
 
 #include <stdbool.h>
 #include <stdint.h>

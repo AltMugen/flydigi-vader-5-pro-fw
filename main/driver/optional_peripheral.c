@@ -1,4 +1,4 @@
-#include "protocol/wake.h"
+#include "driver/optional_peripheral.h"
 #include <string.h>
 
 uint8_t wake_checksum(const uint8_t *data, uint16_t size)

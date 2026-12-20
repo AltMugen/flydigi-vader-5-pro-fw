@@ -6,6 +6,7 @@
 #include "base/clock.h"
 #include "base/util.h"
 #include "base/wire.h"
+#include "driver/optional_peripheral.h"
 #include "driver/pins.h"
 #include "driver/power_pins.h"
 #include "driver/reset.h"
@@ -13,7 +14,6 @@
 #include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/transport.h"
-#include "protocol/wake.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -201,7 +201,8 @@ static void select_wake(void)
 }
 
 /* Kept from the factory image, unused: nothing starts SEQUENCE_WAKE. Asks the
- * peripheral of protocol/wake.c for its state; the stub there leaves no reply. */
+ * part of driver/optional_peripheral.c for its state; the stub there leaves no
+ * reply. */
 static bool wake_poll(void)
 {
     uint8_t request[6];
