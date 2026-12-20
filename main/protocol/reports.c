@@ -57,11 +57,6 @@ void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4], uin
     triggers[1] = mapped->rt;
 }
 
-static bool pressed(const Buttons *buttons, enum Button key)
-{
-    return (buttons->bytes[key / 8] & (1u << (key % 8))) != 0;
-}
-
 /* The radio forwards this EE 10 payload to the receiver. Mouse movement
  * starts at an odd offset, so copy the two signed deltas as bytes. */
 typedef struct {
@@ -81,75 +76,64 @@ _Static_assert(offsetof(FullInput, modifiers) == 21, "keyboard");
 _Static_assert(offsetof(FullInput, consumer_keys) == 25, "consumer control");
 _Static_assert(offsetof(FullInput, system_keys) == 26, "system control");
 
+/* FullInput.extra: M1 to M6, Menu and Mode in the low byte, in the order they
+ * have in Buttons. The mouse wheel uses the high byte. */
+static uint16_t extra_buttons(const Buttons *buttons)
+{
+    _Static_assert(GP_M6 == GP_M1 + 5 && GP_MENU == GP_M1 + 6 && GP_MODE == GP_M1 + 7,
+                   "the extra buttons are one byte of the mask");
+    return buttons->mask >> GP_M1 & 0xff;
+}
+
+/* The groups of the keyboard and the mouse that kb has something for. */
+static void add_desktop_groups(FullInput *report, const KeyboardMouse *kb)
+{
+    report->groups |= kb->flags & GROUP_DESKTOP;
+    if (kb->flags & MOUSE) {
+        report->mouse_buttons = kb->mouse_buttons;
+        report->extra |= (uint8_t)kb->wheel << 8;
+        int16_t move[] = {kb->dx, kb->dy};
+        memcpy(report->motion, move, sizeof report->motion);
+        /* A mouse button held without movement centers the sticks. */
+        if (kb->mouse_buttons && !(move[0] | move[1]))
+            memset(report->sticks, 0, sizeof report->sticks);
+    }
+    if (kb->flags & KEYBOARD) {
+        report->modifiers = kb->modifiers;
+        memcpy(report->keys, kb->keys, sizeof report->keys);
+    }
+    if (kb->flags & CONSUMER_CONTROL)
+        report->consumer_keys = kb->consumer_keys;
+    if (kb->flags & SYSTEM_CONTROL)
+        report->system_keys = kb->system_keys;
+}
+
 bool build_xinput(uint8_t *frame, const Inputs *inputs)
 {
     if (!frame || !inputs)
         return false;
-    if (!inputs->controls.mapped.valid)
+    const Controls *controls = &inputs->controls;
+    if (!controls->mapped.valid)
         return false;
     XButtons buttons;
     uint16_t sticks[4], triggers[4];
     convert_xinput(inputs, &buttons, sticks, triggers);
 
-    const Controls *controls = &inputs->controls;
-    const KeyboardMouse *kb = &controls->keyboard;
     FullInput report = {0};
     report.type = INPUT_FULL;
-    report.groups = GROUP_GAMEPAD | (kb->flags & GROUP_DESKTOP);
+    report.groups = GROUP_GAMEPAD;
     report.buttons = buttons.bits;
-
-    /* M1-M6, Menu and Mode occupy the low byte. The wheel uses the high byte. */
-    uint32_t extra = 0;
-    if (pressed(&controls->buttons, GP_M1))
-        extra |= 1;
-    if (pressed(&controls->buttons, GP_M2))
-        extra |= 2;
-    if (pressed(&controls->buttons, GP_M3))
-        extra |= 4;
-    if (pressed(&controls->buttons, GP_M4))
-        extra |= 8;
-    if (pressed(&controls->buttons, GP_M5))
-        extra |= 16;
-    if (pressed(&controls->buttons, GP_M6))
-        extra |= 32;
-    if (pressed(&controls->buttons, GP_MENU))
-        extra |= 64;
-    if (pressed(&controls->buttons, GP_MODE))
-        extra |= 128;
-    report.extra = extra;
+    report.extra = extra_buttons(&controls->buttons);
     report.lt = triggers[0];
     report.rt = triggers[1];
-
     /* This frame carries the original X/Y order of the mapped sticks. */
-    report.sticks[0] = controls->mapped.sticks[0];
-    report.sticks[1] = controls->mapped.sticks[1];
-    report.sticks[2] = controls->mapped.sticks[2];
-    report.sticks[3] = controls->mapped.sticks[3];
-
-    if (kb->flags & MOUSE) {
-        report.mouse_buttons = kb->mouse_buttons;
-        extra |= (uint8_t)kb->wheel << 8;
-        report.extra = extra;
-        int16_t move[] = {kb->dx, kb->dy};
-        memcpy(report.motion, move, sizeof report.motion);
-        if (kb->mouse_buttons && !(move[0] | move[1]))
-            memset(report.sticks, 0, sizeof report.sticks);
-    }
-    if (kb->flags & KEYBOARD) {
-        report.modifiers = kb->modifiers;
-        report.keys[0] = kb->keys[0];
-        report.keys[1] = kb->keys[1];
-        report.keys[2] = kb->keys[2];
-    }
-    if (kb->flags & CONSUMER_CONTROL)
-        report.consumer_keys = kb->consumer_keys;
-    if (kb->flags & SYSTEM_CONTROL)
-        report.system_keys = kb->system_keys;
+    memcpy(report.sticks, controls->mapped.sticks, sizeof report.sticks);
+    add_desktop_groups(&report, &controls->keyboard);
 
     memset(frame, 0, REPORT_SIZE);
     start_frame(frame, CMD_INPUT);
-    memcpy(frame + 3, &report, sizeof(report));
-    frame[REPORT_SIZE - 1] = frame_checksum(frame);
+    memcpy(frame + offsetof(InputFrame, type), &report, sizeof report);
+    finish_frame(frame);
     return true;
 }
 
