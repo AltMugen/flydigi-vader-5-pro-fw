@@ -1,7 +1,6 @@
-#include "defaults.h"
+#include "profile/defaults.h"
+#include "profile/global_config.h"
 #include <stddef.h>
-
-_Static_assert(sizeof(GlobalConfig) == 80, "global configuration");
 
 /* The factory mapping as it sits in flash: one XMUL v8 slot with an empty
  * layer, then the nine curve records. A line is one record. */

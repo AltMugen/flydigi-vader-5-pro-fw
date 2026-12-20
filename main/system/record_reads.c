@@ -12,6 +12,7 @@
 #include "protocol/transfer.h"
 #include "profile/cache.h"
 #include "profile/current.h"
+#include "profile/defaults.h"
 #include "storage/records.h"
 #include <stdbool.h>
 #include <stddef.h>
