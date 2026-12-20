@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
-MotionMapping motion_mapping;
+TiltMapping tilt_mapping;
 static int64_t mouse_remainder_x, mouse_remainder_y;
 static uint8_t tilt_previous[2], tilt_latched[2];
 
@@ -21,7 +21,7 @@ enum {
     MOUSE_SPEED_GAIN = 25
 };
 
-static int32_t scale_gyro(const MappingInput *input, uint8_t axis, uint8_t invert)
+static int32_t tilt_deflection(const MappingInput *input, uint8_t axis, uint8_t invert)
 {
     /* Tilt is absolute, measured against one g on the accelerometer. */
     int value = axis == 0 ? -input->accel[0] : axis == 1 ? input->accel[1] : input->accel[2];
@@ -30,18 +30,18 @@ static int32_t scale_gyro(const MappingInput *input, uint8_t axis, uint8_t inver
     if (level > INT16_MAX)
         level = INT16_MAX;
     int result = 0;
-    const Curve *curve = &motion_mapping.tilt;
+    const Curve *curve = &tilt_mapping.tilt;
     if (level && level >= curve->start.x)
         result = (int)((uint32_t)eval_curve(level, curve, 1) * INT16_MAX / TILT_LEVEL_FULL);
     return negative != invert ? -result : result;
 }
 
-int gyro_mapped(void)
+int tilt_mapped(void)
 {
-    return motion_mapping.tilt_enabled || motion_mapping.mouse_enabled;
+    return tilt_mapping.tilt_enabled || tilt_mapping.mouse_enabled;
 }
 
-void reset_gyro_mapping(void)
+void tilt_reset(void)
 {
     mouse_remainder_y = 0;
     mouse_remainder_x = 0;
@@ -53,7 +53,7 @@ enum { MASK_LT = 1, MASK_RT = 2, MASK_LEFT = 4, MASK_RIGHT = 8 };
 
 void mask_axes(MappingResult *out)
 {
-    uint8_t mask = layer.id < 4 ? motion_mapping.suppressed[layer.id] : 0;
+    uint8_t mask = layer.id < 4 ? tilt_mapping.suppressed[layer.id] : 0;
     if (!layer.lt_enabled || !layer.lt_count)
         mask &= ~MASK_LT;
     if (!layer.rt_enabled || !layer.rt_count)
@@ -62,8 +62,8 @@ void mask_axes(MappingResult *out)
         mask &= ~MASK_LEFT;
     if (!layer.right_enabled || !layer.right || !layer.right->count)
         mask &= ~MASK_RIGHT;
-    if (motion_mapping.mouse_enabled && motion_mapping.exclusive)
-        mask |= motion_mapping.mouse_stick ? MASK_RIGHT : MASK_LEFT;
+    if (tilt_mapping.mouse_enabled && tilt_mapping.exclusive)
+        mask |= tilt_mapping.mouse_stick ? MASK_RIGHT : MASK_LEFT;
     if (mask & MASK_LT)
         out->lt = 0;
     if (mask & MASK_RT)
@@ -98,19 +98,19 @@ static uint16_t mouse_level(uint32_t radius)
 
 static bool has_tilt(void)
 {
-    if (motion_mapping.tilt_enabled)
+    if (tilt_mapping.tilt_enabled)
         return true;
     return false;
 }
 
 static bool tilt_active(const MappingInput *input)
 {
-    if (!motion_mapping.gated)
+    if (!tilt_mapping.gated)
         return true;
     bool active = false;
-    for (uint8_t i = 0; i < motion_mapping.key_count; ++i) {
-        bool down = button_down(input, motion_mapping.key[i]);
-        if (motion_mapping.toggle[i]) {
+    for (uint8_t i = 0; i < tilt_mapping.key_count; ++i) {
+        bool down = button_down(input, tilt_mapping.key[i]);
+        if (tilt_mapping.toggle[i]) {
             if (down && !tilt_previous[i])
                 tilt_latched[i] = !tilt_latched[i];
             active = active || tilt_latched[i];
@@ -124,8 +124,8 @@ static bool tilt_active(const MappingInput *input)
 
 /* Mouse speed uses eight fractional bits. Keep the sub-pixel remainder
  * between frames and discard it when the stick enters the dead zone. */
-static int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius, uint32_t elapsed,
-                                int64_t *remainder)
+static int32_t integrate_mouse(int axis, uint32_t speed, uint32_t radius, uint32_t elapsed,
+                               int64_t *remainder)
 {
     const int units_per_pixel = 1000 * 256; /* milliseconds, and 1/256 pixel */
     int64_t velocity = (int64_t)axis * speed / radius;
@@ -143,28 +143,28 @@ static void apply_tilt(int16_t *axes, int32_t x, int32_t y)
 /* Return the offset of the right stick if the left one was skipped. */
 static unsigned apply_left_tilt(int16_t *axes, int32_t x, int32_t y)
 {
-    if (motion_mapping.stick) {
+    if (tilt_mapping.stick) {
         return 2;
     }
     apply_tilt(axes, x, y);
     return 0;
 }
 
-void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
+void tilt_apply(const MappingInput *input, MappingResult *out, uint32_t elapsed)
 {
     if (has_tilt() && tilt_active(input)) {
-        int32_t x = scale_gyro(input, motion_mapping.axis_x, motion_mapping.invert & 1);
-        int32_t y = scale_gyro(input, motion_mapping.axis_y, (motion_mapping.invert >> 1) & 1);
+        int32_t x = tilt_deflection(input, tilt_mapping.axis_x, tilt_mapping.invert & 1);
+        int32_t y = tilt_deflection(input, tilt_mapping.axis_y, (tilt_mapping.invert >> 1) & 1);
         unsigned offset = apply_left_tilt(out->sticks, x, y);
         if (offset)
             apply_tilt(out->sticks + offset, x, y);
     }
 
-    if (!motion_mapping.mouse_enabled)
+    if (!tilt_mapping.mouse_enabled)
         return;
 
     int x, y;
-    if (motion_mapping.mouse_stick) {
+    if (tilt_mapping.mouse_stick) {
         x = input->sticks[2];
         y = input->sticks[3];
     } else {
@@ -173,15 +173,15 @@ void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)
     }
     uint32_t radius = integer_sqrt((uint32_t)(x * x) + (uint32_t)(y * y));
     uint16_t level = mouse_level(radius);
-    if (!level || level < motion_mapping.mouse.start.x) {
+    if (!level || level < tilt_mapping.mouse.start.x) {
         mouse_remainder_y = 0;
         mouse_remainder_x = 0;
         return;
     }
 
-    uint32_t speed = eval_curve(level, &motion_mapping.mouse, 1) * MOUSE_SPEED_GAIN;
-    int32_t dx = integrate_motion(x, speed, radius, elapsed, &mouse_remainder_x);
-    int32_t dy = integrate_motion(-y, speed, radius, elapsed, &mouse_remainder_y);
+    uint32_t speed = eval_curve(level, &tilt_mapping.mouse, 1) * MOUSE_SPEED_GAIN;
+    int32_t dx = integrate_mouse(x, speed, radius, elapsed, &mouse_remainder_x);
+    int32_t dy = integrate_mouse(-y, speed, radius, elapsed, &mouse_remainder_y);
     /* clamp_mouse() takes 16 bits, and a long frame can give more. */
     out->mouse.dx = clamp_mouse(clamp_axis(out->mouse.dx + dx));
     out->mouse.dy = clamp_mouse(clamp_axis(out->mouse.dy + dy));

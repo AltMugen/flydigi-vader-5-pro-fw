@@ -1,5 +1,6 @@
 #include "mapping/curves.h"
 #include "mapping/layer.h"
+#include "mapping/tilt.h"
 
 static inline void layout_curves(void)
 {
@@ -67,4 +68,7 @@ static inline void layout_curves(void)
     OFFSET(MappingResult, sticks);
     SIZE(Point);
     SIZE(Point8);
+    SIZE(TiltMapping);
+    OFFSET(TiltMapping, mouse);
+    OFFSET(TiltMapping, tilt);
 }

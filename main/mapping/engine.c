@@ -61,7 +61,7 @@ static bool controls_idle(const MappingInput *input)
 /* An apparently neutral frame may still advance a macro or release a key. */
 static bool can_skip_frame(const MappingInput *input)
 {
-    if (gyro_mapped())
+    if (tilt_mapped())
         return false;
     if (!input->buttons)
         return controls_idle(input);
@@ -89,7 +89,7 @@ int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed)
     sample_keys(input);
     apply_curves(input, out, elapsed);
     process_actions(input, out, elapsed);
-    map_gyro(input, out, elapsed);
+    tilt_apply(input, out, elapsed);
     return 0;
 }
 

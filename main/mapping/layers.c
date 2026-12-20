@@ -41,7 +41,7 @@ void reset_actions(const MappingConfig *config, MappingRuntime *rt, MappingResul
 {
     if (!config || !rt)
         return;
-    reset_gyro_mapping();
+    tilt_reset();
     reset_zones(&rt->zones);
     reset_macros(config, rt);
     clear_turbo(rt);

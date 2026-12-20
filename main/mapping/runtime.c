@@ -64,7 +64,7 @@ void runtime_init(MappingRuntime *rt)
 
 void runtime_reset(MappingRuntime *rt)
 {
-    reset_gyro_mapping();
+    tilt_reset();
     clear_events(&rt->events);
     rt->held = 0;
     rt->buttons = 0;

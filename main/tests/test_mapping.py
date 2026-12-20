@@ -345,7 +345,7 @@ def check_macros(fw):
 def check_engine(fw):
     runtime, config = sym("runtime"), sym("mapping_config")
     calls = []
-    fw.stub(sym("reset_gyro_mapping"), lambda: None, 0)
+    fw.stub(sym("tilt_reset"), lambda: None, 0)
     fw.stub(sym("clear_layer"), lambda: calls.append("clear"), 0)
     fw.stub(sym("curves_init"), lambda: calls.append("curves"), 0)
     fw.stub(sym("load_mapping"), lambda cfg, data, size: int(size == 24 and cfg == config), 3)
@@ -443,9 +443,9 @@ def check_engine_step(fw):
 
     calls = []
     mapped = 0
-    fw.stub(sym("gyro_mapped"), lambda: mapped, 0)
+    fw.stub(sym("tilt_mapped"), lambda: mapped, 0)
     fw.stub(sym("sample_keys"), lambda data: calls.append(("keys", data)), 1)
-    for address, stage in [(sym("apply_curves"), "curves"), (sym("process_actions"), "actions"), (sym("map_gyro"), "gyro")]:
+    for address, stage in [(sym("apply_curves"), "curves"), (sym("process_actions"), "actions"), (sym("tilt_apply"), "tilt")]:
         fw.stub(address, lambda *args, stage=stage: calls.append((stage, *args)), 3)
 
     def tick(address, active):
@@ -456,7 +456,7 @@ def check_engine_step(fw):
         fw.cpu.mem_write(address, b"\0")
         if active:
             assert calls == [("keys", frame)] + [
-                (stage, frame, result, 17) for stage in ("curves", "actions", "gyro")
+                (stage, frame, result, 17) for stage in ("curves", "actions", "tilt")
             ]
         else:
             assert not calls and fw.cpu.mem_read(result, 66) == bytes(66)

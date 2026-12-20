@@ -6,7 +6,7 @@ from pathlib import Path
 from test_command import BUFFER, Firmware
 from elf import field, sym
 
-MOTION = sym("motion_mapping")
+TILT = sym("tilt_mapping")
 CURVE_STATE = sym("curve_state")
 CURVE_INDEX = sym("curve_index")
 CURVES = sym("curves")
@@ -482,32 +482,32 @@ def check_motion_output(fw):
         return speed << 8
 
     fw.stub(sym("eval_curve"), evaluate, 3)
-    fw.call(sym("reset_gyro_mapping"))
+    fw.call(sym("tilt_reset"))
     fw.cpu.mem_write(frame + field("MappingInput.accel"), struct.pack("<3h", 4096, -4096, 0))
     speed = 255
     # Key 1 toggles tilt on a rising edge, key 2 enables it while held.
     for stick in (0, 1):
-        fw.cpu.mem_write(MOTION, bytes([1, 0, 1, stick, 1, 0, 0, 0, 1, 2, 1, 0, 1, 2]))
+        fw.cpu.mem_write(TILT, bytes([1, 0, 1, stick, 1, 0, 0, 0, 1, 2, 1, 0, 1, 2]))
         for buttons, active in [(0, 0), (2, 1), (2, 1), (0, 1), (2, 0), (4, 1), (0, 0)]:
             samples.clear()
             fw.cpu.mem_write(frame + field("MappingInput.buttons"), struct.pack("<I", buttons))
             axes = [10, -10, 20, -20]
             fw.cpu.mem_write(sticks, struct.pack("<4h", *axes))
-            fw.call(sym("map_gyro"), frame, out, 1)
+            fw.call(sym("tilt_apply"), frame, out, 1)
             if active:
                 axes[2 * stick:2 * stick + 2] = [32767, -32768]
             assert list(struct.unpack("<4h", fw.cpu.mem_read(sticks, 8))) == axes
-            assert samples == [(32767, MOTION + 20)] * (active * 2)
+            assert samples == [(32767, TILT + field("TiltMapping.tilt"))] * (active * 2)
 
     def move(x, y, elapsed, expected):
         fw.cpu.mem_write(frame + field("MappingInput.sticks"), struct.pack("<4h", 0, 0, x, y))
         fw.cpu.mem_write(out, bytes(field("MappingResult")))
-        fw.call(sym("map_gyro"), frame, out, elapsed)
+        fw.call(sym("tilt_apply"), frame, out, elapsed)
         assert struct.unpack("<bb", fw.cpu.mem_read(out + field("MappingResult.mouse.dx"), 2)) == expected
         assert fw.cpu.mem_read(out + field("MappingResult.has_mouse"), 1)[0] == any(expected)
 
-    fw.cpu.mem_write(MOTION, bytes([0, 0, 0, 0, 0, 1, 1]))
-    fw.cpu.mem_write(MOTION + 52, struct.pack("<H", 100))
+    fw.cpu.mem_write(TILT, bytes([0, 0, 0, 0, 0, 1, 1]))
+    fw.cpu.mem_write(TILT + field("TiltMapping.mouse"), struct.pack("<H", 100))
     speed = 1
     move(100, 0, 20, (0, 0))
     move(100, 0, 20, (1, 0))
@@ -517,7 +517,7 @@ def check_motion_output(fw):
     move(0, 100, 20, (0, -1))
     speed = 255
     move(-32768, -32768, 100, (-128, 127))
-    assert samples[-1] == (32767, MOTION + 52)
+    assert samples[-1] == (32767, TILT + field("TiltMapping.mouse"))
     print("Tilt gates, stick saturation, signed mouse fractions and dead zone reset passed")
 
 
@@ -534,8 +534,8 @@ def check_motion(fw):
         return fw.call(sym("load_gyro_mappings"), BUFFER, 0, len(data), version, 2)
 
     assert load(tilt + mouse + mask + end)
-    assert fw.call(sym("gyro_mapped"))
-    config = fw.cpu.mem_read(MOTION, 84)
+    assert fw.call(sym("tilt_mapped"))
+    config = fw.cpu.mem_read(TILT, field("TiltMapping"))
     assert config[:18] == bytes([1, 0, 1, 1, 3, 1, 1, 1, 1, 2, 0, 1, 2, 23, 7, 0, 0, 0])
     for item in (tilt, mouse, mask):
         assert not load(item + item + end)
@@ -544,7 +544,7 @@ def check_motion(fw):
     for data in [end + end, tilt + end + b"\0", bytes([35, 3, 2, 7, 7]) + end,
                  bytes([35, 3, 0, 4, 7]) + end, tilt[:-1] + b"\x18" + end]:
         assert not load(data)
-        assert fw.cpu.mem_read(MOTION, 84) == config
+        assert fw.cpu.mem_read(TILT, field("TiltMapping")) == config
 
     # Indicate two trigger zones, a left stick zone and exclusive right-stick mouse.
     fw.cpu.mem_write(LAYER + field("MappingLayer.lt_enabled"),
@@ -558,8 +558,8 @@ def check_motion(fw):
     fw.call(sym("mask_axes"), output)
     assert struct.unpack("<4hHHH", fw.cpu.mem_read(output, 14)) == (-11, 12, 0, 0, 5, 0, 0)
     assert load(end, version=9)
-    assert not fw.call(sym("gyro_mapped"))
-    assert fw.cpu.mem_read(MOTION, 84) == bytes(84)
+    assert not fw.call(sym("tilt_mapped"))
+    assert fw.cpu.mem_read(TILT, field("TiltMapping")) == bytes(field("TiltMapping"))
     print("Motion records, duplicate and truncated tags, layer masks and legacy reset passed")
 
 

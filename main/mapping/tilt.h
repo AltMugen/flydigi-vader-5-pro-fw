@@ -11,14 +11,14 @@ typedef struct {
     uint8_t gated, key_count, toggle[2], key[2];
     uint8_t suppressed[4];
     Curve tilt, mouse;
-} MotionMapping;
+} TiltMapping;
 
 /* Written by the loader in tilt_load.c, read by tilt.c. */
-extern MotionMapping motion_mapping;
+extern TiltMapping tilt_mapping;
 
-int gyro_mapped(void);
-void reset_gyro_mapping(void);
+int tilt_mapped(void);
+void tilt_reset(void);
 void mask_axes(MappingResult *out);
-void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void tilt_apply(const MappingInput *input, MappingResult *out, uint32_t elapsed);
 
 #endif

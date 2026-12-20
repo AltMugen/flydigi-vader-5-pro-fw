@@ -76,7 +76,7 @@ static bool setup_gyro_curve(const uint8_t *data, Curve *curve)
     return true;
 }
 
-static bool load_tilt(const uint8_t *item, unsigned length, MotionMapping *config)
+static bool load_tilt(const uint8_t *item, unsigned length, TiltMapping *config)
 {
     const StoredTilt *stored = (const StoredTilt *)item;
     if (config->tilt_enabled || length != sizeof *stored || stored->axis_x > 2 ||
@@ -105,7 +105,7 @@ static bool load_tilt(const uint8_t *item, unsigned length, MotionMapping *confi
     return true;
 }
 
-static bool load_mouse(const uint8_t *item, unsigned length, MotionMapping *config)
+static bool load_mouse(const uint8_t *item, unsigned length, TiltMapping *config)
 {
     const StoredMouse *stored = (const StoredMouse *)item;
     if (config->mouse_enabled || length != sizeof *stored || stored->stick > 1 ||
@@ -122,7 +122,7 @@ static bool load_mouse(const uint8_t *item, unsigned length, MotionMapping *conf
 /* `masked` remembers the layers that already have a mask: a second one for
  * the same layer refuses the blob. */
 static bool load_mask(const uint8_t *item, unsigned length, uint8_t layers, bool *masked,
-                      MotionMapping *config)
+                      TiltMapping *config)
 {
     const StoredMask *stored = (const StoredMask *)item;
     if (length != sizeof *stored || stored->layer >= layers ||
@@ -137,7 +137,7 @@ static bool load_mask(const uint8_t *item, unsigned length, uint8_t layers, bool
 /* One of each mapping at most. A record with a tag this does not know is
  * stepped over. */
 static bool load_records(const uint8_t *data, uint32_t offset, uint32_t size, uint8_t layers,
-                         MotionMapping *config)
+                         TiltMapping *config)
 {
     bool masked[ARRAY_SIZE(config->suppressed)] = {false};
     for (;;) {
@@ -176,10 +176,10 @@ static bool load_records(const uint8_t *data, uint32_t offset, uint32_t size, ui
 bool load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint32_t version,
                         uint8_t layers)
 {
-    MotionMapping config = {0};
+    TiltMapping config = {0};
     if (xmul_has_motion_mappings(version) && !load_records(data, offset, size, layers, &config))
         return false;
-    motion_mapping = config;
-    reset_gyro_mapping();
+    tilt_mapping = config;
+    tilt_reset();
     return true;
 }
