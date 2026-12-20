@@ -3,8 +3,8 @@
 
 void drive_grips(uint8_t left, uint8_t right)
 {
-    pwm_start(2, 0, left);
-    pwm_start(3, 0, right);
+    pwm_start(2, left);
+    pwm_start(3, right);
 }
 
 void drive_trigger(uint8_t channel, uint16_t duty)

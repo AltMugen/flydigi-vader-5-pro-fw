@@ -128,8 +128,8 @@ def check_mode_switch(fw, ready):
 
     elapsed = 0 if ready else 50
     fw.call(sym("power_init"))
-    fw.call(sym("notify_mode_change"), 4, 1, 2)
-    fw.call(sym("notify_mode_change"), 5, 2, 3)
+    fw.call(sym("notify_mode_change"), 4)
+    fw.call(sym("notify_mode_change"), 5)
     assert fw.call(sym("resume_pending")) == 1
     assert events == [("mode", 4), ("mute", 1)]
     if elapsed:

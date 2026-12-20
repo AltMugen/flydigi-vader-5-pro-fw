@@ -42,13 +42,13 @@ static void run_gamepad(uint16_t elapsed, int companion, int raw)
         companion_reports_update(&inputs);
     } else {
         protocol_update(&inputs);
-        reports_update(elapsed);
+        reports_update();
     }
     feedback_update(elapsed);
     indication_update(elapsed);
     device_update(&inputs);
     power_update(&inputs);
-    sequence_update(&inputs);
+    sequence_update();
 }
 
 void set_startup_stage(uint8_t next)
@@ -137,21 +137,21 @@ void scheduler_step(void)
                 protocol_update(&inputs);
                 haptics_update(&inputs, elapsed);
                 indication_update(elapsed);
-                reports_update(elapsed);
+                reports_update();
                 device_update(&inputs);
                 power_update(&inputs);
                 break;
             case STATE_SEQUENCE: {
                 device_update(&inputs);
                 power_update(&inputs);
-                sequence_update(&inputs);
+                sequence_update();
                 uint8_t outputs = sequence_outputs();
                 if (outputs & 2) {
                     protocol_update(&inputs);
-                    reports_update(elapsed);
+                    reports_update();
                 }
                 if (outputs & 8)
-                    reports_update(elapsed);
+                    reports_update();
                 if (outputs & 4)
                     companion_reports_update(&inputs);
                 break;

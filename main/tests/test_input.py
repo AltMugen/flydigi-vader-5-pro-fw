@@ -106,7 +106,7 @@ def check_mode_switch(fw):
     events = []
     fw.stub(sym("ticks"), lambda: 0, 0)
     fw.stub(sym("link_state"), lambda: BUFFER, 0)
-    fw.stub(sym("notify_mode_change"), lambda target, old, new: events.append((target, old, new)), 3)
+    fw.stub(sym("notify_mode_change"), lambda target: events.append(target), 1)
     fw.call(sym("input_filters_init"))
 
     def sample(mode, count):
@@ -131,7 +131,7 @@ def check_mode_switch(fw):
             sample(mode, 5)
             assert fw.call(sym("stable_mode")) == mode
             target = {1: 1, 2: 6 if link_mode == 6 else 2, 3: 5}.get(mode, link_mode)
-            assert events[total:] == [(target, previous, mode)]
+            assert events[total:] == [target]
             assert fw.call(sym("mode_changes")) == len(events)
             previous = mode
     print("Mode switch debounce, gaps, initial selection and link notifications passed")

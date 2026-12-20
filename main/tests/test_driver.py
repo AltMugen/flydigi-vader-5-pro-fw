@@ -147,7 +147,7 @@ def check_pwm(fw):
         for period in (1, 40000, 65535):
             fw.cpu.mem_write(timer + 44, struct.pack("<H", period))
             for duty in (0, 1, 127, 254, 255, 256, 65535):
-                fw.call(sym("pwm_start"), ch, 0, duty)
+                fw.call(sym("pwm_start"), ch, duty)
                 level = min(255, duty)
                 if ch == 2:
                     level = 255 - level
@@ -273,7 +273,7 @@ def check_imu(fw):
 
 def check_motors(fw):
     calls = []
-    fw.stub(sym("pwm_start"), lambda ch, freq, duty: calls.append((ch, duty)), 3)
+    fw.stub(sym("pwm_start"), lambda ch, duty: calls.append((ch, duty)), 2)
     fw.stub(sym("pwm_stop"), lambda ch: calls.append((ch, None)), 1)
 
     fw.call(sym("drive_grips"), 0, 100)

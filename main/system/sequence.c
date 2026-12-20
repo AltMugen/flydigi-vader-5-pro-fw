@@ -49,7 +49,7 @@ static inline void restart(void)
     board_reset();
 }
 
-void sequence_update(Inputs *inputs)
+void sequence_update(void)
 {
     switch (sequence_stage()) {
         case SEQ_BEGIN: {

@@ -107,7 +107,7 @@ void pwm_stop(uint8_t channel)
     }
 }
 
-void pwm_start(uint8_t channel, uint16_t frequency, uint16_t duty)
+void pwm_start(uint8_t channel, uint16_t duty)
 {
     switch (channel) {
         case 0:

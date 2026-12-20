@@ -36,7 +36,7 @@ int poll_sequence(void);
 void sequence_init(void);
 void sequence_begin(uint8_t mode);
 void sequence_end(void);
-void sequence_update(Inputs *inputs);
+void sequence_update(void);
 uint8_t sequence_outputs(void);
 
 #endif

@@ -74,7 +74,7 @@ def check_dispatch(fw):
     fw.stub(sym("test_update"), lambda: events.append("factory"), 0)
     fw.stub(sym("power_idle"), lambda: events.append("idle"), 0)
     fw.stub(sym("protocol_update"), lambda: events.append("protocol"), 0)
-    fw.stub(sym("reports_update"), lambda ms: events.append(("send", ms)), 1)
+    fw.stub(sym("reports_update"), lambda: events.append("send"), 0)
     fw.stub(sym("companion_reports_update"), lambda: events.append("companion"), 0)
     fw.call(sym("scheduler_bind"))
     for stage in (1, 1, 2, 0):
@@ -94,7 +94,7 @@ def check_dispatch(fw):
         ms = min(elapsed, 200)
         uptime += ms
         expected = [uptime]
-        send = ("send", ms)
+        send = "send"
         if state == SEQUENCE:
             if outputs & 2:
                 expected.extend(["protocol", send])

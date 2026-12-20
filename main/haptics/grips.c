@@ -68,8 +68,8 @@ static void drive_feedback(uint8_t left, uint8_t right, uint8_t use_l, uint8_t u
         drive_grips(0, 0);
 }
 
-void update_grips(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_t feedback,
-                  uint8_t locked, uint8_t *left_out, uint8_t *right_out)
+void update_grips(uint8_t left, uint8_t right, uint8_t feedback, uint8_t locked, uint8_t *left_out,
+                  uint8_t *right_out)
 {
     bool rumble_l = rumble_enabled(0);
     bool rumble_r = rumble_enabled(1);

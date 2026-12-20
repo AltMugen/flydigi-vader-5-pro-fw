@@ -280,7 +280,7 @@ def check_grip_output(fw):
             fw.call(sym("set_grip_mode"), side, mode)
         writes.clear()
         fw.cpu.mem_write(BUFFER, b"!" * 6)
-        fw.call(sym("update_grips"), 80, 160, 20, 40, feedback, locked, BUFFER + 1, BUFFER + 3)
+        fw.call(sym("update_grips"), 80, 160, feedback, locked, BUFFER + 1, BUFFER + 3)
         report = fw.cpu.mem_read(BUFFER, 6)
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])

@@ -111,7 +111,7 @@ static void notify_switch(uint8_t mode)
     filters.mode = mode;
     if (previous != UINT8_MAX) {
         ++filters.changes;
-        notify_mode_change(target, previous, mode);
+        notify_mode_change(target);
     }
 }
 

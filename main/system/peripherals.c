@@ -22,8 +22,8 @@ void board_pwm_init(void)
 {
     pwm_tim1_init(200);
     pwm_tim4_init(200);
-    pwm_start(2, 0, 0);
-    pwm_start(3, 0, 0);
+    pwm_start(2, 0);
+    pwm_start(3, 0);
     pwm_stop(1);
     pwm_stop(0);
     GPIO_WriteBit(PIN_STANDBY_0, Bit_SET);

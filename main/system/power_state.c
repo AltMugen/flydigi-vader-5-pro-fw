@@ -28,7 +28,7 @@ int resume_pending(void)
     return switching;
 }
 
-void notify_mode_change(uint8_t mode, uint8_t previous, uint8_t current)
+void notify_mode_change(uint8_t mode)
 {
     if (switching)
         return;
@@ -100,7 +100,7 @@ static inline void check_battery(uint8_t level)
 
 static inline void update_standby(Inputs *inputs)
 {
-    uint8_t inactive = charging_inactive(inputs);
+    uint8_t inactive = charging_inactive();
     uint8_t low = link_state()->battery_low;
     uint8_t cable = link_state()->cable;
     uint8_t connected = device_status()->connected;
