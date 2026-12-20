@@ -8,7 +8,6 @@ static inline void layout_storage(void)
     SIZE(Change);
     OFFSET(Change, operation);
     OFFSET(Change, source);
-    OFFSET(SettingsManager, pending);
     OFFSET(SettingsManager, read);
     OFFSET(GlobalConfig, stick_bits);
     OFFSET(Inputs, controls.buttons.bytes[3]);

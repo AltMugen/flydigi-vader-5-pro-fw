@@ -27,6 +27,7 @@
 #include "settings.h"
 #include "status.h"
 #include "system/modes.h"
+#include "system/write_queue.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -71,61 +72,41 @@ static void load_haptics(uint8_t slot)
         reset_record(key, &haptics, sizeof(haptics));
 }
 
-static PendingWrite *find_write(RecordId key)
+/* Queues the write of a record. A record that has a live copy is written from
+ * that copy as it is when the delay runs out, whatever the caller passed; only
+ * the gyro calibration is written from the caller's bytes. */
+void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay)
 {
-    PendingWrite *empty = NULL;
-    for (int i = 0; i < WRITE_CAPACITY; ++i) {
-        if (manager.pending[i].active) {
-            if (manager.pending[i].key == key)
-                return &manager.pending[i];
-        } else if (!empty) {
-            empty = &manager.pending[i];
-        }
-    }
-    return empty;
-}
-
-static void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay)
-{
-    PendingWrite *entry = find_write(key);
-    if (!entry)
-        return;
-    entry->key = key;
-    entry->active = 1;
-    entry->delay = delay;
-
-    /* Repeated changes refresh the timer. Save the live profile at expiry. */
-    if (key >= KEY_LIGHTING && key < KEY_SLOT) {
-        entry->data = lighting_data();
-        entry->size = lighting_size();
-        return;
-    }
     switch (key) {
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            data = lighting_data();
+            size = lighting_size();
+            break;
         case KEY_STICKS:
         case KEY_FACTORY_STICKS:
-            entry->data = &sticks;
-            entry->size = sizeof(sticks);
+            data = &sticks;
+            size = sizeof(sticks);
             break;
         case KEY_MODE:
-            entry->data = &config.mode;
-            entry->size = sizeof(config.mode);
+            data = &config.mode;
+            size = sizeof(config.mode);
             break;
         case KEY_GLOBAL:
-            entry->data = &config.global;
-            entry->size = sizeof(config.global);
+            data = &config.global;
+            size = sizeof(config.global);
             break;
         case KEY_SLOT:
-            entry->data = &config.slot;
-            entry->size = sizeof(config.slot);
+            data = &config.slot;
+            size = sizeof(config.slot);
             break;
         case KEY_AUDIO ... KEY_MODE - 1:
-            entry->data = &haptics;
-            entry->size = sizeof(haptics);
+            data = &haptics;
+            size = sizeof(haptics);
             break;
         default:
-            entry->data = data;
-            entry->size = size;
+            break;
     }
+    write_queue_schedule(key, data, size, delay);
 }
 
 int enqueue_change(const Change *change)
@@ -189,6 +170,7 @@ static int stick_resolution(int value)
 void load_settings(void)
 {
     memset(&manager, 0, sizeof(manager));
+    write_queue_init();
     manager.loading = true;
     mapping_pending = true;
     local_edit_init();
@@ -362,15 +344,6 @@ void publish_gyro(const GyroRecord *record)
 
 enum { NO_SAVE = UINT16_MAX };
 
-static void cancel_write(RecordId key)
-{
-    for (uint8_t i = 0; i < WRITE_CAPACITY; ++i) {
-        PendingWrite *p = manager.pending + i;
-        if (p->active && p->key == key)
-            p->active = 0;
-    }
-}
-
 void enqueue_mapping(void)
 {
     uint8_t slot = cache_slot();
@@ -430,7 +403,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
             else
-                cancel_write(key);
+                write_queue_cancel(key);
             break;
         case KEY_MODE:
             if (data && size >= sizeof(config.mode)) {
@@ -478,8 +451,8 @@ static void reset_slot_records(uint8_t slot)
     uint8_t lighting = KEY_LIGHTING + slot;
     uint8_t audio = KEY_AUDIO + slot;
     cache_cancel(slot);
-    cancel_write(lighting);
-    cancel_write(audio);
+    write_queue_cancel(lighting);
+    write_queue_cancel(audio);
     delete_blob(mapping);
     delete_blob(lighting);
     delete_blob(audio);
@@ -535,15 +508,15 @@ void reset_config(uint8_t mask)
         return;
 
     if (scope.global) {
-        cancel_write(KEY_GLOBAL);
+        write_queue_cancel(KEY_GLOBAL);
         delete_blob(KEY_GLOBAL);
         reset_record(KEY_GLOBAL, &config.global, sizeof(config.global));
     }
     for (uint8_t i = 0; i < scope.count; ++i)
         reset_slot_records(scope.first + i);
     if (scope.calibration) {
-        cancel_write(KEY_STICKS);
-        cancel_write(KEY_IMU);
+        write_queue_cancel(KEY_STICKS);
+        write_queue_cancel(KEY_IMU);
         delete_blob(KEY_STICKS);
         delete_blob(KEY_IMU);
         load_calibration();
@@ -560,13 +533,7 @@ void reset_config(uint8_t mask)
 
 void flush_changes(void)
 {
-    for (unsigned i = 0; i < WRITE_CAPACITY; ++i) {
-        PendingWrite *p = &manager.pending[i];
-        if (p->active) {
-            save_record(p->key, p->data, p->size);
-            p->active = 0;
-        }
-    }
+    write_queue_flush();
     if (cache_dirty())
         cache_schedule(cache_slot(), 0);
 }
@@ -739,21 +706,6 @@ static void apply_changes(void)
     }
 }
 
-static void tick_pending_writes(void)
-{
-    for (unsigned i = 0; i < WRITE_CAPACITY; ++i) {
-        PendingWrite *p = &manager.pending[i];
-        if (!p->active)
-            continue;
-        if (p->delay)
-            --p->delay;
-        if (!p->delay) {
-            save_record(p->key, p->data, p->size);
-            p->active = 0;
-        }
-    }
-}
-
 void device_update(Inputs *inputs)
 {
     write_model();
@@ -767,7 +719,7 @@ void device_update(Inputs *inputs)
         load_initial_profile();
 
     apply_changes();
-    tick_pending_writes();
+    write_queue_tick();
     cache_tick(1);
     process_config_requests();
 }

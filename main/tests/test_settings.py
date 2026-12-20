@@ -11,7 +11,7 @@ MODEL, STICKS = literal(b"f5.device_id_for_ip"), literal(b"fdg_stick_cal")
 FACTORY, IMU = literal(b"fdg_stick_cal_factory"), literal(b"fdg_imu_cal")
 SLEEP_KEY = sym("sleep_key")
 LOAD_SLEEP, SAVE_SLEEP, WAKE, CLEAR = sym("load_sleep_state"), sym("save_sleep_state"), sym("consume_wake_flag"), sym("clear_sleep_state")
-QUEUE, WRITES = sym("manager"), sym("manager") + field("SettingsManager.pending")
+QUEUE, WRITES = sym("manager"), sym("pending_writes")
 SCHEDULE, FLUSH, SAVE = sym("schedule_write"), sym("flush_changes"), sym("save_record")
 
 
@@ -196,11 +196,13 @@ def check_record_updates(fw):
     sticks, gyro, audio = sym("sticks"), sym("gyro"), sym("haptics")
     device = fw.call(sym("device_info"))
     events = []
-    fw.stub(SCHEDULE, lambda *args: events.append(args), 4)
+    fw.stub(sym("write_queue_schedule"), lambda *args: events.append(args), 4)
     fw.stub(sym("startup_stage"), lambda: stage, 0)
     fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
     fw.stub(sym("signal_connected"), lambda: events.append("connected"), 0)
     fw.stub(sym("set_lighting"), lambda data, size: events.append(("lights", data, size)), 2)
+    fw.stub(sym("lighting_data"), lambda: BUFFER + 544, 0)
+    fw.stub(sym("lighting_size"), lambda: 6, 0)
     fw.stub(sym("post_link_ready"), lambda: events.append("ready"), 0)
     fw.stub(sym("cache_replace"), lambda data, size: events.append(("cache", data, size)), 2)
     fw.stub(sym("cache_active"), lambda: cached, 0)
@@ -213,6 +215,16 @@ def check_record_updates(fw):
     def update(key, size, delay, data=BUFFER):
         events.clear()
         fw.call(sym("update_record"), key, data, size, delay, limit=10000)
+
+    def queued(key):
+        # A record with a live copy is written from that copy, the gyro
+        # calibration from what the caller passed.
+        if 12 <= key < 21:
+            return BUFFER + 544, 6
+        if 22 <= key < 30:
+            return audio, 32
+        return {21: (config + field("Settings.slot"), 1), 30: (config, 1),
+                31: (config + field("Settings.global"), 80)}.get(key, (BUFFER, 1))
 
     payload = bytes(range(4, 84))
     fw.cpu.mem_write(BUFFER, payload)
@@ -233,7 +245,7 @@ def check_record_updates(fw):
                 assert fw.cpu.mem_read(config + field("Settings.slot"), 1) == b"\x04"
             if key == 30:
                 assert fw.cpu.mem_read(config, 1) == fw.cpu.mem_read(link, 1) == b"\x02"
-            expected.append((key, BUFFER, 1, 70))
+            expected.append((key, *queued(key), 70))
         assert events == expected
 
     stage, cached = 0, 0

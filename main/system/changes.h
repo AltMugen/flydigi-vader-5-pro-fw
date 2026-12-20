@@ -24,27 +24,19 @@ typedef struct {
     LocalEdit edit;        /* EDIT_MAPPING only */
 } Change;
 
-typedef struct {
-    RecordId key;
-    const void *data;
-    uint16_t size, delay;
-    uint8_t active;
-} PendingWrite;
+enum { CHANGE_CAPACITY = 16 };
 
-enum { CHANGE_CAPACITY = 16, WRITE_CAPACITY = 8 };
-
-/* Commands enqueue changes. The device task applies them in FIFO order and
- * coalesces delayed flash writes by key. */
+/* Commands enqueue changes. The device task applies them in FIFO order. */
 typedef struct {
     Change queue[CHANGE_CAPACITY];
     uint8_t read, write, count;
-    PendingWrite pending[WRITE_CAPACITY];
     bool loading;
 } SettingsManager;
 
 int enqueue_change(const Change *change);
 void reset_config(uint8_t mask);
 void flush_changes(void);
+void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay);
 void process_config_requests(void);
 
 /* Shared by the files of the settings manager. */

@@ -249,7 +249,7 @@ def check_snapshots(fw):
     lighting, mapping = 4, 5
     events = []
     fw.stub(sym("post_link_ready"), lambda: events.append("ready"), 0)
-    fw.stub(sym("schedule_write"), lambda *args: events.append(args), 4)
+    fw.stub(sym("write_queue_schedule"), lambda *args: events.append(args), 4)
     fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
     fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
     fw.stub(SCHEDULE, lambda *args: events.append(args), 2)
@@ -264,7 +264,8 @@ def check_snapshots(fw):
         assert fw.call(set_snapshot, lighting, BUFFER, 256, delay) == 0
         assert events.pop(0) == "ready"
         if delay != 65535:
-            assert events.pop(0) == (14, BUFFER, 256, delay)
+            # The write is queued from the live copy, not from the caller's bytes.
+            assert events.pop(0) == (14, fw.call(sym("lighting_data")), 256, delay)
         assert not events
     assert fw.call(get_snapshot, lighting, BUFFER + 256, 255) == 0
     assert fw.call(get_snapshot, lighting, BUFFER + 256, 256) == 256
