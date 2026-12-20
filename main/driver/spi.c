@@ -9,8 +9,6 @@
 #define SPI3_EXT1 (*(volatile uint32_t *)(SPI3_BASE + 0x24))
 #define SPI3_EXT2 (*(volatile uint32_t *)(SPI3_BASE + 0x28))
 
-static void (*volatile complete)(void);
-
 /* Keep the byte transfers in the SPI polling loops. */
 static inline __attribute__((always_inline)) uint8_t transfer_byte(uint8_t byte)
 {
@@ -49,11 +47,6 @@ void spi_read_register(const uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_
         transfer_byte(tx[i]);
     for (unsigned i = 0; i < rx_size; ++i)
         rx[i] = transfer_byte(0);
-}
-
-void spi_configure(const SpiConfig *config)
-{
-    complete = config->callback;
 }
 
 static inline void configure_pins(void)
@@ -177,12 +170,7 @@ void spi_transfer_slow(uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_t rx_s
     exchange(tx, tx_size, rx, rx_size, TURNAROUND_SLOW_SPINS);
 }
 
-static void spi_complete(void) {}
-
 void board_spi_init(void)
 {
-    SpiConfig config;
-    config.callback = spi_complete;
-    spi_configure(&config);
     spi_init();
 }
