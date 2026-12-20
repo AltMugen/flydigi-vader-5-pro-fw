@@ -67,28 +67,21 @@ static int16_t read_axis(const MappingInput *input, uint8_t axis)
     return input->gyro[axis - GYRO_AXIS_0];
 }
 
-static void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, uint16_t lt,
-                               uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
-                               uint8_t local_left, uint8_t local_right, uint32_t time)
+/* Copy what the curves shape from this sample into their state. The gyro's
+ * rates are zero unless its curve is in use. */
+static void update_curve_state(const MappingInput *input, AxisPair gyro, uint32_t time)
 {
-    curve_state.left_stick.input.x = lx;
-    curve_state.left_stick.input.y = ly;
-    curve_state.right_stick.input.x = rx;
-    curve_state.right_stick.input.y = ry;
-    curve_state.lt.input = lt;
-    curve_state.rt.input = rt;
-    if (gyro) {
-        curve_state.gyro.sample.x = gyro->x;
-        curve_state.gyro.sample.y = gyro->y;
-    } else {
-        curve_state.gyro.sample.x = 0;
-        curve_state.gyro.sample.y = 0;
-    }
-    curve_state.left = left;
-    curve_state.right = right;
-    curve_state.local_left = local_left;
-    curve_state.local_right = local_right;
-    curve_state.time = time;
+    CurveState *state = &curve_state;
+    state->left_stick.input = (AxisPair){input->sticks[AXIS_LX], input->sticks[AXIS_LY]};
+    state->right_stick.input = (AxisPair){input->sticks[AXIS_RX], input->sticks[AXIS_RY]};
+    state->lt.input = input->lt;
+    state->rt.input = input->rt;
+    state->gyro.sample = gyro;
+    state->left = input->left;
+    state->right = input->right;
+    state->local_left = input->local_left;
+    state->local_right = input->local_right;
+    state->time = time;
 }
 
 void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out,
@@ -97,16 +90,12 @@ void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *
     if (!curve_pass.ready)
         curves_init();
     curve_pass.time += elapsed;
-    AxisPair rates;
-    const AxisPair *gyro = NULL;
+    AxisPair rates = {0, 0};
     if (curve_index.gyro) {
         rates.x = read_axis(input, curves.gyro.options.axis_x);
         rates.y = read_axis(input, curves.gyro.options.axis_y);
-        gyro = &rates;
     }
-    update_curve_state(input->sticks[0], input->sticks[1], input->sticks[2], input->sticks[3],
-                       input->lt, input->rt, gyro, input->left, input->right, input->local_left,
-                       input->local_right, curve_pass.time);
+    update_curve_state(input, rates, curve_pass.time);
     if (curve_index.gyro)
         select_curve_input(button_down, rt, input);
     transform_axes(&curves, &curve_state, out);
