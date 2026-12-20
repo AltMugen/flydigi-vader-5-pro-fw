@@ -11,7 +11,7 @@ void write_queue_init(void)
 }
 
 /* The place where the record waits already, or else the first free one. */
-static PendingWrite *find_write(RecordId key)
+static PendingWrite *find_write(uint8_t key)
 {
     PendingWrite *empty = NULL;
     for (int i = 0; i < WRITE_CAPACITY; ++i) {
@@ -25,7 +25,7 @@ static PendingWrite *find_write(RecordId key)
     return empty;
 }
 
-void write_queue_schedule(RecordId key, const void *data, uint16_t size, uint16_t delay)
+void write_queue_schedule(uint8_t key, const void *data, uint16_t size, uint16_t delay)
 {
     PendingWrite *entry = find_write(key);
     if (!entry)
@@ -37,7 +37,7 @@ void write_queue_schedule(RecordId key, const void *data, uint16_t size, uint16_
     entry->size = size;
 }
 
-void write_queue_cancel(RecordId key)
+void write_queue_cancel(uint8_t key)
 {
     for (uint8_t i = 0; i < WRITE_CAPACITY; ++i) {
         PendingWrite *p = pending_writes + i;

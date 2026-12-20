@@ -1,7 +1,6 @@
 #ifndef MAIN_WRITE_QUEUE_H
 #define MAIN_WRITE_QUEUE_H
 
-#include "storage/records.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -9,8 +8,10 @@
  * run out, and a change to a record that is already waiting starts its delay
  * again, so a run of edits costs one write. */
 
+/* A key is a RecordId, or for a record that every slot has the first of its
+ * keys plus the slot. */
 typedef struct {
-    RecordId key;
+    uint8_t key;
     const void *data; /* read when the write happens, not when it is queued */
     uint16_t size;
     uint16_t delay; /* in calls of write_queue_tick() */
@@ -21,8 +22,8 @@ enum { WRITE_CAPACITY = 8 };
 
 void write_queue_init(void);
 /* A record that finds every place taken by other records is not queued. */
-void write_queue_schedule(RecordId key, const void *data, uint16_t size, uint16_t delay);
-void write_queue_cancel(RecordId key);
+void write_queue_schedule(uint8_t key, const void *data, uint16_t size, uint16_t delay);
+void write_queue_cancel(uint8_t key);
 /* Writes the records whose delay has run out. */
 void write_queue_tick(void);
 /* Writes every waiting record now. */
