@@ -3,6 +3,7 @@
 #include "mapping/runtime.h"
 #include "base/axis_math.h"
 #include "base/side.h"
+#include "base/util.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,7 +66,8 @@ enum { MASK_LT = 1, MASK_RT = 2, MASK_LEFT = 4, MASK_RIGHT = 8 };
 
 void mask_axes(const MappingLayer *layer, FrameResult *out)
 {
-    uint8_t mask = layer->id < 4 ? tilt_mapping.suppressed[layer->id] : 0;
+    uint8_t mask =
+        layer->id < ARRAY_SIZE(tilt_mapping.suppressed) ? tilt_mapping.suppressed[layer->id] : 0;
     if (!layer->triggers[LEFT].enabled || !layer->triggers[LEFT].count)
         mask &= ~MASK_LT;
     if (!layer->triggers[RIGHT].enabled || !layer->triggers[RIGHT].count)

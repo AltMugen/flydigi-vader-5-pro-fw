@@ -3,6 +3,7 @@
 #include "base/ram_code.h"
 #include "base/axis_math.h"
 #include "base/side.h"
+#include "base/util.h"
 #include <stdbool.h>
 
 enum {
@@ -43,7 +44,7 @@ static inline void apply_overrides(FrameResult *out)
 static inline uint32_t macro_buttons(const MappingRuntime *rt)
 {
     uint32_t mask = 0;
-    for (int i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < ARRAY_SIZE(rt->players); ++i) {
         if (rt->players[i].active)
             mask |= rt->players[i].held;
     }
@@ -58,7 +59,7 @@ static inline void add_mouse(MouseResult *mouse, const MouseResult *other)
     mouse->dx = clamp_mouse(dx);
     mouse->dy = clamp_mouse(dy);
     mouse->wheel = clamp_mouse(wheel);
-    for (int i = 0; i < 8; ++i)
+    for (unsigned i = 0; i < ARRAY_SIZE(mouse->buttons); ++i)
         mouse->buttons[i] = mouse->buttons[i] ? true : other->buttons[i];
 }
 

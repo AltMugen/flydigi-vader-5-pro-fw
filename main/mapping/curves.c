@@ -3,6 +3,7 @@
 #include "mapping/pad_keys.h"
 #include "mapping/runtime.h"
 #include "mapping/transform.h"
+#include "base/util.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -107,7 +108,7 @@ void select_curve_input(KeyReader read, MappingRuntime *rt, const MappingInput *
         return;
     }
 
-    for (int i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < ARRAY_SIZE(gyro->keys); ++i) {
         const MotionKey *key = &gyro->keys[i];
         bool down = false;
         bool valid = read && input && key->key != UINT8_MAX && key->key < KEY_COUNT;
@@ -215,7 +216,7 @@ void init_gyro_curve(GyroCurve *gyro)
 
     gyro->keys[0].mode = 0;
     gyro->keys[0].key = 18;
-    for (int i = 1; i < 4; ++i) {
+    for (unsigned i = 1; i < ARRAY_SIZE(gyro->keys); ++i) {
         gyro->keys[i].mode = 0;
         gyro->keys[i].key = UINT8_MAX;
     }
