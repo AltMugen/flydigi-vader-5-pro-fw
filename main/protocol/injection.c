@@ -26,7 +26,7 @@
 /* One call of an injection: the arguments that follow the operation, and
  * the room for an answer. */
 typedef struct {
-    const uint8_t *data;
+    const uint8_t *data; /* points into the request even when size is zero */
     uint8_t size;
     uint8_t *out;
     uint8_t capacity;
@@ -131,7 +131,7 @@ static uint8_t inject_mode(uint8_t op, const DiagnosticCall *call)
             request_pairing_display();
             return 0;
         case OP_REQUEST_PAIRING:
-            if (!args || call->size < sizeof *args || args->transport > TRANSPORT_INJECTED ||
+            if (call->size < sizeof *args || args->transport > TRANSPORT_INJECTED ||
                 args->link > LINK_LAST)
                 return DIAGNOSTIC_INVALID;
             request_pairing(args->transport, args->link);
@@ -367,7 +367,7 @@ _Static_assert(sizeof(KeyboardArgs) == 12 && offsetof(KeyboardArgs, wheel) == 11
 static uint8_t inject_keyboard_state(const DiagnosticCall *call)
 {
     const KeyboardArgs *args = (const KeyboardArgs *)call->data;
-    if (!args || call->size < offsetof(KeyboardArgs, wheel))
+    if (call->size < offsetof(KeyboardArgs, wheel))
         return DIAGNOSTIC_INVALID;
     KeyboardMouse state;
     memset(&state, 0, sizeof state);
@@ -439,7 +439,7 @@ static uint8_t inject_stick(uint8_t op, const DiagnosticCall *call)
         case OP_OVERRIDE_CONTROLS: {
             /* The flags, then the values that input/overrides.c lays out. */
             const uint8_t *data = call->data;
-            if (!data || !call->size)
+            if (!call->size)
                 return DIAGNOSTIC_INVALID;
             override_controls(data[0], data + 1, call->size - 1);
             break;
@@ -527,7 +527,7 @@ static uint8_t inject_power(uint8_t op, const DiagnosticCall *call)
             request_reboot();
             return 0;
         case OP_SET_PERCENT:
-            if (!call->data || !call->size)
+            if (!call->size)
                 return DIAGNOSTIC_INVALID;
             status_percent(call->data[0] > LAST_BATTERY_LEVEL ? LAST_BATTERY_LEVEL : call->data[0]);
             return 0;
