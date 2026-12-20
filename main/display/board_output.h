@@ -61,9 +61,10 @@ typedef struct {
     } events;
 } BoardOutput;
 
-/* Sets the display board up for an OutputMode. Any mode but OUTPUT_OFF and
- * OUTPUT_SHUTDOWN takes most of a second and up to four. */
-void select_output(uint8_t mode);
+/* Sets the display board up for an output. Any mode but OUTPUT_OFF and
+ * OUTPUT_SHUTDOWN takes most of a second and up to four. A value past the
+ * enumeration is ignored. */
+void select_output(OutputMode mode);
 bool display_event_pending(void);
 /* Takes the oldest event; false when there is none. */
 bool take_display_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length);

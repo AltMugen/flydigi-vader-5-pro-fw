@@ -160,7 +160,7 @@ static void reset_display(OutputMode mode)
     probe_output(mode, output_group(mode), OUTPUT_PROBES);
 }
 
-void select_output(uint8_t mode)
+void select_output(OutputMode mode)
 {
     if (mode > OUTPUT_SHUTDOWN)
         return;
