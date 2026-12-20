@@ -8,8 +8,6 @@
 /* The requests that change the settings, until the files that make them
  * include this header themselves. */
 #include "system/change_queue.h"
-/* The update of the records, on the same terms. */
-#include "system/live_records.h"
 #include <stdbool.h>
 #include <stdint.h>
 
