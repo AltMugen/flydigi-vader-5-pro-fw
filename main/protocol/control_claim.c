@@ -33,7 +33,7 @@ static struct {
 
 /* Who drives the outputs, as the answer to CMD_GET_CONTROL and unasked when it
  * changes. */
-typedef struct {
+typedef struct __attribute__((packed)) {
     uint8_t claimed;
     uint8_t unknown[3]; /* always zero */
     uint8_t allowed;    /* the setting lets a program claim them */
