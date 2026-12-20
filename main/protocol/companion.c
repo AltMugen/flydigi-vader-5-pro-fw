@@ -5,6 +5,7 @@
 #include "system/settings.h"
 #include "system/status.h"
 #include "input/buttons.h"
+#include "mapping/keys.h"
 #include "display/display.h"
 #include <string.h>
 #include <stdbool.h>
@@ -119,22 +120,23 @@ void show_pairing(void)
     request_pairing_display();
 }
 
+/* The mapped buttons are numbered as in mapping/keys.h. */
 static void map_buttons(Buttons *buttons, uint32_t keys)
 {
-    buttons->up = keys >> 10;
-    buttons->right = keys >> 13;
-    buttons->down = keys >> 11;
-    buttons->left = keys >> 12;
-    buttons->a = keys;
-    buttons->b = keys >> 1;
-    buttons->select = keys >> 6;
-    buttons->x = keys >> 2;
-    buttons->y = keys >> 3;
-    buttons->start = keys >> 7;
-    buttons->lb = keys >> 4;
-    buttons->rb = keys >> 5;
-    buttons->ls = keys >> 8;
-    buttons->rs = keys >> 9;
+    buttons->up = keys >> PAD_DPAD_UP;
+    buttons->right = keys >> PAD_DPAD_RIGHT;
+    buttons->down = keys >> PAD_DPAD_DOWN;
+    buttons->left = keys >> PAD_DPAD_LEFT;
+    buttons->a = keys >> PAD_A;
+    buttons->b = keys >> PAD_B;
+    buttons->select = keys >> PAD_SELECT;
+    buttons->x = keys >> PAD_X;
+    buttons->y = keys >> PAD_Y;
+    buttons->start = keys >> PAD_START;
+    buttons->lb = keys >> PAD_LB;
+    buttons->rb = keys >> PAD_RB;
+    buttons->ls = keys >> PAD_LS;
+    buttons->rs = keys >> PAD_RS;
 }
 
 static bool swap_faces(Buttons *buttons, uint8_t mode)

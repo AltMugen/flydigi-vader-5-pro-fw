@@ -3,6 +3,7 @@
 #include "companion.h"
 #include "factory.h"
 #include "input/buttons.h"
+#include "mapping/keys.h"
 #include "system/settings.h"
 #include <stddef.h>
 #include <string.h>
@@ -23,23 +24,24 @@ void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4], uin
 
     const Controls *controls = &inputs->controls;
     const MappedControls *mapped = &controls->mapped;
+    /* The mapped buttons are numbered as in mapping/keys.h. */
     uint32_t keys = mapped->buttons;
     XButtons buttons;
     memset(&buttons, 0, sizeof(buttons));
-    buttons.up = keys >> 10;
-    buttons.down = keys >> 11;
-    buttons.left = keys >> 12;
-    buttons.right = keys >> 13;
-    buttons.start = keys >> 7;
-    buttons.back = keys >> 6;
-    buttons.ls = keys >> 8;
-    buttons.rs = keys >> 9;
-    buttons.lb = keys >> 4;
-    buttons.rb = keys >> 5;
-    buttons.a = keys;
-    buttons.b = keys >> 1;
-    buttons.x = keys >> 2;
-    buttons.y = keys >> 3;
+    buttons.up = keys >> PAD_DPAD_UP;
+    buttons.down = keys >> PAD_DPAD_DOWN;
+    buttons.left = keys >> PAD_DPAD_LEFT;
+    buttons.right = keys >> PAD_DPAD_RIGHT;
+    buttons.start = keys >> PAD_START;
+    buttons.back = keys >> PAD_SELECT;
+    buttons.ls = keys >> PAD_LS;
+    buttons.rs = keys >> PAD_RS;
+    buttons.lb = keys >> PAD_LB;
+    buttons.rb = keys >> PAD_RB;
+    buttons.a = keys >> PAD_A;
+    buttons.b = keys >> PAD_B;
+    buttons.x = keys >> PAD_X;
+    buttons.y = keys >> PAD_Y;
 
     uint32_t raw = controls->buttons.mask;
     uint8_t guide = 0;
