@@ -1,5 +1,6 @@
 #include "power.h"
 #include "system/battery_state.h"
+#include "system/mode_switch.h"
 #include "driver/board.h"
 #include "settings.h"
 #include "system/sleep.h"
@@ -13,10 +14,6 @@
 #include "storage/sleep.h"
 
 enum {
-    /* How long a mode change waits for the display to go dark. */
-    DISPLAY_OFF_TIMEOUT_MS = 50,
-    /* From cutting the board's power for a mode change to the restart. */
-    MODE_SWITCH_REBOOT_MS = 600,
     /* Between parking the pins and leaving standby. */
     STANDBY_EXIT_DELAY_MS = 200,
     /* What the display board is given to wake before it is talked to. */
@@ -25,8 +22,7 @@ enum {
 
 /* device_power is the PowerState the rest of the firmware is told;
  * previous_power is the one stop_controller() last acted on. */
-static uint8_t device_power, previous_power, suspending, switching, waiting_display;
-static uint32_t deadline, display_sequence;
+static uint8_t device_power, previous_power, suspending;
 static uint8_t was_connected;
 
 void stop_effects(void)
@@ -46,23 +42,6 @@ void power_idle(void)
     process_power_requests();
 }
 
-int resume_pending(void)
-{
-    return switching;
-}
-
-void notify_mode_change(uint8_t mode)
-{
-    if (switching)
-        return;
-    switching = 1;
-    waiting_display = 1;
-    deadline = ticks() + DISPLAY_OFF_TIMEOUT_MS;
-    display_sequence = start_display(DISPLAY_OFF);
-    queue_mode_switch(mode);
-    mute_output(1);
-}
-
 void power_normal(void)
 {
     previous_power = UINT8_MAX;
@@ -80,10 +59,7 @@ void power_init(void)
         set_battery_state(POWER_ACTIVE);
     }
     suspending = 0;
-    switching = 0;
-    waiting_display = 0;
-    deadline = 0;
-    display_sequence = 0;
+    mode_switch_init();
     was_connected = 0;
     status_power(DEVICE_ON);
 }
@@ -102,22 +78,6 @@ static inline void update_standby(Inputs *inputs)
     }
     device_power = next;
     status_power(next);
-}
-
-/* Finishes a change of connection mode once the display has gone dark or
- * its time is up: cuts the board's power and restarts into the new mode.
- * Says whether a change is under way, which takes the whole pass. */
-static bool mode_switch_poll(void)
-{
-    if (!waiting_display)
-        return false;
-    if (!display_ready(DISPLAY_OFF, display_sequence) && (int32_t)(ticks() - deadline) < 0)
-        return true;
-    waiting_display = 0;
-    board_power_off();
-    remember_resume();
-    request_reboot_after(MODE_SWITCH_REBOOT_MS);
-    return true;
 }
 
 /* Ends standby when Home is pressed or the charger is taken away, and says

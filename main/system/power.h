@@ -2,6 +2,7 @@
 #define MAIN_POWER_H
 
 #include "input/inputs.h"
+#include "system/mode_switch.h"
 #include "system/reboot.h"
 
 void power_init(void);
@@ -12,7 +13,6 @@ void stop_controller(uint8_t power);
 void power_normal(void);
 /* Silences the grip motors and gives the display board time to wake. */
 void stop_effects(void);
-void notify_mode_change(uint8_t mode);
 
 uint8_t companion_powered(void);
 uint8_t controller_inactive(void);
@@ -23,7 +23,5 @@ uint8_t controller_inactive(void);
 enum { SERVICE_MAIN_UPDATE, SERVICE_RADIO_UPDATE, SERVICE_POWER_OFF, SERVICE_WAIT };
 
 int request_service(uint8_t service);
-
-int resume_pending(void);
 
 #endif
