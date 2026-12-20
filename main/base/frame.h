@@ -84,18 +84,29 @@ typedef struct {
     uint8_t left, right, status[2], valid;
 } MappedControls;
 
+/* What the player does: the raw sample corrected, and then mapped. The mapping
+ * runs only in the states that send mapped reports; in the others its fields
+ * keep what it left last. */
 typedef struct {
+    /* From controls_sample(): the companion's buttons and the Home button. */
     Buttons buttons;
     uint8_t buttons_valid;
+    /* From axes_update(): the sticks centered and scaled, the triggers 0 to 255
+     * of their calibrated travel. */
     int16_t sticks[4];
     uint8_t lt, rt;
     uint8_t axes_valid;
     /* lt and rt are readings, not values the stop at the end of the travel
      * has put in their place. */
     uint8_t lt_analog, rt_analog;
+    /* From motion_update(). Valid once the gyro's bias is known. */
     int16_t gyro[3], accel[3];
     uint8_t imu_valid;
+    /* From mapping_update(): the rumble of the source it chose, and the same
+     * again when that is the host and not the companion. */
     uint8_t left, right, local_left, local_right;
+    /* From mapping_update(); haptics_update() replaces mapped.lt and mapped.rt
+     * while a trigger plays a program. */
     MappedControls mapped;
     KeyboardMouse keyboard;
 } Controls;
@@ -125,9 +136,9 @@ typedef struct {
 } BatteryReading;
 
 /* The rumble the host asked for, 0 to 255 for each grip. A request writes the
- * levels as it comes in, and rumble_update() repeats them in every pass and
- * ends them when no new request comes. The levels that arrive through the
- * display board are in CompanionInput. */
+ * levels as it comes in, and rumble_update() repeats them in every pass of the
+ * protocol and ends them when no new request comes. The levels that arrive
+ * through the display board are in CompanionInput. */
 typedef struct {
     uint8_t left, right;
     /* Set by mapping_update(): the source it chose, these levels or the
@@ -135,16 +146,25 @@ typedef struct {
     uint8_t active;
 } Feedback;
 
+/* The scheduler keeps one across passes and hands it, or the group a step
+ * needs, from step to step. protocol/input_snapshot.c saves copies of it for
+ * the diagnostics. */
 typedef struct {
+    /* From display_poll(), before the sample. */
     CompanionInput companion;
+    /* companion_reports_update() leaves a report here and sets the flag. The
+     * next display_poll() takes it and clears the flag. */
     CompanionOutput output;
     uint8_t output_ready;
-    Switches switches;
+    Switches switches; /* from controls_sample() */
     RawSample raw;
     Feedback feedback;
     BatteryReading battery;
     Controls controls;
-    uint8_t changed, sequence;
+    /* The player did something in this pass, from activity_detect(). Cleared
+     * at the start of every pass. */
+    uint8_t changed;
+    uint8_t sequence; /* counts the samples process_inputs() took; nothing reads it */
 } Inputs;
 
 _Static_assert(sizeof(CompanionOutput) == 24, "companion output report size");
