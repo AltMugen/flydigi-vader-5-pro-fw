@@ -128,6 +128,7 @@ $(NATIVE)/test_settings_queue: system/change_queue.c
 $(NATIVE)/test_radio_commands: protocol/radio_commands.c system/change_queue.c
 $(NATIVE)/test_trigger_player: haptics/player.c haptics/waveforms.c
 $(NATIVE)/test_injection: protocol/injection.c system/change_queue.c
+$(NATIVE)/test_indication: display/indication.c display/policy.c display/dock_state.c
 MAPPING_ALONE := $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
                  tests/native/trace.c
 $(NATIVE)/test_mapping $(NATIVE)/test_xmul $(NATIVE)/test_convert: $(MAPPING_ALONE)
