@@ -14,7 +14,7 @@ bool policy_profile_active(const DeviceStatus *state)
            (on_dongle(state->mode) && state->transport == TRANSPORT_CABLE);
 }
 
-bool policy_dock_lights(uint8_t mode)
+bool policy_dock_lights(IndicationMode mode)
 {
     return mode == IND_DOCK_CHARGING || mode == IND_DOCK_LIGHTS;
 }
@@ -41,7 +41,7 @@ IndicationMode choose_indication(const DockState *dock, const DeviceStatus *stat
     return state->charging ? IND_IDLE : IND_UNSET;
 }
 
-DisplayMode choose_display(uint8_t mode, const DeviceStatus *state)
+DisplayMode choose_display(IndicationMode mode, const DeviceStatus *state)
 {
     if (mode == IND_DOCK_CONNECTED)
         return DISPLAY_OFF;

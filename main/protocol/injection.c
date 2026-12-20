@@ -111,10 +111,6 @@ enum {
     OP_SHOW_CALIBRATION
 };
 
-/* What status_extra() is given. The meaning of the values is not known; they
- * are named for the indication each is set with. */
-enum { EXTRA_DISCONNECTED = 0, EXTRA_CONNECTED = 1, EXTRA_SCAN = 2, EXTRA_PAIRING = 4 };
-
 static uint8_t inject_mode(uint8_t op, const DiagnosticCall *call)
 {
     const uint8_t *data = call->data;
@@ -455,34 +451,36 @@ static uint8_t inject_power(uint8_t op, const DiagnosticCall *call)
     }
 }
 
+/* An indication is sent together with the IndicationMode that brings it up in
+ * display/indication.c. */
 static uint8_t inject_status(uint8_t op, const DiagnosticCall *call)
 {
     switch (op) {
         case OP_INDICATE_SCAN:
-            status_extra(EXTRA_SCAN);
+            status_extra(IND_CHARGING);
             indicate_scan();
             break;
         case OP_INDICATE_PAIRING:
-            status_extra(EXTRA_PAIRING);
+            status_extra(IND_DOCK_CHARGING);
             indicate_pairing();
             break;
         case OP_INDICATE_DISCONNECTED:
-            status_extra(EXTRA_DISCONNECTED);
+            status_extra(IND_IDLE);
             indicate_disconnected();
             break;
         case OP_INDICATE_CONNECTED:
-            status_extra(EXTRA_CONNECTED);
+            status_extra(IND_DOCK_CONNECTED);
             indicate_connected();
             break;
         case OP_POST_LINK_READY:
             post_link_ready();
             break;
         case OP_INDICATE_LINK:
-            status_extra(EXTRA_CONNECTED);
+            status_extra(IND_DOCK_CONNECTED);
             indicate_link();
             break;
         case OP_REFRESH_INDICATION:
-            status_extra(EXTRA_PAIRING);
+            status_extra(IND_DOCK_CHARGING);
             refresh_indication();
             break;
         case OP_CLEAR_INDICATION:
