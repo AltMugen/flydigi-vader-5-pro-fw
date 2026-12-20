@@ -1,4 +1,4 @@
-#include "scheduler.h"
+#include "system/stage.h"
 #include "display/indication.h"
 #include "factory.h"
 #include "settings.h"

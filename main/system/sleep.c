@@ -2,7 +2,7 @@
 #include "system/battery_state.h"
 #include "system/power_state.h"
 #include "system/reboot.h"
-#include "system/scheduler.h"
+#include "system/stage.h"
 #include "system/settings.h"
 #include "system/sleep_policy.h"
 #include "system/status.h"

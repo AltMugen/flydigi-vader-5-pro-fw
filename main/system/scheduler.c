@@ -10,6 +10,7 @@
 #include "system/service_sequence.h"
 #include "system/settings.h"
 #include "system/sleep.h"
+#include "system/stage.h"
 #include "system/state.h"
 #include "system/status.h"
 #include "driver/timebase.h"
@@ -27,9 +28,6 @@
 #include "protocol/legacy.h"
 #include "protocol/transport.h"
 
-static uint8_t stage;
-static uint8_t previous_stage;
-static uint8_t power_sequence;
 static Inputs inputs;
 static uint32_t uptime;
 
@@ -140,25 +138,6 @@ static void run_sequence(void)
         companion_reports_update(&inputs);
 }
 
-void set_startup_stage(uint8_t next)
-{
-    stage = next;
-    power_sequence = 0;
-    status_stage(next);
-}
-
-void start_power_sequence(uint8_t next, uint8_t sequence)
-{
-    stage = next;
-    power_sequence = sequence;
-    status_stage(next);
-}
-
-uint8_t startup_stage(void)
-{
-    return stage;
-}
-
 void scheduler_bind(void)
 {
     monitor_init();
@@ -166,34 +145,11 @@ void scheduler_bind(void)
     load_settings();
 }
 
-static void apply_stage(uint8_t old, uint8_t now)
-{
-    if (old == STAGE_FACTORY && now != STAGE_FACTORY)
-        test_end();
-    if (old == STAGE_SEQUENCE && now != STAGE_SEQUENCE)
-        sequence_end();
-    switch (now) {
-        case STAGE_NORMAL:
-            power_normal();
-            break;
-        case STAGE_SEQUENCE:
-            sequence_begin(power_sequence);
-            break;
-        case STAGE_FACTORY:
-            test_begin();
-            break;
-        default:
-            break;
-    }
-    previous_stage = stage;
-}
-
 void scheduler_step(void)
 {
     watchdog_feed();
     inputs.changed = 0;
-    if (stage != previous_stage)
-        apply_stage(previous_stage, stage);
+    stage_update();
 
     if (timebase.elapsed) {
         uint16_t elapsed = timebase.elapsed;

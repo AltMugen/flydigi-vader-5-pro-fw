@@ -1,6 +1,6 @@
 #include "system/live_records.h"
 #include "system/device.h"
-#include "system/scheduler.h"
+#include "system/stage.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include "system/write_queue.h"

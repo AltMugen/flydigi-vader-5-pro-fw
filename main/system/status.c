@@ -1,5 +1,5 @@
 #include "system/status.h"
-#include "system/scheduler.h"
+#include "system/stage.h"
 
 static DeviceStatus status;
 

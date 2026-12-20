@@ -1,7 +1,7 @@
 #include "system/service_sequence.h"
 #include "system/modes.h"
 #include "system/power_state.h"
-#include "system/scheduler.h"
+#include "system/stage.h"
 #include "base/wire.h"
 #include "driver/board.h"
 #include "driver/delay.h"
