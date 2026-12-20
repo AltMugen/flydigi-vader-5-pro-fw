@@ -1,8 +1,8 @@
-#include "startup/interrupts.h"
-#include "serial.h"
-#include "driver/uart_dma.h"
-#include "driver/uart.h"
+#include "driver/link_uart.h"
 #include "base/wire.h"
+#include "driver/uart.h"
+#include "driver/uart_dma.h"
+#include "startup/interrupts.h"
 #include <misc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>
@@ -10,7 +10,7 @@
 #include <string.h>
 
 static uint8_t rx[100];
-static ReceiveCallback on_receive;
+static LinkReceiveCallback on_receive;
 
 static inline void restart_rx(void)
 {
@@ -80,7 +80,7 @@ void uart3_write(const uint8_t *bytes, uint16_t size, void (*callback)(void))
         callback();
 }
 
-void uart3_set_callback(ReceiveCallback callback)
+void uart3_set_callback(LinkReceiveCallback callback)
 {
     on_receive = callback;
 }
