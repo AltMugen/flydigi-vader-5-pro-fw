@@ -2,7 +2,7 @@
 #include "power.h"
 #include "system/sleep.h"
 #include "sleep_policy.h"
-#include "board.h"
+#include "driver/board.h"
 #include "settings.h"
 #include "driver/delay.h"
 #include "haptics/pulse.h"

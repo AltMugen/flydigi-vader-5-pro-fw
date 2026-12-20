@@ -1,8 +1,8 @@
 #include "board.h"
-#include "driver/imu.h"
-#include "driver/pwm.h"
-#include "driver/spi.h"
-#include "driver/board_pins.h"
+#include "imu.h"
+#include "pwm.h"
+#include "spi.h"
+#include "board_pins.h"
 #include <stm32f10x_gpio.h>
 
 int board_imu_init(void)

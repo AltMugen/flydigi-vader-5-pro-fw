@@ -10,8 +10,8 @@ haptics/engine.c system/device.h
 haptics/engine.c system/status.h
 haptics/engine.h input/inputs.h
 haptics/grips.c driver/motors.h
+haptics/motor.c driver/board.h
 haptics/motor.c driver/delay.h
-haptics/motor.c system/board.h
 haptics/stream.c driver/delay.h
 haptics/triggers.c driver/motors.h
 haptics/triggers.c driver/pins.h
@@ -28,7 +28,7 @@ input/calibration_update.c system/settings.h
 input/compensation.c startup/ram_code.h
 input/filter.c startup/ram_code.h
 input/gyro_filter.c startup/ram_code.h
-input/inputs.h system/board.h
+input/inputs.h driver/board.h
 input/mode.c system/status.h
 input/process.c driver/delay.h
 input/process.c protocol/companion.h
@@ -104,7 +104,6 @@ storage/device.c protocol/modes.h
 storage/device.c protocol/profiles.h
 storage/device.c protocol/signals.h
 storage/device.c protocol/transfer.h
-storage/device.c system/board.h
 storage/device.c system/device.h
 storage/device.c system/pairing.h
 storage/device.c system/power.h

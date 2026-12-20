@@ -4,7 +4,7 @@
 #include "system/device.h"
 #include "system/settings.h"
 #include "system/status.h"
-#include "system/timebase.h"
+#include "driver/timebase.h"
 #include "usb/control.h"
 
 static inline void layout_system(void)

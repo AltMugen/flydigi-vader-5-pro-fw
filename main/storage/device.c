@@ -15,7 +15,7 @@
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
 #include "protocol/transfer.h"
-#include "system/board.h"
+#include "driver/board.h"
 #include "system/device.h"
 #include "system/pairing.h"
 #include "system/power.h"

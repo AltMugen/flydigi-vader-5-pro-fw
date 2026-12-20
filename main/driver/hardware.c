@@ -1,7 +1,7 @@
 #include "board.h"
-#include "driver/delay.h"
-#include "driver/mh2113.h"
-#include "driver/pins.h"
+#include "delay.h"
+#include "mh2113.h"
+#include "pins.h"
 #include <misc.h>
 #include <stm32f10x_iwdg.h>
 #include <stm32f10x_pwr.h>

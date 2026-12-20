@@ -1,5 +1,5 @@
 #include "timers.h"
-#include "driver/interval.h"
+#include "interval.h"
 
 typedef struct {
     uint8_t id;

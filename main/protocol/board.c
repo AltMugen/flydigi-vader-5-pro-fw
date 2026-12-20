@@ -1,6 +1,6 @@
 #include "board.h"
 #include "command.h"
-#include "system/board.h"
+#include "driver/board.h"
 #include "system/device.h"
 #include <string.h>
 

@@ -1,4 +1,5 @@
 #include "spi.h"
+#include "board.h"
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
 #include <stm32f10x_spi.h>
@@ -160,4 +161,14 @@ void spi_receive(uint8_t *rx, uint16_t size, uint8_t slow)
 void spi_transfer_slow(uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_t rx_size)
 {
     exchange(tx, tx_size, rx, rx_size, 50000);
+}
+
+static void spi_complete(void) {}
+
+void board_spi_init(void)
+{
+    SpiConfig config;
+    config.callback = spi_complete;
+    spi_configure(&config);
+    spi_init();
 }

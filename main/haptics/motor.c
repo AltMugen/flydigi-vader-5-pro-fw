@@ -1,6 +1,6 @@
 #include "motor.h"
 #include "driver/delay.h"
-#include "system/board.h"
+#include "driver/board.h"
 
 void motor_init(void)
 {

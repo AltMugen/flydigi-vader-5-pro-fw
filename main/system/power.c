@@ -1,5 +1,5 @@
 #include "power.h"
-#include "board.h"
+#include "driver/board.h"
 #include "driver/pins.h"
 
 void enable_pairing_pin(void)

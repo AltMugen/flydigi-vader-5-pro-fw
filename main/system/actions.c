@@ -4,7 +4,7 @@
 #include "protocol/output.h"
 #include "protocol/transport.h"
 #include "actions.h"
-#include "board.h"
+#include "driver/board.h"
 #include "driver/pins.h"
 #include "haptics/pulse.h"
 

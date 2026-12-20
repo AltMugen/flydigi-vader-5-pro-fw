@@ -2,7 +2,7 @@
 #include "dock.h"
 #include "checksum.h"
 #include "driver/serial.h"
-#include "system/board.h"
+#include "driver/board.h"
 #include <string.h>
 
 static uint8_t frame[64];

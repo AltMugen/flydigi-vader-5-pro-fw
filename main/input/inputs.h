@@ -1,7 +1,7 @@
 #ifndef MAIN_INPUTS_H
 #define MAIN_INPUTS_H
 
-#include "system/board.h"
+#include "driver/board.h"
 
 typedef union {
     uint32_t mask;
