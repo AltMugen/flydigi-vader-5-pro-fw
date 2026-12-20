@@ -1,6 +1,7 @@
 #ifndef MAIN_MAPPING_H
 #define MAIN_MAPPING_H
 
+#include "mapping/engine.h"
 #include "base/frame.h"
 #include "base/side.h"
 #include <stdbool.h>
@@ -38,6 +39,6 @@ void mapping_drain(void);
 bool mapping_clamps_stick(Side side);
 /* Runs one sample through the engine: the controls become controls->mapped and
  * controls->keyboard. Both are left alone when the engine refuses. */
-int mapping_apply(Controls *controls, uint16_t elapsed);
+MappingStatus mapping_apply(Controls *controls, uint16_t elapsed);
 
 #endif

@@ -42,7 +42,8 @@ void mapping_reload(const MappingRequest *request)
         trace_log("mbx Mp RlFail null");
         return;
     }
-    if (engine_load(request->record + MAPPING_HEADER, request->size - MAPPING_HEADER)) {
+    if (engine_load(request->record + MAPPING_HEADER, request->size - MAPPING_HEADER) !=
+        MAPPING_OK) {
         trace_log("mbx Mp RlFail load");
         return;
     }
@@ -174,16 +175,16 @@ static MappingInput mapping_input(const Controls *controls)
     return input;
 }
 
-int mapping_apply(Controls *controls, uint16_t elapsed)
+MappingStatus mapping_apply(Controls *controls, uint16_t elapsed)
 {
     if (!controls)
-        return 2;
+        return MAPPING_NO_DATA;
     if (!elapsed)
         elapsed = 1;
 
     MappingInput input = mapping_input(controls);
     FrameResult result = {0};
-    int status = engine_step(&input, &result, elapsed);
+    MappingStatus status = engine_step(&input, &result, elapsed);
     if (status)
         return status;
 
@@ -203,7 +204,7 @@ int mapping_apply(Controls *controls, uint16_t elapsed)
      * send, so it starts from an empty report. */
     controls->keyboard = (KeyboardMouse){0};
     make_reports(&controls->keyboard, &result.extra);
-    return 0;
+    return MAPPING_OK;
 }
 
 void mapping_update(uint16_t elapsed, Inputs *inputs)

@@ -31,11 +31,10 @@ void engine_reset(void)
     curves_init();
 }
 
-int engine_init(void)
+void engine_init(void)
 {
     if (!ready)
         engine_reset();
-    return 0;
 }
 
 static bool controls_idle(const MappingInput *input)
@@ -73,20 +72,20 @@ static bool can_skip_frame(const MappingInput *input)
     return false;
 }
 
-int engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed)
+MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed)
 {
     if (!ready)
-        return 1;
+        return MAPPING_NOT_READY;
     if (!input || !out)
-        return 2;
+        return MAPPING_NO_DATA;
     if (!elapsed)
-        return 3;
+        return MAPPING_NO_TIME;
 
     clear_outputs(&out->extra);
     runtime.time += elapsed;
     if (can_skip_frame(input)) {
         memset(out, 0, sizeof *out);
-        return 0;
+        return MAPPING_OK;
     }
     /* One sample, in order: sample the keys, shape the axes with the curves,
      * run the action stages (sources, bindings, events, layer switch, timers,
@@ -95,18 +94,18 @@ int engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed)
     apply_curves(input, out, elapsed);
     process_actions(input, out, elapsed);
     tilt_apply(input, out, elapsed);
-    return 0;
+    return MAPPING_OK;
 }
 
-int engine_load(const uint8_t *data, uint32_t size)
+MappingStatus engine_load(const uint8_t *data, uint32_t size)
 {
     if (!ready)
-        return 1;
+        return MAPPING_NOT_READY;
     if (!data)
-        return 2;
+        return MAPPING_NO_DATA;
     if (!size)
-        return 6;
-    return load_mapping(&mapping_config, data, size) ? 0 : 5;
+        return MAPPING_EMPTY;
+    return load_mapping(&mapping_config, data, size) ? MAPPING_OK : MAPPING_REFUSED;
 }
 
 static const MappingVersion version = {1, 10, "Oct 30 2026 17:00:56", "standard", 16, 4};

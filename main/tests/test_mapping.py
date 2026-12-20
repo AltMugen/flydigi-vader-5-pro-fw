@@ -365,7 +365,7 @@ def check_engine(fw):
     fw.stub(sym("load_mapping"), lambda cfg, data, size: int(size == 24 and cfg == config), 3)
     assert fw.call(sym("engine_load"), BUFFER, 24) == 1
     for _ in range(2):
-        assert fw.call(sym("engine_init"), limit=8000) == 0
+        fw.call(sym("engine_init"), limit=8000)
     assert calls == ["clear", "curves"]
     # A reset starts over where a second initialization does nothing.
     fw.cpu.mem_write(runtime + field("MappingRuntime.time"), b"\xff" * 4)
