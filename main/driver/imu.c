@@ -2,11 +2,12 @@
 #include "delay.h"
 #include "spi.h"
 #include <stm32f10x_gpio.h>
+#include <stdbool.h>
 #include <string.h>
 
 enum {
     REG_ID = 0x01,
-    REG_STATUS = 0x0b,
+    REG_STATUS = 0x0b, /* The six axes follow it, high byte first. */
     REG_ACCEL_CONFIG = 0x40,
     REG_ACCEL_RANGE = 0x41,
     REG_GYRO_CONFIG = 0x42,
@@ -14,7 +15,34 @@ enum {
     REG_POWER = 0x7d,
     REG_BANK = 0x7f,
     READ = 0x80,
-    MOTION_READY = 0x03,
+};
+
+/* Registers that the factory image sets up and whose meaning is not known.
+ * The name carries the bank and the address. */
+enum {
+    REG_USER_05 = 0x05,
+    REG_USER_06 = 0x06,
+    REG_USER_08 = 0x08,
+    REG_USER_4A = 0x4a,
+    REG_BANK83_6F = 0x6f,
+    REG_BANK8C_30 = 0x30,
+};
+
+enum { BANK_USER = 0, BANK_83 = 0x83, BANK_8C = 0x8c };
+enum { SENSOR_ID = 0x6a };
+enum { POWER_OFF = 0, POWER_ON = 6 };
+enum { MOTION_READY = 0x03 }; /* The REG_STATUS bits a sample needs to be used. */
+
+enum {
+    AXES = 3,
+    FRAME_SIZE = 1 + 2 * AXES * 2, /* The status and six 16-bit axes. */
+    ACCEL_DIVIDER = 2,             /* Raw counts per reported count. */
+    GYRO_DIVIDER = 4,
+    /* A sample that differs from the last one by more than this is a spike. */
+    ACCEL_JUMP_LIMIT = 6000,
+    GYRO_JUMP_LIMIT = 1200,
+    HOLD_SAMPLES = 6,      /* Rejected samples that repeat the last reading. */
+    GYRO_DECAY_STEP = 300, /* Per rejected sample after that. */
 };
 
 static inline void select_imu(void)
@@ -48,22 +76,22 @@ static inline void read_reg(uint8_t reg, uint8_t *value)
 uint8_t imu_identify(void)
 {
     uint8_t id = 0;
-    write_reg(REG_BANK, 0);
+    write_reg(REG_BANK, BANK_USER);
     delay_ms(10);
     read_reg(REG_ID, &id);
-    return id == 0x6a;
+    return id == SENSOR_ID;
 }
 
-typedef struct {
-    uint8_t missed;
-    uint8_t decaying;
-    int16_t gyro[3];
-} Recovery;
-
-static int16_t last_accel[3];
-static int16_t last_gyro[3];
-static uint8_t initialized;
-static Recovery recovery;
+/* The last reading that was reported, and how imu_read() is getting through
+ * a run of samples it rejected. Only imu_read() changes it. */
+static struct {
+    int16_t accel[AXES];
+    int16_t gyro[AXES];
+    bool valid;     /* A first sample has been decoded, so there is one to compare with. */
+    uint8_t missed; /* Rejected samples in a row, up to HOLD_SAMPLES. */
+    bool decaying;  /* The hold has run out and the gyro is ramping to zero. */
+    int16_t decay[AXES];
+} last;
 
 static inline int16_t sample(const uint8_t *p)
 {
@@ -72,78 +100,80 @@ static inline int16_t sample(const uint8_t *p)
 
 static inline void save_motion(const int16_t *accel, const int16_t *gyro)
 {
-    recovery.missed = 0;
-    recovery.decaying = 0;
-    memcpy(last_accel, accel, sizeof last_accel);
-    memcpy(last_gyro, gyro, sizeof last_gyro);
+    last.missed = 0;
+    last.decaying = false;
+    memcpy(last.accel, accel, sizeof last.accel);
+    memcpy(last.gyro, gyro, sizeof last.gyro);
 }
 
-/* After six missed samples the gyro ramps toward zero, while the
+static inline int16_t toward_zero(int16_t value, int16_t step)
+{
+    if (value > 0)
+        return (int16_t)(value - (value > step ? step : value));
+    if (value < 0)
+        return (int16_t)(value + (value < -step ? step : -value));
+    return value;
+}
+
+/* After HOLD_SAMPLES missed samples the gyro ramps toward zero, while the
  * accelerometer continues to report the last accepted reading. */
 static inline void hold_motion(int16_t *accel, int16_t *gyro)
 {
-    if (recovery.missed < 6) {
-        ++recovery.missed;
-        memcpy(accel, last_accel, sizeof last_accel);
-        memcpy(gyro, last_gyro, sizeof last_gyro);
-    } else {
-        if (!recovery.decaying) {
-            recovery.decaying = 1;
-            memcpy(recovery.gyro, last_gyro, sizeof last_gyro);
-        }
-        for (uint8_t i = 0; i < 3; ++i) {
-            int16_t value = recovery.gyro[i];
-            if (value > 0)
-                recovery.gyro[i] = (int16_t)(recovery.gyro[i] - (value > 300 ? 300 : value));
-            else if (value < 0)
-                recovery.gyro[i] = (int16_t)(recovery.gyro[i] + (value < -300 ? 300 : -value));
-        }
-        memcpy(accel, last_accel, sizeof last_accel);
-        memcpy(gyro, recovery.gyro, sizeof last_gyro);
-        memcpy(last_gyro, recovery.gyro, sizeof last_gyro);
+    if (last.missed < HOLD_SAMPLES) {
+        ++last.missed;
+        memcpy(accel, last.accel, sizeof last.accel);
+        memcpy(gyro, last.gyro, sizeof last.gyro);
+        return;
     }
+    if (!last.decaying) {
+        last.decaying = true;
+        memcpy(last.decay, last.gyro, sizeof last.gyro);
+    }
+    for (uint8_t i = 0; i < AXES; ++i)
+        last.decay[i] = toward_zero(last.decay[i], GYRO_DECAY_STEP);
+    memcpy(accel, last.accel, sizeof last.accel);
+    memcpy(gyro, last.decay, sizeof last.gyro);
+    memcpy(last.gyro, last.decay, sizeof last.gyro);
 }
 
-static int check_delta(int delta, int limit)
+static bool jumped(int delta, int limit)
 {
-    if (delta > limit || delta < -limit)
-        return -1;
-    return 0;
+    return delta > limit || delta < -limit;
 }
 
-static int decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
+typedef enum { MOTION_VALID, MOTION_NOT_READY, MOTION_GYRO_SPIKE, MOTION_ACCEL_SPIKE } MotionError;
+
+static MotionError decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
 {
-    enum { VALID, NOT_READY, GYRO_SPIKE, ACCEL_SPIKE };
-    int error = VALID;
+    MotionError error = MOTION_VALID;
 
     if ((raw[0] & MOTION_READY) == MOTION_READY) {
-        accel[0] = (int16_t)(sample(raw + 1) / 2);
-        accel[1] = (int16_t)(sample(raw + 3) / 2);
-        accel[2] = (int16_t)(sample(raw + 5) / 2);
-        gyro[0] = (int16_t)(sample(raw + 7) / 4);
-        gyro[1] = (int16_t)(sample(raw + 9) / 4);
-        gyro[2] = (int16_t)(sample(raw + 11) / 4);
+        const uint8_t *axes = raw + 1;
+        for (uint8_t i = 0; i < AXES; ++i) {
+            accel[i] = (int16_t)(sample(axes + 2 * i) / ACCEL_DIVIDER);
+            gyro[i] = (int16_t)(sample(axes + 2 * (AXES + i)) / GYRO_DIVIDER);
+        }
     } else {
-        error = NOT_READY;
+        error = MOTION_NOT_READY;
     }
 
-    if (error == VALID && initialized) {
-        for (uint8_t i = 0; i < 3; ++i) {
-            int delta = gyro[i] - last_gyro[i];
-            if (check_delta(delta, 1200) < 0) {
-                error = GYRO_SPIKE;
+    /* The first sample after reset has nothing to be compared with, and it
+     * counts as the first even when it was not ready. */
+    if (error == MOTION_VALID && last.valid) {
+        for (uint8_t i = 0; i < AXES; ++i) {
+            if (jumped(gyro[i] - last.gyro[i], GYRO_JUMP_LIMIT)) {
+                error = MOTION_GYRO_SPIKE;
                 break;
             }
         }
-        for (uint8_t i = 0; i < 3; ++i) {
-            int delta = accel[i] - last_accel[i];
-            if (check_delta(delta, 6000) < 0) {
-                error = ACCEL_SPIKE;
+        for (uint8_t i = 0; i < AXES; ++i) {
+            if (jumped(accel[i] - last.accel[i], ACCEL_JUMP_LIMIT)) {
+                error = MOTION_ACCEL_SPIKE;
                 break;
             }
         }
     } else {
-        initialized = 1;
+        last.valid = true;
     }
 
     return error;
@@ -152,12 +182,12 @@ static int decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
 void imu_read(int16_t accel[3], int16_t gyro[3])
 {
     uint8_t command = REG_STATUS | READ;
-    uint8_t raw[13];
+    uint8_t raw[FRAME_SIZE];
     select_imu();
     spi_read_register(&command, 1, raw, sizeof raw);
     release_imu();
 
-    if (decode_motion(raw, accel, gyro) > 0)
+    if (decode_motion(raw, accel, gyro) != MOTION_VALID)
         hold_motion(accel, gyro);
     else
         save_motion(accel, gyro);
@@ -166,57 +196,58 @@ void imu_read(int16_t accel[3], int16_t gyro[3])
 uint8_t imu_power_down(void)
 {
     uint8_t power = 0xff;
-    write_reg(REG_BANK, 0);
+    write_reg(REG_BANK, BANK_USER);
     delay_ms(20);
-    write_reg(REG_POWER, 0);
+    write_reg(REG_POWER, POWER_OFF);
     delay_ms(200);
     read_reg(REG_POWER, &power);
-    return power == 0;
+    return power == POWER_OFF;
 }
 
+/* The register values are the factory image's. */
 uint8_t imu_configure(void)
 {
     uint8_t value = 0;
-    write_reg(REG_BANK, 0);
+    write_reg(REG_BANK, BANK_USER);
     delay_ms(1);
-    write_reg(0x4a, 0x66);
+    write_reg(REG_USER_4A, 0x66);
     delay_ms(1);
-    write_reg(REG_BANK, 0x83);
+    write_reg(REG_BANK, BANK_83);
     delay_ms(1);
-    write_reg(0x6f, 0x04);
+    write_reg(REG_BANK83_6F, 0x04);
     delay_ms(1);
-    write_reg(REG_BANK, 0);
+    write_reg(REG_BANK, BANK_USER);
     delay_ms(1);
-    write_reg(0x4a, 0);
+    write_reg(REG_USER_4A, 0);
     delay_ms(1);
 
-    if (imu_identify() == 1 && imu_power_down() == 1) {
-        write_reg(REG_BANK, 0);
-        delay_ms(1);
-        write_reg(REG_POWER, 6);
-        delay_ms(10);
-        write_reg(REG_ACCEL_CONFIG, 0x8a);
-        write_reg(REG_ACCEL_RANGE, 1);
-        write_reg(REG_GYRO_CONFIG, 0xca);
-        write_reg(REG_GYRO_RANGE, 2);
-        write_reg(0x05, 0x50);
-        write_reg(0x08, 0x05);
+    if (!imu_identify() || !imu_power_down())
+        return 0;
 
-        read_reg(0x06, &value);
-        value &= ~0x20;
-        write_reg(0x06, value);
-        read_reg(0x05, &value);
-        value |= 0x10;
-        write_reg(0x05, value);
+    write_reg(REG_BANK, BANK_USER);
+    delay_ms(1);
+    write_reg(REG_POWER, POWER_ON);
+    delay_ms(10);
+    write_reg(REG_ACCEL_CONFIG, 0x8a);
+    write_reg(REG_ACCEL_RANGE, 1);
+    write_reg(REG_GYRO_CONFIG, 0xca);
+    write_reg(REG_GYRO_RANGE, 2);
+    write_reg(REG_USER_05, 0x50);
+    write_reg(REG_USER_08, 0x05);
 
-        write_reg(REG_BANK, 0x8c);
-        delay_ms(1);
-        read_reg(0x30, &value);
-        value &= ~3;
-        write_reg(0x30, value);
-        write_reg(REG_BANK, 0);
-        delay_ms(1);
-        return 1;
-    }
-    return 0;
+    read_reg(REG_USER_06, &value);
+    value &= ~0x20;
+    write_reg(REG_USER_06, value);
+    read_reg(REG_USER_05, &value);
+    value |= 0x10;
+    write_reg(REG_USER_05, value);
+
+    write_reg(REG_BANK, BANK_8C);
+    delay_ms(1);
+    read_reg(REG_BANK8C_30, &value);
+    value &= ~3;
+    write_reg(REG_BANK8C_30, value);
+    write_reg(REG_BANK, BANK_USER);
+    delay_ms(1);
+    return 1;
 }
