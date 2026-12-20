@@ -1,5 +1,5 @@
 #include "system/scheduler.h"
-#include "display/display.h"
+#include "display/link.h"
 #include "display/indication.h"
 #include "driver/board.h"
 #include "driver/monitor.h"

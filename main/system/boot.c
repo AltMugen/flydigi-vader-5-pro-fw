@@ -16,7 +16,7 @@
 #include "input/calibration.h"
 #include "input/inputs.h"
 #include "input/shortcuts.h"
-#include "display/display.h"
+#include "display/link.h"
 #include "display/indication.h"
 #include "mapping/mapping.h"
 #include "protocol/companion.h"
