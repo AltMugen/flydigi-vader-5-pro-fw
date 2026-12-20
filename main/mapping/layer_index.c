@@ -27,88 +27,64 @@ void index_modifiers(MappingLayer *layer)
     }
 }
 
-static int button_action_mask(int type)
-{
-    if (type == ACTION_BUTTON)
-        return ~0;
-    return 0;
-}
-
-static uint8_t motion_flags(int type)
-{
-    if (type == ACTION_MOTION)
-        return FEATURE_OUTPUT;
-    return 0;
-}
-
-static int hid_mask(int type)
-{
-    return (type >= ACTION_KEY && type <= ACTION_MEDIA) ? ~0 : 0;
-}
-
-static inline uint8_t action_features(int type)
-{
-    uint8_t features = button_action_mask(type) & FEATURE_KEYS;
-    /* Motion produces host output and belongs to the continuous actions below. */
-    features |= motion_flags(type);
-    if (hid_mask(type))
-        features |= FEATURE_OUTPUT;
-
-    switch (type) {
-        case ACTION_TURBO:
-            features |= FEATURE_TURBO;
-            break;
-        case ACTION_SHIFT:
-        case ACTION_LAYER:
-            features |= FEATURE_LAYERS;
-            break;
-        case ACTION_MACRO:
-            features |= FEATURE_MACROS;
-            break;
-        case ACTION_MOVE:
-        case ACTION_SCROLL:
-        case ACTION_LEFT_STICK:
-        case ACTION_RIGHT_STICK:
-        case ACTION_LEFT_TRIGGER:
-        case ACTION_RIGHT_TRIGGER:
-        case ACTION_MOTION:
-            features |= FEATURE_OUTPUT;
-            break;
-        default:
-            break;
-    }
-    return features;
-}
-
-static uint32_t action_bit(int type)
+/* What a layer needs of the engine to carry out an action of this type. */
+static uint8_t action_features(int type)
 {
     switch (type) {
         case ACTION_BUTTON:
-            return 1u << 0;
-        case ACTION_KEY:
-            return 1u << 1;
-        case ACTION_MOUSE:
-            return 1u << 2;
-        case ACTION_MEDIA:
-            return 1u << 3;
+            return FEATURE_KEYS;
         case ACTION_TURBO:
-            return 1u << 4;
+            return FEATURE_TURBO;
         case ACTION_SHIFT:
         case ACTION_LAYER:
-            return 1u << 5;
+            return FEATURE_LAYERS;
         case ACTION_MACRO:
-            return 1u << 6;
+            return FEATURE_MACROS;
+        case ACTION_KEY:
+        case ACTION_MOUSE:
+        case ACTION_MEDIA:
         case ACTION_MOVE:
         case ACTION_SCROLL:
-            return 1u << 7;
         case ACTION_LEFT_STICK:
         case ACTION_RIGHT_STICK:
-            return 1u << 8;
         case ACTION_LEFT_TRIGGER:
         case ACTION_RIGHT_TRIGGER:
-            return 1u << 9;
         case ACTION_MOTION:
-            return 1u << 10;
+            return FEATURE_OUTPUT;
+        default:
+            return 0;
+    }
+}
+
+static uint32_t action_kind(int type)
+{
+    switch (type) {
+        case ACTION_BUTTON:
+            return BINDS_BUTTON;
+        case ACTION_KEY:
+            return BINDS_KEY;
+        case ACTION_MOUSE:
+            return BINDS_MOUSE;
+        case ACTION_MEDIA:
+            return BINDS_MEDIA;
+        case ACTION_TURBO:
+            return BINDS_TURBO;
+        case ACTION_SHIFT:
+        case ACTION_LAYER:
+            return BINDS_LAYER;
+        case ACTION_MACRO:
+            return BINDS_MACRO;
+        case ACTION_MOVE:
+        case ACTION_SCROLL:
+            return BINDS_POINTER;
+        case ACTION_LEFT_STICK:
+        case ACTION_RIGHT_STICK:
+            return BINDS_STICK;
+        case ACTION_LEFT_TRIGGER:
+        case ACTION_RIGHT_TRIGGER:
+            return BINDS_TRIGGER;
+        case ACTION_MOTION:
+            return BINDS_MOTION;
         default:
             return 0;
     }
@@ -116,6 +92,6 @@ static uint32_t action_bit(int type)
 
 void index_layer(MappingLayer *layer, const Action *action)
 {
-    layer->actions |= action_bit(action->type);
+    layer->actions |= action_kind(action->type);
     layer->features |= action_features(action->type);
 }
