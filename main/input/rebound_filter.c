@@ -8,16 +8,40 @@ static const char left_label[] = "L";
 static const char log_rb_out[] = "RB%s OUT%c t%u r%u";
 static const char log_rb_gate[] = "RB%s G%u r%u x%d y%d";
 
+/* Radii are in axis units, where INT16_MAX is the end of travel. */
 enum {
+    /* 20 % of travel. A stick that comes back inside it has reached the center. */
     CENTER_RADIUS = 6553,
     CENTER_SQ = CENTER_RADIUS * CENTER_RADIUS,
+    /* 1 % of travel: the stick is at rest, and a smaller swing is noise. */
     SETTLED_RADIUS = 327,
     SETTLED_SQ = SETTLED_RADIUS * SETTLED_RADIUS,
+    /* The edge of travel that a deliberate push reaches: 90 %, 80 % and 70 %. */
+    EDGE_90_PCT = 29490,
+    EDGE_80_PCT = 26213,
+    EDGE_70_PCT = 22936,
+    /* Axis units per millisecond, summed over two samples, that open a gate. */
     MIN_CROSSING_SPEED = 5000,
+    /* How long the stick stays at rest or at the edge before the gate ends. */
     DWELL_MS = 8,
+    /* A gate asks for the 90 % edge at first, 80 % from here and 70 % from
+     * EDGE_70_FROM_MS. */
+    EDGE_80_FROM_MS = 40,
+    EDGE_70_FROM_MS = 100,
+    /* Growing peaks end a gate only after it has held this long. */
+    GROWTH_HOLD_MS = 40,
+    /* A peak this much above the one before it counts as growing. */
+    PEAK_GROWTH_PCT = 60,
+    /* A gate ends after this long without a reversal, */
     QUIET_MS = 40,
+    /* and after this long whatever the stick does. */
     MAX_HOLD_MS = 240,
-    RELEASE_MS = 24,
+    /* An open gate divides both axes by 64. */
+    GATE_ATTENUATION_SHIFT = 6,
+    /* After a gate the output returns to full scale one shift at a time. */
+    RELEASE_STEP_MS = 4,
+    RELEASE_MS = GATE_ATTENUATION_SHIFT * RELEASE_STEP_MS,
+    /* The interval between trace lines while a gate is open. */
     TRACE_MS = 10
 };
 
@@ -176,7 +200,7 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
     uint8_t growing = 0;
     if (peak >= CENTER_RADIUS) {
         if (previous >= CENTER_RADIUS) {
-            if (peak > previous + previous * 60u / 100) {
+            if (peak > previous + previous * PEAK_GROWTH_PCT / 100u) {
                 if (stick->growth != UINT8_MAX)
                     ++stick->growth;
             } else {
@@ -243,14 +267,13 @@ static inline void track_reversal(ReboundStick *stick, uint16_t radius, const ch
 static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t radius, int x, int y,
                                int crossing, uint8_t started, uint16_t ms, const char *label)
 {
-    /* The edge threshold drops from 90% of travel to 80%, then 70%. */
     int32_t edge_sq;
-    if (stick->held_ms < 40)
-        edge_sq = 29490 * 29490;
-    else if (stick->held_ms >= 100)
-        edge_sq = 22936 * 22936;
+    if (stick->held_ms < EDGE_80_FROM_MS)
+        edge_sq = EDGE_90_PCT * EDGE_90_PCT;
+    else if (stick->held_ms >= EDGE_70_FROM_MS)
+        edge_sq = EDGE_70_PCT * EDGE_70_PCT;
     else
-        edge_sq = 26213 * 26213;
+        edge_sq = EDGE_80_PCT * EDGE_80_PCT;
 
     stick->quiet_ms = add_ms(stick->quiet_ms, ms);
     char reason = '-';
@@ -289,7 +312,7 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
             stick->edge_ms = 0;
         }
         if (!done) {
-            if (growing && elapsed >= 40) {
+            if (growing && elapsed >= GROWTH_HOLD_MS) {
                 done = 1;
                 reason = 'O';
             } else if (stick->quiet_ms >= QUIET_MS) {
@@ -328,9 +351,9 @@ static inline void release_tick(ReboundStick *stick, uint16_t ms)
 
 static inline uint16_t release_shift(uint16_t delay)
 {
-    uint16_t shift = (delay + 3u) / 4;
-    if (shift > 6)
-        shift = 6;
+    uint16_t shift = (delay + RELEASE_STEP_MS - 1u) / RELEASE_STEP_MS;
+    if (shift > GATE_ATTENUATION_SHIFT)
+        shift = GATE_ATTENUATION_SHIFT;
     return shift;
 }
 
@@ -396,8 +419,8 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     if (active) {
         update_gate(stick, square, radius, x, y, crossing, started, ms, label);
         if (stick->active) {
-            *out_x = (int16_t)(x >> 6);
-            *out_y = (int16_t)(y >> 6);
+            *out_x = (int16_t)(x >> GATE_ATTENUATION_SHIFT);
+            *out_y = (int16_t)(y >> GATE_ATTENUATION_SHIFT);
         } else {
             uint16_t shift = 0;
             if (stick->release_ms)
