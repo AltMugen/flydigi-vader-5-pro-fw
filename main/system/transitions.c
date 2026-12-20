@@ -1,11 +1,13 @@
 #include "actions.h"
 #include "state.h"
 
+/* The old state's leave runs first, then the new state's prepare, start and
+ * finish. */
 typedef struct {
-    Check *prepare;
-    Check *start;
-    Notify *leave;
-    Notify *finish;
+    int (*prepare)(const DeviceStatus *s);
+    int (*start)(const DeviceStatus *s);
+    void (*leave)(const DeviceStatus *s);
+    void (*finish)(const DeviceStatus *s);
 } Transition;
 
 /* A step left out is one the state does not need: nothing is called, and a
