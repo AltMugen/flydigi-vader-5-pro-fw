@@ -2,9 +2,7 @@
 #define MAIN_CALIBRATION_H
 
 /* The stored calibration: its two records, their loading at start and their
- * saving. The session's header comes along for the files outside input/
- * that reach the session and its requests through this one. */
-#include "input/calibration_session.h"
+ * saving. */
 #include <stdbool.h>
 #include <stdint.h>
 

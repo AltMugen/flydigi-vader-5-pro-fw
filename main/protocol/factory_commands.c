@@ -1,5 +1,5 @@
 #include "protocol/factory_commands.h"
-#include "input/calibration.h"
+#include "input/calibration_session.h"
 #include "protocol/command.h"
 #include "protocol/handlers.h"
 #include "protocol/trace.h"

@@ -7,6 +7,7 @@
 #include "haptics/profile.h"
 #include "haptics/pulse.h"
 #include "input/calibration.h"
+#include "input/calibration_session.h"
 #include "input/overrides.h"
 #include "input/process.h"
 #include "mapping/mapping.h"

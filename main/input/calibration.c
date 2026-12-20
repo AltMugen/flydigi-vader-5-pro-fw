@@ -1,6 +1,7 @@
 #include "input/calibration.h"
 #include "base/trace.h"
 #include "input/axes.h"
+#include "input/calibration_session.h"
 #include "input/motion.h"
 #include <string.h>
 
