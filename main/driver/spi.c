@@ -1,5 +1,4 @@
 #include "driver/spi.h"
-#include "driver/board.h"
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
 #include <stm32f10x_spi.h>
@@ -83,9 +82,4 @@ void spi_init(void)
     config.SPI_CRCPolynomial = 7;
     SPI_Init(SPI3, &config);
     SPI_Cmd(SPI3, ENABLE);
-}
-
-void board_spi_init(void)
-{
-    spi_init();
 }

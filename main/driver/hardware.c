@@ -3,6 +3,7 @@
 #include "delay.h"
 #include "driver/clock_setup.h"
 #include "driver/mh2113_unlock.h"
+#include "driver/spi.h"
 #include "pins.h"
 #include <misc.h>
 #include <stm32f10x_iwdg.h>
@@ -25,7 +26,7 @@ void hardware_init(void)
     delay_init();
     storage_init();
     board_pwm_init();
-    board_spi_init();
+    spi_init();
     wake_pin_init();
     adc_configure();
     aux_clock(ENABLE);
