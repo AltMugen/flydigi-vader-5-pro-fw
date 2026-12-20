@@ -2,7 +2,6 @@
 #define MAIN_BATTERY_H
 
 #include <stdint.h>
-#include "debounce.h"
 
 typedef struct {
     uint16_t samples[5];
@@ -15,6 +14,5 @@ void battery_set_voltage(uint16_t mv, uint8_t enabled);
 uint16_t battery_voltage(uint16_t measured);
 uint16_t battery_read_mv(void);
 uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, uint8_t charging);
-void battery_debounce_init(Debounce *button);
 
 #endif

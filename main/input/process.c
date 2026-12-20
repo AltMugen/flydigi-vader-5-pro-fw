@@ -6,7 +6,6 @@
 static struct {
     uint32_t sequence;
     AxisFilter axes;
-    Debounce button;
     uint8_t candidate, repeats, mode, changes;
     BatteryGauge gauge;
     uint8_t last_level;
@@ -18,7 +17,6 @@ static struct {
 void input_filters_init(void)
 {
     axis_filter_init(&filters.axes);
-    battery_debounce_init(&filters.button);
     battery_gauge_init(&filters.gauge);
     filters.last_level = UINT8_MAX;
     filters.candidate = 0;

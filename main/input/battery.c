@@ -93,11 +93,3 @@ uint8_t battery_bars(BatteryGauge *gauge, uint16_t mv, uint8_t charging)
     gauge->step = pick_step(gauge, average, charging);
     return bars(gauge->step);
 }
-
-void battery_debounce_init(Debounce *button)
-{
-    if (button) {
-        button->low = button->high = 0;
-        button->value = UINT8_MAX;
-    }
-}
