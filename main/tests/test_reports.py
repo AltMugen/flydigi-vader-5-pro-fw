@@ -418,13 +418,12 @@ def check_controller(fw):
 
 
 def check_reserved(fw):
-    for entry in (sym("read_group8"), sym("read_group9")):
-        for op, capacity, result in ((0, 8, 0xfe), (16, 7, 0xff), (16, 8, 0)):
-            fw.cpu.mem_write(PACKET, b"!" * 9)
-            assert fw.call(entry, op, 0, 0, PACKET, capacity, BUFFER) == result
-            size = 0 if result else 8
-            assert fw.cpu.mem_read(BUFFER, 1) == bytes([size])
-            assert fw.cpu.mem_read(PACKET, 9) == bytes(size) + b"!" * (9 - size)
+    for op, capacity, result in ((0, 8, 0xfe), (16, 7, 0xff), (16, 8, 0)):
+        fw.cpu.mem_write(PACKET, b"!" * 9)
+        assert fw.call(sym("read_empty_group"), op, 0, 0, PACKET, capacity, BUFFER) == result
+        size = 0 if result else 8
+        assert fw.cpu.mem_read(BUFFER, 1) == bytes([size])
+        assert fw.cpu.mem_read(PACKET, 9) == bytes(size) + b"!" * (9 - size)
     for enabled in (0, 1, 2, 255, 0):
         fw.call(sym("set_dry_run"), enabled)
         assert fw.call(sym("dry_run")) == bool(enabled)

@@ -510,32 +510,3 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
     }
     return 0;
 }
-
-/* The only operation of the two empty groups, and the size of its answer. */
-enum { EMPTY_STATUS = 0x10, EMPTY_STATUS_SIZE = 8 };
-
-/* Both optional diagnostic groups implement only the empty status reply. A
- * host can reach them, so they stay as the factory image has them. */
-static uint8_t empty_status(uint8_t op, uint8_t *out, uint8_t capacity, uint8_t *written)
-{
-    *written = 0;
-    if (op != EMPTY_STATUS)
-        return DIAGNOSTIC_UNKNOWN;
-    if (capacity < EMPTY_STATUS_SIZE)
-        return DIAGNOSTIC_NOT_READY;
-    memset(out, 0, EMPTY_STATUS_SIZE);
-    *written = EMPTY_STATUS_SIZE;
-    return 0;
-}
-
-uint8_t read_group8(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
-                    uint8_t capacity, uint8_t *written)
-{
-    return empty_status(op, out, capacity, written);
-}
-
-uint8_t read_group9(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
-                    uint8_t capacity, uint8_t *written)
-{
-    return empty_status(op, out, capacity, written);
-}

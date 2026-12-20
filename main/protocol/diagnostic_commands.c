@@ -34,9 +34,12 @@ enum {
 enum {
     DIAG_CORE = 0,
     DIAG_SETTINGS = 1,
-    DIAG_EMPTY_8 = 8, /* these two answer one empty status, see snapshot.c */
+    DIAG_EMPTY_8 = 8, /* these two answer one empty status, see read_empty_group() */
     DIAG_EMPTY_9 = 9
 };
+
+/* The only operation of the two empty groups, and the size of its answer. */
+enum { EMPTY_STATUS = 0x10, EMPTY_STATUS_SIZE = 8 };
 
 /* The operations of DIAG_CORE. Each takes a group of its own as its first
  * argument: of the snapshots, or of the injections for CORE_INJECT. */
@@ -91,6 +94,21 @@ static uint8_t core_request(uint8_t op, const uint8_t *request, unsigned size, u
     }
 }
 
+/* Groups 8 and 9 implement only the empty status reply. Kept from the
+ * factory image, where they do no more than this; a host can reach them. */
+static uint8_t read_empty_group(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
+                                uint8_t capacity, uint8_t *written)
+{
+    *written = 0;
+    if (op != EMPTY_STATUS)
+        return DIAGNOSTIC_UNKNOWN;
+    if (capacity < EMPTY_STATUS_SIZE)
+        return DIAGNOSTIC_NOT_READY;
+    memset(out, 0, EMPTY_STATUS_SIZE);
+    *written = EMPTY_STATUS_SIZE;
+    return 0;
+}
+
 /* The groups other than DIAG_CORE are each read by one function. */
 static Diagnostic *group_reader(uint8_t group)
 {
@@ -98,9 +116,8 @@ static Diagnostic *group_reader(uint8_t group)
         case DIAG_SETTINGS:
             return read_settings;
         case DIAG_EMPTY_8:
-            return read_group8;
         case DIAG_EMPTY_9:
-            return read_group9;
+            return read_empty_group;
         default:
             return NULL;
     }
