@@ -53,10 +53,10 @@ typedef struct {
      * whether there was a bias at all. */
     int16_t saved_bias[3], saved_accel[3];
     bool had_bias;
-    /* Set by the request functions and taken by the next pass. Each request is
-     * a byte of its own and not a bit of a mask, so that setting one is a
-     * single store and cannot lose another. */
-    volatile bool requested[CAL_REQUEST_COUNT];
+    /* Set by the request functions and taken by the next pass. Both run in
+     * the main loop: the commands, the factory test and the shortcuts ask,
+     * and the scheduler takes them. */
+    bool requested[CAL_REQUEST_COUNT];
 } CalibrationSession;
 
 void calibration_session_init(void);
