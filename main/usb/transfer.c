@@ -6,13 +6,14 @@
 
 static uint8_t usb_endpoint;
 
-void usb_transfer_irq(void)
+uint16_t usb_transfer_irq(void)
 {
-    while ((usb_irq = USB_STATUS) & USB_TRANSFER) {
+    uint16_t irq;
+    while ((irq = USB_STATUS) & USB_TRANSFER) {
         /* Scan the endpoint registers in order. IN wins if both sides completed.
          * The controller's own direction flag stands when no register reports a
          * packet. */
-        bool out = usb_irq & USB_DIRECTION;
+        bool out = irq & USB_DIRECTION;
         for (unsigned i = 0; i < 8; ++i) {
             uint32_t ep = USB_EP(i);
             if (ep & EP_DONE) {
@@ -27,7 +28,7 @@ void usb_transfer_irq(void)
 
         if (usb_endpoint == 0) {
             if (usb_control_packet(out))
-                return;
+                return irq;
         } else {
             uint16_t status = USB_EP(usb_endpoint);
             if (status & EP_RX_DONE) {
@@ -40,4 +41,5 @@ void usb_transfer_irq(void)
             }
         }
     }
+    return irq;
 }

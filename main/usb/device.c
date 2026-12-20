@@ -16,7 +16,6 @@ const UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
 const UsbCallback usb_out_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
                                          usb_noop, usb_noop, usb_noop};
 
-volatile uint16_t usb_irq;
 volatile uint8_t usb_frames;
 /* The interrupt sources that are enabled in the controller. */
 static uint16_t enabled_sources;
@@ -57,41 +56,40 @@ void usb_hardware_init(void)
 }
 
 /* An interrupt source is served when the controller reports it and it is
- * enabled. usb_irq is read again for every source, because the transfer
- * handler refreshes it. */
-static inline bool pending(uint16_t flag)
+ * enabled. */
+static inline bool pending(uint16_t irq, uint16_t flag)
 {
-    return usb_irq & flag & enabled_sources;
+    return irq & flag & enabled_sources;
 }
 
 void usb_interrupt(void)
 {
-    usb_irq = USB_STATUS;
-    if (pending(USB_TRANSFER)) {
-        usb_transfer_irq();
+    uint16_t irq = USB_STATUS;
+    if (pending(irq, USB_TRANSFER)) {
+        irq = usb_transfer_irq();
     }
-    if (pending(USB_RESET)) {
+    if (pending(irq, USB_RESET)) {
         USB_STATUS = (uint16_t)~USB_RESET;
         hid_properties.reset();
     }
-    if (pending(USB_ERROR))
+    if (pending(irq, USB_ERROR))
         USB_STATUS = (uint16_t)~USB_ERROR;
-    if (pending(USB_WAKEUP)) {
+    if (pending(irq, USB_WAKEUP)) {
         USB_STATUS = (uint16_t)~USB_WAKEUP;
         usb_resume(RESUME_EXTERNAL);
     }
-    if (pending(USB_SUSPEND)) {
+    if (pending(irq, USB_SUSPEND)) {
         if (usb_allow_suspend)
             usb_suspend();
         else
             usb_resume(RESUME_DELAYED);
         USB_STATUS = (uint16_t)~USB_SUSPEND;
     }
-    if (pending(USB_SOF)) {
+    if (pending(irq, USB_SOF)) {
         USB_STATUS = (uint16_t)~USB_SOF;
         ++usb_frames;
     }
-    if (pending(USB_ESOF)) {
+    if (pending(irq, USB_ESOF)) {
         USB_STATUS = (uint16_t)~USB_ESOF;
         usb_resume(RESUME_TICK);
     }
