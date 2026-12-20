@@ -2,11 +2,11 @@
 #include "driver/adc.h"
 #include "driver/board.h"
 #include "driver/delay.h"
+#include "driver/irq.h"
 #include "driver/clock_setup.h"
 #include "driver/mh2113_unlock.h"
 #include "driver/spi.h"
 #include "driver/pins.h"
-#include <misc.h>
 #include <stm32f10x_iwdg.h>
 
 enum {
@@ -19,7 +19,7 @@ enum {
 
 void hardware_init(void)
 {
-    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_3);
+    irq_init();
     configure_clocks();
     serial_init();
     board_usb_init();

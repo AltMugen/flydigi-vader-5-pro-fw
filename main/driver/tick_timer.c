@@ -1,9 +1,9 @@
 /* The five basic timers that can call a function at a fixed interval. Each
  * counts microseconds and raises its update interrupt once a period. */
 #include "driver/tick_timer.h"
+#include "driver/irq.h"
 #include "driver/timer.h"
 #include "startup/interrupts.h"
-#include <misc.h>
 #include <stm32f10x_rcc.h>
 
 enum {
@@ -17,7 +17,7 @@ enum {
 typedef struct {
     TIM_TypeDef *timer;
     uint32_t clock; /* its bit in the APB1 clock enable register */
-    uint8_t irq;
+    IRQn_Type irq;
 } TimerPort;
 
 static const TimerPort ports[TICK_TIMERS] = {
@@ -98,10 +98,5 @@ void tick_timer_init(TickTimer id)
     TIM_ITConfig(port->timer, TIM_IT_Update, ENABLE);
     TIM_ClearFlag(port->timer, TIM_FLAG_Update);
 
-    NVIC_InitTypeDef irq;
-    irq.NVIC_IRQChannel = port->irq;
-    irq.NVIC_IRQChannelPreemptionPriority = 0;
-    irq.NVIC_IRQChannelSubPriority = 0;
-    irq.NVIC_IRQChannelCmd = ENABLE;
-    NVIC_Init(&irq);
+    irq_enable(port->irq, IRQ_PRIORITY_TICK_TIMER);
 }

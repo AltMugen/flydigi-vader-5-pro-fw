@@ -1,4 +1,5 @@
 #include "usb/device.h"
+#include "driver/irq.h"
 #include "startup/interrupts.h"
 #include "usb/descriptors.h"
 #include "usb/io.h"
@@ -59,16 +60,11 @@ void usb_hardware_init(void)
         GPIO_Init(GPIOA, &pins);
     }
 
+    /* Changes the grouping that irq_init() set. driver/irq.h says what that
+     * does to the interrupts enabled so far. */
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
-    NVIC_InitTypeDef irq;
-    irq.NVIC_IRQChannel = USB_LP_CAN1_RX0_IRQn;
-    irq.NVIC_IRQChannelPreemptionPriority = 2;
-    irq.NVIC_IRQChannelSubPriority = 0;
-    irq.NVIC_IRQChannelCmd = ENABLE;
-    NVIC_Init(&irq);
-    irq.NVIC_IRQChannel = USBWakeUp_IRQn;
-    irq.NVIC_IRQChannelPreemptionPriority = 0;
-    NVIC_Init(&irq);
+    irq_enable(USB_LP_CAN1_RX0_IRQn, IRQ_PRIORITY_USB);
+    irq_enable(USBWakeUp_IRQn, IRQ_PRIORITY_USB_WAKEUP);
 
     RCC_USBCLKConfig(0x80400000);
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_USB, ENABLE);

@@ -1,9 +1,9 @@
 #include "driver/link_uart.h"
 #include "base/wire.h"
+#include "driver/irq.h"
 #include "driver/uart.h"
 #include "driver/uart_dma.h"
 #include "startup/interrupts.h"
-#include <misc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
@@ -58,12 +58,7 @@ void uart3_init(uint32_t baud)
     uart_dma_init(DMA1_Channel2, USART3, DMA_DIR_PeripheralDST, NULL, 0);
     uart_dma_init(DMA1_Channel3, USART3, DMA_DIR_PeripheralSRC, NULL, 0);
 
-    NVIC_InitTypeDef irq;
-    irq.NVIC_IRQChannel = USART3_IRQn;
-    irq.NVIC_IRQChannelPreemptionPriority = 0;
-    irq.NVIC_IRQChannelSubPriority = 0;
-    irq.NVIC_IRQChannelCmd = ENABLE;
-    NVIC_Init(&irq);
+    irq_enable(USART3_IRQn, IRQ_PRIORITY_LINK_UART);
 
     USART_DMACmd(USART3, USART_DMAReq_Tx, ENABLE);
     USART_DMACmd(USART3, USART_DMAReq_Rx, ENABLE);

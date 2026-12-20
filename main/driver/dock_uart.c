@@ -1,10 +1,10 @@
 #include "driver/dock_uart.h"
 #include "base/wire.h"
 #include "driver/delay.h"
+#include "driver/irq.h"
 #include "driver/uart.h"
 #include "driver/uart_dma.h"
 #include "startup/interrupts.h"
-#include <misc.h>
 #include <stm32f10x_dma.h>
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
@@ -48,12 +48,7 @@ void uart1_init(uint32_t baud)
     pin.GPIO_Mode = GPIO_Mode_AF_PP;
     GPIO_Init(GPIOA, &pin);
 
-    NVIC_InitTypeDef irq;
-    irq.NVIC_IRQChannel = USART1_IRQn;
-    irq.NVIC_IRQChannelPreemptionPriority = 5;
-    irq.NVIC_IRQChannelSubPriority = 0;
-    irq.NVIC_IRQChannelCmd = ENABLE;
-    NVIC_Init(&irq);
+    irq_enable(USART1_IRQn, IRQ_PRIORITY_DOCK_UART);
 
     DMA_DeInit(DMA1_Channel5);
     uart_dma_init(DMA1_Channel5, USART1, DMA_DIR_PeripheralSRC, dock.rx, sizeof dock.rx);
