@@ -28,8 +28,6 @@
 static uint8_t stage;
 static uint8_t previous_stage;
 static uint8_t power_sequence;
-static volatile uint16_t *pending;
-static uint8_t *flag_5ms, *flag_10ms;
 static Inputs inputs;
 static uint32_t uptime;
 
@@ -161,9 +159,6 @@ uint8_t startup_stage(void)
 
 void scheduler_bind(void)
 {
-    pending = &timebase.elapsed;
-    flag_5ms = &timebase.ms5;
-    flag_10ms = &timebase.ms10;
     monitor_init();
     monitor_mode(1);
     load_settings();
@@ -198,11 +193,11 @@ void scheduler_step(void)
     if (stage != previous_stage)
         apply_stage(previous_stage, stage);
 
-    if (*pending) {
-        uint16_t elapsed = *pending;
+    if (timebase.elapsed) {
+        uint16_t elapsed = timebase.elapsed;
         if (elapsed > 200)
             elapsed = 200;
-        *pending = 0;
+        timebase.elapsed = 0;
         uptime += elapsed;
         monitor_update(uptime);
         update_state();
@@ -244,10 +239,10 @@ void scheduler_step(void)
         }
     }
 
-    if (*flag_5ms)
-        *flag_5ms = 0;
-    if (*flag_10ms)
-        *flag_10ms = 0;
+    if (timebase.ms5)
+        timebase.ms5 = 0;
+    if (timebase.ms10)
+        timebase.ms10 = 0;
 }
 
 void scheduler_run(void)
