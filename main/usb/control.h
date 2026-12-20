@@ -110,7 +110,7 @@ typedef struct {
     /* The STAT fields that endpoint 0 gets once its packet is handled.
      * usb_control_packet() reads them from the register, and what handles the
      * packet changes them. */
-    volatile uint16_t ep0_tx, ep0_rx;
+    uint16_t ep0_tx, ep0_rx;
     /* Set when a response is shorter than the host asked for and ends on a
      * packet boundary. Only a zero-length packet tells the host that it is
      * complete. */
