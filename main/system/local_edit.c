@@ -136,6 +136,24 @@ static bool edit_grip(MappingPatch *patch, uint8_t level)
     return patch_ok(xmul_set_grip(patch->data, &patch->size, patch->limit, level));
 }
 
+/* Carries the edit out on the payload. turbo_on is set by a turbo edit alone. */
+static bool apply_edit(MappingPatch *patch, const LocalEdit *edit, bool *turbo_on)
+{
+    switch (edit->operation) {
+        case LOCAL_EDIT_BUTTON:
+            return edit_button(patch, edit->source, edit->target);
+        case LOCAL_EDIT_TURBO:
+            return edit_turbo(patch, edit->source, edit->target, turbo_on);
+        case LOCAL_EDIT_STICK:
+            return edit_stick(patch, edit->source, edit->target);
+        case LOCAL_EDIT_GRIP:
+            return edit_grip(patch, edit->source);
+        default:
+            trace_log("mbx F MpPatErr op");
+            return false;
+    }
+}
+
 /* One pulse says turbo is on, two that it is off. */
 static const Pulse turbo_on_pulse = {
     .type = PULSE_CUSTOM, .left = 128, .right = 128, .on_ms = 200, .off_ms = 0, .repeat = 1};
@@ -160,25 +178,7 @@ void edit_mapping(const LocalEdit *edit)
 
     MappingPatch patch = {record + MAPPING_HEADER, total - MAPPING_HEADER, limit - MAPPING_HEADER};
     bool turbo_on = false;
-    bool patched;
-    switch (edit->operation) {
-        case LOCAL_EDIT_BUTTON:
-            patched = edit_button(&patch, edit->source, edit->target);
-            break;
-        case LOCAL_EDIT_TURBO:
-            patched = edit_turbo(&patch, edit->source, edit->target, &turbo_on);
-            break;
-        case LOCAL_EDIT_STICK:
-            patched = edit_stick(&patch, edit->source, edit->target);
-            break;
-        case LOCAL_EDIT_GRIP:
-            patched = edit_grip(&patch, edit->source);
-            break;
-        default:
-            trace_log("mbx F MpPatErr op");
-            return;
-    }
-    if (!patched)
+    if (!apply_edit(&patch, edit, &turbo_on))
         return;
 
     seal_mapping(record, patch.size);
