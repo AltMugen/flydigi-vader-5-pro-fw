@@ -72,7 +72,7 @@ static inline void configure_link(const DeviceStatus *s)
 
 static bool prepare_boot(const DeviceStatus *s)
 {
-    set_board_power(0);
+    set_board_power(false);
     set_pin_mode(PIN_STATE_ACTIVE);
     pwm_stop_grips();
     return true;

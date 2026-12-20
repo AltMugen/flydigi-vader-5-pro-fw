@@ -59,7 +59,7 @@ bool mode_switch_poll(void)
         (int32_t)(ticks() - change.deadline) < 0)
         return true;
     change.waiting_display = false;
-    set_board_power(0);
+    set_board_power(false);
     remember_resume();
     request_reboot_after(MODE_SWITCH_REBOOT_MS);
     return true;

@@ -1,7 +1,7 @@
 #ifndef MAIN_POWER_PINS_H
 #define MAIN_POWER_PINS_H
 
-#include <stdint.h>
+#include <stdbool.h>
 
 /* The outputs that power the display board, tell the radio chip its power
  * mode and route the USB lines. */
@@ -18,8 +18,8 @@ typedef enum {
 
 /* A value past the enumeration acts as RADIO_POWER_LOW_HIGH. */
 void set_power_mode(RadioPower mode);
-void set_board_power(uint8_t enabled);
-void set_usb_route(uint8_t enabled);
+void set_board_power(bool enabled);
+void set_usb_route(bool enabled);
 void pins_power_down(void);
 void pins_standby(void);
 

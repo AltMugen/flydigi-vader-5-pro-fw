@@ -167,7 +167,7 @@ static void begin_radio_update(void)
 {
     set_pin_mode(PIN_STATE_SLEEP);
     route_wired();
-    set_board_power(1);
+    set_board_power(true);
     set_power_mode(RADIO_POWER_LOW_LOW);
 }
 

@@ -219,12 +219,12 @@ int send_capacity(uint8_t priority)
 
 void route_wired(void)
 {
-    set_usb_route(1);
+    set_usb_route(true);
 }
 
 void route_wireless(void)
 {
-    set_usb_route(0);
+    set_usb_route(false);
 }
 
 static void update_radio_version(void)

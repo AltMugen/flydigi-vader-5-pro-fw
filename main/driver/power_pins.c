@@ -22,7 +22,7 @@ void set_power_mode(RadioPower mode)
     }
 }
 
-void set_board_power(uint8_t enabled)
+void set_board_power(bool enabled)
 {
     if (enabled)
         GPIO_WriteBit(PIN_BOARD_POWER, Bit_SET);
@@ -30,7 +30,7 @@ void set_board_power(uint8_t enabled)
         GPIO_WriteBit(PIN_BOARD_POWER, Bit_RESET);
 }
 
-void set_usb_route(uint8_t enabled)
+void set_usb_route(bool enabled)
 {
     if (enabled)
         GPIO_WriteBit(PIN_USB_ROUTE, Bit_SET);

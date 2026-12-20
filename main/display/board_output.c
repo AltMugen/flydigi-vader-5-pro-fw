@@ -142,16 +142,16 @@ static void reset_display(OutputMode mode)
     set_power_mode(output_setup[mode].power_mode);
 
     if (mode == OUTPUT_SHUTDOWN) {
-        set_board_power(1);
+        set_board_power(true);
         output.mode = mode;
         begin_shutdown();
         return;
     }
 
-    set_board_power(0);
+    set_board_power(false);
     delay_ms(POWER_OFF_MS);
     set_pin_mode(output_setup[mode].pin_mode);
-    set_board_power(1);
+    set_board_power(true);
     delay_ms(POWER_ON_MS);
     probe_output(mode, output_group(mode), OUTPUT_PROBES);
 }
@@ -166,7 +166,7 @@ void select_output(OutputMode mode)
         output.events.tail = 0;
         output.events.count = 0;
         output.mode = OUTPUT_OFF;
-        set_board_power(0);
+        set_board_power(false);
         display_invalidate();
         return;
     }
