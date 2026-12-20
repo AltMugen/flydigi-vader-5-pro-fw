@@ -294,77 +294,82 @@ typedef enum {
 
 /* Decides whether the gate ends on this sample. update_gate() has advanced the
  * timers by then. The first reason that holds is the one reported. */
-static inline GateExit gate_exit(const ReboundStick *stick, bool growing, unsigned elapsed)
+static inline GateExit gate_exit(const Gate *gate, bool growing)
 {
-    if (stick->gate.settled_ms >= DWELL_MS)
+    if (gate->settled_ms >= DWELL_MS)
         return GATE_SETTLED;
-    if (stick->gate.edge_ms >= DWELL_MS)
+    if (gate->edge_ms >= DWELL_MS)
         return GATE_AT_EDGE;
-    if (growing && elapsed >= GROWTH_HOLD_MS)
+    if (growing && gate->held_ms >= GROWTH_HOLD_MS)
         return GATE_GROWING;
-    if (stick->gate.quiet_ms >= QUIET_MS)
+    if (gate->quiet_ms >= QUIET_MS)
         return GATE_QUIET;
-    if (elapsed >= MAX_HOLD_MS)
+    if (gate->held_ms >= MAX_HOLD_MS)
         return GATE_TIMED_OUT;
     return GATE_HOLDS;
 }
 
+/* The square of the radius that counts as the edge of travel. */
+static inline int32_t edge_square(uint16_t held_ms)
+{
+    if (held_ms < EDGE_80_FROM_MS)
+        return EDGE_90_PCT * EDGE_90_PCT;
+    if (held_ms < EDGE_70_FROM_MS)
+        return EDGE_80_PCT * EDGE_80_PCT;
+    return EDGE_70_PCT * EDGE_70_PCT;
+}
+
+/* Follows the excursions outside the center. True when one has just ended and
+ * the peaks are growing. */
+static inline bool track_peak(ReboundStick *stick, const Sample *sample, const char *label)
+{
+    bool growing = false;
+    if (sample->crossing && stick->gate.outside)
+        growing = finish_peak(stick, label);
+    if (sample->square > CENTER_SQ) {
+        stick->gate.outside = true;
+        if (sample->radius > stick->gate.peak)
+            stick->gate.peak = sample->radius;
+    }
+    return growing;
+}
+
+/* started: the gate opened with this sample, which began its first excursion. */
 static inline void update_gate(ReboundStick *stick, const Sample *sample, bool started, uint16_t ms,
                                const char *label)
 {
-    int32_t square = sample->square;
-    uint16_t radius = sample->radius;
-    int32_t edge_sq;
-    if (stick->gate.held_ms < EDGE_80_FROM_MS)
-        edge_sq = EDGE_90_PCT * EDGE_90_PCT;
-    else if (stick->gate.held_ms >= EDGE_70_FROM_MS)
-        edge_sq = EDGE_70_PCT * EDGE_70_PCT;
-    else
-        edge_sq = EDGE_80_PCT * EDGE_80_PCT;
+    Gate *gate = &stick->gate;
+    /* The edge for the time before this sample. */
+    int32_t edge_sq = edge_square(gate->held_ms);
 
-    stick->gate.quiet_ms = add_ms(stick->gate.quiet_ms, ms);
-    if (square <= SETTLED_SQ)
-        stick->gate.settled_ms += ms;
+    gate->quiet_ms = add_ms(gate->quiet_ms, ms);
+    if (sample->square <= SETTLED_SQ)
+        gate->settled_ms += ms;
     else
-        stick->gate.settled_ms = 0;
+        gate->settled_ms = 0;
 
-    bool growing = false;
-    if (!started) {
-        if (sample->crossing && stick->gate.outside)
-            growing = finish_peak(stick, label);
-        if (square > CENTER_SQ) {
-            stick->gate.outside = true;
-            if (radius > stick->gate.peak)
-                stick->gate.peak = radius;
-        }
-    }
-    track_reversal(&stick->gate, radius, label);
+    bool growing = !started && track_peak(stick, sample, label);
+    track_reversal(gate, sample->radius, label);
 
     /* A stick that has settled ends the gate, and its edge timer is left alone. */
-    if (stick->gate.settled_ms < DWELL_MS) {
-        if (square >= edge_sq)
-            stick->gate.edge_ms += ms;
+    if (gate->settled_ms < DWELL_MS) {
+        if (sample->square >= edge_sq)
+            gate->edge_ms += ms;
         else
-            stick->gate.edge_ms = 0;
+            gate->edge_ms = 0;
     }
-    unsigned elapsed = (unsigned)stick->gate.held_ms + ms;
-    GateExit reason = gate_exit(stick, growing, elapsed);
+    gate->held_ms = add_ms(gate->held_ms, ms);
 
-    uint16_t next = stick->gate.next_log_ms;
-    if (elapsed > UINT16_MAX)
-        stick->gate.held_ms = UINT16_MAX;
-    else
-        stick->gate.held_ms = elapsed;
-
+    GateExit reason = gate_exit(gate, growing);
     if (reason != GATE_HOLDS) {
-        rb_trace(log_rb_out, label, (char)reason, stick->gate.held_ms, trace_percent(radius));
+        rb_trace(log_rb_out, label, (char)reason, gate->held_ms, trace_percent(sample->radius));
         end_gate(stick);
-    } else if (stick->gate.held_ms >= next) {
-        rb_trace(log_rb_gate, label, stick->gate.held_ms, trace_percent(radius),
+    } else if (gate->held_ms >= gate->next_log_ms) {
+        rb_trace(log_rb_gate, label, gate->held_ms, trace_percent(sample->radius),
                  sample->x * 100 / INT16_MAX, sample->y * 100 / INT16_MAX);
         do {
-            stick->gate.next_log_ms += TRACE_MS;
-        } while (stick->gate.next_log_ms <= stick->gate.held_ms);
+            gate->next_log_ms += TRACE_MS;
+        } while (gate->next_log_ms <= gate->held_ms);
     }
 }
 
