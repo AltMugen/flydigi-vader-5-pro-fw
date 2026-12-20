@@ -88,6 +88,129 @@ def check_mapping(fw):
     print("Mapping version bounds and one-shot keyboard and mouse reports passed")
 
 
+def record(fw, calls, name, nargs=0):
+    fw.stub(sym(name), lambda *args: calls.append((name,) + args), nargs)
+
+
+def check_status(fw):
+    calls = []
+    for name in ("indicate_scan", "indicate_pairing", "indicate_disconnected", "indicate_connected",
+                 "post_link_ready", "indicate_link", "refresh_indication", "clear_indication"):
+        record(fw, calls, name)
+    record(fw, calls, "status_extra", 1)
+    record(fw, calls, "override_indication", 1)
+    extra = {1: (2, "indicate_scan"), 2: (4, "indicate_pairing"), 3: (0, "indicate_disconnected"),
+             4: (1, "indicate_connected"), 6: (1, "indicate_link"), 7: (4, "refresh_indication")}
+    expected = {op: [("status_extra", value), (name,)] for op, (value, name) in extra.items()}
+    expected.update({5: [("post_link_ready",)], 8: [("clear_indication",)]})
+    for op, mode in zip(range(9, 14), (0, 1, 2, 4, 5)):
+        expected[op] = [("override_indication", mode)]
+    for op in range(16):
+        result, reply = inject(fw, 9, op, b"\7", 8)
+        assert (result, reply) == ((0, b"") if op in expected else (UNKNOWN, b""))
+        assert calls == expected.get(op, [])
+        calls.clear()
+    print("Every status injection records its indication before it brings it up passed")
+
+
+def check_requests(fw):
+    calls = []
+
+    def expect(group, op, payload, result, *made):
+        assert inject(fw, group, op, payload, 8) == (result, b"")
+        assert calls == list(made)
+        calls.clear()
+
+    for name, nargs in (("request_slot", 2), ("request_reset", 1), ("save_stick_calibration", 0),
+                        ("request_mode", 1), ("override_battery", 2), ("clear_overrides", 0),
+                        ("request_reboot", 0), ("status_percent", 1), ("signal_pairing", 0),
+                        ("signal_connected", 0), ("request_pairing_display", 0),
+                        ("request_pairing", 2), ("request_calibration", 0),
+                        ("request_calibration_end", 0), ("request_haptics_reload", 1)):
+        record(fw, calls, name, nargs)
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.stub(sym("request_edit"), lambda edit: calls.append(("request_edit", fw.cpu.mem_read(edit, 4))), 1)
+    fw.stub(sym("override_controls"),
+            lambda flags, values, n: calls.append(("override_controls", flags, fw.cpu.mem_read(values, n))), 3)
+    for group in (0, 5, 6, 10, 0x0f, 0x11):
+        expect(group, 1, b"\1\1", UNKNOWN)
+
+    # The requests to the settings.
+    expect(1, 1, b"\3", INVALID)
+    expect(1, 1, b"\3\2", 0, ("request_slot", 3, 2))
+    expect(1, 2, b"", INVALID)
+    expect(1, 2, b"\5", 0, ("request_reset", 5))
+    expect(1, 3, b"", 0, ("save_stick_calibration",))
+    expect(1, 4, b"", INVALID)
+    for mode in range(8):
+        if 1 <= mode <= 6:
+            expect(1, 4, bytes([mode]), 0, ("request_mode", mode))
+        else:
+            expect(1, 4, bytes([mode]), INVALID)
+    slot = fw.call(sym("settings")) + field("Settings.slot")
+    fw.cpu.mem_write(slot, b"\2")
+    expect(1, 5, b"\1\2\3\0", INVALID)
+    for operation in range(6):
+        for source, target in ((21, 7), (22, 7), (21, 8), (21, 13), (21, 14), (99, 99)):
+            last = 7 if operation == 4 else 13
+            edit = bytes([operation, source, target, 0, 0])
+            if not 1 <= operation <= 4:
+                expect(1, 5, edit, INVALID)
+            elif operation == 3:
+                expect(1, 5, edit, 0, ("request_edit", bytes([3, 2, source, 0])))
+            elif source > 21 or target > last:
+                expect(1, 5, edit, INVALID)
+            else:
+                expect(1, 5, edit, 0, ("request_edit", bytes([operation, 2, source, target])))
+    fw.cpu.mem_write(slot, b"\4")
+    expect(1, 5, b"\1\0\0\0\0", INVALID)
+    expect(1, 6, b"\1", UNKNOWN)
+
+    # The overrides of the sampled controls and battery.
+    expect(2, 1, b"\x74\x0e", INVALID)
+    expect(2, 1, b"\x74\x0e\2", 0, ("override_battery", 3700, 1))
+    expect(2, 1, b"\x74\x0e\0", 0, ("override_battery", 3700, 0))
+    expect(2, 2, b"", INVALID)
+    expect(2, 2, b"\5", 0, ("override_controls", 5, b""))
+    expect(2, 2, b"\5\1\2", 0, ("override_controls", 5, b"\1\2"))
+    expect(2, 3, b"", 0, ("clear_overrides",))
+    expect(2, 4, b"", UNKNOWN)
+
+    # Power, pairing signals, the pairing request and the stick calibration.
+    expect(0x0b, 1, b"", 0, ("request_reboot",))
+    expect(0x0b, 2, b"", INVALID)
+    expect(0x0b, 2, b"\7", 0, ("status_percent", 7))
+    expect(0x0b, 2, b"\x0b", 0, ("status_percent", 10))
+    expect(0x0b, 3, b"", UNKNOWN)
+    expect(0x0e, 1, b"", 0, ("signal_pairing",))
+    expect(0x0e, 2, b"", 0, ("signal_connected",))
+    expect(0x0e, 3, b"", INVALID)
+    expect(0x0e, 3, b"\0", 0)
+    expect(0x0e, 4, b"", UNKNOWN)
+    expect(0x10, 1, b"", 0, ("request_pairing_display",))
+    expect(0x10, 2, b"\0", INVALID)
+    for transport in range(4):
+        for link in range(5):
+            if transport <= 2 and link <= 3:
+                expect(0x10, 2, bytes([transport, link]), 0, ("request_pairing", transport, link))
+            else:
+                expect(0x10, 2, bytes([transport, link]), INVALID)
+    expect(0x10, 3, b"", UNKNOWN)
+    expect(3, 1, b"", 0, ("request_calibration",))
+    expect(3, 2, b"", 0, ("request_calibration_end",))
+    expect(3, 3, b"", UNKNOWN)
+
+    # The haptic reload takes the groups that HapticReload names, and 3.
+    expect(7, 1, b"", INVALID)
+    for group in range(256):
+        if group in (1, 2, 3, 255):
+            expect(7, 1, bytes([group]), 0, ("request_haptics_reload", group))
+        else:
+            expect(7, 1, bytes([group]), INVALID)
+    expect(7, 3, b"", UNKNOWN)
+    print("Injection ranges of the settings, overrides, power, pairing and calibration passed")
+
+
 def check_lighting(fw):
     now = 0xffffff00
     forced = []
@@ -119,5 +242,5 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
-    for check in (check_commands, check_mapping, check_lighting):
+    for check in (check_commands, check_mapping, check_status, check_requests, check_lighting):
         check(Firmware(image))
