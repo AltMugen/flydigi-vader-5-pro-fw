@@ -12,7 +12,7 @@ enum {
     COMMIT_TIMEOUT = 200 /* ticks it stays open after its last chunk */
 };
 
-/* One large reply on its way to the host in chunks. record_reads.c in system/
+/* One large reply on its way to the host in chunks. record_transfer.c
  * fills data and starts the transfer; the protocol tick polls a chunk at a
  * time. */
 static struct {

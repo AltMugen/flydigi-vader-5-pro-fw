@@ -3,6 +3,7 @@
 #include "protocol/diagnostic_commands.h"
 #include "protocol/command.h"
 #include "protocol/injection.h"
+#include "protocol/record_transfer.h"
 #include "protocol/snapshot.h"
 #include "protocol/test_stream.h"
 #include "protocol/trace.h"
