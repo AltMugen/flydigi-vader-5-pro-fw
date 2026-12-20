@@ -123,9 +123,9 @@ static void run_command(FactoryCommand command, uint8_t argument)
 {
     switch (command) {
         case FACTORY_CALIBRATE:
-            if (argument == 1)
+            if (argument == CALIBRATION_BEGIN)
                 request_factory_calibration();
-            else if (argument == 2)
+            else if (argument == CALIBRATION_END)
                 request_factory_end();
             break;
         case FACTORY_RAW_AXES:

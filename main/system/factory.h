@@ -21,6 +21,9 @@ typedef enum {
     FACTORY_MOTORS
 } FactoryCommand;
 
+/* The value of FACTORY_CALIBRATE. */
+enum { CALIBRATION_BEGIN = 1, CALIBRATION_END = 2 };
+
 void factory_init(void);
 /* What the stage change calls on the way in and on the way out. */
 void factory_enter(void);
