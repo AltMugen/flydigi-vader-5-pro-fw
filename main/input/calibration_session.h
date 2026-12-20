@@ -19,15 +19,23 @@ typedef enum {
     COVERED_ALL = 0x3f
 } Coverage;
 
+/* Whether a session runs and who started it. While one runs the sticks and
+ * triggers are measured and not shaped. */
+typedef enum {
+    CAL_IDLE,
+    CAL_USER,   /* started by the shortcut or the host, ends by request or by timeout */
+    CAL_FACTORY /* started by the factory test, also calibrates the gyro and reports */
+} CalibrationMode;
+
 typedef struct {
     StickCalibration sticks;
     GyroCalibration gyro;
     uint16_t lt_min, lt_max, rt_min, rt_max;
-    uint8_t active;
+    CalibrationMode mode;
     uint32_t remaining_ms;
     int16_t bias[3], accel[3];
     uint8_t coverage; /* Coverage bits */
-    uint8_t factory, had_bias;
+    uint8_t had_bias;
     int16_t saved_bias[3], saved_accel[3];
     uint8_t center_logged[4];
     uint32_t previous_buttons;
@@ -38,6 +46,8 @@ typedef struct {
 } Calibration;
 
 extern Calibration calibration;
+
+bool calibration_active(void);
 
 /* Each of these asks for something that the next update carries out.
  * request_calibration() begins a user's session, or ends and accepts the

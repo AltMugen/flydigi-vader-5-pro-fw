@@ -92,7 +92,7 @@ int main(void)
      * from sticks left alone for 2.5 s. */
     request_calibration();
     hold(REST, REST, RELEASED, 3000, 1);
-    assert(calibration.active == 1 && indicator == 1 && cues == 1);
+    assert(calibration_active() && indicator == 1 && cues == 1);
 
     /* Three full circles, while both triggers travel their whole way. */
     for (unsigned step = 0; step < 3 * 360; ++step) {
@@ -105,7 +105,7 @@ int main(void)
     /* Finishing saves both records, clears the indicator and gives the cue. */
     request_calibration_end();
     hold(REST, REST, RELEASED, 1, 1);
-    assert(calibration.active == 0 && indicator == 0 && cues == 2);
+    assert(!calibration_active() && indicator == 0 && cues == 2);
     assert(stick_saves == 1 && gyro_saves == 1);
     assert(stored_sticks.signature == STICK_SIGNATURE && valid_stick_record(&stored_sticks));
     for (unsigned i = 0; i < 4; ++i) {
@@ -144,9 +144,9 @@ int main(void)
     StickRecord before = stored_sticks;
     request_calibration();
     hold(REST + 2000, REST + 2000, RELEASED, 3000, 1);
-    assert(calibration.active == 1 && indicator == 1);
+    assert(calibration_active() && indicator == 1);
     hold(REST + 2000, REST + 2000, RELEASED, 57, 1000);
-    assert(calibration.active == 0 && indicator == 0 && cues == 4);
+    assert(!calibration_active() && indicator == 0 && cues == 4);
     assert(stick_saves == 1 && gyro_saves == 1);
     assert(!memcmp(&before, &stored_sticks, sizeof before));
     /* Jitter suppression keeps a returning stick a few counts off zero. */
