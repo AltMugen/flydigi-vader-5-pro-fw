@@ -32,8 +32,8 @@ static uint32_t no_data_request(void)
 {
     UsbResult result = USB_UNSUPPORTED;
     uint8_t request = usb_device->request;
-    uint8_t recipient = usb_device->request_type & 0x7f;
-    if (recipient == USB_DEVICE) {
+    uint8_t target = recipient();
+    if (target == USB_DEVICE) {
         switch (request) {
             case USB_SET_CONFIGURATION:
                 result = usb_set_configuration();
@@ -58,10 +58,10 @@ static uint32_t no_data_request(void)
             default:
                 break;
         }
-    } else if (recipient == USB_INTERFACE) {
+    } else if (target == USB_INTERFACE) {
         if (request == USB_SET_INTERFACE)
             result = usb_set_interface();
-    } else if (recipient == USB_ENDPOINT) {
+    } else if (target == USB_ENDPOINT) {
         if (request == USB_CLEAR_FEATURE)
             result = usb_clear_feature();
         else if (request == USB_SET_FEATURE)
@@ -97,7 +97,7 @@ static void data_request(void)
     uint8_t request = usb_device->request;
 
     if (request == USB_GET_DESCRIPTOR) {
-        if ((usb_device->request_type & 0x7f) == USB_DEVICE) {
+        if (recipient() == USB_DEVICE) {
             if (usb_device->value.high == DEVICE_DESCRIPTOR)
                 copy = usb_properties->device;
             else if (usb_device->value.high == CONFIG_DESCRIPTOR)
@@ -107,14 +107,14 @@ static void data_request(void)
         }
     } else if (request == USB_GET_STATUS && !usb_device->value.word && !usb_device->index.high &&
                usb_device->length == 2) {
-        uint8_t recipient = usb_device->request_type & 0x7f;
-        if (recipient == USB_DEVICE) {
+        uint8_t target = recipient();
+        if (target == USB_DEVICE) {
             copy = device_status();
-        } else if (recipient == USB_INTERFACE) {
+        } else if (target == USB_INTERFACE) {
             if (usb_properties->check_interface(usb_device->index.low, 0) == USB_OK &&
                 usb_device->configuration)
                 copy = usb_get_status;
-        } else if (recipient == USB_ENDPOINT) {
+        } else if (target == USB_ENDPOINT) {
             uint8_t index = usb_device->index.low;
             unsigned ep = index & EP_ADDRESS;
             uint16_t state =
@@ -123,11 +123,11 @@ static void data_request(void)
                 copy = usb_get_status;
         }
     } else if (request == USB_GET_CONFIGURATION) {
-        if ((usb_device->request_type & 0x7f) == USB_DEVICE)
+        if (recipient() == USB_DEVICE)
             copy = usb_get_configuration;
     } else if (request == USB_GET_INTERFACE) {
-        if ((usb_device->request_type & 0x7f) == USB_INTERFACE && usb_device->configuration &&
-            !usb_device->value.word && !usb_device->index.high && usb_device->length == 1 &&
+        if (recipient() == USB_INTERFACE && usb_device->configuration && !usb_device->value.word &&
+            !usb_device->index.high && usb_device->length == 1 &&
             usb_properties->check_interface(usb_device->index.low, 0) == USB_OK)
             copy = usb_get_interface;
     }
@@ -205,8 +205,7 @@ uint8_t usb_control_in(void)
         state = usb_device->state;
     } else if (state == CONTROL_STATUS_IN) {
         /* SET_ADDRESS takes effect after the host acknowledges the status packet. */
-        if (usb_device->request == USB_SET_ADDRESS &&
-            (usb_device->request_type & 0x7f) == USB_DEVICE) {
+        if (usb_device->request == USB_SET_ADDRESS && recipient() == USB_DEVICE) {
             usb_address(usb_device->value.low);
             usb_requests->set_address();
         }

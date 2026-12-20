@@ -36,17 +36,17 @@ uint8_t *usb_get_status(uint16_t size)
     }
 
     status.word = 0;
-    unsigned recipient = usb_device->request_type & 0x7f;
-    if (recipient == USB_DEVICE) {
+    unsigned target = recipient();
+    if (target == USB_DEVICE) {
         if (usb_device->features & USB_REMOTE_WAKEUP)
             status.bytes[0] |= 2;
         if (usb_device->features & USB_SELF_POWERED)
             status.bytes[0] |= 1;
         else
             status.bytes[0] &= ~1;
-    } else if (recipient == USB_INTERFACE) {
+    } else if (target == USB_INTERFACE) {
         return status.bytes;
-    } else if (recipient == USB_ENDPOINT) {
+    } else if (target == USB_ENDPOINT) {
         uint8_t index = usb_device->index.low;
         unsigned ep = index & EP_ADDRESS;
         if (index & USB_IN) {
@@ -135,12 +135,12 @@ static inline void set_rx(unsigned ep, uint16_t state)
 
 UsbResult usb_clear_feature(void)
 {
-    unsigned recipient = usb_device->request_type & 0x7f;
-    if (recipient == USB_DEVICE) {
+    unsigned target = recipient();
+    if (target == USB_DEVICE) {
         usb_device->features &= ~USB_REMOTE_WAKEUP;
         return USB_OK;
     }
-    if (recipient == USB_ENDPOINT) {
+    if (target == USB_ENDPOINT) {
         if (usb_device->value.word || usb_device->index.high)
             return USB_UNSUPPORTED;
 

@@ -112,6 +112,15 @@ extern volatile uint16_t usb_irq;
 extern volatile uint8_t usb_frames;
 
 extern uint8_t usb_need_zero;
+
+/* Whom the request in progress addresses. The type bits stay in the value, so
+ * a class or a vendor request never compares equal to a plain USB_DEVICE,
+ * USB_INTERFACE or USB_ENDPOINT. */
+static inline uint8_t recipient(void)
+{
+    return usb_device->request_type & ~USB_IN;
+}
+
 uint8_t *usb_get_configuration(uint16_t size);
 uint8_t *usb_get_interface(uint16_t size);
 uint8_t *usb_get_status(uint16_t size);

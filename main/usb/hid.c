@@ -30,13 +30,13 @@ static bool fits_buffer(void)
 UsbResult hid_data_setup(uint8_t request)
 {
     UsbCopy copy = NULL;
-    uint8_t recipient = usb_device->request_type & 0x7f;
-    if (request == USB_GET_DESCRIPTOR && recipient == USB_INTERFACE) {
+    uint8_t target = recipient();
+    if (request == USB_GET_DESCRIPTOR && target == USB_INTERFACE) {
         if (usb_device->value.high == REPORT_DESCRIPTOR)
             copy = hid_get_report_descriptor;
         else if (usb_device->value.high == HID_DESCRIPTOR)
             copy = hid_get_descriptor;
-    } else if (recipient == (USB_CLASS | USB_INTERFACE)) {
+    } else if (target == (USB_CLASS | USB_INTERFACE)) {
         switch (request) {
             case GET_REPORT: {
                 uint8_t id = usb_device->value.low;
