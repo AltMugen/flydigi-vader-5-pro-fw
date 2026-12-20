@@ -3,16 +3,21 @@
 #include "protocol/events.h"
 #include "base/wire.h"
 #include "protocol/diagnostic_commands.h"
+#include <stddef.h>
 #include <string.h>
 
 enum { EVENT_COUNT = 16 };
 
 /* An event is named by its group and code. The code gives the two argument
- * bytes their meaning, and a longer event carries data after them. */
+ * bytes their meaning, and a longer event carries data after them. The frame
+ * carries all but the size, as they stand here. */
 typedef struct {
     uint8_t group, code, args[2];
     uint8_t data[22], size;
 } Event;
+
+_Static_assert(offsetof(Event, data) == 4 && offsetof(Event, size) <= MAX_REQUEST,
+               "an event is the payload of its frame");
 
 /* The queue: count events, the oldest at read_index. */
 static struct {
@@ -48,20 +53,9 @@ uint8_t event_poll(uint8_t *frame, uint8_t capacity)
 {
     if (!frame || capacity < REPORT_SIZE || !queue.count)
         return 0;
-    Event *event = &queue.events[queue.read_index];
+    const Event *event = &queue.events[queue.read_index];
     queue.read_index = (queue.read_index + 1) % EVENT_COUNT;
     --queue.count;
-    uint8_t payload[MAX_REQUEST];
-    payload[0] = event->group;
-    payload[1] = event->code;
-    payload[2] = event->args[0];
-    payload[3] = event->args[1];
-    uint8_t size = event->size;
-    if (size) {
-        if (size > sizeof payload - 4)
-            size = sizeof payload - 4;
-        memcpy(payload + 4, event->data, size);
-    }
-    legacy_frame(frame, LEGACY_EVENT, payload, size + 4);
+    legacy_frame(frame, LEGACY_EVENT, event, offsetof(Event, data) + event->size);
     return REPORT_SIZE;
 }
