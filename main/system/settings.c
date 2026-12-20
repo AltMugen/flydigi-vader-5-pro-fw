@@ -480,13 +480,6 @@ void set_trigger_type(uint8_t side, uint8_t type)
     refresh_haptics(1);
 }
 
-static void delete_profile(uint8_t mapping, uint8_t lighting, uint8_t audio)
-{
-    delete_blob(mapping);
-    delete_blob(lighting);
-    delete_blob(audio);
-}
-
 static void reset_slot_records(uint8_t slot)
 {
     uint8_t mapping = KEY_MAPPING + slot;
@@ -495,60 +488,68 @@ static void reset_slot_records(uint8_t slot)
     cache_cancel(slot);
     cancel_write(lighting);
     cancel_write(audio);
-    delete_profile(mapping, lighting, audio);
+    delete_blob(mapping);
+    delete_blob(lighting);
+    delete_blob(audio);
 }
 
-static int check_slot(uint8_t mask)
+/* Flash has records for four profile slots beyond the ones the user can
+ * select. Only the pairing reset clears those too. */
+enum { STORED_SLOTS = 8 };
+
+/* What a reset request covers, worked out from its ResetMask. */
+typedef struct {
+    bool valid;           /* the mask names something */
+    bool global;          /* the global settings go back to their defaults */
+    bool calibration;     /* the stick and gyro calibration is deleted */
+    bool mode;            /* the connection mode goes back to the dongle */
+    bool selection;       /* the first slot becomes the selected one */
+    bool pairing;         /* every mode asks to be paired again */
+    uint8_t first, count; /* the slots whose records are deleted */
+} ResetScope;
+
+static ResetScope reset_scope(uint8_t mask)
 {
-    if (mask >= SLOT_COUNT)
-        return -1;
-    return 0;
+    ResetScope scope = {.valid = true};
+    if (mask >= RESET_WITH_PAIRING) {
+        scope.global = true;
+        scope.selection = true;
+        scope.count = SLOT_COUNT;
+        if (mask == RESET_WITH_CALIBRATION) {
+            scope.calibration = true;
+            scope.mode = true;
+        } else if (mask == RESET_WITH_PAIRING) {
+            scope.pairing = true;
+            scope.mode = true;
+            scope.count = STORED_SLOTS;
+        }
+    } else if (mask == RESET_GLOBAL) {
+        scope.global = true;
+    } else if (mask < SLOT_COUNT) {
+        scope.first = mask;
+        scope.count = 1;
+    } else {
+        scope.valid = false;
+    }
+    return scope;
 }
 
-static bool matching_write(int active, RecordId pending, RecordId key)
-{
-    if (active > 0 && pending == key)
-        return true;
-    return false;
-}
-
+/* Deletes the records the mask names and loads the selected slot again. The
+ * mode, the selected slot and the pairings are left to reset_settings(). */
 void reset_config(uint8_t mask)
 {
-    uint8_t global = 0, slots = 0, calibration = 0;
-    int last = 3;
-    if (mask >= RESET_WITH_PAIRING) {
-        global = slots = 1;
-        if (mask == RESET_WITH_CALIBRATION)
-            calibration = 1;
-        else if (mask == RESET_WITH_PAIRING)
-            last = 7;
-    } else if (mask == RESET_GLOBAL) {
-        global = 1;
-    } else if (check_slot(mask) == 0) {
-        uint8_t lighting = KEY_LIGHTING + mask;
-        cache_cancel(mask);
-        for (uint8_t i = 0; i < WRITE_CAPACITY; ++i) {
-            PendingWrite *p = &manager.pending[i];
-            if (matching_write(p->active, p->key, lighting))
-                p->active = 0;
-        }
-        cancel_write(KEY_AUDIO + mask);
-        delete_profile(KEY_MAPPING + mask, lighting, KEY_AUDIO + mask);
-    } else {
+    ResetScope scope = reset_scope(mask);
+    if (!scope.valid)
         return;
-    }
 
-    if (global) {
+    if (scope.global) {
         cancel_write(KEY_GLOBAL);
         delete_blob(KEY_GLOBAL);
         reset_record(KEY_GLOBAL, &config.global, sizeof(config.global));
     }
-    if (slots) {
-        /* The pairing reset also clears the four additional profile slots. */
-        for (int i = 0; i <= last; ++i)
-            reset_slot_records(i);
-    }
-    if (calibration) {
+    for (uint8_t i = 0; i < scope.count; ++i)
+        reset_slot_records(scope.first + i);
+    if (scope.calibration) {
         cancel_write(KEY_STICKS);
         cancel_write(KEY_IMU);
         delete_blob(KEY_STICKS);
@@ -650,39 +651,23 @@ static void select_default_slot(void)
 
 static void reset_mode(void)
 {
-    config.mode = 1;
+    config.mode = CONNECTION_DONGLE;
     save_record(KEY_MODE, &config.mode, sizeof(config.mode));
-}
-
-static bool reset_selected_slot(bool selected, uint8_t mask)
-{
-    if (!selected)
-        return false;
-    select_default_slot();
-    reset_config(mask);
-    return true;
 }
 
 static void reset_settings(uint8_t mask)
 {
     trace_log("mbx F RstCfg sc=%02X", mask);
-    bool restore_mode = false, restore_slot = false;
-    if (mask == RESET_WITH_CALIBRATION || mask == RESET_WITH_PAIRING) {
-        restore_mode = true;
-        restore_slot = true;
-    } else if (mask == RESET_PROFILES) {
-        restore_slot = true;
-    }
-
-    if (restore_mode)
+    ResetScope scope = reset_scope(mask);
+    if (scope.mode)
         reset_mode();
-    if (mask == RESET_WITH_PAIRING) {
-        reset_selected_slot(true, mask);
-        reset_mode_pairing(2);
-        reset_mode_pairing(5);
-        reset_mode_pairing(6);
-    } else if (!reset_selected_slot(restore_slot, mask)) {
-        reset_config(mask);
+    if (scope.selection)
+        select_default_slot();
+    reset_config(mask);
+    if (scope.pairing) {
+        reset_mode_pairing(CONNECTION_BLUETOOTH);
+        reset_mode_pairing(CONNECTION_SWITCH);
+        reset_mode_pairing(CONNECTION_FLASHPLAY);
     }
     request_reboot();
     queue_event(1, 0x30, mask, 0, NULL, 0);
