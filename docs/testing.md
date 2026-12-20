@@ -11,7 +11,7 @@ MCU's are in `main/tests/`, and [its README](../main/README.md) describes them.
 | Command | Checks | Needs |
 | --- | --- | --- |
 | `make -j4 check-all` | What `check-both` and `check-main` do | Python with the test packages |
-| `make check-main` | The main MCU's image, and its arithmetic built for the host | The same |
+| `make check-main` | The main MCU's image, and its code that touches no hardware built for the host | The same |
 | `make verify` | Headers, CRCs, memory layout and DMA buffers of both Telink images | Python |
 | `make -j4 check-both` | Every test on both Telink images, then the two images against each other | Python with the test packages |
 | `make check-controller`, `make check-dongle` | Every test on one image | The same |

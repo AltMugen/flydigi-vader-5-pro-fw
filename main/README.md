@@ -29,8 +29,15 @@ The native tests in [tests/native](tests/native) build the code that touches no
 hardware for the machine that runs make, and run it there with the address and
 undefined-behaviour sanitizers. `make native` in `main/` runs them alone. A test links the
 firmware sources it names in the Makefile and defines what those need from
-other modules, so it can only cover a module that calls nothing outside
-itself; today that is `input/`, `lighting/`, `haptics/` and `mapping/`.
+other modules, which suits code that works on what it is given. The tests link
+`input/`, `mapping/`, `haptics/` and `lighting/`, and these parts of the app:
+
+- `profile/`: the defaults, the upgrade of old profiles and the live copies of
+  the mapping and the lighting;
+- `protocol/`: the upload of a profile and the packet queue;
+- `system/`: the choice of state and connection mode, and the sleep policy;
+- `display/`: the icons and what the indication shows.
+
 Pass `HOSTCC=` to name the compiler and `HOSTFLAGS=` to build without the
 sanitizers.
 
