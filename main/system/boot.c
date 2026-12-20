@@ -9,8 +9,14 @@
 #include "system/state.h"
 #include "system/status.h"
 #include "system/transitions.h"
-#include "driver/timebase.h"
+#include "driver/adc.h"
+#include "driver/clock_setup.h"
 #include "driver/delay.h"
+#include "driver/irq.h"
+#include "driver/mh2113_unlock.h"
+#include "driver/pins.h"
+#include "driver/spi.h"
+#include "driver/timebase.h"
 #include "haptics/engine.h"
 #include "haptics/motor.h"
 #include "input/calibration.h"
@@ -23,7 +29,9 @@
 #include "protocol/dock.h"
 #include "protocol/protocol.h"
 #include "protocol/transport.h"
+#include "storage/records.h"
 #include "storage/sleep.h"
+#include "usb/device.h"
 
 enum {
     /* Time for the supplies and the ADC to settle after a cold start. */
@@ -48,10 +56,32 @@ static BootReason boot_reason(bool wake, bool resume, bool quick)
     return quick ? BOOT_QUICK : BOOT_COLD;
 }
 
+/* Brings the processor and the board up from reset. The order is the factory
+ * image's, and some of it matters: the clocks come before everything that
+ * derives a rate from them, the two serial lines get their interrupt
+ * priorities before USB changes the priority grouping (see driver/irq.h), and
+ * pins_init() powers the display board before anything talks to it. */
+static void init_hardware(void)
+{
+    irq_init();
+    configure_clocks();
+    serial_init();
+    usb_hardware_init();
+    pins_init();
+    delay_init();
+    storage_init();
+    board_pwm_init();
+    spi_init();
+    wake_pin_init();
+    adc_configure();
+    aux_clock(ENABLE);
+    aux_disable();
+}
+
 void board_init(void)
 {
     bool wake = consume_wake_flag();
-    hardware_init();
+    init_hardware();
     check_boot_reason(wake);
     bool resume = take_resume_flag();
     bool quick = take_quick_flag();

@@ -17,10 +17,8 @@ void adc_start(void);
 /* Stops the PWM of both grip motors. */
 void board_wake(void);
 
-/* Provided by the app, in system/serial.c. hardware_init() calls the two
- * init functions. */
+/* Provided by the app, in system/serial.c. */
 void serial_init(void);
-void board_usb_init(void);
 void serial_write(uint8_t port, const uint8_t *bytes, uint32_t size, uint8_t flags);
 void serial_write_half_duplex(const uint8_t *bytes, uint32_t size, uint8_t flags);
 

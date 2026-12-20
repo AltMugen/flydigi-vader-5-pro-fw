@@ -1,13 +1,4 @@
 #include "driver/hardware.h"
-#include "driver/adc.h"
-#include "driver/board.h"
-#include "driver/delay.h"
-#include "driver/irq.h"
-#include "driver/clock_setup.h"
-#include "driver/mh2113_unlock.h"
-#include "driver/spi.h"
-#include "driver/pins.h"
-#include "storage/records.h"
 #include <stm32f10x_iwdg.h>
 
 enum {
@@ -17,23 +8,6 @@ enum {
 
 /* 96-bit unique device ID. */
 #define DEVICE_UID ((const volatile uint32_t *)0x1ffff7e8)
-
-void hardware_init(void)
-{
-    irq_init();
-    configure_clocks();
-    serial_init();
-    board_usb_init();
-    pins_init();
-    delay_init();
-    storage_init();
-    board_pwm_init();
-    spi_init();
-    wake_pin_init();
-    adc_configure();
-    aux_clock(ENABLE);
-    aux_disable();
-}
 
 void read_uid(uint32_t uid[3])
 {
