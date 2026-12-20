@@ -29,9 +29,9 @@ void hold_init(HoldTimer *timer);
 HoldEvent hold_start(HoldTimer *timer, uint32_t now);
 HoldEvent hold_poll(HoldTimer *timer, bool held, uint32_t now);
 void disconnect_init(DisconnectTimer *timer);
-/* The same bytes as link_changed() in sleep.h, 0xff included. */
-void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport, uint8_t before,
-                       uint8_t after);
+/* The arguments of link_changed() in sleep.h, 0xff included. */
+void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, uint8_t transport,
+                       uint8_t before, LinkStatus after);
 void disconnect_cancel(DisconnectTimer *timer);
 bool disconnect_tick(DisconnectTimer *timer);
 uint32_t idle_seconds(uint8_t minutes, bool linked);

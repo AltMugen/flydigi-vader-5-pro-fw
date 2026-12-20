@@ -1,7 +1,7 @@
 #include "system/state_select.h"
-#include "system/modes.h"
 
-RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transport)
+RunState select_state(StartupStage stage, PowerState power, ConnectionMode mode,
+                      Transport transport)
 {
     if (stage > STAGE_FACTORY || power > DEVICE_RESUMING || mode < CONNECTION_DONGLE ||
         mode > CONNECTION_LAST || transport > TRANSPORT_INJECTED)

@@ -19,7 +19,7 @@ static struct {
 void link_watch_update(void)
 {
     const DeviceStatus *s = device_status();
-    uint8_t link = s->link;
+    LinkStatus link = s->link;
     uint8_t previous = seen.link;
     uint8_t transport = seen.transport;
     if (previous == link) {

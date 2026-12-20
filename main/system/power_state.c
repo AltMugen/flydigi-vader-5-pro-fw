@@ -56,7 +56,7 @@ static void stop_controller(PowerState next)
     pins_power_down();
 }
 
-uint8_t power_state(void)
+PowerState power_state(void)
 {
     return power.told;
 }
