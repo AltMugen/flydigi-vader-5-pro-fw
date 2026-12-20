@@ -2,6 +2,7 @@
 #define MAIN_SLEEP_POLICY_H
 
 #include "system/modes.h"
+#include "storage/sleep.h"
 #include <stdbool.h>
 #include <stdint.h>
 

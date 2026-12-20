@@ -54,9 +54,6 @@ typedef enum { STAGE_NORMAL, STAGE_SEQUENCE, STAGE_FACTORY } StartupStage;
 /* Why the controller goes to sleep, as begin_sleep() is told. */
 typedef enum { SLEEP_IDLE, SLEEP_USER, SLEEP_BATTERY, SLEEP_LINK, SLEEP_UNPLUGGED } SleepReason;
 
-/* What is kept across sleep for the next start, see storage/sleep.h. */
-typedef enum { SAVED_IDLE = 1, SAVED_WAKE, SAVED_UNPLUGGED, SAVED_RESUME, SAVED_QUICK } SavedSleep;
-
 /* What a reset request names. A value below SLOT_COUNT is one profile slot. */
 typedef enum {
     RESET_GLOBAL = 0x80,          /* the global settings alone */

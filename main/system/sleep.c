@@ -137,18 +137,18 @@ void remember_resume(void)
 
 void check_boot_reason(bool wake)
 {
-    uint8_t state = 0;
+    SavedSleep state = SAVED_NOTHING;
     if (wake)
         return;
-    uint8_t check = 0;
-    if (!load_sleep_state(&state) || !state)
+    SavedSleep check = SAVED_NOTHING;
+    if (!load_sleep_state(&state) || state == SAVED_NOTHING)
         return;
 
     /* Only interpret a saved state once its removal has been verified. */
     for (uint8_t tries = 0; tries < CLEAR_TRIES; ++tries) {
         clear_sleep_state();
         delay_ms(CLEAR_DELAY_MS);
-        if (load_sleep_state(&check) && !check) {
+        if (load_sleep_state(&check) && check == SAVED_NOTHING) {
             if (state == SAVED_RESUME)
                 sleep_state.resume = true;
             else if (state == SAVED_QUICK)

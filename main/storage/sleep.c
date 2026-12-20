@@ -1,13 +1,13 @@
 #include "storage/sleep.h"
 #include <easyflash.h>
-#include <stdbool.h>
+#include <stdint.h>
 #include <stm32f10x_bkp.h>
 #include <stm32f10x_pwr.h>
 #include <stm32f10x_rcc.h>
 
 static const char sleep_key[] = "sleep_state";
 
-enum { SLEEP_SIGNATURE = 0xf5a5, WAKE_ONCE = 2, LAST_STATE = 5 };
+enum { SLEEP_SIGNATURE = 0xf5a5 };
 
 /* MH2113 backup registers DR41 and DR42 hold a signature and a state. */
 #define BACKUP_SIGNATURE (*(volatile uint32_t *)(BKP_BASE + BKP_DR41))
@@ -21,43 +21,43 @@ static void access_backup(void)
 
 /* Reads the state the backup registers hold. False, and state is left alone,
  * when they do not carry the signature or the value is not a state. */
-static bool backup_state(uint8_t *state)
+static bool backup_state(SavedSleep *state)
 {
     access_backup();
     uint16_t signature = BACKUP_SIGNATURE;
     uint16_t value = BACKUP_STATE;
-    if (signature != SLEEP_SIGNATURE || value > LAST_STATE)
+    if (signature != SLEEP_SIGNATURE || value > SAVED_QUICK)
         return false;
-    *state = (uint8_t)value;
+    *state = (SavedSleep)value;
     return true;
 }
 
-uint8_t load_sleep_state(uint8_t *state)
+bool load_sleep_state(SavedSleep *state)
 {
     uint32_t value = 0;
     if (!state)
-        return 0;
+        return false;
     if (backup_state(state))
-        return 1;
+        return true;
     if (ef_get_env_blob(sleep_key, &value, sizeof(value), NULL) != sizeof(value)) {
-        *state = 0;
-        return 0;
+        *state = SAVED_NOTHING;
+        return false;
     }
-    if (value > LAST_STATE)
-        value = 0;
-    if (value == WAKE_ONCE)
-        value = 0;
-    *state = value;
-    return 1;
+    if (value > SAVED_QUICK)
+        value = SAVED_NOTHING;
+    if (value == SAVED_WAKE)
+        value = SAVED_NOTHING;
+    *state = (SavedSleep)value;
+    return true;
 }
 
 /* False when state is not one the registers can hold. */
-static bool write_backup(uint8_t state)
+static bool write_backup(SavedSleep state)
 {
-    if (state > LAST_STATE)
+    if (state > SAVED_QUICK)
         return false;
     access_backup();
-    if (state) {
+    if (state != SAVED_NOTHING) {
         BACKUP_STATE = state;
         BACKUP_SIGNATURE = SLEEP_SIGNATURE;
     } else {
@@ -67,29 +67,29 @@ static bool write_backup(uint8_t state)
     return true;
 }
 
-uint8_t save_sleep_state(uint8_t state)
+bool save_sleep_state(SavedSleep state)
 {
     /* A one-shot wake must not survive a loss of backup power. */
-    uint32_t value = state == WAKE_ONCE ? 0 : state;
+    uint32_t value = state == SAVED_WAKE ? SAVED_NOTHING : state;
     bool saved = write_backup(state);
-    return ef_set_env_blob(sleep_key, &value, sizeof(value)) == EF_NO_ERR ? 1 : saved;
+    return ef_set_env_blob(sleep_key, &value, sizeof(value)) == EF_NO_ERR || saved;
 }
 
-uint8_t consume_wake_flag(void)
+bool consume_wake_flag(void)
 {
-    uint8_t state;
+    SavedSleep state;
     if (!backup_state(&state))
-        return 0;
-    if (state == WAKE_ONCE) {
-        write_backup(0);
-        return 1;
+        return false;
+    if (state == SAVED_WAKE) {
+        write_backup(SAVED_NOTHING);
+        return true;
     }
-    return 0;
+    return false;
 }
 
 void clear_sleep_state(void)
 {
-    uint32_t value = 0;
-    write_backup(0);
+    uint32_t value = SAVED_NOTHING;
+    write_backup(SAVED_NOTHING);
     ef_set_env_blob(sleep_key, &value, sizeof(value));
 }
