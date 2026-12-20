@@ -35,17 +35,41 @@ typedef enum {
     OWNER_LIMIT = 64
 } OwnerBase;
 
+/* ButtonState.edge. PRESS and RELEASE each last one sample, so a binding sees
+ * every change exactly once. */
+typedef enum { EDGE_IDLE, EDGE_PRESS, EDGE_DOWN, EDGE_RELEASE } Edge;
+
+/* ButtonState.gesture: where a key is between a tap, a long press and a double
+ * press. The states that a binding acts on (LONG_PRESS, SINGLE_TAP,
+ * DOUBLE_PRESS and the two releases) each last one sample. */
+typedef enum {
+    GESTURE_IDLE,
+    FIRST_PRESS,
+    FIRST_DOWN,
+    LONG_PRESS,
+    LONG_DOWN,
+    WAIT_SECOND, /* released once, the double-press window is still open */
+    SINGLE_TAP,
+    DOUBLE_PRESS,
+    DOUBLE_DOWN,
+    LONG_RELEASE,
+    DOUBLE_RELEASE
+} Gesture;
+
 typedef struct {
-    uint32_t since;  /* when the current press or gesture began */
-    uint8_t gesture; /* a Gesture from buttons.h */
-    uint8_t edge;    /* an Edge from buttons.h */
-    bool down;       /* the key as sampled */
-    bool latched;    /* a toggle binding is on */
+    uint32_t since; /* when the current press or gesture began */
+    Gesture gesture;
+    Edge edge;
+    bool down;    /* the key as sampled */
+    bool latched; /* a toggle binding is on */
 } ButtonState;
+
+/* MacroPlayer.active. START is the sample on which the macro was started. */
+typedef enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY } PlayerState;
 
 typedef struct {
     uint8_t id;
-    uint8_t active; /* a PlayerState from macros.c */
+    PlayerState active;
     uint16_t elapsed;
     bool stopping;
     uint8_t source;
@@ -54,9 +78,12 @@ typedef struct {
     uint8_t next;
 } MacroPlayer;
 
+/* Turbo.phase: the button is down for one interval and up for the next. */
+typedef enum { TURBO_IDLE, TURBO_DOWN, TURBO_UP } TurboPhase;
+
 typedef struct {
     uint8_t button;
-    uint8_t phase; /* a TurboPhase from turbo.c */
+    TurboPhase phase;
     uint16_t remaining;
     uint64_t owners;
     uint16_t interval;

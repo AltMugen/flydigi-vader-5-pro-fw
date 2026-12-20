@@ -2,9 +2,6 @@
 #include "mapping/activation.h"
 #include <stdbool.h>
 
-/* MacroPlayer.active. START is the sample on which the macro was started. */
-typedef enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY } PlayerState;
-
 /* Macro.mode: what happens after the last step, and what a stop request does.
  * ONCE and FINISH_REPEAT play the round to its end, REPEAT and HOLD stop at
  * once. */

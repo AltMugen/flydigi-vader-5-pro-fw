@@ -2,9 +2,6 @@
 #include "mapping/actions.h"
 #include <stdbool.h>
 
-/* Turbo.phase */
-typedef enum { TURBO_IDLE, TURBO_DOWN, TURBO_UP } TurboPhase;
-
 /* Turbo.interval counts units of 10 ms; the button is down for one interval
  * and up for the next. */
 enum { TURBO_INTERVAL_MS = 10 };
