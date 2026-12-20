@@ -5,11 +5,15 @@
 
 enum { MAX_EVENTS = 32 };
 
+/* ActionEvent.delay of an event that has been carried out. compact_events()
+ * drops it. */
+enum { EVENT_DONE = UINT16_MAX };
+
 void compact_events(ActionQueue *queue)
 {
     uint8_t used = 0;
     for (uint8_t i = 0; i < queue->count; ++i) {
-        if (queue->items[i].delay == UINT16_MAX)
+        if (queue->items[i].delay == EVENT_DONE)
             continue;
         if (i != used)
             queue->items[used] = queue->items[i];
@@ -83,6 +87,39 @@ void clear_layer_events(ActionQueue *queue)
     queue->count = used;
 }
 
+/* Count down the delay of an event. True once it has run out. */
+static bool event_due(ActionEvent *event, uint32_t elapsed)
+{
+    if (event->delay > elapsed) {
+        event->delay -= elapsed;
+        return false;
+    }
+    event->delay = 0;
+    return true;
+}
+
+/* Release an action that was pressed for a moment. A key, a mouse button and
+ * a media key are released by their code, the others by their type alone. */
+static void end_action(MappingRuntime *rt, const ActionEvent *event)
+{
+    Action action = {.type = event->action};
+    switch (action.type) {
+        case ACTION_KEY:
+            action.code = event->code;
+            action.value = event->value;
+            break;
+        case ACTION_MOUSE:
+        case ACTION_MEDIA:
+            action.code = event->code;
+            break;
+        default:
+            break;
+    }
+    release_macro_action(rt, &action);
+}
+
+/* Carry out what is due. The events that ask for another layer stay in the
+ * queue for switch_layer(). */
 void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                 FrameResult *out, uint32_t elapsed)
 {
@@ -91,15 +128,8 @@ void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLa
     ActionQueue *queue = &rt->events;
     for (uint8_t i = 0; i < queue->count; ++i) {
         ActionEvent *event = &queue->items[i];
-        if (event->delay == UINT16_MAX)
+        if (event->delay == EVENT_DONE || !event_due(event, elapsed))
             continue;
-        if (event->delay) {
-            if (event->delay > elapsed) {
-                event->delay -= elapsed;
-                continue;
-            }
-            event->delay = 0;
-        }
         switch (event->type) {
             case EVENT_PRESS:
                 if (event->code < KEY_COUNT)
@@ -109,24 +139,9 @@ void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLa
                 if (event->code < KEY_COUNT)
                     release_button(rt, event->code);
                 break;
-            case EVENT_END_ACTION: {
-                Action action = {0};
-                action.type = event->action;
-                switch (action.type) {
-                    case ACTION_KEY:
-                        action.code = event->code;
-                        action.value = event->value;
-                        break;
-                    case ACTION_MOUSE:
-                    case ACTION_MEDIA:
-                        action.code = event->code;
-                        break;
-                    default:
-                        break;
-                }
-                release_macro_action(rt, &action);
+            case EVENT_END_ACTION:
+                end_action(rt, event);
                 break;
-            }
             case EVENT_START_MACRO:
                 start_macro(rt, config, layer, event->code, event->source);
                 break;
@@ -139,7 +154,7 @@ void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLa
             default:
                 break;
         }
-        event->delay = UINT16_MAX;
+        event->delay = EVENT_DONE;
     }
     compact_events(queue);
 }
