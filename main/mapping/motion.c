@@ -1,6 +1,6 @@
 #include "layer.h"
 #include "curves.h"
-#include "input/axis_math.h"
+#include "base/axis_math.h"
 #include <stdbool.h>
 #include <stdlib.h>
 

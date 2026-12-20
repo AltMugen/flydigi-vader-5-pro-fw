@@ -1,5 +1,5 @@
 /* The board's sampling functions that input calls, reading nothing. */
-#include "driver/board.h"
+#include "base/sampling.h"
 #include <string.h>
 
 void read_axes(RawAxes *axes)

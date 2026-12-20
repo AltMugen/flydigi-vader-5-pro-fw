@@ -1,4 +1,5 @@
 #include "power.h"
+#include "driver/board.h"
 #include "settings.h"
 #include "system/sleep.h"
 #include "sleep_policy.h"

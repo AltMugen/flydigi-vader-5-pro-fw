@@ -1,7 +1,7 @@
 #ifndef MAIN_HAPTICS_ENGINE_H
 #define MAIN_HAPTICS_ENGINE_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
 
 enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };

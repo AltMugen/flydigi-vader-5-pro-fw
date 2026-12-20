@@ -1,5 +1,6 @@
 #include "display.h"
 #include "lighting/animation.h"
+#include "driver/board.h"
 #include "driver/delay.h"
 #include "driver/monitor.h"
 #include "driver/pins.h"

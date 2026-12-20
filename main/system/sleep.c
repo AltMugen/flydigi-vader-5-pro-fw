@@ -1,4 +1,5 @@
 #include "sleep.h"
+#include "driver/board.h"
 #include "power.h"
 #include "scheduler.h"
 #include "settings.h"

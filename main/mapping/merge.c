@@ -1,7 +1,7 @@
 #include "layer.h"
 #include "base/ram_code.h"
 #include <stdbool.h>
-#include "input/axis_math.h"
+#include "base/axis_math.h"
 
 enum {
     GAMEPAD_BUTTONS = (1u << GAMEPAD_KEYS) - 1,

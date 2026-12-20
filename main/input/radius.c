@@ -1,6 +1,6 @@
 /* Factory stick response at ten radial levels. Columns advance by five degrees. */
 #include "stick.h"
-#include "axis_math.h"
+#include "base/axis_math.h"
 #include "base/ram_code.h"
 
 enum { LEVELS = 10, SECTORS = 72, QUADRANT = SECTORS / 4 * 256, CENTER = 256 };

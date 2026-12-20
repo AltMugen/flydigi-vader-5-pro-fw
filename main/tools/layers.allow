@@ -1,13 +1,5 @@
 driver/half_duplex.c protocol/command.h
 driver/serial.c protocol/command.h
-haptics/engine.h input/inputs.h
-input/inputs.h driver/board.h
-mapping/engine.h input/inputs.h
-mapping/mapping.h input/inputs.h
-mapping/merge.c input/axis_math.h
-mapping/motion.c input/axis_math.h
-mapping/output.c input/buttons.h
-mapping/transform.c input/axis_math.h
 startup/interrupts.c usb/hardware.h
 startup/main.c system/boot.h
 startup/main.c system/scheduler.h

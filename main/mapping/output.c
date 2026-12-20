@@ -1,6 +1,6 @@
 #include "engine.h"
 #include "runtime.h"
-#include "input/buttons.h"
+#include "base/buttons.h"
 #include <stdbool.h>
 
 static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;

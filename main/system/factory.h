@@ -1,6 +1,7 @@
 #ifndef MAIN_FACTORY_H
 #define MAIN_FACTORY_H
 
+#include "base/frame.h"
 #include <stdint.h>
 
 enum {
@@ -22,5 +23,7 @@ void reset_test_mouse(void);
 void test_init(void);
 void test_begin(void);
 void test_end(void);
+
+void test_update(uint16_t elapsed, Inputs *inputs);
 
 #endif

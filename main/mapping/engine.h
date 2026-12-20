@@ -1,7 +1,7 @@
 #ifndef MAIN_MAPPING_ENGINE_H
 #define MAIN_MAPPING_ENGINE_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 
 typedef struct {
     uint8_t major, minor;
