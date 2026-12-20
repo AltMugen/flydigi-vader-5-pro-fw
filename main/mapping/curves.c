@@ -18,18 +18,18 @@ static CurveIndex curve_index;
 static CurveState curve_state;
 
 static struct {
-    bool ready;    /* set by the first curves_init() */
     uint32_t time; /* milliseconds of the passes so far; process_curves() adds to it */
 } curve_pass;
 
+/* Start over from the default curves, with nothing carried from a pass.
+ * engine_reset() calls this before it lets the engine step, so
+ * process_curves() never runs without it. */
 void curves_init(void)
 {
-    if (curve_pass.ready)
-        return;
     default_curves(&curves);
     index_curves(&curves, &curve_index);
-    memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
-    curve_pass.ready = true;
+    memset(&curve_state, 0, sizeof curve_state);
+    curve_pass.time = 0;
 }
 
 void reset_curves(void)
@@ -87,8 +87,6 @@ static void update_curve_state(const MappingInput *input, AxisPair gyro, uint32_
 void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out,
                     uint32_t elapsed)
 {
-    if (!curve_pass.ready)
-        curves_init();
     curve_pass.time += elapsed;
     AxisPair rates = {0, 0};
     if (curve_index.gyro) {

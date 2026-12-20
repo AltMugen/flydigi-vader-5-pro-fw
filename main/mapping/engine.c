@@ -20,7 +20,8 @@ static bool ready; /* engine_reset() has run; nothing steps or loads before it *
 
 /* Put the runtime, the configuration and the expanded layer back to what they
  * are before a mapping is loaded. engine_init() does this once; a test calls
- * it to start over. The curves and the tilt keep their own state. */
+ * it to start over. The curves start over with it; the tilt keeps its own
+ * state. */
 void engine_reset(void)
 {
     memset(&runtime, 0, sizeof runtime);
