@@ -2,7 +2,6 @@
  * time. */
 #include "protocol/events.h"
 #include "protocol/command.h"
-#include "protocol/diagnostics.h"
 #include "protocol/legacy.h"
 #include <string.h>
 
@@ -60,9 +59,4 @@ uint8_t event_poll(uint8_t *frame, uint8_t capacity)
     }
     legacy_frame(frame, LEGACY_EVENT, payload, size + 4);
     return REPORT_SIZE;
-}
-
-uint8_t report_changes(uint8_t *frame, uint8_t capacity)
-{
-    return poll_snapshots(frame, capacity);
 }

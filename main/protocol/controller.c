@@ -1,6 +1,7 @@
 #include "controller.h"
 #include "command.h"
 #include "companion.h"
+#include "diagnostics.h"
 #include "events.h"
 #include "factory.h"
 #include "key_events.h"
@@ -215,7 +216,7 @@ void protocol_update(Inputs *inputs)
         return;
 
     uint8_t changes[REPORT_SIZE];
-    if (report_changes(changes, sizeof(changes))) {
+    if (poll_snapshots(changes, sizeof(changes))) {
         post_frame(0, changes, 0);
     } else {
         uint8_t frame[REPORT_SIZE];
