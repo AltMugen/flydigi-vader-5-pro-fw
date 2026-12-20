@@ -42,7 +42,8 @@ int dispatch_command(const uint8_t *request, uint8_t *reply)
 {
     if (!has_sync(request))
         return 0;
-    if (request[2] >= 0x30 && request[2] <= 0x3d)
+    uint8_t legacy = ((const RequestFrame *)request)->command;
+    if (legacy >= CMD_LEGACY_FIRST && legacy <= CMD_LEGACY_LAST)
         return handle_legacy(request, REPORT_SIZE, reply, REPORT_SIZE) ? REPORT_SIZE : 0;
 
     uint8_t command, size;
@@ -61,16 +62,17 @@ bool parse_request(const uint8_t *frame, uint8_t *command, const uint8_t **paylo
 {
     if (!has_sync(frame))
         return false;
-    if (frame_checksum(frame) != frame[REPORT_SIZE - 1])
+    const RequestFrame *request = (const RequestFrame *)frame;
+    if (frame_checksum(frame) != request->checksum)
         return false;
 
-    /* Wire length includes the command and length fields. */
-    uint8_t size = frame[3] - 2;
+    /* A length below two wraps around and is refused with the long ones. */
+    uint8_t size = request->length - 2;
     if (size > MAX_REQUEST)
         return false;
-    *command = frame[2];
+    *command = request->command;
     *payload_size = size;
-    *payload = frame + 4;
+    *payload = request->payload;
     return true;
 }
 
@@ -78,14 +80,15 @@ void build_reply(uint8_t command, uint8_t status, const void *payload, uint8_t s
 {
     memset(reply, 0, REPORT_SIZE);
     start_frame(reply, command);
+    ReplyFrame *frame = (ReplyFrame *)reply;
     if (status == REPLY_OK) {
-        reply[3] = 1;
+        frame->success = 1;
         if (payload && size)
-            memcpy(reply + 5, payload, size > MAX_REPLY ? MAX_REPLY : size);
+            memcpy(frame->payload, payload, size > MAX_REPLY ? MAX_REPLY : size);
     } else {
-        reply[5] = status;
+        frame->status = status;
     }
-    reply[REPORT_SIZE - 1] = frame_checksum(reply);
+    finish_frame(reply);
 }
 
 int reply_status(uint8_t command, ReplyStatus status, uint8_t *reply)

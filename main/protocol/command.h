@@ -1,7 +1,9 @@
 #ifndef MAIN_COMMAND_H
 #define MAIN_COMMAND_H
 
+#include "base/wire.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* Requests from the host. The radio chip passes them on and names the ones it
@@ -85,6 +87,31 @@ typedef enum {
     DIAGNOSTIC_UNKNOWN = 0xfe,  /* no such group or operation */
     DIAGNOSTIC_NOT_READY = 0xff /* nothing to answer with yet */
 } DiagnosticStatus;
+
+/* A frame from the host. */
+typedef struct __attribute__((packed)) {
+    uint8_t sync[2], command;
+    uint8_t length; /* the payload's, and two more for this byte and the command */
+    uint8_t payload[MAX_REQUEST];
+    uint8_t checksum;
+} RequestFrame;
+
+/* The answer to one from the command table. */
+typedef struct __attribute__((packed)) {
+    uint8_t sync[2], command;
+    uint8_t success; /* 1 when a payload follows, 0 when a status does */
+    uint8_t unused;
+    union {
+        uint8_t payload[MAX_REPLY];
+        uint8_t status; /* a ReplyStatus other than REPLY_OK */
+    };
+    uint8_t checksum;
+} ReplyFrame;
+
+_Static_assert(sizeof(RequestFrame) == REPORT_SIZE && sizeof(ReplyFrame) == REPORT_SIZE,
+               "command frames");
+_Static_assert(offsetof(RequestFrame, payload) == 4 && offsetof(ReplyFrame, payload) == 5,
+               "command payloads");
 
 /* Whether frame is a well-formed request. If it is, the three outputs are
  * set; if not, they are left alone. */
