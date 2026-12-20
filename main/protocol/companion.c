@@ -6,6 +6,7 @@
 #include "mapping/keys.h"
 #include "protocol/command.h"
 #include "protocol/transport.h"
+#include "system/companion_power.h"
 #include "system/device.h"
 #include "system/settings.h"
 #include "system/status.h"

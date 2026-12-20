@@ -2,13 +2,19 @@
 #define MAIN_COMPANION_POWER_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /* What the display board reports about power and about a host on the cable,
- * and what follows from it for the link. protocol/companion.h declares
- * companion_status(), which takes a report, and the two getters of its
- * bytes. */
+ * and what follows from it for the link. */
 
 void companion_power_init(void);
+/* Takes a report of the display board: whether it is active, where its power
+ * comes from and its link. */
+void companion_status(uint8_t active, uint8_t power, uint8_t link);
+/* The power source of the last report, its low four bits. */
+uint8_t companion_power(void);
+/* The link of the last report. */
+uint8_t companion_mode(void);
 /* The display board has power from the cable or the dock. */
 bool companion_powered(void);
 /* The controller is not switched on: it woke up and has not been confirmed

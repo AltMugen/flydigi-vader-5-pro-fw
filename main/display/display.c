@@ -1,7 +1,7 @@
 #include "display/display.h"
 #include "display/icons.h"
 #include "protocol/board.h"
-#include "protocol/companion.h"
+#include "system/companion_power.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>

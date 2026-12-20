@@ -12,8 +12,5 @@ void companion_reports_update(Inputs *inputs);
 void send_pairing_request(void);
 void send_resolution(void);
 bool handle_companion(uint8_t *frame);
-uint8_t companion_mode(void);
-uint8_t companion_power(void);
-void companion_status(uint8_t active, uint8_t power, uint8_t link);
 
 #endif

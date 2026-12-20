@@ -6,7 +6,7 @@
 #include "driver/delay.h"
 #include "driver/monitor.h"
 #include "protocol/board.h"
-#include "protocol/companion.h"
+#include "system/companion_power.h"
 #include "system/device.h"
 #include "system/power_state.h"
 #include "system/status.h"

@@ -1,7 +1,6 @@
 #include "system/companion_power.h"
 #include "system/settings.h"
 #include "system/status.h"
-#include "protocol/companion.h"
 #include <stdbool.h>
 
 static struct {
