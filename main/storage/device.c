@@ -550,17 +550,14 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
                 schedule_write(key, data, size, delay);
             break;
         case KEY_MAPPING ... KEY_LIGHTING - 1:
-            if (data && size) {
+            if (data && size)
                 cache_replace(data, size);
-                release_buffer(data);
-            }
             enqueue_active_mapping();
             cache_schedule(cache_slot(), delay);
             break;
         case KEY_LIGHTING ... KEY_SLOT - 1:
             set_lighting(data, size);
             post_link_ready();
-            release_buffer(data);
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
             break;

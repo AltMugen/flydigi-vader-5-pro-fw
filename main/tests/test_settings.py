@@ -200,7 +200,6 @@ def check_record_updates(fw):
     fw.stub(sym("startup_stage"), lambda: stage, 0)
     fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
     fw.stub(sym("signal_connected"), lambda: events.append("connected"), 0)
-    fw.stub(sym("release_buffer"), lambda data: events.append(("release", data)), 1)
     fw.stub(sym("set_lighting"), lambda data, size: events.append(("lights", data, size)), 2)
     fw.stub(sym("post_link_ready"), lambda: events.append("ready"), 0)
     fw.stub(sym("cache_replace"), lambda data, size: events.append(("cache", data, size)), 2)
@@ -224,11 +223,10 @@ def check_record_updates(fw):
         if key == 1:
             expected.append((32, sticks, 60, 70))
         elif 3 <= key < 12:
-            expected.extend([("cache", BUFFER, 1), ("release", BUFFER),
-                             (2, BUFFER + 96, 17), (2, 70)])
+            expected.extend([("cache", BUFFER, 1), (2, BUFFER + 96, 17), (2, 70)])
         elif 2 <= key <= 31:
             if 12 <= key < 21:
-                expected.extend([("lights", BUFFER, 1), "ready", ("release", BUFFER)])
+                expected.extend([("lights", BUFFER, 1), "ready"])
             if key in (21, 31):
                 expected.append("mapping")
             if key == 21:

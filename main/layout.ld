@@ -66,9 +66,8 @@ SECTIONS
         . += 2K;
         _estack = .;
 
-        /* Reset clears the profile and upload buffers above the stack too. */
+        /* Reset clears the profile buffers above the stack too. */
         *(.profiles)
-        *(.uploads)
         . = ALIGN(4);
         _ebss = .;
     } > RAM :data

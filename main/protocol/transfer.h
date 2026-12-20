@@ -11,6 +11,5 @@ uint8_t transfer_commit(uint8_t id);
 uint8_t transfer_active(void);
 uint8_t transfer_poll(uint8_t *frame, uint8_t capacity);
 void transfer_tick(void);
-void release_buffer(const void *data);
 
 #endif

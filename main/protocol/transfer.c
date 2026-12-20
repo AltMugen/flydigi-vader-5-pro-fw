@@ -15,15 +15,8 @@ typedef struct {
     uint8_t data[1024];
 } Transfer;
 
-typedef struct {
-    uint8_t data[2048];
-    uint8_t busy;
-    uint8_t reserved[3];
-} Upload;
-
 static Transfer transfer;
 static uint8_t next_id = 1;
-static Upload uploads[2] __attribute__((section(".uploads")));
 
 static void build_chunk(uint8_t *frame, uint8_t id, uint16_t index, const uint8_t *data,
                         uint8_t length)
@@ -163,15 +156,5 @@ void transfer_tick(void)
     if (transfer.active == 1 && transfer.timeout && !--transfer.timeout) {
         transfer.active = 0;
         trace_log("mbx U BlbDone id%u", transfer.id);
-    }
-}
-
-void release_buffer(const void *data)
-{
-    for (unsigned i = 0; i < 2; ++i) {
-        if (uploads[i].data == data) {
-            uploads[i].busy = 0;
-            return;
-        }
     }
 }
