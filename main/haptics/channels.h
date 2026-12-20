@@ -12,8 +12,9 @@
  * motors. */
 enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };
 
-/* Why an effect was not taken. The functions that give one return int, as
- * select_effect() does, and the host's trace prints the number. */
+/* Why an effect was not taken. The functions that give one return int,
+ * because a PlayerStatus of player_select() is passed on among them, and the
+ * host's trace prints the number. */
 typedef enum {
     HAPTIC_OK = 0,
     HAPTIC_BAD_CHANNEL = -1, /* no such motor, or no command to read one from */

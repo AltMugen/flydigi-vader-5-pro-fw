@@ -62,14 +62,14 @@ def check_pulses(fw):
 
 def check_effect_selection(fw):
     calls = []
-    entry = sym("select_effect")
-    fw.stub(sym("load_effect"), lambda side, p: calls.append((side, bytes(fw.cpu.mem_read(p, 10)))), 2)
+    entry = sym("player_select")
+    fw.stub(sym("player_load"), lambda side, p: calls.append((side, bytes(fw.cpu.mem_read(p, 10)))), 2)
     assert fw.call(entry, 3, 0, 1, 1, 0) == 0xffffffff
     assert fw.call(entry, 0, 2, 1, 1, 0) == 0xfffffffe
     assert fw.call(entry, 0, 0, 0, 1, 0) == 0xfffffffd
     assert fw.call(entry, 0, 1, 0, 1, 0) == 0xfffffffd
     assert not calls
-    for kind, address, count in ((0, sym("sustained_effects"), 21), (1, sym("short_effects"), 6)):
+    for kind, address, count in ((0, sym("sustained_ranges"), 21), (1, sym("short_ranges"), 6)):
         ranges = struct.iter_unpack("6B", fw.cpu.mem_read(address, count * 6))
         for x0, x1, y0, y1, effect, gain in ranges:
             for x, y in ((x0, y0), (x1, y1)):
@@ -87,26 +87,26 @@ def check_effect_selection(fw):
 
 def check_triggers(fw):
     for press, release in ((0, 0), (1, 0), (10, 0), (11, 0), (99, 82), (150, 150), (220, 255)):
-        fw.call(sym("effects_init"))
+        fw.call(sym("player_init"))
         fw.cpu.mem_write(BUFFER, bytes((0, press, release, 0, 0, 64, 64, 64, 9, 9)))
-        fw.call(sym("load_effect"), 0, BUFFER)
+        fw.call(sym("player_load"), 0, BUFFER)
         threshold = release if 0 < release < press else max(press - 10, 0)
         for position in range(256):
             expected = position if not press else 255 * (position >= press)
-            assert fw.call(sym("trigger_engaged"), 0, position) == expected
+            assert fw.call(sym("player_latch"), 0, position) == expected
         for position in range(255, -1, -1):
             expected = position if not press else 255 * (position >= threshold)
-            assert fw.call(sym("trigger_engaged"), 0, position) == expected
+            assert fw.call(sym("player_latch"), 0, position) == expected
         # With a zero release threshold the latch only clears on reset.
-        fw.call(sym("reset_effect"), 0)
-        assert fw.call(sym("trigger_engaged"), 0, 0) == 0
-        assert fw.call(sym("trigger_engaged"), 1, 127) == 127
+        fw.call(sym("player_reset"), 0)
+        assert fw.call(sym("player_latch"), 0, 0) == 0
+        assert fw.call(sym("player_latch"), 1, 127) == 127
 
     fw.cpu.mem_write(BUFFER, bytes((0, 220, 210, 0, 0, 64, 64, 64, 9, 9)))
-    fw.call(sym("load_effect"), 0, BUFFER)
+    fw.call(sym("player_load"), 0, BUFFER)
 
     def render(position):
-        changed = fw.call(sym("render_effect"), position, 0, BUFFER, BUFFER + 2, BUFFER + 4, BUFFER + 6)
+        changed = fw.call(sym("player_render"), position, 0, BUFFER, BUFFER + 2, BUFFER + 4, BUFFER + 6)
         assert fw.cpu.mem_read(BUFFER + 2, 6) == b"\x80" * 6
         return changed, list(fw.cpu.mem_read(BUFFER, 2))
 
@@ -115,12 +115,12 @@ def check_triggers(fw):
     assert render(230) == (0, [218, 248])
     assert render(10) == (1, [128, 168])
     assert render(0) == (0, [128, 128])
-    # Effect 9 has 16 samples. A sustained effect restarts after the gap,
+    # Waveform 9 has 16 samples. A sustained program restarts after the gap,
     # using the current trigger travel to set the new gain.
     def sustain(low, high, start, end, gain=64, effect=9):
-        fw.call(sym("effects_init"))
+        fw.call(sym("player_init"))
         fw.cpu.mem_write(BUFFER, bytes((0, low, high, 1, 2, gain, start, end, effect, 255)))
-        fw.call(sym("load_effect"), 0, BUFFER)
+        fw.call(sym("player_load"), 0, BUFFER)
 
     silent = (0, [128, 128])
     sustain(50, 150, 32, 96)
@@ -243,7 +243,7 @@ def check_trigger_output(fw):
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])
 
-    fw.stub(sym("render_effect"), render, 6)
+    fw.stub(sym("player_render"), render, 6)
     fw.stub(sym("trigger_duty"), duty, 5)
     fw.stub(sym("filter_duty"), lambda side, level: level + 2, 2)
     fw.stub(sym("drive_trigger"), lambda side, level: writes.append(("drive", side, level)), 2)
@@ -593,7 +593,7 @@ def check_update(fw):
     fw.stub(sym("update_triggers"), lambda: None, 0)
     fw.stub(sym("update_grips"), lambda: None, 0)
     fw.stub(sym("record_haptics"), lambda *modes: frames.append(modes), 4)
-    fw.stub(sym("trigger_engaged"), lambda side, raw: raw + side + 1, 2)
+    fw.stub(sym("player_latch"), lambda side, raw: raw + side + 1, 2)
     fw.stub(sym("set_grip_levels"), lambda *pair: levels.append(pair), 2)
     fw.stub(sym("silence_grips"), lambda: levels.append("stop"), 0)
     fw.stub(sym("motor_stats"), lambda out: reports.append(out), 1)

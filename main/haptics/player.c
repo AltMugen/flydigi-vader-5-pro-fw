@@ -181,7 +181,7 @@ static void update_loop(Playback *p, uint8_t position)
         play_loop(p, sample, position, p->state, position > p->release);
 }
 
-void effects_init(void)
+void player_init(void)
 {
     Playback player;
     memset(&player, 0, sizeof player);
@@ -191,8 +191,8 @@ void effects_init(void)
 }
 
 /* Not inlined: the emulator tests put their own in its place under
- * select_effect(). */
-__attribute__((noinline)) void load_effect(uint8_t side, const TriggerProgram *program)
+ * player_select(). */
+__attribute__((noinline)) void player_load(uint8_t side, const TriggerProgram *program)
 {
     if (side > 1 || !program)
         return;
@@ -204,8 +204,8 @@ __attribute__((noinline)) void load_effect(uint8_t side, const TriggerProgram *p
     p->gain = program->gain;
     p->start_gain = program->start_gain;
     p->end_gain = program->end_gain;
-    p->down = program->effect < WAVEFORMS ? &waveforms[program->effect] : NULL;
-    p->up = program->release_effect < WAVEFORMS ? &waveforms[program->release_effect] : NULL;
+    p->down = program->waveform < WAVEFORMS ? &waveforms[program->waveform] : NULL;
+    p->up = program->release_waveform < WAVEFORMS ? &waveforms[program->release_waveform] : NULL;
     p->active = NULL;
     p->state = IDLE;
     p->index = 0;
@@ -215,7 +215,7 @@ __attribute__((noinline)) void load_effect(uint8_t side, const TriggerProgram *p
     p->level = 64;
 }
 
-uint8_t trigger_engaged(uint8_t side, uint8_t value)
+uint8_t player_latch(uint8_t side, uint8_t value)
 {
     if (side > 1)
         return value;
@@ -240,7 +240,7 @@ uint8_t trigger_engaged(uint8_t side, uint8_t value)
     return 0;
 }
 
-void reset_effect(uint8_t side)
+void player_reset(uint8_t side)
 {
     if (side > 1)
         return;
@@ -261,7 +261,7 @@ static inline void update_player(Playback *p, uint8_t position)
     }
 }
 
-uint8_t render_effect(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out, uint8_t *left_out,
+uint8_t player_render(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out, uint8_t *left_out,
                       uint8_t *right_out)
 {
     if (lt <= 5)
@@ -284,10 +284,10 @@ uint8_t render_effect(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out, 
 /* TRIGGER_EFFECT: the waveform and gain for each pair of input ranges. */
 typedef struct {
     uint8_t min_x, max_x, min_y, max_y;
-    uint8_t effect, gain;
-} EffectRange;
+    uint8_t waveform, gain;
+} WaveformRange;
 
-static const EffectRange sustained_effects[21] = {
+static const WaveformRange sustained_ranges[21] = {
     {1, 50, 1, 7, 8, 150},      {1, 50, 8, 13, 7, 180},      {1, 50, 14, 19, 0, 180},
     {1, 50, 20, 40, 4, 170},    {1, 50, 41, 70, 5, 150},     {1, 50, 71, 160, 2, 30},
     {1, 50, 161, 255, 3, 50},   {51, 100, 1, 7, 8, 215},     {51, 100, 8, 13, 7, 215},
@@ -297,53 +297,54 @@ static const EffectRange sustained_effects[21] = {
     {101, 255, 41, 70, 5, 255}, {101, 255, 71, 160, 2, 120}, {101, 255, 161, 255, 3, 100},
 };
 
-static const EffectRange short_effects[6] = {
+static const WaveformRange short_ranges[6] = {
     {1, 90, 1, 100, 1, 190},     {1, 90, 101, 255, 6, 180},  {91, 150, 1, 100, 1, 210},
     {91, 150, 101, 255, 6, 220}, {151, 255, 1, 100, 1, 230}, {151, 255, 101, 255, 6, 255},
 };
 
-static const EffectRange *find_range(const EffectRange *ranges, unsigned count, uint8_t x,
-                                     uint8_t y)
+static const WaveformRange *find_range(const WaveformRange *ranges, unsigned count, uint8_t x,
+                                       uint8_t y)
 {
     for (unsigned i = 0; i < count; ++i) {
-        const EffectRange *range = &ranges[i];
+        const WaveformRange *range = &ranges[i];
         if (x >= range->min_x && x <= range->max_x && y >= range->min_y && y <= range->max_y)
             return range;
     }
     return NULL;
 }
 
-static bool select_sustained(const EffectRange *range, uint8_t *effect, uint8_t *gain, int *release)
+static bool select_sustained(const WaveformRange *range, uint8_t *waveform, uint8_t *gain,
+                             int *release)
 {
     if (!range)
         return false;
-    *effect = range->effect;
+    *waveform = range->waveform;
     *gain = range->gain;
     *release = UINT8_MAX;
     return true;
 }
 
-int select_effect(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t press)
+PlayerStatus player_select(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t press)
 {
     if (side > 2)
-        return -1;
+        return PLAYER_BAD_SIDE;
     if (type > 1)
-        return -2;
+        return PLAYER_BAD_TYPE;
 
-    uint8_t effect, gain, sustained;
+    uint8_t waveform, gain, sustained;
     int release;
     if (type == 0) {
-        const EffectRange *range =
-            find_range(sustained_effects, ARRAY_SIZE(sustained_effects), x, y);
-        if (!select_sustained(range, &effect, &gain, &release))
-            return -3;
+        const WaveformRange *range =
+            find_range(sustained_ranges, ARRAY_SIZE(sustained_ranges), x, y);
+        if (!select_sustained(range, &waveform, &gain, &release))
+            return PLAYER_NO_RANGE;
         sustained = 1;
     } else {
-        const EffectRange *range =
-            find_range(short_effects, ARRAY_SIZE(short_effects), x, press ? press : 1);
+        const WaveformRange *range =
+            find_range(short_ranges, ARRAY_SIZE(short_ranges), x, press ? press : 1);
         if (!range)
-            return -3;
-        effect = range->effect;
+            return PLAYER_NO_RANGE;
+        waveform = range->waveform;
         gain = range->gain;
         release = press > 10 ? press - 10 : 0;
         sustained = 0;
@@ -358,14 +359,14 @@ int select_effect(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t pres
     program.gain = gain / 4;
     program.start_gain = 64;
     program.end_gain = 64;
-    program.effect = effect;
-    program.release_effect = UINT8_MAX;
+    program.waveform = waveform;
+    program.release_waveform = UINT8_MAX;
 
     if (side != 2) {
-        load_effect(side, &program);
-        return 0;
+        player_load(side, &program);
+        return PLAYER_OK;
     }
-    load_effect(0, &program);
-    load_effect(1, &program);
-    return 0;
+    player_load(0, &program);
+    player_load(1, &program);
+    return PLAYER_OK;
 }

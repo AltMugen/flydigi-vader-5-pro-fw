@@ -77,7 +77,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
     switch (mode) {
         case TRIGGER_OFF:
             channel->mode = TRIGGER_OFF;
-            trigger_reset(side);
+            player_reset(side);
             break;
         case TRIGGER_PROGRAM: {
             channel->mode = TRIGGER_PROGRAM;
@@ -90,20 +90,20 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             program.gain = data[5];
             program.start_gain = data[6];
             program.end_gain = data[7];
-            program.effect = data[8];
-            program.release_effect = data[9];
+            program.waveform = data[8];
+            program.release_waveform = data[9];
             if (!program.sustained && program.release >= program.press)
                 program.release =
                     program.press > RELEASE_HYSTERESIS ? program.press - RELEASE_HYSTERESIS : 0;
             channel->program = program;
-            load_trigger_program(side, &program);
+            player_load(side, &program);
             break;
         }
         case TRIGGER_WAVE:
             channel->mode = TRIGGER_WAVE;
             memcpy(channel->parameters, data, 2);
             channel->threshold = data[2];
-            trigger_reset(side);
+            player_reset(side);
             break;
         case TRIGGER_STREAM:
             channel->mode = TRIGGER_STREAM;
@@ -111,12 +111,12 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             channel->gain = GAIN_UNITY;
             channel->threshold = size >= 3 ? data[2] : 0;
             channel->flags = size >= 4 ? data[3] : 0;
-            trigger_reset(side);
+            player_reset(side);
             set_stream_thresholds(6, 6);
             refresh_stream_gains();
             break;
         case TRIGGER_EFFECT: {
-            int result = select_effect(side, data[0], data[1], data[2], data[3]);
+            int result = player_select(side, data[0], data[1], data[2], data[3]);
             if (result)
                 return result;
             channel->mode = TRIGGER_EFFECT;

@@ -4,8 +4,6 @@
 #include "haptics/player.h"
 #include <stdint.h>
 
-void load_trigger_program(uint8_t side, const TriggerProgram *program);
-void trigger_reset(uint8_t side);
 void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t count);
 void set_grip_mode(uint8_t side, uint8_t mode);
 void grip_motor_init(void);

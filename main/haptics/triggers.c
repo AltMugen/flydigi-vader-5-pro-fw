@@ -76,16 +76,6 @@ static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t r
     }
 }
 
-void load_trigger_program(uint8_t side, const TriggerProgram *program)
-{
-    load_effect(side, program);
-}
-
-void trigger_reset(uint8_t side)
-{
-    reset_effect(side);
-}
-
 static inline bool uses_effect(uint8_t mode)
 {
     return mode == TRIGGER_PROGRAM || mode == TRIGGER_EFFECT;
@@ -113,7 +103,7 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
     uint8_t raw_l[2], raw_r[2], grip_l[2], grip_r[2];
     uint8_t started = 0;
     if (playing) {
-        started = render_effect(lt, rt, raw_l, raw_r, grip_l, grip_r);
+        started = player_render(lt, rt, raw_l, raw_r, grip_l, grip_r);
     } else {
         raw_l[0] = raw_l[1] = 128;
         raw_r[0] = raw_r[1] = 128;
@@ -151,7 +141,7 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
             /* Preload three more pairs. Only the first pair goes in the report. */
             for (uint8_t pair = 0; pair < 3; ++pair) {
                 if (playing)
-                    render_effect(lt, rt, raw_l, raw_r, grip_l, grip_r);
+                    player_render(lt, rt, raw_l, raw_r, grip_l, grip_r);
                 for (uint8_t i = 0; i < 2; ++i) {
                     uint8_t x = effect_l ? raw_l[i] : 128;
                     uint8_t y = effect_r ? raw_r[i] : 128;

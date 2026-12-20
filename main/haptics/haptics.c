@@ -24,7 +24,7 @@ static void load_profile(const HapticProfile *profile)
 
 void haptics_init(void)
 {
-    effects_init();
+    player_init();
     channels_init();
     load_profile(haptic_profile());
 }
@@ -128,9 +128,9 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
     }
 
     if (maps_trigger(trigger_mode(HAPTIC_LEFT)))
-        mapped->lt = trigger_engaged(0, controls->lt);
+        mapped->lt = player_latch(0, controls->lt);
     if (maps_trigger(trigger_mode(HAPTIC_RIGHT)))
-        mapped->rt = trigger_engaged(1, controls->rt);
+        mapped->rt = player_latch(1, controls->rt);
 }
 
 void reload_effects(uint8_t group)
