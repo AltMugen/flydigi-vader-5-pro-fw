@@ -1,4 +1,4 @@
-#include "stick.h"
+#include "input/stick.h"
 #include "base/util.h"
 #include <string.h>
 
