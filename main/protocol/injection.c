@@ -293,13 +293,8 @@ static uint8_t inject_patch(uint8_t op, const uint8_t *data, uint8_t size, uint8
         case 5: {
             if (size < 5 || data[0] < 1 || data[0] > 4 || settings()->slot >= 4)
                 return INVALID;
-            LocalEdit edit;
-            edit.operation = data[0];
-            edit.slot = settings()->slot;
-            if (edit.operation == LOCAL_EDIT_GRIP) {
-                edit.source = data[1];
-            } else {
-                edit.source = data[1];
+            LocalEdit edit = {.operation = data[0], .slot = settings()->slot, .source = data[1]};
+            if (edit.operation != LOCAL_EDIT_GRIP) {
                 edit.target = data[2];
                 if (edit.operation == LOCAL_EDIT_STICK) {
                     if (edit.source > 21 || edit.target > 7)

@@ -167,10 +167,8 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
             }
             uint8_t level = data[0] > 100 ? 100 : data[0];
             /* Level edits only carry a slot and source. */
-            LocalEdit edit;
-            edit.operation = LOCAL_EDIT_GRIP;
-            edit.slot = settings()->slot;
-            edit.source = level;
+            LocalEdit edit = {
+                .operation = LOCAL_EDIT_GRIP, .slot = settings()->slot, .source = level};
             trace_log("0x34 Vib L%u→%u s%u", level, level, edit.slot);
             request_edit(&edit);
             return;
