@@ -69,8 +69,8 @@ void disconnect_init(DisconnectTimer *timer)
         timer->ticks = 0;
 }
 
-void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, Transport transport,
-                       LinkStatus before, LinkStatus after)
+void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport, uint8_t before,
+                       uint8_t after)
 {
     if (!timer)
         return;

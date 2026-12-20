@@ -11,8 +11,10 @@
 void init_sleep(void);
 void reset_inactivity(void);
 void activity_update(const Inputs *inputs);
-void link_changed(ConnectionMode mode, Transport transport, LinkStatus old_link,
-                  LinkStatus new_link);
+/* Takes the bytes of DeviceStatus as they are: a ConnectionMode, a Transport
+ * and two LinkStatus values. The transport and the old link are 0xff until
+ * the first link status has been seen. */
+void link_changed(uint8_t mode, uint8_t transport, uint8_t old_link, uint8_t new_link);
 void cancel_disconnect(void);
 void begin_sleep(SleepReason reason);
 void inactivity_tick(void);

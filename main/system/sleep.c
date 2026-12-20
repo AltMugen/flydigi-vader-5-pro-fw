@@ -73,8 +73,7 @@ void activity_update(const Inputs *inputs)
         reload();
 }
 
-void link_changed(ConnectionMode mode, Transport transport, LinkStatus old_link,
-                  LinkStatus new_link)
+void link_changed(uint8_t mode, uint8_t transport, uint8_t old_link, uint8_t new_link)
 {
     disconnect_update(&sleep_state.disconnect, mode, transport, old_link, new_link);
 }
