@@ -188,9 +188,9 @@ static Color fade(const Lighting *lighting, uint8_t frame, uint16_t cycle)
     uint16_t left = FRAME_COUNT - right;
     Color a = lighting->colors[first], b = lighting->colors[next];
     return (Color){
-        (a.red * left + b.red * right) / 10u,
-        (a.green * left + b.green * right) / 10u,
-        (a.blue * left + b.blue * right) / 10u,
+        (a.red * left + b.red * right) / FRAME_COUNT,
+        (a.green * left + b.green * right) / FRAME_COUNT,
+        (a.blue * left + b.blue * right) / FRAME_COUNT,
     };
 }
 
