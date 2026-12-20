@@ -3,11 +3,24 @@
 #include "protocol/events.h"
 #include "protocol/command.h"
 #include "protocol/legacy.h"
+#include "base/bytes.h"
 #include "driver/delay.h"
 #include <string.h>
 
-enum { STREAM_DATA = 0x80, STREAM_HEADER = 13 };
+/* Where a request keeps its operation and that operation's arguments. */
+enum { STREAM_OP = 4, STREAM_ARGS = 5 };
 
+enum {
+    STREAM_START = 1, /* rate in Hz, duration in ms, frame length */
+    STREAM_STOP = 2,  /* answered with the two counters */
+    STREAM_ACK = 3,   /* the sequence number the host saw last; not answered */
+    STREAM_DATA = 0x80
+};
+
+enum { STREAM_HEADER = 13, MAX_RATE_HZ = 1000, MS_PER_SECOND = 1000, NONE_RECEIVED = 0xffff };
+
+/* The test in tests/test_reports.py writes this struct as bytes, so its
+ * layout is fixed. */
 typedef struct {
     uint8_t active;
     uint16_t rate, period;
@@ -18,14 +31,46 @@ typedef struct {
 
 static TestStream test_stream;
 
-static uint8_t request_byte(const uint8_t *packet, unsigned size, unsigned index)
+/* A data frame is at least its header and at most a full payload. */
+static uint8_t data_length(uint8_t length)
 {
-    return size > index ? packet[index] : 0;
+    if (length < STREAM_HEADER)
+        return STREAM_HEADER;
+    if (length > MAX_REQUEST)
+        return MAX_REQUEST;
+    return length;
 }
 
+/* Fills the reply with the rate that was taken and returns its length. */
+static uint8_t start_stream(const uint8_t *args, uint32_t now, uint8_t *payload)
+{
+    uint16_t rate = get_le16(args);
+    uint16_t duration = get_le16(args + 2);
+    if (!rate || rate > MAX_RATE_HZ)
+        rate = MAX_RATE_HZ;
+
+    TestStream *s = &test_stream;
+    s->active = 1;
+    s->rate = rate;
+    s->period = MS_PER_SECOND / rate;
+    s->deadline = duration ? now + duration : 0;
+    s->last_sent = 0;
+    s->sequence = 0;
+    s->sent = 0;
+    s->received = 0;
+    s->last_received = NONE_RECEIVED;
+    s->length = data_length(args[4]);
+
+    put_le16(payload + 2, rate);
+    return 4;
+}
+
+/* The reply starts with the operation and a status byte, which stays zero
+ * unless the request is turned down. */
 uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
 {
-    uint8_t op = request_byte(request, size, 4);
+    uint8_t op = size > STREAM_OP ? request[STREAM_OP] : 0;
+    const uint8_t *args = request + STREAM_ARGS;
     uint32_t now = ticks();
     uint8_t payload[MAX_REQUEST];
     memset(payload, 0, sizeof payload);
@@ -34,60 +79,28 @@ uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
     TestStream *s = &test_stream;
 
     switch (op) {
-        case 1: {
-            if (size < 10) {
+        case STREAM_START:
+            if (size < STREAM_ARGS + 5) {
                 payload[1] = DIAGNOSTIC_INVALID;
                 break;
             }
-            uint16_t rate, duration;
-            memcpy(&rate, request + 5, sizeof rate);
-            memcpy(&duration, request + 7, sizeof duration);
-            uint8_t n = request[9];
-
-            if (!rate)
-                rate = 1000;
-            if (rate > 1000)
-                rate = 1000;
-
-            s->active = 1;
-            s->rate = rate;
-            s->period = 1000 / rate;
-            s->deadline = duration ? now + duration : 0;
-            s->last_sent = 0;
-            s->sequence = 0;
-            s->sent = 0;
-            s->received = 0;
-            s->last_received = 0xffff;
-
-            if (n < STREAM_HEADER)
-                n = STREAM_HEADER;
-            if (n > MAX_REQUEST)
-                n = MAX_REQUEST;
-            s->length = n;
-
-            payload[2] = rate;
-            payload[3] = rate >> 8;
-            length = 4;
+            length = start_stream(args, now, payload);
             break;
-        }
-        case 2:
+        case STREAM_STOP:
             s->active = 0;
-            payload[2] = s->sent;
-            payload[3] = s->sent >> 8;
-            payload[4] = s->received;
-            payload[5] = s->received >> 8;
+            put_le16(payload + 2, s->sent);
+            put_le16(payload + 4, s->received);
             length = 6;
             break;
-        case 3: {
-            if (size < 11) {
+        case STREAM_ACK:
+            /* Six argument bytes are asked for and the first two are read. */
+            if (size < STREAM_ARGS + 6) {
                 payload[1] = DIAGNOSTIC_INVALID;
                 break;
             }
-            uint16_t last = request[5] | request[6] << 8;
             ++s->received;
-            s->last_received = last;
-            return 0; /* The host reads both counters when it stops the stream. */
-        }
+            s->last_received = get_le16(args);
+            return 0;     /* The host reads both counters when it stops the stream. */
         case STREAM_DATA: /* Only the device sends data frames. */
         default:
             payload[1] = DIAGNOSTIC_UNKNOWN;
@@ -114,23 +127,13 @@ uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
     uint8_t data[MAX_REQUEST];
     memset(data, 0, sizeof data);
     data[0] = STREAM_DATA;
-    data[1] = s->sequence;
-    data[2] = s->sequence >> 8;
-    data[3] = now;
-    data[4] = now >> 8;
-    data[5] = now >> 16;
-    data[6] = now >> 24;
-    data[7] = s->rate;
-    data[8] = s->rate >> 8;
-    data[9] = s->last_received;
-    data[10] = s->last_received >> 8;
-    data[11] = s->received;
-    data[12] = s->received >> 8;
-    uint8_t length = s->length;
-    if (length < STREAM_HEADER)
-        length = STREAM_HEADER;
-    if (length > sizeof data)
-        length = sizeof data;
+    put_le16(data + 1, s->sequence);
+    put_le32(data + 3, now);
+    put_le16(data + 7, s->rate);
+    put_le16(data + 9, s->last_received);
+    put_le16(data + 11, s->received);
+    /* The rest of the frame is a pattern that follows the sequence number. */
+    uint8_t length = data_length(s->length);
     for (uint8_t i = STREAM_HEADER; i < length; ++i)
         data[i] = s->sequence + i;
     ++s->sequence;
