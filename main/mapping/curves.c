@@ -8,7 +8,7 @@
 
 CurveProfile curves;
 CurveIndex curve_index;
-CurveState axes;
+CurveState curve_state;
 static int curves_ready;
 static uint32_t curve_time;
 
@@ -18,14 +18,14 @@ int curves_init(void)
         return 0;
     default_curves(&curves);
     index_curves();
-    memset(&axes.gyro, 0, sizeof axes.gyro);
+    memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
     curves_ready = 1;
     return 0;
 }
 
 void reset_curves(void)
 {
-    memset(&axes.gyro, 0, sizeof axes.gyro);
+    memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
 }
 
 static inline int16_t read_axis(const MappingInput *input, uint8_t axis)
@@ -43,24 +43,24 @@ static void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, u
                                uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
                                uint8_t local_left, uint8_t local_right, uint32_t time)
 {
-    axes.left_stick.input.x = lx;
-    axes.left_stick.input.y = ly;
-    axes.right_stick.input.x = rx;
-    axes.right_stick.input.y = ry;
-    axes.lt.input = lt;
-    axes.rt.input = rt;
+    curve_state.left_stick.input.x = lx;
+    curve_state.left_stick.input.y = ly;
+    curve_state.right_stick.input.x = rx;
+    curve_state.right_stick.input.y = ry;
+    curve_state.lt.input = lt;
+    curve_state.rt.input = rt;
     if (gyro) {
-        axes.gyro.sample.x = gyro->x;
-        axes.gyro.sample.y = gyro->y;
+        curve_state.gyro.sample.x = gyro->x;
+        curve_state.gyro.sample.y = gyro->y;
     } else {
-        axes.gyro.sample.x = 0;
-        axes.gyro.sample.y = 0;
+        curve_state.gyro.sample.x = 0;
+        curve_state.gyro.sample.y = 0;
     }
-    axes.left = left;
-    axes.right = right;
-    axes.local_left = local_left;
-    axes.local_right = local_right;
-    axes.time = time;
+    curve_state.left = left;
+    curve_state.right = right;
+    curve_state.local_left = local_left;
+    curve_state.local_right = local_right;
+    curve_state.time = time;
 }
 
 int process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed)
@@ -87,7 +87,7 @@ int process_curves(const MappingInput *input, MappingResult *out, uint32_t elaps
 void select_curve_input(KeyReader read, const MappingInput *input)
 {
     const GyroCurve *gyro = &curves.gyro;
-    GyroState *state = &axes.gyro;
+    GyroState *state = &curve_state.gyro;
     _Bool active = 0;
     if (!gyro->enabled || !gyro->options.target) {
         state->active = 0;

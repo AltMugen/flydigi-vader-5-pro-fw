@@ -93,7 +93,7 @@ typedef struct {
 
 extern CurveProfile curves;
 extern CurveIndex curve_index;
-extern CurveState axes;
+extern CurveState curve_state;
 
 /* The gyro's mouse speed and the remainder kept between reports are in
  * 1/256 pixel. */

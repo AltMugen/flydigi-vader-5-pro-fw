@@ -171,14 +171,14 @@ static inline void write_gyro(MappingResult *out)
         uint8_t target = curves.gyro.options.target;
         if (target == MOTION_MOUSE) {
             out->has_mouse = 1;
-            out->mouse.dx = axes.gyro.dx;
-            out->mouse.dy = axes.gyro.dy;
+            out->mouse.dx = curve_state.gyro.dx;
+            out->mouse.dy = curve_state.gyro.dy;
         } else if (target == MOTION_LEFT) {
-            out->sticks[0] = clamp_axis(out->sticks[0] + axes.gyro.stick_x);
-            out->sticks[1] = clamp_axis(out->sticks[1] + axes.gyro.stick_y);
+            out->sticks[0] = clamp_axis(out->sticks[0] + curve_state.gyro.stick_x);
+            out->sticks[1] = clamp_axis(out->sticks[1] + curve_state.gyro.stick_y);
         } else if (target == MOTION_RIGHT) {
-            out->sticks[2] = clamp_axis(out->sticks[2] + axes.gyro.stick_x);
-            out->sticks[3] = clamp_axis(out->sticks[3] + axes.gyro.stick_y);
+            out->sticks[2] = clamp_axis(out->sticks[2] + curve_state.gyro.stick_x);
+            out->sticks[3] = clamp_axis(out->sticks[3] + curve_state.gyro.stick_y);
         }
     }
 }
@@ -204,12 +204,12 @@ static inline void write_feedback(const FeedbackCurves *feedback, MappingResult 
             return;
     } else {
         if (feedback->left.enabled)
-            out->feedback.left = axes.left_out;
+            out->feedback.left = curve_state.left_out;
         if (feedback->right.enabled)
-            out->feedback.right = axes.right_out;
+            out->feedback.right = curve_state.right_out;
     }
-    out->feedback.local_left = axes.local_left_out;
-    out->feedback.local_right = axes.local_right_out;
+    out->feedback.local_left = curve_state.local_left_out;
+    out->feedback.local_right = curve_state.local_right_out;
     out->has_feedback = 1;
 }
 
@@ -218,23 +218,27 @@ RAM_CODE void transform_axes(MappingResult *out)
     if (!out)
         return;
 
-    apply_stick(&curves.left, &axes.left_stick, &out->sticks[0]);
-    apply_stick(&curves.right, &axes.right_stick, &out->sticks[2]);
+    apply_stick(&curves.left, &curve_state.left_stick, &out->sticks[0]);
+    apply_stick(&curves.right, &curve_state.right_stick, &out->sticks[2]);
 
-    apply_trigger(&curves.lt, &axes.lt);
-    apply_trigger(&curves.rt, &axes.rt);
+    apply_trigger(&curves.lt, &curve_state.lt);
+    apply_trigger(&curves.rt, &curve_state.rt);
     if (curves.lt.enabled)
-        out->lt = axes.lt.output;
+        out->lt = curve_state.lt.output;
     if (curves.rt.enabled)
-        out->rt = axes.rt.output;
+        out->rt = curve_state.rt.output;
 
-    apply_gyro(&curves.gyro, &axes.gyro);
+    apply_gyro(&curves.gyro, &curve_state.gyro);
     write_gyro(out);
 
     const FeedbackCurves *feedback = &curves.feedback;
-    apply_feedback(&feedback->left.curve, axes.left, &axes.left_out, feedback->left.enabled);
-    apply_feedback(&feedback->right.curve, axes.right, &axes.right_out, feedback->right.enabled);
-    apply_feedback(&feedback->local_left, axes.local_left, &axes.local_left_out, true);
-    apply_feedback(&feedback->local_right, axes.local_right, &axes.local_right_out, true);
+    apply_feedback(&feedback->left.curve, curve_state.left, &curve_state.left_out,
+                   feedback->left.enabled);
+    apply_feedback(&feedback->right.curve, curve_state.right, &curve_state.right_out,
+                   feedback->right.enabled);
+    apply_feedback(&feedback->local_left, curve_state.local_left, &curve_state.local_left_out,
+                   true);
+    apply_feedback(&feedback->local_right, curve_state.local_right, &curve_state.local_right_out,
+                   true);
     write_feedback(feedback, out);
 }

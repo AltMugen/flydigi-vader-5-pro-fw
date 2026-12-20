@@ -74,16 +74,16 @@ void mask_axes(MappingResult *out)
         out->sticks[0] = 0;
         out->sticks[1] = 0;
         if (curves.gyro.enabled && curves.gyro.options.target == 1) {
-            out->sticks[0] = axes.gyro.stick_x;
-            out->sticks[1] = axes.gyro.stick_y;
+            out->sticks[0] = curve_state.gyro.stick_x;
+            out->sticks[1] = curve_state.gyro.stick_y;
         }
     }
     if (mask & MASK_RIGHT) {
         out->sticks[2] = 0;
         out->sticks[3] = 0;
         if (curves.gyro.enabled && curves.gyro.options.target == 2) {
-            out->sticks[2] = axes.gyro.stick_x;
-            out->sticks[3] = axes.gyro.stick_y;
+            out->sticks[2] = curve_state.gyro.stick_x;
+            out->sticks[3] = curve_state.gyro.stick_y;
         }
     }
 }

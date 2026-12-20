@@ -7,7 +7,7 @@ from test_command import BUFFER, Firmware
 from elf import field, sym
 
 MOTION = sym("motion_mapping")
-AXES = sym("axes")
+CURVE_STATE = sym("curve_state")
 CURVE_INDEX = sym("curve_index")
 CURVES = sym("curves")
 LAYER = sym("layer")
@@ -300,7 +300,7 @@ def check_curve_index(fw):
 
 def check_gyro_keys(fw):
     gyro = CURVES + field("CurveProfile.gyro")
-    state = AXES + field("CurveState.gyro.active")
+    state = CURVE_STATE + field("CurveState.gyro.active")
     keys = [(0, 23), (1, 4), (1, 8), (0, 3)]
     pressed = set()
     calls = []
@@ -405,9 +405,9 @@ def check_axis_transform(fw):
     # stick by radius, keeping its direction with a Q12 multiplier.
     fw.cpu.mem_write(CURVES + field("CurveProfile.left.options.invert_x"), bytes([1, 1]))
     fw.cpu.mem_write(CURVES + field("CurveProfile.right.options.clamp"), bytes([1]))
-    fw.cpu.mem_write(AXES + field("CurveState.left_stick"),
+    fw.cpu.mem_write(CURVE_STATE + field("CurveState.left_stick"),
                      struct.pack("<8h4H", -32768, 7, 0, 0, 24000, -32000, 0, 0, 1023, 0, 0, 800))
-    fw.cpu.mem_write(AXES + field("CurveState.left"), bytes([70, 80, 90, 100]))
+    fw.cpu.mem_write(CURVE_STATE + field("CurveState.left"), bytes([70, 80, 90, 100]))
     fw.call(transform, out)
     scale = (32767 << 12) // 40000
     sticks, triggers = out + field("MappingResult.sticks"), out + field("MappingResult.lt")
@@ -426,24 +426,24 @@ def check_axis_transform(fw):
     fw.call(transform, out)
     assert fw.cpu.mem_read(sticks, 4) == b"\x55" * 4
     assert fw.cpu.mem_read(triggers, 2) == b"\x55" * 2
-    assert fw.cpu.mem_read(AXES + field("CurveState.lt.output"), 2) == bytes(2)
+    assert fw.cpu.mem_read(CURVE_STATE + field("CurveState.lt.output"), 2) == bytes(2)
 
     # Give the gyro a linear curve and select the mouse with no margin.
     # The filter retains one unit of movement and reverses screen Y.
     linear = fw.cpu.mem_read(CURVES + field("CurveProfile.left.curve"), field("Curve"))
     fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.curve"), bytes(linear))
     fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.invert"), bytes([0, 0, 3, 1, 2, 0]))
-    fw.cpu.mem_write(AXES + field("CurveState.gyro.sample"), struct.pack("<2h", 1024, 2048))
-    fw.cpu.mem_write(AXES + field("CurveState.gyro.active"), b"\x01")
+    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.sample"), struct.pack("<2h", 1024, 2048))
+    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.active"), b"\x01")
     fw.call(transform, out)
     assert struct.unpack("<bb", fw.cpu.mem_read(mouse, 2)) == (3, -7)
     assert fw.cpu.mem_read(out + field("MappingResult.has_mouse"), 1) == b"\x01"
-    assert struct.unpack("<2i", fw.cpu.mem_read(AXES + field("CurveState.gyro.fraction"), 8)) == (255, -255)
+    assert struct.unpack("<2i", fw.cpu.mem_read(CURVE_STATE + field("CurveState.gyro.fraction"), 8)) == (255, -255)
 
-    fw.cpu.mem_write(AXES + field("CurveState.gyro.active"), b"\0")
+    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.active"), b"\0")
     fw.call(transform, out)
     assert fw.cpu.mem_read(mouse, 2) == bytes(2)
-    assert fw.cpu.mem_read(AXES + field("CurveState.gyro.fraction"), 24) == bytes(24)
+    assert fw.cpu.mem_read(CURVE_STATE + field("CurveState.gyro.fraction"), 24) == bytes(24)
     print("Radial clamp, trigger gating, feedback and gyro mouse output passed")
 
 
@@ -554,7 +554,7 @@ def check_motion(fw):
     fw.cpu.mem_write(output, struct.pack("<4hHHH", 1, 2, 3, 4, 5, 6, 7))
     fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.enabled"), b"\1")
     fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.options.target"), b"\1")
-    fw.cpu.mem_write(AXES + field("CurveState.gyro.stick_x"), struct.pack("<hh", -11, 12))
+    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.stick_x"), struct.pack("<hh", -11, 12))
     fw.call(sym("mask_axes"), output)
     assert struct.unpack("<4hHHH", fw.cpu.mem_read(output, 14)) == (-11, 12, 0, 0, 5, 0, 0)
     assert load(end, version=9)
