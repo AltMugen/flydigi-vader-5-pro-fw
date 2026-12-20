@@ -9,13 +9,13 @@ const XmulHeader *xmul_open(const uint8_t *data, unsigned size)
 
 _Bool take_layer(Cursor *cursor, LayerHeader *header)
 {
-    const uint8_t *data = take(cursor, XMUL_LAYER);
-    if (!data)
+    const XmulLayer *stored = (const XmulLayer *)take(cursor, sizeof(XmulLayer));
+    if (!stored)
         return 0;
-    header->id = data[0];
-    header->mode = data[1];
-    header->activators = read_u16(data + 2);
-    header->macros = read_u16(data + 4);
+    header->id = stored->id;
+    header->mode = stored->mode;
+    header->activators = stored->activators;
+    header->macros = stored->macros;
     return 1;
 }
 

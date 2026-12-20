@@ -1,4 +1,5 @@
 #include "mapping/edit.h"
+#include "base/bytes.h"
 #include "mapping/format.h"
 #include "mapping/layer.h"
 #include <stdbool.h>
@@ -28,18 +29,92 @@ static bool skip_extras(Cursor *cursor, const LayerHeader *header, unsigned vers
 }
 
 const StickDirection stick_directions[STICK_DIRECTIONS] = {
-    {ACTION_LEFT_STICK, 0, 127},   {ACTION_LEFT_STICK, 0, -127}, {ACTION_LEFT_STICK, -127, 0},
-    {ACTION_LEFT_STICK, 127, 0},   {ACTION_RIGHT_STICK, 0, 127}, {ACTION_RIGHT_STICK, 0, -127},
-    {ACTION_RIGHT_STICK, -127, 0}, {ACTION_RIGHT_STICK, 127, 0},
+    {ACTION_LEFT_STICK, 0, 127},   /* up */
+    {ACTION_LEFT_STICK, 0, -127},  /* down */
+    {ACTION_LEFT_STICK, -127, 0},  /* left */
+    {ACTION_LEFT_STICK, 127, 0},   /* right */
+    {ACTION_RIGHT_STICK, 0, 127},  /* up */
+    {ACTION_RIGHT_STICK, 0, -127}, /* down */
+    {ACTION_RIGHT_STICK, -127, 0}, /* left */
+    {ACTION_RIGHT_STICK, 127, 0},  /* right */
 };
 
-typedef enum { EXTRAS_FIRST = 1, TAIL_FIRST } MoveOrder;
+/* Where the records of the first layer lie in the blob. */
+typedef struct {
+    LayerHeader header;
+    Cursor activators; /* at the first activator */
+    unsigned extras;   /* offset of the macros and zones after the activators */
+} FirstLayer;
 
-static MoveOrder move_order(unsigned dest, unsigned src)
+/* Walks the whole layer, so a layer that the blob cuts short is refused
+ * before anything is changed. */
+static bool locate_first_layer(const uint8_t *data, unsigned length, unsigned version,
+                               FirstLayer *first)
 {
-    if (dest >= src)
-        return TAIL_FIRST;
-    return EXTRAS_FIRST;
+    Cursor cursor = cursor_at(data + XMUL_LAYERS, length - XMUL_LAYERS);
+    if (!take_layer(&cursor, &first->header))
+        return false;
+    first->activators = cursor;
+    if (!skip_activators(&cursor, &first->header, version))
+        return false;
+    first->extras = cursor.at - data;
+    return skip_extras(&cursor, &first->header, version);
+}
+
+/* What an edit has assembled in the scratch buffer. */
+typedef struct {
+    unsigned used;  /* bytes */
+    uint16_t count; /* activators */
+} Kept;
+
+/* Copy the activators of every other source. False when they do not fit. */
+static bool keep_other_sources(const FirstLayer *first, unsigned version, uint8_t source,
+                               Kept *kept)
+{
+    Cursor cursor = first->activators;
+    for (uint16_t i = 0; i < first->header.activators; ++i) {
+        const uint8_t *record = take_activator(&cursor, version);
+        unsigned bytes = cursor.at - record;
+        if (record[0] == source)
+            continue;
+        if (kept->used + bytes > sizeof scratch)
+            return false;
+        memcpy(scratch + kept->used, record, bytes);
+        kept->used += bytes;
+        ++kept->count;
+    }
+    return true;
+}
+
+/* The interval a turbo binding made here gets, in the action's own unit of
+ * ten milliseconds. */
+enum { TURBO_INTERVAL = 5 };
+
+/* An activator with a single binding that acts while the key is held.
+ * `bytes` cuts it short: versions before 8 omit the last action byte. */
+static void write_activator(uint8_t *out, unsigned bytes, uint8_t source, uint8_t kind,
+                            uint8_t target, uint8_t flags)
+{
+    struct {
+        uint8_t source, count, reserved[2];
+        BindingAction binding;
+    } entry = {.source = source, .count = 1, .binding = {.when = ON_HOLD}};
+    Action *action = &entry.binding.action;
+    if (kind == EDIT_TURBO) {
+        action->type = ACTION_TURBO;
+        action->code = target;
+        action->value = TURBO_INTERVAL;
+    } else if (kind == EDIT_STICK) {
+        const StickDirection *direction = &stick_directions[target];
+        action->type = direction->type;
+        action->x = direction->x;
+        action->y = direction->y;
+    } else {
+        action->type = ACTION_BUTTON;
+        action->code = target;
+        action->value = flags;
+    }
+    memcpy(out, &entry, bytes);
 }
 
 /* Replace all bindings for one source in the first layer. Preserve the
@@ -59,114 +134,32 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
     uint8_t version = xmul->version;
     if (!xmul_supported(version) || !xmul->layers)
         return UNSUPPORTED;
-    if (length < XMUL_MAPPINGS)
+
+    FirstLayer first;
+    if (!locate_first_layer(data, length, version, &first))
         return XMUL_TRUNCATED;
 
-    unsigned stride = action_size(version);
-    const uint8_t *layer_data = data + XMUL_LAYERS;
-    Cursor cursor = cursor_at(layer_data, length - XMUL_LAYERS);
-    LayerHeader layer_header;
-    if (!take_layer(&cursor, &layer_header))
-        return XMUL_TRUNCATED;
-    Cursor keys = cursor;
-    if (!skip_activators(&cursor, &layer_header, version))
-        return XMUL_TRUNCATED;
-    unsigned start = cursor.at - data;
-    if (!skip_extras(&cursor, &layer_header, version))
-        return XMUL_TRUNCATED;
-    unsigned end = cursor.at - data;
-
-    /* Keep the activators of every other source. */
-    unsigned used = 0;
-    uint16_t kept = 0;
-    for (uint16_t i = 0; i < layer_header.activators; ++i) {
-        const uint8_t *record = take_activator(&keys, version);
-        unsigned bytes = keys.at - record;
-        if (record[0] != source) {
-            if (used + bytes > sizeof scratch)
-                return NO_SPACE;
-            memcpy(scratch + used, record, bytes);
-            used += bytes;
-            ++kept;
-        }
-    }
-
-    /* A single hold binding. Versions before 8 omit the last action byte. */
-    struct {
-        uint8_t source, count, reserved[2];
-        BindingAction binding;
-    } entry;
-    entry.source = source;
-    entry.count = 1;
-    entry.reserved[0] = 0;
-    entry.reserved[1] = 0;
-    entry.binding.when = ON_HOLD;
-    if (kind == EDIT_TURBO) {
-        entry.binding.action.type = ACTION_TURBO;
-        entry.binding.action.code = target;
-        entry.binding.action.value = 5;
-        if (stride == 4)
-            entry.binding.action.extra = 0;
-    } else if (kind == EDIT_STICK) {
-        const StickDirection *direction = &stick_directions[target];
-        entry.binding.action.type = direction->type;
-        entry.binding.action.x = direction->x;
-        entry.binding.action.y = direction->y;
-        if (stride == 4)
-            entry.binding.action.extra = 0;
-    } else {
-        entry.binding.action.type = ACTION_BUTTON;
-        entry.binding.action.code = target;
-        entry.binding.action.value = flags;
-        if (stride == 4)
-            entry.binding.action.extra = 0;
-    }
-
-    int bytes = (int)(XMUL_ACTIVATOR + 1 + stride);
-    if (used + bytes > sizeof scratch)
+    Kept kept = {0};
+    if (!keep_other_sources(&first, version, source, &kept))
         return NO_SPACE;
-    memcpy(scratch + used, &entry, bytes);
-    used += bytes;
-    ++kept;
-    if (kept > XMUL_MAX_ACTIVATORS)
+    unsigned added = XMUL_ACTIVATOR + 1 + action_size(version);
+    if (kept.used + added > sizeof scratch)
+        return NO_SPACE;
+    write_activator(scratch + kept.used, added, source, kind, target, flags);
+    kept.used += added;
+    if (++kept.count > XMUL_MAX_ACTIVATORS)
         return NO_SPACE;
 
-    /* The first layer ends with its macros and optional zones. */
-    unsigned rest = length - end;
-    unsigned extras = end - start;
-    unsigned new_size = XMUL_MAPPINGS + used + extras + rest;
+    /* Everything after the old activators slides to sit after the new ones:
+     * the layer's macros and zones, the other layers and the curves. */
+    unsigned moved = length - first.extras;
+    unsigned new_size = XMUL_MAPPINGS + kept.used + moved;
     if (new_size > limit)
         return NO_SPACE;
+    memmove(data + XMUL_MAPPINGS + kept.used, data + first.extras, moved);
 
-    uint8_t active = kept;
-    uint8_t header[XMUL_LAYER];
-    memcpy(header, layer_data, sizeof header);
-
-    unsigned new_start = XMUL_MAPPINGS + used;
-    unsigned new_end = new_start + extras;
-    if (new_end > new_size)
-        return XMUL_TRUNCATED;
-
-    /* Preserve both spans when they slide in the same buffer. Move the
-     * macros and zones first when shifting left, the tail first otherwise. */
-    if (!extras) {
-        memmove(data + new_end, data + end, rest);
-    } else {
-        if (end > length)
-            return XMUL_TRUNCATED;
-        if (move_order(new_end, end) == EXTRAS_FIRST) {
-            memmove(data + new_start, data + start, extras);
-            memmove(data + new_end, data + end, rest);
-        } else {
-            memmove(data + new_end, data + end, rest);
-            memmove(data + new_start, data + start, extras);
-        }
-    }
-
-    header[2] = active;
-    header[3] = 0;
-    memcpy(data + XMUL_LAYERS, header, sizeof header);
-    memcpy(data + XMUL_MAPPINGS, scratch, used);
+    put_le16(data + XMUL_LAYERS + offsetof(XmulLayer, activators), kept.count);
+    memcpy(data + XMUL_MAPPINGS, scratch, kept.used);
     *size = new_size;
     return 0;
 }

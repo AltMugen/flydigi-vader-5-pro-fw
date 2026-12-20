@@ -135,6 +135,15 @@ static inline const uint8_t *take(Cursor *cursor, unsigned length)
     return bytes;
 }
 
+/* The header of a layer as the blob stores it. */
+typedef struct __attribute__((packed)) {
+    uint8_t id, mode;
+    uint16_t activators, macros;
+    uint8_t reserved[2];
+} XmulLayer;
+
+_Static_assert(sizeof(XmulLayer) == XMUL_LAYER, "XMUL layer");
+
 typedef struct {
     uint8_t id, mode;
     uint16_t activators, macros;
