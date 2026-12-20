@@ -52,25 +52,31 @@ static inline int pressed(const Buttons *buttons, uint16_t button)
     return bit & buttons->bytes[index];
 }
 
-static inline int scan_extra_buttons(const Buttons *buttons, uint8_t *out)
+/* Where the standard and the extra buttons lie in scan_order. */
+enum { STANDARD_FIRST = 0, STANDARD_END = STANDARD_KEYS, EXTRA_FIRST = 16, EXTRA_END = 24 };
+
+/* Looks at the positions of scan_order from first up to end. Gives the key of
+ * the one pressed button, or UINT8_MAX when none is pressed; fails when more than
+ * one is. */
+static bool one_pressed(const Buttons *buttons, unsigned first, unsigned end, uint8_t *out)
 {
     uint8_t selected = UINT8_MAX;
-    for (unsigned i = 16; i < 24; ++i) {
+    for (unsigned i = first; i < end; ++i) {
         uint8_t button = scan_order[i];
         if (pressed(buttons, button)) {
             if (selected != UINT8_MAX)
-                return -1;
+                return false;
             selected = lookup_button(button);
         }
     }
     *out = selected;
-    return 0;
+    return true;
 }
 
 static int extra_button(const Buttons *buttons, uint8_t *out)
 {
     uint8_t selected;
-    if (scan_extra_buttons(buttons, &selected) || selected < STANDARD_KEYS ||
+    if (!one_pressed(buttons, EXTRA_FIRST, EXTRA_END, &selected) || selected < STANDARD_KEYS ||
         selected >= LOCAL_KEYS)
         return -1;
     *out = selected;
@@ -116,21 +122,6 @@ static int mode_pressed(const Buttons *buttons)
     if (!pressed(buttons, GP_MODE))
         return 0;
     return 1;
-}
-
-static inline int scan_target_buttons(const Buttons *buttons, const uint8_t *order, uint8_t *out)
-{
-    uint8_t selected = UINT8_MAX;
-    for (unsigned i = 0; i < STANDARD_KEYS; ++i) {
-        uint8_t button = order[i];
-        if (pressed(buttons, button)) {
-            if (selected != UINT8_MAX)
-                return -1;
-            selected = lookup_button(button);
-        }
-    }
-    *out = selected;
-    return 0;
 }
 
 static uint8_t button_count(const Buttons *buttons)
@@ -256,7 +247,7 @@ static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction, int sta
 static int match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
 {
     uint8_t target;
-    if (scan_target_buttons(buttons, scan_order, &target) || target >= STANDARD_KEYS)
+    if (!one_pressed(buttons, STANDARD_FIRST, STANDARD_END, &target) || target >= STANDARD_KEYS)
         return -1;
     *from = remap_candidate;
     *to = target;
@@ -266,8 +257,9 @@ static int match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
 static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
 {
     uint8_t source, target;
-    if (scan_extra_buttons(buttons, &source) || scan_target_buttons(buttons, scan_order, &target) ||
-        source < STANDARD_KEYS || source >= LOCAL_KEYS || target >= STANDARD_KEYS)
+    if (!one_pressed(buttons, EXTRA_FIRST, EXTRA_END, &source) ||
+        !one_pressed(buttons, STANDARD_FIRST, STANDARD_END, &target) || source < STANDARD_KEYS ||
+        source >= LOCAL_KEYS || target >= STANDARD_KEYS)
         return -1;
     *from = source;
     *to = target;
