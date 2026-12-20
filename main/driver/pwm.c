@@ -3,7 +3,7 @@
 #include <stm32f10x_gpio.h>
 #include <stdbool.h>
 
-enum { DUTY_MAX = 255 };
+enum { DUTY_MAX = 255, COUNTER_HZ = 8000000 };
 
 /* A trigger output is gated: stopping it disconnects the timer channel and
  * drives the pin low. A grip output stays connected and stops on its compare
@@ -27,44 +27,57 @@ static const PwmOutput outputs[PWM_CHANNELS] = {
 
 static RCC_ClocksTypeDef clocks;
 
-static inline void pwm_base(TIM_TypeDef *timer, TIM_TimeBaseInitTypeDef *config, uint32_t frequency)
+static void output_pins(GPIO_TypeDef *port, uint16_t pins)
 {
-    TIM_TimeBaseStructInit(config);
+    GPIO_InitTypeDef pin;
+    pin.GPIO_Pin = pins;
+    pin.GPIO_Speed = GPIO_Speed_50MHz;
+    pin.GPIO_Mode = GPIO_Mode_AF_PP;
+    GPIO_Init(port, &pin);
+}
+
+/* Every timer counts at COUNTER_HZ, whatever its bus clock is. */
+static void pwm_base(TIM_TypeDef *timer, uint32_t frequency)
+{
+    TIM_TimeBaseInitTypeDef config;
+    TIM_TimeBaseStructInit(&config);
     RCC_GetClocksFreq(&clocks);
     uint32_t pclk = timer == TIM1 ? clocks.PCLK2_Frequency : clocks.PCLK1_Frequency;
     uint32_t hz = pclk == clocks.SYSCLK_Frequency ? clocks.SYSCLK_Frequency : pclk * 2;
-    uint32_t divider = hz / 8000000;
-    config->TIM_Prescaler = divider - 1;
-    config->TIM_Period = hz / divider / (frequency ? frequency : 1);
-    config->TIM_ClockDivision = TIM_CKD_DIV1;
-    config->TIM_CounterMode = TIM_CounterMode_Up;
-    timer_base_init(timer, config);
+    uint32_t divider = hz / COUNTER_HZ;
+    config.TIM_Prescaler = divider - 1;
+    config.TIM_Period = hz / divider / (frequency ? frequency : 1);
+    config.TIM_ClockDivision = TIM_CKD_DIV1;
+    config.TIM_CounterMode = TIM_CounterMode_Up;
+    timer_base_init(timer, &config);
     TIM_ARRPreloadConfig(timer, ENABLE);
 }
 
-void pwm_tim1_init(uint32_t frequency)
+/* The settings every output shares: PWM mode 2 from zero duty on the direct
+ * output. The timers differ in the polarity of the complementary output. */
+static TIM_OCInitTypeDef output_config(uint16_t complementary_polarity)
 {
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM1, ENABLE);
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB, ENABLE);
-    GPIO_InitTypeDef pin;
-    pin.GPIO_Pin = GPIO_Pin_8;
-    pin.GPIO_Speed = GPIO_Speed_50MHz;
-    pin.GPIO_Mode = GPIO_Mode_AF_PP;
-    GPIO_Init(GPIOA, &pin);
-    pin.GPIO_Pin = GPIO_Pin_15;
-    GPIO_Init(GPIOB, &pin);
-
-    TIM_TimeBaseInitTypeDef config;
-    pwm_base(TIM1, &config, frequency);
     TIM_OCInitTypeDef oc;
     oc.TIM_OCMode = TIM_OCMode_PWM2;
     oc.TIM_OutputState = TIM_OutputState_Enable;
     oc.TIM_OutputNState = TIM_OutputNState_Disable;
     oc.TIM_Pulse = 0;
     oc.TIM_OCPolarity = TIM_OCPolarity_Low;
-    oc.TIM_OCNPolarity = TIM_OCNPolarity_High;
+    oc.TIM_OCNPolarity = complementary_polarity;
     oc.TIM_OCIdleState = TIM_OCIdleState_Set;
     oc.TIM_OCNIdleState = TIM_OCNIdleState_Reset;
+    return oc;
+}
+
+void pwm_tim1_init(uint32_t frequency)
+{
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM1, ENABLE);
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB, ENABLE);
+    output_pins(GPIOA, GPIO_Pin_8);
+    output_pins(GPIOB, GPIO_Pin_15);
+
+    pwm_base(TIM1, frequency);
+    TIM_OCInitTypeDef oc = output_config(TIM_OCNPolarity_High);
     timer_oc1_init(TIM1, &oc);
     TIM_OC1PreloadConfig(TIM1, TIM_OCPreload_Enable);
     oc.TIM_OutputState = TIM_OutputState_Disable;
@@ -79,23 +92,10 @@ void pwm_tim4_init(uint32_t frequency)
 {
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM4, ENABLE);
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB, ENABLE);
-    GPIO_InitTypeDef pin;
-    pin.GPIO_Pin = GPIO_Pin_6 | GPIO_Pin_8;
-    pin.GPIO_Speed = GPIO_Speed_50MHz;
-    pin.GPIO_Mode = GPIO_Mode_AF_PP;
-    GPIO_Init(GPIOB, &pin);
+    output_pins(GPIOB, GPIO_Pin_6 | GPIO_Pin_8);
 
-    TIM_TimeBaseInitTypeDef config;
-    pwm_base(TIM4, &config, frequency);
-    TIM_OCInitTypeDef oc;
-    oc.TIM_OCMode = TIM_OCMode_PWM2;
-    oc.TIM_OutputState = TIM_OutputState_Enable;
-    oc.TIM_OutputNState = TIM_OutputNState_Disable;
-    oc.TIM_Pulse = 0;
-    oc.TIM_OCPolarity = TIM_OCPolarity_Low;
-    oc.TIM_OCNPolarity = TIM_OCNPolarity_Low;
-    oc.TIM_OCIdleState = TIM_OCIdleState_Set;
-    oc.TIM_OCNIdleState = TIM_OCNIdleState_Reset;
+    pwm_base(TIM4, frequency);
+    TIM_OCInitTypeDef oc = output_config(TIM_OCNPolarity_Low);
     timer_oc1_init(TIM4, &oc);
     TIM_OC1PreloadConfig(TIM4, TIM_OCPreload_Enable);
     TIM_OC3Init(TIM4, &oc);
