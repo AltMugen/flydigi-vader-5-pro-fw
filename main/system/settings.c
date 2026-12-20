@@ -1,35 +1,22 @@
-#include "profile/records.h"
-#include "profile/cache.h"
+#include "system/settings.h"
 #include "system/change_queue.h"
+#include "system/live_records.h"
 #include "system/local_edit.h"
-#include "profile/current.h"
-#include "storage/records.h"
-#include "haptics/profile.h"
-#include "lighting/record.h"
-#include "haptics/pulse.h"
-#include "haptics/units.h"
-#include "input/calibration.h"
-#include "display/indication.h"
-#include "mapping/mapping.h"
-#include "mapping/xmul.h"
-#include "protocol/diagnostics.h"
-#include "protocol/events.h"
-#include "base/bytes.h"
+#include "system/modes.h"
+#include "system/pairing.h"
+#include "system/reboot.h"
+#include "system/status.h"
+#include "system/write_queue.h"
+#include "base/sampling.h"
 #include "base/trace.h"
+#include "display/indication.h"
+#include "haptics/notify.h"
+#include "profile/cache.h"
+#include "profile/records.h"
+#include "protocol/events.h"
 #include "protocol/modes.h"
 #include "protocol/profiles.h"
-#include "protocol/signals.h"
-#include "protocol/transfer.h"
-#include "driver/board.h"
-#include "system/device.h"
-#include "pairing.h"
-#include "system/reboot.h"
-#include "scheduler.h"
-#include "system/live_records.h"
-#include "system/settings.h"
-#include "status.h"
-#include "system/modes.h"
-#include "system/write_queue.h"
+#include "storage/records.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -37,29 +24,35 @@
 const char global_key[] = "sys.gcfg";
 const char mode_key[] = "sys.mode";
 
-/* Set while load_settings() reads the records it starts from. */
-static bool loading;
+static struct {
+    Settings config;
+    /* Set while load_settings() reads the records it starts from. */
+    bool loading;
+    /* The selected slot's mapping is still to be loaded, which
+     * settings_update() tries on every pass until it works. */
+    bool mapping_pending;
+    /* That load has failed once and the failure is in the trace. */
+    bool mapping_failed;
+    /* What a command has asked for and settings_update() does on its next
+     * pass. The type and the key of a save are only traced. */
+    bool save_pending, reset_pending;
+    uint8_t save_type, save_key;
+    uint8_t reset_mask;
+} state;
 
-/* What a command has asked for and settings_update() does on its next pass. */
-static uint8_t save_type, save_key, save_pending;
-static uint8_t reset_mask, reset_pending;
-
-static Settings config;
-
-static bool mapping_pending, mapping_failed;
-
-/* During startup the record loader runs synchronously. */
-static int read_setting(uint8_t key, void *data, uint16_t size)
+/* During startup the record loader runs synchronously. A record that cannot
+ * be read leaves `data` as it was. */
+static void read_setting(uint8_t key, void *data, uint16_t size)
 {
-    if (!loading)
-        return -1;
+    if (!state.loading)
+        return;
     const StorageKey *entry = storage_key(key);
     if (!entry || entry->size != size)
-        return -1;
-    return load_record(key, data, size);
+        return;
+    load_record(key, data, size);
 }
 
-static int boot_mode(void)
+static uint8_t boot_mode(void)
 {
     uint8_t mode = 1;
     read_setting(KEY_MODE, &mode, sizeof(mode));
@@ -100,51 +93,51 @@ void load_settings(void)
 {
     change_queue_init();
     write_queue_init();
-    loading = true;
-    mapping_pending = true;
+    state.loading = true;
+    state.mapping_pending = true;
     local_edit_init();
     status_battery_step(5);
 
-    config.mode = boot_mode();
-    config.slot = boot_slot();
+    state.config.mode = boot_mode();
+    state.config.slot = boot_slot();
 
-    read_setting(KEY_GLOBAL, &config.global, sizeof(config.global));
-    uint8_t old = config.global.stick_bits;
+    read_setting(KEY_GLOBAL, &state.config.global, sizeof(state.config.global));
+    uint8_t old = state.config.global.stick_bits;
     int bits = stick_resolution(old);
-    config.global.stick_bits = bits;
+    state.config.global.stick_bits = bits;
     if (old != bits)
-        save_record(KEY_GLOBAL, &config.global, sizeof(config.global));
+        save_record(KEY_GLOBAL, &state.config.global, sizeof(state.config.global));
     load_calibration();
 
     settings_clamp_slot();
-    load_haptics(config.slot);
+    load_haptics(state.config.slot);
     init_pairing();
 }
 
 const Settings *settings(void)
 {
-    return &config;
+    return &state.config;
 }
 
 void settings_set_mode(uint8_t mode)
 {
-    config.mode = mode;
+    state.config.mode = mode;
 }
 
 void settings_set_slot(uint8_t slot)
 {
-    config.slot = slot;
+    state.config.slot = slot;
 }
 
 void settings_set_global(const void *data, uint16_t size)
 {
-    memcpy(&config.global, data, size);
+    memcpy(&state.config.global, data, size);
 }
 
 void settings_clamp_slot(void)
 {
-    if (config.slot >= SLOT_COUNT)
-        config.slot = 0;
+    if (state.config.slot >= SLOT_COUNT)
+        state.config.slot = 0;
 }
 
 static void reset_slot_records(uint8_t slot)
@@ -212,7 +205,7 @@ void reset_records(uint8_t mask)
     if (scope.global) {
         write_queue_cancel(KEY_GLOBAL);
         delete_blob(KEY_GLOBAL);
-        reset_record(KEY_GLOBAL, &config.global, sizeof(config.global));
+        reset_record(KEY_GLOBAL, &state.config.global, sizeof(state.config.global));
     }
     for (uint8_t i = 0; i < scope.count; ++i)
         reset_slot_records(scope.first + i);
@@ -225,7 +218,7 @@ void reset_records(uint8_t mask)
     }
 
     settings_clamp_slot();
-    uint8_t slot = config.slot;
+    uint8_t slot = state.config.slot;
     cache_invalidate();
     cache_select(slot);
     load_lighting(slot);
@@ -242,15 +235,15 @@ static void flush_changes(void)
 
 static void load_initial_profile(void)
 {
-    uint8_t slot = config.slot;
+    uint8_t slot = state.config.slot;
     int result = cache_load(slot);
     if (!result) {
         enqueue_mapping();
         load_lighting(slot);
         post_link_ready();
-        mapping_pending = false;
-    } else if (!mapping_failed) {
-        mapping_failed = true;
+        state.mapping_pending = false;
+    } else if (!state.mapping_failed) {
+        state.mapping_failed = true;
         trace_log("mbx F MapLdFail sl%u rc%d", slot, result);
     }
 }
@@ -269,9 +262,9 @@ static void select_slot(uint8_t source, uint8_t slot)
         return;
     }
     enqueue_mapping();
-    config.slot = slot;
+    state.config.slot = slot;
     notify_mapping();
-    schedule_write(KEY_SLOT, &config.slot, 1, 500);
+    schedule_write(KEY_SLOT, &state.config.slot, 1, 500);
     load_lighting(slot);
     post_link_ready();
     load_haptics(slot);
@@ -284,13 +277,13 @@ static void select_default_slot(void)
 {
     uint8_t slot = 0;
     save_record(KEY_SLOT, &slot, sizeof(slot));
-    config.slot = 0;
+    state.config.slot = 0;
 }
 
 static void reset_mode(void)
 {
-    config.mode = CONNECTION_DONGLE;
-    save_record(KEY_MODE, &config.mode, sizeof(config.mode));
+    state.config.mode = CONNECTION_DONGLE;
+    save_record(KEY_MODE, &state.config.mode, sizeof(state.config.mode));
 }
 
 static void reset_settings(uint8_t mask)
@@ -329,10 +322,10 @@ static void change_mode(ChangeOp operation, uint8_t requested)
         /* Only an explicit mode request updates flash and restarts pairing. */
         if (operation == SET_MODE)
             trace_log("mbx F Mode p%u", mode);
-        config.mode = mode;
+        state.config.mode = mode;
         status_mode(mode);
         if (operation == SET_MODE) {
-            save_record(KEY_MODE, &config.mode, sizeof(config.mode));
+            save_record(KEY_MODE, &state.config.mode, sizeof(state.config.mode));
             restart_pairing();
         }
     }
@@ -345,9 +338,9 @@ static void trigger_profile(uint8_t requested)
     if ((mode == CONNECTION_DONGLE || mode == CONNECTION_BLUETOOTH) &&
         device_status()->mode != mode) {
         trace_log("mbx F TpProf p%u", mode);
-        config.mode = mode;
+        state.config.mode = mode;
         status_mode(mode);
-        save_record(KEY_MODE, &config.mode, sizeof(config.mode));
+        save_record(KEY_MODE, &state.config.mode, sizeof(state.config.mode));
         request_pairing_reboot(320);
     }
 }
@@ -382,35 +375,35 @@ static void apply_changes(void)
 
 void request_save(uint8_t type, uint8_t key)
 {
-    save_type = type;
-    save_key = key;
-    save_pending = 1;
+    state.save_type = type;
+    state.save_key = key;
+    state.save_pending = true;
 }
 
 void request_record_reset(uint8_t mask)
 {
-    reset_mask = mask;
-    reset_pending = 1;
+    state.reset_mask = mask;
+    state.reset_pending = true;
 }
 
-uint8_t settings_busy(void)
+bool settings_busy(void)
 {
-    return save_pending || reset_pending;
+    return state.save_pending || state.reset_pending;
 }
 
 static void process_config_requests(void)
 {
-    if (save_pending) {
+    if (state.save_pending) {
         /* A7 echoes the requested ID in the log but flushes all pending writes. */
-        uint8_t type = save_type;
-        uint8_t key = save_key;
-        save_pending = 0;
+        uint8_t type = state.save_type;
+        uint8_t key = state.save_key;
+        state.save_pending = false;
         flush_changes();
         trace_log("CFG save t=%u id=%02X ok", type, key);
     }
-    if (reset_pending) {
-        uint8_t mask = reset_mask;
-        reset_pending = 0;
+    if (state.reset_pending) {
+        uint8_t mask = state.reset_mask;
+        state.reset_pending = false;
         reset_records(mask);
         trace_log("CFG rst %02X ok", mask);
     }
@@ -418,13 +411,12 @@ static void process_config_requests(void)
 
 void settings_update(Inputs *inputs)
 {
-    if (loading)
-        loading = false;
+    state.loading = false;
     if (inputs && inputs->battery_valid) {
         status_percent(inputs->battery_level);
         status_battery_step(inputs->battery_step);
     }
-    if (mapping_pending)
+    if (state.mapping_pending)
         load_initial_profile();
 
     apply_changes();

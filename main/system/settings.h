@@ -10,6 +10,8 @@
 #include "system/change_queue.h"
 /* update_record(), on the same terms. */
 #include "system/live_records.h"
+#include <stdbool.h>
+#include <stdint.h>
 
 typedef struct {
     uint8_t mode, slot;
@@ -33,7 +35,7 @@ void settings_update(Inputs *inputs);
  * pairings, and restarts. */
 void request_save(uint8_t type, uint8_t key);
 void request_record_reset(uint8_t mask);
-uint8_t settings_busy(void);
+bool settings_busy(void);
 void reset_records(uint8_t mask);
 
 #endif
