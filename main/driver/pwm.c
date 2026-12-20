@@ -1,6 +1,29 @@
 #include "pwm.h"
 #include "mh2113.h"
 #include <stm32f10x_gpio.h>
+#include <stdbool.h>
+
+enum { DUTY_MAX = 255 };
+
+/* A trigger output is gated: stopping it disconnects the timer channel and
+ * drives the pin low. A grip output stays connected and stops on its compare
+ * value alone. The left grip is on TIM1's direct output and the right grip on
+ * a complementary one with the same polarity setting, so the left grip's duty
+ * is counted from the other end and it is off one count past the period. */
+typedef struct {
+    TIM_TypeDef *timer;
+    volatile uint16_t *compare;
+    uint16_t channel;  /* TIM_Channel_x, used by the gated outputs only. */
+    uint16_t gate_pin; /* On port B. Zero for an output that is not gated. */
+    bool inverted;
+} PwmOutput;
+
+static const PwmOutput outputs[PWM_CHANNELS] = {
+    [PWM_TRIGGER_LEFT] = {TIM4, &TIM4->CCR3, TIM_Channel_3, GPIO_Pin_8, false},
+    [PWM_TRIGGER_RIGHT] = {TIM4, &TIM4->CCR1, TIM_Channel_1, GPIO_Pin_6, false},
+    [PWM_GRIP_LEFT] = {TIM1, &TIM1->CCR1, TIM_Channel_1, 0, true},
+    [PWM_GRIP_RIGHT] = {TIM1, &TIM1->CCR3, TIM_Channel_3, 0, false},
+};
 
 static RCC_ClocksTypeDef clocks;
 
@@ -85,55 +108,28 @@ void pwm_tim4_init(uint32_t frequency)
 
 void pwm_stop(uint8_t channel)
 {
-    switch (channel) {
-        case 0:
-            TIM_CCxCmd(TIM4, TIM_Channel_3, TIM_CCx_Disable);
-            TIM4->CCR3 = 0;
-            GPIO_ResetBits(GPIOB, GPIO_Pin_8);
-            break;
-        case 1:
-            TIM_CCxCmd(TIM4, TIM_Channel_1, TIM_CCx_Disable);
-            TIM4->CCR1 = 0;
-            GPIO_ResetBits(GPIOB, GPIO_Pin_6);
-            break;
-        case 2:
-            TIM1->CCR1 = TIM1->ARR + 1;
-            break;
-        case 3:
-            TIM1->CCR3 = 0;
-            break;
-        default:
-            break;
-    }
+    if (channel >= PWM_CHANNELS)
+        return;
+    const PwmOutput *output = &outputs[channel];
+    if (output->gate_pin)
+        TIM_CCxCmd(output->timer, output->channel, TIM_CCx_Disable);
+    *output->compare = output->inverted ? (uint16_t)(output->timer->ARR + 1) : 0;
+    if (output->gate_pin)
+        GPIO_ResetBits(GPIOB, output->gate_pin);
 }
 
 void pwm_start(uint8_t channel, uint16_t duty)
 {
-    switch (channel) {
-        case 0:
-            if (duty > 255)
-                duty = 255;
-            TIM4->CCR3 = (uint32_t)TIM4->ARR * duty / 255;
-            TIM_CCxCmd(TIM4, TIM_Channel_3, TIM_CCx_Enable);
-            break;
-        case 1:
-            if (duty > 255)
-                duty = 255;
-            TIM4->CCR1 = (uint32_t)TIM4->ARR * duty / 255;
-            TIM_CCxCmd(TIM4, TIM_Channel_1, TIM_CCx_Enable);
-            break;
-        case 2:
-            duty = duty > 255 ? 0 : 255 - duty;
-            TIM1->CCR1 = (uint32_t)TIM1->ARR * duty / 255;
-            TIM_Cmd(TIM1, ENABLE);
-            break;
-        case 3:
-            if (duty > 255)
-                duty = 255;
-            TIM1->CCR3 = (uint32_t)TIM1->ARR * duty / 255;
-            TIM_Cmd(TIM1, ENABLE);
-            break;
-        default:
-            break;
-    }
+    if (channel >= PWM_CHANNELS)
+        return;
+    const PwmOutput *output = &outputs[channel];
+    if (duty > DUTY_MAX)
+        duty = DUTY_MAX;
+    if (output->inverted)
+        duty = DUTY_MAX - duty;
+    *output->compare = (uint32_t)output->timer->ARR * duty / DUTY_MAX;
+    if (output->gate_pin)
+        TIM_CCxCmd(output->timer, output->channel, TIM_CCx_Enable);
+    else
+        TIM_Cmd(output->timer, ENABLE);
 }
