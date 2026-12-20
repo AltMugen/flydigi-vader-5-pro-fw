@@ -39,9 +39,9 @@ void drive_grips(uint8_t l, uint8_t r)
     right = r;
 }
 
-void drive_trigger(uint8_t channel, uint16_t duty)
+void drive_trigger(Side side, uint16_t duty)
 {
-    (void)channel, (void)duty;
+    (void)side, (void)duty;
 }
 
 void trigger_sample(uint8_t l, uint8_t r)

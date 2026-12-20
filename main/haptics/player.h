@@ -33,17 +33,17 @@ typedef enum {
 /* Both sides stop and forget their programs. */
 void player_init(void);
 /* The side plays this program from its start. Not for HAPTIC_BOTH. */
-void player_load(uint8_t side, const TriggerProgram *program);
+void player_load(Side side, const TriggerProgram *program);
 /* The side stops and waits for the next crossing; its program stays. */
-void player_reset(uint8_t side);
+void player_reset(Side side);
 /* TRIGGER_EFFECT: builds a program from the range tables and loads it. type 0
  * is a sustained waveform chosen by x and y, type 1 a short one chosen by x
- * and the press point. side may be HAPTIC_BOTH. */
+ * and the press point. side is a Side or HAPTIC_BOTH. */
 PlayerStatus player_select(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t press);
 /* What the mapping sees for a trigger that plays a program: 255 from the press
  * point until the trigger is let go past the release point, 0 otherwise. A
  * program without either point leaves value as it is. */
-uint8_t player_latch(uint8_t side, uint8_t value);
+uint8_t player_latch(Side side, uint8_t value);
 /* One 1 ms step of both players for the triggers' travel, left and right:
  * STEP_SAMPLES samples for each side. True when a waveform started in this
  * step. */

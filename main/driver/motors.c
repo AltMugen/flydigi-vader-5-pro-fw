@@ -44,10 +44,10 @@ void drive_grips(uint8_t left, uint8_t right)
     pwm_start(PWM_GRIP_RIGHT, right);
 }
 
-void drive_trigger(uint8_t channel, uint16_t duty)
+void drive_trigger(Side side, uint16_t duty)
 {
-    if (channel == PWM_TRIGGER_LEFT || channel == PWM_TRIGGER_RIGHT)
-        trigger_pwm((PwmChannel)channel, duty);
+    if (side < SIDES)
+        trigger_pwm(side == LEFT ? PWM_TRIGGER_LEFT : PWM_TRIGGER_RIGHT, duty);
 }
 
 void trigger_sample(uint8_t left, uint8_t right)

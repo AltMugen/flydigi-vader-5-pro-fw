@@ -3,12 +3,13 @@
 
 #include "haptics/player.h"
 #include "haptics/profile.h"
+#include "base/side.h"
 #include <stdbool.h>
 
 /* What each of the four motors plays: a mode and its parameters for the two
  * triggers and the two grips, loaded from the profile or set by a host. */
 
-/* A command's channel byte: a side, or both, and HAPTIC_GRIP for the grip
+/* A command's channel byte: a Side, or both, and HAPTIC_GRIP for the grip
  * motors. */
 enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };
 
@@ -54,12 +55,12 @@ typedef struct {
 
 typedef struct {
     /* What plays now. set_effect() writes them. */
-    TriggerChannel trigger[2];
-    GripChannel grip[2];
+    TriggerChannel trigger[SIDES];
+    GripChannel grip[SIDES];
     /* What a host set with override_effect(), in the shape of a profile, and
      * the sides that play it instead of the profile. */
     HapticProfile overrides;
-    bool custom_trigger[2], custom_grip[2];
+    bool custom_trigger[SIDES], custom_grip[SIDES];
     /* Kept from the factory image, unused: always false, so the grips never
      * take GRIP_STREAM and the branches that read it do not run. */
     bool grip_stream;
@@ -67,9 +68,9 @@ typedef struct {
 
 /* A command's channel byte taken apart. */
 typedef struct {
-    bool grip;        /* the grip motors, otherwise the triggers */
-    uint8_t sides[2]; /* HAPTIC_LEFT, HAPTIC_RIGHT, or both in that order */
-    uint8_t count;    /* how many of sides are meant */
+    bool grip;         /* the grip motors, otherwise the triggers */
+    Side sides[SIDES]; /* one side twice, or both, the left first */
+    uint8_t count;     /* how many of sides are meant */
 } Target;
 
 /* False when the byte names no channel. The target is filled in either way:
@@ -83,13 +84,13 @@ int check_parameters(bool grip, uint8_t mode, uint8_t length);
 
 /* Every channel plays its start-up mode and no override is set. */
 void channels_init(void);
-void load_grip(uint8_t side, const HapticProfile *profile);
-void load_trigger(uint8_t side, const HapticProfile *profile);
+void load_grip(Side side, const HapticProfile *profile);
+void load_trigger(Side side, const HapticProfile *profile);
 int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
 int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
-TriggerMode trigger_mode(uint8_t side);
-GripMode grip_mode(uint8_t side);
-uint32_t trigger_threshold(uint8_t side);
+TriggerMode trigger_mode(Side side);
+GripMode grip_mode(Side side);
+uint32_t trigger_threshold(Side side);
 bool has_grip_stream(void);
 
 #endif

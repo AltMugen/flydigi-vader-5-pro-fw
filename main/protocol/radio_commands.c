@@ -177,8 +177,8 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
             }
             trace_log("0x35 TrigType l%u r%u dry%u", left, right, radio.dry);
             if (!radio.dry) {
-                set_trigger_type(0, left);
-                set_trigger_type(1, right);
+                set_trigger_type(LEFT, left);
+                set_trigger_type(RIGHT, right);
             }
             return;
         }

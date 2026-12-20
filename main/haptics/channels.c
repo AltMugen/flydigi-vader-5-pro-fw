@@ -43,9 +43,9 @@ int check_parameters(bool grip, uint8_t mode, uint8_t length)
     return HAPTIC_OK;
 }
 
-static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *data, uint8_t size)
+static int set_channel(Side side, bool grip, uint8_t mode, const uint8_t *data, uint8_t size)
 {
-    if (side > 1)
+    if (side >= SIDES)
         return HAPTIC_BAD_CHANNEL;
     if (grip && mode == GRIP_STREAM && !channels.grip_stream)
         return HAPTIC_UNAVAILABLE;
@@ -140,8 +140,8 @@ bool parse_channel(uint8_t channel, Target *target)
         target->sides[1] = which;
         target->count = 1;
     } else {
-        target->sides[0] = HAPTIC_LEFT;
-        target->sides[1] = HAPTIC_RIGHT;
+        target->sides[0] = LEFT;
+        target->sides[1] = RIGHT;
         target->count = 2;
     }
     return (target->grip || !group) && which <= HAPTIC_BOTH;
@@ -164,9 +164,9 @@ static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *par
     return HAPTIC_OK;
 }
 
-static inline int apply_grip(uint8_t side, const HapticProfile *profile)
+static inline int apply_grip(Side side, const HapticProfile *profile)
 {
-    if (side > HAPTIC_RIGHT || !profile)
+    if (side >= SIDES || !profile)
         return HAPTIC_BAD_CHANNEL;
 
     uint8_t target = side ? HAPTIC_GRIP | HAPTIC_RIGHT : HAPTIC_GRIP | HAPTIC_LEFT;
@@ -182,7 +182,7 @@ static inline int apply_grip(uint8_t side, const HapticProfile *profile)
     return apply_effect(target, mode, level, 1);
 }
 
-void load_grip(uint8_t side, const HapticProfile *profile)
+void load_grip(Side side, const HapticProfile *profile)
 {
     apply_grip(side, profile);
 }
@@ -200,9 +200,9 @@ static const Preset presets[] = {
     [4] = {TRIGGER_EFFECT, 4, {0, 180, 20, 1}},
 };
 
-static inline int apply_trigger(uint8_t side, const HapticProfile *profile)
+static inline int apply_trigger(Side side, const HapticProfile *profile)
 {
-    if (side > HAPTIC_RIGHT || !profile)
+    if (side >= SIDES || !profile)
         return HAPTIC_BAD_CHANNEL;
 
     const TriggerEffect *effect = &profile->triggers[side];
@@ -216,7 +216,7 @@ static inline int apply_trigger(uint8_t side, const HapticProfile *profile)
     return set_effect(side, effect->mode, effect->parameters, sizeof effect->parameters);
 }
 
-void load_trigger(uint8_t side, const HapticProfile *profile)
+void load_trigger(Side side, const HapticProfile *profile)
 {
     apply_trigger(side, profile);
 }
@@ -231,7 +231,7 @@ static int clear_override(const Target *target)
 {
     const HapticProfile *profile = haptic_profile();
     for (uint8_t i = 0; i < target->count; ++i) {
-        uint8_t side = target->sides[i];
+        Side side = target->sides[i];
         if (target->grip) {
             channels.custom_grip[side] = false;
             channels.overrides.grips[side].mode = GRIP_OFF;
@@ -262,7 +262,7 @@ static int override_grip(uint8_t channel, const Target *target, uint8_t mode,
         return result;
 
     for (uint8_t i = 0; i < target->count; ++i) {
-        uint8_t side = target->sides[i];
+        Side side = target->sides[i];
         channels.custom_grip[side] = true;
         channels.overrides.grips[side].mode = mode;
         channels.overrides.grips[side].level = parameters[0];
@@ -283,7 +283,7 @@ static int override_trigger(uint8_t channel, const Target *target, uint8_t mode,
         return result;
 
     for (uint8_t i = 0; i < target->count; ++i) {
-        uint8_t side = target->sides[i];
+        Side side = target->sides[i];
         channels.custom_trigger[side] = true;
         TriggerEffect *effect = &channels.overrides.triggers[side];
         effect->mode = mode;
@@ -313,23 +313,23 @@ const HapticProfile *haptic_overrides(void)
     return &channels.overrides;
 }
 
-TriggerMode trigger_mode(uint8_t side)
+TriggerMode trigger_mode(Side side)
 {
-    if (side > 1)
+    if (side >= SIDES)
         return TRIGGER_OFF;
     return channels.trigger[side].mode;
 }
 
-GripMode grip_mode(uint8_t side)
+GripMode grip_mode(Side side)
 {
-    if (side > 1)
+    if (side >= SIDES)
         return GRIP_OFF;
     return channels.grip[side].mode;
 }
 
-uint32_t trigger_threshold(uint8_t side)
+uint32_t trigger_threshold(Side side)
 {
-    if (side > 1)
+    if (side >= SIDES)
         return 1;
     return channels.trigger[side].threshold;
 }

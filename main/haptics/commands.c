@@ -30,7 +30,7 @@ int motor_control(const uint8_t *data, uint8_t size)
 
     uint8_t group = target.grip ? UPDATE_GRIPS : UPDATE_TRIGGERS;
     HapticProfile profile = *haptic_profile();
-    const uint8_t *sides = target.sides;
+    const Side *sides = target.sides;
     uint8_t count = target.count;
 
     if (group == UPDATE_TRIGGERS) {

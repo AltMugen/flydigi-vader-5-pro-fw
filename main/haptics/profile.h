@@ -1,6 +1,7 @@
 #ifndef MAIN_HAPTIC_PROFILE_H
 #define MAIN_HAPTIC_PROFILE_H
 
+#include "base/side.h"
 #include <stdint.h>
 
 /* Each dev_aud_N record describes both sides of the controller. */
@@ -30,6 +31,6 @@ _Static_assert(sizeof(HapticProfile) == 32, "haptic profile size");
  * defines it; system/ reads it through this header. */
 const HapticProfile *haptic_overrides(void);
 /* Provided by the app, and called only there. */
-void set_trigger_type(uint8_t side, uint8_t type);
+void set_trigger_type(Side side, uint8_t type);
 
 #endif

@@ -69,10 +69,10 @@ uint8_t haptics_report(uint8_t *out)
 {
     if (!out)
         return 0;
-    for (uint8_t side = 0; side < 2; ++side)
+    for (Side side = LEFT; side < SIDES; ++side)
         for (uint8_t i = 0; i < 5; ++i)
             out[side * 5 + i] = stats.trigger_counts[side][i];
-    for (uint8_t side = 0; side < 2; ++side)
+    for (Side side = LEFT; side < SIDES; ++side)
         for (uint8_t i = 0; i < 3; ++i)
             out[10 + side * 3 + i] = stats.grip_counts[side][i];
     out[16] = stats.accepted;
@@ -81,8 +81,8 @@ uint8_t haptics_report(uint8_t *out)
     out[19] = stats.peak_rt;
     out[20] = stats.peak_left;
     out[21] = stats.peak_right;
-    uint8_t lt = trigger_mode(0) & 15, rt = trigger_mode(1) & 15;
-    uint8_t left = grip_mode(0) & 15, right = grip_mode(1) & 15;
+    uint8_t lt = trigger_mode(LEFT) & 15, rt = trigger_mode(RIGHT) & 15;
+    uint8_t left = grip_mode(LEFT) & 15, right = grip_mode(RIGHT) & 15;
     out[22] = lt << 4 | rt;
     out[23] = left << 4 | right;
     return 24;

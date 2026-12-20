@@ -1,6 +1,7 @@
 #ifndef MAIN_MOTORS_H
 #define MAIN_MOTORS_H
 
+#include "base/side.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -17,7 +18,8 @@ typedef struct {
 } MotorStats;
 
 void drive_grips(uint8_t left, uint8_t right);
-void drive_trigger(uint8_t channel, uint16_t duty);
+/* Anything but LEFT and RIGHT is ignored. */
+void drive_trigger(Side side, uint16_t duty);
 void trigger_sample(uint8_t left, uint8_t right);
 bool motors_busy(void);
 void stop_motors(void);

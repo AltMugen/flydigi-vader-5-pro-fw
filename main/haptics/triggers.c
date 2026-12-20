@@ -24,7 +24,7 @@ static struct {
  * side follows its own level and falls back to the other one's when its own
  * is 0. Not inlined, like filter_duty(): the emulator tests call each one by
  * name and put their own in its place under triggers_update(). */
-__attribute__((noinline)) uint8_t trigger_duty(uint8_t side, uint8_t left, uint8_t right,
+__attribute__((noinline)) uint8_t trigger_duty(Side side, uint8_t left, uint8_t right,
                                                uint8_t value, uint8_t threshold)
 {
     uint8_t level = left;
@@ -42,7 +42,7 @@ __attribute__((noinline)) uint8_t trigger_duty(uint8_t side, uint8_t left, uint8
 
 /* Adds DUTY_BOOST to the first duties after a channel starts, so the motor
  * gets going. */
-__attribute__((noinline)) uint8_t filter_duty(uint8_t side, uint8_t level)
+__attribute__((noinline)) uint8_t filter_duty(Side side, uint8_t level)
 {
     if (side >= SIDES)
         return 0;

@@ -19,10 +19,10 @@ enum { GRIP_PREVIEW_MS = 50 };
 
 static void load_profile(const HapticProfile *profile)
 {
-    load_trigger(0, profile);
-    load_trigger(1, profile);
-    load_grip(0, profile);
-    load_grip(1, profile);
+    load_trigger(LEFT, profile);
+    load_trigger(RIGHT, profile);
+    load_grip(LEFT, profile);
+    load_grip(RIGHT, profile);
 }
 
 void haptics_init(void)
@@ -110,10 +110,10 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
 
     /* Catch up at most eight 1 ms frames, two samples per motor per frame. */
     uint8_t steps = elapsed > 8 ? 8 : elapsed;
-    TriggerMode lt_mode = active_trigger(trigger_mode(HAPTIC_LEFT));
-    TriggerMode rt_mode = active_trigger(trigger_mode(HAPTIC_RIGHT));
-    GripMode left_mode = active_grip(grip_mode(HAPTIC_LEFT));
-    GripMode right_mode = active_grip(grip_mode(HAPTIC_RIGHT));
+    TriggerMode lt_mode = active_trigger(trigger_mode(LEFT));
+    TriggerMode rt_mode = active_trigger(trigger_mode(RIGHT));
+    GripMode left_mode = active_grip(grip_mode(LEFT));
+    GripMode right_mode = active_grip(grip_mode(RIGHT));
     MappedControls *mapped = &controls->mapped;
     while (steps--) {
         uint8_t trigger[SIDES][STEP_SAMPLES], grip[SIDES][STEP_SAMPLES];
@@ -132,10 +132,10 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
         report_motors();
     }
 
-    if (maps_trigger(trigger_mode(HAPTIC_LEFT)))
-        mapped->lt = player_latch(0, controls->lt);
-    if (maps_trigger(trigger_mode(HAPTIC_RIGHT)))
-        mapped->rt = player_latch(1, controls->rt);
+    if (maps_trigger(trigger_mode(LEFT)))
+        mapped->lt = player_latch(LEFT, controls->lt);
+    if (maps_trigger(trigger_mode(RIGHT)))
+        mapped->rt = player_latch(RIGHT, controls->rt);
 }
 
 void reload_effects(uint8_t group)
@@ -145,12 +145,12 @@ void reload_effects(uint8_t group)
         return;
 
     if (group == UPDATE_ALL || group == UPDATE_TRIGGERS) {
-        load_trigger(0, profile);
-        load_trigger(1, profile);
+        load_trigger(LEFT, profile);
+        load_trigger(RIGHT, profile);
     }
     if (group == UPDATE_GRIPS || group == UPDATE_ALL) {
-        load_grip(0, profile);
-        load_grip(1, profile);
+        load_grip(LEFT, profile);
+        load_grip(RIGHT, profile);
     }
 
     /* A grip edit is played back briefly. A full profile reload is silent. */

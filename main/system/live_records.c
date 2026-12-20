@@ -142,9 +142,9 @@ void save_haptic_profile(const HapticProfile *profile)
     update_haptics(profile, SAVE_LATER);
 }
 
-void set_trigger_type(uint8_t side, uint8_t type)
+void set_trigger_type(Side side, uint8_t type)
 {
-    if (side > 1 || type > 5)
+    if (side >= SIDES || type > 5)
         return;
     if (live.haptics.presets[side].type == type)
         return;

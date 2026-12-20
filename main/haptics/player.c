@@ -214,7 +214,7 @@ void player_init(void)
 
 /* Not inlined: the emulator tests put their own in its place under
  * player_select(). */
-__attribute__((noinline)) void player_load(uint8_t side, const TriggerProgram *program)
+__attribute__((noinline)) void player_load(Side side, const TriggerProgram *program)
 {
     if (side >= SIDES || !program)
         return;
@@ -237,7 +237,7 @@ __attribute__((noinline)) void player_load(uint8_t side, const TriggerProgram *p
     p->level = GAIN_UNITY;
 }
 
-uint8_t player_latch(uint8_t side, uint8_t value)
+uint8_t player_latch(Side side, uint8_t value)
 {
     if (side >= SIDES)
         return value;
@@ -262,7 +262,7 @@ uint8_t player_latch(uint8_t side, uint8_t value)
     return 0;
 }
 
-void player_reset(uint8_t side)
+void player_reset(Side side)
 {
     if (side >= SIDES)
         return;
@@ -385,7 +385,7 @@ PlayerStatus player_select(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uin
         player_load(side, &program);
         return PLAYER_OK;
     }
-    player_load(0, &program);
-    player_load(1, &program);
+    player_load(LEFT, &program);
+    player_load(RIGHT, &program);
     return PLAYER_OK;
 }
