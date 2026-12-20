@@ -54,7 +54,8 @@ a sample and the states.
 
 ## Layers
 
-The directories include each other only downwards.
+A directory includes its own layer and those below it, with the limits given
+under the table.
 
 | Layer | Directories | What it holds |
 |---|---|---|
@@ -65,13 +66,17 @@ The directories include each other only downwards.
 | app | `profile` `display` `system` `protocol` | what the records hold and their live copies, the display board and what it shows, state machines, commands, the scheduler |
 
 Anything may include base, and base includes none of the others. A board file
-may include board files. A core directory includes nothing but itself: it works
-on what it is given and returns what it found. What it needs from the board or
+may include board files. A core directory includes nothing but itself and base,
+not even another core directory: it works on what it is given and returns what it found. What it needs from the board or
 the app it declares itself or finds in base, and that layer provides it; this
 is what lets tests/native build it for the build machine, and such a test stops
-linking when its module reaches for a neighbour. Services include the board.
-The app layer includes everything and is the only place where modules meet.
-Nothing checks the board and service layers; keeping them is up to review.
+linking when its module reaches for a neighbour. A service includes
+itself and the board, not the other service. The app layer includes everything
+and is the only place where modules meet. Its four directories use each other
+both ways in their `.c` files, but their headers do not: those of `profile` and
+`system` include nothing of `display` or `protocol`, which include those of
+`system`. Nothing checks the board, service and app layers; keeping them is up
+to review.
 
 ## Conventions
 
