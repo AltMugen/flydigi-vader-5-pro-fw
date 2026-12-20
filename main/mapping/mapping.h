@@ -36,6 +36,8 @@ void mapping_drain(void);
  * the end point. The stick is then corrected to a circle before the mapping
  * sees it. */
 bool mapping_clamps_stick(Side side);
-int apply_mapping(Controls *controls, uint16_t elapsed);
+/* Runs one sample through the engine: the controls become controls->mapped and
+ * controls->keyboard. Both are left alone when the engine refuses. */
+int mapping_apply(Controls *controls, uint16_t elapsed);
 
 #endif

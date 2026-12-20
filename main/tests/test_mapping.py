@@ -34,31 +34,41 @@ def check_requests(fw):
     print("Mapping request order, wraparound, overflow and four-byte header passed")
 
 
+# The bit of Controls.buttons behind each digital key of the engine.
+BUTTON_ORDER = (4, 5, 7, 8, 10, 11, 6, 9, 14, 15, 0, 2, 3, 1, *range(16, 24))
+
+
 def check_frames(fw):
-    def process(frame, elapsed):
+    pressed = sum(1 << key for key, bit in enumerate(BUTTON_ORDER) if 0x12345678 >> bit & 1)
+
+    def step(sample, frame, elapsed):
         assert elapsed == 7
-        raw = fw.cpu.mem_read(frame, 72)
-        assert raw[:5] == struct.pack("<IB", 0x12345678, 1)
-        assert struct.unpack_from("<4h", raw, 6) == (-32768, 32767, 50, -40)
-        assert struct.unpack_from("<HHB", raw, 14) == tuple(
-            1023 if v == 255 else v * 4 for v in (travel, 255 - travel)) + (1,)
-        assert struct.unpack_from("<6hB4B", raw, 20) == (1, 2, 3, -4, -5, -6, 1, 10, 11, 12, 13)
-        assert raw[38:] == bytes(34)
-        fw.cpu.mem_write(frame + 38, struct.pack("<H4hHH5B", 0x55aa, 5, 6, -7, -8,
-                                               output, 1023 - output, 17, 18, 19, 20, 1))
-        fw.cpu.mem_write(frame + 58, bytes(range(14)))
+        assert struct.unpack("<4hI2H6h4B", fw.cpu.mem_read(sample, 32)) == (
+            -32768, 32767, 50, -40, pressed,
+            *(1023 if v == 255 else v * 4 for v in (travel, 255 - travel)),
+            1, 2, 3, -4, -5, -6, 10, 11, 12, 13)
+        assert fw.cpu.mem_read(frame, field("FrameResult")) == bytes(field("FrameResult"))
+        fw.cpu.mem_write(frame, struct.pack("<4h3H", 5, 6, -7, -8, 0x55aa, output, 1023 - output))
+        fw.cpu.mem_write(frame + field("FrameResult.extra.feedback"), bytes((17, 18, 19, 20)))
         return error
 
-    fw.stub(sym("engine_process"), process, 2)
+    def reports(out, held):
+        assert fw.cpu.mem_read(out, 14) == bytes(14)
+        assert fw.cpu.mem_read(held + field("FrameResult.extra.feedback") - field("FrameResult.extra"),
+                               4) == bytes((17, 18, 19, 20))
+        fw.cpu.mem_write(out, bytes(range(14)))
+
+    fw.stub(sym("engine_step"), step, 3)
+    fw.stub(sym("make_reports"), reports, 2)
     fw.cpu.mem_write(CONTROLS, struct.pack("<IBx4h", 0x12345678, 1, -32768, 32767, 50, -40))
     fw.cpu.mem_write(CONTROLS + 18, struct.pack("<6hB4B", 1, 2, 3, -4, -5, -6, 1, 10, 11, 12, 13))
-    assert fw.call(sym("apply_mapping"), 0, 7) == 2
+    assert fw.call(sym("mapping_apply"), 0, 7) == 2
     cases = [(value, 0) for value in range(1024)] + [(1023, 5)]
     for output, error in cases:
         travel = output & 255
         fw.cpu.mem_write(CONTROLS + 14, bytes((travel, 255 - travel, 1)))
         fw.cpu.mem_write(CONTROLS + 36, b"\xcc" * 32)
-        assert fw.call(sym("apply_mapping"), CONTROLS, 7) == error
+        assert fw.call(sym("mapping_apply"), CONTROLS, 7) == error
         result = fw.cpu.mem_read(CONTROLS + 36, 32)
         if error:
             assert result == b"\xcc" * 32
@@ -70,12 +80,12 @@ def check_frames(fw):
 
 
 def check_feedback(fw):
-    def process(frame, elapsed):
-        fw.cpu.mem_write(frame + 52, b"\x23\x42")
+    def step(sample, frame, elapsed):
+        fw.cpu.mem_write(frame + field("FrameResult.extra.feedback"), b"\x23\x42")
         return 0
 
     fw.stub(sym("engine_load"), lambda data, size: 0, 2)
-    fw.stub(sym("engine_process"), process, 2)
+    fw.stub(sym("engine_step"), step, 3)
     fw.call(sym("mapping_enqueue"), 0, BUFFER, 16)
     for remote in (0, 1):
         for left, right in ((0, 0), (0, 7), (12, 0), (100, 200)):
@@ -379,8 +389,8 @@ def check_engine(fw):
 
 
 def check_engine_output(fw):
-    process = sym("engine_process")
-    frame = bytearray(72)
+    apply = sym("mapping_apply")
+    controls = bytearray(68)
     result = bytearray(66)
     samples = []
 
@@ -391,40 +401,39 @@ def check_engine_output(fw):
         return status
 
     def report():
-        fw.cpu.mem_write(BUFFER, bytes(frame))
-        assert fw.call(process, BUFFER, 0) == status
-        return bytes(fw.cpu.mem_read(BUFFER + 58, 14))
+        fw.cpu.mem_write(BUFFER, bytes(controls))
+        assert fw.call(apply, BUFFER, 0) == status
+        return bytes(fw.cpu.mem_read(BUFFER + 54, 14))
 
     fw.stub(sym("engine_step"), step, 3)
-    assert fw.call(process, 0, 1) == 2
+    assert fw.call(apply, 0, 1) == 2
     status = 5
-    frame[38:] = b"\xcc" * 34
-    order = (4, 5, 7, 8, 10, 11, 6, 9, 14, 15, 0, 2, 3, 1, *range(16, 24))
+    controls[36:] = b"\xcc" * 32
     for bit in range(32):
-        struct.pack_into("<I", frame, 0, 1 << bit)
+        struct.pack_into("<I", controls, 0, 1 << bit)
         report()
         data, elapsed = samples[-1]
         assert elapsed == 1
-        assert data[4] == (1 << order.index(bit) if bit in order else 0)
-        assert fw.cpu.mem_read(BUFFER + 38, 34) == frame[38:]
+        assert data[4] == (1 << BUTTON_ORDER.index(bit) if bit in BUTTON_ORDER else 0)
+        assert fw.cpu.mem_read(BUFFER + 36, 32) == controls[36:]
 
     status = 0
-    frame[:] = bytes(72)
-    struct.pack_into("<4h2HB", frame, 6, -1, 2, -3, 4, 511, 1023, 1)
-    struct.pack_into("<6hB4B", frame, 20, -5, 6, -7, 8, -9, 10, 1, 11, 12, 13, 14)
+    struct.pack_into("<I", controls, 0, 0)
+    struct.pack_into("<4h3B", controls, 6, -1, 2, -3, 4, 127, 255, 1)
+    struct.pack_into("<6hB4B", controls, 18, -5, 6, -7, 8, -9, 10, 1, 11, 12, 13, 14)
     struct.pack_into("<4h3H", result, 0, 1, -2, 3, -4, 0xabcd, 55, 66)
     result[14:18] = bytes((4, 5, 6, 7))
     result[24:27] = bytes((4, 2, 0x96))  # Four keys, Shift, packed mouse buttons.
     struct.pack_into("<3bB3b", result, 34, 90, -80, 70, 103, 60, -70, 80)
     result[52:60] = bytes((17, 18, 19, 20, 1, 1, 1, 1))
     assert report() == struct.pack("<6BhhbBH", 22, 2, 4, 5, 6, 0x16, 150, -150, 127, 0, 8)
-    assert samples[-1][0] == (-1, 2, -3, 4, 0, 511, 1023, -5, 6, -7, 8, -9, 10, 11, 12, 13, 14)
-    assert struct.unpack("<H4h2H5B", fw.cpu.mem_read(BUFFER + 38, 19)) == (
-        0xabcd, 1, -2, 3, -4, 55, 66, 17, 18, 19, 20, 1)
+    assert samples[-1][0] == (-1, 2, -3, 4, 0, 508, 1023, -5, 6, -7, 8, -9, 10, 11, 12, 13, 14)
+    assert struct.unpack("<H4h7B", fw.cpu.mem_read(BUFFER + 36, 17)) == (
+        0xabcd, 1, -2, 3, -4, 55 >> 2, 66 >> 2, 17, 18, 19, 20, 1)
 
     # A release sends one empty report for each previously active class.
     result[:] = bytes(66)
-    frame[18] = frame[32] = 0
+    controls[16] = controls[30] = 0
     assert report() == bytes((22,)) + bytes(13)
     assert samples[-1][0] == (0,) * 13 + (11, 12, 13, 14)
     assert report() == bytes(14)

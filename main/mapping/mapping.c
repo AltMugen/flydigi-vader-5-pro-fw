@@ -3,8 +3,12 @@
 #include "mapping/curves.h"
 #include "mapping/engine.h"
 #include "mapping/format.h"
+#include "mapping/hid_report.h"
+#include "mapping/keys.h"
+#include "base/buttons.h"
 #include "base/trace.h"
 #include <stdbool.h>
+#include <string.h>
 
 enum { REQUEST_SLOTS = 4 };
 
@@ -108,53 +112,98 @@ static void select_feedback(const FeedbackSources *sources, Feedback *out)
     out->active = (out->left | out->right) != 0;
 }
 
+/* The gamepad reports carry a trigger in 8 bits, the engine works in 10. */
 static inline uint8_t reduce_trigger(uint16_t value)
 {
     return value >= 1023 ? 255 : value >> 2;
 }
 
-int apply_mapping(Controls *controls, uint16_t elapsed)
+static inline uint32_t map_buttons(uint32_t raw)
+{
+    static const uint8_t buttons[DIGITAL_KEYS] = {
+        [PAD_A] = GP_A,
+        [PAD_B] = GP_B,
+        [PAD_X] = GP_X,
+        [PAD_Y] = GP_Y,
+        [PAD_LB] = GP_LB,
+        [PAD_RB] = GP_RB,
+        [PAD_SELECT] = GP_SELECT,
+        [PAD_START] = GP_START,
+        [PAD_LS] = GP_THL,
+        [PAD_RS] = GP_THR,
+        [PAD_DPAD_UP] = GP_DPAD_UP,
+        [PAD_DPAD_DOWN] = GP_DPAD_DOWN,
+        [PAD_DPAD_LEFT] = GP_DPAD_LEFT,
+        [PAD_DPAD_RIGHT] = GP_DPAD_RIGHT,
+        [PAD_C] = GP_C,
+        [PAD_Z] = GP_Z,
+        [PAD_M1] = GP_M1,
+        [PAD_M2] = GP_M2,
+        [PAD_M3] = GP_M3,
+        [PAD_M4] = GP_M4,
+        [PAD_M5] = GP_M5,
+        [PAD_M6] = GP_M6,
+    };
+    uint32_t mask = 0;
+
+    for (unsigned key = 0; key < DIGITAL_KEYS; ++key)
+        mask |= ((raw >> buttons[key]) & 1u) << key;
+    return mask;
+}
+
+/* What the engine sees of the controls. Axes or motion that were not measured
+ * in this sample read as zero. */
+static MappingInput mapping_input(const Controls *controls)
+{
+    MappingInput input = {
+        .buttons = map_buttons(controls->buttons.mask),
+        .left = controls->left,
+        .right = controls->right,
+        .local_left = controls->local_left,
+        .local_right = controls->local_right,
+    };
+    if (controls->axes_valid) {
+        memcpy(input.sticks, controls->sticks, sizeof input.sticks);
+        input.lt = expand_trigger(controls->lt);
+        input.rt = expand_trigger(controls->rt);
+    }
+    if (controls->imu_valid) {
+        memcpy(input.gyro, controls->gyro, sizeof input.gyro);
+        memcpy(input.accel, controls->accel, sizeof input.accel);
+    }
+    return input;
+}
+
+int mapping_apply(Controls *controls, uint16_t elapsed)
 {
     if (!controls)
         return 2;
-    MappingFrame frame = {0};
-    frame.buttons = controls->buttons.mask;
-    frame.buttons_valid = controls->buttons_valid;
-    frame.sticks[0] = controls->sticks[0];
-    frame.sticks[1] = controls->sticks[1];
-    frame.sticks[2] = controls->sticks[2];
-    frame.sticks[3] = controls->sticks[3];
-    frame.lt = expand_trigger(controls->lt);
-    frame.rt = expand_trigger(controls->rt);
-    frame.axes_valid = controls->axes_valid;
-    frame.gyro[0] = controls->gyro[0];
-    frame.gyro[1] = controls->gyro[1];
-    frame.gyro[2] = controls->gyro[2];
-    frame.accel[0] = controls->accel[0];
-    frame.accel[1] = controls->accel[1];
-    frame.accel[2] = controls->accel[2];
-    frame.imu_valid = controls->imu_valid;
-    frame.left = controls->left;
-    frame.right = controls->right;
-    frame.local_left = controls->local_left;
-    frame.local_right = controls->local_right;
-    int status = engine_process(&frame, elapsed);
-    if (!status) {
-        controls->mapped.buttons = frame.output.buttons;
-        controls->mapped.sticks[0] = frame.output.sticks[0];
-        controls->mapped.sticks[1] = frame.output.sticks[1];
-        controls->mapped.sticks[2] = frame.output.sticks[2];
-        controls->mapped.sticks[3] = frame.output.sticks[3];
-        controls->mapped.lt = reduce_trigger(frame.output.lt);
-        controls->mapped.rt = reduce_trigger(frame.output.rt);
-        controls->mapped.left = frame.output.left;
-        controls->mapped.right = frame.output.right;
-        controls->mapped.status[0] = frame.output.status[0];
-        controls->mapped.status[1] = frame.output.status[1];
-        controls->mapped.valid = frame.output.valid;
-        controls->keyboard = frame.keyboard;
-    }
-    return status;
+    if (!elapsed)
+        elapsed = 1;
+
+    MappingInput input = mapping_input(controls);
+    FrameResult result = {0};
+    int status = engine_step(&input, &result, elapsed);
+    if (status)
+        return status;
+
+    const FeedbackResult *feedback = &result.extra.feedback;
+    MappedControls *mapped = &controls->mapped;
+    mapped->buttons = result.buttons;
+    memcpy(mapped->sticks, result.sticks, sizeof mapped->sticks);
+    mapped->lt = reduce_trigger(result.lt);
+    mapped->rt = reduce_trigger(result.rt);
+    mapped->left = feedback->left;
+    mapped->right = feedback->right;
+    mapped->status[0] = feedback->local_left;
+    mapped->status[1] = feedback->local_right;
+    mapped->valid = 1;
+
+    /* make_reports() fills in no more than its flags when it has nothing to
+     * send, so it starts from an empty report. */
+    controls->keyboard = (KeyboardMouse){0};
+    make_reports(&controls->keyboard, &result.extra);
+    return 0;
 }
 
 void mapping_update(uint16_t elapsed, Inputs *inputs)
@@ -172,7 +221,7 @@ void mapping_update(uint16_t elapsed, Inputs *inputs)
     inputs->controls.local_left = feedback.local_left;
     inputs->controls.local_right = feedback.local_right;
     inputs->feedback_active = feedback.active;
-    apply_mapping(&inputs->controls, elapsed);
+    mapping_apply(&inputs->controls, elapsed);
     if (!feedback.left)
         inputs->controls.mapped.left = 0;
     if (!feedback.right)

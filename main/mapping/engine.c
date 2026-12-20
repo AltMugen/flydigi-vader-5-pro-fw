@@ -2,11 +2,9 @@
 #include "mapping/buttons.h"
 #include "mapping/config.h"
 #include "mapping/curves.h"
-#include "mapping/hid_report.h"
 #include "mapping/pass.h"
 #include "mapping/runtime.h"
 #include "mapping/tilt.h"
-#include "base/buttons.h"
 #include <stdbool.h>
 
 /* What the engine runs with until a mapping is loaded. */
@@ -109,98 +107,6 @@ int engine_load(const uint8_t *data, uint32_t size)
     if (!size)
         return 6;
     return load_mapping(&mapping_config, data, size) ? 0 : 5;
-}
-
-static inline uint32_t map_buttons(uint32_t raw)
-{
-    static const uint8_t buttons[DIGITAL_KEYS] = {
-        [PAD_A] = GP_A,
-        [PAD_B] = GP_B,
-        [PAD_X] = GP_X,
-        [PAD_Y] = GP_Y,
-        [PAD_LB] = GP_LB,
-        [PAD_RB] = GP_RB,
-        [PAD_SELECT] = GP_SELECT,
-        [PAD_START] = GP_START,
-        [PAD_LS] = GP_THL,
-        [PAD_RS] = GP_THR,
-        [PAD_DPAD_UP] = GP_DPAD_UP,
-        [PAD_DPAD_DOWN] = GP_DPAD_DOWN,
-        [PAD_DPAD_LEFT] = GP_DPAD_LEFT,
-        [PAD_DPAD_RIGHT] = GP_DPAD_RIGHT,
-        [PAD_C] = GP_C,
-        [PAD_Z] = GP_Z,
-        [PAD_M1] = GP_M1,
-        [PAD_M2] = GP_M2,
-        [PAD_M3] = GP_M3,
-        [PAD_M4] = GP_M4,
-        [PAD_M5] = GP_M5,
-        [PAD_M6] = GP_M6,
-    };
-    uint32_t mask = 0;
-
-    for (unsigned key = 0; key < DIGITAL_KEYS; ++key)
-        mask |= ((raw >> buttons[key]) & 1u) << key;
-    return mask;
-}
-
-int engine_process(MappingFrame *frame, uint16_t elapsed)
-{
-    if (!frame)
-        return 2;
-    if (!elapsed)
-        elapsed = 1;
-
-    MappingInput input;
-    input.buttons = map_buttons(frame->buttons);
-    if (frame->axes_valid) {
-        input.sticks[0] = frame->sticks[0];
-        input.sticks[1] = frame->sticks[1];
-        input.sticks[2] = frame->sticks[2];
-        input.sticks[3] = frame->sticks[3];
-        input.lt = frame->lt;
-        input.rt = frame->rt;
-    } else {
-        input.sticks[0] = input.sticks[1] = input.sticks[2] = input.sticks[3] = 0;
-        input.lt = input.rt = 0;
-    }
-
-    if (frame->imu_valid) {
-        input.gyro[0] = frame->gyro[0];
-        input.gyro[1] = frame->gyro[1];
-        input.gyro[2] = frame->gyro[2];
-        input.accel[0] = frame->accel[0];
-        input.accel[1] = frame->accel[1];
-        input.accel[2] = frame->accel[2];
-    } else {
-        input.gyro[0] = input.gyro[1] = input.gyro[2] = 0;
-        input.accel[0] = input.accel[1] = input.accel[2] = 0;
-    }
-
-    input.left = frame->left;
-    input.right = frame->right;
-    input.local_left = frame->local_left;
-    input.local_right = frame->local_right;
-
-    FrameResult result = {0};
-    int status = engine_step(&input, &result, elapsed);
-    if (status)
-        return status;
-
-    frame->output.buttons = result.buttons;
-    frame->output.sticks[0] = result.sticks[0];
-    frame->output.sticks[1] = result.sticks[1];
-    frame->output.lt = result.lt;
-    frame->output.sticks[2] = result.sticks[2];
-    frame->output.sticks[3] = result.sticks[3];
-    frame->output.rt = result.rt;
-    frame->output.left = result.extra.feedback.left;
-    frame->output.right = result.extra.feedback.right;
-    frame->output.status[0] = result.extra.feedback.local_left;
-    frame->output.status[1] = result.extra.feedback.local_right;
-    frame->output.valid = 1;
-    make_reports(&frame->keyboard, &result.extra);
-    return 0;
 }
 
 static const MappingVersion version = {1, 10, "Oct 30 2026 17:00:56", "standard", 16, 4};
