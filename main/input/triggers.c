@@ -7,37 +7,37 @@ void trigger_guard_init(TriggerGuard *guard)
         memset(guard, 0, sizeof *guard);
 }
 
-/* Allow automatic centering again after a second at rest. */
-enum { TRIGGER_HELD = -1, TRIGGER_IDLE = 1 };
-
-static int center_status(TriggerGuard *guard, unsigned i, uint8_t value, bool analog,
+/* Whether a trigger lets the centers follow the sticks: it does not while it
+ * is pulled, and not until it has been at rest for a second after that. A
+ * trigger whose reading is not analog never holds them. */
+static bool trigger_idle(TriggerGuard *guard, unsigned i, uint8_t value, bool analog,
                          uint16_t elapsed)
 {
     if (!analog) {
         guard->held[i] = false;
         guard->timeout[i] = 0;
-        return TRIGGER_IDLE;
+        return true;
     }
 
     if (value > 25) {
         guard->held[i] = true;
         guard->timeout[i] = 1000;
-        return TRIGGER_HELD;
+        return false;
     }
     if (guard->held[i]) {
         if (value) {
             guard->timeout[i] = 1000;
-            return TRIGGER_HELD;
+            return false;
         }
         if (guard->timeout[i] <= elapsed) {
             guard->timeout[i] = 0;
             guard->held[i] = false;
         } else {
             guard->timeout[i] -= elapsed;
-            return TRIGGER_HELD;
+            return false;
         }
     }
-    return guard->held[i] ? TRIGGER_HELD : TRIGGER_IDLE;
+    return !guard->held[i];
 }
 
 void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
@@ -47,8 +47,8 @@ void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, 
         return;
     if (!ms)
         ms = 1;
-    idle[0] = center_status(guard, 0, lt, left_analog, ms) == TRIGGER_IDLE;
-    idle[1] = center_status(guard, 1, rt, right_analog, ms) == TRIGGER_IDLE;
+    idle[0] = trigger_idle(guard, 0, lt, left_analog, ms);
+    idle[1] = trigger_idle(guard, 1, rt, right_analog, ms);
 }
 
 void trigger_stops_init(TriggerStops *stops)
