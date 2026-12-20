@@ -1,84 +1,25 @@
 #include "xmul.h"
 #include "layer.h"
-
-/* The two trigger lists precede the two fixed-size stick tables. The cursor
- * must remain at the last complete field if a record is truncated. */
-#define READ_BYTE(value)                                                                           \
-    do {                                                                                           \
-        if (*offset + 1 > size)                                                                    \
-            return XMUL_TRUNCATED;                                                                 \
-        (value) = data[*offset];                                                                   \
-        ++*offset;                                                                                 \
-    } while (0)
-
-#define SKIP_BYTES(length)                                                                         \
-    do {                                                                                           \
-        if (*offset + (length) > size)                                                             \
-            return XMUL_TRUNCATED;                                                                 \
-        *offset += (length);                                                                       \
-    } while (0)
-
-int skip_zones(const uint8_t *data, unsigned size, unsigned *offset, uint8_t version)
-{
-    uint8_t left;
-    READ_BYTE(left);
-    if (left) {
-        uint8_t count;
-        READ_BYTE(count);
-        if (count && count <= 4)
-            SKIP_BYTES(count * (action_size(version) + 2));
-    }
-    uint8_t right;
-    READ_BYTE(right);
-    if (right) {
-        uint8_t count;
-        READ_BYTE(count);
-        if (count && count <= 4)
-            SKIP_BYTES(count * (action_size(version) + 2));
-    }
-    uint8_t left_stick;
-    READ_BYTE(left_stick);
-    if (left_stick)
-        SKIP_BYTES(version >= 8 ? 58 : 50);
-    uint8_t right_stick;
-    READ_BYTE(right_stick);
-    if (right_stick)
-        SKIP_BYTES(version >= 8 ? 58 : 50);
-    return 0;
-}
-
-#undef READ_BYTE
-#undef SKIP_BYTES
+#include <stdbool.h>
 
 enum { BAD_HEADER = -1, NO_SPACE = -2, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
 enum { SCRATCH_SIZE = 2048, CURVE_SIZE = 12, END_MARKER = 255 };
 
-static inline unsigned skip_activators(const uint8_t *data, unsigned size, unsigned offset,
-                                       uint16_t count, unsigned stride)
+static bool skip_activators(Cursor *cursor, const LayerHeader *header, unsigned version)
 {
-    unsigned start = offset;
-    for (uint16_t i = 0; i < count; ++i) {
-        if (offset + XMUL_ACTIVATOR > size)
-            return start;
-        offset += XMUL_ACTIVATOR + data[offset + 1] * stride;
-        if (offset > size)
-            return start;
-    }
-    return offset;
+    for (uint16_t i = 0; i < header->activators; ++i)
+        if (!take_activator(cursor, version))
+            return false;
+    return true;
 }
 
-static inline int skip_macros(const uint8_t *data, unsigned size, unsigned *offset, uint16_t count,
-                              unsigned stride)
+/* What follows the activators in a layer: its macros and, from version 7, its zones. */
+static bool skip_extras(Cursor *cursor, const LayerHeader *header, unsigned version)
 {
-    for (uint16_t i = 0; i < count; ++i) {
-        if (*offset + XMUL_MACRO > size)
-            return XMUL_TRUNCATED;
-        unsigned length = data[*offset + 4] * stride;
-        *offset += length + XMUL_MACRO;
-        if (*offset > size)
-            return XMUL_TRUNCATED;
-    }
-    return 0;
+    for (uint16_t i = 0; i < header->macros; ++i)
+        if (!take_macro(cursor, version))
+            return false;
+    return version < 7 || take_zones(cursor, version, NULL);
 }
 
 static inline int edit_header(const uint8_t *data, unsigned size)
@@ -148,13 +89,6 @@ static MoveOrder move_order(unsigned dest, unsigned src)
     return EXTRAS_FIRST;
 }
 
-static _Bool has_analog_zones(uint8_t version)
-{
-    if (version >= 7)
-        return 1;
-    return 0;
-}
-
 /* Replace all bindings for one source in the first layer. Preserve the
  * following macro and zone records, then all subsequent layers and curves. */
 int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
@@ -179,43 +113,32 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
 
     unsigned stride = action_size(version);
     const uint8_t *layer_data = data + XMUL_LAYERS;
-    uint16_t count = layer_data[2] | layer_data[3] << 8;
-    uint16_t macros = layer_data[4] | layer_data[5] << 8;
-    unsigned start = skip_activators(data, length, XMUL_MAPPINGS, count, stride + 1);
-    if (count && start == XMUL_MAPPINGS)
+    Cursor cursor = cursor_at(layer_data, length - XMUL_LAYERS);
+    LayerHeader layer_header;
+    if (!take_layer(&cursor, &layer_header))
         return XMUL_TRUNCATED;
+    Cursor keys = cursor;
+    if (!skip_activators(&cursor, &layer_header, version))
+        return XMUL_TRUNCATED;
+    unsigned start = cursor.at - data;
+    if (!skip_extras(&cursor, &layer_header, version))
+        return XMUL_TRUNCATED;
+    unsigned end = cursor.at - data;
 
-    unsigned cursor = start;
-    error = skip_macros(data, length, &cursor, macros, stride + 3);
-    if (error)
-        return error;
-    if (version >= 7) {
-        error = skip_zones(data, length, &cursor, version);
-        if (error)
-            return error;
-    }
-
-    unsigned end = cursor;
+    /* Keep the activators of every other source. */
     uint8_t scratch[SCRATCH_SIZE];
-    unsigned offset = XMUL_MAPPINGS;
     unsigned used = 0;
     uint16_t kept = 0;
-    for (uint16_t i = 0; i < count; ++i) {
-        if (offset + XMUL_ACTIVATOR > length)
-            return XMUL_TRUNCATED;
-        const uint8_t *record = &data[offset];
-        uint8_t id = record[0];
-        unsigned bytes = XMUL_ACTIVATOR + record[1] * (stride + 1);
-        if (offset + bytes > length)
-            return XMUL_TRUNCATED;
-        if (id != source) {
+    for (uint16_t i = 0; i < layer_header.activators; ++i) {
+        const uint8_t *record = take_activator(&keys, version);
+        unsigned bytes = keys.at - record;
+        if (record[0] != source) {
             if (used + bytes > sizeof scratch)
                 return NO_SPACE;
             memcpy(scratch + used, record, bytes);
             used += bytes;
             ++kept;
         }
-        offset += bytes;
     }
 
     /* A single hold binding. Versions before 8 omit the last action byte. */
@@ -308,27 +231,14 @@ static int find_curves(const uint8_t *data, unsigned size, unsigned *result)
     if (!count) {
         *result = XMUL_LAYERS;
     } else {
-        unsigned offset = XMUL_LAYERS;
-        int stride = (int)action_size(version);
+        Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
         for (int i = 0; i < count; ++i) {
-            unsigned payload = offset + XMUL_LAYER;
-            if (payload > size)
+            LayerHeader header;
+            if (!take_layer(&cursor, &header) || !skip_activators(&cursor, &header, version) ||
+                !skip_extras(&cursor, &header, version))
                 return XMUL_TRUNCATED;
-            uint16_t activators = read_u16(data + offset + 2);
-            uint16_t macros = read_u16(data + offset + 4);
-            offset = payload;
-            unsigned next = skip_activators(data, size, offset, activators, stride + 1);
-            if (next == offset && activators)
-                return XMUL_TRUNCATED;
-            offset = next;
-            if (skip_macros(data, size, &offset, macros, stride + 3))
-                return XMUL_TRUNCATED;
-            if (has_analog_zones(version)) {
-                int error = skip_zones(data, size, &offset, version);
-                if (error)
-                    return error;
-            }
         }
+        unsigned offset = cursor.at - data;
         *result = offset;
     }
     return 0;

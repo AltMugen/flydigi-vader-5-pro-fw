@@ -110,10 +110,10 @@ _Bool take_layer(Cursor *cursor, LayerHeader *header);
 const uint8_t *take_activator(Cursor *cursor, unsigned version);
 /* The six-byte macro header, then the steps. */
 const uint8_t *take_macro(Cursor *cursor, unsigned version);
+/* `zones` may be NULL to step over the section. */
 _Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);
 
 enum { XMUL_TRUNCATED = -4 };
-int skip_zones(const uint8_t *data, unsigned size, unsigned *offset, uint8_t version);
 
 enum { EDIT_BUTTON, EDIT_TURBO, EDIT_STICK };
 int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id, uint8_t right_id,

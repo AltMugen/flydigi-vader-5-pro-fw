@@ -30,42 +30,48 @@ const uint8_t *take_macro(Cursor *cursor, unsigned version)
 
 static _Bool take_trigger(Cursor *cursor, unsigned version, TriggerSection *section)
 {
+    TriggerSection found = {0};
     const uint8_t *enabled = take(cursor, 1);
     if (!enabled)
         return 0;
-    section->enabled = *enabled;
-    section->count = 0;
-    section->zones = NULL;
-    if (!section->enabled)
-        return 1;
-
-    const uint8_t *count = take(cursor, 1);
-    if (!count)
-        return 0;
-    section->count = *count;
-    if (!section->count || section->count > XMUL_MAX_TRIGGER_ZONES)
-        return 1;
-    section->zones = take(cursor, section->count * (action_size(version) + 2));
-    return section->zones != NULL;
+    found.enabled = *enabled;
+    if (found.enabled) {
+        const uint8_t *count = take(cursor, 1);
+        if (!count)
+            return 0;
+        found.count = *count;
+        if (found.count && found.count <= XMUL_MAX_TRIGGER_ZONES) {
+            found.zones = take(cursor, found.count * (action_size(version) + 2));
+            if (!found.zones)
+                return 0;
+        }
+    }
+    if (section)
+        *section = found;
+    return 1;
 }
 
 static _Bool take_stick(Cursor *cursor, unsigned version, StickSection *section)
 {
+    StickSection found = {0};
     const uint8_t *enabled = take(cursor, 1);
     if (!enabled)
         return 0;
-    section->enabled = *enabled;
-    section->table = NULL;
-    if (!section->enabled)
-        return 1;
-    section->table = take(cursor, 2 + XMUL_STICK_ZONES * (action_size(version) + 3));
-    return section->table != NULL;
+    found.enabled = *enabled;
+    if (found.enabled) {
+        found.table = take(cursor, 2 + XMUL_STICK_ZONES * (action_size(version) + 3));
+        if (!found.table)
+            return 0;
+    }
+    if (section)
+        *section = found;
+    return 1;
 }
 
 _Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones)
 {
-    return take_trigger(cursor, version, &zones->trigger[0]) &&
-           take_trigger(cursor, version, &zones->trigger[1]) &&
-           take_stick(cursor, version, &zones->stick[0]) &&
-           take_stick(cursor, version, &zones->stick[1]);
+    return take_trigger(cursor, version, zones ? &zones->trigger[0] : NULL) &&
+           take_trigger(cursor, version, zones ? &zones->trigger[1] : NULL) &&
+           take_stick(cursor, version, zones ? &zones->stick[0] : NULL) &&
+           take_stick(cursor, version, zones ? &zones->stick[1] : NULL);
 }

@@ -634,7 +634,7 @@ def check_timers(fw):
 
 
 def check_zone_sizes(fw):
-    cursor = BUFFER + 256
+    cursor, sections = BUFFER + 256, BUFFER + 320
     for version in (7, 8, 10):
         action = 3 if version < 8 else 4
         trigger = b"\x01\x04" + bytes(4 * (action + 2))
@@ -642,12 +642,11 @@ def check_zone_sizes(fw):
         data = 2 * trigger + 2 * stick
         fw.cpu.mem_write(BUFFER, data)
         for length in range(len(data) + 1):
-            fw.cpu.mem_write(cursor, bytes(4))
-            status = fw.call(sym("skip_zones"), BUFFER, length, cursor, version)
-            assert status == (0 if length == len(data) else 0xfffffffc)
-            offset, = struct.unpack("<I", fw.cpu.mem_read(cursor, 4))
-            assert offset <= length
-        assert offset == len(data)
+            fw.cpu.mem_write(cursor, struct.pack("<II", BUFFER, BUFFER + length))
+            assert fw.call(sym("take_zones"), cursor, version, sections) == (length == len(data))
+            at, end = struct.unpack("<II", fw.cpu.mem_read(cursor, 8))
+            assert BUFFER <= at <= end == BUFFER + length
+        assert at == BUFFER + len(data)
     print("Trigger and stick zone sizes and truncated lists passed")
 
 

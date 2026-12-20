@@ -70,31 +70,25 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
         *binding = BINDING_NONE;
         return 0;
     }
-    if (size < XMUL_MAPPINGS)
+    uint8_t version = data[4];
+    uint8_t stride = action_size(version) + 1;
+    Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
+    LayerHeader header;
+    if (!take_layer(&cursor, &header))
         return XMUL_TRUNCATED;
-
-    uint8_t stride = action_size(data[4]) + 1;
-    uint16_t count = read_u16(data + XMUL_LAYERS + 2);
-    unsigned offset = XMUL_MAPPINGS;
     int8_t turbo = 0, button = 0, stick = 0, other = 0, found = 0;
     uint8_t turbo_id = UINT8_MAX, button_id = UINT8_MAX, direction = UINT8_MAX;
 
-    for (uint16_t i = 0; i < count; ++i) {
-        unsigned payload = offset + XMUL_ACTIVATOR;
-        if (payload > size)
+    for (uint16_t i = 0; i < header.activators; ++i) {
+        const uint8_t *activator = take_activator(&cursor, version);
+        if (!activator)
             return XMUL_TRUNCATED;
-
-        const uint8_t *activator = data + offset;
         uint8_t id = activator[0];
         unsigned actions = activator[1];
-        unsigned base = offset;
-        offset += XMUL_ACTIVATOR + actions * stride;
-        if (offset > size)
-            return XMUL_TRUNCATED;
 
         if (id == source) {
             for (uint8_t j = 0; j < actions; ++j) {
-                const uint8_t *action = data + base + XMUL_ACTIVATOR + 1 + j * stride;
+                const uint8_t *action = activator + XMUL_ACTIVATOR + 1 + j * stride;
                 uint8_t type = action[0];
                 unsigned key = action[1];
                 if (type == ACTION_TURBO) {

@@ -356,8 +356,7 @@ static bool layer_fits(Cursor *cursor, unsigned version)
             return false;
     }
 
-    ZoneSections zones;
-    return version < 7 || take_zones(cursor, version, &zones);
+    return version < 7 || take_zones(cursor, version, NULL);
 }
 
 /* The caller's configuration is usually the live one, so it changes only
