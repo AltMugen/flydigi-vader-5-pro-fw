@@ -153,12 +153,34 @@ int website_shortcut(KeyboardMouse *out)
     return 1;
 }
 
+/* The keyboard and mouse state of the last pass, and an injected state that
+ * waits for take_keyboard(). */
 static KeyboardMouse current;
-KeyboardMouse sent_keyboard;
 static KeyboardMouse injected;
 static uint8_t pending;
+
+/* Nothing in this firmware writes these three, so the keyboard snapshot
+ * reports them as zero. */
+KeyboardMouse sent_keyboard;
 uint8_t keyboard_status;
 uint8_t keyboard_sequence;
+
+/* A KeyboardMouse as the keyboard snapshot lays it out, with the mouse
+ * movement cut to a byte and without the wheel. */
+typedef struct __attribute__((packed)) {
+    uint8_t flags, consumer_keys, system_bytes[2], mouse_buttons;
+    int8_t dx, dy;
+    uint8_t modifiers, keys[3];
+} KeyboardState;
+
+typedef struct __attribute__((packed)) {
+    uint8_t sequence;
+    KeyboardState current, sent;
+    uint8_t status; /* keyboard_status, and INJECTION_PENDING */
+} KeyboardSnapshot;
+_Static_assert(sizeof(KeyboardSnapshot) == 24, "KeyboardSnapshot size");
+
+enum { INJECTION_PENDING = 0x80 };
 
 void save_keyboard(const KeyboardMouse *state)
 {
@@ -184,33 +206,30 @@ uint8_t take_keyboard(KeyboardMouse *state)
     return 1;
 }
 
+static KeyboardState keyboard_state(const KeyboardMouse *k)
+{
+    return (KeyboardState){
+        .flags = k->flags,
+        .consumer_keys = k->consumer_keys,
+        .system_bytes = {k->system_bytes[0], k->system_bytes[1]},
+        .mouse_buttons = k->mouse_buttons,
+        .dx = mouse_delta(k->dx),
+        .dy = mouse_delta(k->dy),
+        .modifiers = k->modifiers,
+        .keys = {k->keys[0], k->keys[1], k->keys[2]},
+    };
+}
+
 uint8_t keyboard_report(uint8_t *out, uint8_t capacity)
 {
-    if (!out || capacity < 24)
+    KeyboardSnapshot s = {
+        .sequence = keyboard_sequence,
+        .current = keyboard_state(&current),
+        .sent = keyboard_state(&sent_keyboard),
+        .status = keyboard_status | (pending ? INJECTION_PENDING : 0),
+    };
+    if (!out || capacity < sizeof s)
         return 0;
-    out[0] = keyboard_sequence;
-    out[1] = current.flags;
-    out[2] = current.consumer_keys;
-    out[3] = current.system_bytes[0];
-    out[4] = current.system_bytes[1];
-    out[5] = current.mouse_buttons;
-    out[6] = mouse_delta(current.dx);
-    out[7] = mouse_delta(current.dy);
-    out[8] = current.modifiers;
-    out[9] = current.keys[0];
-    out[10] = current.keys[1];
-    out[11] = current.keys[2];
-    out[12] = sent_keyboard.flags;
-    out[13] = sent_keyboard.consumer_keys;
-    out[14] = sent_keyboard.system_bytes[0];
-    out[15] = sent_keyboard.system_bytes[1];
-    out[16] = sent_keyboard.mouse_buttons;
-    out[17] = mouse_delta(sent_keyboard.dx);
-    out[18] = mouse_delta(sent_keyboard.dy);
-    out[19] = sent_keyboard.modifiers;
-    out[20] = sent_keyboard.keys[0];
-    out[21] = sent_keyboard.keys[1];
-    out[22] = sent_keyboard.keys[2];
-    out[23] = keyboard_status | (pending ? 0x80 : 0);
-    return 24;
+    memcpy(out, &s, sizeof s);
+    return sizeof s;
 }
