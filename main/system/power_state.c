@@ -5,8 +5,8 @@
 #include "status.h"
 #include "driver/timebase.h"
 #include "driver/delay.h"
-#include "lighting/display.h"
-#include "lighting/indication.h"
+#include "display/display.h"
+#include "display/indication.h"
 #include "storage/sleep.h"
 
 static uint8_t low_power, previous_power, suspending, switching, waiting_display;

@@ -7,7 +7,7 @@
 #include "lighting/record.h"
 #include "haptics/pulse.h"
 #include "input/calibration.h"
-#include "lighting/indication.h"
+#include "display/indication.h"
 #include "mapping/mapping.h"
 #include "mapping/xmul.h"
 #include "protocol/diagnostics.h"

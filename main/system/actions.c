@@ -1,6 +1,6 @@
 #include "status.h"
-#include "lighting/display.h"
-#include "lighting/indication.h"
+#include "display/display.h"
+#include "display/indication.h"
 #include "protocol/output.h"
 #include "protocol/transport.h"
 #include "actions.h"

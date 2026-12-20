@@ -7,7 +7,7 @@
 #include "wake.h"
 #include "driver/monitor.h"
 #include "haptics/stats.h"
-#include "lighting/display.h"
+#include "display/display.h"
 #include "system/power.h"
 #include "system/settings.h"
 #include "system/status.h"

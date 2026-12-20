@@ -5,8 +5,9 @@
     core      input mapping haptics   arithmetic over plain data
               lighting
     services  storage usb             flash records by key, the update loader
-    app       profile system protocol what the records hold and their live
-                                      copies, state machines, commands, the
+    app       profile display system  what the records hold and their live
+              protocol                copies, the display board and what it
+                                      shows, state machines, commands, the
                                       scheduler
 
 Anything may include base, and base includes none of the others. A board
@@ -28,7 +29,7 @@ LAYERS = {
     "board": ("startup", "driver"),
     "core": ("input", "mapping", "haptics", "lighting"),
     "services": ("storage", "usb"),
-    "app": ("profile", "system", "protocol"),
+    "app": ("profile", "display", "system", "protocol"),
 }
 LAYER = {directory: layer for layer, directories in LAYERS.items() for directory in directories}
 # The chip's and the libraries' headers, by the prefix of their names.

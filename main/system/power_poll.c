@@ -1,6 +1,6 @@
 #include "power_modes.h"
 #include "driver/delay.h"
-#include "lighting/display.h"
+#include "display/display.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/transport.h"

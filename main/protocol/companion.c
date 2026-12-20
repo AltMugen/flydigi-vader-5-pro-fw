@@ -5,7 +5,7 @@
 #include "system/settings.h"
 #include "system/status.h"
 #include "input/buttons.h"
-#include "lighting/display.h"
+#include "display/display.h"
 #include <string.h>
 #include <stdbool.h>
 

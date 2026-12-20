@@ -1,5 +1,5 @@
-#include "lighting/display.h"
-#include "lighting/indication.h"
+#include "display/display.h"
+#include "display/indication.h"
 #include "diagnostics.h"
 #include "keyboard.h"
 #include "log.h"

@@ -1,6 +1,6 @@
 #include "haptics/pulse.h"
 #include "input/calibration.h"
-#include "lighting/indication.h"
+#include "display/indication.h"
 #include "protocol/signals.h"
 #include "settings.h"
 

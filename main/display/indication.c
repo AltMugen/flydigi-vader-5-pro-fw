@@ -1,10 +1,10 @@
 #include "indication.h"
-#include "animation.h"
+#include "lighting/animation.h"
 #include "display.h"
 #include "driver/delay.h"
 #include "protocol/dock.h"
 #include "protocol/wake.h"
-#include "record.h"
+#include "lighting/record.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <string.h>

@@ -7,7 +7,7 @@
 #include "haptics/pulse.h"
 #include "input/calibration.h"
 #include "input/shortcuts.h"
-#include "lighting/display.h"
+#include "display/display.h"
 #include "protocol/log.h"
 #include "protocol/profiles.h"
 #include "protocol/signals.h"

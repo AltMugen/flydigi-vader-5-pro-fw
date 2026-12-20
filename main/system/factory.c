@@ -1,5 +1,5 @@
 #include "scheduler.h"
-#include "lighting/indication.h"
+#include "display/indication.h"
 #include "factory.h"
 #include "settings.h"
 #include "status.h"

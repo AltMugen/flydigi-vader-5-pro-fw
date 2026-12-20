@@ -8,7 +8,7 @@
 #include "driver/pins.h"
 #include "haptics/motor.h"
 #include "haptics/pulse.h"
-#include "lighting/indication.h"
+#include "display/indication.h"
 #include "protocol/output.h"
 #include "storage/sleep.h"
 
