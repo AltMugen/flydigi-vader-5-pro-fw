@@ -7,6 +7,7 @@
 #include "protocol/command.h"
 #include "protocol/transport.h"
 #include "system/change_queue.h"
+#include "system/modes.h"
 #include "system/settings.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -23,8 +24,8 @@ enum {
 
 enum { PAGE_SIZE = REPORT_SIZE - 12 };
 /* The first payload byte of PROFILE_READ and of PROFILE_WRITE. */
-enum { READ_PAGE, READ_DIGEST };
-enum {
+typedef enum { READ_PAGE, READ_DIGEST } ReadOp;
+typedef enum {
     BEGIN,
     WRITE,
     COMMIT,
@@ -32,7 +33,11 @@ enum {
     BEGIN_DELTA = 0x10,
     SPLICE,
     NO_OPERATION = 0x100 /* not a byte: stands for an empty payload */
-};
+} WriteOp;
+
+/* PROFILE_LIST and PROFILE_SELECT answer with a slot number, the CRC16 of
+ * each slot's mapping and the CRC16 of the global settings. */
+enum { CHECKSUM_LIST_SIZE = 1 + 2 * SLOT_COUNT + 2 };
 
 /* What set_snapshot() is told to wait before a committed block goes to flash. */
 enum { SAVE_DELAY = 10000 };
@@ -77,7 +82,7 @@ static PROFILE_BUFFER bool notice_pending;
 typedef struct __attribute__((packed)) {
     uint8_t sync[2];
     uint8_t command;
-    uint8_t op;
+    uint8_t op;     /* ReadOp or WriteOp */
     uint8_t status; /* ReplyStatus */
     uint8_t kind;   /* CurrentRecord */
     uint8_t slot;
@@ -101,7 +106,7 @@ _Static_assert(offsetof(ProfileReply, page.bytes) == 11 && offsetof(ProfileReply
                "profile reply fields");
 
 /* Fills what every A3 and A4 reply shares. finish_frame() closes it. */
-static ProfileReply *start_reply(uint8_t *frame, uint8_t command, uint8_t op, uint8_t status,
+static ProfileReply *start_reply(uint8_t *frame, uint8_t command, uint8_t op, ReplyStatus status,
                                  uint8_t kind, uint16_t size)
 {
     ProfileReply *reply = (ProfileReply *)frame;
@@ -115,7 +120,7 @@ static ProfileReply *start_reply(uint8_t *frame, uint8_t command, uint8_t op, ui
     return reply;
 }
 
-static void profile_ack(uint8_t op, uint8_t status, uint8_t kind, uint16_t size, uint32_t crc,
+static void profile_ack(WriteOp op, ReplyStatus status, uint8_t kind, uint16_t size, uint32_t crc,
                         uint8_t *reply)
 {
     ProfileReply *ack = start_reply(reply, PROFILE_WRITE, op, status, kind, size);
@@ -124,7 +129,7 @@ static void profile_ack(uint8_t op, uint8_t status, uint8_t kind, uint16_t size,
 }
 
 /* Drops the transfer in progress and tells the host why. */
-static int fail_upload(uint8_t op, uint8_t status, uint8_t kind, uint16_t size, uint32_t crc,
+static int fail_upload(WriteOp op, ReplyStatus status, uint8_t kind, uint16_t size, uint32_t crc,
                        uint8_t *reply)
 {
     upload.mode = UPLOAD_IDLE;
@@ -134,29 +139,23 @@ static int fail_upload(uint8_t op, uint8_t status, uint8_t kind, uint16_t size, 
 
 static int profile_reset(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (!size) {
-        build_reply(PROFILE_RESET, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
+    if (!size)
+        return reply_status(PROFILE_RESET, REPLY_BAD_LENGTH, reply);
     if (data[0] >= 0xfe)
         request_reset(data[0]);
     else
         request_record_reset(data[0]);
     trace_log("mbx U AF id=%02X post", data[0]);
-    build_reply(PROFILE_RESET, 0, NULL, 0, reply);
-    return REPORT_SIZE;
+    return reply_status(PROFILE_RESET, REPLY_OK, reply);
 }
 
 static int profile_save(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (size < 2) {
-        build_reply(PROFILE_SAVE, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
+    if (size < 2)
+        return reply_status(PROFILE_SAVE, REPLY_BAD_LENGTH, reply);
     request_save(data[0], data[1]);
     trace_log("mbx U A7 type=%u id=%02X post", data[0], data[1]);
-    build_reply(PROFILE_SAVE, 0, NULL, 0, reply);
-    return REPORT_SIZE;
+    return reply_status(PROFILE_SAVE, REPLY_OK, reply);
 }
 
 static uint16_t slot_crc(uint8_t slot)
@@ -167,11 +166,11 @@ static uint16_t slot_crc(uint8_t slot)
     return 0;
 }
 
-static uint8_t profile_checksums(uint8_t selected, uint8_t *out, uint16_t *size)
+static void profile_checksums(uint8_t selected, uint8_t out[CHECKSUM_LIST_SIZE])
 {
-    memset(out, 0, 11);
+    memset(out, 0, CHECKSUM_LIST_SIZE);
     out[0] = selected;
-    for (uint8_t slot = 0; slot < 4; ++slot) {
+    for (uint8_t slot = 0; slot < SLOT_COUNT; ++slot) {
         uint16_t crc = slot_crc(slot);
         out[1 + 2 * slot] = crc;
         out[2 + 2 * slot] = crc >> 8;
@@ -183,26 +182,13 @@ static uint8_t profile_checksums(uint8_t selected, uint8_t *out, uint16_t *size)
     uint16_t crc = crc16(bytes, sizeof(bytes));
     out[9] = crc;
     out[10] = crc >> 8;
-    *size = 11;
-    return 0;
 }
 
 static void profile_reply(uint8_t *reply)
 {
-    uint16_t size = 0;
-    uint8_t checksums[11];
-    uint8_t slot = settings()->slot;
-    uint8_t result = profile_checksums(slot, checksums, &size);
-    uint8_t status = 0;
-    uint8_t length = 0;
-    uint8_t *payload = NULL;
-    if (result == 0 && size) {
-        payload = checksums;
-        length = size;
-    } else {
-        status = 4;
-    }
-    build_reply(PROFILE_LIST, status, payload, length, reply);
+    uint8_t checksums[CHECKSUM_LIST_SIZE];
+    profile_checksums(settings()->slot, checksums);
+    build_reply(PROFILE_LIST, REPLY_OK, checksums, sizeof(checksums), reply);
 }
 
 static int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
@@ -211,40 +197,26 @@ static int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t 
     return REPORT_SIZE;
 }
 
-static int switch_reply(const char *message, uint8_t slot, const uint8_t *checksums, uint8_t size,
-                        uint8_t *reply)
-{
-    trace_log(message, slot);
-    build_reply(PROFILE_SELECT, 0, checksums, size, reply);
-    return REPORT_SIZE;
-}
-
 static int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    uint16_t length = 0;
-    uint8_t checksums[11];
-    if (!size) {
-        build_reply(PROFILE_SELECT, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
-    if (data[0] >= 4) {
-        build_reply(PROFILE_SELECT, 1, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
+    uint8_t checksums[CHECKSUM_LIST_SIZE];
+    if (!size)
+        return reply_status(PROFILE_SELECT, REPLY_BAD_LENGTH, reply);
+    if (data[0] >= SLOT_COUNT)
+        return reply_status(PROFILE_SELECT, REPLY_BAD_VALUE, reply);
     uint8_t current = settings()->slot;
     uint8_t slot = data[0];
-    uint8_t result = profile_checksums(slot, checksums, &length);
-    if (!result && length) {
-        if (slot == current)
-            return switch_reply("mbx U A2 s%u skip", slot, checksums, length, reply);
+    profile_checksums(slot, checksums);
+    if (slot == current) {
+        trace_log("mbx U A2 s%u skip", slot);
+    } else {
         request_slot(0, slot);
-        return switch_reply("mbx U A2 s%u post", slot, checksums, length, reply);
+        trace_log("mbx U A2 s%u post", slot);
     }
-    build_reply(PROFILE_SELECT, 4, NULL, 0, reply);
-    return REPORT_SIZE;
+    return reply_data(PROFILE_SELECT, checksums, sizeof(checksums), reply);
 }
 
-static int valid_transfer(uint8_t kind, unsigned length)
+static bool valid_transfer(uint8_t kind, unsigned length)
 {
     return (kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING) && length &&
            length <= sizeof(upload.data);
@@ -302,7 +274,7 @@ static int begin_upload(const BeginRequest *request, uint8_t *reply)
     uint32_t crc = request->crc;
     uint8_t kind = request->kind;
     if (!valid_transfer(kind, length))
-        return fail_upload(BEGIN, 1, kind, 0, 0, reply);
+        return fail_upload(BEGIN, REPLY_BAD_VALUE, kind, 0, 0, reply);
     upload.mode = UPLOAD_FULL;
     upload.kind = kind;
     upload.used = 0;
@@ -310,7 +282,7 @@ static int begin_upload(const BeginRequest *request, uint8_t *reply)
     upload.expected_crc = crc;
     memset(upload.data, 0, length);
     trace_log("mbx U A4full r%u len=%u", kind, length);
-    profile_ack(BEGIN, 0, kind, length, crc, reply);
+    profile_ack(BEGIN, REPLY_OK, kind, length, crc, reply);
     return REPORT_SIZE;
 }
 
@@ -323,13 +295,13 @@ static int write_chunk(const ChunkRequest *request, uint8_t size, uint8_t *reply
     uint8_t count = request->count < available ? request->count : available;
     if ((unsigned)offset + count > upload.expected_size ||
         (unsigned)offset + count > sizeof(upload.data))
-        return fail_upload(WRITE, 2, upload.kind, upload.used, 0, reply);
+        return fail_upload(WRITE, REPLY_BAD_LENGTH, upload.kind, upload.used, 0, reply);
     if (count)
         memcpy(upload.data + offset, request->bytes, count);
     uint16_t end = offset + count;
     if (end > upload.used)
         upload.used = end;
-    profile_ack(WRITE, 0, upload.kind, upload.used, 0, reply);
+    profile_ack(WRITE, REPLY_OK, upload.kind, upload.used, 0, reply);
     return REPORT_SIZE;
 }
 
@@ -344,18 +316,18 @@ static int begin_delta(const DeltaRequest *request, uint8_t *reply)
     uint16_t length = request->size;
     uint32_t crc = request->crc;
     if (kind != CURRENT_MAPPING || !length || length > sizeof(upload.data))
-        return fail_upload(BEGIN_DELTA, 1, kind, 0, 0, reply);
+        return fail_upload(BEGIN_DELTA, REPLY_BAD_VALUE, kind, 0, 0, reply);
     uint16_t current = get_snapshot(kind, upload.data, sizeof(upload.data));
     uint32_t actual = crc32(upload.data, current);
     if (!current || base_size != current || base_crc != actual)
-        return fail_upload(BEGIN_DELTA, 1, kind, current, actual, reply);
+        return fail_upload(BEGIN_DELTA, REPLY_BAD_VALUE, kind, current, actual, reply);
     upload.mode = UPLOAD_DELTA;
     upload.kind = kind;
     upload.used = base_size;
     upload.expected_size = length;
     upload.expected_crc = crc;
     trace_log("mbx U A4delta r%u %u>%u", kind, base_size, length);
-    profile_ack(BEGIN_DELTA, 0, kind, base_size, base_crc, reply);
+    profile_ack(BEGIN_DELTA, REPLY_OK, kind, base_size, base_crc, reply);
     return REPORT_SIZE;
 }
 
@@ -386,8 +358,9 @@ static int splice(const SpliceRequest *request, uint8_t size, uint8_t *reply)
     uint8_t count = request->count < available ? request->count : available;
     if (!splice_bytes(upload.data, &upload.used, sizeof(upload.data), request->offset,
                       request->remove, request->bytes, count))
-        return fail_upload(SPLICE, 2, upload.kind, upload.used, 0, reply);
-    ProfileReply *ack = start_reply(reply, PROFILE_WRITE, SPLICE, 0, upload.kind, upload.used);
+        return fail_upload(SPLICE, REPLY_BAD_LENGTH, upload.kind, upload.used, 0, reply);
+    ProfileReply *ack =
+        start_reply(reply, PROFILE_WRITE, SPLICE, REPLY_OK, upload.kind, upload.used);
     ack->sum.offset = request->offset;
     finish_frame(reply);
     return REPORT_SIZE;
@@ -403,18 +376,18 @@ static int commit_upload(const CommitRequest *request, uint8_t *reply)
     uint8_t kind = upload.kind;
     if (length != upload.expected_size || crc != upload.expected_crc || length != upload.used ||
         crc != actual)
-        return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
+        return fail_upload(COMMIT, REPLY_FAILED, kind, upload.used, actual, reply);
     if (set_snapshot(kind, upload.data, length, SAVE_DELAY))
-        return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
+        return fail_upload(COMMIT, REPLY_FAILED, kind, upload.used, actual, reply);
     upload.mode = UPLOAD_IDLE;
-    profile_ack(COMMIT, 0, kind, length, crc, reply);
+    profile_ack(COMMIT, REPLY_OK, kind, length, crc, reply);
     return REPORT_SIZE;
 }
 
 static int abort_upload(uint8_t *reply)
 {
     upload.mode = UPLOAD_IDLE;
-    profile_ack(ABORT, 0, 0, 0, 0, reply);
+    profile_ack(ABORT, REPLY_OK, 0, 0, 0, reply);
     return REPORT_SIZE;
 }
 
@@ -452,12 +425,11 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         default:
             break;
     }
-    build_reply(PROFILE_WRITE, 2, NULL, 0, reply);
-    return REPORT_SIZE;
+    return reply_status(PROFILE_WRITE, REPLY_BAD_LENGTH, reply);
 }
 
-static void send_page(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t total, uint8_t index,
-                      const uint8_t *data, uint8_t count)
+static void send_page(uint8_t *reply, ReplyStatus error, uint8_t kind, uint16_t total,
+                      uint8_t index, const uint8_t *data, uint8_t count)
 {
     ProfileReply *page = start_reply(reply, PROFILE_READ, READ_PAGE, error, kind, total);
     page->page.index = index;
@@ -467,7 +439,8 @@ static void send_page(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t tota
     finish_frame(reply);
 }
 
-static void send_digest(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t total, uint32_t crc)
+static void send_digest(uint8_t *reply, ReplyStatus error, uint8_t kind, uint16_t total,
+                        uint32_t crc)
 {
     ProfileReply *digest = start_reply(reply, PROFILE_READ, READ_DIGEST, error, kind, total);
     digest->sum.crc = crc;
@@ -493,20 +466,20 @@ static void read_digest(const uint8_t *data, uint8_t *reply)
     uint8_t kind = data[1];
     uint16_t total = refresh(kind);
     if (!total) {
-        send_digest(reply, 4, kind, 0, 0);
+        send_digest(reply, REPLY_FAILED, kind, 0, 0);
         return;
     }
     uint32_t crc = crc32(read_cache.data, total);
-    send_digest(reply, 0, kind, total, crc);
+    send_digest(reply, REPLY_OK, kind, total, crc);
 }
 
 /* Page zero starts a new snapshot. Later pages read the same copy. */
-static int ensure_snapshot(uint8_t kind, uint8_t index)
+static bool ensure_snapshot(uint8_t kind, uint8_t index)
 {
     if (!index || !read_cache.valid || read_cache.kind != kind)
         return refresh(kind) != 0;
 
-    return 1;
+    return true;
 }
 
 static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
@@ -519,27 +492,26 @@ static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t 
             count = PAGE_SIZE;
 
         if (!ensure_snapshot(kind, index)) {
-            send_page(reply, 4, kind, 0, index, NULL, 0);
+            send_page(reply, REPLY_FAILED, kind, 0, index, NULL, 0);
             return REPORT_SIZE;
         }
         uint16_t total = read_cache.size;
         uint16_t offset = index * count;
         if (offset >= total) {
-            send_page(reply, 2, kind, total, index, NULL, 0);
+            send_page(reply, REPLY_BAD_LENGTH, kind, total, index, NULL, 0);
             return REPORT_SIZE;
         }
         uint16_t remaining = total - offset;
         if (count > remaining)
             count = remaining;
-        send_page(reply, 0, kind, total, index, read_cache.data + offset, count);
+        send_page(reply, REPLY_OK, kind, total, index, read_cache.data + offset, count);
         return REPORT_SIZE;
     }
     if (size == 2 && data[0] == READ_DIGEST) {
         read_digest(data, reply);
         return REPORT_SIZE;
     }
-    build_reply(PROFILE_READ, 2, NULL, 0, reply);
-    return REPORT_SIZE;
+    return reply_status(PROFILE_READ, REPLY_BAD_LENGTH, reply);
 }
 
 void register_profile_commands(void)
