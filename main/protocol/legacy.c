@@ -213,9 +213,7 @@ void trace_output(const char *format, ...)
 void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t size)
 {
     memset(frame, 0, REPORT_SIZE);
-    frame[0] = 0x5a;
-    frame[1] = 0xa5;
-    frame[2] = command;
+    start_frame(frame, command);
     frame[3] = size;
     if (payload && size)
         memcpy(frame + 4, payload, size > MAX_REQUEST ? MAX_REQUEST : size);
@@ -460,7 +458,7 @@ int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigne
 {
     if (!request || size < 4 || !reply || capacity < REPORT_SIZE)
         return 0;
-    if (request[0] != 0x5a || request[1] != 0xa5)
+    if (!has_sync(request))
         return 0;
 
     uint8_t cmd = request[2];

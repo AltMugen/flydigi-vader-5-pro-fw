@@ -37,9 +37,7 @@ static uint8_t resolution(void)
 void send_pairing_request(void)
 {
     uint8_t frame[REPORT_SIZE] = {0};
-    frame[0] = 0x5a;
-    frame[1] = 0xa5;
-    frame[2] = CMD_INPUT;
+    start_frame(frame, CMD_INPUT);
     frame[3] = INPUT_FORGET_PEER;
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
     queue_priority(frame);
@@ -48,9 +46,7 @@ void send_pairing_request(void)
 void send_resolution(void)
 {
     uint8_t frame[REPORT_SIZE] = {0};
-    frame[0] = 0x5a;
-    frame[1] = 0xa5;
-    frame[2] = CMD_INPUT;
+    start_frame(frame, CMD_INPUT);
     frame[3] = INPUT_STICK_BITS;
     frame[4] = resolution();
     frame[REPORT_SIZE - 1] = frame_checksum(frame);

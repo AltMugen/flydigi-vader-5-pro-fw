@@ -26,9 +26,7 @@ void send_notice(void)
         return;
     const char *message = messages[read_index];
     uint8_t frame[REPORT_SIZE] = {0};
-    frame[0] = 0x5a;
-    frame[1] = 0xa5;
-    frame[2] = 0x21;
+    start_frame(frame, 0x21);
     frame[3] = 1;
     size_t length = strlen(message);
     if (length > MAX_REPLY)

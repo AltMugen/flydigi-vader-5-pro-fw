@@ -1,3 +1,4 @@
+#include "command.h"
 #include "dock_internal.h"
 #include "checksum.h"
 #include "driver/serial.h"
@@ -50,9 +51,7 @@ void dock_serial_init(void)
 void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t length)
 {
     uint8_t message[64];
-    message[0] = 0x5a;
-    message[1] = 0xa5;
-    message[2] = command;
+    start_frame(message, command);
     message[3] = length + 2;
     memcpy(message + 4, data, length);
     message[length + 4] = sum_bytes(message + 2, length + 2);

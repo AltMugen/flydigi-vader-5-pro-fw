@@ -1,3 +1,4 @@
+#include "protocol/command.h"
 #include "startup/interrupts.h"
 #include "serial.h"
 #include "delay.h"
@@ -107,7 +108,7 @@ void USART1_IRQHandler(void)
         uint16_t count = sizeof rx - DMA1_Channel5->CNDTR;
         if (count >= 4) {
             for (uint16_t i = 0; (uint16_t)(i + 4) <= count; ++i) {
-                if (rx[i] == 0x5a && rx[i + 1] == 0xa5) {
+                if (has_sync(rx + i)) {
                     uint16_t length = rx[i + 3] + 3;
                     if (length > sizeof frame || (uint16_t)(i + length) > count)
                         break;

@@ -25,7 +25,7 @@ static inline uint8_t checksum(const uint8_t *bytes, uint8_t length)
 
 static int valid(const uint8_t *frame)
 {
-    if (frame[0] != 0x5a || frame[1] != 0xa5 || frame[3] != REPORT_SIZE)
+    if (!has_sync(frame) || frame[3] != REPORT_SIZE)
         return 0;
     if (checksum(frame + 2, REPORT_SIZE - 3) != frame[REPORT_SIZE - 1])
         return 0;
@@ -56,7 +56,7 @@ static int upload_chunks(const uint8_t *data, uint16_t length, uint8_t command)
             uint16_t size = length - offset;
             if (size > CHUNK_SIZE)
                 size = CHUNK_SIZE;
-            uint8_t tx[REPORT_SIZE] = {0x5a, 0xa5, command, REPORT_SIZE};
+            uint8_t tx[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, command, REPORT_SIZE};
             uint8_t rx[REPORT_SIZE];
             tx[4] = index;
             tx[5] = count;
@@ -82,9 +82,7 @@ int identify_board(const uint8_t *version, BoardIdentity *identity, uint8_t mode
         return 0;
     uint8_t tx[REPORT_SIZE] = {0};
     uint8_t rx[REPORT_SIZE];
-    tx[0] = 0x5a;
-    tx[1] = 0xa5;
-    tx[2] = IDENTIFY;
+    start_frame(tx, IDENTIFY);
     tx[3] = REPORT_SIZE;
     if (version) {
         tx[4] = version[0];
@@ -120,9 +118,7 @@ int board_select(uint8_t mode, uint8_t action, const void *serial, uint8_t lengt
     uint8_t tx[REPORT_SIZE];
     memset(tx, 0, sizeof tx);
     uint8_t rx[REPORT_SIZE];
-    tx[0] = 0x5a;
-    tx[1] = 0xa5;
-    tx[2] = SELECT;
+    start_frame(tx, SELECT);
     tx[3] = REPORT_SIZE;
     tx[4] = mode;
     tx[5] = action;
@@ -134,7 +130,7 @@ int board_select(uint8_t mode, uint8_t action, const void *serial, uint8_t lengt
 
 int board_pair(uint8_t action)
 {
-    uint8_t tx[REPORT_SIZE] = {0x5a, 0xa5, PAIR, REPORT_SIZE, action};
+    uint8_t tx[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, PAIR, REPORT_SIZE, action};
     uint8_t rx[REPORT_SIZE];
     transfer(tx, rx);
     if (!valid(rx) || rx[2] != PAIR)
@@ -148,9 +144,7 @@ int board_display(const BoardDisplay *display)
     uint8_t ok = 0;
     if (!display || display->enabled > 1)
         return 0;
-    tx[0] = 0x5a;
-    tx[1] = 0xa5;
-    tx[2] = DISPLAY;
+    start_frame(tx, DISPLAY);
     tx[3] = REPORT_SIZE;
     memcpy(tx + 4, display, sizeof *display);
     transfer(tx, rx);
@@ -166,9 +160,7 @@ int board_exchange(const CompanionOutput *output, BoardReport *report, uint8_t s
     uint8_t tx[REPORT_SIZE], rx[REPORT_SIZE];
     if (output) {
         memset(tx, 0, sizeof tx);
-        tx[0] = 0x5a;
-        tx[1] = 0xa5;
-        tx[2] = EXCHANGE;
+        start_frame(tx, EXCHANGE);
         tx[3] = REPORT_SIZE;
         memcpy(tx + 4, output, sizeof *output);
         transfer(tx, rx);

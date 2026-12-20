@@ -143,9 +143,7 @@ uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
         report.system_keys = kb->system_keys;
 
     memset(frame, 0, REPORT_SIZE);
-    frame[0] = 0x5a;
-    frame[1] = 0xa5;
-    frame[2] = CMD_INPUT;
+    start_frame(frame, CMD_INPUT);
     memcpy(frame + 3, &report, sizeof(report));
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
     return 1;
@@ -168,9 +166,7 @@ uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
     int16_t rx = (int16_t)(raw ? inputs->axes.rx : controls->sticks[2]);
     int16_t ry = (int16_t)(raw ? inputs->axes.ry : controls->sticks[3]);
     memset(frame, 0, REPORT_SIZE);
-    frame[0] = 0x5a;
-    frame[1] = 0xa5;
-    frame[2] = CMD_DINPUT;
+    start_frame(frame, CMD_DINPUT);
     frame[3] = lx;
     frame[4] = (uint16_t)lx >> 8;
     frame[5] = ly;

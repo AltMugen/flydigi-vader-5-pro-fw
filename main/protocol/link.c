@@ -39,7 +39,7 @@ int poll_frame(uint8_t *out)
     int received = read_frame(frame);
     if (!received)
         return 0;
-    if (frame[0] == 0x5a && frame[1] == 0xa5) {
+    if (has_sync(frame)) {
         if (frame[2] == CMD_DINPUT) {
             discard_frame();
             return 0;

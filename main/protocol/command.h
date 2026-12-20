@@ -1,9 +1,25 @@
 #ifndef MAIN_COMMAND_H
 #define MAIN_COMMAND_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
+/* Every frame between the MCUs and to the host starts with two sync bytes
+ * and the command. Most are REPORT_SIZE long and end with a checksum. */
+enum { SYNC_FIRST = 0x5a, SYNC_SECOND = 0xa5 };
 enum { REPORT_SIZE = 32, MAX_REQUEST = 27, MAX_REPLY = 26 };
+
+static inline bool has_sync(const uint8_t *frame)
+{
+    return frame[0] == SYNC_FIRST && frame[1] == SYNC_SECOND;
+}
+
+static inline void start_frame(uint8_t *frame, uint8_t command)
+{
+    frame[0] = SYNC_FIRST;
+    frame[1] = SYNC_SECOND;
+    frame[2] = command;
+}
 
 static inline uint8_t frame_checksum(const uint8_t *frame)
 {

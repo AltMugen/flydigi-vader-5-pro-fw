@@ -20,7 +20,7 @@ void register_command(uint8_t command, CommandHandler handler)
 
 int dispatch_command(const uint8_t *request, uint8_t *reply)
 {
-    if (request[0] != 0x5a || request[1] != 0xa5)
+    if (!has_sync(request))
         return 0;
     if (request[2] >= 0x30 && request[2] <= 0x3d)
         return handle_legacy(request, REPORT_SIZE, reply, REPORT_SIZE) ? REPORT_SIZE : 0;

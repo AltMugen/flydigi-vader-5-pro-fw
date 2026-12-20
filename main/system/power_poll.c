@@ -28,8 +28,8 @@ static int read_wake_frames(uint8_t *version)
         int ok = peek_frame(frame);
         if (!ok)
             break;
-        if (frame[0] == 0x5a && frame[1] == 0xa5 && frame[2] == CMD_INPUT &&
-            frame[3] == INPUT_LINK_STATUS && (frame[6] || frame[7])) {
+        if (has_sync(frame) && frame[2] == CMD_INPUT && frame[3] == INPUT_LINK_STATUS &&
+            (frame[6] || frame[7])) {
             found = ok;
             if (version)
                 memcpy(version, frame + 6, 2);
@@ -88,15 +88,13 @@ int shutdown_poll(void)
 int wake_poll(void)
 {
     uint8_t request[6];
-    request[0] = 0x5a;
-    request[1] = 0xa5;
-    request[2] = 8;
+    start_frame(request, 8);
     request[3] = 2;
     request[4] = 1;
     uint8_t reply[32];
     request[5] = wake_checksum(request + 2, 3);
     wake_exchange(request, sizeof request, reply, 7, 10000);
-    if (reply[0] != 0x5a || reply[1] != 0xa5 || reply[2] != 8)
+    if (!has_sync(reply) || reply[2] != 8)
         return 0;
     uint8_t length = reply[3];
     uint16_t total = length + 4;

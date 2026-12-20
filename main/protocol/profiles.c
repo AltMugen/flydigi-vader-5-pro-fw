@@ -55,9 +55,7 @@ static void profile_ack(uint8_t op, uint8_t status, uint8_t kind, uint16_t size,
                         uint8_t *reply)
 {
     memset(reply, 0, REPORT_SIZE);
-    reply[0] = 0x5a;
-    reply[1] = 0xa5;
-    reply[2] = PROFILE_WRITE;
+    start_frame(reply, PROFILE_WRITE);
     reply[3] = op;
     reply[4] = status;
     reply[5] = kind;
@@ -324,9 +322,7 @@ static void send_page(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t tota
 {
     uint8_t slot = settings()->slot;
     memset(reply, 0, REPORT_SIZE);
-    reply[0] = 0x5a;
-    reply[1] = 0xa5;
-    reply[2] = PROFILE_READ;
+    start_frame(reply, PROFILE_READ);
     reply[3] = 0;
     reply[4] = error;
     reply[5] = kind;
@@ -344,9 +340,7 @@ static void send_digest(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t to
 {
     uint8_t slot = settings()->slot;
     memset(reply, 0, REPORT_SIZE);
-    reply[0] = 0x5a;
-    reply[1] = 0xa5;
-    reply[2] = PROFILE_READ;
+    start_frame(reply, PROFILE_READ);
     reply[3] = 1;
     reply[4] = error;
     reply[5] = kind;

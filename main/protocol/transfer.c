@@ -22,9 +22,7 @@ static void build_chunk(uint8_t *frame, uint8_t id, uint16_t index, const uint8_
                         uint8_t length)
 {
     memset(frame, 0, REPORT_SIZE);
-    frame[0] = 0x5a;
-    frame[1] = 0xa5;
-    frame[2] = 0x39;
+    start_frame(frame, 0x39);
     frame[3] = 3 + length;
     frame[4] = id;
     frame[5] = index;

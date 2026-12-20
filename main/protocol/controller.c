@@ -75,7 +75,7 @@ static void update_output(Inputs *inputs)
 
 static int has_header(const uint8_t *frame)
 {
-    return frame[0] == 0x5a && frame[1] == 0xa5;
+    return has_sync(frame);
 }
 
 static bool needs_reply(const uint8_t *frame)

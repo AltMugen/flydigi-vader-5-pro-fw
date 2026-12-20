@@ -98,7 +98,7 @@ void uart3_set_callback(ReceiveCallback callback)
 static inline int find_header(void)
 {
     for (uint16_t i = 0; i < sizeof rx - REPORT_SIZE; ++i) {
-        if (rx[i] == 0x5a && rx[i + 1] == 0xa5)
+        if (has_sync(rx + i))
             return i;
     }
     return -1;
