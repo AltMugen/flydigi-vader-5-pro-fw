@@ -14,7 +14,7 @@ static void refresh_stream_gains(void)
 static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *data, uint8_t size)
 {
     if (side > 1)
-        return -1;
+        return HAPTIC_BAD_CHANNEL;
     if (grip) {
         GripChannel *channel = &engine.grip[side];
         switch (mode) {
@@ -23,25 +23,25 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
                 break;
             case GRIP_WAVE:
                 if (size < 1)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 channel->mode = GRIP_WAVE;
                 channel->gain = data[0];
                 break;
             case GRIP_STREAM:
                 if (!grip_stream)
-                    return -4;
+                    return HAPTIC_UNAVAILABLE;
                 if (size < 2)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 channel->mode = GRIP_STREAM;
                 channel->gain = 64;
                 channel->flags = data[1];
                 refresh_stream_gains();
                 break;
             default:
-                return -2;
+                return HAPTIC_BAD_MODE;
         }
         set_grip_mode(side, mode);
-        return 0;
+        return HAPTIC_OK;
     }
     TriggerChannel *channel = &engine.trigger[side];
     switch (mode) {
@@ -51,7 +51,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             break;
         case TRIGGER_PROGRAM: {
             if (size < 10)
-                return -3;
+                return HAPTIC_TOO_SHORT;
             channel->mode = TRIGGER_PROGRAM;
             TriggerProgram program = {0};
             program.type = data[0];
@@ -72,7 +72,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
         }
         case TRIGGER_WAVE:
             if (size < 3)
-                return -3;
+                return HAPTIC_TOO_SHORT;
             channel->mode = TRIGGER_WAVE;
             memcpy(channel->parameters, data, 2);
             channel->threshold = data[2];
@@ -80,7 +80,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             break;
         case TRIGGER_STREAM:
             if (size < 2)
-                return -3;
+                return HAPTIC_TOO_SHORT;
             channel->mode = TRIGGER_STREAM;
             channel->start = 6;
             channel->gain = 64;
@@ -92,7 +92,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             break;
         case TRIGGER_EFFECT: {
             if (size < 4)
-                return -3;
+                return HAPTIC_TOO_SHORT;
             int result = select_effect(side, data[0], data[1], data[2], data[3]);
             if (result)
                 return result;
@@ -101,10 +101,10 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             break;
         }
         default:
-            return -2;
+            return HAPTIC_BAD_MODE;
     }
     enable_trigger_stream(side, mode == TRIGGER_STREAM);
-    return 0;
+    return HAPTIC_OK;
 }
 
 static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters,
@@ -113,7 +113,7 @@ static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *par
     uint8_t grip = (channel & 0xf0) == HAPTIC_GRIP;
     uint8_t side = channel & 0xf;
     if (!grip && (channel & 0xf0))
-        return -1;
+        return HAPTIC_BAD_CHANNEL;
     int result;
     if (side == HAPTIC_BOTH) {
         result = set_channel(0, grip, mode, parameters, size);
@@ -123,12 +123,12 @@ static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *par
         if (result)
             return result;
         refresh_stream_gains();
-        return 0;
+        return HAPTIC_OK;
     }
     if (side <= 1) {
         result = set_channel(side, grip, mode, parameters, size);
     } else {
-        return -1;
+        return HAPTIC_BAD_CHANNEL;
     }
     if (!result)
         refresh_stream_gains();
@@ -138,7 +138,7 @@ static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *par
 static inline int apply_grip(uint8_t side, const HapticProfile *profile)
 {
     if (side > HAPTIC_RIGHT || !profile)
-        return -1;
+        return HAPTIC_BAD_CHANNEL;
 
     uint8_t target = side ? HAPTIC_GRIP | HAPTIC_RIGHT : HAPTIC_GRIP | HAPTIC_LEFT;
     uint8_t mode;

@@ -42,7 +42,7 @@ static int apply_preset(uint8_t side, const HapticProfile *profile)
 static inline int apply_trigger(uint8_t side, const HapticProfile *profile)
 {
     if (side > HAPTIC_RIGHT || !profile)
-        return -1;
+        return HAPTIC_BAD_CHANNEL;
 
     if (custom_trigger[side]) {
         const TriggerEffect *effect = &overrides.triggers[side];

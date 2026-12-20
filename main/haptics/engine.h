@@ -7,6 +7,17 @@
 enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };
 enum { UPDATE_TRIGGERS = 1, UPDATE_GRIPS = 2, UPDATE_ALL = 0xff };
 
+/* Why an effect was not taken. The functions that give one return int, as
+ * select_effect() does, and the host's trace prints the number. */
+typedef enum {
+    HAPTIC_OK = 0,
+    HAPTIC_BAD_CHANNEL = -1, /* no such motor, or no command to read one from */
+    HAPTIC_BAD_MODE = -2,    /* the channel has no such mode, or it cannot be an override */
+    HAPTIC_TOO_SHORT = -3,   /* the mode needs more parameter bytes than came */
+    HAPTIC_UNAVAILABLE = -4, /* no grip stream in this build, or no such storage area */
+    HAPTIC_NOT_STORED = -5   /* a mode a profile cannot keep */
+} HapticError;
+
 void haptics_init(void);
 /* active: a host is using the controller. Without one nothing plays and a
  * pulse that was running or requested is dropped. */

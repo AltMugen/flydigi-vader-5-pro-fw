@@ -14,14 +14,14 @@ static inline int check_mode(uint8_t channel, uint8_t mode, uint8_t length)
                 break;
             case GRIP_WAVE:
                 if (length < 1)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 break;
             case GRIP_STREAM:
                 if (length < 2)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 break;
             default:
-                return -2;
+                return HAPTIC_BAD_MODE;
         }
     } else {
         switch (mode) {
@@ -29,31 +29,31 @@ static inline int check_mode(uint8_t channel, uint8_t mode, uint8_t length)
                 break;
             case TRIGGER_PROGRAM:
                 if (length < 10)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 break;
             case TRIGGER_WAVE:
                 if (length < 3)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 break;
             case TRIGGER_STREAM:
                 if (length < 2)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 break;
             case TRIGGER_EFFECT:
                 if (length < 4)
-                    return -3;
+                    return HAPTIC_TOO_SHORT;
                 break;
             default:
-                return -2;
+                return HAPTIC_BAD_MODE;
         }
     }
-    return 0;
+    return HAPTIC_OK;
 }
 
 int motor_control(const uint8_t *data, uint8_t size)
 {
     if (!data || size < 3)
-        return -1;
+        return HAPTIC_BAD_CHANNEL;
     uint8_t area = data[0], channel = data[1], mode = data[2];
     const uint8_t *parameters = size > 3 ? data + 3 : NULL;
     uint8_t length = size - 3;
@@ -63,7 +63,7 @@ int motor_control(const uint8_t *data, uint8_t size)
     if (area == 1)
         return override_effect(channel, mode, parameters, length);
     if (area)
-        return -4;
+        return HAPTIC_UNAVAILABLE;
 
     uint8_t group = (channel & 0xf0) == HAPTIC_GRIP ? UPDATE_GRIPS : UPDATE_TRIGGERS;
     uint8_t side = channel & 15;
@@ -92,7 +92,7 @@ int motor_control(const uint8_t *data, uint8_t size)
                 memcpy(effect->parameters, parameters, bytes);
         }
         if (mode == TRIGGER_STREAM || mode == TRIGGER_EFFECT)
-            return -5;
+            return HAPTIC_NOT_STORED;
     } else {
         for (uint8_t i = 0; i < count; ++i) {
             GripEffect *grip = &profile.grips[sides[i]];
@@ -100,14 +100,14 @@ int motor_control(const uint8_t *data, uint8_t size)
             grip->level = length && parameters ? parameters[0] : 0;
         }
         if (mode == GRIP_STREAM)
-            return -5;
+            return HAPTIC_NOT_STORED;
     }
 
     profile.version = 2;
     profile.reserved = 0;
     save_haptic_profile(&profile);
     refresh_haptics(group);
-    return 0;
+    return HAPTIC_OK;
 }
 
 void timed_motor(const uint8_t *data)

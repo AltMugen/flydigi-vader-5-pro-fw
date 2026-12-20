@@ -76,12 +76,12 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
                 overrides.grips[side].level = 0;
                 load_grip(side, profile);
             }
-            return 0;
+            return HAPTIC_OK;
         }
         if (mode != GRIP_STREAM)
-            return -2;
+            return HAPTIC_BAD_MODE;
         if (!parameters || size < 2)
-            return -3;
+            return HAPTIC_TOO_SHORT;
 
         int result = set_effect(channel, mode, parameters, size);
         if (result)
@@ -93,11 +93,11 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
             overrides.grips[side].mode = mode;
             overrides.grips[side].level = parameters[0];
         }
-        return 0;
+        return HAPTIC_OK;
     }
 
     if (channel >= HAPTIC_GRIP || !select_sides(which, sides, &count))
-        return -1;
+        return HAPTIC_BAD_CHANNEL;
 
     if (!mode) {
         for (uint8_t i = 0; i < count; ++i) {
@@ -108,14 +108,14 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
             memset(effect->parameters, 0, sizeof effect->parameters);
             load_trigger(side, profile);
         }
-        return 0;
+        return HAPTIC_OK;
     }
     if (mode != TRIGGER_STREAM && mode != TRIGGER_EFFECT)
-        return -2;
+        return HAPTIC_BAD_MODE;
     if (mode == TRIGGER_STREAM && (!parameters || size < 2))
-        return -3;
+        return HAPTIC_TOO_SHORT;
     if (mode == TRIGGER_EFFECT && (!parameters || size < 4))
-        return -3;
+        return HAPTIC_TOO_SHORT;
 
     int result = set_effect(channel, mode, parameters, size);
     if (result)
@@ -130,7 +130,7 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
         size_t length = size < sizeof effect->parameters ? size : sizeof effect->parameters;
         memcpy(effect->parameters, parameters, length);
     }
-    return 0;
+    return HAPTIC_OK;
 }
 
 const HapticProfile *haptic_overrides(void)
