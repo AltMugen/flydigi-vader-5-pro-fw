@@ -133,11 +133,13 @@ typedef struct {
     uint8_t valid, size, previous[MAX_REPLY];
 } Subscription;
 
-static Subscription subscriptions[SUBSCRIPTIONS];
-static uint8_t next;
-
-static uint16_t imu_sequence;
-static uint8_t processed_sequence;
+static struct {
+    Subscription subscriptions[SUBSCRIPTIONS];
+    uint8_t next; /* where poll_snapshots() starts its search */
+    /* Counted up each time the snapshot is read. */
+    uint16_t imu_sequence;
+    uint8_t processed_sequence;
+} state;
 
 static CompanionSnapshot companion_snapshot(const Inputs *inputs)
 {
@@ -169,7 +171,7 @@ static uint8_t read_raw_imu(uint8_t *out, uint8_t capacity)
     RawImuSnapshot s = {0};
     if (capacity < sizeof s || !in)
         return 0;
-    s.sequence = imu_sequence++;
+    s.sequence = state.imu_sequence++;
     memcpy(s.gyro, in->gyro, sizeof s.gyro);
     memcpy(s.accel, in->accel, sizeof s.accel);
     memcpy(out, &s, sizeof s);
@@ -255,7 +257,7 @@ static uint8_t read_processed(uint8_t *out, uint8_t capacity)
     memcpy(s.gyro, c->gyro, sizeof s.gyro);
     memcpy(s.accel, c->accel, sizeof s.accel);
     s.valid = (c->axes_valid ? PROCESSED_AXES : 0) | (c->imu_valid ? PROCESSED_IMU : 0);
-    s.sequence = processed_sequence++;
+    s.sequence = state.processed_sequence++;
     memcpy(out, &s, sizeof s);
     return sizeof s;
 }
@@ -435,7 +437,7 @@ uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
     int i = 0;
     int free_slot = -1;
     for (; i < SUBSCRIPTIONS; ++i) {
-        Subscription *s = &subscriptions[i];
+        Subscription *s = &state.subscriptions[i];
         if (s->active && s->group == group) {
             if (!enabled) {
                 s->active = 0;
@@ -454,7 +456,7 @@ uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
     if (free_slot < 0)
         return DIAGNOSTIC_NOT_READY;
 
-    Subscription *s = &subscriptions[free_slot];
+    Subscription *s = &state.subscriptions[free_slot];
     s->active = 1;
     s->group = group;
     s->period = period;
@@ -473,14 +475,14 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
     if (!frame || capacity < REPORT_SIZE)
         return 0;
     for (uint8_t i = 0; i < SUBSCRIPTIONS; ++i) {
-        Subscription *s = &subscriptions[i];
+        Subscription *s = &state.subscriptions[i];
         if (s->active && s->elapsed < s->period)
             ++s->elapsed;
     }
 
     for (uint8_t i = 0; i < SUBSCRIPTIONS; ++i) {
-        uint8_t index = (next + i) % SUBSCRIPTIONS;
-        Subscription *s = &subscriptions[index];
+        uint8_t index = (state.next + i) % SUBSCRIPTIONS;
+        Subscription *s = &state.subscriptions[index];
         if (!s->active || s->elapsed < s->period)
             continue;
 
@@ -502,7 +504,7 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
             memcpy(s->previous, payload + 1, size);
         }
         s->elapsed = 0;
-        next = (index + 1) % SUBSCRIPTIONS;
+        state.next = (index + 1) % SUBSCRIPTIONS;
         if (!changed)
             return 0;
         legacy_frame(frame, CMD_SNAPSHOT, payload, size + 1);
