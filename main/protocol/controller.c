@@ -3,7 +3,7 @@
 #include "companion.h"
 #include "diagnostics.h"
 #include "events.h"
-#include "factory.h"
+#include "protocol/factory_commands.h"
 #include "key_events.h"
 #include "keyboard.h"
 #include "transport.h"

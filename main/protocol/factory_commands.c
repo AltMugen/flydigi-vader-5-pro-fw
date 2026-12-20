@@ -1,5 +1,5 @@
 #include "system/stage.h"
-#include "factory.h"
+#include "protocol/factory_commands.h"
 #include "command.h"
 #include "transport.h"
 #include "protocol/trace.h"

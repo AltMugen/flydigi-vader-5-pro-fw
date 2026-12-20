@@ -4,7 +4,7 @@
 #include "input/buttons.h"
 #include "input/calibration.h"
 #include "input/inputs.h"
-#include "protocol/factory.h"
+#include "protocol/factory_commands.h"
 #include "system/settings.h"
 #include "system/stage.h"
 

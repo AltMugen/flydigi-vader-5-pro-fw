@@ -1,7 +1,7 @@
 #include "reports.h"
 #include "command.h"
 #include "companion.h"
-#include "factory.h"
+#include "protocol/factory_commands.h"
 #include "base/bytes.h"
 #include "input/buttons.h"
 #include "mapping/keys.h"
