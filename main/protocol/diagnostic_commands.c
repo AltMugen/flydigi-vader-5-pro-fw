@@ -8,8 +8,8 @@
 #include "protocol/record_transfer.h"
 #include "protocol/snapshot.h"
 #include "protocol/test_stream.h"
-#include "base/bytes.h"
 #include "system/settings.h"
+#include <stddef.h>
 #include <string.h>
 
 static const char trace_core_inject[] = "CORE inj a%02X op%02X st%02X";
@@ -51,6 +51,29 @@ enum { CORE_SNAPSHOT = 0x80, CORE_INJECT = 0x81, CORE_SUBSCRIBE = 0x82 };
 /* The operations of LEGACY_SYSTEM. */
 enum { SYSTEM_ECHO = 1, SYSTEM_VERSION = 2, SYSTEM_TRACE_FLAGS = 6, SYSTEM_TRACE_SUPPRESSED = 7 };
 
+/* The reply to LEGACY_SYSTEM. It ends after the field that the operation
+ * answers with. */
+typedef struct __attribute__((packed)) {
+    uint8_t op;
+    uint8_t status; /* zero, or DIAGNOSTIC_UNKNOWN */
+    union {
+        uint8_t echo[2];
+        struct __attribute__((packed)) {
+            uint16_t version;
+            uint8_t build_length;
+            char build[BUILD_LENGTH];
+        } firmware;
+        uint16_t trace_flags;
+        uint8_t trace_suppressed; /* TRACE_SUPPRESSED or 0 */
+    };
+} SystemReply;
+
+enum { SYSTEM_HEADER = offsetof(SystemReply, echo) };
+
+_Static_assert(SYSTEM_HEADER == 2 && offsetof(SystemReply, firmware.build) == 5,
+               "system reply fields");
+_Static_assert(sizeof(SystemReply) <= MAX_REQUEST, "system reply size");
+
 /* What SYSTEM_TRACE_SUPPRESSED answers while the trace is held back. */
 enum { TRACE_SUPPRESSED = 2 };
 
@@ -58,9 +81,11 @@ void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t 
 {
     memset(frame, 0, REPORT_SIZE);
     start_frame(frame, command);
-    frame[3] = size;
+    /* The fields of a request, with a length that counts the payload alone. */
+    RequestFrame *fields = (RequestFrame *)frame;
+    fields->length = size;
     if (payload && size)
-        memcpy(frame + 4, payload, size > MAX_REQUEST ? MAX_REQUEST : size);
+        memcpy(fields->payload, payload, size > MAX_REQUEST ? MAX_REQUEST : size);
     finish_frame(frame);
 }
 
@@ -148,43 +173,38 @@ static uint8_t read_diagnostics(const uint8_t *request, unsigned size, uint8_t *
     return REPORT_SIZE;
 }
 
-/* The reply starts with the operation and a status byte, which stays zero
- * unless the operation is unknown. */
 static uint8_t read_system(const uint8_t *request, unsigned size, uint8_t *reply)
 {
-    uint8_t op = request_byte(request, size, SYSTEM_OP);
-    uint8_t payload[MAX_REQUEST];
-    memset(payload, 0, sizeof payload);
-    payload[0] = op;
-    uint8_t length = 2;
+    SystemReply result = {.op = request_byte(request, size, SYSTEM_OP)};
+    uint8_t length = SYSTEM_HEADER;
 
-    switch (op) {
+    switch (result.op) {
         case SYSTEM_ECHO:
             /* Echo up to two bytes, padding a short request with zeros. */
-            payload[2] = request_byte(request, size, SYSTEM_ARGS);
-            payload[3] = request_byte(request, size, SYSTEM_ARGS + 1);
-            length = 4;
+            result.echo[0] = request_byte(request, size, SYSTEM_ARGS);
+            result.echo[1] = request_byte(request, size, SYSTEM_ARGS + 1);
+            length += sizeof result.echo;
             break;
         case SYSTEM_VERSION:
-            put_le16(payload + 2, VERSION);
-            payload[4] = BUILD_LENGTH;
-            memcpy(payload + 5, firmware_build, BUILD_LENGTH);
+            result.firmware.version = VERSION;
+            result.firmware.build_length = BUILD_LENGTH;
+            memcpy(result.firmware.build, firmware_build, BUILD_LENGTH);
             trace_log(trace_system_version, VERSION, firmware_build);
-            length = 5 + BUILD_LENGTH;
+            length += sizeof result.firmware;
             break;
         case SYSTEM_TRACE_FLAGS:
-            put_le16(payload + 2, trace_flags);
-            length = 4;
+            result.trace_flags = trace_flags;
+            length += sizeof result.trace_flags;
             break;
         case SYSTEM_TRACE_SUPPRESSED:
-            payload[2] = settings()->global.suppress_trace ? TRACE_SUPPRESSED : 0;
-            length = 3;
+            result.trace_suppressed = settings()->global.suppress_trace ? TRACE_SUPPRESSED : 0;
+            length += sizeof result.trace_suppressed;
             break;
         default:
-            payload[1] = DIAGNOSTIC_UNKNOWN;
+            result.status = DIAGNOSTIC_UNKNOWN;
             break;
     }
-    legacy_frame(reply, LEGACY_SYSTEM, payload, length);
+    legacy_frame(reply, LEGACY_SYSTEM, &result, length);
     return REPORT_SIZE;
 }
 
