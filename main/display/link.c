@@ -2,6 +2,7 @@
 #include "display/board_output.h"
 #include "display/board_pairing.h"
 #include "display/display.h"
+#include "display/icons.h"
 #include "driver/delay.h"
 #include "driver/monitor.h"
 #include "protocol/board.h"
@@ -39,7 +40,7 @@ static uint8_t slow_receive(void)
 {
     const DeviceStatus *s = device_status();
     if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH) {
-        uint8_t transport = display_transport(s);
+        uint8_t transport = icons_transport(s, companion_mode());
         if (!transport)
             return 0;
     }
