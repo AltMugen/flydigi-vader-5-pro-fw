@@ -1,11 +1,26 @@
 #include "protocol/signals.h"
 #include "base/wire.h"
 #include "protocol/command.h"
+#include "protocol/factory_commands.h"
 #include "protocol/keyboard.h"
 #include "protocol/transport.h"
 #include "protocol/companion.h"
+#include "system/factory.h"
 #include <stdbool.h>
 #include <stddef.h>
+
+/* The payload that ends FACTORY_CALIBRATE. */
+typedef struct {
+    uint8_t op;       /* FACTORY_CALIBRATE */
+    uint8_t value;    /* CALIBRATION_END */
+    uint8_t error;    /* FactoryError bits */
+    uint8_t unknown;  /* always 1 */
+    uint8_t coverage; /* Coverage bits */
+    uint8_t centered; /* a bit for each stick axis */
+    uint8_t gyro_calibrated;
+} CalibrationReply;
+
+_Static_assert(sizeof(CalibrationReply) == 7, "factory calibration reply");
 
 /* What other modules asked the protocol to send. A signal_*() call raises a
  * flag; process_signals() sends what is raised in the protocol tick and
@@ -64,17 +79,16 @@ void process_signals(void)
     }
     if (signals.factory) {
         uint8_t frame[REPORT_SIZE];
-        uint8_t data[] = {2,
-                          2,
-                          signals.calibration_error,
-                          1,
-                          signals.coverage,
-                          signals.centered,
-                          signals.gyro_calibrated};
-        FactoryStatus result = signals.result;
-        bool ok = result == FACTORY_STATUS_OK;
+        CalibrationReply data = {.op = FACTORY_CALIBRATE,
+                                 .value = CALIBRATION_END,
+                                 .error = signals.calibration_error,
+                                 .unknown = 1,
+                                 .coverage = signals.coverage,
+                                 .centered = signals.centered,
+                                 .gyro_calibrated = signals.gyro_calibrated};
         signals.factory = false;
-        build_reply(CMD_FACTORY, result, ok ? data : NULL, ok ? sizeof(data) : 0, frame);
+        /* A FactoryStatus other than FACTORY_STATUS_OK goes out as the status. */
+        build_reply(CMD_FACTORY, signals.result, &data, sizeof data, frame);
         send_reply(frame);
     }
 }

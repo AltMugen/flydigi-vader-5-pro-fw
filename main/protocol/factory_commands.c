@@ -12,6 +12,16 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* The payload of FACTORY_MOTORS. */
+typedef struct {
+    uint8_t op;
+    uint8_t left, right, lt, rt;
+} MotorsRequest;
+
+_Static_assert(sizeof(MotorsRequest) == 5, "factory motors request");
+
+enum { LAST_TEST_COLOR = 4 }; /* the largest value of FACTORY_LED */
+
 static struct {
     /* The command that started the model change under way and still waits
      * for its reply, CMD_MODEL or CMD_FACTORY; 0 when none does. */
@@ -64,19 +74,19 @@ int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *rep
         case FACTORY_CALIBRATE:
             if (!length)
                 return test_error(reply, REPLY_BAD_LENGTH);
-            if (value != 1 && value != 2)
+            if (value != CALIBRATION_BEGIN && value != CALIBRATION_END)
                 return test_error(reply, REPLY_BAD_VALUE);
             if (startup_stage() != STAGE_FACTORY)
                 return test_error(reply, REPLY_UNAVAILABLE);
             factory_queue_command(op, value);
-            if (value == 2)
-                return 0;
+            if (value == CALIBRATION_END)
+                return 0; /* process_signals() answers with the result */
             return test_reply(reply, op, value);
         case FACTORY_LED:
         case FACTORY_RAW_AXES:
             if (!length)
                 return test_error(reply, REPLY_BAD_LENGTH);
-            if (op == FACTORY_LED && value > 4)
+            if (op == FACTORY_LED && value > LAST_TEST_COLOR)
                 return test_error(reply, REPLY_BAD_VALUE);
             factory_queue_command(op, value);
             return test_reply(reply, op, value);
@@ -92,11 +102,13 @@ int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *rep
             factory_commands.model_command = CMD_FACTORY;
             request_model(value);
             return 0;
-        case FACTORY_MOTORS:
-            if (length < 4)
+        case FACTORY_MOTORS: {
+            const MotorsRequest *motors = (const MotorsRequest *)data;
+            if (size < sizeof *motors)
                 return test_error(reply, REPLY_BAD_LENGTH);
-            factory_queue_motors(value, data[2], data[3], data[4]);
+            factory_queue_motors(motors->left, motors->right, motors->lt, motors->rt);
             return 0;
+        }
         default:
             return test_error(reply, REPLY_UNKNOWN);
     }
