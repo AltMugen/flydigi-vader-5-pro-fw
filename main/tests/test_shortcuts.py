@@ -8,7 +8,7 @@ from elf import field, sym
 
 TABLE, ROW = sym("shortcuts"), 16
 # ShortcutAction and ShortcutTrigger values from input/shortcuts.h.
-SLOT, TURBO, EXTRA_TURBO, SHORT_PRESS = 9, 10, 11, 1
+FACTORY_RESET, SLOT, TURBO, EXTRA_TURBO, SHORT_PRESS = 1, 9, 10, 11, 1
 EVENT = BUFFER + 512
 HOME = 1 << 27
 MENU = 1 << 24
@@ -93,21 +93,32 @@ def check_shortcuts(fw):
     step((1 << 25) | (1 << 16) | (1 << 4), 10)
     step(0, 1)
     assert not events
+    print("41 shortcuts, tap and hold thresholds and overlapping buttons passed")
 
+
+def check_factory_reset(fw):
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.stub(sym("settings"), lambda: BUFFER + 256, 0)
+    fw.call(sym("shortcuts_init"), limit=10000)
+
+    # The factory reset follows its pulse by 220 ms. A second chord while
+    # one is pending is ignored; once it has been carried out, a new one
+    # starts the delay again.
     resets = []
+    pulses = []
     fw.stub(sym("request_reset"), resets.append, 1)
-    actions = sym("shortcut_actions.c:actions")
-    pending = actions + field("ShortcutActions.reset_pending")
-    delay = actions + field("ShortcutActions.reset_delay_ms")
-    fw.cpu.mem_write(delay, struct.pack("<H", 100))
-    fw.cpu.mem_write(pending, b"\x01")
-    fw.call(sym("shortcuts_step"), 99, 0, 0)
-    assert not resets
-    fw.call(sym("shortcuts_step"), 1, 0, 0)
-    fw.call(sym("shortcuts_step"), 100, 0, 0)
-    assert resets == [0xfd]
-    assert fw.cpu.mem_read(delay, 2) == bytes(2) and fw.cpu.mem_read(pending, 1) == b"\0"
-    print("41 shortcuts, tap and hold thresholds, overlapping buttons and delayed reset passed")
+    fw.stub(sym("request_pulse"), pulses.append, 1)
+    fw.cpu.mem_write(EVENT, bytes((0, SHORT_PRESS, FACTORY_RESET, 0)))
+    for count in (1, 2):
+        fw.call(sym("on_shortcut"), EVENT)
+        fw.call(sym("on_shortcut"), EVENT)
+        assert len(pulses) == count
+        fw.call(sym("shortcuts_step"), 219, 0, 0)
+        assert len(resets) == count - 1
+        fw.call(sym("shortcuts_step"), 1, 0, 0)
+        fw.call(sym("shortcuts_step"), 220, 0, 0)
+        assert resets == [0xfd] * count
+    print("Factory reset after its pulse, ignored repeat and a second reset passed")
 
 
 def check_remapping(fw):
@@ -207,6 +218,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     check_masks(Firmware(elf))
     check_shortcuts(Firmware(elf))
+    check_factory_reset(Firmware(elf))
     check_remapping(Firmware(elf))
     check_turbo(Firmware(elf))
     check_slots(Firmware(elf))
