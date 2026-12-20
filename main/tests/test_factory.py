@@ -47,14 +47,20 @@ def check_control(fw):
     assert control(1, b"z" * 22 + b"A") == 1
     assert control(0, b"z" * 22 + b"B") == 1
     assert control(1, b"A") == 1
-    timeout = sym("control_claim.c:claim") + field("ControlClaim.timeout")
-    assert fw.cpu.mem_read(timeout, 2) == struct.pack("<H", 60000)
-    fw.cpu.mem_write(timeout, b"\2\0")
-    fw.call(sym("control_tick"))
+    # A claim lapses 60000 ticks after it was last made.
+    tick = sym("control_tick")
+    for _ in range(30000):
+        fw.call(tick)
+    assert control(1, b"A") == 1
+    for _ in range(59999):
+        fw.call(tick)
     assert fw.call(sym("third_party_active")) == 1
-    fw.call(sym("control_tick"))
+    assert fw.call(sym("control_notice"), PACKET) == 1
+    fw.call(tick)
     assert fw.call(sym("third_party_active")) == 0
-    assert fw.cpu.mem_read(sym("control_claim.c:claim") + field("ControlClaim.owner"), 23) == bytes(23)
+    assert fw.call(sym("control_notice"), PACKET) == 1
+    assert fw.cpu.mem_read(PACKET + 5, 5) == bytes([0, 0, 0, 0, 1])
+    assert control(1, b"OTHER") == 1
     print("Control owner matching, renewal, timeout and DirectInput cadence passed")
 
 

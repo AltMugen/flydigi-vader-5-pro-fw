@@ -8,10 +8,28 @@
 
 enum {
     CONTROL_TIMEOUT = 60000, /* ticks a claim lasts without being renewed */
-    DINPUT_INTERVAL = 9      /* ticks skipped between unclaimed DirectInput reports */
+    DINPUT_INTERVAL = 9,     /* ticks skipped between unclaimed DirectInput reports */
+    CLAIM_NAME_LIMIT = 22    /* bytes of a name that are kept and compared */
 };
 
-static ControlClaim claim;
+/* What is known about the claim on the outputs. */
+static struct {
+    /* A program holds the outputs. Set and cleared by set_control(), cleared
+     * by revoke_control() and when timeout runs out. */
+    bool claimed;
+    /* The host asked for DirectInput reports without a claim. */
+    bool dinput;
+    /* The claim changed and the host has not been told; control_notice()
+     * clears it. */
+    bool changed;
+    /* The name the outputs were claimed under, zero-padded. */
+    char owner[CLAIM_NAME_LIMIT + 1];
+    /* Ticks until the claim lapses. A renewed claim starts it again. */
+    uint16_t timeout;
+    /* Ticks until the next DirectInput report that was asked for without a
+     * claim. */
+    uint16_t interval;
+} claim;
 
 /* Who drives the outputs, as the answer to CMD_GET_CONTROL and unasked when it
  * changes. */

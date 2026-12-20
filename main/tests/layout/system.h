@@ -29,8 +29,6 @@ static inline void layout_system(void)
     OFFSET(BoardPairing, waiting);
     OFFSET(BootState, reason);
     SIZE(ChannelReport);
-    OFFSET(ControlClaim, owner);
-    OFFSET(ControlClaim, timeout);
     SIZE(DeviceInfo);
     OFFSET(DeviceInfo, main_version);
     OFFSET(DeviceInfo, model);
