@@ -1,5 +1,7 @@
 #include "runtime.h"
 
+MappingRuntime runtime;
+
 /* Analog triggers have separate press and release thresholds. */
 static _Bool left_down, right_down;
 
@@ -35,6 +37,16 @@ uint32_t button_mask(const MappingInput *input)
     if (trigger_down(input->rt, &right_down))
         mask |= 1u << PAD_RT;
     return mask;
+}
+
+void runtime_clear(MappingRuntime *rt)
+{
+    if (!rt)
+        return;
+    memset(rt, 0, sizeof *rt);
+    events_init(&rt->events);
+    init_zones(&rt->zones);
+    runtime_reset(rt);
 }
 
 void runtime_init(MappingRuntime *rt)

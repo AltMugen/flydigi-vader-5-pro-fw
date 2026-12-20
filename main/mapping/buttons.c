@@ -1,15 +1,5 @@
 #include "layer.h"
 
-void runtime_clear(MappingRuntime *rt)
-{
-    if (!rt)
-        return;
-    memset(rt, 0, sizeof *rt);
-    events_init(&rt->events);
-    init_zones(&rt->zones);
-    runtime_reset(rt);
-}
-
 void reset_button(ButtonState *button)
 {
     if (button)

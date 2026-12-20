@@ -4,7 +4,6 @@
 #include "base/buttons.h"
 #include <stdbool.h>
 
-MappingRuntime runtime;
 static uint8_t ready;
 
 int engine_init(void)
