@@ -1,20 +1,37 @@
-#include "transport.h"
+#include "protocol/transport.h"
 #include "driver/board.h"
-#include "checksum.h"
-#include "command.h"
-#include "companion.h"
-#include "queue.h"
+#include "protocol/checksum.h"
+#include "protocol/command.h"
+#include "protocol/companion.h"
+#include "protocol/queue.h"
 #include "system/device.h"
 #include "system/settings.h"
+#include <stdbool.h>
 #include <string.h>
 
 static Packet tx_buffer[QUEUE_SIZE];
 static Packet priority_buffer[QUEUE_SIZE];
 static Packet rx_buffer[QUEUE_SIZE];
 
-PacketQueue tx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)tx_buffer};
-PacketQueue priority_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)priority_buffer};
-PacketQueue rx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)rx_buffer};
+/* Frames from the radio chip, pushed by receive_frame(), and the two queues
+ * of frames for it, of which reports_update() sends one frame per call. */
+static PacketQueue tx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)tx_buffer};
+static PacketQueue priority_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)priority_buffer};
+static PacketQueue rx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)rx_buffer};
+
+static struct {
+    /* The radio version of a link status report that receive_frame() saw and
+     * reports_update() has not stored yet. receive_frame() is the serial
+     * driver's callback. */
+    volatile bool event_ready;
+    volatile uint8_t link_event[2];
+    /* Counted here and read through transport_stats(). */
+    TransportStats stats;
+    /* The last frame answered through the priority queue, to answer a repeat
+     * once. */
+    bool replied;
+    uint8_t last_reply[REPORT_SIZE];
+} transport;
 
 static void reset_queues(void)
 {
@@ -22,14 +39,6 @@ static void reset_queues(void)
     priority_queue.write = priority_queue.read = 0;
     rx_queue.write = rx_queue.read = 0;
 }
-
-static volatile uint8_t event_ready;
-static volatile uint8_t link_event[2];
-static TransportStats stats;
-
-/* The last frame answered through the priority queue, to answer a repeat once. */
-static uint8_t replied;
-static uint8_t last_reply[REPORT_SIZE];
 
 FrameKind classify_frame(const uint8_t *frame)
 {
@@ -53,71 +62,71 @@ static void update_link(const uint8_t *frame)
 {
     if (classify_frame(frame) != FRAME_COMPANION || frame[3] != INPUT_LINK_STATUS)
         return;
-    link_event[0] = frame[6];
-    link_event[1] = frame[7];
-    event_ready = 1;
+    transport.link_event[0] = frame[6];
+    transport.link_event[1] = frame[7];
+    transport.event_ready = true;
 }
 
 void receive_frame(const uint8_t *bytes, uint32_t size)
 {
-    ++stats.received;
+    ++transport.stats.received;
     if (!bytes || size != REPORT_SIZE) {
-        ++stats.bad_size;
+        ++transport.stats.bad_size;
         return;
     }
     uint8_t frame[REPORT_SIZE];
     memcpy(frame, bytes, sizeof(frame));
     if (sum_bytes(frame + 2, size - 3) != frame[size - 1]) {
-        ++stats.bad_checksum;
+        ++transport.stats.bad_checksum;
         return;
     }
 
     update_link(frame);
-    if (queue_push(&rx_queue, frame, sizeof(frame)) == 0)
-        ++stats.accepted;
+    if (queue_push(&rx_queue, frame, sizeof(frame)) == QUEUE_OK)
+        ++transport.stats.accepted;
     else
-        ++stats.full;
+        ++transport.stats.full;
 }
 
-int peek_frame(uint8_t *frame)
+bool peek_frame(uint8_t *frame)
 {
     if (!queue_count(&rx_queue))
-        return 0;
+        return false;
     Packet *packet = queue_peek(&rx_queue);
     if (!packet)
-        return 0;
+        return false;
     memcpy(frame, packet->data, REPORT_SIZE);
-    return 1;
+    return true;
 }
 
-static int take_link_event(uint8_t *event)
+static bool take_link_event(uint8_t *event)
 {
-    if (!event || !event_ready)
-        return 0;
-    event[0] = link_event[0];
-    event[1] = link_event[1];
-    event_ready = 0;
-    return 1;
+    if (!event || !transport.event_ready)
+        return false;
+    event[0] = transport.link_event[0];
+    event[1] = transport.link_event[1];
+    transport.event_ready = false;
+    return true;
 }
 
 static void discard_frame(void)
 {
     queue_pop(&rx_queue);
-    ++stats.consumed;
+    ++transport.stats.consumed;
 }
 
 void send_reply(const uint8_t *frame)
 {
-    if (queue_push(&tx_queue, frame, REPORT_SIZE) == 0)
-        ++stats.queued;
+    if (queue_push(&tx_queue, frame, REPORT_SIZE) == QUEUE_OK)
+        ++transport.stats.queued;
     else
-        ++stats.dropped;
+        ++transport.stats.dropped;
 }
 
 void send_report(const uint8_t *frame)
 {
     if (queue_count(&tx_queue)) {
-        ++stats.dropped;
+        ++transport.stats.dropped;
         return;
     }
     send_reply(frame);
@@ -125,10 +134,10 @@ void send_report(const uint8_t *frame)
 
 void send_priority(const uint8_t *frame)
 {
-    if (queue_push(&priority_queue, frame, REPORT_SIZE) == 0)
-        ++stats.priority_queued;
+    if (queue_push(&priority_queue, frame, REPORT_SIZE) == QUEUE_OK)
+        ++transport.stats.priority_queued;
     else
-        ++stats.priority_dropped;
+        ++transport.stats.priority_dropped;
 }
 
 static void send_packet(PacketQueue *queue)
@@ -137,7 +146,7 @@ static void send_packet(PacketQueue *queue)
     if (!packet)
         return;
     serial_write(0, packet->data, REPORT_SIZE, 0);
-    ++stats.sent;
+    ++transport.stats.sent;
     queue_pop(queue);
 }
 
@@ -154,43 +163,46 @@ static void send_next_frame(void)
 void transport_init(void)
 {
     reset_queues();
-    memset(&stats, 0, sizeof(stats));
+    memset(&transport.stats, 0, sizeof(transport.stats));
 }
 
 void transport_stats(TransportStats *out)
 {
     if (!out)
         return;
-    *out = stats;
+    *out = transport.stats;
     out->rx_depth = queue_count(&rx_queue);
     out->tx_depth = queue_count(&tx_queue);
     out->priority_depth = queue_count(&priority_queue);
 }
 
-int poll_frame(uint8_t *out)
+/* Takes the next received frame off the queue. A frame the radio chip sent on
+ * its own account is answered or dropped here; any other is copied to out, if
+ * there is one, and the result is true. */
+bool poll_frame(uint8_t *out)
 {
     uint8_t frame[REPORT_SIZE];
-    int received = peek_frame(frame);
-    if (!received)
-        return 0;
+    if (!peek_frame(frame))
+        return false;
     FrameKind kind = classify_frame(frame);
     if (kind == FRAME_DINPUT) {
         discard_frame();
-        return 0;
+        return false;
     }
     if (kind == FRAME_COMPANION) {
-        if (handle_companion(frame) && (!replied || memcmp(frame, last_reply, sizeof frame) != 0)) {
+        if (handle_companion(frame) &&
+            (!transport.replied || memcmp(frame, transport.last_reply, sizeof frame) != 0)) {
             send_priority(frame);
-            memcpy(last_reply, frame, sizeof frame);
-            replied = 1;
+            memcpy(transport.last_reply, frame, sizeof frame);
+            transport.replied = true;
         }
         discard_frame();
-        return 0;
+        return false;
     }
     if (out)
         memcpy(out, frame, sizeof frame);
     discard_frame();
-    return received;
+    return true;
 }
 
 int send_depth(uint8_t priority)

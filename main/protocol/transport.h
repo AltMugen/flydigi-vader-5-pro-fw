@@ -1,6 +1,7 @@
 #ifndef MAIN_TRANSPORT_H
 #define MAIN_TRANSPORT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
@@ -28,8 +29,8 @@ FrameKind classify_frame(const uint8_t *frame);
 void send_reply(const uint8_t *frame);
 void send_report(const uint8_t *frame);
 void send_priority(const uint8_t *frame);
-int peek_frame(uint8_t *frame);
-int poll_frame(uint8_t *out);
+bool peek_frame(uint8_t *frame);
+bool poll_frame(uint8_t *out);
 int send_depth(uint8_t priority);
 int send_capacity(uint8_t priority);
 

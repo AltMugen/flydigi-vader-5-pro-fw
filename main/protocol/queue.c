@@ -1,4 +1,4 @@
-#include "queue.h"
+#include "protocol/queue.h"
 #include "base/ram_code.h"
 #include <string.h>
 
@@ -14,18 +14,18 @@ static Packet *slot(const PacketQueue *queue, uint8_t index)
     return (Packet *)(queue->buffer + queue->stride * pos);
 }
 
-RAM_CODE int queue_push(PacketQueue *queue, const void *data, uint32_t size)
+RAM_CODE QueueStatus queue_push(PacketQueue *queue, const void *data, uint32_t size)
 {
     if (queue_count(queue) >= (uint8_t)queue->capacity)
-        return 1;
+        return QUEUE_FULL;
     if (size > PACKET_CAPACITY)
-        return 2;
+        return QUEUE_TOO_LONG;
 
     Packet *packet = slot(queue, queue->write++);
     packet->size = size;
     packet->offset = 2;
     memcpy(packet->data, data, size);
-    return 0;
+    return QUEUE_OK;
 }
 
 RAM_CODE Packet *queue_peek(const PacketQueue *queue)

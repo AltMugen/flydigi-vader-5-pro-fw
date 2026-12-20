@@ -18,10 +18,14 @@ typedef struct {
     uint8_t *buffer;
 } PacketQueue;
 
-extern PacketQueue rx_queue, priority_queue, tx_queue;
+typedef enum {
+    QUEUE_OK,
+    QUEUE_FULL,
+    QUEUE_TOO_LONG /* the data does not fit a Packet */
+} QueueStatus;
 
 uint8_t queue_count(const PacketQueue *queue);
-int queue_push(PacketQueue *queue, const void *data, uint32_t size);
+QueueStatus queue_push(PacketQueue *queue, const void *data, uint32_t size);
 Packet *queue_peek(const PacketQueue *queue);
 void queue_pop(PacketQueue *queue);
 
