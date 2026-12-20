@@ -47,16 +47,16 @@ OutputMode board_output_mode(void)
     return output.mode;
 }
 
-static int select_board(uint8_t mode, uint8_t action)
+static bool select_board(uint8_t mode, uint8_t action)
 {
     const DeviceInfo *info = device_info();
     return board_select(mode, action, &info->serial, sizeof info->serial);
 }
 
-static int read_board_version(void)
+static bool read_board_version(void)
 {
     uint8_t version[2];
-    int ok = link_probe(version);
+    bool ok = link_probe(version);
     if (ok)
         set_board_version(version);
     return ok;

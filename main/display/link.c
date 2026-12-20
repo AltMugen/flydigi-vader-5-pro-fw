@@ -28,23 +28,25 @@ enum {
 /* One animation and one set of colours waiting for the board. send_*()
  * copies the data in, lights_update() sends one of them per pass. */
 static struct {
-    uint8_t animation_pending;
+    bool animation_pending;
     uint16_t animation_size;
     uint8_t animation[500];
-    uint8_t colors_pending;
+    bool colors_pending;
     uint16_t colors_size;
     uint8_t colors[100];
 } upload;
 
-static uint8_t slow_receive(void)
+/* Whether the board is given the slow receive: always, except on the dongle
+ * or Bluetooth position while the display stands for no transport. */
+static bool slow_receive(void)
 {
     const DeviceStatus *s = device_status();
     if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH) {
         uint8_t transport = icons_transport(s, companion_mode());
         if (!transport)
-            return 0;
+            return false;
     }
-    return 1;
+    return true;
 }
 
 /* Send the output, if there is one, and read the board's report. A failure
@@ -61,11 +63,11 @@ static bool exchange(const CompanionOutput *output, BoardReport *report)
     return true;
 }
 
-static int poll_board(WakeReport *wake)
+static bool poll_board(WakeReport *wake)
 {
     BoardReport report;
     if (!exchange(NULL, &report))
-        return 0;
+        return false;
     handle_pairing_code(report.pairing);
     wake->status = report.status;
     wake->active = board_indicator();
@@ -73,33 +75,33 @@ static int poll_board(WakeReport *wake)
     wake->link = report.link;
     for (unsigned i = 0; i < 4; ++i)
         wake->buttons[i] = report.buttons[i];
-    return 1;
+    return true;
 }
 
-int check_wake_input(void)
+bool check_wake_input(void)
 {
     WakeReport wake;
-    int ok;
+    bool ok;
     for (uint8_t i = 0; i < WAKE_POLLS; ++i) {
         ok = poll_board(&wake);
         if (!ok)
-            return 0;
+            return false;
         if (wake.power || wake.link) {
             companion_status(wake.active, wake.power, wake.link);
-            return 0;
+            return false;
         }
         delay_ms(POLL_INTERVAL_MS);
     }
     return ok;
 }
 
-int link_probe(uint8_t *version)
+bool link_probe(uint8_t *version)
 {
     const DeviceInfo *info = device_info();
     return board_version(info->main_version, version, info->model);
 }
 
-int startup_indicator(void)
+bool startup_indicator(void)
 {
     {
         uint8_t version[2] = {1, 0};
@@ -116,7 +118,7 @@ int startup_indicator(void)
     uint8_t matches = 0;
     WakeReport wake;
     for (uint8_t i = 0; i < STARTUP_POLLS; ++i) {
-        int ok = poll_board(&wake);
+        bool ok = poll_board(&wake);
         if (!ok) {
             delay_ms(POLL_INTERVAL_MS);
             continue;
@@ -133,27 +135,27 @@ int startup_indicator(void)
         last = key;
         delay_ms(POLL_INTERVAL_MS);
     }
-    return 0;
+    return false;
 }
 
-int send_animation(const void *data, uint16_t length)
+bool send_animation(const void *data, uint16_t length)
 {
     if (!data || !length || length > sizeof upload.animation)
-        return 0;
+        return false;
     memcpy(upload.animation, data, length);
     upload.animation_size = length;
-    upload.animation_pending = 1;
-    return 1;
+    upload.animation_pending = true;
+    return true;
 }
 
-int send_colors(const void *data, uint16_t length)
+bool send_colors(const void *data, uint16_t length)
 {
     if (!data || !length || length > sizeof upload.colors)
-        return 0;
+        return false;
     memcpy(upload.colors, data, length);
     upload.colors_size = length;
-    upload.colors_pending = 1;
-    return 1;
+    upload.colors_pending = true;
+    return true;
 }
 
 static bool take_output(Inputs *inputs, CompanionOutput *output)
@@ -166,7 +168,7 @@ static bool take_output(Inputs *inputs, CompanionOutput *output)
     return ready;
 }
 
-static void finish_upload(int ok)
+static void finish_upload(bool ok)
 {
     if (!ok) {
         monitor_error(0, 2);
@@ -193,14 +195,14 @@ static inline void update_feedback(CompanionInput *input, CompanionFeedback feed
     input->feedback = feedback;
 }
 
-static uint8_t exchange_input(Inputs *inputs)
+static bool exchange_input(Inputs *inputs)
 {
     CompanionInput *input = &inputs->companion;
     CompanionOutput packet;
     const CompanionOutput *out = take_output(inputs, &packet) ? &packet : NULL;
     BoardReport report;
     if (!exchange(out, &report))
-        return 0;
+        return false;
     handle_pairing_code(report.pairing);
     memcpy(input->buttons, report.buttons, sizeof input->buttons);
     input->power = report.power;
@@ -208,19 +210,19 @@ static uint8_t exchange_input(Inputs *inputs)
     input->status = report.status;
     input->active = board_indicator();
     update_feedback(input, report.feedback);
-    return 1;
+    return true;
 }
 
 static bool process_uploads(void)
 {
     poll_shutdown();
     if (upload.animation_pending) {
-        upload.animation_pending = 0;
+        upload.animation_pending = false;
         finish_upload(upload_animation(upload.animation, upload.animation_size));
         return true;
     }
     if (upload.colors_pending) {
-        upload.colors_pending = 0;
+        upload.colors_pending = false;
         finish_upload(upload_colors(upload.colors, upload.colors_size));
         return true;
     }

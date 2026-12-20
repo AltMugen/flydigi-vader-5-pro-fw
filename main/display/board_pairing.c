@@ -112,7 +112,7 @@ static bool tick_pairing(void)
         return true;
     if (elapsed >= PAIRING_QUIET_MS && now - pairing.last_probe >= PROBE_INTERVAL_MS) {
         pairing.last_probe = now;
-        return link_probe(version) != 0;
+        return link_probe(version);
     }
     return false;
 }
