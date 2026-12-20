@@ -1,12 +1,12 @@
 #include "protocol/protocol.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
+#include "protocol/control_claim.h"
 #include "protocol/events.h"
 #include "protocol/factory_commands.h"
 #include "protocol/key_events.h"
 #include "protocol/keyboard.h"
 #include "protocol/notices.h"
-#include "protocol/output.h"
 #include "protocol/profiles.h"
 #include "protocol/reports.h"
 #include "protocol/rumble.h"
@@ -92,7 +92,7 @@ static void send_buffered(bool transfer, bool stream)
         post_frame(0, frame, 1);
 }
 
-static void send_neutral(uint8_t *frame, uint8_t claimed, uint8_t dinput)
+static void send_neutral(uint8_t *frame, bool claimed, bool dinput)
 {
     Inputs empty;
     memset(&empty, 0, sizeof(empty));
@@ -115,7 +115,7 @@ static void send_mouse(uint8_t *frame)
         post_frame(0, frame, 0);
 }
 
-static void send_input(Inputs *inputs, uint8_t *frame, uint8_t claimed, uint8_t dinput)
+static void send_input(Inputs *inputs, uint8_t *frame, bool claimed, bool dinput)
 {
     if (factory_mouse_active()) {
         send_mouse(frame);
@@ -175,8 +175,8 @@ void protocol_update(Inputs *inputs)
         post_frame(0, changes, 0);
     } else {
         uint8_t frame[REPORT_SIZE];
-        uint8_t claimed = third_party_active();
-        uint8_t dinput = dinput_due();
+        bool claimed = third_party_active();
+        bool dinput = dinput_due();
         if (device_status()->flags)
             send_neutral(frame, claimed, dinput);
         else

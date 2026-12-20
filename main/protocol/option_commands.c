@@ -1,7 +1,7 @@
 #include "protocol/handlers.h"
 #include "protocol/command.h"
 #include "base/util.h"
-#include "protocol/output.h"
+#include "protocol/control_claim.h"
 #include "storage/records.h"
 #include "system/settings.h"
 #include "system/reboot.h"

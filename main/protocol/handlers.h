@@ -15,7 +15,7 @@ typedef int Handler(uint8_t command, const uint8_t *payload, uint8_t size, uint8
 /* info_commands.c */
 Handler get_versions, get_serial, get_protocol_versions, get_product;
 
-/* output.c */
+/* control_claim.c */
 Handler get_control, set_dinput, set_control;
 
 /* rumble.c */

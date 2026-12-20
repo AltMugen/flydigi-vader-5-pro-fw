@@ -1,8 +1,6 @@
 #ifndef MAIN_OUTPUT_H
 #define MAIN_OUTPUT_H
 
-#include <stdint.h>
-
 /* What select_output() in display/ sets the display board up for. */
 typedef enum {
     OUTPUT_OFF,
@@ -13,11 +11,5 @@ typedef enum {
     OUTPUT_WIRED,   /* the dongle modes, the cable and the factory test */
     OUTPUT_SHUTDOWN /* what the power-off sequence selects */
 } OutputMode;
-
-uint8_t third_party_active(void);
-uint8_t dinput_due(void);
-void revoke_control(void);
-void control_tick(void);
-uint8_t control_notice(uint8_t *reply);
 
 #endif
