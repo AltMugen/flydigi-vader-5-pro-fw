@@ -45,7 +45,7 @@ static uint8_t remap_direction = UINT8_MAX;
 static uint8_t remap_ignored = NO_KEY;
 static uint32_t remap_held_ms;
 static uint16_t remap_gap_ms;
-static uint8_t remap_applied;
+static bool remap_applied;
 
 static RemapSink sink;
 
@@ -60,12 +60,12 @@ static inline uint8_t lookup_button(uint8_t button)
     return button < 24 ? shortcut_ids[button] : NO_KEY;
 }
 
-static inline int pressed(const Buttons *buttons, uint16_t button)
+static inline bool pressed(const Buttons *buttons, uint16_t button)
 {
     uint8_t bit = 1u << (button & 7);
     unsigned index = button >> 3;
     if (index >= 4)
-        return 0;
+        return false;
     return bit & buttons->bytes[index];
 }
 
@@ -112,11 +112,11 @@ void remap_init(void)
     remap_candidate = NO_KEY;
     remap_held_ms = 0;
     remap_gap_ms = 0;
-    remap_applied = 0;
+    remap_applied = false;
     remap_direction = UINT8_MAX;
 }
 
-static int in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elapsed)
+static bool in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elapsed)
 {
     if (remap_target != NO_KEY && !extra_button(buttons, from) && *from == remap_source) {
         if ((uint32_t)remap_gap_ms + elapsed <= UINT16_MAX) {
@@ -124,7 +124,7 @@ static int in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elaps
             return remap_gap_ms <= GAP_MS;
         }
     }
-    return 0;
+    return false;
 }
 
 static Direction stick_direction(int16_t x, int16_t y)
@@ -156,10 +156,10 @@ static uint8_t single_direction(const int16_t *sticks, uint8_t valid)
 static void apply(RemapKind kind, uint8_t from, uint8_t to)
 {
     report(kind, from, to);
-    remap_applied = 1;
+    remap_applied = true;
 }
 
-static int mapping_changed(uint8_t from, uint8_t to)
+static bool mapping_changed(uint8_t from, uint8_t to)
 {
     return remap_source != from || remap_target != to;
 }
@@ -170,7 +170,7 @@ static inline void begin_hold(uint8_t from, uint8_t to)
     remap_target = to;
     remap_held_ms = 0;
     remap_gap_ms = 0;
-    remap_applied = 0;
+    remap_applied = false;
     report(REMAP_HOLD, from, to);
 }
 
@@ -204,7 +204,7 @@ static bool hold_extra(uint8_t from, uint8_t direction, int elapsed)
     if (remap_direction != direction) {
         remap_direction = direction;
         remap_held_ms = 0;
-        remap_applied = 0;
+        remap_applied = false;
     }
     if (!remap_applied) {
         remap_held_ms += elapsed;
@@ -218,26 +218,26 @@ static bool hold_extra(uint8_t from, uint8_t direction, int elapsed)
     return pushed;
 }
 
-static int match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
+static bool match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
 {
     uint8_t target;
     if (!one_pressed(buttons, STANDARD_FIRST, STANDARD_END, &target) || target >= STANDARD_KEYS)
-        return -1;
+        return false;
     *from = remap_candidate;
     *to = target;
-    return 0;
+    return true;
 }
 
-static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
+static bool read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
 {
     uint8_t source, target;
     if (!one_pressed(buttons, EXTRA_FIRST, EXTRA_END, &source) ||
         !one_pressed(buttons, STANDARD_FIRST, STANDARD_END, &target) || source < STANDARD_KEYS ||
         source >= LOCAL_KEYS || target >= STANDARD_KEYS)
-        return -1;
+        return false;
     *from = source;
     *to = target;
-    return 0;
+    return true;
 }
 
 /* Local mapping is off: say so once for each extra button tried with Mode. */
@@ -264,7 +264,7 @@ static bool remap_single(const Buttons *buttons, const int16_t sticks[4], uint8_
     if (!extra_button(buttons, &from))
         return hold_extra(from, single_direction(sticks, valid), elapsed);
 
-    if (remap_candidate != NO_KEY && match_candidate(buttons, &from, &to) == 0) {
+    if (remap_candidate != NO_KEY && match_candidate(buttons, &from, &to)) {
         hold_buttons(from, to, elapsed);
         return true;
     }
@@ -280,7 +280,7 @@ static bool remap_single(const Buttons *buttons, const int16_t sticks[4], uint8_
 static bool remap_pair(const Buttons *buttons, int elapsed)
 {
     uint8_t from, to;
-    if (read_pair(buttons, &from, &to) < 0) {
+    if (!read_pair(buttons, &from, &to)) {
         remap_init();
         return false;
     }
