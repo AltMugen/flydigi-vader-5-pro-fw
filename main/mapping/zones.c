@@ -123,9 +123,54 @@ static inline int8_t clip_movement(int16_t value)
     return (int8_t)value;
 }
 
+/* Let go of the pointer. Scrolling, rumble and forced axes share its
+ * has_analog flag, so the flag stays while any of them is in use. */
+static void stop_movement(MappingRuntime *rt)
+{
+    HeldOutputs *out = &rt->outputs;
+    out->analog.move_x = 0;
+    out->analog.move_y = 0;
+    rt->mouse_x = 0;
+    rt->mouse_y = 0;
+    if (out->analog.scroll || out->analog.motion[0] || out->analog.motion[1])
+        return;
+    if (out->force_left || out->force_right || out->force_lt || out->force_rt)
+        return;
+    out->has_analog = false;
+}
+
+/* The zones that move the pointer act together: the movements of those the
+ * stick is in are summed, and clipped to the mouse range only then. `active`
+ * says which zones it was in before. */
+static void move_pointer(MappingRuntime *rt, const StickZones *zones, uint16_t active,
+                         const bool *inside)
+{
+    int16_t dx = 0, dy = 0;
+    bool was_moving = false, moving = false;
+    for (uint8_t i = 0; i < zones->count; ++i) {
+        const Action *action = &zones->zones[i].action;
+        if (action->type != ACTION_MOVE)
+            continue;
+        if (active & (1u << i))
+            was_moving = true;
+        if (inside[i]) {
+            dx = (int16_t)(dx + action->x);
+            dy = (int16_t)(dy + action->y);
+            moving = true;
+        }
+    }
+    if (moving) {
+        rt->outputs.analog.move_x = clip_movement(dx);
+        rt->outputs.analog.move_y = clip_movement(dy);
+        rt->outputs.has_analog = true;
+    } else if (was_moving) {
+        stop_movement(rt);
+    }
+}
+
 /* One stick: filter its radius, then leave and enter the zones it has moved
  * between. Bit i of the side's stick_active says zone i is held. The zones
- * that move the pointer are summed into one movement instead. */
+ * that move the pointer are left to move_pointer(). */
 static void update_stick_zones(MappingRuntime *rt, const MappingConfig *config,
                                const StickZones *zones, Side side, int16_t x, int16_t y)
 {
@@ -135,61 +180,31 @@ static void update_stick_zones(MappingRuntime *rt, const MappingConfig *config,
     uint8_t radius = zone_threshold(axis_ratio(x, y), *previous, RADIUS_MARGIN, RADIUS_MAX);
     *previous = radius;
 
-    /* Adjacent sectors share their boundary. Sum before clipping to mouse range. */
+    /* Adjacent sectors share their boundary. */
     bool inside[XMUL_STICK_ZONES];
-    int16_t dy = 0, dx = 0;
-    bool was_moving = false, moving = false;
     for (uint8_t i = 0; i < zones->count; ++i) {
         const StickZone *zone = &zones->zones[i];
-        bool radial = radial_match(zone, radius);
-        bool angular = in_sector(x, y, zones->mode, zone->sector);
-        inside[i] = radial ? angular : false;
-        if (zone->action.type == ACTION_MOVE) {
-            if (*active & (1u << i))
-                was_moving = true;
-            if (inside[i]) {
-                dx = (int16_t)(dx + zone->action.x);
-                dy = (int16_t)(dy + zone->action.y);
-                moving = true;
-            }
-        }
+        inside[i] = radial_match(zone, radius) && in_sector(x, y, zones->mode, zone->sector);
     }
 
+    uint16_t was_active = *active;
     for (uint8_t i = 0; i < zones->count; ++i) {
-        bool was_active = *active & (1u << i);
-        if (was_active && !inside[i]) {
-            const Action *action = &zones->zones[i].action;
+        const Action *action = &zones->zones[i].action;
+        if ((was_active & (1u << i)) && !inside[i]) {
             if (action->type != ACTION_MOVE)
                 zone_leave(rt, config, action, owner + i);
             *active &= ~(1u << i);
         }
     }
     for (uint8_t i = 0; i < zones->count; ++i) {
-        bool was_active = *active & (1u << i);
-        if (!was_active && inside[i]) {
-            const Action *action = &zones->zones[i].action;
+        const Action *action = &zones->zones[i].action;
+        if (!(was_active & (1u << i)) && inside[i]) {
             if (action->type != ACTION_MOVE)
                 zone_enter(rt, config, action, owner + i);
             *active |= 1u << i;
         }
     }
-
-    HeldOutputs *out = &rt->outputs;
-    if (moving) {
-        out->analog.move_x = clip_movement(dx);
-        out->analog.move_y = clip_movement(dy);
-        out->has_analog = true;
-    } else if (was_moving) {
-        out->analog.move_x = 0;
-        out->analog.move_y = 0;
-        rt->mouse_x = 0;
-        rt->mouse_y = 0;
-        if (out->analog.scroll || out->analog.motion[0] || out->analog.motion[1])
-            return;
-        if (out->force_left || out->force_right || out->force_lt || out->force_rt)
-            return;
-        out->has_analog = false;
-    }
+    move_pointer(rt, zones, was_active, inside);
 }
 
 void update_zones(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
