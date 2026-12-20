@@ -23,9 +23,13 @@ enum {
 enum { REQUEST_LENGTH = 3, REQUEST_ID = 6, REQUEST_CHUNK = 7 };
 enum { LENGTH_WITH_ID = 3, LENGTH_WITH_CHUNK = 5 };
 
-/* The reply to a read: the transfer's id, then how many chunks and how many
- * bytes will follow, both little-endian. */
-enum { TRANSFER_REPLY_SIZE = 5 };
+/* The reply to a read. */
+typedef struct __attribute__((packed)) {
+    uint8_t id;
+    uint16_t chunks, bytes; /* how many will follow */
+} TransferReply;
+
+_Static_assert(sizeof(TransferReply) == 5, "transfer reply");
 
 /* What an operation answers when it is done; otherwise a DiagnosticStatus. */
 enum { DIAGNOSTIC_DONE = 0 };
@@ -35,12 +39,10 @@ static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t c
 {
     uint8_t id = 0;
     uint16_t chunks = 0;
-    if (capacity < TRANSFER_REPLY_SIZE || !size || transfer_start(size, &id, &chunks))
+    if (capacity < sizeof(TransferReply) || !size || transfer_start(size, &id, &chunks))
         return DIAGNOSTIC_NOT_READY;
-    out[0] = id;
-    put_le16(out + 1, chunks);
-    put_le16(out + 3, size);
-    *written = TRANSFER_REPLY_SIZE;
+    *(TransferReply *)out = (TransferReply){.id = id, .chunks = chunks, .bytes = size};
+    *written = sizeof(TransferReply);
     trace_log("mbx U BlbDS %c r%u id%u", source, key, id);
     return DIAGNOSTIC_DONE;
 }

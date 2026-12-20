@@ -1,9 +1,9 @@
 #include "protocol/transfer.h"
-#include "base/bytes.h"
 #include "base/trace.h"
 #include "base/wire.h"
 #include "protocol/command.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <string.h>
 
 enum {
@@ -35,17 +35,37 @@ static struct {
     uint8_t data[1024];
 } transfer;
 
-static void build_chunk(uint8_t *frame, uint8_t id, uint16_t index, const uint8_t *data,
-                        uint8_t length)
+typedef struct __attribute__((packed)) {
+    uint8_t sync[2], command;
+    uint8_t length; /* of the ID, the index and the data */
+    uint8_t id;
+    uint16_t index;
+    uint8_t data[CHUNK_SIZE];
+    uint8_t checksum;
+} ChunkFrame;
+
+_Static_assert(sizeof(ChunkFrame) == REPORT_SIZE && offsetof(ChunkFrame, data) == 7,
+               "transfer chunk frame");
+
+static uint8_t chunk_length(uint16_t offset)
 {
+    uint16_t length = transfer.size - offset;
+    return length > CHUNK_SIZE ? CHUNK_SIZE : length;
+}
+
+/* Fills the frame with one chunk of the running transfer. */
+static void build_chunk(uint8_t *frame, uint16_t index)
+{
+    uint16_t offset = index * CHUNK_SIZE;
+    uint8_t length = chunk_length(offset);
     memset(frame, 0, REPORT_SIZE);
     start_frame(frame, CMD_TRANSFER_CHUNK);
-    frame[3] = 3 + length;
-    frame[4] = id;
-    put_le16(frame + 5, index);
-    if (length && data)
-        memcpy(frame + 7, data, length);
-    frame[REPORT_SIZE - 1] = frame_checksum(frame);
+    ChunkFrame *chunk = (ChunkFrame *)frame;
+    chunk->length = sizeof chunk->id + sizeof chunk->index + length;
+    chunk->id = transfer.id;
+    chunk->index = index;
+    memcpy(chunk->data, &transfer.data[offset], length);
+    finish_frame(frame);
 }
 
 uint8_t *transfer_buffer(uint16_t *capacity)
@@ -123,12 +143,6 @@ bool transfer_active(void)
     return transfer.active;
 }
 
-static uint8_t chunk_length(uint16_t offset)
-{
-    uint16_t length = transfer.size - offset;
-    return length > CHUNK_SIZE ? CHUNK_SIZE : length;
-}
-
 uint8_t transfer_poll(uint8_t *frame, uint8_t capacity)
 {
     if (!frame || capacity < REPORT_SIZE)
@@ -136,9 +150,7 @@ uint8_t transfer_poll(uint8_t *frame, uint8_t capacity)
     if (!transfer.active)
         return 0;
     if (transfer.retry >= 0) {
-        uint16_t index = transfer.retry;
-        uint16_t offset = index * CHUNK_SIZE;
-        build_chunk(frame, transfer.id, index, &transfer.data[offset], chunk_length(offset));
+        build_chunk(frame, transfer.retry);
         if (transfer.repeats)
             --transfer.repeats;
         if (!transfer.repeats)
@@ -155,9 +167,7 @@ uint8_t transfer_poll(uint8_t *frame, uint8_t capacity)
         return 0;
     }
 
-    uint16_t index = transfer.next;
-    uint16_t offset = index * CHUNK_SIZE;
-    build_chunk(frame, transfer.id, index, &transfer.data[offset], chunk_length(offset));
+    build_chunk(frame, transfer.next);
     ++transfer.next;
     if (transfer.next >= transfer.chunks && !transfer.timeout)
         transfer.timeout = COMMIT_TIMEOUT;
