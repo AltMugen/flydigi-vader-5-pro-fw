@@ -128,82 +128,74 @@ void usb_send_control(void)
     usb_device->state = state;
 }
 
-static UsbCopy device_status(void)
+/* GET_STATUS answers for the device, for the one interface once the device is
+ * configured, and for an endpoint direction that is enabled. */
+static UsbCopy status_source(void)
 {
-    if (usb_device->index.word)
-        return NULL;
-    return usb_get_status;
-}
-
-static void data_request(void)
-{
-    enum { DEVICE_DESCRIPTOR = 1, CONFIG_DESCRIPTOR = 2, STRING_DESCRIPTOR = 3 };
-    UsbResult result = USB_OK;
-    UsbCopy copy = NULL;
-    uint8_t request = usb_device->request;
-
-    if (request == USB_GET_DESCRIPTOR) {
-        if (recipient() == USB_DEVICE) {
-            if (usb_device->value.high == DEVICE_DESCRIPTOR)
-                copy = usb_properties->device;
-            else if (usb_device->value.high == CONFIG_DESCRIPTOR)
-                copy = usb_properties->config;
-            else if (usb_device->value.high == STRING_DESCRIPTOR)
-                copy = usb_properties->string;
-        }
-    } else if (request == USB_GET_STATUS && !usb_device->value.word && !usb_device->index.high &&
-               usb_device->length == 2) {
-        uint8_t target = recipient();
-        if (target == USB_DEVICE) {
-            copy = device_status();
-        } else if (target == USB_INTERFACE) {
+    switch (recipient()) {
+        case USB_DEVICE:
+            return usb_device->index.word ? NULL : usb_get_status;
+        case USB_INTERFACE:
             if (usb_properties->check_interface(usb_device->index.low, 0) == USB_OK &&
                 usb_device->configuration)
-                copy = usb_get_status;
-        } else if (target == USB_ENDPOINT) {
+                return usb_get_status;
+            return NULL;
+        case USB_ENDPOINT: {
             uint8_t index = usb_device->index.low;
             unsigned ep = index & EP_ADDRESS;
             uint16_t state = endpoint_status(ep, index & USB_IN);
             if (ep < usb_limits.endpoints && !(index & 0x70) && state)
-                copy = usb_get_status;
+                return usb_get_status;
+            return NULL;
         }
-    } else if (request == USB_GET_CONFIGURATION) {
-        if (recipient() == USB_DEVICE)
-            copy = usb_get_configuration;
-    } else if (request == USB_GET_INTERFACE) {
-        if (recipient() == USB_INTERFACE && usb_device->configuration && !usb_device->value.word &&
-            !usb_device->index.high && usb_device->length == 1 &&
-            usb_properties->check_interface(usb_device->index.low, 0) == USB_OK)
-            copy = usb_get_interface;
+        default:
+            return NULL;
     }
+}
 
-    if (copy) {
-        usb_device->transfer.copy = copy;
-        usb_device->transfer.offset = 0;
-        copy(0);
-    } else {
-        result = usb_properties->data_setup(usb_device->request);
-        if (result == USB_NOT_READY) {
-            usb_device->state = CONTROL_PAUSED;
-            return;
-        }
+/* The routine that supplies the data of a standard request, or NULL when the
+ * request is not one of them or is malformed. The class driver gets the
+ * request then. */
+static UsbCopy standard_source(void)
+{
+    enum { DEVICE_DESCRIPTOR = 1, CONFIG_DESCRIPTOR = 2, STRING_DESCRIPTOR = 3 };
+
+    switch (usb_device->request) {
+        case USB_GET_DESCRIPTOR:
+            if (recipient() != USB_DEVICE)
+                return NULL;
+            switch (usb_device->value.high) {
+                case DEVICE_DESCRIPTOR:
+                    return usb_properties->device;
+                case CONFIG_DESCRIPTOR:
+                    return usb_properties->config;
+                case STRING_DESCRIPTOR:
+                    return usb_properties->string;
+                default:
+                    return NULL;
+            }
+        case USB_GET_STATUS:
+            if (usb_device->value.word || usb_device->index.high || usb_device->length != 2)
+                return NULL;
+            return status_source();
+        case USB_GET_CONFIGURATION:
+            return recipient() == USB_DEVICE ? usb_get_configuration : NULL;
+        case USB_GET_INTERFACE:
+            if (recipient() == USB_INTERFACE && usb_device->configuration &&
+                !usb_device->value.word && !usb_device->index.high && usb_device->length == 1 &&
+                usb_properties->check_interface(usb_device->index.low, 0) == USB_OK)
+                return usb_get_interface;
+            return NULL;
+        default:
+            return NULL;
     }
+}
 
-    /* The class driver can defer a request by leaving the length at 0xffff. */
+/* Starts the data stage once the length of the response or of the expected
+ * data is in transfer.remaining. */
+static void start_data_stage(void)
+{
     UsbTransfer *transfer = &usb_device->transfer;
-    if (transfer->remaining == UINT16_MAX) {
-        usb_device->state = CONTROL_PAUSED;
-        return;
-    }
-    if (result == USB_UNSUPPORTED) {
-        usb_device->state = CONTROL_STALLED;
-        return;
-    }
-    if (!transfer->remaining) {
-        usb_device->state = CONTROL_STALLED;
-        return;
-    }
-
     if (usb_device->request_type & USB_IN) {
         volatile uint32_t requested = usb_device->length;
         if (transfer->remaining > requested) {
@@ -220,6 +212,34 @@ static void data_request(void)
         usb_device->state = CONTROL_OUT;
         ep0_rx = EP_RX_VALID;
     }
+}
+
+static void data_request(void)
+{
+    UsbResult result = USB_OK;
+    UsbCopy copy = standard_source();
+    if (copy) {
+        usb_device->transfer.copy = copy;
+        usb_device->transfer.offset = 0;
+        copy(0);
+    } else {
+        result = usb_properties->data_setup(usb_device->request);
+        if (result == USB_NOT_READY) {
+            usb_device->state = CONTROL_PAUSED;
+            return;
+        }
+    }
+
+    /* The class driver can defer a request by leaving the length at 0xffff. */
+    if (usb_device->transfer.remaining == UINT16_MAX) {
+        usb_device->state = CONTROL_PAUSED;
+        return;
+    }
+    if (result == USB_UNSUPPORTED || !usb_device->transfer.remaining) {
+        usb_device->state = CONTROL_STALLED;
+        return;
+    }
+    start_data_stage();
 }
 
 uint8_t usb_control_setup(void)
