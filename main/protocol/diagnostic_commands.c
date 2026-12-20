@@ -3,7 +3,7 @@
 #include "protocol/diagnostic_commands.h"
 #include "protocol/command.h"
 #include "protocol/diagnostics.h"
-#include "protocol/events.h"
+#include "protocol/test_stream.h"
 #include "protocol/trace.h"
 #include "base/bytes.h"
 #include "system/settings.h"

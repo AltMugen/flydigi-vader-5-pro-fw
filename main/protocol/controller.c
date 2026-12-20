@@ -12,6 +12,7 @@
 #include "profiles.h"
 #include "reports.h"
 #include "signals.h"
+#include "test_stream.h"
 #include "transfer.h"
 #include "driver/delay.h"
 #include "system/factory.h"

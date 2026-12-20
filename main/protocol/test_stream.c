@@ -1,6 +1,6 @@
 /* The test stream: numbered frames sent at a set rate, so that the host can
  * count what the link loses in each direction. */
-#include "protocol/events.h"
+#include "protocol/test_stream.h"
 #include "protocol/command.h"
 #include "protocol/diagnostic_commands.h"
 #include "base/bytes.h"
