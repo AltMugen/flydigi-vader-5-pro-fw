@@ -369,6 +369,9 @@ def check_update(fw, binary):
             assert read(fw, pending, 1) == (9 if accepted else 0)
     for report in (0, 6):
         assert setup(0x21, 9, report, 63)
+    # Reports 4 and 5 are only sent by the host.
+    for report in (0, 4, 5, 6):
+        assert setup(0xa1, 1, report, 63)
     for length in (129, 0xffff):
         assert setup(0xa1, 1, 2, length)
     write(fw, pending, 0, 1)

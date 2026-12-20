@@ -1,7 +1,9 @@
 #include "usb/features.h"
+#include "base/util.h"
 #include "usb/image.h"
 #include "usb/regions.h"
 #include <stm32f10x.h>
+#include <stddef.h>
 #include <string.h>
 
 enum {
@@ -94,11 +96,37 @@ static uint8_t erase_image(uint8_t *data)
     return error;
 }
 
-/* SET_REPORT takes reports 1 to 5 through hid_set_report_index. GET_REPORT
- * takes reports 1 to 3, the odd entries. */
-HidFeature hid_features[] = {
-    set_position,   read_position, /* report 1, the offset into the slot */
-    write_image,    read_image,    /* report 2, one chunk at the offset */
-    write_metadata, read_metadata, /* report 3, the activation record */
-    erase_image,    reset_device,  /* reports 4 and 5, SET only */
+enum {
+    SET_POSITION,
+    READ_POSITION,
+    WRITE_IMAGE,
+    READ_IMAGE,
+    WRITE_METADATA,
+    READ_METADATA,
+    ERASE_IMAGE,
+    RESET_DEVICE
 };
+
+/* The order is the factory image's, and tests/test_image.py holds it. */
+HidFeature hid_features[] = {
+    [SET_POSITION] = set_position,     [READ_POSITION] = read_position,
+    [WRITE_IMAGE] = write_image,       [READ_IMAGE] = read_image,
+    [WRITE_METADATA] = write_metadata, [READ_METADATA] = read_metadata,
+    [ERASE_IMAGE] = erase_image,       [RESET_DEVICE] = reset_device,
+};
+
+/* Reports 1 to 5, in the order of their IDs. */
+static const FeatureReport reports[] = {
+    {SET_POSITION, READ_POSITION, POSITION_SIZE}, /* the offset into the slot */
+    {WRITE_IMAGE, READ_IMAGE, CHUNK_SIZE},        /* one chunk at the offset */
+    {WRITE_METADATA, READ_METADATA, RECORD_SIZE}, /* the activation record */
+    {ERASE_IMAGE, NO_FEATURE, ERASE_SIZE},        /* erase from the offset on */
+    {RESET_DEVICE, NO_FEATURE, RESET_SIZE},       /* restart the controller */
+};
+
+const FeatureReport *feature_report(uint8_t id)
+{
+    if (id < 1 || id > ARRAY_SIZE(reports))
+        return NULL;
+    return &reports[id - 1];
+}

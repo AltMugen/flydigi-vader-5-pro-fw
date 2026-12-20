@@ -40,9 +40,9 @@ void hid_status_in(void)
 {
     if (hid_pending_request == SET_REPORT) {
         hid_pending_request = 0;
-        uint8_t index = hid_report_buffer[0] - 1;
-        if (index < 5)
-            hid_features[hid_set_report_index[index]](hid_report_buffer + 1);
+        const FeatureReport *report = feature_report(hid_report_buffer[0]);
+        if (report)
+            hid_features[report->set](hid_report_buffer + 1);
     }
 }
 

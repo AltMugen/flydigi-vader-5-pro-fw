@@ -1,14 +1,9 @@
 /* Offline downloader HID interface and string descriptors. */
 #include "usb/descriptors.h"
 #include "usb/device.h"
+#include "usb/features.h"
 #include "usb/hid.h"
 #include "usb/reports.h"
-
-const uint8_t hid_set_report_index[] = {0, 2, 4, 6, 7};
-
-/* Bytes in each feature report after its ID. */
-enum { POSITION_SIZE = 8, CHUNK_SIZE = 62, RECORD_SIZE = 12, ERASE_SIZE = 4, RESET_SIZE = 4 };
-const uint8_t hid_report_sizes[] = {POSITION_SIZE, CHUNK_SIZE, RECORD_SIZE, ERASE_SIZE, RESET_SIZE};
 
 const uint8_t device_descriptor[] = {
     18, 1, 0, 2, 0, 0, 0, 64, 0x83, 0x04, 0x20, 0x57, 0, 2, 1, 2, 3, 1,

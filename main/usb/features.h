@@ -3,7 +3,23 @@
 
 #include <stdint.h>
 
+/* Bytes in each feature report after its ID. */
+enum { POSITION_SIZE = 8, CHUNK_SIZE = 62, RECORD_SIZE = 12, ERASE_SIZE = 4, RESET_SIZE = 4 };
+
+/* Carries out one direction of a feature report on the bytes after its ID. */
 typedef uint8_t (*HidFeature)(uint8_t *data);
 extern HidFeature hid_features[8];
+
+/* A report that the host only sends has this in place of a get handler. */
+enum { NO_FEATURE = 0xff };
+
+/* One feature report: the entries of hid_features that take it from the host
+ * and that fill it in for the host, and the bytes after its ID. */
+typedef struct {
+    uint8_t set, get, size;
+} FeatureReport;
+
+/* The report with this ID, or NULL when the loader has none. */
+const FeatureReport *feature_report(uint8_t id);
 
 #endif
