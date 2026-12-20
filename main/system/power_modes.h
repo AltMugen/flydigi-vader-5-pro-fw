@@ -46,6 +46,15 @@ void sequence_init(void);
 void sequence_begin(uint8_t mode);
 void sequence_end(void);
 void sequence_update(void);
+
+/* Bits of sequence_outputs(): what the scheduler keeps running beside the
+ * sequence itself. */
+enum {
+    SEQUENCE_RUNS = 1,            /* the scheduler does not read this one */
+    SEQUENCE_KEEPS_PROTOCOL = 2,  /* protocol_update() and reports_update() */
+    SEQUENCE_KEEPS_COMPANION = 4, /* companion_reports_update(); no sequence asks for it */
+    SEQUENCE_KEEPS_REPORTS = 8,   /* reports_update() alone */
+};
 uint8_t sequence_outputs(void);
 
 #endif

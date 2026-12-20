@@ -114,13 +114,13 @@ uint8_t sequence_outputs(void)
     uint8_t mode = sequence_mode();
     switch (mode) {
         case SEQUENCE_WAKE:
-            return sequence_stage() == SEQ_BEGIN;
+            return sequence_stage() == SEQ_BEGIN ? SEQUENCE_RUNS : 0;
         case SEQUENCE_OFF:
-            return 3;
+            return SEQUENCE_RUNS | SEQUENCE_KEEPS_PROTOCOL;
         case SEQUENCE_RADIO_UPDATE:
-            return 9;
+            return SEQUENCE_RUNS | SEQUENCE_KEEPS_REPORTS;
         default:
-            return 1;
+            return SEQUENCE_RUNS;
     }
 }
 
