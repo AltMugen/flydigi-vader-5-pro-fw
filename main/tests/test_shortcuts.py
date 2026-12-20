@@ -21,7 +21,9 @@ def check_masks(fw):
         masks.append(sum(1 << key for key in row[:row[3]]))
     fw.call(sym("shortcuts_init"), limit=10000)
     assert list(struct.unpack("<41I", fw.cpu.mem_read((sym("combos") + 328), 164))) == masks
-    assert fw.cpu.mem_read(sym("remap_ignored"), 5) == b"\xff" * 5
+    for name in ("gesture.source", "gesture.target", "gesture.candidate", "gesture.direction",
+                 "ignored"):
+        assert fw.cpu.mem_read(sym("remap") + field("RemapState." + name), 1) == b"\xff"
     for mask in range(256):
         fw.cpu.mem_write(BUFFER, struct.pack("<I", (mask << 16) | 0xffff))
         result = fw.call(sym("extra_button"), BUFFER, BUFFER + 4)

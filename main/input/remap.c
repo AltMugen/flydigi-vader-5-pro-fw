@@ -37,16 +37,14 @@ static const uint8_t shortcut_ids[24] = {
     10, 13, 11, 12, 0, 1, 6, 2, 3, 7, 4, 5, NO_KEY, NO_KEY, 8, 9, 14, 15, 16, 17, 18, 19, 20, 21,
 };
 
-static uint8_t remap_source = NO_KEY;
-static uint8_t remap_target = NO_KEY;
-static uint8_t remap_candidate = NO_KEY;
-/* The direction the candidate is held with: one of the eight, NO_DIRECTION, or
- * UINT8_MAX before the first look at the sticks. */
-static uint8_t remap_direction = UINT8_MAX;
-static uint8_t remap_ignored = NO_KEY;
-static uint32_t remap_held_ms;
-static uint16_t remap_gap_ms;
-static bool remap_applied;
+/* A gesture that has not begun. direction starts at a value the sticks never
+ * give, so that the first look at them starts the hold. */
+#define IDLE_GESTURE                                                                               \
+    {.source = NO_KEY, .target = NO_KEY, .candidate = NO_KEY, .direction = UINT8_MAX}
+
+static const RemapGesture idle_gesture = IDLE_GESTURE;
+
+static RemapState remap = {.gesture = IDLE_GESTURE, .ignored = NO_KEY};
 
 static void report(RemapSink sink, RemapKind kind, uint8_t from, uint8_t to)
 {
@@ -106,21 +104,16 @@ uint8_t shortcut_button(uint8_t button)
 
 void remap_init(void)
 {
-    remap_source = NO_KEY;
-    remap_target = NO_KEY;
-    remap_candidate = NO_KEY;
-    remap_held_ms = 0;
-    remap_gap_ms = 0;
-    remap_applied = false;
-    remap_direction = UINT8_MAX;
+    remap.gesture = idle_gesture;
 }
 
 static bool in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elapsed)
 {
-    if (remap_target != NO_KEY && !extra_button(buttons, from) && *from == remap_source) {
-        if ((uint32_t)remap_gap_ms + elapsed <= UINT16_MAX) {
-            remap_gap_ms += elapsed;
-            return remap_gap_ms <= GAP_MS;
+    if (remap.gesture.target != NO_KEY && !extra_button(buttons, from) &&
+        *from == remap.gesture.source) {
+        if ((uint32_t)remap.gesture.gap_ms + elapsed <= UINT16_MAX) {
+            remap.gesture.gap_ms += elapsed;
+            return remap.gesture.gap_ms <= GAP_MS;
         }
     }
     return false;
@@ -155,30 +148,30 @@ static uint8_t single_direction(const int16_t *sticks, uint8_t valid)
 static void apply(RemapSink sink, RemapKind kind, uint8_t from, uint8_t to)
 {
     report(sink, kind, from, to);
-    remap_applied = true;
+    remap.gesture.applied = true;
 }
 
 static bool mapping_changed(uint8_t from, uint8_t to)
 {
-    return remap_source != from || remap_target != to;
+    return remap.gesture.source != from || remap.gesture.target != to;
 }
 
 static inline void begin_hold(uint8_t from, uint8_t to, RemapSink sink)
 {
-    remap_source = from;
-    remap_target = to;
-    remap_held_ms = 0;
-    remap_gap_ms = 0;
-    remap_applied = false;
+    remap.gesture.source = from;
+    remap.gesture.target = to;
+    remap.gesture.held_ms = 0;
+    remap.gesture.gap_ms = 0;
+    remap.gesture.applied = false;
     report(sink, REMAP_HOLD, from, to);
 }
 
 static void continue_hold(uint8_t from, uint8_t to, int elapsed, RemapSink sink)
 {
-    remap_gap_ms = 0;
-    if (!remap_applied) {
-        remap_held_ms += elapsed;
-        if (remap_held_ms >= HOLD_MS)
+    remap.gesture.gap_ms = 0;
+    if (!remap.gesture.applied) {
+        remap.gesture.held_ms += elapsed;
+        if (remap.gesture.held_ms >= HOLD_MS)
             apply(sink, REMAP_BUTTON, from, to);
     }
 }
@@ -195,19 +188,19 @@ static void hold_buttons(uint8_t from, uint8_t to, int elapsed, RemapSink sink)
 static bool hold_extra(uint8_t from, uint8_t direction, int elapsed, RemapSink sink)
 {
     bool pushed = direction != NO_DIRECTION;
-    if (remap_candidate != from) {
+    if (remap.gesture.candidate != from) {
         remap_init();
-        remap_candidate = from;
+        remap.gesture.candidate = from;
         report(sink, REMAP_CANDIDATE, from, from);
     }
-    if (remap_direction != direction) {
-        remap_direction = direction;
-        remap_held_ms = 0;
-        remap_applied = false;
+    if (remap.gesture.direction != direction) {
+        remap.gesture.direction = direction;
+        remap.gesture.held_ms = 0;
+        remap.gesture.applied = false;
     }
-    if (!remap_applied) {
-        remap_held_ms += elapsed;
-        if (remap_held_ms >= HOLD_MS) {
+    if (!remap.gesture.applied) {
+        remap.gesture.held_ms += elapsed;
+        if (remap.gesture.held_ms >= HOLD_MS) {
             if (pushed)
                 apply(sink, REMAP_STICK, from, direction);
             else
@@ -222,7 +215,7 @@ static bool match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
     uint8_t target;
     if (!one_pressed(buttons, STANDARD_FIRST, STANDARD_END, &target) || target >= STANDARD_KEYS)
         return false;
-    *from = remap_candidate;
+    *from = remap.gesture.candidate;
     *to = target;
     return true;
 }
@@ -244,10 +237,10 @@ static void remap_when_disabled(const Buttons *buttons, RemapSink sink)
 {
     uint8_t from;
     if (!pressed(buttons, GP_MODE)) {
-        remap_ignored = NO_KEY;
+        remap.ignored = NO_KEY;
     } else if (__builtin_popcount(buttons->mask) >= 2 && extra_button(buttons, &from) == 0 &&
-               remap_ignored != from) {
-        remap_ignored = from;
+               remap.ignored != from) {
+        remap.ignored = from;
         report(sink, REMAP_IGNORED, from, from);
     }
     remap_init();
@@ -263,7 +256,7 @@ static bool remap_single(const Buttons *buttons, const int16_t sticks[4], uint8_
     if (!extra_button(buttons, &from))
         return hold_extra(from, single_direction(sticks, valid), elapsed, sink);
 
-    if (remap_candidate != NO_KEY && match_candidate(buttons, &from, &to)) {
+    if (remap.gesture.candidate != NO_KEY && match_candidate(buttons, &from, &to)) {
         hold_buttons(from, to, elapsed, sink);
         return true;
     }
@@ -302,7 +295,7 @@ uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t va
         return 0;
     }
 
-    remap_ignored = NO_KEY;
+    remap.ignored = NO_KEY;
     if (pressed(buttons, GP_MODE)) {
         switch (__builtin_popcount(buttons->mask)) {
             case 2:

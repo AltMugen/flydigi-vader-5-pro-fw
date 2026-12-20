@@ -2,6 +2,7 @@
 #include "input/calibration.h"
 #include "input/filter.h"
 #include "input/inputs.h"
+#include "input/remap.h"
 #include "system/settings.h"
 #include "system/status.h"
 
@@ -38,6 +39,11 @@ static inline void layout_input(void)
     OFFSET(ReboundStick, active);
     OFFSET(ReboundStick, radius_sq);
     OFFSET(ReboundStick, release_ms);
+    OFFSET(RemapState, gesture.candidate);
+    OFFSET(RemapState, gesture.direction);
+    OFFSET(RemapState, gesture.source);
+    OFFSET(RemapState, gesture.target);
+    OFFSET(RemapState, ignored);
     OFFSET(Settings, global.local_mapping);
     OFFSET(Settings, global.quick_switch);
     OFFSET(Settings, slot);
