@@ -68,7 +68,8 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
     return 0;
 }
 
-static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
+/* Not inlined: the emulator test calls it by name. */
+__attribute__((noinline)) static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
 {
     uint16_t size = 0;
     const void *record;
@@ -108,6 +109,7 @@ uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
             return read_named(FACTORY_STICK_KEY, out, capacity);
         case KEY_MAPPING ... KEY_LIGHTING - 1:
         case KEY_LIGHTING ... KEY_SLOT - 1:
+        case KEY_AUDIO ... KEY_MODE - 1:
             size = read_blob(key, out, capacity);
             if (size)
                 return size;
@@ -115,15 +117,6 @@ uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
         case KEY_SLOT:
             *out = settings()->slot;
             return 1;
-        case KEY_AUDIO ... KEY_MODE - 1: {
-            const StorageKey *entry = storage_key(key);
-            if (!entry)
-                return 0;
-            size = read_named(entry->name, out, capacity);
-            if (size)
-                return size;
-            return read_default(key, out, capacity);
-        }
         case KEY_GLOBAL:
             size = read_named(GLOBAL_KEY, out, capacity);
             if (size >= sizeof(GlobalConfig))
