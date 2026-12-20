@@ -209,28 +209,52 @@ void start_pulse(uint16_t on, uint16_t off, uint8_t left, uint8_t right, uint8_t
     set_grip_levels(left, right);
 }
 
+static void pulse(uint8_t left, uint8_t right, uint16_t duration)
+{
+    engine.left = left;
+    engine.right = right;
+    engine.remaining = duration;
+    set_grip_levels(left, right);
+}
+
+typedef struct {
+    uint8_t left, right; /* grip levels */
+    uint16_t ms;
+} Burst;
+
+/* A notification is a strong burst and a weaker one that takes over
+ * SECOND_BURST_MS after the first began. Nothing else may pulse the grips
+ * until the second has ended. */
+typedef struct {
+    Burst first, second;
+} Notification;
+
+enum { SECOND_BURST_MS = 50 };
+
+static const Notification long_notification = {{190, 200, 400}, {75, 85, 350}};
+static const Notification short_notification = {{165, 171, 200}, {65, 71, 150}};
+
+static void play_burst(const Burst *burst)
+{
+    pulse(burst->left, burst->right, burst->ms);
+}
+
 void start_long_pulse(void)
 {
     engine.locked = 1;
     engine.playing = false;
-    engine.left = 190;
-    engine.right = 200;
-    engine.remaining = 400;
-    engine.long_delay = 50;
+    engine.long_delay = SECOND_BURST_MS;
     engine.short_delay = 0;
-    set_grip_levels(190, 200);
+    play_burst(&long_notification.first);
 }
 
 void start_short_pulse(void)
 {
-    engine.remaining = 200;
-    engine.playing = false;
     engine.locked = 1;
-    engine.short_delay = 50;
-    engine.left = 165;
-    engine.right = 171;
+    engine.playing = false;
+    engine.short_delay = SECOND_BURST_MS;
     engine.long_delay = 0;
-    set_grip_levels(165, 171);
+    play_burst(&short_notification.first);
 }
 
 static bool maps_trigger(uint8_t mode)
@@ -254,14 +278,6 @@ static uint8_t active_grip(uint8_t mode)
     if (mode == GRIP_STREAM)
         return GRIP_STREAM;
     return GRIP_OFF;
-}
-
-static void pulse(uint8_t left, uint8_t right, uint16_t duration)
-{
-    engine.left = left;
-    engine.right = right;
-    engine.remaining = duration;
-    set_grip_levels(left, right);
 }
 
 static void advance_pulse(void)
@@ -296,9 +312,9 @@ static void pulse_tick(void)
 {
     advance_pulse();
     if (engine.long_delay && !--engine.long_delay)
-        pulse(75, 85, 350);
+        play_burst(&long_notification.second);
     if (engine.short_delay && !--engine.short_delay)
-        pulse(65, 71, 150);
+        play_burst(&short_notification.second);
     if (engine.remaining && !--engine.remaining) {
         engine.left = 0;
         engine.right = 0;
