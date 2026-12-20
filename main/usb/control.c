@@ -11,9 +11,7 @@ UsbProperties *usb_properties;
 uint16_t usb_interrupt_mask;
 static UsbDevice device;
 UsbRequests *usb_requests;
-/* Set when a response is shorter than the host asked for and ends on a packet
- * boundary. Only a zero-length packet tells the host that it is complete. */
-uint8_t usb_need_zero;
+bool usb_need_zero;
 
 /* Arms endpoint 0 to send a packet without data: the status stage of a request
  * that carries data to the device or none, or the end of a short response. */
@@ -103,9 +101,9 @@ static ControlState send_next(void)
 
     /* A short response ending on a packet boundary needs a zero-length packet. */
     if (size == 0 && state == CONTROL_LAST_IN) {
-        if (usb_need_zero == 1) {
+        if (usb_need_zero) {
             send_zero_length();
-            usb_need_zero = 0;
+            usb_need_zero = false;
         } else {
             ep0_tx = EP_TX_STALL;
             state = CONTROL_STATUS_OUT;
@@ -205,9 +203,9 @@ static void start_data_stage(void)
             transfer->remaining = requested;
         } else if (transfer->remaining < requested) {
             if (transfer->remaining < usb_properties->packet_size)
-                usb_need_zero = 0;
+                usb_need_zero = false;
             else if (transfer->remaining % usb_properties->packet_size == 0)
-                usb_need_zero = 1;
+                usb_need_zero = true;
         }
         transfer->packet_size = usb_properties->packet_size;
         usb_send_control();

@@ -3,7 +3,7 @@
 
 volatile UsbState usb_state;
 
-uint8_t usb_allow_suspend = 1;
+bool usb_allow_suspend = true;
 volatile uint32_t saved_endpoints[8];
 static volatile struct {
     ResumeState state;

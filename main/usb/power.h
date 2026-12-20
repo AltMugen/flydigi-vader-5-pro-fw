@@ -2,6 +2,7 @@
 #define MAIN_USB_POWER_H
 
 #include "usb/control.h"
+#include <stdbool.h>
 
 /* How far the host has brought the device up. The values are the factory
  * image's. */
@@ -23,7 +24,10 @@ typedef enum {
 /* Set by the HID class driver on a bus reset and when the host assigns an
  * address or a configuration. */
 extern volatile UsbState usb_state;
-extern uint8_t usb_allow_suspend;
+/* Whether a suspend on the bus puts the controller into low power. When it
+ * is false the device answers a suspend by signalling a resume. Nothing
+ * clears it. */
+extern bool usb_allow_suspend;
 
 UsbResult usb_power_on(void);
 void usb_suspend(void);

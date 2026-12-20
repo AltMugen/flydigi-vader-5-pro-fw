@@ -107,7 +107,9 @@ extern UsbProperties *usb_properties;
 extern UsbRequests *usb_requests;
 /* The interrupt sources that are enabled in the controller. */
 extern uint16_t usb_interrupt_mask;
-extern uint8_t usb_need_zero;
+/* Set when a response is shorter than the host asked for and ends on a packet
+ * boundary. Only a zero-length packet tells the host that it is complete. */
+extern bool usb_need_zero;
 
 /* Whom the request in progress addresses. The type bits stay in the value, so
  * a class or a vendor request never compares equal to a plain USB_DEVICE,
