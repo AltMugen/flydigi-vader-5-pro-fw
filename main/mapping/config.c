@@ -12,19 +12,23 @@
 MappingConfig mapping_config;
 MappingLayer layer;
 
-static uint8_t next_trigger;
-static TriggerZone trigger_zones[32][4];
-static uint8_t next_left;
-static StickZones left_zones[16];
-static uint8_t next_right;
-static StickZones right_zones[16];
+enum { TRIGGER_POOL = 32, STICK_POOL = 16 };
+
+/* Where the zones of the expanded layer live. Every expansion takes the next
+ * entry of each pool, in a ring, and the layer points at what it took. Only
+ * expand_layer() and index_triggers() write here. */
+static struct {
+    TriggerZone trigger[TRIGGER_POOL][XMUL_MAX_TRIGGER_ZONES];
+    StickZones left[STICK_POOL], right[STICK_POOL];
+    uint8_t next_trigger, next_left, next_right;
+} zone_pools;
 
 const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t width)
 {
     if (!count || count > 4)
         return NULL;
-    TriggerZone *zones = trigger_zones[next_trigger++ % 32];
-    memset(zones, 0, sizeof trigger_zones[0]);
+    TriggerZone *zones = zone_pools.trigger[zone_pools.next_trigger++ % TRIGGER_POOL];
+    memset(zones, 0, sizeof zone_pools.trigger[0]);
     uint8_t stride = width + 2;
     for (int i = 0; i < count; ++i) {
         zones[i].low = data[0];
@@ -235,7 +239,7 @@ static const StickZones *expand_stick(const StickSection *section, unsigned widt
 {
     if (!section->table || section->table[1] > XMUL_STICK_ZONES)
         return NULL;
-    StickZones *stick = &pool[(*next)++ % 16];
+    StickZones *stick = &pool[(*next)++ % STICK_POOL];
     read_stick(stick, section->table, width);
     return stick;
 }
@@ -286,9 +290,10 @@ static bool expand_layer(Cursor *cursor, unsigned version)
         read_trigger(&zones.trigger[0], width, &layer.lt_enabled, &layer.lt, &layer.lt_count);
         read_trigger(&zones.trigger[1], width, &layer.rt_enabled, &layer.rt, &layer.rt_count);
         layer.left_enabled = zones.stick[0].enabled;
-        layer.left = expand_stick(&zones.stick[0], width, left_zones, &next_left);
+        layer.left = expand_stick(&zones.stick[0], width, zone_pools.left, &zone_pools.next_left);
         layer.right_enabled = zones.stick[1].enabled;
-        layer.right = expand_stick(&zones.stick[1], width, right_zones, &next_right);
+        layer.right =
+            expand_stick(&zones.stick[1], width, zone_pools.right, &zone_pools.next_right);
     }
 
     index_zones();

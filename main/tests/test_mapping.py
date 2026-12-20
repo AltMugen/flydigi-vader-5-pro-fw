@@ -1081,7 +1081,7 @@ def check_layer(fw):
 
     for count in (0, 5):
         assert not fw.call(sym("index_triggers"), BUFFER, count, 4)
-    base = sym("trigger_zones")
+    base = sym("zone_pools")  # the trigger pool is its first member
     for i in range(34):
         width = 3 if i < 32 else 4
         raw = bytes(range(1, 3 + width))
