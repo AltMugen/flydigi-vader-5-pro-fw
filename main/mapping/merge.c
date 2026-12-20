@@ -2,6 +2,7 @@
 #include "mapping/held_actions.h"
 #include "base/ram_code.h"
 #include "base/axis_math.h"
+#include "base/side.h"
 #include <stdbool.h>
 
 enum {
@@ -25,12 +26,12 @@ static inline void apply_overrides(FrameResult *out)
 {
     const HeldOutputs *extra = &out->extra;
     if (extra->force_left) {
-        out->sticks[0] = (int16_t)(extra->analog.left_stick[0] * STICK_ACTION_SCALE);
-        out->sticks[1] = (int16_t)(extra->analog.left_stick[1] * STICK_ACTION_SCALE);
+        out->sticks[AXIS_LX] = (int16_t)(extra->analog.left_stick[0] * STICK_ACTION_SCALE);
+        out->sticks[AXIS_LY] = (int16_t)(extra->analog.left_stick[1] * STICK_ACTION_SCALE);
     }
     if (extra->force_right) {
-        out->sticks[2] = (int16_t)(extra->analog.right_stick[0] * STICK_ACTION_SCALE);
-        out->sticks[3] = (int16_t)(extra->analog.right_stick[1] * STICK_ACTION_SCALE);
+        out->sticks[AXIS_RX] = (int16_t)(extra->analog.right_stick[0] * STICK_ACTION_SCALE);
+        out->sticks[AXIS_RY] = (int16_t)(extra->analog.right_stick[1] * STICK_ACTION_SCALE);
     }
     if (extra->force_lt)
         out->lt = extra->analog.left_trigger;

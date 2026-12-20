@@ -172,11 +172,11 @@ static inline void write_gyro(const GyroCurve *gyro, const GyroState *state, Fra
             out->extra.mouse.dx = state->dx;
             out->extra.mouse.dy = state->dy;
         } else if (target == GYRO_TO_LEFT) {
-            out->sticks[0] = clamp_axis(out->sticks[0] + state->stick_x);
-            out->sticks[1] = clamp_axis(out->sticks[1] + state->stick_y);
+            out->sticks[AXIS_LX] = clamp_axis(out->sticks[AXIS_LX] + state->stick_x);
+            out->sticks[AXIS_LY] = clamp_axis(out->sticks[AXIS_LY] + state->stick_y);
         } else if (target == GYRO_TO_RIGHT) {
-            out->sticks[2] = clamp_axis(out->sticks[2] + state->stick_x);
-            out->sticks[3] = clamp_axis(out->sticks[3] + state->stick_y);
+            out->sticks[AXIS_RX] = clamp_axis(out->sticks[AXIS_RX] + state->stick_x);
+            out->sticks[AXIS_RY] = clamp_axis(out->sticks[AXIS_RY] + state->stick_y);
         }
     }
 }
@@ -217,8 +217,8 @@ RAM_CODE void transform_axes(const CurveProfile *curves, CurveState *state, Fram
     if (!out)
         return;
 
-    apply_stick(&curves->left, &state->left_stick, &out->sticks[0]);
-    apply_stick(&curves->right, &state->right_stick, &out->sticks[2]);
+    apply_stick(&curves->left, &state->left_stick, &out->sticks[AXIS_LX]);
+    apply_stick(&curves->right, &state->right_stick, &out->sticks[AXIS_RX]);
 
     apply_trigger(&curves->lt, &state->lt);
     apply_trigger(&curves->rt, &state->rt);
