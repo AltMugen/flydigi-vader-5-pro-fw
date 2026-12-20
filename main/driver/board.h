@@ -6,10 +6,8 @@
 #include "driver/reset.h"
 #include <stdint.h>
 
-void board_adc_init(void);
 void adc_start(void);
 void storage_init(void);
-void board_pins_init(void);
 void board_wake(void);
 void hardware_init(void);
 void read_uid(uint32_t uid[3]);

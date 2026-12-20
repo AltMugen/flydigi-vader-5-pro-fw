@@ -1,15 +1,9 @@
 #include "board.h"
 #include "adc.h"
-#include "pins.h"
 #include "pwm.h"
 #include "board_pins.h"
 #include <easyflash.h>
 #include <stm32f10x_gpio.h>
-
-void board_adc_init(void)
-{
-    adc_configure();
-}
 
 void adc_start(void)
 {
@@ -55,11 +49,6 @@ uint8_t read_mode_switch(void)
     if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_3))
         return 3;
     return 0;
-}
-
-void board_pins_init(void)
-{
-    pins_init();
 }
 
 void board_wake(void)

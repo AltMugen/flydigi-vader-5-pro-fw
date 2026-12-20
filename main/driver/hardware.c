@@ -1,3 +1,4 @@
+#include "adc.h"
 #include "board.h"
 #include "delay.h"
 #include "driver/clock_setup.h"
@@ -20,13 +21,13 @@ void hardware_init(void)
     configure_clocks();
     serial_init();
     board_usb_init();
-    board_pins_init();
+    pins_init();
     delay_init();
     storage_init();
     board_pwm_init();
     board_spi_init();
     wake_pin_init();
-    board_adc_init();
+    adc_configure();
     aux_clock(ENABLE);
     aux_disable();
 }
