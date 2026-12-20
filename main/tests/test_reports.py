@@ -94,7 +94,7 @@ def check_input_frames(fw):
         assert fw.cpu.mem_read(PACKET, 33) == expected + b"!"
         assert fw.cpu.mem_read(BUFFER, len(data)) == data
 
-    for raw in (0, 1, 255):
+    for raw in (0, 1):
         for level in range(256):
             data[span("Inputs.left_analog", 2)] = bytes([level & 1, level & 2])
             data[span("Inputs.controls.buttons", 4)] = bytes([level, 0x41, 0xc3, 0x18])

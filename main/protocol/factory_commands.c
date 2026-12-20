@@ -7,17 +7,23 @@
 #include "system/factory.h"
 #include "system/stage.h"
 #include "system/status.h"
+#include <stdbool.h>
 #include <stddef.h>
 
-static uint8_t raw_axes, model_command;
+static struct {
+    bool raw_axes; /* the reports carry the axes as they were measured */
+    /* The command that started the model change under way and still waits
+     * for its reply, CMD_MODEL or CMD_FACTORY; 0 when none does. */
+    uint8_t model_command;
+} factory_commands;
 
 static int change_model(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size != 1)
         return reply_status(CMD_MODEL, REPLY_BAD_LENGTH, reply);
-    if (model_command || model_pending())
+    if (factory_commands.model_command || model_pending())
         return reply_status(CMD_MODEL, REPLY_UNAVAILABLE, reply);
-    model_command = CMD_MODEL;
+    factory_commands.model_command = CMD_MODEL;
     request_model(data[0]);
     return 0;
 }
@@ -46,9 +52,9 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
             trace_log("mbx U FA enter");
             return test_reply(reply, op, 0);
         case FACTORY_EXIT:
-            if (model_command)
+            if (factory_commands.model_command)
                 return test_error(reply, REPLY_UNAVAILABLE);
-            raw_axes = 0;
+            factory_commands.raw_axes = false;
             request_calibration_cancel();
             factory_mouse_reset();
             set_startup_stage(STAGE_NORMAL);
@@ -79,9 +85,10 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
         case FACTORY_MODEL:
             if (size != 2)
                 return test_error(reply, REPLY_BAD_LENGTH);
-            if (startup_stage() != STAGE_FACTORY || model_command || model_pending())
+            if (startup_stage() != STAGE_FACTORY || factory_commands.model_command ||
+                model_pending())
                 return test_error(reply, REPLY_UNAVAILABLE);
-            model_command = CMD_FACTORY;
+            factory_commands.model_command = CMD_FACTORY;
             request_model(value);
             return 0;
         case FACTORY_MOTORS:
@@ -100,36 +107,36 @@ void register_test_commands(void)
     register_command(CMD_MODEL, change_model);
 }
 
-uint8_t raw_axes_enabled(void)
+bool raw_axes_enabled(void)
 {
-    return raw_axes;
+    return factory_commands.raw_axes;
 }
 
-void set_raw_axes(uint8_t enabled)
+void set_raw_axes(bool enabled)
 {
-    raw_axes = enabled != 0;
+    factory_commands.raw_axes = enabled;
 }
 
 void send_model_result(void)
 {
-    if (!model_command)
+    if (!factory_commands.model_command)
         return;
     const ModelChange *change = model_change();
     if (change->state == ID_QUEUED || change->state == ID_WRITING)
         return;
     uint8_t reply[REPORT_SIZE];
     if (change->state == ID_SAVED) {
-        if (model_command == CMD_FACTORY) {
+        if (factory_commands.model_command == CMD_FACTORY) {
             uint8_t data[2] = {FACTORY_MODEL, change->model};
             build_reply(CMD_FACTORY, REPLY_OK, data, sizeof(data), reply);
         } else {
             build_reply(CMD_MODEL, REPLY_OK, &change->model, 1, reply);
         }
     } else {
-        build_reply(model_command, REPLY_FAILED, NULL, 0, reply);
+        build_reply(factory_commands.model_command, REPLY_FAILED, NULL, 0, reply);
     }
     if (send_capacity(0) <= 0)
         return;
     if (post_frame(0, reply, 1))
-        model_command = 0;
+        factory_commands.model_command = 0;
 }
