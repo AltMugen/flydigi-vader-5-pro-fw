@@ -3,7 +3,7 @@
 #include <string.h>
 
 /* The records as they were last handed over to be kept. The write to flash
- * may come after calibration_save() returns and reads the record then, so
+ * may come after the call that hands it over returns and reads the record then, so
  * each has a place here that outlives the call. */
 static struct {
     StickRecord sticks;
@@ -67,7 +67,7 @@ void save_stick_calibration(void)
         trace_log("cal stick invalid");
         return;
     }
-    calibration_save(CALIBRATION_STICKS, &saved.sticks, sizeof saved.sticks);
+    calibration_save_sticks(&saved.sticks);
 }
 
 /* Fills a gyro record with the current bias and the given revision and
@@ -78,7 +78,7 @@ static void write_gyro(GyroRecord *record, uint16_t revision)
     record->signature = GYRO_SIGNATURE;
     record->revision = revision;
     gyro_offsets(&axis_state.gyro, record->bias, record->accel);
-    calibration_save(CALIBRATION_GYRO, record, sizeof *record);
+    calibration_save_gyro(record);
 }
 
 /* A session keeps the revision: only a bias learned at rest counts as one. */

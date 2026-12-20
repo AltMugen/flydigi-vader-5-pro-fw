@@ -54,10 +54,11 @@ typedef enum {
  * itself: show that it is running, give the cue that marks its start and
  * end, keep a record, and report a factory run to the host. The three
  * functions above that read and publish the records belong here too. */
-enum { CALIBRATION_STICKS = 1, CALIBRATION_GYRO = 2 };
 void calibration_indicate(uint8_t active);
 void calibration_cue(void);
-void calibration_save(uint8_t record, const void *data, uint16_t size);
+void calibration_save_sticks(const StickRecord *record);
+/* The record is read again when it is written, so it outlives the call. */
+void calibration_save_gyro(const GyroRecord *record);
 /* status is a FactoryStatus, error holds FactoryError bits and covered holds
  * Coverage bits. */
 void calibration_factory_result(uint8_t status, uint8_t error, uint8_t covered,

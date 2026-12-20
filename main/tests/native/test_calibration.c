@@ -39,17 +39,16 @@ void calibration_cue(void)
     ++cues;
 }
 
-void calibration_save(uint8_t record, const void *data, uint16_t size)
+void calibration_save_sticks(const StickRecord *record)
 {
-    if (record == CALIBRATION_STICKS) {
-        assert(size == sizeof stored_sticks);
-        memcpy(&stored_sticks, data, size);
-        ++stick_saves;
-    } else {
-        assert(record == CALIBRATION_GYRO && size == sizeof stored_gyro);
-        memcpy(&stored_gyro, data, size);
-        ++gyro_saves;
-    }
+    stored_sticks = *record;
+    ++stick_saves;
+}
+
+void calibration_save_gyro(const GyroRecord *record)
+{
+    stored_gyro = *record;
+    ++gyro_saves;
 }
 
 void calibration_factory_result(uint8_t status, uint8_t error, uint8_t covered,

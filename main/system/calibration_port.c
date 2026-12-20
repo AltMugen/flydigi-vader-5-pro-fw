@@ -17,9 +17,14 @@ void calibration_cue(void)
     play_pulse(pulse);
 }
 
-void calibration_save(uint8_t record, const void *data, uint16_t size)
+void calibration_save_sticks(const StickRecord *record)
 {
-    update_record(record, data, size, 0);
+    update_sticks(record);
+}
+
+void calibration_save_gyro(const GyroRecord *record)
+{
+    update_gyro(record);
 }
 
 void calibration_factory_result(uint8_t status, uint8_t error, uint8_t covered,

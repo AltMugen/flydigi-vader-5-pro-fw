@@ -17,6 +17,11 @@ void load_haptics(uint8_t slot);
 
 const GyroRecord *published_gyro(void);
 
+/* Put a calibration into use and queue its write for the next pass. The sticks
+ * are written from the live copy, to the factory's own record while a factory
+ * run is on; the gyro is written from `record`, which has to last until then. */
+void update_sticks(const StickRecord *record);
+void update_gyro(const GyroRecord *record);
 /* Puts a record into use and queues its write to flash after `delay` passes
  * of the device task; UINT16_MAX means it is not written. `key` is a
  * RecordId. */

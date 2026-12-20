@@ -181,7 +181,7 @@ static inline void accept_factory(void)
     record.lt_max = trigger[LEFT].maximum;
     record.rt_min = trigger[RIGHT].minimum;
     record.rt_max = trigger[RIGHT].maximum;
-    calibration_save(CALIBRATION_STICKS, &record, sizeof record);
+    calibration_save_sticks(&record);
 }
 
 static inline void end_factory(void)

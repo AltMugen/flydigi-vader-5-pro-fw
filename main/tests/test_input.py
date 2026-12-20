@@ -309,13 +309,14 @@ def check_calibration_update(fw):
     results = []
     writes = []
 
-    def save_record(key, addr, size, flags):
+    def save_record(key, addr, size, delay):
+        assert delay == 0
         writes.append((key, bytes(fw.cpu.mem_read(addr, size))))
 
     fw.stub(sym("stick_record"), lambda: BUFFER + 160, 0)
     fw.stub(sym("gyro_record"), lambda: BUFFER + 224, 0)
     fw.stub(sym("signal_factory_result"), lambda *args: results.append(args), 5)
-    fw.stub(sym("update_record"), save_record, 4)
+    fw.stub(sym("write_queue_schedule"), save_record, 4)
     for entry in (sym("trace_log"), sym("play_pulse"), sym("indicate_calibration"), sym("queue_notice")):
         fw.stub(entry, lambda: None, 0)
     fw.call(sym("calibration_init"), limit=10000)

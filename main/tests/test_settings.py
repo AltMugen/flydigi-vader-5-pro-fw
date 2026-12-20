@@ -217,26 +217,36 @@ def check_record_updates(fw):
         fw.call(sym("update_record"), key, data, size, delay, limit=10000)
 
     def queued(key):
-        # A record with a live copy is written from that copy, the gyro
-        # calibration from what the caller passed.
+        # The record is written from its live copy.
         if 12 <= key < 21:
             return BUFFER + 544, 6
         if 22 <= key < 30:
             return audio, 32
         return {21: (config + field("Settings.slot"), 1), 30: (config, 1),
-                31: (config + field("Settings.global"), 80)}.get(key, (BUFFER, 1))
+                31: (config + field("Settings.global"), 80)}[key]
 
     payload = bytes(range(4, 84))
     fw.cpu.mem_write(BUFFER, payload)
-    for key in range(256):
-        stage, cached = 2, 1
+    # A calibration is always saved on the next pass. The sticks are written
+    # from the live copy, the gyro from what the caller passed.
+    for entry, address, size, written in (
+        ("update_sticks", sticks, 60, (1, sticks)), ("update_sticks", sticks, 60, (32, sticks)),
+        ("update_gyro", gyro, 16, (2, BUFFER)),
+    ):
+        stage = 2 if written[0] == 32 else 0
+        events.clear()
+        fw.cpu.mem_write(address, b"!" * size)
+        fw.call(sym(entry), BUFFER)
+        assert fw.cpu.mem_read(address, size) == payload[:size]
+        assert events == [(*written, size, 0)]
+
+    for key in range(3, 256):
+        cached = 1
         update(key, 1, 70)
         expected = []
-        if key == 1:
-            expected.append((32, sticks, 60, 70))
-        elif 3 <= key < 12:
+        if 3 <= key < 12:
             expected.extend([("cache", BUFFER, 1), (2, BUFFER + 96, 17), (2, 70)])
-        elif 2 <= key <= 31:
+        elif key <= 31:
             if 12 <= key < 21:
                 expected.extend([("lights", BUFFER, 1), "ready"])
             if key in (21, 31):
@@ -248,12 +258,10 @@ def check_record_updates(fw):
             expected.append((key, *queued(key), 70))
         assert events == expected
 
-    stage, cached = 0, 0
-    update(1, 0, 10, 0)
-    assert events == [(1, sticks, 60, 10)]
+    cached = 0
     update(3, 0, 65535, 0)
     assert events == [(2, 65535)]
-    for key, address, capacity in ((1, sticks, 60), (2, gyro, 16), (22, audio, 32),
+    for key, address, capacity in ((22, audio, 32),
                                    (31, config + field("Settings.global"), 80)):
         for size in (0, capacity - 1, capacity, capacity + 1):
             old = b"!" * capacity

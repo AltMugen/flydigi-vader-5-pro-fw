@@ -92,19 +92,13 @@ void publish_gyro(const GyroRecord *record)
 }
 
 /* Queues the write of a record. A record that has a live copy is written from
- * that copy as it is when the delay runs out, whatever the caller passed; only
- * the gyro calibration is written from the caller's bytes. */
+ * that copy as it is when the delay runs out, whatever the caller passed. */
 void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay)
 {
     switch (key) {
         case KEY_LIGHTING ... KEY_SLOT - 1:
             data = lighting_data();
             size = lighting_size();
-            break;
-        case KEY_STICKS:
-        case KEY_FACTORY_STICKS:
-            data = &live.sticks;
-            size = sizeof(live.sticks);
             break;
         case KEY_MODE:
             data = &settings()->mode;
@@ -128,6 +122,19 @@ void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay
     write_queue_schedule(key, data, size, delay);
 }
 
+void update_sticks(const StickRecord *record)
+{
+    live.sticks = *record;
+    RecordId key = startup_stage() == STAGE_FACTORY ? KEY_FACTORY_STICKS : KEY_STICKS;
+    write_queue_schedule(key, &live.sticks, sizeof(live.sticks), 0);
+}
+
+void update_gyro(const GyroRecord *record)
+{
+    live.gyro = *record;
+    write_queue_schedule(KEY_IMU, record, sizeof(*record), 0);
+}
+
 enum { NO_SAVE = UINT16_MAX };
 
 void enqueue_mapping(void)
@@ -149,20 +156,6 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
 {
     const uint8_t *bytes = data;
     switch (key) {
-        case KEY_STICKS:
-            if (data && size <= sizeof(live.sticks))
-                memcpy(&live.sticks, data, size);
-            if (delay != NO_SAVE) {
-                RecordId id = startup_stage() == STAGE_FACTORY ? KEY_FACTORY_STICKS : KEY_STICKS;
-                schedule_write(id, &live.sticks, sizeof(live.sticks), delay);
-            }
-            break;
-        case KEY_IMU:
-            if (data && size <= sizeof(live.gyro))
-                memcpy(&live.gyro, data, size);
-            if (delay != NO_SAVE)
-                schedule_write(key, data, size, delay);
-            break;
         case KEY_MAPPING ... KEY_LIGHTING - 1:
             if (data && size)
                 cache_replace(data, size);
