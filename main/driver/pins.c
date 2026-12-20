@@ -71,18 +71,22 @@ void pins_active(void)
     GPIO_WriteBit(PIN_MODE_SWITCH_1, Bit_RESET);
 }
 
-void pins_sleep(void)
+/* Sleep and idle leave the pins in the same state. */
+static void raise_standby_pins(void)
 {
     GPIO_WriteBit(PIN_STANDBY_0, Bit_SET);
     GPIO_WriteBit(PIN_STANDBY_1, Bit_SET);
     GPIO_WriteBit(PIN_STANDBY_2, Bit_SET);
 }
 
+void pins_sleep(void)
+{
+    raise_standby_pins();
+}
+
 void pins_idle(void)
 {
-    GPIO_WriteBit(PIN_STANDBY_0, Bit_SET);
-    GPIO_WriteBit(PIN_STANDBY_1, Bit_SET);
-    GPIO_WriteBit(PIN_STANDBY_2, Bit_SET);
+    raise_standby_pins();
 }
 
 void wake_pin_init(void)
