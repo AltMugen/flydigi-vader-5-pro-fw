@@ -53,6 +53,6 @@ uint8_t read_mode_switch(void)
 
 void board_wake(void)
 {
-    pwm_stop(2);
-    pwm_stop(3);
+    pwm_stop(PWM_GRIP_LEFT);
+    pwm_stop(PWM_GRIP_RIGHT);
 }
