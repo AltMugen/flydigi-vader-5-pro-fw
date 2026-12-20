@@ -1,7 +1,7 @@
 #ifndef MAIN_USB_HARDWARE_H
 #define MAIN_USB_HARDWARE_H
 
-#include "control.h"
+#include "usb/control.h"
 
 enum {
     RESUME_EXTERNAL,

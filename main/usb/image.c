@@ -1,4 +1,4 @@
-#include "image.h"
+#include "usb/image.h"
 #include <stdbool.h>
 #include <stm32f10x_flash.h>
 

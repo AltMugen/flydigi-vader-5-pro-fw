@@ -1,4 +1,4 @@
-#include "io.h"
+#include "usb/io.h"
 #include <string.h>
 
 /* Packet buffers include a pad byte for an odd-length transfer. */

@@ -1,5 +1,5 @@
 /* Offline downloader HID interface and string descriptors. */
-#include "hid.h"
+#include "usb/hid.h"
 
 const uint8_t hid_set_report_index[] = {0, 2, 4, 6, 7};
 

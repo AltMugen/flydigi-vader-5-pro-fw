@@ -1,6 +1,6 @@
-#include "hid.h"
-#include "hardware.h"
-#include "io.h"
+#include "usb/hid.h"
+#include "usb/hardware.h"
+#include "usb/io.h"
 #include <stdbool.h>
 #include <stddef.h>
 

@@ -1,5 +1,5 @@
-#include "control.h"
-#include "io.h"
+#include "usb/control.h"
+#include "usb/io.h"
 #include <stdbool.h>
 
 volatile uint16_t ep0_rx, ep0_tx;

@@ -1,7 +1,7 @@
 #ifndef MAIN_USB_HID_H
 #define MAIN_USB_HID_H
 
-#include "control.h"
+#include "usb/control.h"
 
 extern const uint8_t device_descriptor[18], config_descriptor[27], hid_report_descriptor[103];
 extern const uint8_t manufacturer_descriptor[18], product_descriptor[44], language_descriptor[4];

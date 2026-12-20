@@ -1,6 +1,6 @@
-#include "hardware.h"
-#include "control.h"
-#include "io.h"
+#include "usb/hardware.h"
+#include "usb/control.h"
+#include "usb/io.h"
 
 volatile uint32_t usb_state;
 

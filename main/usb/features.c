@@ -1,5 +1,5 @@
-#include "hid.h"
-#include "image.h"
+#include "usb/hid.h"
+#include "usb/image.h"
 #include <stm32f10x.h>
 #include <string.h>
 

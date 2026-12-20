@@ -1,6 +1,6 @@
-#include "hardware.h"
-#include "hid.h"
-#include "io.h"
+#include "usb/hardware.h"
+#include "usb/hid.h"
+#include "usb/io.h"
 #include "startup/interrupts.h"
 #include <stm32f10x_exti.h>
 #include <stm32f10x_gpio.h>
