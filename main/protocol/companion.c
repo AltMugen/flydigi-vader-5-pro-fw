@@ -12,6 +12,13 @@
 #include <stdbool.h>
 #include <string.h>
 
+enum {
+    AXIS_CENTER = 127,    /* a stick at rest, in the report's eight bits */
+    TRIGGER_PRESSED = 128 /* the travel from which a mapped trigger is a button */
+};
+
+/* The code of the stick resolution in INPUT_STICK_BITS. A setting that names
+ * no bit count but a code is passed on. */
 static uint8_t resolution(void)
 {
     uint8_t bits = settings()->global.stick_bits;
@@ -173,80 +180,87 @@ static void queue_report(Inputs *inputs, CompanionOutput *out)
     inputs->output_ready = 1;
 }
 
+/* The controller's own state, for the mode that maps nothing. Any travel of a
+ * trigger counts as a press. */
+static void fill_raw_report(CompanionOutput *out, const Controls *controls)
+{
+    Buttons buttons = controls->buttons;
+    store_sticks(out, controls->sticks);
+    out->lt = controls->lt;
+    out->rt = controls->rt;
+    buttons.lt = out->lt != 0;
+    buttons.rt = out->rt != 0;
+    memcpy(out->buttons, buttons.bytes, sizeof out->buttons);
+
+    if (controls->imu_valid) {
+        memcpy(out->gyro, controls->gyro, sizeof out->gyro);
+        memcpy(out->accel, controls->accel, sizeof out->accel);
+    }
+}
+
+/* What the mapping made of it. A trigger is pressed from half its travel, and
+ * the motion is the raw sample turned to the companion's axes. */
+static void fill_mapped_report(CompanionOutput *out, const Inputs *inputs, ConnectionMode mode)
+{
+    const Controls *controls = &inputs->controls;
+    const MappedControls *mapped = &controls->mapped;
+    Buttons buttons = controls->buttons;
+    map_buttons(&buttons, mapped->buttons);
+    if (mode == CONNECTION_BLUETOOTH &&
+        (settings()->global.xinput_home != 1 || (controls->buttons.mask & (1u << GP_MENU))))
+        buttons.home = 0;
+    swap_faces(&buttons, mode);
+    store_sticks(out, mapped->sticks);
+    out->lt = mapped->lt;
+    out->rt = mapped->rt;
+    buttons.lt = out->lt >= TRIGGER_PRESSED;
+    buttons.rt = out->rt >= TRIGGER_PRESSED;
+    memcpy(out->buttons, buttons.bytes, sizeof out->buttons);
+
+    if (controls->imu_valid) {
+        const RawSample *sample = &inputs->raw;
+        out->gyro[0] = sample->gyro[2];
+        out->gyro[1] = sample->gyro[1];
+        out->gyro[2] = (int16_t)(-sample->gyro[0]);
+        out->accel[0] = sample->accel[1];
+        out->accel[1] = sample->accel[0];
+        out->accel[2] = sample->accel[2];
+    }
+}
+
+/* Events of the display board are not used here; the queue is emptied so that
+ * they do not pile up. */
+static void drop_display_events(void)
+{
+    while (display_event_pending()) {
+        uint8_t type, length, data[4];
+        if (!take_display_event(&type, data, sizeof data, &length))
+            break;
+    }
+}
+
 void companion_reports_update(Inputs *inputs)
 {
     ConnectionMode mode = device_status()->mode;
     if (!inputs)
         return;
     const Controls *controls = &inputs->controls;
-    const MappedControls *mapped = &controls->mapped;
-    if (mode == CONNECTION_FLASHPLAY) {
-        if (!controls->axes_valid && !controls->buttons_valid)
-            return;
-    } else if (!mapped->valid) {
+    bool raw = mode == CONNECTION_FLASHPLAY;
+    bool ready = raw ? controls->axes_valid || controls->buttons_valid : controls->mapped.valid;
+    if (!ready)
         return;
-    }
 
     CompanionOutput out;
     memset(&out, 0, sizeof out);
     if (device_status()->flags) {
-        memset(out.axes, 127, sizeof out.axes);
+        memset(out.axes, AXIS_CENTER, sizeof out.axes);
         queue_report(inputs, &out);
         return;
     }
-
-    /* Raw reports flag any trigger travel. Mapped reports use the midpoint. */
-    Buttons raw = controls->buttons;
-    if (mode == CONNECTION_FLASHPLAY) {
-        Buttons buttons = raw;
-        store_sticks(&out, controls->sticks);
-        out.lt = controls->lt;
-        buttons.lt = out.lt != 0;
-        out.rt = controls->rt;
-        buttons.rt = out.rt != 0;
-        out.buttons[0] = buttons.bytes[0];
-        out.buttons[1] = buttons.bytes[1];
-        out.buttons[2] = buttons.bytes[2];
-        out.buttons[3] = buttons.bytes[3];
-
-        if (controls->imu_valid) {
-            out.gyro[0] = controls->gyro[0];
-            out.gyro[1] = controls->gyro[1];
-            out.gyro[2] = controls->gyro[2];
-            out.accel[0] = controls->accel[0];
-            out.accel[1] = controls->accel[1];
-            out.accel[2] = controls->accel[2];
-        }
-    } else {
-        uint32_t keys = mapped->buttons;
-        Buttons buttons = raw;
-        map_buttons(&buttons, keys);
-        if (device_status()->mode == CONNECTION_BLUETOOTH &&
-            (settings()->global.xinput_home != 1 || (raw.mask & (1u << GP_MENU))))
-            buttons.home = 0;
-        swap_faces(&buttons, mode);
-        store_sticks(&out, mapped->sticks);
-        out.lt = mapped->lt;
-        buttons.lt = out.lt >= 128;
-        out.rt = mapped->rt;
-        buttons.rt = out.rt >= 128;
-        memcpy(out.buttons, buttons.bytes, sizeof out.buttons);
-
-        if (controls->imu_valid) {
-            const RawSample *sample = &inputs->raw;
-            out.gyro[0] = sample->gyro[2];
-            out.gyro[1] = sample->gyro[1];
-            out.gyro[2] = (int16_t)(-sample->gyro[0]);
-            out.accel[0] = sample->accel[1];
-            out.accel[1] = sample->accel[0];
-            out.accel[2] = sample->accel[2];
-        }
-    }
+    if (raw)
+        fill_raw_report(&out, controls);
+    else
+        fill_mapped_report(&out, inputs, mode);
     queue_report(inputs, &out);
-
-    while (display_event_pending()) {
-        uint8_t type, length, data[4];
-        if (!take_display_event(&type, data, sizeof data, &length))
-            break;
-    }
+    drop_display_events();
 }
