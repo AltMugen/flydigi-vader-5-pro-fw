@@ -253,12 +253,12 @@ static uint8_t inject_haptics(uint8_t op, const DiagnosticCall *call)
                 return DIAGNOSTIC_INVALID;
             if (data[0] > PULSE_CANCEL)
                 return DIAGNOSTIC_INVALID;
-            play_pulse((Pulse){.type = data[0],
-                               .left = data[1],
-                               .right = data[2],
-                               .on_ms = get_le16(data + 3),
-                               .off_ms = get_le16(data + 5),
-                               .repeat = data[7]});
+            request_pulse((Pulse){.type = data[0],
+                                  .left = data[1],
+                                  .right = data[2],
+                                  .on_ms = get_le16(data + 3),
+                                  .off_ms = get_le16(data + 5),
+                                  .repeat = data[7]});
             return 0;
         default:
             return DIAGNOSTIC_UNKNOWN;

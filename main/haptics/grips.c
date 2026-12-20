@@ -57,7 +57,7 @@ void grips_enable_rumble(Side side, bool enabled)
         grips.rumble[side] = enabled;
 }
 
-void grip_motor_init(void)
+void grips_init(void)
 {
     grips.level[LEFT] = 0;
     grips.level[RIGHT] = 0;
@@ -88,7 +88,7 @@ void grips_update(const uint8_t rumble[SIDES], bool feedback, bool locked,
     drive_grips(drive[LEFT], drive[RIGHT]);
 }
 
-void silence_grips(void)
+void grips_silence(void)
 {
     grips.level[RIGHT] = 0;
     grips.level[LEFT] = 0;

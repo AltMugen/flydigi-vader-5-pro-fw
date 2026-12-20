@@ -125,7 +125,7 @@ static void request_factory_reset(void)
     trace_log("[COMBO] factory reset\r\n");
     if (actions.reset_pending)
         return;
-    play_pulse(reset_pulse);
+    request_pulse(reset_pulse);
     actions.reset_delay_ms = RESET_DELAY_MS;
     actions.reset_pending = true;
 }
@@ -134,7 +134,7 @@ static void select_slot(uint8_t slot)
 {
     if (!settings()->global.quick_switch)
         return;
-    play_pulse((Pulse){.type = PULSE_SHORT});
+    request_pulse((Pulse){.type = PULSE_SHORT});
     request_slot(0, slot);
 }
 
@@ -235,7 +235,7 @@ static void on_remap(const RemapEvent *event)
                      to);
     request_edit(&edit);
     notify_mapping();
-    play_pulse(remap_pulse);
+    request_pulse(remap_pulse);
 }
 
 void shortcuts_step(uint32_t elapsed, const Controls *controls, SwitchPosition mode_switch)

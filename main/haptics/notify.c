@@ -10,13 +10,13 @@ void request_haptics_reload(HapticReload group)
     notify.refresh = true;
 }
 
-void play_pulse(Pulse pulse)
+void request_pulse(Pulse pulse)
 {
     notify.request = pulse;
     notify.pending = true;
 }
 
-void cancel_pulse(void)
+void notify_cancel(void)
 {
     notify.shot.left = 0;
     notify.shot.right = 0;
@@ -27,7 +27,7 @@ void cancel_pulse(void)
     notify.locked = false;
     notify.lock_ms = 0;
     notify.silence_ms = 0;
-    silence_grips();
+    grips_silence();
 }
 
 void notify_play(uint8_t left, uint8_t right, uint16_t duration)
@@ -93,12 +93,12 @@ static void start_short_pulse(void)
     play_burst(&short_notification.first);
 }
 
-bool pulse_locked(void)
+bool notify_locked(void)
 {
     return notify.locked;
 }
 
-void process_pulses(void)
+void notify_take_requests(void)
 {
     if (notify.refresh) {
         HapticReload group = notify.group;
@@ -110,11 +110,11 @@ void process_pulses(void)
         notify.pending = false;
         switch (pulse.type) {
             case PULSE_CUSTOM:
-                if (!pulse_locked())
+                if (!notify_locked())
                     start_pulse(pulse.on_ms, pulse.off_ms, pulse.left, pulse.right, pulse.repeat);
                 break;
             case PULSE_CANCEL:
-                cancel_pulse();
+                notify_cancel();
                 break;
             case PULSE_LONG:
                 start_long_pulse();

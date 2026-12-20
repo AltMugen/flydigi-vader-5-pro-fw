@@ -88,7 +88,7 @@ void process_power_requests(void)
             if (resume_pending())
                 remember_resume();
             clear_output();
-            play_pulse((Pulse){.type = PULSE_CANCEL});
+            request_pulse((Pulse){.type = PULSE_CANCEL});
             stop_effects();
             board_reset();
         }

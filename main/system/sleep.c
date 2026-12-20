@@ -89,7 +89,7 @@ void begin_sleep(SleepReason reason)
     SavedSleep state = saved_state(reason);
     set_battery_state(POWER_SLEEP);
     clear_output();
-    play_pulse((Pulse){.type = PULSE_CANCEL});
+    request_pulse((Pulse){.type = PULSE_CANCEL});
     stop_effects();
     save_sleep_state(state);
     delay_ms(SLEEP_SAVE_DELAY_MS);
@@ -116,7 +116,7 @@ void disconnect_poll(void)
 void request_sleep(void)
 {
     if (hold_start(&sleep_state.button, ticks()) == HOLD_STARTED)
-        play_pulse(
+        request_pulse(
             (Pulse){.type = PULSE_CUSTOM, .left = 200, .right = 200, .on_ms = 200, .repeat = 1});
 }
 

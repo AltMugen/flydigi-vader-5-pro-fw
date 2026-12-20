@@ -156,7 +156,7 @@ static void check_rumble(void)
 static void check_pulses(void)
 {
     /* Two pulses of 200 ms at the requested levels, 250 ms apart, then rest. */
-    play_pulse((Pulse){0, 128, 90, 200, 250, 2});
+    request_pulse((Pulse){0, 128, 90, 200, 250, 2});
     run(1200, true);
     expect_span(0, 200, 128, 90, "first pulse");
     expect_span(200, 450, 0, 0, "gap");
@@ -168,7 +168,7 @@ static void check_pulses(void)
     run(20, true);
     uint8_t rumble_left = left, rumble_right = right;
     assert(rumble_left && rumble_right);
-    play_pulse((Pulse){0, 64, 64, 50, 0, 1});
+    request_pulse((Pulse){0, 64, 64, 50, 0, 1});
     run(100, true);
     expect_span(0, 50, 64, 64, "pulse over rumble");
     expect_span(52, 100, rumble_left, rumble_right, "rumble after the pulse");
@@ -176,21 +176,21 @@ static void check_pulses(void)
     run(3, true);
 
     /* A cancel request ends a pulse at once. */
-    play_pulse((Pulse){0, 64, 64, 300, 0, 1});
+    request_pulse((Pulse){0, 64, 64, 300, 0, 1});
     run(100, true);
     expect_span(0, 100, 64, 64, "pulse before cancel");
-    play_pulse((Pulse){.type = 1});
+    request_pulse((Pulse){.type = 1});
     run(300, true);
     expect_span(0, 300, 0, 0, "after cancel");
 
     /* The long cue is a strong kick, then a weaker hold; an ordinary pulse
      * requested during it does not replace it. */
-    play_pulse((Pulse){.type = 2});
+    request_pulse((Pulse){.type = 2});
     run(100, true);
     assert(left_at[10] > left_at[90] && left_at[90] > 0);
     assert(right_at[10] > right_at[90] && right_at[90] > 0);
     uint8_t hold_left = left, hold_right = right;
-    play_pulse((Pulse){0, 255, 255, 1000, 0, 1});
+    request_pulse((Pulse){0, 255, 255, 1000, 0, 1});
     run(200, true);
     expect_span(0, 200, hold_left, hold_right, "long cue under a pulse request");
     run(1000, true);
@@ -201,12 +201,12 @@ static void check_inactive(void)
 {
     /* Without a host a running pulse stops, and one requested meanwhile is
      * dropped instead of playing when the host returns. */
-    play_pulse((Pulse){0, 64, 64, 300, 0, 1});
+    request_pulse((Pulse){0, 64, 64, 300, 0, 1});
     run(50, true);
     expect_span(0, 50, 64, 64, "pulse with a host");
     run(50, false);
     expect_span(0, 50, 0, 0, "pulse without a host");
-    play_pulse((Pulse){0, 64, 64, 300, 0, 1});
+    request_pulse((Pulse){0, 64, 64, 300, 0, 1});
     run(50, false);
     expect_span(0, 50, 0, 0, "pulse requested without a host");
     run(400, true);
@@ -219,7 +219,7 @@ int main(void)
     const void *factory = default_audio(&size);
     assert(size == sizeof profile);
     memcpy(&profile, factory, sizeof profile);
-    grip_motor_init();
+    grips_init();
     haptics_init();
     request_haptics_reload(RELOAD_ALL);
     run(10, true);

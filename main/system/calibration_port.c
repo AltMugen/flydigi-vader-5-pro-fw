@@ -14,7 +14,7 @@ void calibration_indicate(bool active)
 void calibration_cue(void)
 {
     Pulse pulse = {0, 64, 64, 300, 0, 1};
-    play_pulse(pulse);
+    request_pulse(pulse);
 }
 
 void calibration_save_sticks(const StickRecord *record)

@@ -119,7 +119,7 @@ def check_remapping(fw):
     fw.stub(sym("settings"), lambda: BUFFER + 256, 0)
     fw.stub(sym("request_edit"), lambda p: edits.append(bytes(fw.cpu.mem_read(p, 4))), 1)
     fw.stub(sym("notify_mapping"), lambda: replies.append("report"), 0)
-    fw.stub(sym("play_pulse"), lambda a, b, c: replies.append((a, b, c & 0xff)), 3)
+    fw.stub(sym("request_pulse"), lambda a, b, c: replies.append((a, b, c & 0xff)), 3)
     fw.cpu.mem_write(BUFFER + 256 + field("Settings.slot"), b"\x02")
 
     def step(mask, ms, axes=(0, 0, 0, 0), valid=True):
@@ -188,7 +188,7 @@ def check_slots(fw):
     pulses = []
     slots = []
     fw.stub(sym("settings"), lambda: BUFFER, 0)
-    fw.stub(sym("play_pulse"), lambda pattern: pulses.append(pattern), 1)
+    fw.stub(sym("request_pulse"), lambda pattern: pulses.append(pattern), 1)
     fw.stub(sym("request_slot"), lambda source, slot: slots.append((source, slot)), 2)
     fw.stub(sym("trace_log"), lambda: None, 0)
     for enabled in (0, 1):

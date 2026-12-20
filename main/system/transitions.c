@@ -22,7 +22,7 @@ typedef struct {
 void silence_outputs(void)
 {
     clear_output();
-    play_pulse((Pulse){.type = PULSE_CANCEL});
+    request_pulse((Pulse){.type = PULSE_CANCEL});
 }
 
 static bool is_wired(ConnectionMode mode, Transport transport)

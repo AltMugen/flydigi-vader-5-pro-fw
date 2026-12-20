@@ -534,7 +534,7 @@ def check_local_edits(fw):
     fw.stub(sym("xmul_set_turbo"), lambda data, size, limit, src, dst: events.append(("turbo", src, dst)) or 0, 5)
     fw.stub(sym("notify_mapping"), lambda: events.append("notify"), 0)
     fw.stub(sym("mapping_enqueue"), lambda *args: events.append(args), 3)
-    fw.stub(sym("play_pulse"), lambda a, b, c: events.append(("pulse", b, c & 255)), 3)
+    fw.stub(sym("request_pulse"), lambda a, b, c: events.append(("pulse", b, c & 255)), 3)
 
     fw.cpu.mem_write(targets, b"\xff" * 8)
     # The cache header precedes its data. Install an active slot with a minimal XMUL body.

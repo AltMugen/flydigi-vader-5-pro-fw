@@ -32,30 +32,30 @@ def check_pulses(fw):
     events = []
     fw.stub(sym("haptics_reload"), lambda group: events.append(group), 1)
     fw.stub(sym("grips_set_levels"), lambda left, right: events.append((left, right)), 2)
-    fw.stub(sym("silence_grips"), lambda: events.append("stop"), 0)
+    fw.stub(sym("grips_silence"), lambda: events.append("stop"), 0)
 
     def pulse(kind, left=0, right=0):
         words = struct.unpack("<III", struct.pack("<BBBxHHB3x", kind, left, right, 40, 60, 3))
-        fw.call(sym("play_pulse"), *words)
+        fw.call(sym("request_pulse"), *words)
 
     fw.call(sym("request_haptics_reload"), 1)
     fw.call(sym("request_haptics_reload"), 2)
     pulse(0, 44, 55)
     pulse(0, 77, 88)
-    fw.call(sym("process_pulses"))
-    fw.call(sym("process_pulses"))
+    fw.call(sym("notify_take_requests"))
+    fw.call(sym("notify_take_requests"))
     assert events == [2, (77, 88)]
     pulse(2)
-    fw.call(sym("process_pulses"))
-    assert fw.call(sym("pulse_locked"))
+    fw.call(sym("notify_take_requests"))
+    assert fw.call(sym("notify_locked"))
     pulse(0, 5, 7)
-    fw.call(sym("process_pulses"))
+    fw.call(sym("notify_take_requests"))
     assert events[-1] == (190, 200)
     pulse(3)
-    fw.call(sym("process_pulses"))
+    fw.call(sym("notify_take_requests"))
     pulse(1)
-    fw.call(sym("process_pulses"))
-    assert not fw.call(sym("pulse_locked"))
+    fw.call(sym("notify_take_requests"))
+    assert not fw.call(sym("notify_locked"))
     assert events == [2, (77, 88), (190, 200), (165, 171), "stop"]
     print("Profile refresh, pulse order, replacement, lock and cancellation passed")
 
@@ -592,7 +592,7 @@ def check_update(fw):
     fw.stub(sym("record_haptics"), lambda *modes: frames.append(modes), 4)
     fw.stub(sym("player_latch"), lambda side, raw: raw + side + 1, 2)
     fw.stub(sym("grips_set_levels"), lambda *pair: levels.append(pair), 2)
-    fw.stub(sym("silence_grips"), lambda: levels.append("stop"), 0)
+    fw.stub(sym("grips_silence"), lambda: levels.append("stop"), 0)
     fw.stub(sym("motor_stats"), lambda out: reports.append(out), 1)
 
     def update(ms):
@@ -634,7 +634,7 @@ def check_update(fw):
     now += 1
     update(1)
     assert len(frames) == 1
-    fw.call(sym("play_pulse"), *struct.unpack("<III", struct.pack("<BBBxHHB3x", 0, 40, 50, 2, 3, 2)))
+    fw.call(sym("request_pulse"), *struct.unpack("<III", struct.pack("<BBBxHHB3x", 0, 40, 50, 2, 3, 2)))
     update(7)
     # On a repeat the duration counter already ticks down on the rising edge.
     assert levels == [(40, 50), (0, 0), (0, 0), (40, 50), (0, 0), (0, 0), (0, 0)]

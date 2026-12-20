@@ -104,7 +104,7 @@ void devices_init(void)
 {
     imu_init();
     controls_init();
-    grip_motor_init();
+    grips_init();
     transport_init();
     dock_init();
 }

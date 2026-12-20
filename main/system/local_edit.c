@@ -142,10 +142,10 @@ static void confirm_turbo(bool on)
 {
     if (on) {
         Pulse feedback = {0, 128, 128, 200, 0, 1};
-        play_pulse(feedback);
+        request_pulse(feedback);
     } else {
         Pulse feedback = {0, 128, 128, 200, 250, 2};
-        play_pulse(feedback);
+        request_pulse(feedback);
     }
 }
 

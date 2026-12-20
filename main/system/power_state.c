@@ -40,7 +40,7 @@ static struct {
 
 void stop_effects(void)
 {
-    silence_grips();
+    grips_silence();
     pwm_stop_grips();
     delay_ms(DISPLAY_WAKE_DELAY_MS);
 }
@@ -51,7 +51,7 @@ static void stop_controller(PowerState next)
     if (next != DEVICE_STANDBY)
         return;
     clear_output();
-    play_pulse((Pulse){.type = PULSE_CANCEL});
+    request_pulse((Pulse){.type = PULSE_CANCEL});
     stop_effects();
     pins_power_down();
 }

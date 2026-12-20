@@ -84,7 +84,7 @@ def check_requests(fw):
     fw.stub(sym("set_pin_mode"), lambda mode: events.append(("pin", mode)), 1)
     fw.stub(sym("save_sleep_state"), lambda state: events.append(("store", state)), 1)
     fw.stub(sym("begin_sleep"), lambda reason: events.append(("sleep", reason)), 1)
-    for address, label in [(sym("clear_output"), "clear"), (sym("play_pulse"), "pulse"),
+    for address, label in [(sym("clear_output"), "clear"), (sym("request_pulse"), "pulse"),
                            (sym("stop_effects"), "stop"), (sym("board_reset"), "reset")]:
         fw.stub(address, lambda name=label: events.append(name), 0)
     assert fw.call(sym("power_off"), 0x1e, 0, 0, PACKET) == 32
@@ -122,7 +122,7 @@ def check_mode_switch(fw, ready):
     fw.stub(sym("set_board_power"), lambda on: events.append("on" if on else "off"), 1)
     fw.stub(sym("save_sleep_state"), lambda state: events.append(("store", state)), 1)
     fw.stub(sym("settings_busy"), lambda: 0, 0)
-    for address, label in [(sym("clear_output"), "clear"), (sym("play_pulse"), "pulse"),
+    for address, label in [(sym("clear_output"), "clear"), (sym("request_pulse"), "pulse"),
                            (sym("stop_effects"), "stop"), (sym("board_reset"), "reset")]:
         fw.stub(address, lambda name=label: events.append(name), 0)
 
@@ -243,7 +243,7 @@ def check_polling(fw):
                         ("set_power_mode", 1), ("stop_effects", 0)):
         fw.stub(sym(name), lambda *args: None, nargs)
     fw.stub(sym("set_startup_stage"), lambda stage: events.append(("stage", stage)), 1)
-    for address, label in [(sym("clear_output"), "clear"), (sym("play_pulse"), "pulse"),
+    for address, label in [(sym("clear_output"), "clear"), (sym("request_pulse"), "pulse"),
                            (sym("board_reset"), "reset")]:
         fw.stub(address, lambda name=label: events.append(name), 0)
     frame = bytes.fromhex("5a a5 ee f0 00 00 01 02") + bytes(24)

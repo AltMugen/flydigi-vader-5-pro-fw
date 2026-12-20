@@ -324,7 +324,7 @@ def check_calibration_session(fw):
     fw.stub(sym("gyro_record"), lambda: BUFFER + 224, 0)
     fw.stub(sym("signal_factory_result"), lambda *args: results.append(args), 5)
     fw.stub(sym("write_queue_schedule"), save_record, 4)
-    for entry in (sym("trace_log"), sym("play_pulse"), sym("indicate_calibration"), sym("queue_notice")):
+    for entry in (sym("trace_log"), sym("request_pulse"), sym("indicate_calibration"), sym("queue_notice")):
         fw.stub(entry, lambda: None, 0)
     fw.call(sym("calibration_init"), limit=10000)
 

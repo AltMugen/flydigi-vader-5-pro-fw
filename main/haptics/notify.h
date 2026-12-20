@@ -24,7 +24,7 @@ typedef struct {
 } Pulse;
 
 /* The levels on the grips now and how long they stay. Every pulse ends up
- * here; pulse_tick() counts it down and silences the grips at 0. */
+ * here; notify_tick() counts it down and silences the grips at 0. */
 typedef struct {
     uint8_t left, right;
     uint16_t remaining_ms;
@@ -42,8 +42,8 @@ typedef struct {
 } Repeat;
 
 typedef struct {
-    /* Requests. play_pulse() and request_haptics_reload() write them from wherever
-     * they are called, process_pulses() takes them on the next pass. */
+    /* Requests. request_pulse() and request_haptics_reload() write them from wherever
+     * they are called, notify_take_requests() takes them on the next pass. */
     volatile Pulse request;
     volatile bool pending;
     volatile HapticReload group;
@@ -62,14 +62,16 @@ typedef struct {
 } NotifyState;
 
 /* Asks for a pulse. The latest request before a pass wins. */
-void play_pulse(Pulse pulse);
+void request_pulse(Pulse pulse);
 /* Asks for the channels of a group to be loaded from the profile again. */
 void request_haptics_reload(HapticReload group);
 /* Carries out what was asked for since the last pass. */
-void process_pulses(void);
+void notify_take_requests(void);
 
-void cancel_pulse(void);
-bool pulse_locked(void);
+/* Stops every pulse at once and silences the grips. */
+void notify_cancel(void);
+/* True while a PULSE_LONG or a PULSE_SHORT plays. */
+bool notify_locked(void);
 /* Puts the levels on the grips for some milliseconds. */
 void notify_play(uint8_t left, uint8_t right, uint16_t duration);
 /* One millisecond of every pulse that is playing. */
