@@ -1,5 +1,4 @@
-#include "status.h"
-#include "sleep_policy.h"
+#include "system/sleep_policy.h"
 
 enum {
     /* The controller sleeps when the sleep button is let go, or after it
@@ -16,7 +15,7 @@ enum {
     SECONDS_PER_MINUTE = 60,
 };
 
-uint8_t wake_action(uint8_t standby, uint8_t cable, uint8_t charging, uint8_t home)
+StandbyExit wake_action(bool standby, bool cable, bool charging, bool home)
 {
     if (!standby)
         return STANDBY_STAY;
@@ -27,40 +26,40 @@ uint8_t wake_action(uint8_t standby, uint8_t cable, uint8_t charging, uint8_t ho
     return STANDBY_STAY;
 }
 
-uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t charging)
+bool just_unplugged(bool was_connected, bool cable, bool charging)
 {
     return was_connected && !cable && !charging;
 }
 
-uint8_t low_power_needed(uint8_t cable, uint8_t connected, uint8_t active, uint8_t charging)
+bool low_power_needed(bool cable, bool connected, bool active, bool charging)
 {
     if (cable && connected)
-        return 1;
+        return true;
     return !active && charging;
 }
 
 void hold_init(HoldTimer *timer)
 {
-    timer->active = 0;
+    timer->active = false;
     timer->deadline = 0;
 }
 
-uint8_t hold_start(HoldTimer *timer, uint32_t now)
+HoldEvent hold_start(HoldTimer *timer, uint32_t now)
 {
     if (timer->active)
         return HOLD_IDLE;
-    timer->active = 1;
+    timer->active = true;
     timer->deadline = now + SLEEP_HOLD_MS;
     return HOLD_STARTED;
 }
 
-uint8_t hold_poll(HoldTimer *timer, uint8_t held, uint32_t now)
+HoldEvent hold_poll(HoldTimer *timer, bool held, uint32_t now)
 {
     if (!timer->active)
         return HOLD_IDLE;
     if (held && (int32_t)(now - timer->deadline) < 0)
         return HOLD_IDLE;
-    timer->active = 0;
+    timer->active = false;
     return HOLD_DONE;
 }
 
@@ -70,8 +69,8 @@ void disconnect_init(DisconnectTimer *timer)
         timer->ticks = 0;
 }
 
-void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport, uint8_t before,
-                       uint8_t after)
+void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, Transport transport,
+                       LinkStatus before, LinkStatus after)
 {
     if (!timer)
         return;
@@ -88,14 +87,14 @@ void disconnect_cancel(DisconnectTimer *timer)
         timer->ticks = 0;
 }
 
-uint8_t disconnect_tick(DisconnectTimer *timer)
+bool disconnect_tick(DisconnectTimer *timer)
 {
     if (!timer || !timer->ticks)
-        return 0;
+        return false;
     return --timer->ticks == 0;
 }
 
-uint32_t idle_seconds(uint8_t minutes, uint8_t linked)
+uint32_t idle_seconds(uint8_t minutes, bool linked)
 {
     if (!linked)
         return UNLINKED_IDLE_S;
@@ -106,16 +105,16 @@ uint32_t idle_seconds(uint8_t minutes, uint8_t linked)
     return SECONDS_PER_MINUTE * minutes;
 }
 
-uint8_t saved_state(uint8_t reason)
+SavedSleep saved_state(SleepReason reason)
 {
     if (reason == SLEEP_UNPLUGGED)
         return SAVED_UNPLUGGED;
     return reason == SLEEP_USER ? SAVED_WAKE : SAVED_IDLE;
 }
 
-uint8_t standby_needed(uint8_t state, uint8_t charging)
+bool standby_needed(SavedSleep state, bool charging)
 {
     if (state == SAVED_IDLE || state == SAVED_UNPLUGGED)
-        return 1;
+        return true;
     return state == SAVED_WAKE && !charging;
 }

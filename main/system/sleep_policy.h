@@ -2,10 +2,14 @@
 #define MAIN_SLEEP_POLICY_H
 
 #include "system/modes.h"
+#include <stdbool.h>
 #include <stdint.h>
 
+/* The decisions behind sleep and standby. They hold no state of their own
+ * and call nothing: the timers they are given live in sleep.c. */
+
 typedef struct {
-    uint8_t active;
+    bool active;
     uint32_t deadline;
 } HoldTimer;
 
@@ -13,24 +17,24 @@ typedef struct {
     uint16_t ticks;
 } DisconnectTimer;
 
-enum { HOLD_IDLE, HOLD_STARTED, HOLD_DONE };
+typedef enum { HOLD_IDLE, HOLD_STARTED, HOLD_DONE } HoldEvent;
 /* How standby ends: the Home button restarts the controller, and taking it
  * off the charger puts it to sleep. */
-enum { STANDBY_STAY, STANDBY_RESTART, STANDBY_SLEEP };
+typedef enum { STANDBY_STAY, STANDBY_RESTART, STANDBY_SLEEP } StandbyExit;
 
-uint8_t wake_action(uint8_t standby, uint8_t cable, uint8_t charging, uint8_t home);
-uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t charging);
-uint8_t low_power_needed(uint8_t cable, uint8_t connected, uint8_t active, uint8_t charging);
+StandbyExit wake_action(bool standby, bool cable, bool charging, bool home);
+bool just_unplugged(bool was_connected, bool cable, bool charging);
+bool low_power_needed(bool cable, bool connected, bool active, bool charging);
 void hold_init(HoldTimer *timer);
-uint8_t hold_start(HoldTimer *timer, uint32_t now);
-uint8_t hold_poll(HoldTimer *timer, uint8_t held, uint32_t now);
+HoldEvent hold_start(HoldTimer *timer, uint32_t now);
+HoldEvent hold_poll(HoldTimer *timer, bool held, uint32_t now);
 void disconnect_init(DisconnectTimer *timer);
-void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport, uint8_t before,
-                       uint8_t after);
+void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, Transport transport,
+                       LinkStatus before, LinkStatus after);
 void disconnect_cancel(DisconnectTimer *timer);
-uint8_t disconnect_tick(DisconnectTimer *timer);
-uint32_t idle_seconds(uint8_t minutes, uint8_t linked);
-uint8_t saved_state(uint8_t reason);
-uint8_t standby_needed(uint8_t state, uint8_t charging);
+bool disconnect_tick(DisconnectTimer *timer);
+uint32_t idle_seconds(uint8_t minutes, bool linked);
+SavedSleep saved_state(SleepReason reason);
+bool standby_needed(SavedSleep state, bool charging);
 
 #endif
