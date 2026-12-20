@@ -11,11 +11,16 @@ static inline void layout_mapping(void)
     OFFSET(ButtonState, edge);
     OFFSET(ButtonState, gesture);
     OFFSET(ButtonState, latched);
+    SIZE(Controls);
+    OFFSET(Controls, axes_valid);
     OFFSET(Controls, gyro);
+    OFFSET(Controls, imu_valid);
+    OFFSET(Controls, keyboard);
     OFFSET(Controls, left);
     OFFSET(Controls, lt);
     OFFSET(Controls, mapped);
     OFFSET(Controls, mapped.left);
+    OFFSET(Controls, sticks);
     OFFSET(Inputs, companion.feedback);
     OFFSET(Inputs, controls);
     OFFSET(Inputs, feedback);

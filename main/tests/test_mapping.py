@@ -391,7 +391,8 @@ def check_engine(fw):
 
 def check_engine_output(fw):
     apply = sym("mapping_apply")
-    controls = bytearray(68)
+    controls = bytearray(field("Controls"))
+    mapped = field("Controls.mapped")
     result = bytearray(66)
     samples = []
 
@@ -404,24 +405,24 @@ def check_engine_output(fw):
     def report():
         fw.cpu.mem_write(BUFFER, bytes(controls))
         assert fw.call(apply, BUFFER, 0) == status
-        return bytes(fw.cpu.mem_read(BUFFER + 54, 14))
+        return bytes(fw.cpu.mem_read(BUFFER + field("Controls.keyboard"), 14))
 
     fw.stub(sym("engine_step"), step, 3)
     assert fw.call(apply, 0, 1) == 2
     status = 5
-    controls[36:] = b"\xcc" * 32
+    controls[mapped:] = b"\xcc" * 32
     for bit in range(32):
         struct.pack_into("<I", controls, 0, 1 << bit)
         report()
         data, elapsed = samples[-1]
         assert elapsed == 1
         assert data[4] == (1 << BUTTON_ORDER.index(bit) if bit in BUTTON_ORDER else 0)
-        assert fw.cpu.mem_read(BUFFER + 36, 32) == controls[36:]
+        assert fw.cpu.mem_read(BUFFER + mapped, 32) == controls[mapped:]
 
     status = 0
     struct.pack_into("<I", controls, 0, 0)
-    struct.pack_into("<4h3B", controls, 6, -1, 2, -3, 4, 127, 255, 1)
-    struct.pack_into("<6hB4B", controls, 18, -5, 6, -7, 8, -9, 10, 1, 11, 12, 13, 14)
+    struct.pack_into("<4h3B", controls, field("Controls.sticks"), -1, 2, -3, 4, 127, 255, 1)
+    struct.pack_into("<6hB4B", controls, field("Controls.gyro"), -5, 6, -7, 8, -9, 10, 1, 11, 12, 13, 14)
     struct.pack_into("<4h3H", result, 0, 1, -2, 3, -4, 0xabcd, 55, 66)
     result[14:18] = bytes((4, 5, 6, 7))
     result[24:27] = bytes((4, 2, 0x96))  # Four keys, Shift, packed mouse buttons.
@@ -429,12 +430,12 @@ def check_engine_output(fw):
     result[52:60] = bytes((17, 18, 19, 20, 1, 1, 1, 1))
     assert report() == struct.pack("<6BhhbBH", 22, 2, 4, 5, 6, 0x16, 150, -150, 127, 0, 8)
     assert samples[-1][0] == (-1, 2, -3, 4, 0, 508, 1023, -5, 6, -7, 8, -9, 10, 11, 12, 13, 14)
-    assert struct.unpack("<H4h7B", fw.cpu.mem_read(BUFFER + 36, 17)) == (
+    assert struct.unpack("<H4h7B", fw.cpu.mem_read(BUFFER + mapped, 17)) == (
         0xabcd, 1, -2, 3, -4, 55 >> 2, 66 >> 2, 17, 18, 19, 20, 1)
 
     # A release sends one empty report for each previously active class.
     result[:] = bytes(66)
-    controls[16] = controls[30] = 0
+    controls[field("Controls.axes_valid")] = controls[field("Controls.imu_valid")] = 0
     assert report() == bytes((22,)) + bytes(13)
     assert samples[-1][0] == (0,) * 13 + (11, 12, 13, 14)
     assert report() == bytes(14)
