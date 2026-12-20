@@ -6,46 +6,43 @@
 #include <stdbool.h>
 #include <string.h>
 
-/* The curves of the loaded profile. curves_configure() replaces them. */
-static CurveProfile curves;
-
-/* What the curves need, worked out whenever they change. Only gyro is read. */
-static CurveIndex curve_index;
-
-/* The inputs and outputs of the last pass and what the gyro carries from one
- * pass to the next. process_curves() writes the inputs, transform_axes() the
- * outputs; reset_curves() clears the gyro. */
-static CurveState curve_state;
-
 static struct {
+    /* The curves of the loaded profile. curves_configure() replaces them. */
+    CurveProfile profile;
+    /* What the curves need, worked out whenever they change. Only gyro is
+     * read. */
+    CurveIndex index;
+    /* The inputs and outputs of the last pass and what the gyro carries from
+     * one pass to the next. process_curves() writes the inputs,
+     * transform_axes() the outputs; reset_curves() clears the gyro. */
+    CurveState state;
     uint32_t time; /* milliseconds of the passes so far; process_curves() adds to it */
-} curve_pass;
+} curves;
 
 /* Start over from the default curves, with nothing carried from a pass.
  * engine_reset() calls this before it lets the engine step, so
  * process_curves() never runs without it. */
 void curves_init(void)
 {
-    default_curves(&curves);
-    index_curves(&curves, &curve_index);
-    memset(&curve_state, 0, sizeof curve_state);
-    curve_pass.time = 0;
+    memset(&curves, 0, sizeof curves);
+    default_curves(&curves.profile);
+    index_curves(&curves.profile, &curves.index);
 }
 
 void reset_curves(void)
 {
-    memset(&curve_state.gyro, 0, sizeof curve_state.gyro);
+    memset(&curves.state.gyro, 0, sizeof curves.state.gyro);
 }
 
 void curves_configure(const CurveProfile *profile)
 {
-    curves = *profile;
-    index_curves(&curves, &curve_index);
+    curves.profile = *profile;
+    index_curves(&curves.profile, &curves.index);
 }
 
 const CurveProfile *curves_profile(void)
 {
-    return &curves;
+    return &curves.profile;
 }
 
 void curves_gyro_stick(Side side, int16_t axes[2])
@@ -53,9 +50,9 @@ void curves_gyro_stick(Side side, int16_t axes[2])
     GyroTarget target = side == LEFT ? GYRO_TO_LEFT : GYRO_TO_RIGHT;
     axes[0] = 0;
     axes[1] = 0;
-    if (curves.gyro.enabled && curves.gyro.options.target == target) {
-        axes[0] = curve_state.gyro.stick_x;
-        axes[1] = curve_state.gyro.stick_y;
+    if (curves.profile.gyro.enabled && curves.profile.gyro.options.target == target) {
+        axes[0] = curves.state.gyro.stick_x;
+        axes[1] = curves.state.gyro.stick_y;
     }
 }
 
@@ -71,7 +68,7 @@ static int16_t read_axis(const MappingInput *input, uint8_t axis)
  * rates are zero unless its curve is in use. */
 static void update_curve_state(const MappingInput *input, AxisPair gyro, uint32_t time)
 {
-    CurveState *state = &curve_state;
+    CurveState *state = &curves.state;
     state->left_stick.input = (AxisPair){input->sticks[AXIS_LX], input->sticks[AXIS_LY]};
     state->right_stick.input = (AxisPair){input->sticks[AXIS_RX], input->sticks[AXIS_RY]};
     state->lt.input = input->lt;
@@ -87,23 +84,23 @@ static void update_curve_state(const MappingInput *input, AxisPair gyro, uint32_
 void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out,
                     uint32_t elapsed)
 {
-    curve_pass.time += elapsed;
+    curves.time += elapsed;
     AxisPair rates = {0, 0};
-    if (curve_index.gyro) {
-        rates.x = read_axis(input, curves.gyro.options.axis_x);
-        rates.y = read_axis(input, curves.gyro.options.axis_y);
+    if (curves.index.gyro) {
+        rates.x = read_axis(input, curves.profile.gyro.options.axis_x);
+        rates.y = read_axis(input, curves.profile.gyro.options.axis_y);
     }
-    update_curve_state(input, rates, curve_pass.time);
-    if (curve_index.gyro)
+    update_curve_state(input, rates, curves.time);
+    if (curves.index.gyro)
         select_curve_input(button_down, rt, input);
-    transform_axes(&curves, &curve_state, out);
+    transform_axes(&curves.profile, &curves.state, out);
 }
 
 /* A trigger that gates the gyro counts as a key, and rt keeps its hysteresis. */
 void select_curve_input(KeyReader read, MappingRuntime *rt, const MappingInput *input)
 {
-    const GyroCurve *gyro = &curves.gyro;
-    GyroState *state = &curve_state.gyro;
+    const GyroCurve *gyro = &curves.profile.gyro;
+    GyroState *state = &curves.state.gyro;
     bool active = false;
     if (!gyro->enabled || !gyro->options.target) {
         state->active = false;

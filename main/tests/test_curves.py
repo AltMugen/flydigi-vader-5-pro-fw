@@ -3,14 +3,38 @@ import struct
 import sys
 from pathlib import Path
 
+import unicorn as uc
+from unicorn.arm_const import UC_ARM_REG_R0
+
 from test_command import BUFFER, Firmware
 from elf import field, sym
 
 TILT = sym("tilt_mapping")
-CURVE_STATE = sym("curve_state")
-CURVE_INDEX = sym("curve_index")
-CURVES = sym("curves")
 LAYER = sym("layer")
+# Room for a profile, its index and a pass state that a test hands to the
+# curve functions itself.
+PROFILE, INDEX, STATE = BUFFER + 0x1000, BUFFER + 0x1400, BUFFER + 0x1800
+
+
+def spy(fw, name, count):
+    """List the first arguments of every call to a function, and let it run."""
+    calls = []
+
+    def record(cpu, address, size, data):
+        calls.append(tuple(cpu.reg_read(UC_ARM_REG_R0 + i) for i in range(count)))
+
+    fw.cpu.hook_add(uc.UC_HOOK_CODE, record, begin=sym(name), end=sym(name))
+    return calls
+
+
+def curve_state(fw):
+    """Where curves.c keeps its profile and the state of its passes: what
+    process_curves() hands to transform_axes(). An empty pass leaves both alone."""
+    calls = spy(fw, "transform_axes", 2)
+    fw.call(sym("process_curves"), BUFFER + 64, BUFFER, 0, 0)
+    profile, state = calls[0]
+    assert profile == fw.call(sym("curves_profile"))
+    return profile, state
 
 
 def check_action(fw):
@@ -204,10 +228,14 @@ def check_curve_records(fw):
     def record(tag, payload):
         return bytes([tag, len(payload)]) + payload
 
+    indexed = spy(fw, "index_curves", 2)
+
     def load(data):
         fw.cpu.mem_write(BUFFER, b"hdr" + data)
         assert fw.call(sym("load_curves"), BUFFER, 3, len(data) + 3, limit=90000)
-        return bytes(fw.cpu.mem_read(CURVES, field("CurveProfile")))
+        profile, _ = indexed[-1]
+        assert profile == fw.call(sym("curves_profile"))
+        return bytes(fw.cpu.mem_read(profile, field("CurveProfile")))
 
     assert not fw.call(sym("load_curves"), 0, 0, 4)
     assert not fw.call(sym("load_curves"), BUFFER, 3, 3)
@@ -227,7 +255,7 @@ def check_curve_records(fw):
         options, gates_at = field("CurveProfile.gyro.invert"), field("CurveProfile.gyro.keys")
         assert profile[options:options + 6] == bytes([1, 1, 1, *selectors, 17 if length == 24 else 32])
         assert profile[gates_at:gates_at + 9] == keys + b"\1"
-        assert struct.unpack("<IB", fw.cpu.mem_read(CURVE_INDEX + field("CurveIndex.keys"), 5)) == (
+        assert struct.unpack("<IB", fw.cpu.mem_read(indexed[-1][1] + field("CurveIndex.keys"), 5)) == (
             (0x1e0, 15) if length >= 21 else (32, 1))
 
     motors = b"".join(record(tag, b"\1" + raw) for tag in range(6, 10))
@@ -239,7 +267,7 @@ def check_curve_records(fw):
                  "feedback.left.curve", "feedback.right.curve"):
         offset = field("CurveProfile." + name)
         assert profile[offset:offset + 9] == raw[:9]
-    assert fw.cpu.mem_read(CURVE_INDEX + field("CurveIndex.axes"), 4) == bytes([15] * 4)
+    assert fw.cpu.mem_read(indexed[-1][1] + field("CurveIndex.axes"), 4) == bytes([15] * 4)
 
     # Empty records preserve the previous value. A truncated record ends
     # the scan, but the preceding records still take effect.
@@ -284,23 +312,24 @@ def check_curve_index(fw):
             profile[field("CurveProfile.feedback.left.enabled")] = (mask >> 2) & 1
             profile[field("CurveProfile.feedback.right.enabled")] = mask >> 3
 
-            fw.cpu.mem_write(CURVES, bytes(profile))
-            fw.cpu.mem_write(CURVE_INDEX, b"?" * field("CurveIndex"))
-            fw.call(sym("index_curves"), CURVES, CURVE_INDEX)
+            fw.cpu.mem_write(PROFILE, bytes(profile))
+            fw.cpu.mem_write(INDEX, b"?" * field("CurveIndex"))
+            fw.call(sym("index_curves"), PROFILE, INDEX)
             flags = 16 | bool(mask) | (2 if mask & 14 else 0) | (32 if mask else 0)
             if active:
                 flags |= 4 | ((mask & 1) << 3)
             expected = struct.pack("<5B4s3xIBBBx", mask, mask & 14, motors, mask, enabled, options,
                                    0x80000001 if active else 0, 13 if active else 0,
                                    mask & 1 if active else 0, flags)
-            assert fw.cpu.mem_read(CURVE_INDEX, field("CurveIndex")) == expected
-            assert fw.cpu.mem_read(CURVES, field("CurveProfile")) == profile
+            assert fw.cpu.mem_read(INDEX, field("CurveIndex")) == expected
+            assert fw.cpu.mem_read(PROFILE, field("CurveProfile")) == profile
     print("Axis and motor masks, default endpoints, gyro gates and key indices passed")
 
 
 def check_gyro_keys(fw):
-    gyro = CURVES + field("CurveProfile.gyro")
-    state = CURVE_STATE + field("CurveState.gyro.active")
+    profile, state = curve_state(fw)
+    gyro = profile + field("CurveProfile.gyro")
+    state += field("CurveState.gyro.active")
     keys = [(0, 23), (1, 4), (1, 8), (0, 3)]
     pressed = set()
     calls = []
@@ -398,17 +427,17 @@ def check_mouse_filter(fw):
 def check_axis_transform(fw):
     out = BUFFER
     transform = sym("transform_axes")
-    fw.call(sym("default_curves"), CURVES)
-    fw.call(transform, CURVES, CURVE_STATE, 0)
+    fw.call(sym("default_curves"), PROFILE)
+    fw.call(transform, PROFILE, STATE, 0)
 
     # Inverting the most negative sample must saturate. Clamp the other
     # stick by radius, keeping its direction with a Q12 multiplier.
-    fw.cpu.mem_write(CURVES + field("CurveProfile.left.options.invert_x"), bytes([1, 1]))
-    fw.cpu.mem_write(CURVES + field("CurveProfile.right.options.clamp"), bytes([1]))
-    fw.cpu.mem_write(CURVE_STATE + field("CurveState.left_stick"),
+    fw.cpu.mem_write(PROFILE + field("CurveProfile.left.options.invert_x"), bytes([1, 1]))
+    fw.cpu.mem_write(PROFILE + field("CurveProfile.right.options.clamp"), bytes([1]))
+    fw.cpu.mem_write(STATE + field("CurveState.left_stick"),
                      struct.pack("<8h4H", -32768, 7, 0, 0, 24000, -32000, 0, 0, 1023, 0, 0, 800))
-    fw.cpu.mem_write(CURVE_STATE + field("CurveState.left"), bytes([70, 80, 90, 100]))
-    fw.call(transform, CURVES, CURVE_STATE, out)
+    fw.cpu.mem_write(STATE + field("CurveState.left"), bytes([70, 80, 90, 100]))
+    fw.call(transform, PROFILE, STATE, out)
     scale = (32767 << 12) // 40000
     sticks, triggers = out + field("FrameResult.sticks"), out + field("FrameResult.lt")
     mouse = out + field("FrameResult.extra.mouse.dx")
@@ -420,30 +449,30 @@ def check_axis_transform(fw):
 
     # Disabled channels leave the caller's values alone. A disabled
     # trigger also clears the last result in the curve state.
-    fw.cpu.mem_write(CURVES + field("CurveProfile.left.options.enabled"), b"\0")
-    fw.cpu.mem_write(CURVES + field("CurveProfile.lt.enabled"), b"\0")
+    fw.cpu.mem_write(PROFILE + field("CurveProfile.left.options.enabled"), b"\0")
+    fw.cpu.mem_write(PROFILE + field("CurveProfile.lt.enabled"), b"\0")
     fw.cpu.mem_write(out, bytes([0x55]) * 14)
-    fw.call(transform, CURVES, CURVE_STATE, out)
+    fw.call(transform, PROFILE, STATE, out)
     assert fw.cpu.mem_read(sticks, 4) == b"\x55" * 4
     assert fw.cpu.mem_read(triggers, 2) == b"\x55" * 2
-    assert fw.cpu.mem_read(CURVE_STATE + field("CurveState.lt.output"), 2) == bytes(2)
+    assert fw.cpu.mem_read(STATE + field("CurveState.lt.output"), 2) == bytes(2)
 
     # Give the gyro a linear curve and select the mouse with no margin.
     # The filter retains one unit of movement and reverses screen Y.
-    linear = fw.cpu.mem_read(CURVES + field("CurveProfile.left.curve"), field("Curve"))
-    fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.curve"), bytes(linear))
-    fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.invert"), bytes([0, 0, 3, 1, 2, 0]))
-    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.sample"), struct.pack("<2h", 1024, 2048))
-    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.active"), b"\x01")
-    fw.call(transform, CURVES, CURVE_STATE, out)
+    linear = fw.cpu.mem_read(PROFILE + field("CurveProfile.left.curve"), field("Curve"))
+    fw.cpu.mem_write(PROFILE + field("CurveProfile.gyro.curve"), bytes(linear))
+    fw.cpu.mem_write(PROFILE + field("CurveProfile.gyro.invert"), bytes([0, 0, 3, 1, 2, 0]))
+    fw.cpu.mem_write(STATE + field("CurveState.gyro.sample"), struct.pack("<2h", 1024, 2048))
+    fw.cpu.mem_write(STATE + field("CurveState.gyro.active"), b"\x01")
+    fw.call(transform, PROFILE, STATE, out)
     assert struct.unpack("<bb", fw.cpu.mem_read(mouse, 2)) == (3, -7)
     assert fw.cpu.mem_read(out + field("FrameResult.extra.has_mouse"), 1) == b"\x01"
-    assert struct.unpack("<2i", fw.cpu.mem_read(CURVE_STATE + field("CurveState.gyro.fraction"), 8)) == (255, -255)
+    assert struct.unpack("<2i", fw.cpu.mem_read(STATE + field("CurveState.gyro.fraction"), 8)) == (255, -255)
 
-    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.active"), b"\0")
-    fw.call(transform, CURVES, CURVE_STATE, out)
+    fw.cpu.mem_write(STATE + field("CurveState.gyro.active"), b"\0")
+    fw.call(transform, PROFILE, STATE, out)
     assert fw.cpu.mem_read(mouse, 2) == bytes(2)
-    assert fw.cpu.mem_read(CURVE_STATE + field("CurveState.gyro.fraction"), 24) == bytes(24)
+    assert fw.cpu.mem_read(STATE + field("CurveState.gyro.fraction"), 24) == bytes(24)
     print("Radial clamp, trigger gating, feedback and gyro mouse output passed")
 
 
@@ -550,11 +579,12 @@ def check_motion(fw):
     fw.cpu.mem_write(LAYER + field("MappingLayer.triggers"),
                      b"\1\1".ljust(field("TriggerZones"), b"\0") * 2)
     fw.cpu.mem_write(LAYER + field("MappingLayer.sticks"), b"\1\0\1")
+    profile, state = curve_state(fw)
     output = BUFFER + 32
     fw.cpu.mem_write(output, struct.pack("<4hHHH", 1, 2, 3, 4, 5, 6, 7))
-    fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.enabled"), b"\1")
-    fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.options.target"), b"\1")
-    fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.stick_x"), struct.pack("<hh", -11, 12))
+    fw.cpu.mem_write(profile + field("CurveProfile.gyro.enabled"), b"\1")
+    fw.cpu.mem_write(profile + field("CurveProfile.gyro.options.target"), b"\1")
+    fw.cpu.mem_write(state + field("CurveState.gyro.stick_x"), struct.pack("<hh", -11, 12))
     fw.call(sym("mask_axes"), LAYER, output)
     assert struct.unpack("<4hHHH", fw.cpu.mem_read(output, 14)) == (-11, 12, 0, 0, 5, 0, 0)
     assert load(end, version=9)
