@@ -64,7 +64,12 @@ uint16_t cache_size(void)
     return cache.size;
 }
 
-uint8_t *cache_data(void)
+const uint8_t *cache_data(void)
+{
+    return cache.data;
+}
+
+uint8_t *cache_edit(void)
 {
     return cache.data;
 }

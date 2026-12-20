@@ -155,7 +155,7 @@ void edit_mapping(const LocalEdit *edit)
         return;
     }
 
-    uint8_t *record = cache_data();
+    uint8_t *record = cache_edit();
     unsigned limit = cache_capacity();
     uint16_t total = cache_size();
     if (total < MAPPING_HEADER || limit < MAPPING_HEADER) {

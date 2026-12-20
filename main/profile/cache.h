@@ -27,7 +27,10 @@ bool cache_active(void);
 bool cache_dirty(void);
 uint8_t cache_slot(void);
 uint16_t cache_size(void);
-uint8_t *cache_data(void);
+const uint8_t *cache_data(void);
+/* The same bytes, for a change made in place. cache_resize() ends the change:
+ * it sets the new size and marks the cache dirty. */
+uint8_t *cache_edit(void);
 uint16_t cache_capacity(void);
 void cache_invalidate(void);
 MapStatus cache_resize(uint8_t slot, uint16_t size);

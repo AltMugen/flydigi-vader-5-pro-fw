@@ -221,7 +221,7 @@ uint8_t mapping_slot(void)
     return cache_slot();
 }
 
-uint8_t *mapping_data(void)
+const uint8_t *mapping_data(void)
 {
     return cache_data();
 }

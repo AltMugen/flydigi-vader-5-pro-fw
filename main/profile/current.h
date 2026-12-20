@@ -18,7 +18,7 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity);
 uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uint16_t delay);
 uint8_t mapping_active(void);
 uint8_t mapping_slot(void);
-uint8_t *mapping_data(void);
+const uint8_t *mapping_data(void);
 uint16_t mapping_size(void);
 uint8_t mapping_header(uint8_t slot, uint8_t *out);
 
