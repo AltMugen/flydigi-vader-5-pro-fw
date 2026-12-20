@@ -1,6 +1,10 @@
-#include "timebase.h"
-#include "timers.h"
-#include "delay.h"
+#include "driver/timebase.h"
+#include "driver/delay.h"
+#include "driver/tick_timer.h"
+
+enum {
+    TICK_PERIOD_US = 1000,
+};
 
 Timebase timebase;
 
@@ -26,10 +30,6 @@ static void timebase_tick(void)
 
 void timebase_init(void)
 {
-    TimerConfig config;
-    timer_init(2);
-    config.id = 2;
-    config.period = 1000;
-    config.callback = timebase_tick;
-    timer_start(&config);
+    tick_timer_init(TICK_TIMER_6);
+    tick_timer_start(TICK_TIMER_6, TICK_PERIOD_US, timebase_tick);
 }

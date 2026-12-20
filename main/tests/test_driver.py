@@ -160,15 +160,15 @@ def check_pwm(fw):
 
 def check_timers(fw):
     called = []
-    for offset, number in ((0, 2), (4, 3), (12, 5), (16, 6), (20, 7)):
+    for index, (offset, number) in enumerate(((0, 2), (4, 3), (12, 5), (16, 6), (20, 7))):
         timer = 0x40000000 + (offset << 8)
         entry = sym(f"TIM{number}_IRQHandler")
         callback = 0x08000500 + offset
         fw.stub(callback, lambda timer=timer: called.append(timer), 0)
         for period in (0, 1, 2, 1000, 65535, 65536):
-            result = fw.call(sym("timer_enable"), timer, period, callback | 1)
-            assert result == (0 if 2 <= period <= 65535 else 0xffffffff)
-        assert fw.call(sym("timer_enable"), timer, 1000, 0) == 0xffffffff
+            result = fw.call(sym("tick_timer_start"), index, period, callback | 1)
+            assert result == (2 <= period <= 65535)
+        assert fw.call(sym("tick_timer_start"), index, 1000, 0) == 0
         assert fw.cpu.mem_read(timer + 44, 2) == b"\xfe\xff"
         fw.cpu.mem_write(timer + 16, b"\x00\x00")
         fw.call(entry)
