@@ -1,6 +1,7 @@
 #ifndef MAIN_STICK_H
 #define MAIN_STICK_H
 
+#include "input/rebound.h"
 #include <stdint.h>
 
 typedef struct {
@@ -8,26 +9,6 @@ typedef struct {
     uint16_t remaining;
     uint8_t started;
 } CenterWindow;
-
-typedef struct {
-    int16_t x, y;
-    int32_t radius_sq;
-    uint16_t active, held_ms, settled_ms, edge_ms;
-    uint16_t release_ms, next_log_ms;
-    uint16_t peak, last_peak, quiet_ms;
-    uint16_t last_radius, valley, crest;
-    uint8_t outside, growth;
-    int8_t direction;
-    /* Kept from the factory image, unused: written while no gate is open and
-     * never read. */
-    int32_t free_x, free_y;
-    int32_t speed;
-    uint32_t last_speed;
-} ReboundStick;
-
-typedef struct {
-    ReboundStick stick[2];
-} Rebound;
 
 typedef struct {
     uint16_t window;
@@ -79,10 +60,5 @@ void trigger_limits(const StickCalibration *cal, uint16_t *lt_min, uint16_t *lt_
                     uint16_t *rt_min, uint16_t *rt_max);
 void stick_limits(const StickCalibration *cal, int32_t *minimum, int32_t *maximum, int32_t *center,
                   int32_t *low, int32_t *high);
-
-void rebound_init(Rebound *rebound);
-void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, const char *label,
-                    uint16_t ms);
-void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms);
 
 #endif

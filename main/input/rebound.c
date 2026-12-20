@@ -1,4 +1,6 @@
-#include "stick.h"
+/* Holds back the swing of a stick that was let go and snapped back through
+ * the center. */
+#include "input/rebound.h"
 #include "base/trace.h"
 #include "base/ram_code.h"
 #include <stdbool.h>

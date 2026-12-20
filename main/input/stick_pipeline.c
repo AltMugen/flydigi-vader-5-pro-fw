@@ -2,6 +2,7 @@
  * centers, scales to the calibrated travel, filters the rebound and holds
  * back jitter. */
 #include "input/stick_pipeline.h"
+#include "input/rebound.h"
 #include "base/ram_code.h"
 #include <stdbool.h>
 
