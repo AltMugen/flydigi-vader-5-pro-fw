@@ -1,5 +1,7 @@
 #include "system/settings.h"
 #include "system/change_queue.h"
+#include "system/companion_power.h"
+#include "system/input_step.h"
 #include "system/live_records.h"
 #include "system/local_edit.h"
 #include "system/modes.h"
@@ -95,7 +97,11 @@ void load_settings(void)
     write_queue_init();
     state.loading = true;
     state.mapping_pending = true;
+    /* This runs before anything reads a sample or hears the display board,
+     * so the modules that follow those start over here. */
     local_edit_init();
+    input_step_init();
+    companion_power_init();
     status_battery_step(5);
 
     state.config.mode = boot_mode();

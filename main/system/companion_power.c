@@ -1,11 +1,23 @@
-#include "power.h"
-#include "settings.h"
-#include "status.h"
+#include "system/companion_power.h"
+#include "system/settings.h"
+#include "system/status.h"
 #include "protocol/companion.h"
 #include <stdbool.h>
 
-static uint8_t power_code, link_code;
-static uint8_t previous_link = UINT8_MAX;
+static struct {
+    /* What the display board reported last: where its power comes from, in
+     * the low four bits of the byte, and its link. */
+    uint8_t power, link;
+    /* The link it reported before that, UINT8_MAX until it has reported. */
+    uint8_t previous_link;
+} companion = {.previous_link = UINT8_MAX};
+
+void companion_power_init(void)
+{
+    companion.power = 0;
+    companion.link = 0;
+    companion.previous_link = UINT8_MAX;
+}
 
 /* What the display board reports as its link. Only two values are told
  * apart here: 0 is taken as nothing on the cable and 2 as a host on it. What
@@ -37,20 +49,20 @@ static void update_pairing(uint8_t link)
 {
     uint8_t mode = device_status()->mode;
     if (on_bluetooth(mode)) {
-        if (previous_link == UINT8_MAX) {
+        if (companion.previous_link == UINT8_MAX) {
             if (link_ready(link))
                 request_pairing(TRANSPORT_CABLE, LINK_CONNECTED);
         } else if (device_status()->transport == TRANSPORT_CABLE) {
-            if (previous_link != COMPANION_LINK_NONE && link == COMPANION_LINK_NONE)
+            if (companion.previous_link != COMPANION_LINK_NONE && link == COMPANION_LINK_NONE)
                 request_pairing(TRANSPORT_WIRELESS, LINK_SEARCHING);
-        } else if (previous_link == COMPANION_LINK_NONE && link_ready(link)) {
+        } else if (companion.previous_link == COMPANION_LINK_NONE && link_ready(link)) {
             request_pairing(TRANSPORT_CABLE, LINK_CONNECTED);
         }
         return;
     }
     if (direct_mode()) {
         if (link != COMPANION_LINK_HOST) {
-            if (previous_link == COMPANION_LINK_HOST &&
+            if (companion.previous_link == COMPANION_LINK_HOST &&
                 device_status()->transport == TRANSPORT_CABLE)
                 request_pairing(TRANSPORT_WIRELESS, LINK_SEARCHING);
             return;
@@ -63,34 +75,34 @@ static void update_pairing(uint8_t link)
 static void update_power_flags(uint8_t active)
 {
     status_active(active != 0);
-    status_charging(power_code != 0);
+    status_charging(companion.power != 0);
 }
 
 void companion_status(uint8_t active, uint8_t power, uint8_t link)
 {
-    power_code = power & 15;
-    link_code = link;
+    companion.power = power & 15;
+    companion.link = link;
     update_power_flags(active);
     update_pairing(link);
-    previous_link = link;
+    companion.previous_link = link;
 }
 
 uint8_t companion_power(void)
 {
-    return power_code;
+    return companion.power;
 }
 
-uint8_t companion_powered(void)
+bool companion_powered(void)
 {
-    return power_code == 1 || power_code == 2;
+    return companion.power == 1 || companion.power == 2;
 }
 
 uint8_t companion_mode(void)
 {
-    return link_code;
+    return companion.link;
 }
 
-uint8_t controller_inactive(void)
+bool controller_inactive(void)
 {
     return device_status()->resume == 1 || !device_status()->active;
 }

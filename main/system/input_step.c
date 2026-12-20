@@ -1,7 +1,7 @@
-#include "input_step.h"
+#include "system/input_step.h"
 #include "system/mode_switch.h"
-#include "settings.h"
-#include "status.h"
+#include "system/settings.h"
+#include "system/status.h"
 #include "driver/delay.h"
 #include "protocol/companion.h"
 #include "protocol/modes.h"
@@ -9,13 +9,20 @@
 /* Runs the input filters over a fresh sample and carries what they find to
  * the link state, the stored status and the mode logic. */
 
+/* Whether the display board reported power the last time it was heard,
+ * UINT8_MAX until it has been heard once. */
 static uint8_t was_charging = UINT8_MAX;
+
+void input_step_init(void)
+{
+    was_charging = UINT8_MAX;
+}
 
 static void update_companion(const CompanionInput *status)
 {
     if (!status->valid)
         return;
-    uint8_t charging = status->power != 0;
+    bool charging = status->power != 0;
     if (was_charging != charging) {
         was_charging = charging;
         status_charging(charging);

@@ -2,7 +2,7 @@
 #include "system/battery_state.h"
 #include "system/mode_switch.h"
 #include "system/modes.h"
-#include "system/power.h"
+#include "system/companion_power.h"
 #include "system/reboot.h"
 #include "system/sleep.h"
 #include "system/sleep_policy.h"

@@ -3,6 +3,7 @@
 
 #include "input/inputs.h"
 
+void input_step_init(void);
 void process_inputs(Inputs *inputs);
 
 #endif
