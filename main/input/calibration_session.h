@@ -38,7 +38,15 @@ typedef struct {
 } Calibration;
 
 extern Calibration calibration;
-extern volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
+
+/* Each of these asks for something that the next update carries out.
+ * request_calibration() begins a user's session, or ends and accepts the
+ * one that is running. */
+void request_calibration(void);
+void request_calibration_end(void);
+void request_factory_calibration(void);
+void request_factory_end(void);
+void request_calibration_cancel(void);
 
 /* What the caller tells each update: two settings that shape the sticks. */
 typedef struct {

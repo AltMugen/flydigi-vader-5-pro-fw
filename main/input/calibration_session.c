@@ -14,24 +14,128 @@ static const int16_t zero_bias[3] = {0};
  * covered. */
 enum { MIN_SPAN = 10000 };
 
+/* A session that is not ended by then is cancelled. */
+enum { CAL_TIMEOUT_MS = 60000 };
+
 Calibration calibration;
-volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
+/* What was asked for since the last update. Each request is a byte of its
+ * own, so that setting one cannot lose another. */
+static volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
 static GyroRecord learned_bias;
+
+void request_calibration(void)
+{
+    cal_begin = 1;
+}
+
+void request_calibration_end(void)
+{
+    cal_end = 1;
+}
+
+void request_factory_calibration(void)
+{
+    factory_begin = 1;
+}
+
+void request_factory_end(void)
+{
+    factory_end = 1;
+}
+
+void request_calibration_cancel(void)
+{
+    cal_cancel = 1;
+}
+
+static void begin_session(void)
+{
+    trace_log("mbx A CalBeg");
+    trigger_guard_init(&calibration.guard);
+    stick_begin(&calibration.sticks);
+    calibration.lt_min = calibration.rt_min = UINT16_MAX;
+    calibration.lt_max = calibration.rt_max = 0;
+    calibration.coverage = 0;
+    memset(calibration.center_logged, 0, sizeof calibration.center_logged);
+    gyro_offsets(&calibration.gyro, calibration.bias, calibration.accel);
+    calibration.active = 1;
+    calibration.remaining_ms = CAL_TIMEOUT_MS;
+    calibration_indicate(1);
+    calibration_cue();
+    trace_log("cal enter");
+    queue_notice("CAL_BEGIN");
+}
+
+/* How every session ends, whether it was accepted, cancelled or timed out:
+ * the pipeline runs again, the indication goes off and the cue plays. */
+static void end_session(void)
+{
+    calibration.active = 0;
+    calibration.remaining_ms = 0;
+    calibration_indicate(0);
+    calibration_cue();
+}
+
+static void cancel_session(void)
+{
+    stick_cancel(&calibration.sticks);
+    if (calibration.factory) {
+        gyro_end(&calibration.gyro);
+        if (calibration.had_bias)
+            gyro_load(&calibration.gyro, calibration.saved_bias, calibration.saved_accel);
+        else
+            gyro_reset(&calibration.gyro);
+        calibration.factory = 0;
+    } else {
+        gyro_load(&calibration.gyro, calibration.bias, calibration.accel);
+    }
+    end_session();
+    trace_log("cal timeout");
+    queue_notice("CAL_TIMEOUT");
+}
+
+static void finish_session(void)
+{
+    trace_log("mbx A CalEnd");
+    stick_finish(&calibration.sticks);
+    if (calibration.lt_min < calibration.lt_max || calibration.rt_min < calibration.rt_max) {
+        const TriggerRange *old = trigger_ranges(&calibration.sticks);
+        TriggerRange left = old[LEFT], right = old[RIGHT];
+        if (calibration.lt_min < calibration.lt_max)
+            left = (TriggerRange){calibration.lt_min, calibration.lt_max};
+        if (calibration.rt_min < calibration.rt_max)
+            right = (TriggerRange){calibration.rt_min, calibration.rt_max};
+        trigger_load(&calibration.sticks, left, right);
+    }
+    save_stick_calibration();
+    save_gyro_calibration();
+    end_session();
+    queue_notice("CAL_END");
+
+    const AxisLimits *limits = stick_limits(&calibration.sticks);
+    trace_log("cal exit");
+    trace_log("cL %d %d", limits->center[0], limits->center[1]);
+    trace_log("cR %d %d", limits->center[2], limits->center[3]);
+    trace_log("mnL %d %d", limits->minimum[0], limits->minimum[1]);
+    trace_log("mxL %d %d", limits->maximum[0], limits->maximum[1]);
+    trace_log("mnR %d %d", limits->minimum[2], limits->minimum[3]);
+    trace_log("mxR %d %d", limits->maximum[2], limits->maximum[3]);
+}
 
 static inline void toggle_calibration(void)
 {
     if (!calibration.factory) {
         if (calibration.active == 1)
-            calibration_finish();
+            finish_session();
         else
-            calibration_begin();
+            begin_session();
     }
 }
 
 static inline void begin_factory(void)
 {
     if (calibration.active == 1)
-        calibration_cancel();
+        cancel_session();
     calibration.had_bias = gyro_ready(&calibration.gyro);
     gyro_offsets(&calibration.gyro, calibration.saved_bias, calibration.saved_accel);
     toggle_calibration();
@@ -98,7 +202,7 @@ static inline void end_factory(void)
     }
 
     calibration.factory = 0;
-    calibration_end_session();
+    end_session();
     queue_notice("FACT_CAL_END %u", error);
     calibration_factory_result(FACTORY_STATUS_OK, error, calibration.coverage, mask, gyro_ok);
 }
@@ -108,7 +212,7 @@ static inline void handle_requests(void)
     if (cal_cancel) {
         cal_cancel = 0;
         if (calibration.active)
-            calibration_cancel();
+            cancel_session();
     }
     if (factory_begin) {
         factory_begin = 0;
@@ -127,7 +231,7 @@ static inline void handle_requests(void)
         /* Re-read the status after any begin request in this tick. */
         const volatile uint8_t *active = &calibration.active;
         if (!calibration.factory && *active)
-            calibration_finish();
+            finish_session();
     }
 }
 
@@ -295,7 +399,7 @@ static inline int detect_activity(const Controls *out)
 static inline void update_coverage(uint16_t ms)
 {
     if (calibration.remaining_ms <= ms) {
-        calibration_cancel();
+        cancel_session();
         return;
     }
     calibration.remaining_ms -= ms;

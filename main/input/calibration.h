@@ -29,22 +29,9 @@ const StickRecord *stick_record(void);
 const GyroRecord *gyro_record(void);
 void publish_gyro(const GyroRecord *record);
 int valid_stick_record(const StickRecord *record);
-void calibration_begin(void);
-void calibration_cancel(void);
-void request_calibration(void);
-void request_calibration_end(void);
-void request_factory_calibration(void);
-void request_factory_end(void);
-void request_calibration_cancel(void);
 void calibration_init(void);
 void save_stick_calibration(void);
 void save_gyro_calibration(void);
-void calibration_finish(void);
-
-/* How every session ends, whether it was accepted, cancelled or timed out:
- * the pipeline runs again, the indication goes off and the cue plays. For
- * the two calibration sources only. */
-void calibration_end_session(void);
 
 /* Fills a gyro record with the current bias and the given revision and hands
  * it over to be kept. The record must outlive the call, because the write

@@ -2,9 +2,6 @@
 #include "base/trace.h"
 #include <string.h>
 
-/* A session that is not ended by then is cancelled. */
-enum { CAL_TIMEOUT_MS = 60000 };
-
 static StickRecord stick_data;
 static GyroRecord gyro_data;
 
@@ -24,75 +21,6 @@ int valid_stick_record(const StickRecord *record)
             return 0;
     }
     return 1;
-}
-
-void calibration_begin(void)
-{
-    trace_log("mbx A CalBeg");
-    trigger_guard_init(&calibration.guard);
-    stick_begin(&calibration.sticks);
-    calibration.lt_min = calibration.rt_min = UINT16_MAX;
-    calibration.lt_max = calibration.rt_max = 0;
-    calibration.coverage = 0;
-    memset(calibration.center_logged, 0, sizeof calibration.center_logged);
-    gyro_offsets(&calibration.gyro, calibration.bias, calibration.accel);
-    calibration.active = 1;
-    calibration.remaining_ms = CAL_TIMEOUT_MS;
-    calibration_indicate(1);
-    calibration_cue();
-    trace_log("cal enter");
-    queue_notice("CAL_BEGIN");
-}
-
-void calibration_end_session(void)
-{
-    calibration.active = 0;
-    calibration.remaining_ms = 0;
-    calibration_indicate(0);
-    calibration_cue();
-}
-
-void calibration_cancel(void)
-{
-    stick_cancel(&calibration.sticks);
-    if (calibration.factory) {
-        gyro_end(&calibration.gyro);
-        if (calibration.had_bias)
-            gyro_load(&calibration.gyro, calibration.saved_bias, calibration.saved_accel);
-        else
-            gyro_reset(&calibration.gyro);
-        calibration.factory = 0;
-    } else {
-        gyro_load(&calibration.gyro, calibration.bias, calibration.accel);
-    }
-    calibration_end_session();
-    trace_log("cal timeout");
-    queue_notice("CAL_TIMEOUT");
-}
-
-void request_calibration(void)
-{
-    cal_begin = 1;
-}
-
-void request_calibration_end(void)
-{
-    cal_end = 1;
-}
-
-void request_factory_calibration(void)
-{
-    factory_begin = 1;
-}
-
-void request_factory_end(void)
-{
-    factory_end = 1;
-}
-
-void request_calibration_cancel(void)
-{
-    cal_cancel = 1;
 }
 
 void calibration_init(void)
@@ -150,32 +78,4 @@ void save_gyro_calibration(void)
 {
     const GyroRecord *old = gyro_record();
     calibration_write_gyro(&gyro_data, old->signature == GYRO_SIGNATURE ? old->revision : 0);
-}
-
-void calibration_finish(void)
-{
-    trace_log("mbx A CalEnd");
-    stick_finish(&calibration.sticks);
-    if (calibration.lt_min < calibration.lt_max || calibration.rt_min < calibration.rt_max) {
-        const TriggerRange *old = trigger_ranges(&calibration.sticks);
-        TriggerRange left = old[LEFT], right = old[RIGHT];
-        if (calibration.lt_min < calibration.lt_max)
-            left = (TriggerRange){calibration.lt_min, calibration.lt_max};
-        if (calibration.rt_min < calibration.rt_max)
-            right = (TriggerRange){calibration.rt_min, calibration.rt_max};
-        trigger_load(&calibration.sticks, left, right);
-    }
-    save_stick_calibration();
-    save_gyro_calibration();
-    calibration_end_session();
-    queue_notice("CAL_END");
-
-    const AxisLimits *limits = stick_limits(&calibration.sticks);
-    trace_log("cal exit");
-    trace_log("cL %d %d", limits->center[0], limits->center[1]);
-    trace_log("cR %d %d", limits->center[2], limits->center[3]);
-    trace_log("mnL %d %d", limits->minimum[0], limits->minimum[1]);
-    trace_log("mxL %d %d", limits->maximum[0], limits->maximum[1]);
-    trace_log("mnR %d %d", limits->minimum[2], limits->minimum[3]);
-    trace_log("mxR %d %d", limits->maximum[2], limits->maximum[3]);
 }
