@@ -1,8 +1,6 @@
 #include "usb/power.h"
 #include "usb/io.h"
 
-volatile UsbState usb_state;
-
 const bool usb_allow_suspend = true;
 /* What suspend and resume remember. The interrupt is the only writer. */
 static volatile struct {
