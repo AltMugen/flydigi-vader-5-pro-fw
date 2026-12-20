@@ -56,12 +56,8 @@ void override_controls(uint8_t flags, const uint8_t *values, uint8_t size)
     if (flags & OVERRIDE_AXES) {
         if (size < 18)
             return;
-        memcpy(&overrides.axes.lx, values + 6, 2);
-        memcpy(&overrides.axes.ly, values + 8, 2);
-        memcpy(&overrides.axes.rx, values + 10, 2);
-        memcpy(&overrides.axes.ry, values + 12, 2);
-        memcpy(&overrides.axes.lt, values + 14, 2);
-        memcpy(&overrides.axes.rt, values + 16, 2);
+        /* Six 16-bit values in the order and byte order of RawAxes. */
+        memcpy(&overrides.axes, values + 6, sizeof overrides.axes);
     }
     if (flags & OVERRIDE_COMPANION) {
         if (size < 22)
@@ -84,14 +80,8 @@ static inline void apply_overrides(Inputs *inputs)
 {
     if (!overrides.flags)
         return;
-    if (overrides.flags & OVERRIDE_AXES) {
-        inputs->axes.lx = overrides.axes.lx;
-        inputs->axes.ly = overrides.axes.ly;
-        inputs->axes.rx = overrides.axes.rx;
-        inputs->axes.ry = overrides.axes.ry;
-        inputs->axes.lt = overrides.axes.lt;
-        inputs->axes.rt = overrides.axes.rt;
-    }
+    if (overrides.flags & OVERRIDE_AXES)
+        inputs->axes = overrides.axes;
     if (overrides.flags & OVERRIDE_MODE)
         inputs->switches.mode = overrides.mode;
     if (overrides.flags & OVERRIDE_PRESENT)
@@ -131,12 +121,7 @@ void controls_sample(Inputs *inputs)
 {
     RawAxes axes;
     read_axes(&axes);
-    inputs->axes.lx = axes.lx;
-    inputs->axes.ly = axes.ly;
-    inputs->axes.rx = axes.rx;
-    inputs->axes.ry = axes.ry;
-    inputs->axes.lt = axes.lt;
-    inputs->axes.rt = axes.rt;
+    inputs->axes = axes;
     ButtonPins pins;
     read_buttons(&pins);
     uint8_t pressed = debounce(&home, pins.level[0] != 0);
