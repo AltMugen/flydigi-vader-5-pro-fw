@@ -161,6 +161,50 @@ static void run_sequence(Inputs *inputs)
         companion_reports_update(inputs);
 }
 
+/* Reads the display board, the motion sensor, the axes and the switches. */
+static void sample_board(Inputs *inputs)
+{
+    display_poll(inputs);
+    imu_sample(inputs->raw.gyro, inputs->raw.accel);
+    inputs->raw.imu_valid = 1;
+    controls_sample(&inputs->raw.axes, &inputs->switches, &inputs->companion, &inputs->controls);
+}
+
+/* Runs the pass of the state. Not every state has one. */
+static void run_state(Inputs *inputs, uint16_t elapsed)
+{
+    switch (current_state()) {
+        case STATE_BOOT:
+            device_update(inputs);
+            break;
+        case STATE_FACTORY:
+            run_factory(inputs, elapsed);
+            break;
+        case STATE_SEQUENCE:
+            run_sequence(inputs);
+            break;
+        case STATE_SLEEP:
+            run_sleep(inputs, elapsed);
+            break;
+        case STATE_READY:
+            /* All that is left of power_update() while nothing else runs. */
+            process_power_requests();
+            break;
+        case STATE_RUN:
+        case STATE_RUN_WIRELESS:
+            run_wired(inputs, elapsed);
+            break;
+        case STATE_COMPANION:
+            run_companion(inputs, elapsed);
+            break;
+        case STATE_RAW:
+            run_raw(inputs, elapsed);
+            break;
+        default:
+            break;
+    }
+}
+
 void scheduler_bind(void)
 {
     monitor_init();
@@ -184,43 +228,10 @@ void scheduler_step(void)
         update_state();
         if (current_state() != STATE_BOOT && current_state() != STATE_READY) {
             link_watch_update();
-            display_poll(inputs);
-            imu_sample(inputs->raw.gyro, inputs->raw.accel);
-            inputs->raw.imu_valid = 1;
-            controls_sample(&inputs->raw.axes, &inputs->switches, &inputs->companion,
-                            &inputs->controls);
+            sample_board(inputs);
         }
 
-        switch (current_state()) {
-            case STATE_BOOT:
-                device_update(inputs);
-                break;
-            case STATE_FACTORY:
-                run_factory(inputs, elapsed);
-                break;
-            case STATE_SEQUENCE:
-                run_sequence(inputs);
-                break;
-            case STATE_SLEEP:
-                run_sleep(inputs, elapsed);
-                break;
-            case STATE_READY:
-                /* All that is left of power_update() while nothing else runs. */
-                process_power_requests();
-                break;
-            case STATE_RUN:
-            case STATE_RUN_WIRELESS:
-                run_wired(inputs, elapsed);
-                break;
-            case STATE_COMPANION:
-                run_companion(inputs, elapsed);
-                break;
-            case STATE_RAW:
-                run_raw(inputs, elapsed);
-                break;
-            default:
-                break;
-        }
+        run_state(inputs, elapsed);
     }
 
     /* Nothing runs at these rates; the factory image lowers the flags too. */
