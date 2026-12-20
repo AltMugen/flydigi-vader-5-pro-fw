@@ -5,15 +5,54 @@ This is an unofficial project. It is not affiliated with, endorsed by or
 supported by Flydigi or Telink Semiconductor. Flydigi, Vader and Telink are
 trademarks of their respective owners.
 
-The sources in common/, controller/ and dongle/ began as a reconstruction of
-the factory firmware of the Vader 5 Pro, made so that the devices can run
+The sources in main/, common/, controller/ and dongle/ began as a
+reconstruction of the factory firmware of the Vader 5 Pro, made so that the devices can run
 firmware that is maintained in the open. The license in the LICENSE file
 covers the original contributions of this project's authors. It grants no
 rights in the factory firmware or in anything else that belongs to Flydigi.
 
-The images link the Telink B80 platform SDK, which the setup scripts download
-and this repository does not contain:
+The images contain parts of the libraries below. The setup scripts download
+them, and this repository does not contain them.
+
+F5-RF.bin and F5-Dongle.bin contain the Telink B80 platform SDK:
 
     https://github.com/telink-semi/tc_platform_sdk
     Copyright (c) Telink Semiconductor (Shanghai) Co., Ltd.
     Licensed under the Apache License, Version 2.0
+
+F5-Main.bin contains the STM32F10x Standard Peripheral Library 3.5.0 and CMSIS:
+
+    Copyright 2011 STMicroelectronics
+    Copyright (C) 2009 ARM Limited. All rights reserved.
+
+It contains newlib and libgcc from the Arm GNU toolchain, whose licenses are in
+distro-info/licenses of the toolchain:
+
+    https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack
+
+It contains EasyFlash:
+
+    https://github.com/armink/EasyFlash
+
+    The MIT License (MIT)
+
+    Copyright (c) 2014-2020 Armink (armink.ztl@gmail.com)
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    'Software'), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
