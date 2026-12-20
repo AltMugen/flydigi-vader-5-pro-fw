@@ -1,5 +1,25 @@
 #include "stick.h"
+#include "base/util.h"
 #include <string.h>
+
+/* What an uncalibrated controller starts from, in ADC counts: the factory
+ * image's values, in the order LX, LY, RX, RY. A stored calibration replaces
+ * them through stick_load() and trigger_load(). */
+static const struct {
+    int32_t minimum, maximum, center;
+} default_limits[4] = {
+    {6673, 16252, 11892},
+    {5828, 17469, 11302},
+    {6192, 16029, 11548},
+    {7026, 18467, 11846},
+};
+
+enum {
+    DEFAULT_LT_MIN = 7018,
+    DEFAULT_LT_MAX = 21463,
+    DEFAULT_RT_MIN = 7090,
+    DEFAULT_RT_MAX = 21812
+};
 
 static inline int32_t magnitude_between(int32_t a, int32_t b)
 {
@@ -36,22 +56,15 @@ void stick_init(StickCalibration *cal)
         cal->low[i] = INT32_MAX;
         cal->high[i] = INT32_MIN;
     }
-    cal->minimum[0] = 6673;
-    cal->maximum[0] = 16252;
-    cal->center[0] = 11892;
-    cal->minimum[1] = 5828;
-    cal->maximum[1] = 17469;
-    cal->center[1] = 11302;
-    cal->minimum[2] = 6192;
-    cal->maximum[2] = 16029;
-    cal->center[2] = 11548;
-    cal->minimum[3] = 7026;
-    cal->maximum[3] = 18467;
-    cal->center[3] = 11846;
-    cal->lt_min = 7018;
-    cal->lt_max = 21463;
-    cal->rt_min = 7090;
-    cal->rt_max = 21812;
+    for (unsigned i = 0; i < ARRAY_SIZE(default_limits); ++i) {
+        cal->minimum[i] = default_limits[i].minimum;
+        cal->maximum[i] = default_limits[i].maximum;
+        cal->center[i] = default_limits[i].center;
+    }
+    cal->lt_min = DEFAULT_LT_MIN;
+    cal->lt_max = DEFAULT_LT_MAX;
+    cal->rt_min = DEFAULT_RT_MIN;
+    cal->rt_max = DEFAULT_RT_MAX;
     rebound_init(&cal->rebound);
     cal->previous_state = UINT32_MAX;
 }
