@@ -40,6 +40,15 @@ static inline bool uses_effect(uint8_t mode)
     return mode == TRIGGER_PROGRAM || mode == TRIGGER_EFFECT;
 }
 
+/* Queues count samples for each trigger. A trigger that does not play takes the
+ * center value, so the two stay in step. */
+static void queue_samples(const uint8_t *left, const uint8_t *right, bool play_l, bool play_r,
+                          uint32_t count)
+{
+    for (uint32_t i = 0; i < count; ++i)
+        trigger_sample(play_l ? left[i] : 128, play_r ? right[i] : 128);
+}
+
 void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_t *lt_out,
                      uint8_t *rt_out)
 {
@@ -86,8 +95,7 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
     if (prime == 1) {
         stop_triggers();
         if (play_l || play_r) {
-            for (unsigned i = 0; i < 2; ++i)
-                trigger_sample(play_l ? l[i] : 128, play_r ? r[i] : 128);
+            queue_samples(l, r, play_l, play_r, 2);
 
             /* Preload three more pairs. Only the first pair goes in the report. */
             for (uint8_t pair = 0; pair < 3; ++pair) {
@@ -99,13 +107,12 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
                     uint32_t lg = end_stop_gain(travel_l), rg = end_stop_gain(travel_r);
                     attenuate(&x, lg, 1);
                     attenuate(&y, rg, 1);
-                    trigger_sample(play_l ? x : 128, play_r ? y : 128);
+                    queue_samples(&x, &y, play_l, play_r, 1);
                 }
             }
         }
     } else if (play_l || play_r) {
-        for (unsigned i = 0; i < 2; ++i)
-            trigger_sample(play_l ? l[i] : 128, play_r ? r[i] : 128);
+        queue_samples(l, r, play_l, play_r, 2);
     }
     drive_triggers(duty_l, duty_r, left, right, lt, rt, threshold[0], threshold[1], lt_out, rt_out);
 }
@@ -114,6 +121,5 @@ void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t c
 {
     if ((!left && !right) || !count)
         return;
-    for (uint32_t i = 0; i < count; ++i)
-        trigger_sample(left ? left[i] : 128, right ? right[i] : 128);
+    queue_samples(left, right, left != NULL, right != NULL, count);
 }
