@@ -6,6 +6,7 @@
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
 #include <misc.h>
+#include <stdbool.h>
 
 UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
                                   usb_noop, usb_noop, usb_noop};
@@ -73,34 +74,42 @@ void usb_hardware_init(void)
     USB_CONNECT = 1;
 }
 
+/* An interrupt source is served when the controller reports it and it is
+ * enabled. usb_irq is read again for every source, because the transfer
+ * handler refreshes it. */
+static inline bool pending(uint16_t flag)
+{
+    return usb_irq & flag & usb_interrupt_mask;
+}
+
 void usb_interrupt(void)
 {
     usb_irq = USB_STATUS;
-    if (usb_irq & USB_TRANSFER & usb_interrupt_mask) {
+    if (pending(USB_TRANSFER)) {
         usb_transfer_irq();
     }
-    if (usb_irq & USB_RESET & usb_interrupt_mask) {
+    if (pending(USB_RESET)) {
         USB_STATUS = (uint16_t)~USB_RESET;
         hid_properties.reset();
     }
-    if (usb_irq & USB_ERROR & usb_interrupt_mask)
+    if (pending(USB_ERROR))
         USB_STATUS = (uint16_t)~USB_ERROR;
-    if (usb_irq & USB_WAKEUP & usb_interrupt_mask) {
+    if (pending(USB_WAKEUP)) {
         USB_STATUS = (uint16_t)~USB_WAKEUP;
         usb_resume(RESUME_EXTERNAL);
     }
-    if (usb_irq & USB_SUSPEND & usb_interrupt_mask) {
+    if (pending(USB_SUSPEND)) {
         if (usb_allow_suspend)
             usb_suspend();
         else
             usb_resume(RESUME_DELAYED);
         USB_STATUS = (uint16_t)~USB_SUSPEND;
     }
-    if (usb_irq & USB_SOF & usb_interrupt_mask) {
+    if (pending(USB_SOF)) {
         USB_STATUS = (uint16_t)~USB_SOF;
         ++usb_frames;
     }
-    if (usb_irq & USB_ESOF & usb_interrupt_mask) {
+    if (pending(USB_ESOF)) {
         USB_STATUS = (uint16_t)~USB_ESOF;
         usb_resume(RESUME_TICK);
     }
