@@ -24,16 +24,29 @@ static inline uint16_t amplitude(uint8_t sample)
     return clipped(magnitude) ? UINT8_MAX : magnitude;
 }
 
+void drive_grips(uint8_t left, uint8_t right)
+{
+    pwm_start(PWM_GRIP_LEFT, left);
+    pwm_start(PWM_GRIP_RIGHT, right);
+}
+
+void drive_trigger(uint8_t channel, uint16_t duty)
+{
+    if (channel == PWM_TRIGGER_LEFT || channel == PWM_TRIGGER_RIGHT)
+        trigger_pwm(channel, duty);
+}
+
 void trigger_sample(uint8_t left, uint8_t right)
 {
     uint16_t l = amplitude(left);
     uint16_t r = amplitude(right);
-    trigger_pwm(0, l);
-    trigger_pwm(1, r);
+    trigger_pwm(PWM_TRIGGER_LEFT, l);
+    trigger_pwm(PWM_TRIGGER_RIGHT, r);
     ++trigger_produced;
     ++trigger_consumed;
 }
 
+/* Kept from the factory image. Always 0: no output here can be busy. */
 uint8_t motors_busy(void)
 {
     return 0;
@@ -41,15 +54,15 @@ uint8_t motors_busy(void)
 
 void stop_motors(void)
 {
-    pwm_stop(0);
-    pwm_stop(1);
+    pwm_stop(PWM_TRIGGER_LEFT);
+    pwm_stop(PWM_TRIGGER_RIGHT);
     drive_grips(0, 0);
 }
 
 void stop_triggers(void)
 {
-    pwm_stop(0);
-    pwm_stop(1);
+    pwm_stop(PWM_TRIGGER_LEFT);
+    pwm_stop(PWM_TRIGGER_RIGHT);
 }
 
 void motor_stats(MotorStats *stats)
