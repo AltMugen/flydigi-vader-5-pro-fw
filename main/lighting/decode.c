@@ -20,6 +20,9 @@ enum {
     RECORD_OVERHEAD = sizeof(LightHeader) + sizeof(uint16_t),
     /* The length and CRC in front of a stored record. */
     WRAPPER_SIZE = offsetof(DefaultLighting, header),
+    /* The byte after the colors of a palette. */
+    VIBRATION_SIZE = 1,
+    MAX_COLORS = 8,
 };
 
 _Static_assert(sizeof(Animation) == 320, "LED animation layout");
@@ -103,8 +106,19 @@ static bool check_header(const uint8_t *data, uint16_t size, uint16_t *length)
     return true;
 }
 
-/* The body is followed by its own checksum. Its first byte is the mode, and
- * each mode reserves the last byte of the body for vibration. */
+static bool parse_palette(const PaletteBody *body, uint16_t length, Lighting *lighting)
+{
+    if (length < sizeof *body + VIBRATION_SIZE || !body->count || body->count > MAX_COLORS)
+        return false;
+    lighting->brightness = body->brightness;
+    lighting->speed = body->speed;
+    lighting->count = body->count;
+    lighting->colors = body->colors;
+    return length == sizeof *body + body->count * sizeof(Color) + VIBRATION_SIZE;
+}
+
+/* The body is followed by its own checksum. Its first byte is the mode, which
+ * the rest of its layout depends on. */
 static bool parse_body(const uint8_t *body, uint16_t length, Lighting *lighting)
 {
     if (checksum(body, length) != get_le16(body + length))
@@ -112,41 +126,33 @@ static bool parse_body(const uint8_t *body, uint16_t length, Lighting *lighting)
 
     memset(lighting, 0, sizeof(*lighting));
     lighting->mode = (LightMode)body[0];
-    uint8_t expected;
     switch (lighting->mode) {
         case LIGHT_OFF:
-            expected = 2;
-            break;
-        case LIGHT_SOLID:
-            if (length != 6)
+            return length == sizeof(OffBody);
+        case LIGHT_SOLID: {
+            const SolidBody *solid = (const SolidBody *)body;
+            if (length != sizeof *solid)
                 return false;
-            lighting->brightness = body[4];
-            lighting->colors = (const Color *)(body + 1);
+            lighting->brightness = solid->brightness;
             lighting->count = 1;
+            lighting->colors = &solid->color;
             return true;
+        }
         case LIGHT_PULSE:
         case LIGHT_FADE:
-            if (length < 5)
-                return false;
-            lighting->brightness = body[1];
-            lighting->speed = body[2];
-            if (!body[3] || body[3] > 8)
-                return false;
-            lighting->count = body[3];
-            lighting->colors = (const Color *)(body + 4);
-            expected = 5 + sizeof(Color) * lighting->count;
-            break;
+            return parse_palette((const PaletteBody *)body, length, lighting);
         case LIGHT_RAINBOW:
-        case LIGHT_GRADIENT:
-            if (length != 4)
+        case LIGHT_GRADIENT: {
+            const MovingBody *moving = (const MovingBody *)body;
+            if (length != sizeof *moving)
                 return false;
-            lighting->brightness = body[1];
-            lighting->speed = body[2];
+            lighting->brightness = moving->brightness;
+            lighting->speed = moving->speed;
             return true;
+        }
         default:
             return false;
     }
-    return length == expected;
 }
 
 static bool read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
