@@ -7,13 +7,12 @@
 #include "system/sleep.h"
 #include "system/sleep_policy.h"
 #include "system/status.h"
+#include "system/transitions.h"
 #include "driver/delay.h"
 #include "driver/power_pins.h"
 #include "driver/pwm.h"
 #include "driver/timebase.h"
 #include "haptics/grips.h"
-#include "haptics/notify.h"
-#include "protocol/rumble.h"
 #include "storage/sleep.h"
 
 enum {
@@ -50,8 +49,7 @@ static void stop_controller(PowerState next)
 {
     if (next != DEVICE_STANDBY)
         return;
-    clear_output();
-    request_pulse((Pulse){.type = PULSE_CANCEL});
+    silence_outputs();
     stop_effects();
     pins_power_down();
 }

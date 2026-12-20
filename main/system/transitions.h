@@ -9,7 +9,8 @@
  * new state refuses, and then the caller stays in the old one. */
 bool transition(RunState from, RunState to);
 
-/* Stops the rumble the host asked for and the pulse that is playing. */
+/* Stops the rumble the host asked for and asks for the end of the pulse that
+ * is playing. */
 void silence_outputs(void);
 
 #endif

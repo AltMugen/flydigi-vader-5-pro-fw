@@ -7,11 +7,11 @@
 #include "system/settings.h"
 #include "system/sleep_policy.h"
 #include "system/status.h"
+#include "system/transitions.h"
 #include "driver/pins.h"
 #include "driver/power_pins.h"
 #include "display/indication.h"
 #include "haptics/notify.h"
-#include "protocol/rumble.h"
 #include "storage/sleep.h"
 
 enum {
@@ -88,8 +88,7 @@ void begin_sleep(SleepReason reason)
 {
     SavedSleep state = saved_state(reason);
     set_battery_state(POWER_SLEEP);
-    clear_output();
-    request_pulse((Pulse){.type = PULSE_CANCEL});
+    silence_outputs();
     stop_effects();
     save_sleep_state(state);
     delay_ms(SLEEP_SAVE_DELAY_MS);

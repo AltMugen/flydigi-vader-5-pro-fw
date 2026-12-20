@@ -2,6 +2,7 @@
 #include "system/modes.h"
 #include "system/power_state.h"
 #include "system/stage.h"
+#include "system/transitions.h"
 #include "base/clock.h"
 #include "base/util.h"
 #include "base/wire.h"
@@ -9,10 +10,8 @@
 #include "driver/power_pins.h"
 #include "driver/reset.h"
 #include "display/board_output.h"
-#include "haptics/notify.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
-#include "protocol/rumble.h"
 #include "protocol/transport.h"
 #include "protocol/wake.h"
 #include <stddef.h>
@@ -259,8 +258,7 @@ void sequence_end(void)
 static void restart(void)
 {
     set_startup_stage(STAGE_NORMAL);
-    clear_output();
-    request_pulse((Pulse){.type = PULSE_CANCEL});
+    silence_outputs();
     stop_effects();
     board_reset();
 }

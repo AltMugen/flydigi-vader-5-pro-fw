@@ -5,10 +5,9 @@
 #include "system/power_state.h"
 #include "system/settings.h"
 #include "system/sleep.h"
+#include "system/transitions.h"
 #include "driver/pins.h"
 #include "driver/reset.h"
-#include "haptics/notify.h"
-#include "protocol/rumble.h"
 #include "protocol/transport.h"
 
 static struct {
@@ -87,8 +86,7 @@ void process_power_requests(void)
         if (!settings_busy()) {
             if (resume_pending())
                 remember_resume();
-            clear_output();
-            request_pulse((Pulse){.type = PULSE_CANCEL});
+            silence_outputs();
             stop_effects();
             board_reset();
         }
