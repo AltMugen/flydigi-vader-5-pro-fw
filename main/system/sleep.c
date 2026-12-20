@@ -1,16 +1,16 @@
-#include "sleep.h"
+#include "system/sleep.h"
 #include "system/battery_state.h"
+#include "system/power_state.h"
+#include "system/reboot.h"
+#include "system/scheduler.h"
+#include "system/settings.h"
+#include "system/sleep_policy.h"
+#include "system/status.h"
 #include "driver/board.h"
-#include "power.h"
-#include "scheduler.h"
-#include "settings.h"
-#include "sleep_policy.h"
-#include "status.h"
 #include "driver/delay.h"
 #include "driver/pins.h"
-#include "haptics/motor.h"
-#include "haptics/pulse.h"
 #include "display/indication.h"
+#include "haptics/pulse.h"
 #include "protocol/output.h"
 #include "storage/sleep.h"
 
@@ -25,23 +25,31 @@ enum {
     CLEAR_DELAY_MS = 10,
 };
 
-static uint32_t timeout, remaining;
-static HoldTimer button;
-static DisconnectTimer disconnect;
-static uint8_t resume, quick;
+static struct {
+    /* The idle timer, in seconds: what it starts from, 0 when the sleep
+     * setting turns it off, and what is left. */
+    uint32_t timeout, remaining;
+    /* The sleep button, from request_sleep() until it is let go. */
+    HoldTimer button;
+    /* The countdown from a lost link to sleep. */
+    DisconnectTimer disconnect;
+    /* What check_boot_reason() found saved by the last sleep, until boot.c
+     * takes it. init_sleep() leaves these alone. */
+    bool resume, quick;
+} sleep_state;
 
-static inline void reload(void)
+static void reload(void)
 {
     uint8_t minutes = settings()->global.sleep_minutes;
-    timeout = idle_seconds(minutes, device_status()->link == LINK_CONNECTED);
-    remaining = timeout;
+    sleep_state.timeout = idle_seconds(minutes, device_status()->link == LINK_CONNECTED);
+    sleep_state.remaining = sleep_state.timeout;
 }
 
 void init_sleep(void)
 {
     reload();
-    hold_init(&button);
-    disconnect_init(&disconnect);
+    hold_init(&sleep_state.button);
+    disconnect_init(&sleep_state.disconnect);
 }
 
 void reset_inactivity(void)
@@ -54,7 +62,7 @@ void reset_inactivity(void)
 static bool idle_timer_runs(void)
 {
     return battery_state() != POWER_SLEEP && !startup_stage() && device_status()->transport &&
-           power_state() != DEVICE_STANDBY && timeout;
+           power_state() != DEVICE_STANDBY && sleep_state.timeout;
 }
 
 void activity_update(const Inputs *inputs)
@@ -65,22 +73,23 @@ void activity_update(const Inputs *inputs)
         reload();
 }
 
-void link_changed(uint8_t mode, uint8_t transport, uint8_t old_link, uint8_t new_link)
+void link_changed(ConnectionMode mode, Transport transport, LinkStatus old_link,
+                  LinkStatus new_link)
 {
-    disconnect_update(&disconnect, mode, transport, old_link, new_link);
+    disconnect_update(&sleep_state.disconnect, mode, transport, old_link, new_link);
 }
 
 void cancel_disconnect(void)
 {
-    disconnect_cancel(&disconnect);
+    disconnect_cancel(&sleep_state.disconnect);
 }
 
-void begin_sleep(uint8_t reason)
+void begin_sleep(SleepReason reason)
 {
-    uint8_t state = saved_state(reason);
+    SavedSleep state = saved_state(reason);
     set_battery_state(POWER_SLEEP);
     clear_output();
-    play_pulse((Pulse){.type = 1});
+    play_pulse((Pulse){.type = PULSE_CANCEL});
     stop_effects();
     save_sleep_state(state);
     delay_ms(SLEEP_SAVE_DELAY_MS);
@@ -92,27 +101,28 @@ void inactivity_tick(void)
     if (!idle_timer_runs())
         return;
 
-    if (remaining)
-        --remaining;
+    if (sleep_state.remaining)
+        --sleep_state.remaining;
     else
         begin_sleep(SLEEP_IDLE);
 }
 
 void disconnect_poll(void)
 {
-    if (disconnect_tick(&disconnect))
+    if (disconnect_tick(&sleep_state.disconnect))
         begin_sleep(SLEEP_LINK);
 }
 
 void request_sleep(void)
 {
-    if (hold_start(&button, ticks()) == HOLD_STARTED)
-        play_pulse((Pulse){0, 200, 200, 200, 0, 1});
+    if (hold_start(&sleep_state.button, ticks()) == HOLD_STARTED)
+        play_pulse(
+            (Pulse){.type = PULSE_CUSTOM, .left = 200, .right = 200, .on_ms = 200, .repeat = 1});
 }
 
-void poll_sleep_button(uint8_t held)
+void poll_sleep_button(bool held)
 {
-    if (hold_poll(&button, held, ticks()) == HOLD_DONE) {
+    if (hold_poll(&sleep_state.button, held, ticks()) == HOLD_DONE) {
         mute_output(1);
         set_board_power(0);
         delay_ms(BOARD_OFF_DELAY_MS);
@@ -125,7 +135,7 @@ void remember_resume(void)
     save_sleep_state(SAVED_WAKE);
 }
 
-void check_boot_reason(uint8_t wake)
+void check_boot_reason(bool wake)
 {
     uint8_t state = 0;
     if (wake)
@@ -140,9 +150,9 @@ void check_boot_reason(uint8_t wake)
         delay_ms(CLEAR_DELAY_MS);
         if (load_sleep_state(&check) && !check) {
             if (state == SAVED_RESUME)
-                resume = 1;
+                sleep_state.resume = true;
             else if (state == SAVED_QUICK)
-                quick = 1;
+                sleep_state.quick = true;
             else if (state == SAVED_IDLE || state == SAVED_UNPLUGGED) {
                 save_sleep_state(SAVED_RESUME);
                 enter_standby();
@@ -152,21 +162,21 @@ void check_boot_reason(uint8_t wake)
     }
 }
 
-uint8_t take_resume_flag(void)
+bool take_resume_flag(void)
 {
-    uint8_t flag = resume;
-    resume = 0;
+    bool flag = sleep_state.resume;
+    sleep_state.resume = false;
     return flag;
 }
 
-uint8_t take_quick_flag(void)
+bool take_quick_flag(void)
 {
-    uint8_t flag = quick;
-    quick = 0;
+    bool flag = sleep_state.quick;
+    sleep_state.quick = false;
     return flag;
 }
 
-void resume_boot(uint8_t wake)
+void resume_boot(bool wake)
 {
     if (wake && standby_needed(SAVED_WAKE, device_status()->charging)) {
         save_sleep_state(SAVED_RESUME);

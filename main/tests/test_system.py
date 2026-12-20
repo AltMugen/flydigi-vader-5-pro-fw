@@ -80,7 +80,7 @@ def check_timer(fw):
 
 def check_sleep_timers(fw):
     # A dropped link starts a 500-tick countdown in two operating modes.
-    timer = sym("disconnect")
+    timer = BUFFER
     fw.cpu.mem_write(timer, b"\xff" * 4)
     for mode, transport, old, new in itertools.product(range(7), range(3), range(3), range(4)):
         fw.call(sym("disconnect_init"), timer)
