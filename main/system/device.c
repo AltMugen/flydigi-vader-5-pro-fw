@@ -5,6 +5,8 @@
 #include "storage/records.h"
 #include <string.h>
 
+const char product_name[] = "F5";
+
 static struct {
     DeviceInfo info;
     /* The change of model a factory command asked for, and how far its write

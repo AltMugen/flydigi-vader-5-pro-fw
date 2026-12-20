@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* The name the device information and the product reply carry. */
 extern const char product_name[3];
 
 /* Capability bits in the GPA6 device information reply (command 0x01). */
