@@ -26,7 +26,7 @@ static int find_key(const KeyboardResult *keyboard, uint8_t code)
 
 static void press_key(MappingRuntime *rt, const Action *action)
 {
-    MappingResult *out = &rt->result;
+    HeldOutputs *out = &rt->outputs;
     uint8_t code = action->keycode;
     uint8_t modifiers = action->modifiers;
 
@@ -55,13 +55,13 @@ static void shift_keys(MappingRuntime *rt, int index, int last)
 {
     if (index >= last)
         return;
-    memmove(&rt->result.keyboard.keys[index], &rt->result.keyboard.keys[index + 1], last - index);
+    memmove(&rt->outputs.keyboard.keys[index], &rt->outputs.keyboard.keys[index + 1], last - index);
     memmove(&rt->key_refs[index], &rt->key_refs[index + 1], last - index);
 }
 
 static void release_key(MappingRuntime *rt, const Action *action)
 {
-    MappingResult *out = &rt->result;
+    HeldOutputs *out = &rt->outputs;
     uint8_t code = action->keycode;
     uint8_t modifiers = action->modifiers;
 
@@ -88,7 +88,7 @@ static void release_key(MappingRuntime *rt, const Action *action)
 
 bool press_action(MappingRuntime *rt, const Action *action)
 {
-    MappingResult *out = &rt->result;
+    HeldOutputs *out = &rt->outputs;
     switch (action->type) {
         case ACTION_BUTTON:
             if (action->code >= KEY_COUNT)
@@ -161,7 +161,7 @@ static bool mouse_down(const MouseResult *mouse)
 
 bool release_action(MappingRuntime *rt, const Action *action)
 {
-    MappingResult *out = &rt->result;
+    HeldOutputs *out = &rt->outputs;
     switch (action->type) {
         case ACTION_BUTTON:
             if (action->code >= KEY_COUNT)

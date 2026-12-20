@@ -52,7 +52,7 @@ static bool controls_idle(const MappingInput *input)
     if (runtime.turbo[0].phase || runtime.turbo[1].phase)
         return false;
 
-    const MappingResult *out = &runtime.result;
+    const HeldOutputs *out = &runtime.outputs;
     return !(out->has_keyboard || out->has_mouse || out->has_media || out->has_analog ||
              out->has_feedback || out->force_left || out->force_right || out->force_lt ||
              out->force_rt);
@@ -68,7 +68,7 @@ static bool can_skip_frame(const MappingInput *input)
     return false;
 }
 
-int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed)
+int engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed)
 {
     if (!ready)
         return 1;
@@ -77,7 +77,7 @@ int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed)
     if (!elapsed)
         return 3;
 
-    clear_result(out);
+    clear_outputs(&out->extra);
     runtime.time += elapsed;
     if (can_skip_frame(input)) {
         memset(out, 0, sizeof *out);
@@ -175,7 +175,7 @@ int engine_process(MappingFrame *frame, uint16_t elapsed)
     input.local_left = frame->local_left;
     input.local_right = frame->local_right;
 
-    MappingResult result = {0};
+    FrameResult result = {0};
     int status = engine_step(&input, &result, elapsed);
     if (status)
         return status;
@@ -187,12 +187,12 @@ int engine_process(MappingFrame *frame, uint16_t elapsed)
     frame->output.sticks[2] = result.sticks[2];
     frame->output.sticks[3] = result.sticks[3];
     frame->output.rt = result.rt;
-    frame->output.left = result.feedback.left;
-    frame->output.right = result.feedback.right;
-    frame->output.status[0] = result.feedback.local_left;
-    frame->output.status[1] = result.feedback.local_right;
+    frame->output.left = result.extra.feedback.left;
+    frame->output.right = result.extra.feedback.right;
+    frame->output.status[0] = result.extra.feedback.local_left;
+    frame->output.status[1] = result.extra.feedback.local_right;
     frame->output.valid = 1;
-    make_reports(&frame->keyboard, &result);
+    make_reports(&frame->keyboard, &result.extra);
     return 0;
 }
 

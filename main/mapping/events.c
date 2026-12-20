@@ -84,7 +84,7 @@ void clear_layer_events(ActionQueue *queue)
 }
 
 void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
-                MappingResult *out, uint32_t elapsed)
+                FrameResult *out, uint32_t elapsed)
 {
     if (!rt)
         return;

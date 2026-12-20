@@ -10,6 +10,6 @@ uint32_t button_mask(MappingRuntime *rt, const MappingInput *input);
 void runtime_init(MappingRuntime *rt);
 void runtime_clear(MappingRuntime *rt);
 void runtime_reset(MappingRuntime *rt);
-void clear_result(MappingResult *result);
+void clear_outputs(HeldOutputs *outputs);
 
 #endif

@@ -34,7 +34,7 @@ typedef struct {
 
 const MappingVersion *engine_version(void);
 int engine_init(void);
-int engine_step(const MappingInput *input, MappingResult *out, uint16_t elapsed);
+int engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed);
 int engine_load(const uint8_t *data, uint32_t size);
 int engine_process(MappingFrame *frame, uint16_t elapsed);
 

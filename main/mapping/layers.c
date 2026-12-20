@@ -33,7 +33,7 @@ static bool change_layer(MappingRuntime *rt, const MappingConfig *config, uint8_
     return true;
 }
 
-void reset_actions(MappingRuntime *rt, const MappingConfig *config, MappingResult *out,
+void reset_actions(MappingRuntime *rt, const MappingConfig *config, FrameResult *out,
                    bool keep_down)
 {
     if (!config || !rt)
@@ -44,8 +44,8 @@ void reset_actions(MappingRuntime *rt, const MappingConfig *config, MappingResul
     clear_turbo(rt);
     clear_buttons(rt);
     if (out)
-        clear_result(out);
-    clear_result(&rt->result);
+        clear_outputs(&out->extra);
+    clear_outputs(&rt->outputs);
     memset(rt->key_refs, 0, sizeof rt->key_refs);
     memset(rt->modifier_refs, 0, sizeof rt->modifier_refs);
     rt->held = 0;
@@ -90,7 +90,7 @@ static inline bool apply_layer_events(MappingRuntime *rt, const MappingConfig *c
 }
 
 bool switch_layer(MappingRuntime *rt, const MappingConfig *config, const MappingInput *input,
-                  MappingResult *out)
+                  FrameResult *out)
 {
     bool changed = false;
     if (should_leave_layer(rt))

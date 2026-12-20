@@ -117,7 +117,7 @@ void init_local_right(FeedbackCurves *feedback);
 void init_grip_left(FeedbackCurves *feedback);
 void init_grip_right(FeedbackCurves *feedback);
 void init_feedback_curves(FeedbackCurves *feedback);
-void process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void process_curves(const MappingInput *input, FrameResult *out, uint32_t elapsed);
 void select_curve_input(KeyReader read, const MappingInput *input);
 int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t *center,
                     uint32_t margin);

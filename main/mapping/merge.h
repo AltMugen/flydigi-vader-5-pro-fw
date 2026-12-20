@@ -4,6 +4,6 @@
 #include "mapping/layer.h"
 #include "mapping/state.h"
 
-void merge_actions(MappingRuntime *rt, const MappingLayer *layer, MappingResult *out);
+void merge_actions(MappingRuntime *rt, const MappingLayer *layer, FrameResult *out);
 
 #endif

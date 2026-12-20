@@ -63,7 +63,7 @@ void tilt_configure(const TiltMapping *mapping)
 
 enum { MASK_LT = 1, MASK_RT = 2, MASK_LEFT = 4, MASK_RIGHT = 8 };
 
-void mask_axes(MappingResult *out)
+void mask_axes(FrameResult *out)
 {
     uint8_t mask = layer.id < 4 ? tilt_mapping.suppressed[layer.id] : 0;
     if (!layer.triggers[LEFT].enabled || !layer.triggers[LEFT].count)
@@ -162,7 +162,7 @@ static unsigned apply_left_tilt(int16_t *axes, int32_t x, int32_t y)
     return 0;
 }
 
-void tilt_apply(const MappingInput *input, MappingResult *out, uint32_t elapsed)
+void tilt_apply(const MappingInput *input, FrameResult *out, uint32_t elapsed)
 {
     if (has_tilt() && tilt_active(input)) {
         int32_t x = tilt_deflection(input, tilt_mapping.axis_x, tilt_mapping.invert & 1);
@@ -195,7 +195,7 @@ void tilt_apply(const MappingInput *input, MappingResult *out, uint32_t elapsed)
     int32_t dx = integrate_mouse(x, speed, radius, elapsed, &tilt_state.remainder_x);
     int32_t dy = integrate_mouse(-y, speed, radius, elapsed, &tilt_state.remainder_y);
     /* clamp_mouse() takes 16 bits, and a long frame can give more. */
-    out->mouse.dx = clamp_mouse(clamp_axis(out->mouse.dx + dx));
-    out->mouse.dy = clamp_mouse(clamp_axis(out->mouse.dy + dy));
-    out->has_mouse = out->has_mouse || dx || dy;
+    out->extra.mouse.dx = clamp_mouse(clamp_axis(out->extra.mouse.dx + dx));
+    out->extra.mouse.dy = clamp_mouse(clamp_axis(out->extra.mouse.dy + dy));
+    out->extra.has_mouse = out->extra.has_mouse || dx || dy;
 }

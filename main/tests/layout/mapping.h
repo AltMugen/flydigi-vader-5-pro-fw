@@ -33,11 +33,22 @@ static inline void layout_mapping(void)
     SIZE(MappingLayer);
     SIZE(StickZones);
     SIZE(TriggerZones);
-    OFFSET(MappingResult, has_keyboard);
-    OFFSET(MappingResult, keyboard);
-    OFFSET(MappingResult, keyboard.count);
-    OFFSET(MappingResult, lt);
-    OFFSET(MappingResult, media);
+    SIZE(FrameResult);
+    OFFSET(FrameResult, extra);
+    OFFSET(FrameResult, extra.has_keyboard);
+    OFFSET(FrameResult, extra.keyboard);
+    OFFSET(FrameResult, extra.media);
+    OFFSET(FrameResult, lt);
+    SIZE(HeldOutputs);
+    OFFSET(HeldOutputs, analog.left_trigger);
+    OFFSET(HeldOutputs, analog.motion);
+    OFFSET(HeldOutputs, analog.scroll);
+    OFFSET(HeldOutputs, force_left);
+    OFFSET(HeldOutputs, force_lt);
+    OFFSET(HeldOutputs, has_keyboard);
+    OFFSET(HeldOutputs, has_mouse);
+    OFFSET(HeldOutputs, keyboard);
+    OFFSET(HeldOutputs, keyboard.count);
     OFFSET(MappingRuntime, buttons);
     OFFSET(MappingRuntime, events);
     OFFSET(MappingRuntime, events.count);
@@ -51,10 +62,10 @@ static inline void layout_mapping(void)
     OFFSET(MappingRuntime, players[0].held);
     OFFSET(MappingRuntime, players[0].stopping);
     OFFSET(MappingRuntime, players[1].held);
-    OFFSET(MappingRuntime, result);
-    OFFSET(MappingRuntime, result.analog.move_x);
-    OFFSET(MappingRuntime, result.has_analog);
-    OFFSET(MappingRuntime, result.has_keyboard);
+    OFFSET(MappingRuntime, outputs);
+    OFFSET(MappingRuntime, outputs.analog.move_x);
+    OFFSET(MappingRuntime, outputs.has_analog);
+    OFFSET(MappingRuntime, outputs.has_keyboard);
     OFFSET(MappingRuntime, time);
     OFFSET(MappingRuntime, trigger_down);
     OFFSET(MappingRuntime, turbo[0].owners);
@@ -62,4 +73,5 @@ static inline void layout_mapping(void)
     OFFSET(MappingRuntime, turbo[1].phase);
     OFFSET(MappingRuntime, zones.stick_active);
     OFFSET(MappingRuntime, zones.trigger_active);
+    SIZE(MappingRuntime);
 }

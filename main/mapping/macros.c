@@ -242,7 +242,7 @@ static void wait_macro(MappingRuntime *rt, MacroPlayer *player, const Macro *mac
 }
 
 void run_macros(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
-                MappingResult *out, uint32_t elapsed)
+                FrameResult *out, uint32_t elapsed)
 {
     if (!config || !rt || !out || !layer)
         return;

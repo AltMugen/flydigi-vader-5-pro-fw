@@ -163,14 +163,14 @@ static inline void apply_gyro(const GyroCurve *gyro, GyroState *state)
     }
 }
 
-static inline void write_gyro(MappingResult *out)
+static inline void write_gyro(FrameResult *out)
 {
     if (curves.gyro.enabled && curves.gyro.options.target) {
         uint8_t target = curves.gyro.options.target;
         if (target == GYRO_TO_MOUSE) {
-            out->has_mouse = 1;
-            out->mouse.dx = curve_state.gyro.dx;
-            out->mouse.dy = curve_state.gyro.dy;
+            out->extra.has_mouse = 1;
+            out->extra.mouse.dx = curve_state.gyro.dx;
+            out->extra.mouse.dy = curve_state.gyro.dy;
         } else if (target == GYRO_TO_LEFT) {
             out->sticks[0] = clamp_axis(out->sticks[0] + curve_state.gyro.stick_x);
             out->sticks[1] = clamp_axis(out->sticks[1] + curve_state.gyro.stick_y);
@@ -195,23 +195,23 @@ static inline void apply_feedback(const Curve8 *curve, uint8_t value, uint8_t *o
     *out = value;
 }
 
-static inline void write_feedback(const FeedbackCurves *feedback, MappingResult *out)
+static inline void write_feedback(const FeedbackCurves *feedback, FrameResult *out)
 {
     if (!feedback->left.enabled && !feedback->right.enabled) {
         if (!feedback->enabled)
             return;
     } else {
         if (feedback->left.enabled)
-            out->feedback.left = curve_state.left_out;
+            out->extra.feedback.left = curve_state.left_out;
         if (feedback->right.enabled)
-            out->feedback.right = curve_state.right_out;
+            out->extra.feedback.right = curve_state.right_out;
     }
-    out->feedback.local_left = curve_state.local_left_out;
-    out->feedback.local_right = curve_state.local_right_out;
-    out->has_feedback = 1;
+    out->extra.feedback.local_left = curve_state.local_left_out;
+    out->extra.feedback.local_right = curve_state.local_right_out;
+    out->extra.has_feedback = 1;
 }
 
-RAM_CODE void transform_axes(MappingResult *out)
+RAM_CODE void transform_axes(FrameResult *out)
 {
     if (!out)
         return;

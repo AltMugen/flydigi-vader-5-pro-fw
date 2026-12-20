@@ -79,40 +79,40 @@ void runtime_reset(MappingRuntime *rt)
     reset_zones(&rt->zones);
 }
 
-void clear_result(MappingResult *result)
+void clear_outputs(HeldOutputs *outputs)
 {
-    if (!result)
+    if (!outputs)
         return;
-    result->has_keyboard = 0;
-    result->has_mouse = 0;
-    result->has_media = 0;
-    result->has_analog = 0;
-    result->has_feedback = 0;
-    result->force_left = 0;
-    result->force_right = 0;
-    result->force_lt = 0;
-    result->force_rt = 0;
-    result->keyboard.count = 0;
-    result->keyboard.modifiers = 0;
-    memset(result->keyboard.keys, 0, sizeof result->keyboard.keys);
-    memset(result->mouse.buttons, 0, sizeof result->mouse.buttons);
-    result->mouse.dx = 0;
-    result->mouse.dy = 0;
-    result->mouse.wheel = 0;
-    result->media.code = UINT8_MAX;
-    result->analog.move_x = 0;
-    result->analog.move_y = 0;
-    result->analog.scroll = 0;
-    result->analog.left_stick[0] = 0;
-    result->analog.left_stick[1] = 0;
-    result->analog.right_stick[0] = 0;
-    result->analog.right_stick[1] = 0;
-    result->analog.left_trigger = 0;
-    result->analog.right_trigger = 0;
-    result->analog.motion[0] = 0;
-    result->analog.motion[1] = 0;
-    result->feedback.left = 0;
-    result->feedback.right = 0;
-    result->feedback.local_left = 0;
-    result->feedback.local_right = 0;
+    outputs->has_keyboard = false;
+    outputs->has_mouse = false;
+    outputs->has_media = false;
+    outputs->has_analog = false;
+    outputs->has_feedback = false;
+    outputs->force_left = false;
+    outputs->force_right = false;
+    outputs->force_lt = false;
+    outputs->force_rt = false;
+    outputs->keyboard.count = 0;
+    outputs->keyboard.modifiers = 0;
+    memset(outputs->keyboard.keys, 0, sizeof outputs->keyboard.keys);
+    memset(outputs->mouse.buttons, 0, sizeof outputs->mouse.buttons);
+    outputs->mouse.dx = 0;
+    outputs->mouse.dy = 0;
+    outputs->mouse.wheel = 0;
+    outputs->media.code = UINT8_MAX;
+    outputs->analog.move_x = 0;
+    outputs->analog.move_y = 0;
+    outputs->analog.scroll = 0;
+    outputs->analog.left_stick[0] = 0;
+    outputs->analog.left_stick[1] = 0;
+    outputs->analog.right_stick[0] = 0;
+    outputs->analog.right_stick[1] = 0;
+    outputs->analog.left_trigger = 0;
+    outputs->analog.right_trigger = 0;
+    outputs->analog.motion[0] = 0;
+    outputs->analog.motion[1] = 0;
+    outputs->feedback.left = 0;
+    outputs->feedback.right = 0;
+    outputs->feedback.local_left = 0;
+    outputs->feedback.local_right = 0;
 }

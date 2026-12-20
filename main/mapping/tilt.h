@@ -22,7 +22,7 @@ typedef struct {
 void tilt_configure(const TiltMapping *mapping);
 bool tilt_mapped(void);
 void tilt_reset(void);
-void mask_axes(MappingResult *out);
-void tilt_apply(const MappingInput *input, MappingResult *out, uint32_t elapsed);
+void mask_axes(FrameResult *out);
+void tilt_apply(const MappingInput *input, FrameResult *out, uint32_t elapsed);
 
 #endif

@@ -26,7 +26,7 @@ void sample_keys(const MappingInput *input)
     }
 }
 
-void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed)
+void apply_curves(const MappingInput *input, FrameResult *out, uint32_t elapsed)
 {
     process_curves(input, out, elapsed);
 }
@@ -79,7 +79,7 @@ static bool needs_action_pass(const PassWork *work)
 /* The layer has just changed: evaluate the held keys again under the new
  * bindings. The events that asked for the change are dropped so that they
  * cannot switch a second time. */
-static void rebind_held_keys(const MappingInput *input, MappingResult *out, uint16_t elapsed)
+static void rebind_held_keys(const MappingInput *input, FrameResult *out, uint16_t elapsed)
 {
     clear_events(&runtime.events);
     sample_keys(input);
@@ -92,7 +92,7 @@ static void rebind_held_keys(const MappingInput *input, MappingResult *out, uint
 /* The action stages of one sample, in the order they depend on each other.
  * engine_step() runs the key sampling and the curves before this and the tilt
  * mapping after it. */
-void process_actions(const MappingInput *input, MappingResult *out, uint16_t elapsed)
+void process_actions(const MappingInput *input, FrameResult *out, uint16_t elapsed)
 {
     PassWork work = find_work();
 

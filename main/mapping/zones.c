@@ -17,7 +17,7 @@ void reset_zones(ZoneState *zones)
         memset(zones, 0, sizeof *zones);
 }
 
-/* Triggers are on the 10-bit scale of MappingResult, the stick radius is 0..255. */
+/* Triggers are on the 10-bit scale of FrameResult, the stick radius is 0..255. */
 enum {
     TRIGGER_MAX = 1023,
     TRIGGER_REST = 24,   /* below this a trigger with no zone active is skipped */
@@ -174,7 +174,7 @@ static void update_stick_zones(MappingRuntime *rt, const MappingConfig *config,
         }
     }
 
-    MappingResult *out = &rt->result;
+    HeldOutputs *out = &rt->outputs;
     if (moving) {
         out->analog.move_x = clip_movement(dx);
         out->analog.move_y = clip_movement(dy);
@@ -193,7 +193,7 @@ static void update_stick_zones(MappingRuntime *rt, const MappingConfig *config,
 }
 
 void update_zones(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
-                  const MappingInput *input, MappingResult *out, uint32_t elapsed)
+                  const MappingInput *input, FrameResult *out, uint32_t elapsed)
 {
     if (rt && out) {
         ZoneState *state = &rt->zones;

@@ -24,6 +24,6 @@ bool schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t sou
                      uint16_t delay);
 void clear_layer_events(ActionQueue *queue);
 void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
-                MappingResult *out, uint32_t elapsed);
+                FrameResult *out, uint32_t elapsed);
 
 #endif

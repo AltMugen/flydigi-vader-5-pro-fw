@@ -3,6 +3,6 @@
 
 #include "mapping/io.h"
 
-void transform_axes(MappingResult *out);
+void transform_axes(FrameResult *out);
 
 #endif

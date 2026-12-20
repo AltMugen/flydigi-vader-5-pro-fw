@@ -10,7 +10,7 @@ void start_macro(MappingRuntime *rt, const MappingConfig *config, const MappingL
 void stop_macro(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                 uint8_t id);
 void run_macros(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
-                MappingResult *out, uint32_t elapsed);
+                FrameResult *out, uint32_t elapsed);
 void remove_macro_owner(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                         uint8_t id, uint8_t source);
 

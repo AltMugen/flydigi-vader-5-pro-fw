@@ -219,8 +219,8 @@ def check_actions(fw):
 
 def check_mapped_actions(fw):
     press, release = sym("press_action"), sym("release_action")
-    action = BUFFER + 800
-    result = BUFFER + 666
+    action = BUFFER + 1024
+    held = BUFFER + field("MappingRuntime.outputs")
     read = fw.cpu.mem_read
 
     def apply(entry, kind, code, value=0):
@@ -228,8 +228,8 @@ def check_mapped_actions(fw):
         return fw.call(entry, BUFFER, action)
 
     def keyboard(keys, modifiers):
-        assert read(result + 14, 12) == bytes(keys).ljust(10, b"\0") + bytes((len(keys), modifiers))
-        assert read(result + 56, 1)[0] == bool(keys or modifiers)
+        assert read(held + field("HeldOutputs.keyboard"), 12) == bytes(keys).ljust(10, b"\0") + bytes((len(keys), modifiers))
+        assert read(held + field("HeldOutputs.has_keyboard"), 1)[0] == bool(keys or modifiers)
 
     assert not apply(press, 0, 24)
     assert not apply(press, 30, 0)
@@ -255,14 +255,14 @@ def check_mapped_actions(fw):
         assert apply(press, 2, button)
     for button, active in ((0, 1), (7, 0)):
         assert apply(release, 2, button)
-        assert read(result + 57, 1)[0] == active
+        assert read(held + field("HeldOutputs.has_mouse"), 1)[0] == active
 
     for value in range(256):
         assert apply(press, 44, value)
-        assert struct.unpack("<H", read(result + 46, 2))[0] == (1023 if value == 255 else 4 * value)
-        assert read(result + 63, 1)[0] == 1
+        assert struct.unpack("<H", read(held + field("HeldOutputs.analog.left_trigger"), 2))[0] == (1023 if value == 255 else 4 * value)
+        assert read(held + field("HeldOutputs.force_lt"), 1)[0] == 1
     assert apply(release, 44, 0)
-    assert read(result + 46, 2) == bytes(2) and read(result + 63, 1)[0] == 0
+    assert read(held + field("HeldOutputs.analog.left_trigger"), 2) == bytes(2) and read(held + field("HeldOutputs.force_lt"), 1)[0] == 0
     print("Shared keys, modifier counts, keyboard capacity, mouse and mapped triggers passed")
 
 
@@ -293,7 +293,7 @@ def check_activation(fw):
 
 def check_macros(fw):
     config, runtime, macro = BUFFER, BUFFER + 64, BUFFER + 1024
-    player, out, layer = runtime + field("MappingRuntime.players"), runtime + field("MappingRuntime.result"), sym("layer")
+    player, out, layer = runtime + field("MappingRuntime.players"), runtime + field("MappingRuntime.outputs"), sym("layer")
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
     write(config + field("MappingConfig.version"), struct.pack("<I", 10))
     write(layer + field("MappingLayer.macro_count"), struct.pack("<H", 1))
@@ -310,7 +310,7 @@ def check_macros(fw):
         fw.call(sym("run_macros"), runtime, config, layer, out, elapsed)
         assert read(player + field("MacroPlayer.active"), 1)[0] == state
         assert struct.unpack("<I", read(player + field("MacroPlayer.held"), 4))[0] == held
-        assert read(out + field("MappingResult.keyboard.count"), 1)[0] == keys
+        assert read(out + field("HeldOutputs.keyboard.count"), 1)[0] == keys
 
     # A zero-duration button press remains visible for exactly one frame.
     start(0, [(0, 0, 0, 5)])
@@ -365,11 +365,11 @@ def check_engine(fw):
         fw.call(sym("sample_keys"), BUFFER)
         assert fw.cpu.mem_read(runtime + field("MappingRuntime.keys[0].down"), 24 * field("ButtonState"))[::field("ButtonState")] == bytes((keys >> i) & 1 for i in range(24))
 
-    fw.cpu.mem_write(BUFFER, b"\xcc" * 66)
-    fw.call(sym("clear_result"), BUFFER)
-    result = bytes(fw.cpu.mem_read(BUFFER, 66))
-    assert result[:14] == b"\xcc" * 14
-    assert result[14:] == bytes(23) + b"\xff" + bytes(7) + b"\xcc" + bytes(19) + b"\xcc"
+    size = field("HeldOutputs")
+    fw.cpu.mem_write(BUFFER, b"\xcc" * size)
+    fw.call(sym("clear_outputs"), BUFFER)
+    # The two bytes left alone are padding.
+    assert fw.cpu.mem_read(BUFFER, size) == bytes(23) + b"\xff" + bytes(7) + b"\xcc" + bytes(19) + b"\xcc"
     print("Mapping initialization, load status, input sampling and output reset passed")
 
 
@@ -477,7 +477,7 @@ def check_engine_step(fw):
     for slot in range(4):
         tick(runtime + field("MappingRuntime.players[0].active") + slot * field("MacroPlayer"), True)
         tick(runtime + field("MappingRuntime.players[0].stopping") + slot * field("MacroPlayer"), True)
-    flags = field("MappingRuntime.result.has_keyboard")
+    flags = field("MappingRuntime.outputs.has_keyboard")
     for offset in (field("MappingRuntime.turbo[0].phase"), field("MappingRuntime.turbo[1].phase"),
                    field("MappingRuntime.events.count"), *range(flags, flags + 9)):
         tick(runtime + offset, True)
@@ -521,7 +521,7 @@ def check_action_stages(fw):
         fw.cpu.mem_write(config + field("MappingConfig.version"), struct.pack("<I", version))
         fw.cpu.mem_write(layer, bytes([1, int(modifier)]))
         fw.cpu.mem_write(layer + field("MappingLayer.features"), bytes([features]))
-        fw.cpu.mem_write(runtime, bytes(776))
+        fw.cpu.mem_write(runtime, bytes(field("MappingRuntime")))
         if offset is not None:
             fw.cpu.mem_write(runtime + offset, b"\1")
         calls.clear()
@@ -555,9 +555,10 @@ def check_action_stages(fw):
 
 def check_merge(fw):
     runtime, layer = sym("runtime"), sym("layer")
-    actions = runtime + field("MappingRuntime.result")
+    # The held outputs, addressed like the frame they are merged into.
+    actions = runtime + field("MappingRuntime.outputs") - field("FrameResult.extra")
     write, read = fw.cpu.mem_write, fw.cpu.mem_read
-    write(runtime, bytes(776))
+    write(runtime, bytes(field("MappingRuntime")))
     write(layer, bytes(44))
     write(BUFFER, bytes(66))
 
@@ -662,7 +663,7 @@ def check_trigger_zones(fw):
     version = (sym("mapping_config") + field("MappingConfig.version"))
 
     def scan(left, right=0):
-        write(out + field("MappingResult.lt"), struct.pack("<HH", left, right))
+        write(out + field("FrameResult.lt"), struct.pack("<HH", left, right))
         fw.call(sym("update_zones"), rt, sym("mapping_config"), sym("layer"), 0, out, 4, limit=8000)
 
     # Move from zone 0 to 1 and back. A held zone must not press the key twice.
@@ -700,18 +701,21 @@ def check_stick_zones(fw):
                                (0, 20000, 1, 90, -90), (0, 0, 0, 0, 0)]:
         scan(x, y)
         assert read(rt + field("MappingRuntime.zones.stick_active"), 2) == struct.pack("<H", mask)
-        assert read(rt + field("MappingRuntime.result.analog.move_x"), 2) == struct.pack("<bb", dx, dy)
-        assert read(rt + field("MappingRuntime.result.has_analog"), 1)[0] == bool(mask)
+        assert read(rt + field("MappingRuntime.outputs.analog.move_x"), 2) == struct.pack("<bb", dx, dy)
+        assert read(rt + field("MappingRuntime.outputs.has_analog"), 1)[0] == bool(mask)
 
     # Releasing movement clears fractional pixels but preserves other analog actions.
-    for flag in (706, 716, 717, 727, 728, 729, 730):
+    held = field("MappingRuntime.outputs")
+    scroll, motion, force = (held + field("HeldOutputs." + name)
+                             for name in ("analog.scroll", "analog.motion", "force_left"))
+    for flag in (scroll, motion, motion + 1, *range(force, force + 4)):
         scan(20000, 0)
         write(rt + field("MappingRuntime.mouse_x"), struct.pack("<hh", 10, -20))
         write(rt + flag, b"\x01")
         scan(0, 0)
         assert read(rt + field("MappingRuntime.mouse_x"), 4) == bytes(4)
-        assert read(rt + field("MappingRuntime.result.analog.move_x"), 2) == bytes(2)
-        assert read(rt + field("MappingRuntime.result.has_analog"), 1) == b"\x01"
+        assert read(rt + field("MappingRuntime.outputs.analog.move_x"), 2) == bytes(2)
+        assert read(rt + field("MappingRuntime.outputs.has_analog"), 1) == b"\x01"
         write(rt + flag, b"\x00")
 
     # Left and right sticks use separate slots even when sharing one turbo action.
@@ -788,8 +792,8 @@ def check_layer_switch(fw):
         assert read(layer + field("MappingLayer.shift_key"), 1)[0] == 13
         assert read(queue + field("ActionQueue.count"), 1)[0] == 0
         assert read(out, 14) == b"\xff" * 14
-        assert read(out + field("MappingResult.keyboard"), 23) == bytes(23) and read(out + field("MappingResult.media"), 1)[0] == 0xff
-        assert read(out + field("MappingResult.has_keyboard"), 9) == bytes(9)
+        assert read(out + field("FrameResult.extra.keyboard"), 23) == bytes(23) and read(out + field("FrameResult.extra.media"), 1)[0] == 0xff
+        assert read(out + field("FrameResult.extra.has_keyboard"), 9) == bytes(9)
         # The caller must sample the physical keys again after changing layers.
         assert read(state, 8) == bytes(8)
         for edge in (0, 2, 4 - leave_edge, leave_edge):

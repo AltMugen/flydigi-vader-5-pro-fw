@@ -13,36 +13,39 @@ enum {
     STICK_ACTION_SCALE = 256
 };
 
-static inline bool has_output(const MappingResult *result)
+static inline bool has_output(const HeldOutputs *held)
 {
-    if (result->has_keyboard || result->has_mouse || result->has_media || result->has_analog ||
-        result->has_feedback || result->force_left || result->force_right || result->force_lt)
+    if (held->has_keyboard || held->has_mouse || held->has_media || held->has_analog ||
+        held->has_feedback || held->force_left || held->force_right || held->force_lt)
         return true;
-    return result->force_rt;
+    return held->force_rt;
 }
 
-static inline void apply_overrides(MappingResult *out)
+static inline void apply_overrides(FrameResult *out)
 {
-    if (out->force_left) {
-        out->sticks[0] = (int16_t)(out->analog.left_stick[0] * STICK_ACTION_SCALE);
-        out->sticks[1] = (int16_t)(out->analog.left_stick[1] * STICK_ACTION_SCALE);
+    const HeldOutputs *extra = &out->extra;
+    if (extra->force_left) {
+        out->sticks[0] = (int16_t)(extra->analog.left_stick[0] * STICK_ACTION_SCALE);
+        out->sticks[1] = (int16_t)(extra->analog.left_stick[1] * STICK_ACTION_SCALE);
     }
-    if (out->force_right) {
-        out->sticks[2] = (int16_t)(out->analog.right_stick[0] * STICK_ACTION_SCALE);
-        out->sticks[3] = (int16_t)(out->analog.right_stick[1] * STICK_ACTION_SCALE);
+    if (extra->force_right) {
+        out->sticks[2] = (int16_t)(extra->analog.right_stick[0] * STICK_ACTION_SCALE);
+        out->sticks[3] = (int16_t)(extra->analog.right_stick[1] * STICK_ACTION_SCALE);
     }
-    if (out->force_lt)
-        out->lt = out->analog.left_trigger;
-    if (out->force_rt)
-        out->rt = out->analog.right_trigger;
+    if (extra->force_lt)
+        out->lt = extra->analog.left_trigger;
+    if (extra->force_rt)
+        out->rt = extra->analog.right_trigger;
 }
 
-RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, MappingResult *out)
+RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, FrameResult *out)
 {
     if (!rt || !out)
         return;
 
-    bool extended = (layer->actions & EXTENDED_ACTIONS) && has_output(&rt->result);
+    const HeldOutputs *held = &rt->outputs;
+    HeldOutputs *extra = &out->extra;
+    bool extended = (layer->actions & EXTENDED_ACTIONS) && has_output(held);
     uint32_t macros = 0;
     if (layer->features & FEATURE_MACROS) {
         uint32_t mask = 0;
@@ -59,59 +62,59 @@ RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, Mappi
     }
 
     /* The curve stage may have already generated mouse and motor output. */
-    MouseResult mouse = out->mouse;
-    FeedbackResult feedback = out->feedback;
-    bool have_mouse = out->has_mouse;
-    bool have_feedback = out->has_feedback;
+    MouseResult mouse = extra->mouse;
+    FeedbackResult feedback = extra->feedback;
+    bool have_mouse = extra->has_mouse;
+    bool have_feedback = extra->has_feedback;
 
     if (extended) {
-        out->keyboard = rt->result.keyboard;
-        out->mouse = rt->result.mouse;
-        out->media = rt->result.media;
-        out->analog = rt->result.analog;
-        out->feedback = rt->result.feedback;
+        extra->keyboard = held->keyboard;
+        extra->mouse = held->mouse;
+        extra->media = held->media;
+        extra->analog = held->analog;
+        extra->feedback = held->feedback;
     }
     if (have_feedback) {
-        out->feedback = feedback;
-        out->has_feedback = true;
+        extra->feedback = feedback;
+        extra->has_feedback = true;
     }
     if (have_mouse) {
-        int16_t dx = (int16_t)(out->mouse.dx + mouse.dx);
-        int16_t dy = (int16_t)(out->mouse.dy + mouse.dy);
-        int16_t wheel = (int16_t)(out->mouse.wheel + mouse.wheel);
-        out->mouse.dx = clamp_mouse(dx);
-        out->mouse.dy = clamp_mouse(dy);
-        out->mouse.wheel = clamp_mouse(wheel);
+        int16_t dx = (int16_t)(extra->mouse.dx + mouse.dx);
+        int16_t dy = (int16_t)(extra->mouse.dy + mouse.dy);
+        int16_t wheel = (int16_t)(extra->mouse.wheel + mouse.wheel);
+        extra->mouse.dx = clamp_mouse(dx);
+        extra->mouse.dy = clamp_mouse(dy);
+        extra->mouse.wheel = clamp_mouse(wheel);
         for (int i = 0; i < 8; ++i)
-            out->mouse.buttons[i] = out->mouse.buttons[i] ? true : mouse.buttons[i];
-        out->has_mouse = true;
+            extra->mouse.buttons[i] = extra->mouse.buttons[i] ? true : mouse.buttons[i];
+        extra->has_mouse = true;
     }
 
     if (extended) {
-        if (out->analog.motion[0]) {
-            if (out->analog.motion[0] > out->feedback.left)
-                out->feedback.left = out->analog.motion[0];
-            out->has_feedback = true;
+        if (extra->analog.motion[0]) {
+            if (extra->analog.motion[0] > extra->feedback.left)
+                extra->feedback.left = extra->analog.motion[0];
+            extra->has_feedback = true;
         }
-        if (out->analog.motion[1]) {
-            if (out->analog.motion[1] > out->feedback.right)
-                out->feedback.right = out->analog.motion[1];
-            out->has_feedback = true;
+        if (extra->analog.motion[1]) {
+            if (extra->analog.motion[1] > extra->feedback.right)
+                extra->feedback.right = extra->analog.motion[1];
+            extra->has_feedback = true;
         }
 
-        out->has_keyboard = rt->result.has_keyboard;
-        out->has_mouse = out->has_mouse ? true : rt->result.has_mouse;
-        out->has_media = rt->result.has_media;
-        out->has_analog = rt->result.has_analog;
-        out->force_left = rt->result.force_left;
-        out->force_right = rt->result.force_right;
-        out->force_lt = rt->result.force_lt;
-        out->force_rt = rt->result.force_rt;
+        extra->has_keyboard = held->has_keyboard;
+        extra->has_mouse = extra->has_mouse ? true : held->has_mouse;
+        extra->has_media = held->has_media;
+        extra->has_analog = held->has_analog;
+        extra->force_left = held->force_left;
+        extra->force_right = held->force_right;
+        extra->force_lt = held->force_lt;
+        extra->force_rt = held->force_rt;
     }
 
-    if (extended && rt->result.has_analog) {
-        out->analog.move_x = mouse_delta(&rt->mouse_x, rt->result.analog.move_x);
-        out->analog.move_y = mouse_delta(&rt->mouse_y, rt->result.analog.move_y);
+    if (extended && held->has_analog) {
+        extra->analog.move_x = mouse_delta(&rt->mouse_x, held->analog.move_x);
+        extra->analog.move_y = mouse_delta(&rt->mouse_y, held->analog.move_y);
     } else {
         rt->mouse_x = 0;
         rt->mouse_y = 0;

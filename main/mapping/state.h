@@ -86,7 +86,7 @@ typedef struct {
     MacroPlayer players[4];
     Turbo turbo[2];
     ActionQueue events;
-    MappingResult result;
+    HeldOutputs outputs; /* what the bindings hold; merge_actions() copies it into the frame */
     uint8_t key_refs[10], modifier_refs[8];
     int16_t mouse_x, mouse_y;
     ZoneState zones;

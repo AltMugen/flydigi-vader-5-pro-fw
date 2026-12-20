@@ -72,7 +72,7 @@ static void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, u
     curve_state.time = time;
 }
 
-void process_curves(const MappingInput *input, MappingResult *out, uint32_t elapsed)
+void process_curves(const MappingInput *input, FrameResult *out, uint32_t elapsed)
 {
     if (!curve_pass.ready)
         curves_init();

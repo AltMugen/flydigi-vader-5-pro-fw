@@ -410,13 +410,13 @@ def check_axis_transform(fw):
     fw.cpu.mem_write(CURVE_STATE + field("CurveState.left"), bytes([70, 80, 90, 100]))
     fw.call(transform, out)
     scale = (32767 << 12) // 40000
-    sticks, triggers = out + field("MappingResult.sticks"), out + field("MappingResult.lt")
-    mouse = out + field("MappingResult.mouse.dx")
+    sticks, triggers = out + field("FrameResult.sticks"), out + field("FrameResult.lt")
+    mouse = out + field("FrameResult.extra.mouse.dx")
     assert struct.unpack("<4h", fw.cpu.mem_read(sticks, 8)) == (
         32767, -7, 24000 * scale >> 12, -32000 * scale >> 12)
     assert struct.unpack("<2H", fw.cpu.mem_read(triggers, 4)) == (1023, 0)
-    assert fw.cpu.mem_read(out + field("MappingResult.feedback"), 4) == bytes([70, 80, 90, 100])
-    assert fw.cpu.mem_read(out + field("MappingResult.has_feedback"), 1) == b"\x01"
+    assert fw.cpu.mem_read(out + field("FrameResult.extra.feedback"), 4) == bytes([70, 80, 90, 100])
+    assert fw.cpu.mem_read(out + field("FrameResult.extra.has_feedback"), 1) == b"\x01"
 
     # Disabled channels leave the caller's values alone. A disabled
     # trigger also clears the last result in the curve state.
@@ -437,7 +437,7 @@ def check_axis_transform(fw):
     fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.active"), b"\x01")
     fw.call(transform, out)
     assert struct.unpack("<bb", fw.cpu.mem_read(mouse, 2)) == (3, -7)
-    assert fw.cpu.mem_read(out + field("MappingResult.has_mouse"), 1) == b"\x01"
+    assert fw.cpu.mem_read(out + field("FrameResult.extra.has_mouse"), 1) == b"\x01"
     assert struct.unpack("<2i", fw.cpu.mem_read(CURVE_STATE + field("CurveState.gyro.fraction"), 8)) == (255, -255)
 
     fw.cpu.mem_write(CURVE_STATE + field("CurveState.gyro.active"), b"\0")
@@ -473,7 +473,7 @@ def check_feedback(fw):
 
 def check_motion_output(fw):
     frame, out = BUFFER, BUFFER + 64
-    sticks = out + field("MappingResult.sticks")
+    sticks = out + field("FrameResult.sticks")
     samples = []
 
     def evaluate(level, curve, clamp):
@@ -501,10 +501,10 @@ def check_motion_output(fw):
 
     def move(x, y, elapsed, expected):
         fw.cpu.mem_write(frame + field("MappingInput.sticks"), struct.pack("<4h", 0, 0, x, y))
-        fw.cpu.mem_write(out, bytes(field("MappingResult")))
+        fw.cpu.mem_write(out, bytes(field("FrameResult")))
         fw.call(sym("tilt_apply"), frame, out, elapsed)
-        assert struct.unpack("<bb", fw.cpu.mem_read(out + field("MappingResult.mouse.dx"), 2)) == expected
-        assert fw.cpu.mem_read(out + field("MappingResult.has_mouse"), 1)[0] == any(expected)
+        assert struct.unpack("<bb", fw.cpu.mem_read(out + field("FrameResult.extra.mouse.dx"), 2)) == expected
+        assert fw.cpu.mem_read(out + field("FrameResult.extra.has_mouse"), 1)[0] == any(expected)
 
     fw.cpu.mem_write(TILT, bytes([0, 0, 0, 0, 0, 1, 1]))
     fw.cpu.mem_write(TILT + field("TiltMapping.mouse"), struct.pack("<H", 100))

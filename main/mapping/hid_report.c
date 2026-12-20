@@ -60,7 +60,7 @@ static inline uint16_t system_code(uint8_t code)
     return 0;
 }
 
-static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *result)
+static inline uint8_t media_report(KeyboardMouse *out, const HeldOutputs *result)
 {
     uint8_t flags = 0;
     uint8_t current = UINT8_MAX;
@@ -101,7 +101,7 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
     return flags;
 }
 
-void make_reports(KeyboardMouse *out, const MappingResult *result)
+void make_reports(KeyboardMouse *out, const HeldOutputs *result)
 {
     uint8_t flags = 0;
     bool has_keyboard = result->has_keyboard;
