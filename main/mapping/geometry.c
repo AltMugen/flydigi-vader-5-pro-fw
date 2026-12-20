@@ -51,12 +51,24 @@ uint8_t axis_ratio(int32_t x, int32_t y)
     return radius * 255 / INT16_MAX;
 }
 
+/* Where the sectors of a mode end. Up and down take the slopes from `vertical`
+ * upwards, left and right those up to `horizontal`. Between the two lie the
+ * diagonals of the eight-way mode; in the wide mode the two overlap. */
+static const struct {
+    uint16_t vertical, horizontal;
+} sector_limits[] = {
+    [FOUR_WAY] = {SLOPE_45, SLOPE_45},
+    [EIGHT_WAY] = {SLOPE_67, SLOPE_22},
+    [FOUR_WAY_WIDE] = {SLOPE_22, SLOPE_67},
+};
+
 bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
 {
     if (!x && !y)
         return false;
     if (sector >= 8 || mode >= 3)
         return false;
+    /* This also leaves the diagonals to the eight-way mode. */
     const AngleRange *range = &direction_ranges[mode][sector];
     if (!range->start && !range->end && !range->wraps)
         return false;
@@ -65,57 +77,28 @@ bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
     uint16_t ay = abs(y);
     /* Border directions can match two sectors. */
     int slope = ax ? ay * SLOPE_SCALE / ax : SLOPE_VERTICAL;
-    switch (mode) {
+    bool vertical = slope >= sector_limits[mode].vertical;
+    bool horizontal = slope <= sector_limits[mode].horizontal;
+    bool diagonal =
+        slope <= sector_limits[mode].vertical && slope >= sector_limits[mode].horizontal;
+    switch (sector) {
+        case SECTOR_UP:
+            return y > 0 && vertical;
+        case SECTOR_DOWN:
+            return y <= 0 && vertical;
+        case SECTOR_LEFT:
+            return x <= 0 && horizontal;
+        case SECTOR_RIGHT:
+            return x > 0 && horizontal;
+        case SECTOR_UP_LEFT:
+            return x <= 0 && y > 0 && diagonal;
+        case SECTOR_UP_RIGHT:
+            return x > 0 && y > 0 && diagonal;
+        case SECTOR_DOWN_LEFT:
+            return x <= 0 && y <= 0 && diagonal;
+        case SECTOR_DOWN_RIGHT:
+            return x > 0 && y <= 0 && diagonal;
         default:
-            switch (sector) {
-                case SECTOR_UP:
-                    return y > 0 && slope >= SLOPE_45;
-                case SECTOR_DOWN:
-                    return y <= 0 && slope >= SLOPE_45;
-                case SECTOR_LEFT:
-                    return x <= 0 && slope <= SLOPE_45;
-                case SECTOR_RIGHT:
-                    return x > 0 && slope <= SLOPE_45;
-                default:
-                    break;
-            }
-            break;
-        case EIGHT_WAY:
-            switch (sector) {
-                case SECTOR_UP:
-                    return y > 0 && slope >= SLOPE_67;
-                case SECTOR_DOWN:
-                    return y <= 0 && slope >= SLOPE_67;
-                case SECTOR_LEFT:
-                    return x <= 0 && slope <= SLOPE_22;
-                case SECTOR_RIGHT:
-                    return x > 0 && slope <= SLOPE_22;
-                case SECTOR_UP_LEFT:
-                    return x <= 0 && y > 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
-                case SECTOR_UP_RIGHT:
-                    return x > 0 && y > 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
-                case SECTOR_DOWN_LEFT:
-                    return x <= 0 && y <= 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
-                case SECTOR_DOWN_RIGHT:
-                    return x > 0 && y <= 0 && slope >= SLOPE_22 && slope <= SLOPE_67;
-                default:
-                    break;
-            }
-            break;
-        case FOUR_WAY_WIDE:
-            switch (sector) {
-                case SECTOR_UP:
-                    return y > 0 && slope >= SLOPE_22;
-                case SECTOR_DOWN:
-                    return y <= 0 && slope >= SLOPE_22;
-                case SECTOR_LEFT:
-                    return x <= 0 && slope <= SLOPE_67;
-                case SECTOR_RIGHT:
-                    return x > 0 && slope <= SLOPE_67;
-                default:
-                    break;
-            }
-            break;
+            return false;
     }
-    return false;
 }
