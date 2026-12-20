@@ -26,7 +26,6 @@ static inline void restore_control(void)
 
 void usb_transfer_irq(void)
 {
-    volatile uint16_t status = 0;
     while ((usb_irq = USB_STATUS) & USB_TRANSFER) {
         /* Scan the endpoint registers in order. IN wins if both sides completed.
          * The controller's own direction flag stands when no register reports a
@@ -55,7 +54,7 @@ void usb_transfer_irq(void)
                 restore_control();
                 return;
             }
-            status = USB_EP(0);
+            uint16_t status = USB_EP(0);
             if (status & EP_SETUP) {
                 acknowledge_out(0);
                 usb_control_setup();
@@ -69,7 +68,7 @@ void usb_transfer_irq(void)
                 return;
             }
         } else {
-            status = USB_EP(usb_endpoint);
+            uint16_t status = USB_EP(usb_endpoint);
             if (status & EP_RX_DONE) {
                 acknowledge_out(usb_endpoint);
                 usb_out_handlers[usb_endpoint - 1]();

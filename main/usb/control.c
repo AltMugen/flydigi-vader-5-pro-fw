@@ -197,10 +197,10 @@ static void start_data_stage(void)
 {
     UsbTransfer *transfer = &usb_device->transfer;
     if (usb_device->request_type & USB_IN) {
-        volatile uint32_t requested = usb_device->length;
+        uint16_t requested = usb_device->length;
         if (transfer->remaining > requested) {
             transfer->remaining = requested;
-        } else if (transfer->remaining < usb_device->length) {
+        } else if (transfer->remaining < requested) {
             if (transfer->remaining < usb_properties->packet_size)
                 usb_need_zero = 0;
             else if (transfer->remaining % usb_properties->packet_size == 0)
