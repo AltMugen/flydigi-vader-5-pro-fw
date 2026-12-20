@@ -106,14 +106,9 @@ static inline int16_t invert_axis(int16_t value)
     return (int16_t)(value == INT16_MIN ? INT16_MAX : -value);
 }
 
-RAM_CODE void axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *options,
-                          Controls *out)
+/* Puts the triggers' positions in out, with their stops applied. */
+static inline TriggerValues read_triggers(const RawAxes *raw, Controls *out)
 {
-    const int16_t sticks[4] = {(int16_t)raw->lx, (int16_t)raw->ly, (int16_t)raw->rx,
-                               (int16_t)raw->ry};
-    int16_t filtered[4] = {0};
-    bool idle[2] = {true, true};
-
     const TriggerRange *range = trigger_ranges(&axis_state.sticks);
     uint8_t lt = trigger_position(raw->lt, range[LEFT].maximum, range[LEFT].minimum);
     uint8_t rt = trigger_position(raw->rt, range[RIGHT].maximum, range[RIGHT].minimum);
@@ -123,11 +118,22 @@ RAM_CODE void axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *op
     out->rt = triggers.rt;
     out->lt_analog = triggers.lt_analog;
     out->rt_analog = triggers.rt_analog;
+    return triggers;
+}
+
+RAM_CODE void axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *options,
+                          Controls *out)
+{
+    const int16_t sticks[STICK_AXES] = {(int16_t)raw->lx, (int16_t)raw->ly, (int16_t)raw->rx,
+                                        (int16_t)raw->ry};
+    int16_t filtered[STICK_AXES] = {0};
+    bool idle[SIDES] = {true, true};
+    const TriggerValues triggers = read_triggers(raw, out);
 
     if (!options->calibrating) {
         trigger_guard_update(&axis_state.guard, sticks, out->lt, out->rt, triggers.lt_analog,
                              triggers.rt_analog, ms, idle);
-        stick_center_mask(&axis_state.sticks, (!idle[0]) | (!idle[1] << 1));
+        stick_center_mask(&axis_state.sticks, (!idle[LEFT]) | (!idle[RIGHT] << 1));
     } else {
         trigger_guard_init(&axis_state.guard);
         stick_center_mask(&axis_state.sticks, 0);
@@ -138,14 +144,14 @@ RAM_CODE void axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *op
     if (!options->calibrating) {
         stick_apply_radius(options->clamp_left, options->clamp_right, filtered);
         if (triggers.lt_analog)
-            compensate_left(out->lt, filtered, filtered + 1);
+            compensate_left(out->lt, &filtered[AXIS_LX], &filtered[AXIS_LY]);
         if (triggers.rt_analog)
-            compensate_right(out->rt, filtered + 2, filtered + 3);
+            compensate_right(out->rt, &filtered[AXIS_RX], &filtered[AXIS_RY]);
     }
 
-    out->sticks[0] = invert_axis(filtered[0]);
-    out->sticks[1] = invert_axis(filtered[1]);
-    out->sticks[2] = filtered[2];
-    out->sticks[3] = filtered[3];
+    out->sticks[AXIS_LX] = invert_axis(filtered[AXIS_LX]);
+    out->sticks[AXIS_LY] = invert_axis(filtered[AXIS_LY]);
+    out->sticks[AXIS_RX] = filtered[AXIS_RX];
+    out->sticks[AXIS_RY] = filtered[AXIS_RY];
     out->axes_valid = 1;
 }
