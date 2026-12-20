@@ -33,8 +33,8 @@ static const StorageKey keys[] = {
     {.name = "dev_aud_5", .size = 32, .kind = RECORD_AUDIO},
     {.name = "dev_aud_6", .size = 32, .kind = RECORD_AUDIO},
     {.name = "dev_aud_7", .size = 32, .kind = RECORD_AUDIO},
-    {.name = mode_key, .size = 1, .kind = RECORD_CONFIG},
-    {.name = global_key, .size = 80, .kind = RECORD_CONFIG},
+    {.name = MODE_KEY, .size = 1, .kind = RECORD_CONFIG},
+    {.name = GLOBAL_KEY, .size = 80, .kind = RECORD_CONFIG},
     {.name = FACTORY_STICK_KEY, .kind = RECORD_CALIBRATION},
 };
 

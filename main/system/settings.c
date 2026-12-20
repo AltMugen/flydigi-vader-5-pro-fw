@@ -23,9 +23,6 @@
 #include <stddef.h>
 #include <string.h>
 
-const char global_key[] = "sys.gcfg";
-const char mode_key[] = "sys.mode";
-
 static struct {
     Settings config;
     /* Set while load_settings() reads the records it starts from. */

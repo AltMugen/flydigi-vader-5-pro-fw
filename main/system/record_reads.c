@@ -160,12 +160,12 @@ static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
             return read_default(key, out, capacity);
         }
         case KEY_GLOBAL:
-            size = read_named(global_key, out, capacity);
+            size = read_named(GLOBAL_KEY, out, capacity);
             if (size >= sizeof(GlobalConfig))
                 return sizeof(GlobalConfig);
             return read_default(key, out, capacity);
         case KEY_MODE:
-            size = read_named(mode_key, out, capacity);
+            size = read_named(MODE_KEY, out, capacity);
             if (size)
                 return size;
             *out = settings()->mode;
