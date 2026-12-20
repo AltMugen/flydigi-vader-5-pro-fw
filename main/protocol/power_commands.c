@@ -1,3 +1,4 @@
+#include "base/wire.h"
 #include "protocol/handlers.h"
 #include "protocol/command.h"
 #include "system/reboot.h"

@@ -11,7 +11,6 @@
 #include "driver/power_pins.h"
 #include "driver/reset.h"
 #include "display/board_output.h"
-#include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/transport.h"
 #include <stddef.h>

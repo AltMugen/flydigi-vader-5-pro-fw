@@ -1,7 +1,8 @@
 #include "protocol/control_claim.h"
+#include "base/trace.h"
+#include "base/wire.h"
 #include "protocol/command.h"
 #include "protocol/handlers.h"
-#include "protocol/trace.h"
 #include "system/settings.h"
 #include <string.h>
 

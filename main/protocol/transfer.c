@@ -1,7 +1,8 @@
 #include "protocol/transfer.h"
 #include "base/bytes.h"
+#include "base/trace.h"
+#include "base/wire.h"
 #include "protocol/command.h"
-#include "protocol/trace.h"
 #include <stdbool.h>
 #include <string.h>
 

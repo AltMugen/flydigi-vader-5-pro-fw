@@ -1,8 +1,9 @@
 #include "protocol/key_events.h"
 #include "base/buttons.h"
+#include "base/trace.h"
+#include "base/wire.h"
 #include "protocol/command.h"
 #include "protocol/handlers.h"
-#include "protocol/trace.h"
 #include <stdbool.h>
 #include <string.h>
 

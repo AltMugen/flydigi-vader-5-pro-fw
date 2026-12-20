@@ -1,6 +1,6 @@
 #include "protocol/notices.h"
 #include "base/trace.h"
-#include "protocol/command.h"
+#include "base/wire.h"
 #include "protocol/transport.h"
 #include <stdarg.h>
 #include <stdio.h>

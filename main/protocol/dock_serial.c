@@ -1,8 +1,8 @@
 #include "protocol/dock_serial.h"
+#include "base/wire.h"
 #include "driver/dock_uart.h"
 #include "protocol/board_port.h"
 #include "protocol/checksum.h"
-#include "protocol/command.h"
 #include "protocol/dock.h"
 #include <string.h>
 

@@ -1,4 +1,5 @@
 #include "protocol/signals.h"
+#include "base/wire.h"
 #include "protocol/command.h"
 #include "protocol/keyboard.h"
 #include "protocol/transport.h"

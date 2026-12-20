@@ -1,5 +1,6 @@
 #include "protocol/command.h"
 #include "base/util.h"
+#include "base/wire.h"
 #include "protocol/diagnostic_commands.h"
 #include "protocol/handlers.h"
 #include <string.h>

@@ -1,12 +1,13 @@
 /* The diagnostic commands, 0x30 to 0x3d, which do not go through the command
  * table. */
 #include "protocol/diagnostic_commands.h"
+#include "base/trace.h"
+#include "base/wire.h"
 #include "protocol/command.h"
 #include "protocol/injection.h"
 #include "protocol/record_transfer.h"
 #include "protocol/snapshot.h"
 #include "protocol/test_stream.h"
-#include "protocol/trace.h"
 #include "base/bytes.h"
 #include "system/settings.h"
 #include <string.h>

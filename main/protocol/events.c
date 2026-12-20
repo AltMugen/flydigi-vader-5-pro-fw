@@ -1,7 +1,7 @@
 /* Events for the host: a short queue that the scheduler empties a frame at a
  * time. */
 #include "protocol/events.h"
-#include "protocol/command.h"
+#include "base/wire.h"
 #include "protocol/diagnostic_commands.h"
 #include <string.h>
 

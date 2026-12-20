@@ -1,7 +1,6 @@
 #ifndef MAIN_PROTOCOL_TRACE_H
 #define MAIN_PROTOCOL_TRACE_H
 
-#include "base/trace.h"
 #include <stdbool.h>
 #include <stdint.h>
 

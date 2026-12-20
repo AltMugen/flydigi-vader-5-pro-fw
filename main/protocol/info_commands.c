@@ -1,6 +1,6 @@
+#include "base/trace.h"
 #include "protocol/handlers.h"
 #include "protocol/command.h"
-#include "protocol/trace.h"
 #include "system/device.h"
 #include "system/status.h"
 #include "mapping/mapping.h"

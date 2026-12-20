@@ -1,7 +1,6 @@
 #ifndef MAIN_COMMAND_H
 #define MAIN_COMMAND_H
 
-#include "base/wire.h"
 #include <stdbool.h>
 #include <stdint.h>
 
