@@ -17,15 +17,15 @@ static int copy_default(void *out, uint16_t capacity, const void *(*get)(uint16_
     if (data && size) {
         if (size > capacity) {
             memset(out, 0, capacity);
-            return 0;
+            return RECORD_OK;
         }
         memcpy(out, data, size);
         if (size < capacity)
             memset((uint8_t *)out + size, 0, capacity - size);
-        return 0;
+        return RECORD_OK;
     }
     memset(out, 0, capacity);
-    return 0;
+    return RECORD_OK;
 }
 
 static int reset_lighting(void *out, uint16_t size)
@@ -39,13 +39,13 @@ static int reset_lighting(void *out, uint16_t size)
     } else {
         memset(out, 0, size);
     }
-    return 0;
+    return RECORD_OK;
 }
 
 int reset_record(uint8_t index, void *out, uint16_t size)
 {
     if (!out)
-        return -1;
+        return RECORD_UNKNOWN;
     switch (index) {
         case KEY_MAPPING ... KEY_LIGHTING - 1:
             return copy_default(out, size, default_mapping);
@@ -61,7 +61,7 @@ int reset_record(uint8_t index, void *out, uint16_t size)
             return copy_default(out, size, default_slot);
         default:
             memset(out, 0, size);
-            return 0;
+            return RECORD_OK;
     }
 }
 
@@ -76,14 +76,14 @@ int load_record(uint8_t index, void *out, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
     if (!key || !out)
-        return -1;
+        return RECORD_UNKNOWN;
     if (index == KEY_SLOT) {
         if (!valid_slot_size(size))
-            return -3;
+            return RECORD_NOT_LOADED;
         if (read_named(key->name, out, size) == 1)
-            return 0;
+            return RECORD_OK;
         copy_default(out, size, default_slot);
-        return 1;
+        return RECORD_DEFAULT;
     }
     /* A nonempty lighting record can be shorter than the current schema. */
     switch (index) {
@@ -92,67 +92,67 @@ int load_record(uint8_t index, void *out, uint16_t size)
         case KEY_FACTORY_STICKS:
             if (read_named(key->name, out, size) != size)
                 break;
-            return 0;
+            return RECORD_OK;
         case KEY_LIGHTING ... KEY_SLOT - 1:
             if (read_named(key->name, out, size))
-                return 0;
+                return RECORD_OK;
             reset_record(index, out, size);
-            return 1;
+            return RECORD_DEFAULT;
         case KEY_AUDIO ... KEY_MODE - 1:
             if (read_named(key->name, out, size) != size)
                 break;
-            return 0;
+            return RECORD_OK;
         case KEY_MODE:
             if (read_named(key->name, out, size) == size)
-                return 0;
+                return RECORD_OK;
             copy_default(out, size, default_mode);
-            return 1;
+            return RECORD_DEFAULT;
         case KEY_GLOBAL:
             if (read_named(key->name, out, size) >= size)
-                return 0;
+                return RECORD_OK;
             copy_default(out, size, default_global);
-            return 1;
+            return RECORD_DEFAULT;
         default:
-            return -3;
+            return RECORD_NOT_LOADED;
     }
     reset_record(index, out, size);
-    return 1;
+    return RECORD_DEFAULT;
 }
 
 static inline int store_record(const StorageKey *key, const void *data, uint16_t size, int error)
 {
-    return write_named(key->name, data, size) ? 0 : error;
+    return write_named(key->name, data, size) ? RECORD_OK : error;
 }
 
 static inline int save_calibration(const StorageKey *key, const void *data, uint16_t size)
 {
     if (!data || !size)
-        return -3;
-    return store_record(key, data, size, -2);
+        return RECORD_EMPTY_CALIBRATION;
+    return store_record(key, data, size, RECORD_WRITE_FAILED);
 }
 
 static inline int save_lighting(const StorageKey *key, const void *data, uint16_t size)
 {
     if (!data || !size)
-        return -4;
-    return store_record(key, data, size, -5);
+        return RECORD_EMPTY_LIGHTING;
+    return store_record(key, data, size, RECORD_LIGHTING_FAILED);
 }
 
 int save_record(uint8_t index, const void *data, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
     if (!key)
-        return -1;
+        return RECORD_UNKNOWN;
     if (index == KEY_SLOT) {
         if (!data || size != 1)
-            return -6;
-        return store_record(key, data, size, -2);
+            return RECORD_INVALID;
+        return store_record(key, data, size, RECORD_WRITE_FAILED);
     }
 
     switch (index) {
         case KEY_MAPPING ... KEY_LIGHTING - 1:
             /* Mappings use their own storage path. */
-            return -4;
+            return RECORD_NOT_SAVED;
         case KEY_STICKS:
         case KEY_IMU:
         case KEY_FACTORY_STICKS:
@@ -161,11 +161,11 @@ int save_record(uint8_t index, const void *data, uint16_t size)
             return save_lighting(key, data, size);
         case KEY_AUDIO ... KEY_MODE - 1:
             if (!data)
-                return -6;
-            return store_record(key, data, size, -2);
+                return RECORD_INVALID;
+            return store_record(key, data, size, RECORD_WRITE_FAILED);
         default:
             if ((index != KEY_MODE && index != KEY_GLOBAL) || !data)
-                return -6;
-            return store_record(key, data, size, -2);
+                return RECORD_INVALID;
+            return store_record(key, data, size, RECORD_WRITE_FAILED);
     }
 }
