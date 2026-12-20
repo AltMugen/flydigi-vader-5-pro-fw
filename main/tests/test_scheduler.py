@@ -88,9 +88,10 @@ def check_dispatch(fw):
              ("activity_detect", 0), ("calibration_track", 2)]
     for name, count in order:
         fw.stub(sym(name), lambda *args, name=name: steps.append((name, *args)) or 0, count)
+    # process_inputs() marks the axes as valid and is stubbed out here. The
+    # scheduler marks the motion sample itself.
     inputs = sym("scheduler.c:scheduler")
     fw.cpu.mem_write(inputs + field("Inputs.axes_valid"), b"\x01")
-    fw.cpu.mem_write(inputs + field("Inputs.imu_valid"), b"\x01")
     fw.call(sym("scheduler_bind"))
     for stage in (1, 1, 2, 0):
         fw.call(sym("start_power_sequence"), stage, 4)

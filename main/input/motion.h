@@ -15,7 +15,7 @@ typedef struct {
 
 bool imu_init(void);
 /* Reads the motion sensor and turns its axes to the controller's. */
-void imu_sample(Inputs *inputs);
+void imu_sample(int16_t gyro[3], int16_t accel[3]);
 
 /* Forgets the bias and that one was saved. */
 void motion_init(void);

@@ -187,8 +187,10 @@ void scheduler_step(void)
         if (current_state() != STATE_BOOT && current_state() != STATE_READY) {
             link_watch_update();
             display_poll(inputs);
-            imu_sample(inputs);
-            controls_sample(inputs);
+            imu_sample(inputs->gyro, inputs->accel);
+            inputs->imu_valid = 1;
+            controls_sample(&inputs->axes, &inputs->switches, &inputs->companion,
+                            &inputs->controls);
         }
 
         switch (current_state()) {

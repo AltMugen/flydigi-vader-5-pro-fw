@@ -32,27 +32,25 @@ void override_battery(uint16_t mv, bool enabled)
     filters.override_pending = true;
 }
 
-void smooth_inputs(Inputs *inputs)
+void smooth_axes(RawAxes *axes)
+{
+    int32_t raw[6] = {axes->ly, axes->lx, axes->ry, axes->rx, axes->lt, axes->rt};
+    uint32_t values[6];
+    filter_axes(raw, &filters.axes, values);
+    axes->ly = values[0];
+    axes->lx = values[1];
+    axes->ry = values[2];
+    axes->rx = values[3];
+    axes->lt = values[4];
+    axes->rt = values[5];
+}
+
+bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent, bool *changed)
 {
     if (filters.override_pending) {
         filters.override_pending = false;
         battery_set_voltage(filters.override_mv, filters.override_enabled);
     }
-    int32_t raw[6] = {inputs->axes.ly, inputs->axes.lx, inputs->axes.ry,
-                      inputs->axes.rx, inputs->axes.lt, inputs->axes.rt};
-    uint32_t values[6];
-    filter_axes(raw, &filters.axes, values);
-    inputs->axes.ly = values[0];
-    inputs->axes.lx = values[1];
-    inputs->axes.ry = values[2];
-    inputs->axes.rx = values[3];
-    inputs->axes.lt = values[4];
-    inputs->axes.rt = values[5];
-    inputs->axes_valid = 1;
-}
-
-bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent, bool *changed)
-{
     *changed = false;
     if (now - filters.last_sample < 1000) {
         inputs->battery_level = percent;
@@ -73,7 +71,7 @@ bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent
     return true;
 }
 
-void count_inputs(Inputs *inputs)
+uint8_t count_sample(void)
 {
-    inputs->sequence = ++filters.sequence;
+    return (uint8_t)++filters.sequence;
 }

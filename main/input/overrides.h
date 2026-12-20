@@ -9,6 +9,7 @@
 void clear_overrides(void);
 void override_controls(uint8_t flags, const uint8_t *values, uint8_t size);
 /* Writes the overridden parts over a fresh scan. */
-void overrides_apply(Inputs *inputs);
+void overrides_apply(RawAxes *axes, Switches *switches, CompanionInput *companion,
+                     Controls *controls);
 
 #endif

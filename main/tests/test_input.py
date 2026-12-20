@@ -36,13 +36,18 @@ def check_scan(fw):
     held = INPUTS + field("Inputs.controls.buttons")
     switches = INPUTS + field("Inputs.switches")
     raw = INPUTS + field("Inputs.axes")
+
+    def scan():
+        fw.call(sym("controls_sample"), raw, switches, INPUTS + field("Inputs.companion"),
+                INPUTS + field("Inputs.controls"))
+
     fw.cpu.mem_write(remote, buttons)
     fw.cpu.mem_write(remote_valid, b"\x01")
     for missed in range(7):
         if missed:
             fw.cpu.mem_write(remote, bytes(4))
             fw.cpu.mem_write(remote_valid, b"\0")
-        fw.call(sym("controls_sample"), INPUTS)
+        scan()
         assert fw.cpu.mem_read(held, 4) == (buttons if missed <= 5 else bytes(4))
         assert fw.cpu.mem_read(INPUTS + field("Inputs.controls.buttons_valid"), 1) == b"\x01"
         assert fw.cpu.mem_read(switches, 1) == b"\x07"
@@ -50,7 +55,7 @@ def check_scan(fw):
 
     pins[0] = 1
     for n in range(1, 10):
-        fw.call(sym("controls_sample"), INPUTS)
+        scan()
         assert fw.cpu.mem_read(INPUTS + field("Inputs.controls.buttons.bytes[3]"), 1)[0] == (8 if n >= 8 else 0)
 
     values = bytes(range(1, 23))
@@ -59,7 +64,7 @@ def check_scan(fw):
         fw.cpu.mem_write(INPUTS, bytes(field("Inputs")))
         fw.call(sym("controls_init"))
         fw.call(sym("override_controls"), flags, BUFFER, len(values))
-        fw.call(sym("controls_sample"), INPUTS)
+        scan()
         assert fw.cpu.mem_read(held, 4) == (values[:4] if flags & 1 else bytes(4))
         assert fw.cpu.mem_read(raw, 12) == (values[6:18] if flags & 8 else axes)
         assert fw.cpu.mem_read(switches, 1)[0] == (11 if flags & 2 else 7)
@@ -151,8 +156,9 @@ def check_motion(fw):
         return 1
 
     fw.stub(sym("board_imu_sample"), sample, 2)
-    fw.call(sym("imu_sample"), INPUTS)
-    assert struct.unpack("<6hB", fw.cpu.mem_read(INPUTS + field("Inputs.gyro"), 13)) == (-99, 7, 42, 12, -24, 3000, 1)
+    gyro = INPUTS + field("Inputs.gyro")
+    fw.call(sym("imu_sample"), gyro, gyro + 6)
+    assert struct.unpack("<6h", fw.cpu.mem_read(gyro, 12)) == (-99, 7, 42, 12, -24, 3000)
     print("Gyroscope orientation and accelerometer order passed")
 
 

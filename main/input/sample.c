@@ -28,40 +28,39 @@ void controls_init(void)
     debounce_init(&scan.home);
 }
 
-static inline void sample_buttons(Inputs *inputs)
+static inline void sample_buttons(const CompanionInput *companion, Buttons *buttons)
 {
-    if (inputs->companion.valid) {
-        memcpy(scan.buttons, inputs->companion.buttons, 4);
+    if (companion->valid) {
+        memcpy(scan.buttons, companion->buttons, 4);
         scan.valid = true;
         scan.missed = 0;
-        memcpy(inputs->controls.buttons.bytes, inputs->companion.buttons, 4);
+        memcpy(buttons->bytes, companion->buttons, 4);
         return;
     }
     if (scan.valid && scan.missed < COMPANION_HOLD_SCANS) {
         ++scan.missed;
-        memcpy(inputs->controls.buttons.bytes, scan.buttons, 4);
+        memcpy(buttons->bytes, scan.buttons, 4);
         return;
     }
-    memset(inputs->controls.buttons.bytes, 0, 4);
+    memset(buttons->bytes, 0, 4);
     scan.valid = false;
 }
 
-void controls_sample(Inputs *inputs)
+void controls_sample(RawAxes *axes, Switches *switches, CompanionInput *companion,
+                     Controls *controls)
 {
-    RawAxes axes;
-    read_axes(&axes);
-    inputs->axes = axes;
+    read_axes(axes);
     ButtonPins pins;
     read_buttons(&pins);
     uint8_t pressed = debounce(&scan.home, pins.level[LEVEL_HOME] != 0);
     if (pressed == UINT8_MAX)
         pressed = 0;
-    inputs->switches.present = pins.level[LEVEL_PRESENT] != 0;
-    inputs->switches.mode = read_mode_switch();
+    switches->present = pins.level[LEVEL_PRESENT] != 0;
+    switches->mode = read_mode_switch();
 
     /* Hold the last companion packet through the scans that miss one. */
-    sample_buttons(inputs);
-    inputs->controls.buttons.home = pressed;
-    inputs->controls.buttons_valid = 1;
-    overrides_apply(inputs);
+    sample_buttons(companion, &controls->buttons);
+    controls->buttons.home = pressed;
+    controls->buttons_valid = 1;
+    overrides_apply(axes, switches, companion, controls);
 }

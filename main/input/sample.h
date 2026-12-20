@@ -6,6 +6,7 @@
 void controls_init(void);
 /* One scan of the axes, the pins, the mode switch and the companion's
  * buttons, with the host's overrides on top. */
-void controls_sample(Inputs *inputs);
+void controls_sample(RawAxes *axes, Switches *switches, CompanionInput *companion,
+                     Controls *controls);
 
 #endif

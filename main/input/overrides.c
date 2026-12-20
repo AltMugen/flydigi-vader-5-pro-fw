@@ -79,25 +79,26 @@ void override_controls(uint8_t flags, const uint8_t *values, uint8_t size)
     }
 }
 
-void overrides_apply(Inputs *inputs)
+void overrides_apply(RawAxes *axes, Switches *switches, CompanionInput *companion,
+                     Controls *controls)
 {
     if (!overrides.flags)
         return;
     if (overrides.flags & OVERRIDE_AXES)
-        inputs->axes = overrides.axes;
+        *axes = overrides.axes;
     if (overrides.flags & OVERRIDE_MODE)
-        inputs->switches.mode = overrides.mode;
+        switches->mode = overrides.mode;
     if (overrides.flags & OVERRIDE_PRESENT)
-        inputs->switches.present = overrides.present;
+        switches->present = overrides.present;
     if (overrides.flags & OVERRIDE_COMPANION) {
-        inputs->companion.valid = overrides.valid != 0;
-        inputs->companion.link = overrides.link;
-        inputs->companion.power = overrides.power;
-        inputs->companion.active = overrides.active;
+        companion->valid = overrides.valid != 0;
+        companion->link = overrides.link;
+        companion->power = overrides.power;
+        companion->active = overrides.active;
     }
     if (overrides.flags & OVERRIDE_BUTTONS) {
         for (unsigned i = 0; i < 4; ++i)
-            inputs->companion.buttons[i] = overrides.buttons[i];
-        memcpy(inputs->controls.buttons.bytes, inputs->companion.buttons, 4);
+            companion->buttons[i] = overrides.buttons[i];
+        memcpy(controls->buttons.bytes, companion->buttons, 4);
     }
 }

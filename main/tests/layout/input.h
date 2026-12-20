@@ -24,6 +24,7 @@ static inline void layout_input(void)
     OFFSET(Inputs, axes);
     OFFSET(Inputs, axes_valid);
     OFFSET(Inputs, controls);
+    OFFSET(Inputs, companion);
     OFFSET(Inputs, companion.buttons);
     OFFSET(Inputs, companion.power);
     OFFSET(Inputs, companion.valid);
@@ -33,7 +34,6 @@ static inline void layout_input(void)
     OFFSET(Inputs, controls.buttons_valid);
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, gyro);
-    OFFSET(Inputs, imu_valid);
     OFFSET(Inputs, switches);
     SIZE(Rebound);
     OFFSET(Rebound, stick);

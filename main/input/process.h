@@ -7,15 +7,16 @@
 
 /* Also starts the mode switch over, see mode_switch.h. */
 void input_filters_init(void);
-/* Takes effect at the next smooth_inputs(). */
+/* Takes effect at the next sample_battery(). */
 void override_battery(uint16_t mv, bool enabled);
 
 /* One pass over a fresh sample, in the order the caller runs them. Each
  * returns what it found and leaves acting on it to the caller. */
-void smooth_inputs(Inputs *inputs);
+void smooth_axes(RawAxes *axes);
 /* Measures the battery once a second, and otherwise repeats the stored
  * percentage. True when it measured; *changed when the level moved. */
 bool sample_battery(Inputs *inputs, uint32_t now, bool charging, uint8_t percent, bool *changed);
-void count_inputs(Inputs *inputs);
+/* The number of this sample. */
+uint8_t count_sample(void);
 
 #endif
