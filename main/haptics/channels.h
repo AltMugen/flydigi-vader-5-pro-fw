@@ -43,7 +43,10 @@ typedef struct {
     bool high;
     uint16_t phase_ms;
     uint8_t locked;
+    /* Kept from the factory image, unused: both are only ever cleared. */
     uint16_t lock_ms, silence_ms;
+    /* Kept from the factory image, unused: nothing in the firmware sets paused,
+     * so the 250 ms hold-off it starts from pause_start never runs. */
     uint8_t paused;
     uint32_t pause_start;
 } HapticEngine;
@@ -52,6 +55,8 @@ extern HapticEngine engine;
 
 extern HapticProfile overrides;
 extern uint8_t custom_trigger[2], custom_grip[2];
+/* Kept from the factory image, unused: always 0, so the grips never take
+ * GRIP_STREAM and the branches that read it do not run. */
 extern uint8_t grip_stream;
 
 /* A command's channel byte taken apart. */

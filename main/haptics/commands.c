@@ -71,6 +71,7 @@ void timed_motor(const uint8_t *data)
     }
 }
 
+/* Kept from the factory image, unused: motors_busy() always answers 0. */
 uint8_t motor_playing(void)
 {
     return motors_busy();
