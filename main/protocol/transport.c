@@ -1,10 +1,10 @@
 #include "protocol/transport.h"
 #include "driver/power_pins.h"
+#include "protocol/board_port.h"
 #include "protocol/checksum.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/queue.h"
-#include "system/board_port.h"
 #include "system/device.h"
 #include "system/settings.h"
 #include <stdbool.h>

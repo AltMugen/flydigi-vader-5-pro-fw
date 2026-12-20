@@ -1,4 +1,4 @@
-#include "system/board_port.h"
+#include "protocol/board_port.h"
 #include "driver/dock_uart.h"
 #include "driver/link_uart.h"
 #include "protocol/transport.h"

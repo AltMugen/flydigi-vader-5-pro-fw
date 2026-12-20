@@ -1,5 +1,4 @@
 #include "system/boot.h"
-#include "system/board_port.h"
 #include "system/device.h"
 #include "system/factory.h"
 #include "system/power_state.h"
@@ -31,6 +30,7 @@
 #include "display/link.h"
 #include "display/indication.h"
 #include "mapping/mapping.h"
+#include "protocol/board_port.h"
 #include "protocol/companion.h"
 #include "protocol/dock.h"
 #include "protocol/protocol.h"
