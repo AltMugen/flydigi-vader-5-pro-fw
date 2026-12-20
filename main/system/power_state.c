@@ -114,6 +114,62 @@ static inline void update_standby(Inputs *inputs)
     status_power(next);
 }
 
+/* Finishes a change of connection mode once the display has gone dark or
+ * its time is up: cuts the board's power and restarts into the new mode.
+ * Says whether a change is under way, which takes the whole pass. */
+static bool mode_switch_poll(void)
+{
+    if (!waiting_display)
+        return false;
+    if (!display_ready(DISPLAY_OFF, display_sequence) && (int32_t)(ticks() - deadline) < 0)
+        return true;
+    waiting_display = 0;
+    power_cut();
+    remember_resume();
+    reboot_after(600);
+    return true;
+}
+
+/* Ends standby when Home is pressed or the charger is taken away, and says
+ * whether it did. */
+static bool standby_poll(const Inputs *inputs)
+{
+    uint8_t home = inputs ? inputs->controls.buttons.home : 0;
+    uint8_t cable = device_status()->cable;
+    uint8_t charging = device_status()->charging;
+    if (cable)
+        was_connected = device_status()->connected != 0;
+    if (just_unplugged(was_connected, cable, charging)) {
+        cancel_disconnect();
+        was_connected = 0;
+        return false;
+    }
+    uint8_t action = wake_action(low_power == DEVICE_STANDBY, cable, charging, home);
+    if (!action)
+        return false;
+    suspending = 1;
+    pins_standby();
+    delay_ms(200);
+    if (action == STANDBY_RESTART) {
+        save_sleep_state(SAVED_QUICK);
+        request_reboot();
+    } else {
+        suspending = 0;
+        begin_sleep(SLEEP_UNPLUGGED);
+    }
+    return true;
+}
+
+/* Once a second: the idle countdown and the battery check. */
+static void second_tick(const Inputs *inputs)
+{
+    if (!timebase.second)
+        return;
+    timebase.second = 0;
+    inactivity_tick();
+    check_battery(inputs->battery_level);
+}
+
 void power_update(Inputs *inputs)
 {
     process_power_requests();
@@ -121,15 +177,8 @@ void power_update(Inputs *inputs)
         was_connected = 1;
         cancel_disconnect();
     }
-    if (waiting_display) {
-        if (!display_ready(DISPLAY_OFF, display_sequence) && (int32_t)(ticks() - deadline) < 0)
-            return;
-        waiting_display = 0;
-        power_cut();
-        remember_resume();
-        reboot_after(600);
+    if (mode_switch_poll())
         return;
-    }
 
     poll_sleep_button(inputs->controls.buttons.home);
     if (power_level() == POWER_SLEEP)
@@ -137,37 +186,10 @@ void power_update(Inputs *inputs)
     disconnect_poll();
     if (power_level() == POWER_SLEEP || suspending)
         return;
-
-    uint8_t home = inputs ? inputs->controls.buttons.home : 0;
-    uint8_t cable = device_status()->cable;
-    uint8_t charging = device_status()->charging;
-    if (cable)
-        was_connected = device_status()->connected != 0;
-    if (!just_unplugged(was_connected, cable, charging)) {
-        uint8_t action = wake_action(low_power == DEVICE_STANDBY, cable, charging, home);
-        if (action) {
-            suspending = 1;
-            pins_standby();
-            delay_ms(200);
-            if (action == STANDBY_RESTART) {
-                save_sleep_state(SAVED_QUICK);
-                request_reboot();
-            } else {
-                suspending = 0;
-                begin_sleep(SLEEP_UNPLUGGED);
-            }
-            return;
-        }
-    } else {
-        cancel_disconnect();
-        was_connected = 0;
-    }
+    if (standby_poll(inputs))
+        return;
 
     update_standby(inputs);
     activity_update(inputs);
-    if (timebase.second) {
-        timebase.second = 0;
-        inactivity_tick();
-        check_battery(inputs->battery_level);
-    }
+    second_tick(inputs);
 }
