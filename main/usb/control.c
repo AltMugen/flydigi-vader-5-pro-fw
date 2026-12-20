@@ -223,9 +223,7 @@ static void data_request(void)
     UsbResult result = USB_OK;
     UsbCopy copy = standard_source();
     if (copy) {
-        usb_device->transfer.copy = copy;
-        usb_device->transfer.offset = 0;
-        copy(0);
+        usb_start_copy(copy);
     } else {
         result = hid_properties.data_setup(usb_device->request);
         if (result == USB_NOT_READY) {
@@ -380,6 +378,34 @@ void usb_address(uint8_t address)
     for (int ep = 0; ep < count; ++ep)
         USB_EP(ep) = (USB_EP(ep) & EP_ATTRIBUTES) | ep | EP_DONE;
     USB_ADDRESS = address | USB_ENABLED;
+}
+
+void usb_start_copy(UsbCopy copy)
+{
+    control.device.transfer.copy = copy;
+    control.device.transfer.offset = 0;
+    copy(0);
+}
+
+void usb_set_length(uint16_t length)
+{
+    control.device.transfer.remaining = length;
+}
+
+void usb_configure(uint8_t configuration)
+{
+    control.device.configuration = configuration;
+}
+
+void usb_select_interface(uint8_t interface, uint8_t alternate)
+{
+    control.device.interface = interface;
+    control.device.alternate = alternate;
+}
+
+void usb_set_features(uint8_t features)
+{
+    control.device.features = features;
 }
 
 void usb_noop(void) {}

@@ -12,7 +12,7 @@ static union {
 uint8_t *usb_get_configuration(uint16_t size)
 {
     if (!size) {
-        usb_device->transfer.remaining = 1;
+        usb_set_length(1);
         return NULL;
     }
     hid_requests.get_configuration();
@@ -22,7 +22,7 @@ uint8_t *usb_get_configuration(uint16_t size)
 uint8_t *usb_get_interface(uint16_t size)
 {
     if (!size) {
-        usb_device->transfer.remaining = 1;
+        usb_set_length(1);
         return NULL;
     }
     hid_requests.get_interface();
@@ -32,7 +32,7 @@ uint8_t *usb_get_interface(uint16_t size)
 uint8_t *usb_get_status(uint16_t size)
 {
     if (!size) {
-        usb_device->transfer.remaining = 2;
+        usb_set_length(2);
         return NULL;
     }
 
@@ -66,7 +66,7 @@ UsbResult usb_set_configuration(void)
         usb_device->index.word)
         return USB_UNSUPPORTED;
 
-    usb_device->configuration = usb_device->value.low;
+    usb_configure(usb_device->value.low);
     hid_requests.set_configuration();
     return USB_OK;
 }
@@ -79,8 +79,7 @@ UsbResult usb_set_interface(void)
         return USB_UNSUPPORTED;
 
     hid_requests.set_interface();
-    usb_device->interface = usb_device->index.low;
-    usb_device->alternate = usb_device->value.low;
+    usb_select_interface(usb_device->index.low, usb_device->value.low);
     return USB_OK;
 }
 
@@ -88,7 +87,7 @@ UsbResult usb_clear_feature(void)
 {
     unsigned target = recipient();
     if (target == USB_DEVICE) {
-        usb_device->features &= ~USB_REMOTE_WAKEUP;
+        usb_set_features(usb_device->features & ~USB_REMOTE_WAKEUP);
         return USB_OK;
     }
     if (target == USB_ENDPOINT) {
@@ -140,7 +139,7 @@ uint8_t *usb_descriptor(uint16_t size, const UsbDescriptor *descriptor)
 {
     uint16_t offset = usb_device->transfer.offset;
     if (!size) {
-        usb_device->transfer.remaining = descriptor->size - offset;
+        usb_set_length(descriptor->size - offset);
         return NULL;
     }
     return (uint8_t *)descriptor->data + offset;

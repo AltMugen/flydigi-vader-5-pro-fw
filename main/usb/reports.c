@@ -53,7 +53,7 @@ void hid_status_in(void)
 static uint8_t *hid_report_data(uint16_t size)
 {
     if (!size) {
-        usb_device->transfer.remaining = usb_device->length;
+        usb_set_length(usb_device->length);
         return NULL;
     }
     return hid_report_buffer;

@@ -42,9 +42,7 @@ UsbResult hid_data_setup(uint8_t request)
     }
     if (!copy)
         return USB_UNSUPPORTED;
-    usb_device->transfer.copy = copy;
-    usb_device->transfer.offset = 0;
-    copy(0);
+    usb_start_copy(copy);
     return USB_OK;
 }
 
@@ -63,7 +61,7 @@ UsbResult hid_check_interface(uint8_t interface, uint8_t alternate)
 void hid_init(void)
 {
     usb_read_serial();
-    usb_device->configuration = 0;
+    usb_configure(0);
     usb_power_on();
     usb_enable_interrupts();
     usb_state = USB_DETACHED;
@@ -71,8 +69,8 @@ void hid_init(void)
 
 void hid_reset(void)
 {
-    usb_device->configuration = 0;
-    usb_device->features = config_descriptor[7];
+    usb_configure(0);
+    usb_set_features(config_descriptor[7]);
     usb_set_table(0);
     usb_set_type(0, EP_CONTROL);
     usb_tx_status(0, EP_TX_NAK);
