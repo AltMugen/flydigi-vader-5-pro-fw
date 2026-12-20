@@ -196,7 +196,7 @@ def check_battery(fw):
         fw.cpu.mem_write(sym("timebase") + field("Timebase.second"), b"\x01")
         fw.call(sym("power_update"), BUFFER)
         assert fw.cpu.mem_read(sym("timebase") + field("Timebase.second"), 1) == b"\0"
-        return fw.call(sym("power_level"))
+        return fw.call(sym("battery_state"))
 
     fw.call(sym("power_init"))
     assert second(3) == 2

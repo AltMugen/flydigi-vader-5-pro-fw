@@ -1,4 +1,5 @@
 #include "sleep.h"
+#include "system/battery_state.h"
 #include "driver/board.h"
 #include "power.h"
 #include "scheduler.h"
@@ -52,7 +53,7 @@ void reset_inactivity(void)
  * standby, and not at all when the sleep setting turns it off. */
 static bool idle_timer_runs(void)
 {
-    return power_level() != POWER_SLEEP && !startup_stage() && device_status()->transport &&
+    return battery_state() != POWER_SLEEP && !startup_stage() && device_status()->transport &&
            power_state() != DEVICE_STANDBY && timeout;
 }
 
@@ -77,7 +78,7 @@ void cancel_disconnect(void)
 void begin_sleep(uint8_t reason)
 {
     uint8_t state = saved_state(reason);
-    set_power_level(POWER_SLEEP);
+    set_battery_state(POWER_SLEEP);
     clear_output();
     play_pulse((Pulse){.type = 1});
     stop_effects();

@@ -1,4 +1,5 @@
 #include "power.h"
+#include "system/battery_state.h"
 #include "driver/board.h"
 #include "settings.h"
 #include "system/sleep.h"
@@ -17,17 +18,13 @@ enum {
     MODE_SWITCH_REBOOT_MS = 600,
     /* Between parking the pins and leaving standby. */
     STANDBY_EXIT_DELAY_MS = 200,
-    /* Seconds an empty battery is given before the controller sleeps. */
-    SHUTDOWN_GRACE_S = 5,
-    /* The battery counts as low at this level and below. */
-    LOW_BATTERY_LEVEL = 2,
 };
 
 /* device_power is the PowerState the rest of the firmware is told;
  * previous_power is the one stop_controller() last acted on. */
 static uint8_t device_power, previous_power, suspending, switching, waiting_display;
 static uint32_t deadline, display_sequence;
-static uint8_t was_connected, shutdown_seconds;
+static uint8_t was_connected;
 
 uint8_t power_state(void)
 {
@@ -63,14 +60,14 @@ void power_normal(void)
 
 void power_init(void)
 {
-    power_level_init();
+    battery_state_init();
     init_sleep();
-    if (power_level() == POWER_SLEEP) {
+    if (battery_state() == POWER_SLEEP) {
         device_power = DEVICE_RESUMING;
         previous_power = DEVICE_RESUMING;
         status_power(DEVICE_RESUMING);
     } else {
-        set_power_level(POWER_ACTIVE);
+        set_battery_state(POWER_ACTIVE);
     }
     suspending = 0;
     switching = 0;
@@ -79,39 +76,6 @@ void power_init(void)
     display_sequence = 0;
     was_connected = 0;
     status_power(DEVICE_ON);
-}
-
-static inline void check_battery(uint8_t level)
-{
-    uint8_t power = power_level();
-    if (power == POWER_CRITICAL) {
-        if (!companion_powered()) {
-            if (!shutdown_seconds) {
-                begin_sleep(SLEEP_BATTERY);
-                return;
-            }
-            --shutdown_seconds;
-        } else {
-            shutdown_seconds = 0;
-            set_power_level(POWER_LOW);
-        }
-        return;
-    }
-    if (!level) {
-        if (!companion_powered()) {
-            shutdown_seconds = SHUTDOWN_GRACE_S;
-            set_power_level(POWER_CRITICAL);
-            --shutdown_seconds;
-            return;
-        }
-        if (power != POWER_ACTIVE)
-            return;
-    }
-    if (power == POWER_LOW && level > LOW_BATTERY_LEVEL) {
-        set_power_level(POWER_ACTIVE);
-    } else if (power == POWER_ACTIVE && level <= LOW_BATTERY_LEVEL) {
-        set_power_level(POWER_LOW);
-    }
 }
 
 static inline void update_standby(Inputs *inputs)
@@ -183,7 +147,7 @@ static void second_tick(const Inputs *inputs)
         return;
     timebase.second = 0;
     inactivity_tick();
-    check_battery(inputs->battery_level);
+    battery_state_update(inputs->battery_level);
 }
 
 void power_update(Inputs *inputs)
@@ -197,10 +161,10 @@ void power_update(Inputs *inputs)
         return;
 
     poll_sleep_button(inputs->controls.buttons.home);
-    if (power_level() == POWER_SLEEP)
+    if (battery_state() == POWER_SLEEP)
         return;
     disconnect_poll();
-    if (power_level() == POWER_SLEEP || suspending)
+    if (battery_state() == POWER_SLEEP || suspending)
         return;
     if (standby_poll(inputs))
         return;

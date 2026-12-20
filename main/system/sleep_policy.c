@@ -119,21 +119,3 @@ uint8_t standby_needed(uint8_t state, uint8_t charging)
         return 1;
     return state == SAVED_WAKE && !charging;
 }
-
-static uint8_t level;
-
-void power_level_init(void)
-{
-    level = POWER_BOOT;
-}
-
-uint8_t power_level(void)
-{
-    return level;
-}
-
-void set_power_level(uint8_t value)
-{
-    if (level != value)
-        level = value;
-}
