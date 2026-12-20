@@ -1,3 +1,4 @@
+#include "status.h"
 #include "system/boot.h"
 #include "system/board.h"
 #include "system/device.h"
@@ -107,7 +108,7 @@ static void enter_state(void)
     if (next == STATE_READY)
         return;
     lights_update(0);
-    if ((link_state()->charging || quick) && link_state()->transport != 2) {
+    if ((link_state()->charging || quick) && link_state()->transport != TRANSPORT_INJECTED) {
         if (quick)
             indicate_now();
         else

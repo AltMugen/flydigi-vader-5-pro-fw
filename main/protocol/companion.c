@@ -95,7 +95,7 @@ uint8_t handle_companion(uint8_t *frame)
         } else {
             if (frame[4] == 2 && companion_mode() == 2)
                 return 0;
-            if (link_state()->mode != 1 && link_state()->mode != 3)
+            if (!on_dongle(link_state()->mode))
                 return 0;
             radio = 1;
         }

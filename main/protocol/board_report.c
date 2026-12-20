@@ -105,7 +105,7 @@ void companion_reports_update(Inputs *inputs)
         uint32_t keys = mapped->buttons;
         Buttons buttons = raw;
         map_buttons(&buttons, keys);
-        if (link_state()->mode == 2 &&
+        if (link_state()->mode == CONNECTION_BLUETOOTH &&
             (settings()->global.xinput_home != 1 || (raw.mask & (1u << GP_MENU))))
             buttons.home = 0;
         swap_faces(&buttons, mode);

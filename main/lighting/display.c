@@ -77,7 +77,7 @@ static void save_board_version(const uint8_t version[2])
 
 static bool direct_mode(const LinkState *s)
 {
-    return s->mode == 1 || s->mode == 3;
+    return on_dongle(s->mode);
 }
 
 static uint8_t display_transport(const LinkState *s)
@@ -101,7 +101,7 @@ static uint8_t transport_icon(void)
 static uint8_t link_icon(const LinkState *s)
 {
     uint8_t transport = display_transport(s);
-    if (!transport && (s->mode == 1 || s->mode == 3))
+    if (!transport && on_dongle(s->mode))
         return 1;
     return s->link;
 }
@@ -131,7 +131,7 @@ static uint8_t battery_icon(void)
     uint8_t power = s->battery_low;
     uint8_t remote = companion_power();
     uint8_t level = s->percent & 15;
-    if (s->startup != 1 && s->charging && s->transport != 2)
+    if (s->startup != 1 && s->charging && s->transport != TRANSPORT_INJECTED)
         power = 0;
     else if (remote == 1 || remote == 2)
         power = remote;
@@ -161,7 +161,7 @@ static void update_display(uint8_t force)
 static uint8_t slow_receive(void)
 {
     const LinkState *s = link_state();
-    if (s->mode == 1 || s->mode == 2) {
+    if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH) {
         uint8_t transport = display_transport(s);
         if (!transport)
             return 0;

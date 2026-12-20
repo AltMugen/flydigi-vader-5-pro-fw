@@ -51,7 +51,7 @@ static uint8_t connection_type(void)
     uint8_t transport = link_state()->transport;
     if (!transport)
         return 0;
-    return transport == 2 ? 2 : 1;
+    return transport == TRANSPORT_INJECTED ? 2 : 1;
 }
 
 static uint16_t read_version(const uint8_t *bytes)
@@ -86,7 +86,7 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     info[24] = device->features;
 
     int16_t radio = (int16_t)read_version(device->radio_version);
-    int tl = link_state()->mode == 1 || link_state()->mode == 3;
+    int tl = on_dongle(link_state()->mode);
     const char *chip = NULL;
     uint16_t minimum = 0;
     if (!tl) {

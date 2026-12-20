@@ -20,7 +20,7 @@ static uint8_t resume, quick;
 static inline void reload(void)
 {
     uint8_t minutes = settings()->global.sleep_minutes;
-    timeout = idle_seconds(minutes, link_state()->link == 1);
+    timeout = idle_seconds(minutes, link_state()->link == LINK_CONNECTED);
     remaining = timeout;
 }
 

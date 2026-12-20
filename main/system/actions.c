@@ -1,3 +1,4 @@
+#include "status.h"
 #include "lighting/display.h"
 #include "lighting/indication.h"
 #include "protocol/output.h"
@@ -62,12 +63,12 @@ int prepare_ready(DeviceStatus *s)
 static int wired_mode(uint8_t mode, uint8_t transport)
 {
     switch (mode) {
-        case 1:
-        case 3:
+        case CONNECTION_DONGLE:
+        case CONNECTION_DONGLE_ALIAS:
             return 1;
-        case 2:
-        case 4:
-            return !transport;
+        case CONNECTION_BLUETOOTH:
+        case CONNECTION_BLUETOOTH_ALIAS:
+            return transport == TRANSPORT_CABLE;
         default:
             return 0;
     }
@@ -75,20 +76,20 @@ static int wired_mode(uint8_t mode, uint8_t transport)
 
 static uint8_t output_mode(uint8_t mode, uint8_t transport)
 {
-    if (transport == 2)
+    if (transport == TRANSPORT_INJECTED)
         return 0;
     switch (mode) {
-        case 2:
-            if (transport == 0)
+        case CONNECTION_BLUETOOTH:
+            if (transport == TRANSPORT_CABLE)
                 return 5;
             return 1;
-        case 4:
-            if (transport == 0)
+        case CONNECTION_BLUETOOTH_ALIAS:
+            if (transport == TRANSPORT_CABLE)
                 return 5;
             return 2;
-        case 5:
+        case CONNECTION_SWITCH:
             return 3;
-        case 6:
+        case CONNECTION_FLASHPLAY:
             return 4;
         default:
             return 5;

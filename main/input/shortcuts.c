@@ -216,9 +216,9 @@ static void mode_up(void)
 static inline uint8_t pairing_target(void)
 {
     uint8_t mode = link_state()->mode;
-    if (mode_switch == 2)
-        return mode == 6 ? 6 : 2;
-    if (mode != 1 && mode != 3 && link_state()->transport)
+    if (mode_switch == SWITCH_AT_BLUETOOTH)
+        return mode == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
+    if (!on_dongle(mode) && link_state()->transport)
         return mode;
     return 0;
 }
@@ -232,7 +232,7 @@ static void clear_pairing(void)
             request_mode(target);
         else
             show_pairing();
-    } else if (link_state()->mode == 1 || link_state()->mode == 3 || !link_state()->transport) {
+    } else if (on_dongle(link_state()->mode) || !link_state()->transport) {
         signal_pairing();
     } else {
         reset_current_pairing();

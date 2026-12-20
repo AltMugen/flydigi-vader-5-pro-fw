@@ -1,17 +1,17 @@
+#include "status.h"
 #include "scheduler.h"
 #include "state.h"
 #include <stdbool.h>
 
 static bool paired_mode(uint8_t mode)
 {
-    if (mode != 2)
-        return mode == 4;
-    return true;
+    return on_bluetooth(mode);
 }
 
 RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transport)
 {
-    if (stage > STAGE_FACTORY || power > 2 || mode < 1 || mode > 6 || transport > 2)
+    if (stage > STAGE_FACTORY || power > 2 || mode < CONNECTION_DONGLE || mode > CONNECTION_LAST ||
+        transport > TRANSPORT_INJECTED)
         return STATE_BOOT;
 
     if (power == 1) {
@@ -19,7 +19,7 @@ RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transp
             return STATE_FACTORY;
         return stage == STAGE_SEQUENCE ? STATE_SEQUENCE : STATE_SLEEP;
     }
-    if (transport == 2)
+    if (transport == TRANSPORT_INJECTED)
         return STATE_BOOT;
     if (stage == STAGE_FACTORY)
         return STATE_FACTORY;
@@ -27,13 +27,13 @@ RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transp
         return STATE_SEQUENCE;
     if (power == 2)
         return STATE_READY;
-    if (mode == 6)
+    if (mode == CONNECTION_FLASHPLAY)
         return STATE_RAW;
-    if (mode == 5)
+    if (mode == CONNECTION_SWITCH)
         return STATE_COMPANION;
     if (!paired_mode(mode))
-        return transport == 1 ? STATE_RUN_ALT : STATE_RUN;
-    return transport == 0 ? STATE_RUN : STATE_COMPANION;
+        return transport == TRANSPORT_WIRELESS ? STATE_RUN_ALT : STATE_RUN;
+    return transport == TRANSPORT_CABLE ? STATE_RUN : STATE_COMPANION;
 }
 
 int can_resume(RunState from, RunState to)

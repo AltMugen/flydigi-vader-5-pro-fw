@@ -1002,7 +1002,7 @@ static void change_mode(ChangeOp operation, uint8_t requested)
 static void trigger_profile(uint8_t requested)
 {
     uint8_t mode = normalize_mode(requested);
-    if ((mode == 1 || mode == 2) && link.mode != mode) {
+    if ((mode == CONNECTION_DONGLE || mode == CONNECTION_BLUETOOTH) && link.mode != mode) {
         trace_log("mbx F TpProf p%u", mode);
         config.mode = mode;
         link.mode = mode;

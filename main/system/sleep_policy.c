@@ -1,3 +1,4 @@
+#include "status.h"
 #include "sleep_policy.h"
 
 uint8_t wake_action(uint8_t low_power, uint8_t cable, uint8_t low, uint8_t home)
@@ -59,8 +60,9 @@ void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport, 
 {
     if (!timer)
         return;
-    if (mode == 5 || (mode == 2 && transport == 1)) {
-        if (before == 1 && after != 1 && after != 2)
+    if (mode == CONNECTION_SWITCH ||
+        (mode == CONNECTION_BLUETOOTH && transport == TRANSPORT_WIRELESS)) {
+        if (before == LINK_CONNECTED && after != LINK_CONNECTED && after != LINK_UNSYNCED)
             timer->ticks = 500;
     }
 }

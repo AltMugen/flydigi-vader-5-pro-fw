@@ -50,7 +50,7 @@ static int profile_active(const LinkState *state)
 {
     if (!state->charging && state->battery_low)
         return 0;
-    return state->link == 1 || ((state->mode == 1 || state->mode == 3) && !state->transport);
+    return state->link == LINK_CONNECTED || (on_dongle(state->mode) && !state->transport);
 }
 
 static int dock_lights(uint8_t mode)

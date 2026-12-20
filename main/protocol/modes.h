@@ -1,6 +1,7 @@
 #ifndef MAIN_MODES_H
 #define MAIN_MODES_H
 
+#include "system/status.h"
 #include <stdint.h>
 
 typedef struct {
@@ -13,20 +14,20 @@ enum { MODE_INVALID, MODE_SAME, MODE_CHANGED };
 uint8_t normalize_mode(uint8_t mode);
 ModeChange resolve_mode(uint8_t current, uint8_t requested);
 
-/* Position 2 preserves mode 6 when it is already selected. */
+/* The Bluetooth position keeps Flashplay when it is already selected. */
 static inline int mode_for_switch(uint8_t position, uint8_t current)
 {
     int target = current;
 
     switch (position) {
-        case 1:
-            target = 1;
+        case SWITCH_AT_DONGLE:
+            target = CONNECTION_DONGLE;
             break;
-        case 2:
-            target = current == 6 ? 6 : 2;
+        case SWITCH_AT_BLUETOOTH:
+            target = current == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
             break;
-        case 3:
-            target = 5;
+        case SWITCH_AT_NS:
+            target = CONNECTION_SWITCH;
             break;
         default:
             break;

@@ -6,11 +6,11 @@
 static uint8_t pairing_slot(uint8_t mode)
 {
     switch (mode) {
-        case 2:
+        case CONNECTION_BLUETOOTH:
             return 0;
-        case 5:
+        case CONNECTION_SWITCH:
             return 1;
-        case 6:
+        case CONNECTION_FLASHPLAY:
             return 2;
         default:
             return 0xff;
@@ -37,8 +37,8 @@ void init_pairing(void)
         if (changed)
             update_record(KEY_GLOBAL, &config, sizeof(config), 0);
     }
-    set_transport(1);
-    set_link(0);
+    set_transport(TRANSPORT_WIRELESS);
+    set_link(LINK_SEARCHING);
 }
 
 uint8_t mode_pairing(uint8_t mode)
@@ -80,12 +80,12 @@ void reset_current_pairing(void)
 
 void apply_pairing(uint8_t transport, uint8_t state)
 {
-    if (transport > 2 || state > 3)
+    if (transport > TRANSPORT_INJECTED || state > 3)
         return;
     if (!transport) {
         uint8_t mode = link_state()->mode;
-        if (mode >= 1 && mode <= 4)
-            state = 1;
+        if (mode >= CONNECTION_DONGLE && mode <= CONNECTION_BLUETOOTH_ALIAS)
+            state = LINK_CONNECTED;
     }
     set_transport(transport);
     set_link(state);

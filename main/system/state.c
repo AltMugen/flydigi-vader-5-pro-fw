@@ -1,3 +1,4 @@
+#include "status.h"
 #include "lighting/indication.h"
 #include "protocol/output.h"
 #include "system/sleep.h"
@@ -29,13 +30,13 @@ void check_link(void)
     last_link = link;
     link_changed(s->mode, transport, previous, link);
     last_transport = s->transport;
-    if (previous == 1 && link != 1 && link != 2) {
+    if (previous == LINK_CONNECTED && link != LINK_CONNECTED && link != LINK_UNSYNCED) {
         clear_output();
         play_pulse((Pulse){.type = 1});
     }
-    if (previous != 1 && link == 1) {
+    if (previous != LINK_CONNECTED && link == LINK_CONNECTED) {
         play_pulse((Pulse){.type = 2});
-        if (s->mode == 1 || s->mode == 2)
+        if (s->mode == CONNECTION_DONGLE || s->mode == CONNECTION_BLUETOOTH)
             signal_connected();
     }
     reset_inactivity();

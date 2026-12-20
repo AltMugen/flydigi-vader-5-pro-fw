@@ -9,20 +9,20 @@ static uint8_t previous_link = UINT8_MAX;
 
 static bool direct_mode(void)
 {
-    return link_state()->mode == 1 || link_state()->mode == 3;
+    return on_dongle(link_state()->mode);
 }
 
 static bool link_ready(uint8_t link)
 {
     if (link != 2)
         return false;
-    return link_state()->transport == 1;
+    return link_state()->transport == TRANSPORT_WIRELESS;
 }
 
 static void update_pairing(uint8_t link)
 {
     uint8_t mode = link_state()->mode;
-    if ((mode == 2) | (mode == 4)) {
+    if (on_bluetooth(mode)) {
         if (previous_link == UINT8_MAX) {
             if (link_ready(link))
                 request_pairing(0, 1);
@@ -40,7 +40,7 @@ static void update_pairing(uint8_t link)
                 request_pairing(1, 0);
             return;
         }
-        if (link_state()->transport == 1)
+        if (link_state()->transport == TRANSPORT_WIRELESS)
             request_pairing(0, 1);
     }
 }

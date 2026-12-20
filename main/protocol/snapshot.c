@@ -119,7 +119,7 @@ static uint8_t read_radio(uint8_t *out, uint8_t capacity)
     if (capacity < 12)
         return 0;
     memset(out, 0, 12);
-    out[0] = link_state()->link == 2;
+    out[0] = link_state()->link == LINK_UNSYNCED;
     out[1] = link_state()->link;
     out[2] = link_state()->mode;
     out[3] = link_state()->transport;
@@ -235,7 +235,7 @@ static uint8_t read_dock(uint8_t *out, uint8_t capacity)
     DockStats stats;
     dock_stats(&stats);
     out[0] = 0;
-    out[1] = link_state()->transport == 0;
+    out[1] = link_state()->transport == TRANSPORT_CABLE;
     out[0] = link_state()->cable;
     out[2] = dock_active();
     out[3] = stats.pending;
