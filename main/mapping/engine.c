@@ -5,6 +5,8 @@
 #include "mapping/pass.h"
 #include "mapping/runtime.h"
 #include "mapping/tilt.h"
+#include "base/side.h"
+#include "base/util.h"
 #include <stdbool.h>
 
 /* What the engine runs with until a mapping is loaded. */
@@ -45,31 +47,64 @@ void engine_init(void)
         engine_reset();
 }
 
-static bool controls_idle(const MappingInput *input)
+/* The sample moves nothing: the sticks, the triggers, the gyro and the motor
+ * levels are at rest. The accelerometer is not looked at, since it reads
+ * gravity even when the controller lies still; tilt_mapped() covers the case
+ * where it drives something. */
+static bool sample_at_rest(const MappingInput *input)
 {
-    if (input->sticks[0] || input->sticks[1] || input->sticks[2] || input->sticks[3] || input->lt ||
-        input->rt || input->gyro[0] || input->gyro[1] || input->gyro[2] || input->left ||
-        input->right || input->local_left || input->local_right ||
-        mapping_engine.runtime.events.count)
-        return false;
-
-    for (int i = 0; i < KEY_COUNT; ++i) {
-        const ButtonState *key = &mapping_engine.runtime.keys[i];
-        if (key->gesture || key->edge || key->down || key->latched ||
-            mapping_engine.runtime.holds[i])
+    for (unsigned axis = 0; axis < STICK_AXES; ++axis) {
+        if (input->sticks[axis])
             return false;
     }
-    for (int i = 0; i < 4; ++i) {
-        if (mapping_engine.runtime.players[i].active || mapping_engine.runtime.players[i].stopping)
+    for (unsigned axis = 0; axis < ARRAY_SIZE(input->gyro); ++axis) {
+        if (input->gyro[axis])
             return false;
     }
-    if (mapping_engine.runtime.turbo[0].phase || mapping_engine.runtime.turbo[1].phase)
-        return false;
+    return !(input->lt || input->rt || input->left || input->right || input->local_left ||
+             input->local_right);
+}
 
-    const HeldOutputs *out = &mapping_engine.runtime.outputs;
+/* No key is down, in a gesture, latched or held by a binding. */
+static bool keys_idle(const MappingRuntime *rt)
+{
+    for (unsigned i = 0; i < KEY_COUNT; ++i) {
+        const ButtonState *key = &rt->keys[i];
+        if (key->gesture || key->edge || key->down || key->latched || rt->holds[i])
+            return false;
+    }
+    return true;
+}
+
+/* Nothing is timed: no action waits in the queue, no macro plays or is
+ * stopping, and no turbo runs. */
+static bool timers_idle(const MappingRuntime *rt)
+{
+    if (rt->events.count)
+        return false;
+    for (unsigned i = 0; i < ARRAY_SIZE(rt->players); ++i) {
+        if (rt->players[i].active || rt->players[i].stopping)
+            return false;
+    }
+    for (unsigned i = 0; i < ARRAY_SIZE(rt->turbo); ++i) {
+        if (rt->turbo[i].phase)
+            return false;
+    }
+    return true;
+}
+
+/* The bindings hold no output. */
+static bool outputs_idle(const HeldOutputs *out)
+{
     return !(out->has_keyboard || out->has_mouse || out->has_media || out->has_analog ||
              out->has_feedback || out->force_left || out->force_right || out->force_lt ||
              out->force_rt);
+}
+
+static bool controls_idle(const MappingInput *input)
+{
+    const MappingRuntime *rt = &mapping_engine.runtime;
+    return sample_at_rest(input) && keys_idle(rt) && timers_idle(rt) && outputs_idle(&rt->outputs);
 }
 
 /* An apparently neutral frame may still advance a macro or release a key. */
