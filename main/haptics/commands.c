@@ -7,50 +7,6 @@
 #include "base/motors.h"
 #include <string.h>
 
-static inline int check_mode(bool grip, uint8_t mode, uint8_t length)
-{
-    if (grip) {
-        switch (mode) {
-            case GRIP_OFF:
-                break;
-            case GRIP_WAVE:
-                if (length < 1)
-                    return HAPTIC_TOO_SHORT;
-                break;
-            case GRIP_STREAM:
-                if (length < 2)
-                    return HAPTIC_TOO_SHORT;
-                break;
-            default:
-                return HAPTIC_BAD_MODE;
-        }
-    } else {
-        switch (mode) {
-            case TRIGGER_OFF:
-                break;
-            case TRIGGER_PROGRAM:
-                if (length < 10)
-                    return HAPTIC_TOO_SHORT;
-                break;
-            case TRIGGER_WAVE:
-                if (length < 3)
-                    return HAPTIC_TOO_SHORT;
-                break;
-            case TRIGGER_STREAM:
-                if (length < 2)
-                    return HAPTIC_TOO_SHORT;
-                break;
-            case TRIGGER_EFFECT:
-                if (length < 4)
-                    return HAPTIC_TOO_SHORT;
-                break;
-            default:
-                return HAPTIC_BAD_MODE;
-        }
-    }
-    return HAPTIC_OK;
-}
-
 int motor_control(const uint8_t *data, uint8_t size)
 {
     if (!data || size < 3)
@@ -62,7 +18,7 @@ int motor_control(const uint8_t *data, uint8_t size)
      * reads it. Only an override refuses it. */
     Target target;
     (void)parse_channel(channel, &target);
-    int status = check_mode(target.grip, mode, length);
+    int status = check_parameters(target.grip, mode, length);
     if (status)
         return status;
     if (area == 1)

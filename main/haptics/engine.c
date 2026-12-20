@@ -65,7 +65,7 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
         }
         if (mode != GRIP_STREAM)
             return HAPTIC_BAD_MODE;
-        if (!parameters || size < 2)
+        if (!parameters || check_parameters(true, mode, size) != HAPTIC_OK)
             return HAPTIC_TOO_SHORT;
 
         int result = set_effect(channel, mode, parameters, size);
@@ -94,9 +94,7 @@ int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, ui
     }
     if (mode != TRIGGER_STREAM && mode != TRIGGER_EFFECT)
         return HAPTIC_BAD_MODE;
-    if (mode == TRIGGER_STREAM && (!parameters || size < 2))
-        return HAPTIC_TOO_SHORT;
-    if (mode == TRIGGER_EFFECT && (!parameters || size < 4))
+    if (!parameters || check_parameters(false, mode, size) != HAPTIC_OK)
         return HAPTIC_TOO_SHORT;
 
     int result = set_effect(channel, mode, parameters, size);

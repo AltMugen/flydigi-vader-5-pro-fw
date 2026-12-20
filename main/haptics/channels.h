@@ -15,6 +15,8 @@ enum TriggerMode {
     TRIGGER_EFFECT,
 };
 
+enum { GRIP_MODES = GRIP_STREAM + 1, TRIGGER_MODES = TRIGGER_EFFECT + 1 };
+
 typedef struct {
     uint8_t mode;
     union {
@@ -63,6 +65,10 @@ typedef struct {
  * an unknown group reads as the triggers and an unknown side as both, which
  * is what a profile edit has always taken such a byte to mean. */
 bool parse_channel(uint8_t channel, Target *target);
+
+/* HAPTIC_BAD_MODE when the group has no such mode, HAPTIC_TOO_SHORT when the
+ * mode reads more parameter bytes than length. */
+int check_parameters(bool grip, uint8_t mode, uint8_t length);
 
 void load_grip(uint8_t side, const HapticProfile *profile);
 void load_trigger(uint8_t side, const HapticProfile *profile);
