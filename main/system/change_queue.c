@@ -1,0 +1,74 @@
+#include "system/change_queue.h"
+#include <string.h>
+
+static ChangeQueue change_queue;
+
+void change_queue_init(void)
+{
+    memset(&change_queue, 0, sizeof(change_queue));
+}
+
+static void put(const Change *change)
+{
+    if (change_queue.count >= CHANGE_CAPACITY)
+        return;
+    change_queue.entries[change_queue.write] = *change;
+    change_queue.write = (change_queue.write + 1) % CHANGE_CAPACITY;
+    change_queue.count++;
+}
+
+bool change_queue_take(Change *change)
+{
+    if (!change_queue.count)
+        return false;
+    *change = change_queue.entries[change_queue.read];
+    change_queue.read = (change_queue.read + 1) % CHANGE_CAPACITY;
+    change_queue.count--;
+    return true;
+}
+
+static void enqueue(ChangeOp operation, uint8_t source, uint8_t value)
+{
+    Change change;
+    memset(&change, 0, sizeof(change));
+    change.operation = operation;
+    change.source = source;
+    change.value = value;
+    put(&change);
+}
+
+void request_slot(uint8_t source, uint8_t slot)
+{
+    enqueue(SELECT_SLOT, source, slot);
+}
+
+void request_reset(uint8_t mask)
+{
+    enqueue(RESET_CONFIG, 0, mask);
+}
+
+void request_edit(const LocalEdit *edit)
+{
+    if (!edit)
+        return;
+    Change change;
+    memset(&change, 0, sizeof(change));
+    change.operation = EDIT_MAPPING;
+    change.edit = *edit;
+    put(&change);
+}
+
+void request_pairing(uint8_t radio, uint8_t state)
+{
+    enqueue(PAIR_RADIO, radio, state);
+}
+
+void request_mode(uint8_t mode)
+{
+    enqueue(SET_MODE, 0, mode);
+}
+
+void queue_mode_switch(uint8_t mode)
+{
+    enqueue(SWITCH_MODE, 0, mode);
+}

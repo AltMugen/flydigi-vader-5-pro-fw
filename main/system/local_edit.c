@@ -1,5 +1,5 @@
-#include "changes.h"
-#include "settings.h"
+#include "system/local_edit.h"
+#include "system/settings.h"
 #include "base/trace.h"
 #include "haptics/pulse.h"
 #include "mapping/edit.h"
