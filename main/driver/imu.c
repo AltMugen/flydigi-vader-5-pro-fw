@@ -55,13 +55,13 @@ static inline void release_imu(void)
     GPIOC->ODR |= GPIO_Pin_13;
 }
 
-/* spi_command exchanges bytes in place. Keep the address and value
+/* spi_exchange exchanges bytes in place. Keep the address and value
  * separate, as the sensor uses one chip-select window for both. */
 static inline void write_reg(uint8_t reg, uint8_t value)
 {
     select_imu();
-    spi_command(&reg, 1);
-    spi_command(&value, 1);
+    spi_exchange(&reg, 1);
+    spi_exchange(&value, 1);
     release_imu();
 }
 

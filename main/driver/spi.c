@@ -35,11 +35,6 @@ void spi_exchange(uint8_t *data, uint16_t size)
         data[i] = transfer_byte(data[i]);
 }
 
-void spi_command(uint8_t *data, uint32_t size)
-{
-    spi_exchange(data, size);
-}
-
 void spi_read_register(const uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_t rx_size)
 {
     for (unsigned i = 0; i < tx_size; ++i)

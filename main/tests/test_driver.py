@@ -227,7 +227,7 @@ def check_imu(fw):
         cpu.mem_write(dest, bytes([value]))
 
     fw.stub(sym("delay_ms"), delays.append, 1)
-    fw.stub(sym("spi_command"), command, 2)
+    fw.stub(sym("spi_exchange"), command, 2)
     fw.stub(sym("spi_read_register"), read, 4)
     for sensor_id, power in ((0, 0), (0x6a, 1), (0x6a, 0)):
         writes.clear()
