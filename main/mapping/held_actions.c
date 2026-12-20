@@ -86,67 +86,50 @@ static void release_key(MappingRuntime *rt, const Action *action)
     out->has_keyboard = out->keyboard.count || out->keyboard.modifiers;
 }
 
-bool press_action(MappingRuntime *rt, const Action *action)
+/* Set what an analog action holds: its values while it is held, zeros once it
+ * is released. A stick or a trigger also takes over the measured axis while
+ * it is held. False for an action that is not analog. */
+static bool hold_analog(HeldOutputs *out, const Action *action, bool held)
 {
-    HeldOutputs *out = &rt->outputs;
+    int8_t x = 0, y = 0;
+    if (held) {
+        x = action->x;
+        y = action->y;
+    }
     switch (action->type) {
-        case ACTION_BUTTON:
-            if (action->code >= KEY_COUNT)
-                return false;
-            hold_button(rt, action->code);
-            break;
-        case ACTION_KEY:
-            press_key(rt, action);
-            break;
-        case ACTION_MOUSE:
-            if (action->code < sizeof out->mouse.buttons) {
-                out->mouse.buttons[action->code] = true;
-                out->has_mouse = true;
-            }
-            break;
-        case ACTION_MEDIA:
-            out->media.code = action->code;
-            out->has_media = true;
-            break;
         case ACTION_MOVE:
-            out->analog.move_x = action->x;
-            out->analog.move_y = action->y;
-            out->has_analog = true;
+            out->analog.move_x = x;
+            out->analog.move_y = y;
             break;
         case ACTION_SCROLL:
-            out->analog.scroll = action->x;
-            out->has_analog = true;
+            out->analog.scroll = x;
             break;
         case ACTION_LEFT_STICK:
-            out->analog.left_stick[0] = action->x;
-            out->analog.left_stick[1] = action->y;
-            out->has_analog = true;
-            out->force_left = true;
+            out->analog.left_stick[0] = x;
+            out->analog.left_stick[1] = y;
+            out->force_left = held;
             break;
         case ACTION_RIGHT_STICK:
-            out->analog.right_stick[0] = action->x;
-            out->analog.right_stick[1] = action->y;
-            out->has_analog = true;
-            out->force_right = true;
+            out->analog.right_stick[0] = x;
+            out->analog.right_stick[1] = y;
+            out->force_right = held;
             break;
         case ACTION_LEFT_TRIGGER:
-            out->analog.left_trigger = expand_trigger(action->code);
-            out->has_analog = true;
-            out->force_lt = true;
+            out->analog.left_trigger = held ? expand_trigger(action->code) : 0;
+            out->force_lt = held;
             break;
         case ACTION_RIGHT_TRIGGER:
-            out->analog.right_trigger = expand_trigger(action->code);
-            out->has_analog = true;
-            out->force_rt = true;
+            out->analog.right_trigger = held ? expand_trigger(action->code) : 0;
+            out->force_rt = held;
             break;
         case ACTION_MOTION:
-            out->analog.motion[0] = action->x;
-            out->analog.motion[1] = action->y;
-            out->has_analog = true;
+            out->analog.motion[0] = (uint8_t)x;
+            out->analog.motion[1] = (uint8_t)y;
             break;
         default:
             return false;
     }
+    out->has_analog = held;
     return true;
 }
 
@@ -159,6 +142,33 @@ static bool mouse_down(const MouseResult *mouse)
     return false;
 }
 
+bool press_action(MappingRuntime *rt, const Action *action)
+{
+    HeldOutputs *out = &rt->outputs;
+    switch (action->type) {
+        case ACTION_BUTTON:
+            if (action->code >= KEY_COUNT)
+                return false;
+            hold_button(rt, action->code);
+            return true;
+        case ACTION_KEY:
+            press_key(rt, action);
+            return true;
+        case ACTION_MOUSE:
+            if (action->code < sizeof out->mouse.buttons) {
+                out->mouse.buttons[action->code] = true;
+                out->has_mouse = true;
+            }
+            return true;
+        case ACTION_MEDIA:
+            out->media.code = action->code;
+            out->has_media = true;
+            return true;
+        default:
+            return hold_analog(out, action, true);
+    }
+}
+
 bool release_action(MappingRuntime *rt, const Action *action)
 {
     HeldOutputs *out = &rt->outputs;
@@ -167,62 +177,28 @@ bool release_action(MappingRuntime *rt, const Action *action)
             if (action->code >= KEY_COUNT)
                 return false;
             release_button(rt, action->code);
-            break;
+            return true;
         case ACTION_KEY:
             release_key(rt, action);
-            break;
+            return true;
         case ACTION_MOUSE:
             if (action->code < sizeof out->mouse.buttons) {
                 out->mouse.buttons[action->code] = false;
                 out->has_mouse = mouse_down(&out->mouse);
             }
-            break;
+            return true;
         case ACTION_MEDIA:
             out->media.code = UINT8_MAX;
             out->has_media = false;
-            break;
+            return true;
         case ACTION_MOVE:
-            out->analog.move_x = 0;
-            out->analog.move_y = 0;
+            /* The remainder of a released move is dropped. */
             rt->mouse_x = 0;
             rt->mouse_y = 0;
-            out->has_analog = false;
-            break;
-        case ACTION_SCROLL:
-            out->analog.scroll = 0;
-            out->has_analog = false;
-            break;
-        case ACTION_LEFT_STICK:
-            out->analog.left_stick[0] = 0;
-            out->analog.left_stick[1] = 0;
-            out->has_analog = false;
-            out->force_left = false;
-            break;
-        case ACTION_RIGHT_STICK:
-            out->analog.right_stick[0] = 0;
-            out->analog.right_stick[1] = 0;
-            out->has_analog = false;
-            out->force_right = false;
-            break;
-        case ACTION_LEFT_TRIGGER:
-            out->analog.left_trigger = 0;
-            out->has_analog = false;
-            out->force_lt = false;
-            break;
-        case ACTION_RIGHT_TRIGGER:
-            out->analog.right_trigger = 0;
-            out->has_analog = false;
-            out->force_rt = false;
-            break;
-        case ACTION_MOTION:
-            out->analog.motion[0] = 0;
-            out->analog.motion[1] = 0;
-            out->has_analog = false;
-            break;
+            return hold_analog(out, action, false);
         default:
-            return false;
+            return hold_analog(out, action, false);
     }
-    return true;
 }
 
 /* A move action gives its speed in twentieths of a count per sample. The
