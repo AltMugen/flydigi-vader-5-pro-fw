@@ -100,25 +100,35 @@ void uart1_set_callback(ReceiveCallback callback)
     on_receive = callback;
 }
 
+/* A dock frame starts with the sync bytes and the command. Its fourth byte
+ * counts itself and everything after it. */
+enum { LENGTH_AT = 3, DOCK_HEADER = LENGTH_AT + 1 };
+
+/* Copies the first frame among the count bytes received into frame and
+ * returns its length, or 0 when there is no complete frame. Only the first
+ * pair of sync bytes is tried. */
+static inline uint16_t find_dock_frame(uint16_t count)
+{
+    for (uint16_t i = 0; (uint16_t)(i + DOCK_HEADER) <= count; ++i) {
+        if (!has_sync(rx + i))
+            continue;
+        uint16_t length = rx[i + LENGTH_AT] + LENGTH_AT;
+        if (length > sizeof frame || (uint16_t)(i + length) > count)
+            return 0;
+        memcpy(frame, rx + i, length);
+        return length;
+    }
+    return 0;
+}
+
 void USART1_IRQHandler(void)
 {
     if (USART_GetITStatus(USART1, USART_IT_IDLE) == SET) {
         (void)USART1->SR;
         (void)USART1->DR;
-        uint16_t count = sizeof rx - DMA1_Channel5->CNDTR;
-        if (count >= 4) {
-            for (uint16_t i = 0; (uint16_t)(i + 4) <= count; ++i) {
-                if (has_sync(rx + i)) {
-                    uint16_t length = rx[i + 3] + 3;
-                    if (length > sizeof frame || (uint16_t)(i + length) > count)
-                        break;
-                    memcpy(frame, rx + i, length);
-                    if (on_receive)
-                        on_receive(frame, length);
-                    break;
-                }
-            }
-        }
+        uint16_t length = find_dock_frame(sizeof rx - DMA1_Channel5->CNDTR);
+        if (length && on_receive)
+            on_receive(frame, length);
         restart_rx();
     } else if (USART1->SR & (USART_SR_ORE | USART_SR_NE | USART_SR_FE)) {
         (void)USART1->DR;
