@@ -5,8 +5,6 @@
 #include "pins.h"
 #include <misc.h>
 #include <stm32f10x_iwdg.h>
-#include <stm32f10x_pwr.h>
-#include <stm32f10x_rcc.h>
 
 enum {
     /* The 40 kHz LSI divided by 64 counts 625 times a second. */
@@ -39,41 +37,6 @@ void read_uid(uint32_t uid[3])
     uid[0] = id[0];
     uid[1] = id[1];
     uid[2] = id[2];
-}
-
-ResetReason reset_reason(void)
-{
-    if (PWR_GetFlagStatus(PWR_FLAG_WU) == SET) {
-        PWR_ClearFlag(PWR_FLAG_WU);
-        return RESET_WAKE;
-    }
-    if (RCC_GetFlagStatus(RCC_FLAG_PINRST) == SET) {
-        RCC_ClearFlag();
-        return RESET_PIN;
-    }
-    if (RCC_GetFlagStatus(RCC_FLAG_PORRST) == SET) {
-        RCC_ClearFlag();
-        return RESET_POWER;
-    }
-    if (RCC_GetFlagStatus(RCC_FLAG_SFTRST) == SET) {
-        RCC_ClearFlag();
-        return RESET_SOFTWARE;
-    }
-    if (RCC_GetFlagStatus(RCC_FLAG_IWDGRST) == SET) {
-        RCC_ClearFlag();
-        return RESET_IWDG;
-    }
-    if (RCC_GetFlagStatus(RCC_FLAG_WWDGRST) == SET) {
-        RCC_ClearFlag();
-        return RESET_WWDG;
-    }
-    return RESET_UNKNOWN;
-}
-
-void board_reset(void)
-{
-    __DSB();
-    NVIC_SystemReset();
 }
 
 void watchdog_init(void)
