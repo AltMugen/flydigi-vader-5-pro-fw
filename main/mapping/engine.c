@@ -14,10 +14,11 @@ enum { DEFAULT_VERSION = 5, DEFAULT_HOLD_MS = 300, DEFAULT_DOUBLE_MS = 200 };
 
 static uint8_t ready;
 
-int engine_init(void)
+/* Put the runtime, the configuration and the expanded layer back to what they
+ * are before a mapping is loaded. engine_init() does this once; a test calls
+ * it to start over. The curves and the tilt keep their own state. */
+void engine_reset(void)
 {
-    if (ready)
-        return 0;
     memset(&runtime, 0, sizeof runtime);
     runtime_init(&runtime);
     memset(&mapping_config, 0, sizeof mapping_config);
@@ -30,6 +31,12 @@ int engine_init(void)
     ready = 1;
     reset_buttons(&runtime, &mapping_config);
     curves_init();
+}
+
+int engine_init(void)
+{
+    if (!ready)
+        engine_reset();
     return 0;
 }
 

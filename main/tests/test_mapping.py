@@ -357,6 +357,11 @@ def check_engine(fw):
     for _ in range(2):
         assert fw.call(sym("engine_init"), limit=8000) == 0
     assert calls == ["clear", "curves"]
+    # A reset starts over where a second initialization does nothing.
+    fw.cpu.mem_write(runtime + field("MappingRuntime.time"), b"\xff" * 4)
+    fw.call(sym("engine_reset"), limit=8000)
+    assert calls == ["clear", "curves"] * 2
+    assert fw.cpu.mem_read(runtime + field("MappingRuntime.time"), 4) == bytes(4)
     assert struct.unpack_from("<IB3xHH4xB", fw.cpu.mem_read(config, 48), 4) == (5, 1, 300, 200, 1)
     for data, size, expected in [(0, 20, 2), (BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
         assert fw.call(sym("engine_load"), data, size) == expected
