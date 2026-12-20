@@ -56,8 +56,7 @@ static inline void map_stick(const StickCurve *stick, const AxisPair *input, int
     const Curve *curve = &stick->curve;
     const StickOptions *options = &stick->options;
 
-    if (!options->clamp && !curve->start.x && !curve->start.y && curve->end.x == INT16_MAX &&
-        curve->end.y == INT16_MAX && !curve->count) {
+    if (!options->clamp && curve_is_linear(curve, INT16_MAX, INT16_MAX)) {
         *out_x = axis_direction(input->x, options->invert_x);
         *out_y = axis_direction(input->y, options->invert_y);
     } else {
@@ -88,9 +87,7 @@ static inline void apply_trigger(const TriggerCurve *trigger, TriggerState *stat
         return;
 
     const Curve *curve = &trigger->curve;
-    bool linear =
-        !curve->start.x && !curve->start.y && curve->end.x == 1023 && curve->end.y == 1023;
-    state->output = linear && !curve->count ? value : eval_curve(value, curve, 1);
+    state->output = curve_is_linear(curve, 1023, 1023) ? value : eval_curve(value, curve, 1);
 }
 
 /* Mouse deltas are in 1/256 pixel units until filter_mouse carries them. */
@@ -193,8 +190,7 @@ static inline void apply_feedback(const Curve8 *curve, uint8_t value, uint8_t *o
     if (!value && !*out)
         return;
 
-    bool linear = !curve->start.x && !curve->start.y && curve->end.x == 255 && curve->end.y == 255;
-    if (!linear || curve->count)
+    if (!curve8_is_linear(curve))
         value = eval_feedback(value, curve);
     *out = value;
 }

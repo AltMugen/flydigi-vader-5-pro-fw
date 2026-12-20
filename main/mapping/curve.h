@@ -1,6 +1,7 @@
 #ifndef MAIN_MAPPING_CURVE_H
 #define MAIN_MAPPING_CURVE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* A curve is a polyline through its start, up to two interior points and its
@@ -34,6 +35,20 @@ typedef struct {
 } Curve;
 
 _Static_assert(sizeof(Curve8) == 24, "profile curve");
+
+/* A linear curve has no interior points and runs from the origin to the full
+ * range of both axes, so its output is its input. */
+static inline bool curve_is_linear(const Curve *curve, uint16_t full_x, uint16_t full_y)
+{
+    return !curve->count && !curve->start.x && !curve->start.y && curve->end.x == full_x &&
+           curve->end.y == full_y;
+}
+
+static inline bool curve8_is_linear(const Curve8 *curve)
+{
+    return !curve->count && !curve->start.x && !curve->start.y && curve->end.x == UINT8_MAX &&
+           curve->end.y == UINT8_MAX;
+}
 
 void calc_slopes8(Curve8 *curve);
 void calc_slopes(Curve *curve);

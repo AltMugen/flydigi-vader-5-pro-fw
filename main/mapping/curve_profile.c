@@ -37,32 +37,6 @@ static void read_curve(const uint8_t *data, Curve8 *curve)
     }
 }
 
-/* A linear curve has no interior points and runs from the origin to
- * the full range of both axes. */
-static inline uint8_t custom_curve(const Curve *curve, uint16_t xmax, uint16_t ymax)
-{
-    uint32_t start = curve->start.x | ((uint32_t)curve->start.y << 16);
-    uint32_t end = curve->end.x | ((uint32_t)curve->end.y << 16);
-    unsigned custom = 0;
-
-    if (curve->count || start)
-        return 1;
-    if (end != (xmax | (uint32_t)ymax << 16))
-        custom = 1;
-    return custom;
-}
-
-static inline _Bool custom_feedback(const Curve8 *curve)
-{
-    if (curve->count == 0) {
-        uint16_t start = curve->start.x | curve->start.y << 8;
-        uint16_t end = curve->end.x | curve->end.y << 8;
-        if ((start | (uint32_t)end << 16) == 0xffff0000u)
-            return 0;
-    }
-    return 1;
-}
-
 typedef struct {
     uint32_t keys;
     uint8_t slots, custom;
@@ -74,22 +48,22 @@ static inline unsigned index_axes(CurveIndex *index)
 
     if (curves.left.options.enabled) {
         axes |= 1;
-        if (custom_curve(&curves.left.curve, INT16_MAX, INT16_MAX))
+        if (!curve_is_linear(&curves.left.curve, INT16_MAX, INT16_MAX))
             index->custom_axes |= 1;
     }
     if (curves.right.options.enabled) {
         axes |= 2;
-        if (custom_curve(&curves.right.curve, INT16_MAX, INT16_MAX))
+        if (!curve_is_linear(&curves.right.curve, INT16_MAX, INT16_MAX))
             index->custom_axes |= 2;
     }
     if (curves.lt.enabled) {
         axes |= 4;
-        if (custom_curve(&curves.lt.curve, 1023, 1023))
+        if (!curve_is_linear(&curves.lt.curve, 1023, 1023))
             index->custom_axes |= 4;
     }
     if (curves.rt.enabled) {
         unsigned active = axes | 8;
-        if (custom_curve(&curves.rt.curve, 1023, 1023))
+        if (!curve_is_linear(&curves.rt.curve, 1023, 1023))
             index->custom_axes |= 8;
         return active;
     }
@@ -100,14 +74,14 @@ static inline void index_grips(CurveIndex *index, const FeedbackCurves *feedback
 {
     if (feedback->left.enabled) {
         index->motors |= 4;
-        if (custom_feedback(&feedback->left.curve))
+        if (!curve8_is_linear(&feedback->left.curve))
             index->custom_motors |= 4;
     }
 
     if (!feedback->right.enabled)
         return;
     index->motors |= 8;
-    if (custom_feedback(&feedback->right.curve))
+    if (!curve8_is_linear(&feedback->right.curve))
         index->custom_motors |= 8;
 }
 
@@ -154,7 +128,7 @@ void index_curves(void)
                 }
             }
             gates.keys = keys;
-            gates.custom = custom_curve(&gyro->curve, 255 << 4, 255 << 7);
+            gates.custom = !curve_is_linear(&gyro->curve, 255 << 4, 255 << 7);
         }
     }
 
@@ -165,9 +139,9 @@ void index_curves(void)
     /* The local motors are always enabled. Bits 2 and 3 are the grips. */
     const FeedbackCurves *feedback = &curves.feedback;
     index.motors = 3;
-    if (custom_feedback(&feedback->local_left))
+    if (!curve8_is_linear(&feedback->local_left))
         index.custom_motors |= 1;
-    if (custom_feedback(&feedback->local_right))
+    if (!curve8_is_linear(&feedback->local_right))
         index.custom_motors |= 2;
     index_grips(&index, feedback);
 
