@@ -51,10 +51,11 @@ uint8_t load_sleep_state(uint8_t *state)
     return 1;
 }
 
-static uint8_t write_backup(uint8_t state)
+/* False when state is not one the registers can hold. */
+static bool write_backup(uint8_t state)
 {
     if (state > LAST_STATE)
-        return 0;
+        return false;
     access_backup();
     if (state) {
         BACKUP_STATE = state;
@@ -63,14 +64,14 @@ static uint8_t write_backup(uint8_t state)
         BACKUP_STATE = 0;
         BACKUP_SIGNATURE = 0;
     }
-    return 1;
+    return true;
 }
 
 uint8_t save_sleep_state(uint8_t state)
 {
     /* A one-shot wake must not survive a loss of backup power. */
     uint32_t value = state == WAKE_ONCE ? 0 : state;
-    uint8_t saved = write_backup(state);
+    bool saved = write_backup(state);
     return ef_set_env_blob(sleep_key, &value, sizeof(value)) == EF_NO_ERR ? 1 : saved;
 }
 
