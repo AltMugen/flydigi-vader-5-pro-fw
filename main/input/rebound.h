@@ -1,21 +1,24 @@
 #ifndef MAIN_REBOUND_H
 #define MAIN_REBOUND_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* What the filter keeps about one gate, from the crossing that opens it until
  * it ends. All of it is zero while no gate is open. */
 typedef struct {
-    uint16_t active;
+    bool active;
     /* How long the gate has been open, how long the stick has been at rest
      * and how long it has been at the edge of travel. */
     uint16_t held_ms, settled_ms, edge_ms;
     /* The value of held_ms at which the next trace line is due. */
     uint16_t next_log_ms;
     /* The largest radius since the stick last left the center, the same for
-     * the excursion before, and how many excursions in a row have grown. */
+     * the excursion before, whether the stick is outside the center now and
+     * how many excursions in a row have grown. */
     uint16_t peak, last_peak;
-    uint8_t outside, growth;
+    bool outside;
+    uint8_t growth;
     /* The radius of the last sample and the ends of the swing it belongs to.
      * direction is 1 while the radius rises, -1 while it falls and 0 before
      * either is known. */

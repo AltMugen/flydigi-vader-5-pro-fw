@@ -117,7 +117,7 @@ static inline unsigned closest_square(int32_t x0, int32_t y0, int32_t x1, int32_
     return value;
 }
 
-static inline int changed_sign(int32_t a, int32_t b)
+static inline bool changed_sign(int32_t a, int32_t b)
 {
     return (a > 0 && b < 0) || (a < 0 && b > 0);
 }
@@ -153,8 +153,8 @@ static inline char detect_crossing(const ReboundStick *stick, Sample *sample, in
         return 'C';
     }
     if (previous > CENTER_SQ && sample->square > CENTER_SQ) {
-        int cross_x = changed_sign(stick->x, sample->x);
-        int cross_y = changed_sign(stick->y, sample->y);
+        bool cross_x = changed_sign(stick->x, sample->x);
+        bool cross_y = changed_sign(stick->y, sample->y);
         if (cross_x || cross_y) {
             uint32_t nearest = closest_square(stick->x, stick->y, sample->x, sample->y);
             if (nearest <= CENTER_SQ) {
@@ -168,22 +168,22 @@ static inline char detect_crossing(const ReboundStick *stick, Sample *sample, in
 
 /* Suppress a fast return through the center until the stick settles or
  * a deliberate new movement breaks the gate. The first sample has no history. */
-static inline uint8_t begin_gate(ReboundStick *stick, char event, const Sample *sample,
-                                 const char *label)
+static inline bool begin_gate(ReboundStick *stick, char event, const Sample *sample,
+                              const char *label)
 {
     uint16_t radius = sample->radius;
     if (stick->gate.active) {
         rb_trace("RB%s NO%c%c r%u s%ld", label, event, 'B', trace_percent(radius),
                  (int32_t)stick->gate.held_ms);
-        return 0;
+        return false;
     }
     int32_t speed = (int32_t)(stick->last_speed + stick->speed);
     if (!stick->last_speed) {
         rb_trace("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius), stick->speed);
-        return 0;
+        return false;
     }
     if (speed > MIN_CROSSING_SPEED) {
-        stick->gate.active = 1;
+        stick->gate.active = true;
         stick->gate.held_ms = 0;
         stick->gate.settled_ms = 0;
         stick->gate.edge_ms = 0;
@@ -199,15 +199,15 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, const Sample *
         stick->gate.growth = 0;
         stick->gate.direction = 0;
         rb_trace("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
-        return 1;
+        return true;
     }
     rb_trace("RB%s NO%c%c r%u s%ld", label, event, 'S', trace_percent(radius), speed);
-    return 0;
+    return false;
 }
 
 static inline void end_gate(ReboundStick *stick)
 {
-    stick->gate.active = 0;
+    stick->gate.active = false;
     stick->gate.held_ms = 0;
     stick->gate.settled_ms = 0;
     stick->gate.edge_ms = 0;
@@ -215,14 +215,15 @@ static inline void end_gate(ReboundStick *stick)
     stick->gate.next_log_ms = 0;
     stick->gate.peak = stick->gate.last_peak = stick->gate.quiet_ms = 0;
     stick->gate.last_radius = stick->gate.valley = stick->gate.crest = 0;
-    stick->gate.growth = stick->gate.outside = 0;
+    stick->gate.outside = false;
+    stick->gate.growth = 0;
     stick->gate.direction = 0;
 }
 
-static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
+static inline bool finish_peak(ReboundStick *stick, const char *label)
 {
     uint16_t peak = stick->gate.peak, previous = stick->gate.last_peak;
-    uint8_t growing = 0;
+    bool growing = false;
     if (peak >= CENTER_RADIUS) {
         if (previous >= CENTER_RADIUS) {
             if (peak > previous + previous * PEAK_GROWTH_PCT / 100u) {
@@ -240,7 +241,7 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
         stick->gate.growth = 0;
     }
     stick->gate.peak = 0;
-    stick->gate.outside = 0;
+    stick->gate.outside = false;
     return growing;
 }
 
@@ -317,8 +318,8 @@ static inline GateExit gate_exit(const ReboundStick *stick, bool growing, unsign
     return GATE_HOLDS;
 }
 
-static inline void update_gate(ReboundStick *stick, const Sample *sample, uint8_t started,
-                               uint16_t ms, const char *label)
+static inline void update_gate(ReboundStick *stick, const Sample *sample, bool started, uint16_t ms,
+                               const char *label)
 {
     int32_t square = sample->square;
     uint16_t radius = sample->radius;
@@ -341,7 +342,7 @@ static inline void update_gate(ReboundStick *stick, const Sample *sample, uint8_
         if (sample->crossing && stick->gate.outside)
             growing = finish_peak(stick, label);
         if (square > CENTER_SQ) {
-            stick->gate.outside = 1;
+            stick->gate.outside = true;
             if (radius > stick->gate.peak)
                 stick->gate.peak = radius;
         }
@@ -420,13 +421,13 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     uint32_t velocity = distance_sq(vx, vy);
     stick->speed = velocity ? (int32_t)estimate_nonzero(velocity) : 0;
 
-    uint8_t started = 0;
+    bool started = false;
     if (sample.crossing)
         started = begin_gate(stick, event, &sample, label);
     stick->last_speed = stick->speed;
 
     /* Export the gate state on entry, even when this sample closes it. */
-    uint16_t active = stick->gate.active;
+    bool active = stick->gate.active;
     if (active) {
         update_gate(stick, &sample, started, ms, label);
         if (stick->gate.active) {
