@@ -321,22 +321,25 @@ int check_wake_input(void)
     return ok;
 }
 
-void set_display(uint8_t mode)
+/* A forced DISPLAY_TRANSITION also keeps the board's indicator on, see
+ * board_indicator(). */
+static void request_display(uint8_t mode, bool force)
 {
     if (mode > DISPLAY_CALIBRATION)
         return;
     display_mode = mode;
     display_set = 1;
-    forced = 0;
+    forced = force;
+}
+
+void set_display(uint8_t mode)
+{
+    request_display(mode, false);
 }
 
 void force_display(uint8_t mode)
 {
-    if (mode > DISPLAY_CALIBRATION)
-        return;
-    display_mode = mode;
-    display_set = 1;
-    forced = 1;
+    request_display(mode, true);
 }
 
 uint32_t start_display(uint8_t mode)
