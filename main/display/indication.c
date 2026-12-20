@@ -1,16 +1,15 @@
-#include "indication.h"
+#include "display/indication.h"
 #include "base/util.h"
-#include "lighting/animation.h"
 #include "display/display.h"
 #include "display/link.h"
 #include "driver/delay.h"
+#include "lighting/animation.h"
+#include "lighting/record.h"
 #include "protocol/dock.h"
 #include "protocol/wake.h"
-#include "lighting/record.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <stdbool.h>
-#include <stddef.h>
 #include <string.h>
 
 /* What the lights stand for. Also kept in DeviceStatus.extra. */
@@ -49,66 +48,6 @@ static const uint8_t display_for_mode[IND_UNSET] = {
     [IND_CHARGING] = DISPLAY_PROFILE,   [IND_CHARGING_LOW] = DISPLAY_PROFILE,
     [IND_DOCK_CHARGING] = DISPLAY_DOCK, [IND_DOCK_LIGHTS] = DISPLAY_DOCK,
 };
-
-/* What the dock last reported: whether it is there, what sits in it, and
- * the colours it asked for. read_dock_events() fills it. */
-typedef struct {
-    uint8_t active, connected, second, first;
-    uint16_t debounce; /* ms left of DOCK_DEBOUNCE_MS; indication_update() counts it down */
-    uint8_t frame[36]; /* twelve colours, of which the controller shows the last ten */
-} DockState;
-
-typedef struct {
-    uint8_t mode;     /* IndicationMode last given to set_indication() */
-    uint8_t charging; /* its other argument; tracks the dock only */
-    DockState dock;
-
-    /* The factory test's colours, from test_color() until the next pass sends them. */
-    struct {
-        uint8_t pending;
-        Color colors[LED_COUNT];
-    } test;
-
-    uint8_t muted; /* mute_output(): the display stays off */
-
-    /* The transition display. indicate_after() and indicate_now() set
-     * pending and ask the board for it; once the board shows it (its frame
-     * counter moved on from sequence) it is active for duration ms, until
-     * the tick in until. indicate_now() also sets locked, which
-     * transition_busy() reports up to the tick in deadline. */
-    struct {
-        uint32_t sequence, until, deadline;
-        uint8_t pending, active;
-        uint16_t duration;
-        uint8_t locked;
-    } transition;
-
-    /* A display mode the host asked for. The request waits in command
-     * (OverrideCommand) and requested for the next pass, which sets active. */
-    struct {
-        uint8_t active, command, requested;
-    } override;
-
-    /* The profile's animation: loaded says the board has it, reload asks to
-     * send it again after the link came up. */
-    struct {
-        uint8_t reload, loaded;
-    } animation;
-
-    uint8_t calibration; /* indicate_calibration() */
-    uint8_t reserved;    /* kept from the factory image, never set */
-
-    /* The dock's colours go to the board defer passes after they are asked
-     * for; pending holds REFRESH_PASSES while they wait. */
-    struct {
-        uint8_t pending;
-        uint16_t defer;
-    } refresh;
-} Indication;
-
-/* tests/test_injection.py reads these two through their offset. */
-_Static_assert(offsetof(Indication, test) == 44, "test colours moved");
-_Static_assert(offsetof(Indication, transition.duration) == 90, "transition duration moved");
 
 static Indication status;
 

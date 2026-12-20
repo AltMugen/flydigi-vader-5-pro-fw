@@ -4,7 +4,7 @@ import struct
 import sys
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import sym
+from elf import field, sym
 
 INVALID = 0xfd
 UNKNOWN = 0xfe
@@ -97,7 +97,8 @@ def check_lighting(fw):
     fw.call(sym("indication_init"))
     assert fw.call(sym("transition_busy")) == 0
     fw.call(sym("indicate_after"), 0)
-    assert fw.cpu.mem_read(sym("indication.c:status") + 90, 2) == b"\1\0"
+    duration = sym("indication.c:status") + field("Indication.transition.duration")
+    assert fw.cpu.mem_read(duration, 2) == b"\1\0"
     fw.call(sym("indicate_now"))
     assert fw.call(sym("transition_busy")) == 1
     now = (now + 3999) & 0xffffffff
@@ -109,7 +110,8 @@ def check_lighting(fw):
     assert forced == [0]
     for i, rgb in enumerate((0, 0x00ff00, 0xff0000, 0x0000ff, 0xffffff, 0)):
         fw.call(sym("test_color"), i)
-        assert fw.cpu.mem_read(sym("indication.c:status") + 44, 31) == b"\1" + rgb.to_bytes(3, "big") * 10
+        colors = sym("indication.c:status") + field("Indication.test")
+        assert fw.cpu.mem_read(colors, 31) == b"\1" + rgb.to_bytes(3, "big") * 10
     print("Lighting deadlines across tick rollover, mute and ten-LED factory colors passed")
 
 
