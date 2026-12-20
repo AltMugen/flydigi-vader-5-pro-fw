@@ -1,6 +1,6 @@
-#include "command.h"
+#include "protocol/command.h"
 #include "base/util.h"
-#include "output.h"
+#include "protocol/output.h"
 #include "storage/records.h"
 #include "system/settings.h"
 #include "system/reboot.h"

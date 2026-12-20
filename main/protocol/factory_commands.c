@@ -1,11 +1,11 @@
-#include "system/stage.h"
 #include "protocol/factory_commands.h"
-#include "command.h"
-#include "transport.h"
-#include "protocol/trace.h"
 #include "input/calibration.h"
+#include "protocol/command.h"
+#include "protocol/trace.h"
+#include "protocol/transport.h"
 #include "system/device.h"
 #include "system/factory.h"
+#include "system/stage.h"
 #include "system/status.h"
 #include <stddef.h>
 

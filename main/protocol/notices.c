@@ -1,6 +1,6 @@
 #include "protocol/trace.h"
-#include "transport.h"
-#include "command.h"
+#include "protocol/transport.h"
+#include "protocol/command.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>

@@ -1,4 +1,4 @@
-#include "command.h"
+#include "protocol/command.h"
 #include "protocol/trace.h"
 #include "system/device.h"
 #include "system/status.h"

@@ -1,5 +1,5 @@
-#include "key_events.h"
-#include "command.h"
+#include "protocol/key_events.h"
+#include "protocol/command.h"
 #include "protocol/trace.h"
 #include "input/buttons.h"
 #include <string.h>
