@@ -128,15 +128,20 @@ void save_stick_calibration(void)
     calibration_save(CALIBRATION_STICKS, &stick_data, sizeof stick_data);
 }
 
+void calibration_write_gyro(GyroRecord *record, uint16_t revision)
+{
+    memset(record, 0, sizeof *record);
+    record->signature = GYRO_SIGNATURE;
+    record->revision = revision;
+    gyro_offsets(&calibration.gyro, record->bias, record->accel);
+    calibration_save(CALIBRATION_GYRO, record, sizeof *record);
+}
+
+/* A session keeps the revision: only a bias learned at rest counts as one. */
 void save_gyro_calibration(void)
 {
     const GyroRecord *old = gyro_record();
-    memset(&gyro_data, 0, sizeof gyro_data);
-    gyro_data.signature = GYRO_SIGNATURE;
-    if (old->signature == GYRO_SIGNATURE)
-        gyro_data.revision = old->revision;
-    gyro_offsets(&calibration.gyro, gyro_data.bias, gyro_data.accel);
-    calibration_save(CALIBRATION_GYRO, &gyro_data, sizeof gyro_data);
+    calibration_write_gyro(&gyro_data, old->signature == GYRO_SIGNATURE ? old->revision : 0);
 }
 
 void calibration_finish(void)

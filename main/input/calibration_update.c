@@ -226,20 +226,17 @@ static inline void process_axes(Inputs *inputs, uint16_t ms, const CalibrationOp
     out->axes_valid = 1;
 }
 
+/* A bias learned at rest raises the record's revision, up to its limit. */
 static inline void store_bias(void)
 {
     const GyroRecord *old = gyro_record();
-    memset(&learned_bias, 0, sizeof learned_bias);
-    learned_bias.signature = GYRO_SIGNATURE;
-    gyro_offsets(&calibration.gyro, learned_bias.bias, learned_bias.accel);
+    uint16_t revision = 1;
     if (old->signature == GYRO_SIGNATURE) {
-        learned_bias.revision = old->revision;
-        if (learned_bias.revision != UINT16_MAX)
-            ++learned_bias.revision;
-    } else {
-        learned_bias.revision = 1;
+        revision = old->revision;
+        if (revision != UINT16_MAX)
+            ++revision;
     }
-    calibration_save(CALIBRATION_GYRO, &learned_bias, sizeof learned_bias);
+    calibration_write_gyro(&learned_bias, revision);
 }
 
 static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)

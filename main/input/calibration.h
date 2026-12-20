@@ -63,6 +63,12 @@ void calibration_finish(void);
  * the two calibration sources only. */
 void calibration_end_session(void);
 
+/* Fills a gyro record with the current bias and the given revision and hands
+ * it over to be kept. The record must outlive the call, because the write
+ * to flash may come later and reads it then. For the two calibration sources
+ * only. */
+void calibration_write_gyro(GyroRecord *record, uint16_t revision);
+
 /* What the caller tells each update: two settings that shape the sticks. */
 typedef struct {
     uint8_t auto_center;
