@@ -6,6 +6,7 @@
 #include "mapping/action.h"
 #include "mapping/format.h"
 #include "mapping/pad_keys.h"
+#include "mapping/validate.h"
 #include "mapping/xmul.h"
 #include <assert.h>
 #include <stdio.h>
@@ -738,6 +739,13 @@ static void survive(const Blob *blob)
 {
     enum { SPARE = 40 };
     uint8_t *block = boxed(blob, blob->size, blob->size);
+    CheckedMapping checked;
+    if (check_blob(block, blob->size, &checked)) {
+        assert(checked.end <= blob->size && checked.layer_count <= XMUL_MAX_LAYERS);
+        for (unsigned i = 0; i < checked.layer_count; ++i)
+            assert(checked.layers[i] >= block + XMUL_LAYERS &&
+                   checked.layers[i] < block + checked.end);
+    }
     for (unsigned source = 0; source < KEY_COUNT; ++source) {
         Binding kind = 99;
         XmulError error = xmul_binding(block, blob->size, source, &kind, NULL);
@@ -756,6 +764,40 @@ static void survive(const Blob *blob)
         }
         free(block);
     }
+}
+
+/* The checks before a load note where each layer starts and where the last
+ * one ends, and refuse a blob that ends inside a layer. */
+static void check_located_layers(void)
+{
+    static Blob blob;
+    for (unsigned version = FIRST_VERSION; version <= LAST_VERSION; ++version) {
+        begin(&blob, version, 2);
+        layer(&blob, 0, 1, EXTRA_MACROS);
+        activator(&blob, PAD_M1, 1);
+        binding(&blob, 0, ACTION_KEY, 4, 0);
+        extras(&blob);
+        unsigned second = blob.size;
+        second_layer(&blob);
+        unsigned end = blob.size;
+        end_curves(&blob);
+
+        uint8_t *block = boxed(&blob, blob.size, blob.size);
+        CheckedMapping checked;
+        assert(check_blob(block, blob.size, &checked));
+        assert(checked.data == block && checked.size == blob.size);
+        assert(checked.version == version && checked.layer_count == 2);
+        assert(checked.layers[0] == block + XMUL_LAYERS && checked.layers[1] == block + second);
+        assert(!checked.layers[2] && !checked.layers[3] && checked.end == end);
+        free(block);
+
+        for (unsigned size = 0; size < end; ++size) {
+            block = boxed(&blob, size, size);
+            assert(!check_blob(block, size, &checked));
+            free(block);
+        }
+    }
+    puts("Layer positions and blobs cut inside a layer passed");
 }
 
 static void check_damage(void)
@@ -790,6 +832,7 @@ int main(void)
     check_grip_edits();
     check_edit_refusals();
     check_crowded();
+    check_located_layers();
     check_damage();
     return 0;
 }

@@ -7,10 +7,11 @@
 
 void clear_layer(MappingLayer *layer);
 
-/* Checks the blob, replaces the configuration, expands the base layer and
- * clears what the old mapping held. A blob that fails its checks changes
- * neither the configuration nor the layer. The blob is not copied and stays
- * in place for as long as the mapping is in use, for select_layer(). */
+/* Checks the blob with check_blob(), replaces the configuration, expands
+ * the base layer and clears what the old mapping held. A blob that fails its
+ * checks changes neither the configuration nor the layer. The blob is not
+ * copied and stays in place for as long as the mapping is in use, for
+ * select_layer(). */
 bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, const uint8_t *data,
                   uint32_t size);
 

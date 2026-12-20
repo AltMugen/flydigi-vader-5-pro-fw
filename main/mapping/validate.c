@@ -1,5 +1,5 @@
 #include "mapping/validate.h"
-#include "mapping/format.h"
+#include "base/bytes.h"
 #include "mapping/layer.h"
 #include <stdbool.h>
 
@@ -210,5 +210,67 @@ bool check_config(const uint8_t *data, uint32_t size)
             return false;
         return validate_actions(data, size);
     }
+    return true;
+}
+
+/* Walk one layer and refuse counts beyond what the expanded layer holds. */
+static bool layer_fits(Cursor *cursor, unsigned version)
+{
+    LayerHeader header;
+    if (!take_layer(cursor, &header))
+        return false;
+    if (header.activators > XMUL_MAX_ACTIVATORS || header.macros > XMUL_MAX_MACROS)
+        return false;
+
+    for (uint16_t i = 0; i < header.activators; ++i) {
+        Cursor bindings;
+        const XmulActivator *key = open_activator(cursor, version, &bindings);
+        if (!key || key->source >= KEY_COUNT || key->count > XMUL_MAX_BINDINGS)
+            return false;
+    }
+    for (uint16_t i = 0; i < header.macros; ++i) {
+        Cursor steps;
+        const XmulMacro *macro = open_macro(cursor, version, &steps);
+        if (!macro || macro->steps > XMUL_MAX_STEPS)
+            return false;
+    }
+
+    return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
+}
+
+/* Note where each layer starts and where the last one ends. The layers are
+ * walked by all four bytes of the version, as the loader expands them. */
+static bool locate_layers(CheckedMapping *checked)
+{
+    if (checked->layer_count > XMUL_MAX_LAYERS)
+        return false;
+    Cursor cursor = cursor_at(checked->data + XMUL_LAYERS, checked->size - XMUL_LAYERS);
+    for (uint8_t i = 0; i < checked->layer_count; ++i) {
+        checked->layers[i] = cursor.at;
+        if (!layer_fits(&cursor, checked->version))
+            return false;
+    }
+    checked->end = cursor.at - checked->data;
+    return true;
+}
+
+bool check_blob(const uint8_t *data, uint32_t size, CheckedMapping *checked)
+{
+    if (!check_config(data, size))
+        return false;
+    /* A blob with no slot is refused. */
+    const XmulHeader *header = xmul_open(data, size);
+    if (!header || !header->slot_count)
+        return false;
+
+    CheckedMapping found = {
+        .data = data,
+        .size = size,
+        .version = get_le32(data + offsetof(XmulHeader, version)),
+        .layer_count = header->layers,
+    };
+    if (!locate_layers(&found))
+        return false;
+    *checked = found;
     return true;
 }
