@@ -79,7 +79,7 @@ def check_dispatch(fw):
     fw.stub(sym("power_normal"), lambda: events.append("normal"), 0)
     fw.stub(sym("mapping_update"), lambda ms: events.append(("map", ms)), 1)
     fw.stub(sym("factory_update"), lambda: events.append("factory"), 0)
-    fw.stub(sym("power_idle"), lambda: events.append("idle"), 0)
+    fw.stub(sym("process_power_requests"), lambda: events.append("idle"), 0)
     fw.stub(sym("protocol_update"), lambda: events.append("protocol"), 0)
     fw.stub(sym("transport_update"), lambda: events.append("send"), 0)
     fw.stub(sym("companion_reports_update"), lambda: events.append("companion"), 0)

@@ -59,11 +59,6 @@ PowerState power_state(void)
     return power.told;
 }
 
-void power_idle(void)
-{
-    process_power_requests();
-}
-
 void power_normal(void)
 {
     power.acted_on = NO_POWER_STATE;

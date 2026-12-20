@@ -12,8 +12,6 @@ void power_init(void);
 /* What the rest of the firmware is told. */
 PowerState power_state(void);
 void power_update(const Inputs *inputs);
-/* What is left of power_update() while the scheduler runs nothing else. */
-void power_idle(void);
 /* Makes the next power_update() act on the power state again, as if it had
  * just changed. */
 void power_normal(void);

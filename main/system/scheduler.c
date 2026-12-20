@@ -21,6 +21,7 @@
 #include "system/input_step.h"
 #include "system/link_watch.h"
 #include "system/power_state.h"
+#include "system/reboot.h"
 #include "system/service_sequence.h"
 #include "system/settings.h"
 #include "system/shortcut_actions.h"
@@ -206,7 +207,8 @@ void scheduler_step(void)
                 run_sleep(inputs, elapsed);
                 break;
             case STATE_READY:
-                power_idle();
+                /* All that is left of power_update() while nothing else runs. */
+                process_power_requests();
                 break;
             case STATE_RUN:
             case STATE_RUN_WIRELESS:
