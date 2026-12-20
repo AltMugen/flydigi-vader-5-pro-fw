@@ -63,8 +63,8 @@ typedef enum {
     OPTION_XINPUT_HOME = 0x26
 } OptionKey;
 
-/* The status build_reply() puts in a reply. Zero marks success and makes
- * room for a payload; the others go out in its place. */
+/* The status a reply carries. Zero marks success and makes room for a
+ * payload; the others go out in its place. */
 typedef enum {
     REPLY_OK,
     REPLY_BAD_VALUE,  /* a field is out of range, or the request was turned down */
@@ -99,5 +99,9 @@ void init_commands(void);
 int dispatch_command(const uint8_t *request, uint8_t *reply);
 void build_reply(uint8_t command, uint8_t status, const void *payload, uint8_t size,
                  uint8_t *reply);
+/* What a handler returns to answer: both fill the reply and give its length.
+ * reply_status() sends a status alone, reply_data() success and a payload. */
+int reply_status(uint8_t command, ReplyStatus status, uint8_t *reply);
+int reply_data(uint8_t command, const void *payload, uint8_t size, uint8_t *reply);
 
 #endif

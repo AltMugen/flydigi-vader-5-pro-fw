@@ -15,7 +15,7 @@ static int key_command(uint8_t command, const uint8_t *data, uint8_t size, uint8
     memset(text, 0, sizeof(text));
     if (size)
         memcpy(text, data, size >= sizeof(text) ? sizeof(text) - 1 : size);
-    uint8_t status = 0;
+    ReplyStatus status = REPLY_OK;
     if (!strcmp(text, "ENABLE_KEY_EVENT")) {
         initialized = 0;
         enabled = 1;
@@ -25,10 +25,9 @@ static int key_command(uint8_t command, const uint8_t *data, uint8_t size, uint8
         trace_log("E0 DISABLE ok");
     } else {
         trace_log("E0 ERR plen=%u", size);
-        status = 3;
+        status = REPLY_UNKNOWN;
     }
-    build_reply(CMD_KEY_EVENTS, status, NULL, 0, reply);
-    return REPORT_SIZE;
+    return reply_status(CMD_KEY_EVENTS, status, reply);
 }
 
 void key_events_init(void)

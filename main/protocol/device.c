@@ -17,8 +17,7 @@ static int get_product(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_
         memcpy(info + 1, device->name, sizeof(device->name));
     else
         strncpy((char *)info + 1, product_name, sizeof(device->name));
-    build_reply(CMD_PRODUCT, 0, info, sizeof(info), reply);
-    return REPORT_SIZE;
+    return reply_data(CMD_PRODUCT, info, sizeof(info), reply);
 }
 
 static int get_serial(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
@@ -26,8 +25,7 @@ static int get_serial(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t
     const DeviceInfo *device = device_info();
     uint8_t serial[sizeof(device->serial)];
     memcpy(serial, &device->serial, sizeof(serial));
-    build_reply(CMD_SERIAL, 0, serial, sizeof(serial), reply);
-    return REPORT_SIZE;
+    return reply_data(CMD_SERIAL, serial, sizeof(serial), reply);
 }
 
 static int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8_t *reply)
@@ -44,8 +42,7 @@ static int get_protocol_versions(uint8_t cmd, const uint8_t *payload, uint8_t si
     versions[3] = version >> 8;
     versions[4] = LIGHTING_VERSION;
     versions[5] = 0;
-    build_reply(CMD_PROTOCOL_VERSIONS, 0, versions, sizeof(versions), reply);
-    return REPORT_SIZE;
+    return reply_data(CMD_PROTOCOL_VERSIONS, versions, sizeof(versions), reply);
 }
 
 static uint8_t connection_type(void)
@@ -101,8 +98,7 @@ static int get_versions(uint8_t cmd, const uint8_t *payload, uint8_t size, uint8
     }
     if (chip)
         trace_log("VER WARN %s %04X<min%04X", chip, radio, minimum);
-    build_reply(CMD_DEVICE_INFO, 0, info, sizeof(info), reply);
-    return REPORT_SIZE;
+    return reply_data(CMD_DEVICE_INFO, info, sizeof(info), reply);
 }
 
 void register_device_commands(void)
@@ -115,30 +111,25 @@ void register_device_commands(void)
 
 static int power_off(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    build_reply(CMD_POWER_OFF, 0, NULL, 0, reply);
+    build_reply(CMD_POWER_OFF, REPLY_OK, NULL, 0, reply);
     request_power_off();
     return REPORT_SIZE;
 }
 
 static int reboot(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    build_reply(CMD_REBOOT, 0, NULL, 0, reply);
+    build_reply(CMD_REBOOT, REPLY_OK, NULL, 0, reply);
     request_reboot();
     return REPORT_SIZE;
 }
 
 static int service_sequence(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (!data || size != 1) {
-        build_reply(CMD_SERVICE, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
-    if (!request_service(data[0])) {
-        build_reply(CMD_SERVICE, 1, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
-    build_reply(CMD_SERVICE, 0, NULL, 0, reply);
-    return REPORT_SIZE;
+    if (!data || size != 1)
+        return reply_status(CMD_SERVICE, REPLY_BAD_LENGTH, reply);
+    if (!request_service(data[0]))
+        return reply_status(CMD_SERVICE, REPLY_BAD_VALUE, reply);
+    return reply_status(CMD_SERVICE, REPLY_OK, reply);
 }
 
 void register_power_commands(void)

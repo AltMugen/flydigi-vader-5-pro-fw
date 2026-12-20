@@ -13,36 +13,30 @@ static uint8_t raw_axes, model_command;
 
 static int change_model(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (size != 1) {
-        build_reply(CMD_MODEL, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
-    if (model_command || model_pending()) {
-        build_reply(CMD_MODEL, 5, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
+    if (size != 1)
+        return reply_status(CMD_MODEL, REPLY_BAD_LENGTH, reply);
+    if (model_command || model_pending())
+        return reply_status(CMD_MODEL, REPLY_UNAVAILABLE, reply);
     model_command = CMD_MODEL;
     request_model(data[0]);
     return 0;
 }
 
-static int test_error(uint8_t *reply, uint8_t status)
+static int test_error(uint8_t *reply, ReplyStatus status)
 {
-    build_reply(CMD_FACTORY, status, NULL, 0, reply);
-    return REPORT_SIZE;
+    return reply_status(CMD_FACTORY, status, reply);
 }
 
 static int test_reply(uint8_t *reply, uint8_t op, uint8_t value)
 {
     uint8_t result[2] = {op, value};
-    build_reply(CMD_FACTORY, 0, result, sizeof(result), reply);
-    return REPORT_SIZE;
+    return reply_data(CMD_FACTORY, result, sizeof(result), reply);
 }
 
 static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size)
-        return test_error(reply, 2);
+        return test_error(reply, REPLY_BAD_LENGTH);
     uint8_t op = data[0];
     uint8_t length = size - 1;
     uint8_t value = length ? data[1] : 0;
@@ -53,7 +47,7 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
             return test_reply(reply, op, 0);
         case FACTORY_EXIT:
             if (model_command)
-                return test_error(reply, 5);
+                return test_error(reply, REPLY_UNAVAILABLE);
             raw_axes = 0;
             request_calibration_cancel();
             reset_test_mouse();
@@ -62,11 +56,11 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
             return test_reply(reply, op, 0);
         case FACTORY_CALIBRATE:
             if (!length)
-                return test_error(reply, 2);
+                return test_error(reply, REPLY_BAD_LENGTH);
             if (value != 1 && value != 2)
-                return test_error(reply, 1);
+                return test_error(reply, REPLY_BAD_VALUE);
             if (startup_stage() != STAGE_FACTORY)
-                return test_error(reply, 5);
+                return test_error(reply, REPLY_UNAVAILABLE);
             queue_test(op, value);
             if (value == 2)
                 return 0;
@@ -74,9 +68,9 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
         case FACTORY_LED:
         case FACTORY_RAW_AXES:
             if (!length)
-                return test_error(reply, 2);
+                return test_error(reply, REPLY_BAD_LENGTH);
             if (op == FACTORY_LED && value > 4)
-                return test_error(reply, 1);
+                return test_error(reply, REPLY_BAD_VALUE);
             queue_test(op, value);
             return test_reply(reply, op, value);
         case FACTORY_RESET:
@@ -84,19 +78,19 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
             return test_reply(reply, op, 0);
         case FACTORY_MODEL:
             if (size != 2)
-                return test_error(reply, 2);
+                return test_error(reply, REPLY_BAD_LENGTH);
             if (startup_stage() != STAGE_FACTORY || model_command || model_pending())
-                return test_error(reply, 5);
+                return test_error(reply, REPLY_UNAVAILABLE);
             model_command = CMD_FACTORY;
             request_model(value);
             return 0;
         case FACTORY_MOTORS:
             if (length < 4)
-                return test_error(reply, 2);
+                return test_error(reply, REPLY_BAD_LENGTH);
             queue_motor_test(value, data[2], data[3], data[4]);
             return 0;
         default:
-            return test_error(reply, 3);
+            return test_error(reply, REPLY_UNKNOWN);
     }
 }
 
@@ -127,12 +121,12 @@ void send_model_result(void)
     if (change->state == ID_SAVED) {
         if (model_command == CMD_FACTORY) {
             uint8_t data[2] = {FACTORY_MODEL, change->model};
-            build_reply(CMD_FACTORY, 0, data, sizeof(data), reply);
+            build_reply(CMD_FACTORY, REPLY_OK, data, sizeof(data), reply);
         } else {
-            build_reply(CMD_MODEL, 0, &change->model, 1, reply);
+            build_reply(CMD_MODEL, REPLY_OK, &change->model, 1, reply);
         }
     } else {
-        build_reply(model_command, 4, NULL, 0, reply);
+        build_reply(model_command, REPLY_FAILED, NULL, 0, reply);
     }
     if (send_capacity(0) <= 0)
         return;

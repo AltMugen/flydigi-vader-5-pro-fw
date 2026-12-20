@@ -87,15 +87,14 @@ static int change_setting(uint8_t key, const uint8_t *data, uint8_t size)
 
 static int set_options(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (!size) {
-        build_reply(CMD_OPTIONS, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
+    if (!size)
+        return reply_status(CMD_OPTIONS, REPLY_BAD_LENGTH, reply);
     uint8_t key = data[0];
-    uint8_t rc = change_setting(key, data + 1, size - 1) ? 2 : 0;
-    uint8_t result[2] = {rc, key};
-    build_reply(CMD_OPTIONS, rc, result, sizeof(result), reply);
-    return REPORT_SIZE;
+    /* A refusal of any kind is reported as a bad length. */
+    if (change_setting(key, data + 1, size - 1))
+        return reply_status(CMD_OPTIONS, REPLY_BAD_LENGTH, reply);
+    uint8_t result[2] = {REPLY_OK, key};
+    return reply_data(CMD_OPTIONS, result, sizeof(result), reply);
 }
 
 void register_settings_commands(void)

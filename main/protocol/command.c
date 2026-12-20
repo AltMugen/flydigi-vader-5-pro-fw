@@ -59,7 +59,7 @@ void build_reply(uint8_t command, uint8_t status, const void *payload, uint8_t s
 {
     memset(reply, 0, REPORT_SIZE);
     start_frame(reply, command);
-    if (status == 0) {
+    if (status == REPLY_OK) {
         reply[3] = 1;
         if (payload && size)
             memcpy(reply + 5, payload, size > MAX_REPLY ? MAX_REPLY : size);
@@ -67,6 +67,18 @@ void build_reply(uint8_t command, uint8_t status, const void *payload, uint8_t s
         reply[5] = status;
     }
     reply[REPORT_SIZE - 1] = frame_checksum(reply);
+}
+
+int reply_status(uint8_t command, ReplyStatus status, uint8_t *reply)
+{
+    build_reply(command, status, NULL, 0, reply);
+    return REPORT_SIZE;
+}
+
+int reply_data(uint8_t command, const void *payload, uint8_t size, uint8_t *reply)
+{
+    build_reply(command, REPLY_OK, payload, size, reply);
+    return REPORT_SIZE;
 }
 
 void init_commands(void)
