@@ -9,7 +9,4 @@
 void trace_init(void);
 uint8_t trace_read(uint8_t discard, uint8_t *frame, uint8_t capacity);
 
-/* Defined in notices.c, which has no header of its own yet. */
-void send_notice(void);
-
 #endif
