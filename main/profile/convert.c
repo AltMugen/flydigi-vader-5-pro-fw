@@ -3,6 +3,7 @@
 #include "mapping/format.h"
 #include "mapping/pad_keys.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <string.h>
 
 /* First measure the legacy layers. The second pass inserts the missing
@@ -96,7 +97,7 @@ static bool walk_layer(Converter *c, uint8_t id)
     for (uint16_t i = 0; i < activators; ++i) {
         if (c->size - c->pos < XMUL_ACTIVATOR)
             return false;
-        uint8_t bindings = c->data[c->pos + 1];
+        uint8_t bindings = ((const XmulActivator *)(c->data + c->pos))->count;
         c->pos += XMUL_ACTIVATOR;
         if (!walk_actions(c, bindings, 1, 0))
             return false;
@@ -104,7 +105,7 @@ static bool walk_layer(Converter *c, uint8_t id)
     for (uint16_t i = 0; i < macros; ++i) {
         if (c->size - c->pos < XMUL_MACRO)
             return false;
-        uint8_t steps = c->data[c->pos + 4];
+        uint8_t steps = ((const XmulMacro *)(c->data + c->pos))->steps;
         c->pos += XMUL_MACRO;
         if (!walk_actions(c, steps, 1, 2))
             return false;
@@ -229,31 +230,30 @@ typedef struct {
     bool terminated;
 } Records;
 
-/* Each record is a tag, a length and that many bytes. An end tag has to be
- * the last thing in the blob, and may be missing. */
+/* Each record is an XmulRecord and its bytes. An end tag has to be the last
+ * thing in the blob, and may be missing. */
 static bool find_records(const uint8_t *source, unsigned length, unsigned pos, Records *found)
 {
-    while (pos < length) {
-        if (length - pos < 2)
+    Cursor cursor = cursor_at(source + pos, length - pos);
+    while (cursor.at < cursor.end) {
+        unsigned at = cursor.at - source;
+        const XmulRecord *record = (const XmulRecord *)take(&cursor, sizeof(XmulRecord));
+        if (!record || !take(&cursor, record->length))
             return false;
-        uint8_t tag = source[pos];
-        uint8_t size = source[pos + 1];
-        if (size + 2u > length - pos)
-            return false;
-        if (tag == END_MAPPING) {
+        if (record->tag == END_MAPPING) {
             found->terminated = true;
-            return !size && pos + 2 == length;
+            return !record->length && cursor.at == cursor.end;
         }
-        if (tag == LEGACY_GYRO) {
+        if (record->tag == LEGACY_GYRO) {
+            uint8_t size = record->length;
             if (found->length || (size != GYRO_ONE_KEY_SIZE && size != GYRO_KEYS_SIZE &&
                                   size != GYRO_AXES_SIZE && size != GYRO_MARGIN_SIZE))
                 return false;
-            found->gyro = pos;
+            found->gyro = at;
             found->length = size;
-        } else if (tag >= TILT_TO_STICK && tag <= LAYER_MASK) {
+        } else if (record->tag >= TILT_TO_STICK && record->tag <= LAYER_MASK) {
             return false;
         }
-        pos += size + 2;
     }
     return true;
 }
@@ -273,20 +273,23 @@ static void upgrade(uint8_t *data, unsigned length, uint8_t version, const Recor
                         .version = version,
                         .emit = true};
     walk_layers(&cursor);
-    data[4] = XMUL_LAST_VERSION;
+    data[offsetof(XmulHeader, version)] = XMUL_LAST_VERSION;
 }
 
 ConvertResult convert_mapping(const uint8_t *source, unsigned length, uint8_t *out,
                               unsigned capacity, unsigned *written)
 {
-    if (!source || !written || length < 8)
+    /* Only the magic and the version are needed to tell whether there is
+     * anything to upgrade. walk_layers() asks for the rest of the header. */
+    if (!source || !written || length < offsetof(XmulHeader, slot_count))
         return CONVERT_MALFORMED;
-    if (memcmp(source, "XMUL", 4) != 0)
+    if (memcmp(source, XMUL_MAGIC, sizeof(XMUL_MAGIC) - 1) != 0)
         return CONVERT_MALFORMED;
-    uint8_t version = source[4];
-    if (source[5] || source[6] || source[7])
+    uint8_t version = source[offsetof(XmulHeader, version)];
+    const uint8_t *high = source + offsetof(XmulHeader, version_high);
+    if (high[0] || high[1] || high[2])
         return CONVERT_MALFORMED;
-    if (version < 6 || version > 9) {
+    if (!xmul_has_curves(version) || xmul_has_motion_mappings(version)) {
         *written = length;
         return CONVERT_UNCHANGED;
     }

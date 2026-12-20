@@ -127,6 +127,14 @@ static inline unsigned action_size(unsigned version)
     return xmul_has_wide_actions(version) ? 4 : 3;
 }
 
+/* The records that follow the layers, the motion mappings and the curves,
+ * each start with this. `length` bytes follow it. */
+typedef struct __attribute__((packed)) {
+    uint8_t tag, length;
+} XmulRecord;
+
+_Static_assert(sizeof(XmulRecord) == 2, "XMUL record");
+
 /* The tags of the curve records that close a blob from version 6 on. Each
  * record is its tag, a length and that many bytes. */
 typedef enum {
