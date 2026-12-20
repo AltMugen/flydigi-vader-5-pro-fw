@@ -1,11 +1,11 @@
 #include "display/indication.h"
 #include "base/util.h"
 #include "display/display.h"
+#include "display/dock_state.h"
 #include "display/link.h"
 #include "driver/delay.h"
 #include "lighting/animation.h"
 #include "lighting/record.h"
-#include "protocol/dock.h"
 #include "protocol/wake.h"
 #include "system/settings.h"
 #include "system/status.h"
@@ -36,7 +36,6 @@ typedef enum {
 typedef enum { OVERRIDE_NONE, OVERRIDE_SET, OVERRIDE_CLEAR } OverrideCommand;
 
 enum {
-    DOCK_DEBOUNCE_MS = 2000,   /* a dock that just appeared shows as idle this long */
     TRANSITION_MS = 1600,      /* how long indicate_now() shows the transition */
     TRANSITION_LOCK_MS = 4000, /* how long transition_busy() holds after indicate_now() */
     REFRESH_PASSES = 3,        /* what a waiting refresh holds; only zero or not is read */
@@ -144,6 +143,7 @@ void indication_init(void)
 {
     memset(&status, 0, sizeof status);
     status.mode = IND_UNSET;
+    dock_state_init();
 }
 
 void indicate_scan(void)
@@ -183,7 +183,7 @@ void refresh_indication(void)
 {
     status.refresh.pending = REFRESH_PASSES;
     status.refresh.defer = REFRESH_DELAY;
-    indication_available(status.dock.frame);
+    indication_available(dock_state()->frame);
 }
 
 void indicate_after(uint16_t delay)
@@ -263,53 +263,19 @@ void test_color(uint8_t color)
     status.test.pending = 1;
 }
 
-static _Bool clear_detached_dock(DockState *dock, uint8_t active)
-{
-    _Bool removed = 0;
-
-    if (dock->active) {
-        if (active)
-            return 0;
-        dock->debounce = 0;
-        dock->active = 0;
-        dock->connected = 0;
-        dock->second = 0;
-        dock->first = 0;
-        removed = 1;
-    }
-    return removed;
-}
-
+/* Take what the dock sent. Colours that arrive while its lights are shown
+ * go to the board after the usual delay. */
 static void read_dock_events(void)
 {
-    DockState *dock = &status.dock;
-    while (dock_active()) {
-        uint8_t type, size, data[sizeof status.dock.frame];
-        if (!next_dock_event(&type, data, sizeof data, &size))
-            break;
-        if (type == DOCK_LIGHTS) {
-            memcpy(status.dock.frame, data, size < sizeof data ? size : sizeof data);
-            if (dock_lights(status.mode)) {
-                status.refresh.pending = REFRESH_PASSES;
-                status.refresh.defer = REFRESH_DELAY;
-            }
-            indication_available(status.dock.frame);
-        } else if (type == DOCK_CONNECTION && size >= 4) {
-            uint8_t active = data[0], first = data[1];
-            uint8_t second = data[2], connected = data[3];
-
-            if (!dock->active && active) {
-                dock->debounce = DOCK_DEBOUNCE_MS;
-            } else if (clear_detached_dock(dock, active)) {
-                continue;
-            }
-            if (active) {
-                dock->active = active;
-                dock->connected = connected;
-                dock->second = second;
-                dock->first = first;
-            }
+    bool lights;
+    while (dock_state_take_event(&lights)) {
+        if (!lights)
+            continue;
+        if (dock_lights(status.mode)) {
+            status.refresh.pending = REFRESH_PASSES;
+            status.refresh.defer = REFRESH_DELAY;
         }
+        indication_available(dock_state()->frame);
     }
 }
 
@@ -340,7 +306,7 @@ static IndicationMode choose_indication(const DockState *dock, const DeviceStatu
 static void update_dock(void)
 {
     bool on_dock;
-    IndicationMode mode = choose_indication(&status.dock, device_status(), &on_dock);
+    IndicationMode mode = choose_indication(dock_state(), device_status(), &on_dock);
 
     if (mode != IND_UNSET)
         set_indication(on_dock, mode);
@@ -424,13 +390,6 @@ static void apply_override(void)
     status.override.command = OVERRIDE_NONE;
 }
 
-static DockState *pending_connection(int remaining)
-{
-    if (remaining <= 0)
-        return NULL;
-    return &status.dock;
-}
-
 static int frame_delay(void)
 {
     return status.refresh.pending ? status.refresh.defer : -1;
@@ -446,7 +405,7 @@ static void refresh_dock_colors(void)
         status.refresh.defer = delay - 1;
     } else {
         /* The controller takes the last ten colors of the 12-LED frame. */
-        send_colors(status.dock.frame + 2 * sizeof(Color), LED_COUNT * sizeof(Color));
+        send_colors(dock_state()->frame + 2 * sizeof(Color), LED_COUNT * sizeof(Color));
         status.refresh.pending = 0;
         status.refresh.defer = 0;
     }
@@ -460,17 +419,10 @@ void indication_update(uint16_t elapsed)
     read_dock_events();
 
     /* Reevaluate the dock one tick after the debounce timer runs out. */
-    DockState *dock = &status.dock;
-    DockState *waiting = pending_connection(dock->active ? dock->debounce : 0);
-    if (waiting && !waiting->connected) {
-        if (elapsed >= waiting->debounce)
-            waiting->debounce = 0;
-        else
-            waiting->debounce -= elapsed;
+    if (dock_state_debounce(elapsed))
         set_indication(0, IND_IDLE);
-    } else {
+    else
         update_dock();
-    }
 
     refresh_dock_colors();
     update_animation();

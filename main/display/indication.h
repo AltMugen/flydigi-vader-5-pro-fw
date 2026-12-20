@@ -4,20 +4,11 @@
 #include "lighting/animation.h"
 #include <stdint.h>
 
-/* What the dock last reported: whether it is there, what sits in it, and
- * the colours it asked for. read_dock_events() fills it. */
-typedef struct {
-    uint8_t active, connected, second, first;
-    uint16_t debounce; /* ms left of DOCK_DEBOUNCE_MS; indication_update() counts it down */
-    uint8_t frame[36]; /* twelve colours, of which the controller shows the last ten */
-} DockState;
-
 /* What indication.c keeps. It is declared here for the tests, which read
  * it; nothing else does. */
 typedef struct {
     uint8_t mode;     /* IndicationMode last given to set_indication() */
     uint8_t charging; /* its other argument; tracks the dock only */
-    DockState dock;
 
     /* The factory test's colours, from test_color() until the next pass sends them. */
     struct {
