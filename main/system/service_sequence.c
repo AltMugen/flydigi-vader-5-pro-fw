@@ -11,7 +11,6 @@
 #include "haptics/pulse.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
-#include "protocol/output.h"
 #include "protocol/rumble.h"
 #include "protocol/transport.h"
 #include "protocol/wake.h"
