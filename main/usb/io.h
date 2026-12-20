@@ -1,6 +1,7 @@
 #ifndef MAIN_USB_IO_H
 #define MAIN_USB_IO_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Every 16-bit USB register occupies a 32-bit word on the peripheral bus. */
@@ -61,6 +62,13 @@ static inline volatile uint32_t *packet_field(uint8_t ep, unsigned offset)
 {
     uint16_t base = USB_TABLE;
     return (volatile uint32_t *)(USB_PMA + 2 * (base + 8 * ep + offset));
+}
+
+/* The STAT field of one direction of an endpoint, still at its place in the
+ * register. Zero means that the direction is disabled. */
+static inline uint16_t endpoint_status(unsigned ep, bool in)
+{
+    return in ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
 }
 
 void usb_pma_write(const uint8_t *src, uint16_t address, uint16_t size);

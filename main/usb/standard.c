@@ -1,5 +1,6 @@
 #include "control.h"
 #include "io.h"
+#include <stdbool.h>
 #include <stddef.h>
 
 static union {
@@ -49,12 +50,9 @@ uint8_t *usb_get_status(uint16_t size)
     } else if (target == USB_ENDPOINT) {
         uint8_t index = usb_device->index.low;
         unsigned ep = index & EP_ADDRESS;
-        if (index & USB_IN) {
-            if ((USB_EP(ep) & EP_TX_STATUS) == EP_TX_STALL)
-                status.bytes[0] = 1;
-        } else if ((USB_EP(ep) & EP_RX_STATUS) == EP_RX_STALL) {
+        bool in = index & USB_IN;
+        if (endpoint_status(ep, in) == (in ? EP_TX_STALL : EP_RX_STALL))
             status.bytes[0] = 1;
-        }
     } else {
         return NULL;
     }
@@ -146,16 +144,16 @@ UsbResult usb_clear_feature(void)
 
         uint8_t index = usb_device->index.low;
         unsigned ep = index & ~USB_IN;
-        uint16_t state = (index & USB_IN) ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
+        uint16_t state = endpoint_status(ep, index & USB_IN);
         if (ep >= usb_limits.endpoints || !state || !usb_device->configuration)
             return USB_UNSUPPORTED;
 
         if (index & USB_IN) {
-            if ((USB_EP(ep) & EP_TX_STATUS) == EP_TX_STALL) {
+            if (endpoint_status(ep, true) == EP_TX_STALL) {
                 usb_clear_tx_toggle(ep);
                 usb_tx_status(ep, EP_TX_VALID);
             }
-        } else if ((USB_EP(ep) & EP_RX_STATUS) == EP_RX_STALL) {
+        } else if (endpoint_status(ep, false) == EP_RX_STALL) {
             if (ep == 0)
                 usb_rx_count(0, hid_properties.packet_size);
             else
@@ -172,7 +170,7 @@ UsbResult usb_set_endpoint_feature(void)
 {
     uint8_t index = usb_device->index.low;
     unsigned ep = index & ~USB_IN;
-    uint16_t state = (index & USB_IN) ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
+    uint16_t state = endpoint_status(ep, index & USB_IN);
     if (ep >= usb_limits.endpoints || usb_device->value.word || !state ||
         !usb_device->configuration)
         return USB_UNSUPPORTED;

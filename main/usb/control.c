@@ -117,8 +117,7 @@ static void data_request(void)
         } else if (target == USB_ENDPOINT) {
             uint8_t index = usb_device->index.low;
             unsigned ep = index & EP_ADDRESS;
-            uint16_t state =
-                (index & USB_IN) ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
+            uint16_t state = endpoint_status(ep, index & USB_IN);
             if (ep < usb_limits.endpoints && !(index & 0x70) && state)
                 copy = usb_get_status;
         }
