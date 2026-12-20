@@ -99,5 +99,5 @@ CompanionLink companion_mode(void)
 
 bool controller_inactive(void)
 {
-    return device_status()->resume == 1 || !device_status()->active;
+    return device_status()->resume || !device_status()->active;
 }

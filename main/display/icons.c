@@ -34,7 +34,7 @@ static LinkStatus link_icon(const DeviceStatus *s, const IconContext *context)
 
 bool icons_indicator(const DeviceStatus *s, const IconContext *context)
 {
-    if (s->resume == 1)
+    if (s->resume)
         return false;
     if (!s->active && (s->charging || s->cable))
         return false;
@@ -56,7 +56,7 @@ static uint8_t battery_icon(const DeviceStatus *s, const IconContext *context)
     uint8_t power = s->charging;
     uint8_t remote = context->companion_power;
     uint8_t level = s->percent & 15;
-    if (s->resume != 1 && s->active && s->transport != TRANSPORT_INJECTED)
+    if (!s->resume && s->active && s->transport != TRANSPORT_INJECTED)
         power = 0;
     else if (remote == 1 || remote == 2)
         power = remote;

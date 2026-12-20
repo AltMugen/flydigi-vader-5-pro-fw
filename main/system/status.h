@@ -15,20 +15,20 @@
  * reports. stage is the scheduler's startup stage. resume is set from a wake-up
  * until the boot code has seen that the controller really is meant to start.
  * battery_level is set once the battery has been sampled. flags is set while
- * the radio chip reports link flags other than zero.
- *
- * resume, active, charging, cable, connected, battery_level and flags are
- * truth values: their setters take bool and store 0 or 1. */
+ * the radio chip reports link flags other than zero. extra is an
+ * IndicationMode of display/policy.h. */
 typedef struct {
     ConnectionMode mode;
     Transport transport;
     LinkStatus link;
     StartupStage stage;
     PowerState power;
-    uint8_t resume;
-    uint8_t active, charging, cable, connected;
-    uint8_t percent, battery_step, battery_level;
-    uint8_t flags, extra;
+    bool resume;
+    bool active, charging, cable, connected;
+    uint8_t percent, battery_step;
+    bool battery_level;
+    bool flags;
+    uint8_t extra;
 } DeviceStatus;
 
 const DeviceStatus *device_status(void);

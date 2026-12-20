@@ -136,7 +136,7 @@ static void enter_state(void)
 {
     status_refresh();
     const DeviceStatus *link = device_status();
-    bool standby = boot.pending_resume || ((link->resume == 1 || !link->active) && link->charging);
+    bool standby = boot.pending_resume || ((link->resume || !link->active) && link->charging);
     PowerState power = standby ? DEVICE_STANDBY : DEVICE_ON;
     if (power_state() == DEVICE_RESUMING)
         power = DEVICE_RESUMING;

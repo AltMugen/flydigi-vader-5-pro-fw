@@ -113,7 +113,7 @@ static bool standby_poll(const Inputs *inputs)
     bool cable = device_status()->cable;
     bool charging = device_status()->charging;
     if (cable)
-        power.was_connected = device_status()->connected != 0;
+        power.was_connected = device_status()->connected;
     if (just_unplugged(power.was_connected, cable, charging)) {
         cancel_disconnect();
         power.was_connected = false;
