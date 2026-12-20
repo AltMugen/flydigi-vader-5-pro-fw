@@ -39,23 +39,14 @@ void usb_set_type(uint8_t ep, uint16_t type)
     USB_EP(ep) = (uint16_t)((USB_EP(ep) & (EP_PRESERVE & ~EP_TYPE)) | type);
 }
 
-/* STAT and DTOG bits toggle on a one. Keep both completion flags set
- * in writes that are not acknowledging a packet. */
 void usb_tx_status(uint8_t ep, uint16_t status)
 {
-    uint16_t value = USB_EP(ep) & (EP_PRESERVE | EP_TX_STATUS);
-    if (status & 0x10)
-        value ^= 0x10;
-    if (status & 0x20)
-        value ^= 0x20;
-    USB_EP(ep) = value | EP_DONE;
+    set_ep_status(ep, EP_TX_STATUS, status);
 }
 
 void usb_rx_valid(uint8_t ep)
 {
-    uint16_t value = USB_EP(ep) & (EP_PRESERVE | EP_RX_STATUS);
-    value ^= EP_RX_VALID;
-    USB_EP(ep) = value | EP_DONE;
+    set_ep_status(ep, EP_RX_STATUS, EP_RX_VALID);
 }
 
 void usb_clear_kind(uint8_t ep)
@@ -63,6 +54,7 @@ void usb_clear_kind(uint8_t ep)
     USB_EP(ep) = (uint16_t)((USB_EP(ep) & (EP_PRESERVE & ~EP_KIND)) | EP_DONE);
 }
 
+/* A DTOG bit toggles on a one as well, so it is written only when it is set. */
 void usb_clear_rx_toggle(uint8_t ep)
 {
     if (USB_EP(ep) & EP_RX_TOGGLE)

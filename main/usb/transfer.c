@@ -14,20 +14,13 @@ static inline void acknowledge_out(uint8_t ep)
     USB_EP(ep) = USB_EP(ep) & (EP_PRESERVE & ~EP_RX_DONE);
 }
 
-/* The controller toggles STAT bits written as ones. Both directions
- * must be updated together before we leave the control endpoint. */
+/* Both directions must be updated together before we leave the control
+ * endpoint. */
 static inline void restore_control(void)
 {
-    uint32_t value = USB_EP(0) & (EP_PRESERVE | EP_TX_STATUS | EP_RX_STATUS);
-    if (ep0_rx & 0x1000)
-        value ^= 0x1000;
-    if (ep0_rx & 0x2000)
-        value ^= 0x2000;
-    if (ep0_tx & 0x10)
-        value ^= 0x10;
-    if (ep0_tx & 0x20)
-        value ^= 0x20;
-    USB_EP(0) = (uint16_t)(value | EP_DONE);
+    uint16_t rx = ep0_rx & EP_RX_STATUS;
+    uint16_t tx = ep0_tx & EP_TX_STATUS;
+    set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, rx | tx);
 }
 
 void usb_transfer_irq(void)
@@ -51,8 +44,7 @@ void usb_transfer_irq(void)
             ep0_rx = USB_EP(0);
             ep0_tx = ep0_rx & EP_TX_STATUS;
             ep0_rx &= EP_RX_STATUS;
-            uint32_t value = USB_EP(0) & (EP_PRESERVE | EP_TX_STATUS | EP_RX_STATUS);
-            USB_EP(0) = (value ^ (EP_RX_NAK | EP_TX_NAK)) | EP_DONE;
+            set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, EP_RX_NAK | EP_TX_NAK);
             if (!(usb_irq & USB_DIRECTION)) {
                 acknowledge_in(0);
                 usb_control_in();

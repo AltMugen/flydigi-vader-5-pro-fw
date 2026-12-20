@@ -71,6 +71,17 @@ static inline uint16_t endpoint_status(unsigned ep, bool in)
     return in ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
 }
 
+/* Moves the STAT fields under mask to status. The controller toggles a STAT
+ * bit that is written as a one, so the write carries the difference between
+ * the current state and the wanted one. Both completion flags are written as
+ * ones, which leaves them as they are. */
+static inline void set_ep_status(unsigned ep, uint16_t mask, uint16_t status)
+{
+    uint16_t value = USB_EP(ep) & (EP_PRESERVE | mask);
+    value ^= status & mask;
+    USB_EP(ep) = value | EP_DONE;
+}
+
 void usb_pma_write(const uint8_t *src, uint16_t address, uint16_t size);
 void usb_pma_read(uint8_t *dest, uint16_t address, uint16_t size);
 void usb_set_status(uint16_t status);

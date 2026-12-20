@@ -124,13 +124,6 @@ UsbResult usb_set_interface(void)
     return USB_OK;
 }
 
-static inline void set_rx(unsigned ep, uint16_t state)
-{
-    uint16_t value = USB_EP(ep) & (EP_PRESERVE | EP_RX_STATUS);
-    value ^= state;
-    USB_EP(ep) = value | EP_DONE;
-}
-
 UsbResult usb_clear_feature(void)
 {
     unsigned target = recipient();
@@ -151,14 +144,14 @@ UsbResult usb_clear_feature(void)
         if (index & USB_IN) {
             if (endpoint_status(ep, true) == EP_TX_STALL) {
                 usb_clear_tx_toggle(ep);
-                usb_tx_status(ep, EP_TX_VALID);
+                set_ep_status(ep, EP_TX_STATUS, EP_TX_VALID);
             }
         } else if (endpoint_status(ep, false) == EP_RX_STALL) {
             if (ep == 0)
                 usb_rx_count(0, hid_properties.packet_size);
             else
                 usb_clear_rx_toggle(ep);
-            set_rx(ep, EP_RX_VALID);
+            set_ep_status(ep, EP_RX_STATUS, EP_RX_VALID);
         }
         usb_requests->clear_feature();
         return USB_OK;
@@ -175,13 +168,10 @@ UsbResult usb_set_endpoint_feature(void)
         !usb_device->configuration)
         return USB_UNSUPPORTED;
 
-    if (index & USB_IN) {
-        uint16_t value = USB_EP(ep) & (EP_PRESERVE | EP_TX_STATUS);
-        value ^= EP_TX_STALL;
-        USB_EP(ep) = value | EP_DONE;
-    } else {
-        set_rx(ep, EP_RX_STALL);
-    }
+    if (index & USB_IN)
+        set_ep_status(ep, EP_TX_STATUS, EP_TX_STALL);
+    else
+        set_ep_status(ep, EP_RX_STATUS, EP_RX_STALL);
     usb_requests->set_endpoint_feature();
     return USB_OK;
 }
