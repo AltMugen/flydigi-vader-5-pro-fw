@@ -45,7 +45,7 @@ static void calibrate(uint16_t elapsed)
 /* One function per state follows. Each lists every call of its pass in the
  * order the state needs, so a state is read without the others. */
 
-/* STATE_RUN and STATE_RUN_ALT: the host protocol builds the reports here. */
+/* STATE_RUN and STATE_RUN_WIRELESS: the host protocol builds the reports here. */
 static void run_wired(uint16_t elapsed)
 {
     process_inputs(&inputs);
@@ -225,7 +225,7 @@ void scheduler_step(void)
                 power_idle();
                 break;
             case STATE_RUN:
-            case STATE_RUN_ALT:
+            case STATE_RUN_WIRELESS:
                 run_wired(elapsed);
                 break;
             case STATE_COMPANION:

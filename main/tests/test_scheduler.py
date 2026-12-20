@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from test_command import Firmware, BUFFER
-from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW, TIMEBASE
+from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW, TIMEBASE
 from elf import field, status, sym
 
 
@@ -107,7 +107,7 @@ def check_dispatch(fw):
             expected.extend(["factory", "protocol", send])
         elif state == READY:
             expected.append("idle")
-        elif state in (RUN, RUN_ALT):
+        elif state in (RUN, RUN_WIRELESS):
             expected.extend([("map", ms), "protocol", send])
         elif state == COMPANION:
             expected.extend([("map", ms), "companion"])

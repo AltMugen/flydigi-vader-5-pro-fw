@@ -32,7 +32,7 @@ RunState select_state(uint8_t stage, uint8_t power, uint8_t mode, uint8_t transp
     if (mode == CONNECTION_SWITCH)
         return STATE_COMPANION;
     if (!paired_mode(mode))
-        return transport == TRANSPORT_WIRELESS ? STATE_RUN_ALT : STATE_RUN;
+        return transport == TRANSPORT_WIRELESS ? STATE_RUN_WIRELESS : STATE_RUN;
     return transport == TRANSPORT_CABLE ? STATE_RUN : STATE_COMPANION;
 }
 

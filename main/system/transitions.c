@@ -19,7 +19,7 @@ static const Transition transitions[STATE_COUNT] = {
     [STATE_SLEEP] = {.finish = finish_silent},
     [STATE_READY] = {.finish = finish_silent},
     [STATE_RUN] = {.start = start_run, .leave = leave_run, .finish = finish_run},
-    [STATE_RUN_ALT] = {.start = start_run, .leave = leave_run, .finish = finish_run},
+    [STATE_RUN_WIRELESS] = {.start = start_run, .leave = leave_run, .finish = finish_run},
     [STATE_COMPANION] = {.start = start_io, .leave = leave_io, .finish = finish_run},
     [STATE_RAW] = {.start = start_io, .leave = leave_io, .finish = finish_run},
 };

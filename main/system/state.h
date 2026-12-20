@@ -11,7 +11,10 @@ typedef enum {
     STATE_SLEEP,
     STATE_READY,
     STATE_RUN,
-    STATE_RUN_ALT,
+    /* A dongle mode off the cable. It runs as STATE_RUN does and is a state of
+     * its own so that plugging or pulling the cable is a change of state,
+     * which sets the link up again or resumes it, see can_resume(). */
+    STATE_RUN_WIRELESS,
     STATE_COMPANION,
     STATE_RAW,
     STATE_COUNT

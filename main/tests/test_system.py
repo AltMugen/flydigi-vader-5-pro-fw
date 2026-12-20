@@ -9,7 +9,7 @@ from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP
 from elf import SRAM, field, status, sym
 from test_command import BUFFER, PACKET, Firmware
 
-BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_ALT, COMPANION, RAW = range(1, 10)
+BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW = range(1, 10)
 TIMEBASE = sym("timebase")
 
 
@@ -42,7 +42,7 @@ def check_entry(fw, image):
 
 def check_states(fw):
     # Each row gives the result of transport 0 and 1, respectively.
-    running = [(RUN, RUN_ALT), (RUN, COMPANION), (RUN, RUN_ALT), (RUN, COMPANION),
+    running = [(RUN, RUN_WIRELESS), (RUN, COMPANION), (RUN, RUN_WIRELESS), (RUN, COMPANION),
                (COMPANION, COMPANION), (RAW, RAW)]
     cases = 0
     for stage, power, mode, transport in itertools.product(range(4), range(4), range(8), range(4)):
