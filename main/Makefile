@@ -23,7 +23,7 @@ LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 MODULES := startup/reset startup/syscalls spl/stm32f10x_adc spl/stm32f10x_dma \
            spl/stm32f10x_exti spl/stm32f10x_flash spl/stm32f10x_gpio spl/stm32f10x_iwdg \
            spl/stm32f10x_pwr driver/clock spl/stm32f10x_spi driver/timer spl/stm32f10x_tim \
-           driver/aux driver/uart spl/stm32f10x_usart spl/misc
+           driver/aux_device driver/uart spl/stm32f10x_usart spl/misc
 MODULES += driver/system driver/clock_init driver/delay startup/main system/boot \
            system/scheduler system/state system/status system/actions system/transitions \
            system/select mapping/patch system/timebase system/board system/hardware \
