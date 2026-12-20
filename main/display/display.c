@@ -70,26 +70,53 @@ enum {
     SHUTDOWN_RETRIES = 50
 };
 
+/* The statics below are still separate variables, in this order: the
+ * emulator tests find them by name, and some by the bytes that follow them. */
+
+/* What the board was last told to show. The mode is the one asked for by
+ * set_display() or force_display(); previous is what the board accepted,
+ * display_valid says that it still holds, and sequence counts the frames the
+ * board accepted. */
 static uint8_t display_mode = DISPLAY_PROFILE;
 static uint8_t display_set, forced;
 static uint32_t sequence;
 static BoardDisplay previous;
 static uint8_t display_valid;
+
+/* Pairing. The board reports a pairing code; the last one and how often it
+ * changed or repeated are kept for the host. allow_pairing says that codes
+ * are acted on in this output mode. A pairing request waits in
+ * pairing_requested for lights_update(), and pairing_wait is set while the
+ * board is left alone after one. */
 static uint8_t allow_pairing, pairing_seen, last_pairing, changes, repeats;
-static uint8_t output_mode;
-static DisplayEvent events[EVENT_CAPACITY];
-static uint8_t head, tail, count;
 static uint8_t pairing_wait, pairing_requested;
 static uint32_t pairing_start_ms, last_probe;
+
+/* The OutputMode that select_output() set the board up for. */
+static uint8_t output_mode;
+
+/* Switching the board off, see ShutdownStage. The times are in ticks. */
 static uint8_t shutdown_stage; /* ShutdownStage */
 static uint32_t shutdown_start, last_off, last_version;
 static uint8_t shutdown_retries;
-static uint8_t animation_pending;
-static uint16_t animation_size;
-static uint8_t animation_data[500];
-static uint8_t colors_pending;
-static uint16_t colors_size;
-static uint8_t colors[100];
+
+/* What the board driver has to tell the app, oldest at head. Filled by
+ * push_event(), emptied by take_display_event() and by OUTPUT_OFF. */
+static struct {
+    DisplayEvent queue[EVENT_CAPACITY];
+    uint8_t head, tail, count;
+} events;
+
+/* One animation and one set of colours waiting for the board. send_*()
+ * copies the data in, lights_update() sends one of them per pass. */
+static struct {
+    uint8_t animation_pending;
+    uint16_t animation_size;
+    uint8_t animation[500];
+    uint8_t colors_pending;
+    uint16_t colors_size;
+    uint8_t colors[100];
+} upload;
 
 static void handle_pairing_code(uint8_t code)
 {
@@ -231,20 +258,20 @@ static int poll_board(WakeReport *wake)
 
 int display_event_pending(void)
 {
-    return count != 0;
+    return events.count != 0;
 }
 
 int take_display_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length)
 {
-    if (!count)
+    if (!events.count)
         return 0;
-    const DisplayEvent *event = &events[head];
+    const DisplayEvent *event = &events.queue[events.head];
     *type = event->type;
     *length = event->length;
     if (data && capacity)
         memcpy(data, event->data, capacity < event->length ? capacity : event->length);
-    head = (head + 1) % EVENT_CAPACITY;
-    --count;
+    events.head = (events.head + 1) % EVENT_CAPACITY;
+    --events.count;
     return 1;
 }
 
@@ -482,9 +509,9 @@ void select_output(uint8_t mode)
         pairing_wait = 0;
         allow_pairing = 0;
         pairing_seen = 0;
-        head = 0;
-        tail = 0;
-        count = 0;
+        events.head = 0;
+        events.tail = 0;
+        events.count = 0;
         output_mode = 0;
         set_board_power(0);
         display_valid = 0;
@@ -496,21 +523,21 @@ void select_output(uint8_t mode)
 
 int send_animation(const void *data, uint16_t length)
 {
-    if (!data || !length || length > sizeof animation_data)
+    if (!data || !length || length > sizeof upload.animation)
         return 0;
-    memcpy(animation_data, data, length);
-    animation_size = length;
-    animation_pending = 1;
+    memcpy(upload.animation, data, length);
+    upload.animation_size = length;
+    upload.animation_pending = 1;
     return 1;
 }
 
 int send_colors(const void *data, uint16_t length)
 {
-    if (!data || !length || length > sizeof colors)
+    if (!data || !length || length > sizeof upload.colors)
         return 0;
-    memcpy(colors, data, length);
-    colors_size = length;
-    colors_pending = 1;
+    memcpy(upload.colors, data, length);
+    upload.colors_size = length;
+    upload.colors_pending = 1;
     return 1;
 }
 
@@ -541,12 +568,12 @@ static bool tick_pairing(void)
 /* Queue an event without data; a full queue drops it. */
 static void push_event(uint8_t type)
 {
-    if (count >= EVENT_CAPACITY)
+    if (events.count >= EVENT_CAPACITY)
         return;
-    events[tail].type = type;
-    events[tail].length = 0;
-    tail = (tail + 1) % EVENT_CAPACITY;
-    ++count;
+    events.queue[events.tail].type = type;
+    events.queue[events.tail].length = 0;
+    events.tail = (events.tail + 1) % EVENT_CAPACITY;
+    ++events.count;
 }
 
 static void poll_shutdown(void)
@@ -656,14 +683,14 @@ static bool service_pairing(void)
 static bool process_uploads(void)
 {
     poll_shutdown();
-    if (animation_pending) {
-        animation_pending = 0;
-        finish_upload(upload_animation(animation_data, animation_size));
+    if (upload.animation_pending) {
+        upload.animation_pending = 0;
+        finish_upload(upload_animation(upload.animation, upload.animation_size));
         return true;
     }
-    if (colors_pending) {
-        colors_pending = 0;
-        finish_upload(upload_colors(colors, colors_size));
+    if (upload.colors_pending) {
+        upload.colors_pending = 0;
+        finish_upload(upload_colors(upload.colors, upload.colors_size));
         return true;
     }
     return false;
