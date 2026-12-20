@@ -16,7 +16,8 @@ const UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
 const UsbCallback usb_out_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
                                          usb_noop, usb_noop, usb_noop};
 
-volatile uint8_t usb_frames;
+/* Counts start-of-frame interrupts. Kept from the factory image, unused. */
+static volatile uint8_t usb_frames;
 /* The interrupt sources that are enabled in the controller. */
 static uint16_t enabled_sources;
 

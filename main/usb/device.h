@@ -5,8 +5,6 @@
 
 /* Called when a packet completes on endpoints 1 to 7. The loader uses none. */
 extern const UsbCallback usb_in_handlers[7], usb_out_handlers[7];
-/* Counts start-of-frame interrupts. Kept from the factory image, unused. */
-extern volatile uint8_t usb_frames;
 
 void usb_hardware_init(void);
 void usb_interrupt(void);
