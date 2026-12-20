@@ -7,7 +7,6 @@ static union {
     uint16_t word;
     uint8_t bytes[2];
 } status;
-uint8_t usb_need_zero;
 
 uint8_t *usb_get_configuration(uint16_t size)
 {
@@ -58,45 +57,6 @@ uint8_t *usb_get_status(uint16_t size)
     }
     usb_requests->get_status();
     return status.bytes;
-}
-
-static uint8_t send_next(void)
-{
-    UsbTransfer *transfer = &usb_device->transfer;
-    uint16_t size = transfer->remaining;
-    uint8_t state = usb_device->state;
-
-    /* A short response ending on a packet boundary needs a zero-length packet. */
-    if (size == 0 && state == CONTROL_LAST_IN) {
-        if (usb_need_zero == 1) {
-            volatile uint32_t *count = packet_field(0, 2);
-            *count = 0;
-            ep0_tx = EP_TX_VALID;
-            usb_need_zero = 0;
-        } else {
-            ep0_tx = EP_TX_STALL;
-            state = CONTROL_STATUS_OUT;
-        }
-        return state;
-    }
-
-    uint16_t packet_size = transfer->packet_size;
-    state = size <= packet_size ? CONTROL_LAST_IN : CONTROL_IN;
-    size = size < packet_size ? size : packet_size;
-    const uint8_t *data = transfer->copy(size);
-    usb_pma_write(data, usb_tx_address(0), size);
-    usb_tx_count(0, size);
-    transfer->remaining -= size;
-    transfer->offset += size;
-    ep0_tx = EP_TX_VALID;
-    ep0_rx = EP_RX_VALID;
-    return state;
-}
-
-void usb_send_control(void)
-{
-    uint8_t state = send_next();
-    usb_device->state = state;
 }
 
 UsbResult usb_set_configuration(void)

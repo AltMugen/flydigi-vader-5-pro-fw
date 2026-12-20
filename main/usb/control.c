@@ -8,6 +8,17 @@ UsbProperties *usb_properties;
 uint16_t usb_interrupt_mask;
 static UsbDevice device;
 UsbRequests *usb_requests;
+/* Set when a response is shorter than the host asked for and ends on a packet
+ * boundary. Only a zero-length packet tells the host that it is complete. */
+uint8_t usb_need_zero;
+
+/* Arms endpoint 0 to send a packet without data: the status stage of a request
+ * that carries data to the device or none, or the end of a short response. */
+static void send_zero_length(void)
+{
+    usb_tx_count(0, 0);
+    ep0_tx = EP_TX_VALID;
+}
 
 static uint8_t finish_transfer(void)
 {
@@ -76,10 +87,45 @@ static uint32_t no_data_request(void)
             return CONTROL_STALLED;
     }
 
-    uint32_t *count = (uint32_t *)packet_field(0, 2);
-    *count = 0;
-    ep0_tx = EP_TX_VALID;
+    send_zero_length();
     return CONTROL_STATUS_IN;
+}
+
+static uint8_t send_next(void)
+{
+    UsbTransfer *transfer = &usb_device->transfer;
+    uint16_t size = transfer->remaining;
+    uint8_t state = usb_device->state;
+
+    /* A short response ending on a packet boundary needs a zero-length packet. */
+    if (size == 0 && state == CONTROL_LAST_IN) {
+        if (usb_need_zero == 1) {
+            send_zero_length();
+            usb_need_zero = 0;
+        } else {
+            ep0_tx = EP_TX_STALL;
+            state = CONTROL_STATUS_OUT;
+        }
+        return state;
+    }
+
+    uint16_t packet_size = transfer->packet_size;
+    state = size <= packet_size ? CONTROL_LAST_IN : CONTROL_IN;
+    size = size < packet_size ? size : packet_size;
+    const uint8_t *data = transfer->copy(size);
+    usb_pma_write(data, usb_tx_address(0), size);
+    usb_tx_count(0, size);
+    transfer->remaining -= size;
+    transfer->offset += size;
+    ep0_tx = EP_TX_VALID;
+    ep0_rx = EP_RX_VALID;
+    return state;
+}
+
+void usb_send_control(void)
+{
+    uint8_t state = send_next();
+    usb_device->state = state;
 }
 
 static UsbCopy device_status(void)
@@ -234,8 +280,7 @@ static void receive_control(void)
 
     if (transfer->remaining != 0) {
         ep0_rx = EP_RX_VALID;
-        usb_tx_count(0, 0);
-        ep0_tx = EP_TX_VALID;
+        send_zero_length();
     }
 
     if (transfer->remaining >= transfer->packet_size) {
@@ -244,9 +289,7 @@ static void receive_control(void)
         usb_device->state = CONTROL_LAST_OUT;
     } else {
         usb_device->state = CONTROL_STATUS_IN;
-        uint32_t *count = (uint32_t *)packet_field(0, 2);
-        *count = 0;
-        ep0_tx = EP_TX_VALID;
+        send_zero_length();
     }
 }
 
