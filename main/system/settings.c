@@ -1,6 +1,7 @@
 #include "profile/records.h"
 #include "profile/cache.h"
-#include "changes.h"
+#include "system/change_queue.h"
+#include "system/local_edit.h"
 #include "profile/current.h"
 #include "storage/records.h"
 #include "haptics/profile.h"
@@ -22,7 +23,7 @@
 #include "driver/board.h"
 #include "device.h"
 #include "pairing.h"
-#include "power.h"
+#include "system/reboot.h"
 #include "scheduler.h"
 #include "settings.h"
 #include "status.h"
@@ -35,7 +36,12 @@
 const char global_key[] = "sys.gcfg";
 const char mode_key[] = "sys.mode";
 
-static SettingsManager manager;
+/* Set while load_settings() reads the records it starts from. */
+static bool loading;
+
+/* What a command has asked for and device_update() does on its next pass. */
+static uint8_t save_type, save_key, save_pending;
+static uint8_t reset_mask, reset_pending;
 
 static Settings config;
 static DeviceInfo device;
@@ -109,20 +115,10 @@ void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay
     write_queue_schedule(key, data, size, delay);
 }
 
-int enqueue_change(const Change *change)
-{
-    if (manager.count >= CHANGE_CAPACITY)
-        return -1;
-    manager.queue[manager.write] = *change;
-    manager.write = (manager.write + 1) % CHANGE_CAPACITY;
-    manager.count++;
-    return 0;
-}
-
 /* During startup the record loader runs synchronously. */
 static int read_setting(uint8_t key, void *data, uint16_t size)
 {
-    if (!manager.loading)
+    if (!loading)
         return -1;
     const StorageKey *entry = storage_key(key);
     if (!entry || entry->size != size)
@@ -169,9 +165,9 @@ static int stick_resolution(int value)
 
 void load_settings(void)
 {
-    memset(&manager, 0, sizeof(manager));
+    change_queue_init();
     write_queue_init();
-    manager.loading = true;
+    loading = true;
     mapping_pending = true;
     local_edit_init();
     status_battery_step(5);
@@ -531,7 +527,7 @@ void reset_config(uint8_t mask)
     refresh_haptics(0xff);
 }
 
-void flush_changes(void)
+static void flush_changes(void)
 {
     write_queue_flush();
     if (cache_dirty())
@@ -676,12 +672,7 @@ static void trigger_profile(uint8_t requested)
 static void apply_changes(void)
 {
     Change change;
-    for (;;) {
-        if (!manager.count)
-            return;
-        change = manager.queue[manager.read];
-        manager.read = (manager.read + 1) % CHANGE_CAPACITY;
-        manager.count--;
+    while (change_queue_take(&change)) {
         switch (change.operation) {
             case SELECT_SLOT:
                 select_slot(change.source, change.value);
@@ -706,11 +697,47 @@ static void apply_changes(void)
     }
 }
 
+void request_save(uint8_t type, uint8_t key)
+{
+    save_type = type;
+    save_key = key;
+    save_pending = 1;
+}
+
+void request_config_reset(uint8_t mask)
+{
+    reset_mask = mask;
+    reset_pending = 1;
+}
+
+uint8_t settings_busy(void)
+{
+    return save_pending || reset_pending;
+}
+
+static void process_config_requests(void)
+{
+    if (save_pending) {
+        /* A7 echoes the requested ID in the log but flushes all pending writes. */
+        uint8_t type = save_type;
+        uint8_t key = save_key;
+        save_pending = 0;
+        flush_changes();
+        trace_log("CFG save t=%u id=%02X ok", type, key);
+    }
+    if (reset_pending) {
+        uint8_t mask = reset_mask;
+        reset_pending = 0;
+        reset_config(mask);
+        trace_log("CFG rst %02X ok", mask);
+    }
+}
+
 void device_update(Inputs *inputs)
 {
     write_model();
-    if (manager.loading)
-        manager.loading = false;
+    if (loading)
+        loading = false;
     if (inputs && inputs->battery_valid) {
         status_percent(inputs->battery_level);
         status_battery_step(inputs->battery_step);

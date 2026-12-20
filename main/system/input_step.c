@@ -1,5 +1,5 @@
 #include "input_step.h"
-#include "power.h"
+#include "system/mode_switch.h"
 #include "settings.h"
 #include "status.h"
 #include "driver/delay.h"

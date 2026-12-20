@@ -1,6 +1,6 @@
 #include "system/service_sequence.h"
 #include "system/modes.h"
-#include "system/power.h"
+#include "system/power_state.h"
 #include "system/scheduler.h"
 #include "base/wire.h"
 #include "driver/board.h"

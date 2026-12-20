@@ -3,7 +3,7 @@
 #include "display/indication.h"
 #include "protocol/output.h"
 #include "system/sleep.h"
-#include "power.h"
+#include "system/mode_switch.h"
 #include "protocol/signals.h"
 #include "state.h"
 #include "haptics/pulse.h"

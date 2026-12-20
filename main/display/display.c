@@ -9,7 +9,6 @@
 #include "protocol/output.h"
 #include "system/device.h"
 #include "system/pairing.h"
-#include "system/power.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <stdbool.h>

@@ -13,7 +13,7 @@
 #include "input/calibration.h"
 #include "mapping/mapping.h"
 #include "profile/current.h"
-#include "system/power.h"
+#include "system/reboot.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <string.h>

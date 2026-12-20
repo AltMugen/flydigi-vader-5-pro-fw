@@ -3,7 +3,7 @@
 #include "output.h"
 #include "storage/records.h"
 #include "system/settings.h"
-#include "system/power.h"
+#include "system/reboot.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>

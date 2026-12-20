@@ -1,6 +1,7 @@
 #include "system/reboot.h"
 #include "system/modes.h"
-#include "system/power.h"
+#include "system/mode_switch.h"
+#include "system/power_state.h"
 #include "system/settings.h"
 #include "system/sleep.h"
 #include "driver/board.h"

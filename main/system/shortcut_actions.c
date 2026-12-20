@@ -1,6 +1,7 @@
 #include "shortcut_actions.h"
 #include "pairing.h"
-#include "power.h"
+#include "system/reboot.h"
+#include "system/service_sequence.h"
 #include "settings.h"
 #include "sleep.h"
 #include "status.h"

@@ -5,7 +5,7 @@
 #include "driver/board.h"
 #include "system/device.h"
 #include "system/factory.h"
-#include "system/power.h"
+#include "system/power_state.h"
 #include "system/service_sequence.h"
 #include "system/settings.h"
 #include "system/sleep.h"

@@ -9,7 +9,7 @@
 #include "driver/monitor.h"
 #include "haptics/stats.h"
 #include "display/display.h"
-#include "system/power.h"
+#include "system/reboot.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <stdbool.h>
