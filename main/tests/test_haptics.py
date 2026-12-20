@@ -643,25 +643,24 @@ def check_reload(fw):
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
     fw.stub(sym("load_trigger"), lambda *args: calls.append(("trigger", *args)), 2)
     fw.stub(sym("load_grip"), lambda *args: calls.append(("grip", *args)), 2)
-    fw.stub(sym("grips_set_levels"), lambda *args: calls.append(("preview", *args)), 2)
+    fw.stub(sym("notify_play"), lambda *args: calls.append(("preview", *args)), 3)
     triggers = [("trigger", side, BUFFER) for side in (0, 1)]
     grips = [("grip", side, BUFFER) for side in (0, 1)]
-    expected = {1: triggers, 2: grips + [("preview", 24, 26)], 255: triggers + grips}
+    expected = {1: triggers, 2: grips + [("preview", 24, 26, 50)], 255: triggers + grips}
     for group in range(256):
-        fw.cpu.mem_write(sym("notify") + field("NotifyState.shot"), bytes(4))
         fw.call(sym("haptics_reload"), group)
         assert calls == expected.get(group, [])
         calls.clear()
-        preview = fw.cpu.mem_read(sym("notify") + field("NotifyState.shot"), 4)
-        assert preview == (struct.pack("<BBH", 24, 26, 50) if group == 2 else bytes(4))
     print("All haptic reload groups and the 50 ms grip preview passed")
 
 
 def check_update(fw):
     frames, levels, reports = [], [], []
-    engine, channels = sym("engine"), sym("channels")
-    trigger, grip = channels + field("ChannelState.trigger"), channels + field("ChannelState.grip")
+    engine = sym("engine")
+    channels = {"trigger": [0, 0], "grip": [1, 2]}
     link = fw.call(sym("device_status"))
+    fw.stub(sym("trigger_mode"), lambda side: channels["trigger"][side], 1)
+    fw.stub(sym("grip_mode"), lambda side: channels["grip"][side], 1)
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
     fw.stub(sym("triggers_update"), lambda: None, 0)
@@ -681,13 +680,10 @@ def check_update(fw):
     now = 0
     fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\x01")
     fw.cpu.mem_write(BUFFER + field("Inputs.controls.lt"), bytes([31, 63]))
-    fw.cpu.mem_write(grip, b"\x01")
-    fw.cpu.mem_write(grip + field("GripChannel"), b"\x02")
     for streaming in (0, 1):
         for left in range(6):
             right = 5 - left
-            fw.cpu.mem_write(trigger, bytes([left]))
-            fw.cpu.mem_write(trigger + field("TriggerChannel"), bytes([right]))
+            channels["trigger"][:] = left, right
             enabled = {1, 2, 4}
             if streaming:
                 enabled.add(3)
