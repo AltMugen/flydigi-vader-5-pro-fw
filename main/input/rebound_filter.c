@@ -21,6 +21,16 @@ enum {
     TRACE_MS = 10
 };
 
+/* The bit of trace_flags that asks for a line at each decision of this filter. */
+enum { TRACE_REBOUND = 1 };
+
+/* A macro, so that the arguments are worked out only when the line is wanted. */
+#define rb_trace(...)                                                                              \
+    do {                                                                                           \
+        if (trace_flags & TRACE_REBOUND)                                                           \
+            trace_output(__VA_ARGS__);                                                             \
+    } while (0)
+
 static inline uint32_t distance_sq(int x, int y)
 {
     return (uint32_t)x * x + (uint32_t)y * y;
@@ -114,16 +124,13 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
                                  const char *label)
 {
     if (stick->active) {
-        if (trace_flags & 1)
-            trace_output("RB%s NO%c%c r%u s%ld", label, event, 'B', trace_percent(radius),
-                         (int32_t)stick->held_ms);
+        rb_trace("RB%s NO%c%c r%u s%ld", label, event, 'B', trace_percent(radius),
+                 (int32_t)stick->held_ms);
         return 0;
     }
     int32_t speed = (int32_t)(stick->last_speed + stick->speed);
     if (!stick->last_speed) {
-        if (trace_flags & 1)
-            trace_output("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius),
-                         stick->speed);
+        rb_trace("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius), stick->speed);
         return 0;
     }
     if (speed > MIN_CROSSING_SPEED) {
@@ -142,12 +149,10 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
         stick->crest = radius;
         stick->growth = 0;
         stick->direction = 0;
-        if (trace_flags & 1)
-            trace_output("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
+        rb_trace("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
         return 1;
     }
-    if (trace_flags & 1)
-        trace_output("RB%s NO%c%c r%u s%ld", label, event, 'S', trace_percent(radius), speed);
+    rb_trace("RB%s NO%c%c r%u s%ld", label, event, 'S', trace_percent(radius), speed);
     return 0;
 }
 
@@ -178,9 +183,8 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
                 stick->growth = 0;
             }
         }
-        if (trace_flags & 1)
-            trace_output("RB%s PK p%u c%u n%u", label, trace_percent(previous), trace_percent(peak),
-                         stick->growth);
+        rb_trace("RB%s PK p%u c%u n%u", label, trace_percent(previous), trace_percent(peak),
+                 stick->growth);
         growing = stick->growth > 0;
         stick->last_peak = peak;
     } else {
@@ -219,8 +223,7 @@ static inline void track_reversal(ReboundStick *stick, uint16_t radius, const ch
             stick->last_radius = radius;
             if (swing > SETTLED_RADIUS) {
                 stick->quiet_ms = 0;
-                if (trace_flags & 1)
-                    trace_output("RB%s OS a%u", label, trace_percent(swing));
+                rb_trace("RB%s OS a%u", label, trace_percent(swing));
             }
         } else {
             stick->last_radius = radius;
@@ -306,16 +309,11 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
         stick->held_ms = elapsed;
 
     if (done) {
-        if (trace_flags & 1) {
-            unsigned result = percent(radius);
-            unsigned pct = result > 100 ? 100 : (uint8_t)result;
-            trace_output(log_rb_out, label, reason, stick->held_ms, pct);
-        }
+        rb_trace(log_rb_out, label, reason, stick->held_ms, trace_percent(radius));
         end_gate(stick);
     } else if (stick->held_ms >= next) {
-        if (trace_flags & 1)
-            trace_output(log_rb_gate, label, stick->held_ms, trace_percent(radius),
-                         x * 100 / INT16_MAX, y * 100 / INT16_MAX);
+        rb_trace(log_rb_gate, label, stick->held_ms, trace_percent(radius), x * 100 / INT16_MAX,
+                 y * 100 / INT16_MAX);
         do {
             stick->next_log_ms += TRACE_MS;
         } while (stick->next_log_ms <= stick->held_ms);
