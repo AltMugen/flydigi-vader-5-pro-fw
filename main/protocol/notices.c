@@ -1,6 +1,7 @@
 #include "protocol/notices.h"
 #include "base/trace.h"
 #include "base/wire.h"
+#include "protocol/command.h"
 #include "protocol/transport.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -33,20 +34,8 @@ void send_notice(void)
     if (!notices.count)
         return;
     const char *message = notices.messages[notices.read_index];
-    uint8_t frame[REPORT_SIZE] = {0};
-    start_frame(frame, 0x21);
-    frame[3] = 1;
-    size_t length = strlen(message);
-    if (length > MAX_REPLY)
-        length = MAX_REPLY;
-    memcpy(frame + 5, message, length);
-    uint8_t sum = 0;
-    const uint8_t *end = frame + REPORT_SIZE - 2;
-    const uint8_t *p = frame + 1;
-    do {
-        sum += *++p;
-    } while (p != end);
-    frame[REPORT_SIZE - 1] = sum;
+    uint8_t frame[REPORT_SIZE];
+    build_reply(CMD_NOTICE, REPLY_OK, message, strlen(message), frame);
     send_reply(frame);
     notices.read_index = (notices.read_index + 1) % NOTICE_SLOTS;
     --notices.count;
