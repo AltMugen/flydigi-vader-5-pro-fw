@@ -1,4 +1,5 @@
 #include "driver/monitor.h"
+#include <stdbool.h>
 #include <string.h>
 
 enum {
@@ -21,21 +22,25 @@ typedef struct {
     uint32_t last_sent, last_received, last_errors;
 } Channel;
 
+/* What is counted since the last monitor_mode(). */
 typedef struct {
     Channel channels[MONITOR_CHANNELS];
-    uint32_t last_update;
-    uint32_t started; /* kept from the factory image, unused */
-    uint32_t seconds;
-    uint8_t enabled, periodic;
+    uint32_t last_update; /* time of the last pass of monitor_update(), 0 before the first */
+    uint32_t started;     /* kept from the factory image, unused */
+    uint32_t seconds;     /* passes of monitor_update() that counted rates */
+    bool enabled, periodic;
     uint16_t interval; /* kept from the factory image, unused */
-} Monitor;
+} Counters;
 
-static Monitor monitor;
-static MonitorReport report;
+static struct {
+    Counters counters;
+    /* What monitor_report() hands out. monitor_init() leaves it alone. */
+    MonitorReport report;
+} monitor;
 
 void monitor_init(void)
 {
-    memset(&monitor, 0, sizeof monitor);
+    memset(&monitor.counters, 0, sizeof monitor.counters);
 }
 
 void monitor_mode(uint8_t mode)
@@ -46,19 +51,19 @@ void monitor_mode(uint8_t mode)
             break;
         case MONITOR_COUNTING:
             monitor_init();
-            monitor.enabled = 1;
+            monitor.counters.enabled = true;
             break;
         case MONITOR_PERIODIC_1S:
             monitor_init();
-            monitor.enabled = 1;
-            monitor.periodic = 1;
-            monitor.interval = INTERVAL_SLOW_MS;
+            monitor.counters.enabled = true;
+            monitor.counters.periodic = true;
+            monitor.counters.interval = INTERVAL_SLOW_MS;
             break;
         case MONITOR_PERIODIC_100MS:
             monitor_init();
-            monitor.enabled = 1;
-            monitor.periodic = 1;
-            monitor.interval = INTERVAL_FAST_MS;
+            monitor.counters.enabled = true;
+            monitor.counters.periodic = true;
+            monitor.counters.interval = INTERVAL_FAST_MS;
             break;
         default:
             break;
@@ -88,8 +93,8 @@ static void update_channel(Channel *c)
 
     if (c->sent_rate > c->peak)
         c->peak = c->sent_rate;
-    if (monitor.seconds)
-        c->average = sent / monitor.seconds;
+    if (monitor.counters.seconds)
+        c->average = sent / monitor.counters.seconds;
     if (received) {
         c->success_percent = (float)(received - failed) * 100.0f / (float)received;
         c->error_percent = (float)failed * 100.0f / (float)received;
@@ -102,40 +107,41 @@ static void update_channel(Channel *c)
 
 void monitor_update(uint32_t time)
 {
-    if (monitor.enabled) {
-        if (!monitor.last_update) {
-            monitor.last_update = time;
-            monitor.started = time;
+    if (monitor.counters.enabled) {
+        if (!monitor.counters.last_update) {
+            monitor.counters.last_update = time;
+            monitor.counters.started = time;
             return;
         }
-        if (time - monitor.last_update < UPDATE_PERIOD_MS)
+        if (time - monitor.counters.last_update < UPDATE_PERIOD_MS)
             return;
 
-        ++monitor.seconds;
-        for (Channel *c = monitor.channels; c < monitor.channels + MONITOR_CHANNELS; ++c)
+        ++monitor.counters.seconds;
+        for (Channel *c = monitor.counters.channels;
+             c < monitor.counters.channels + MONITOR_CHANNELS; ++c)
             update_channel(c);
-        monitor.last_update = time;
+        monitor.counters.last_update = time;
     }
 }
 
 void monitor_sent(uint8_t channel)
 {
-    if (monitor.enabled && channel < MONITOR_CHANNELS)
-        ++monitor.channels[channel].sent;
+    if (monitor.counters.enabled && channel < MONITOR_CHANNELS)
+        ++monitor.counters.channels[channel].sent;
 }
 
 void monitor_received(uint8_t channel)
 {
-    if (monitor.enabled && channel < MONITOR_CHANNELS)
-        ++monitor.channels[channel].received;
+    if (monitor.counters.enabled && channel < MONITOR_CHANNELS)
+        ++monitor.counters.channels[channel].received;
 }
 
 void monitor_error(uint8_t channel, uint8_t error)
 {
-    if (!monitor.enabled || channel >= MONITOR_CHANNELS)
+    if (!monitor.counters.enabled || channel >= MONITOR_CHANNELS)
         return;
 
-    Channel *c = &monitor.channels[channel];
+    Channel *c = &monitor.counters.channels[channel];
     switch (error) {
         case MONITOR_ERROR_1:
             ++c->errors[SLOT_ERROR_1];
@@ -157,20 +163,21 @@ void monitor_error(uint8_t channel, uint8_t error)
 const MonitorReport *monitor_report(void)
 {
     for (uint8_t i = 0; i < MONITOR_CHANNELS; ++i) {
-        const Channel *c = &monitor.channels[i];
-        report.channels[i].sent = c->sent;
-        report.channels[i].received = c->received;
-        report.channels[i].errors = error_count(c);
-        report.channels[i].sent_rate = c->sent_rate;
-        report.channels[i].received_rate = c->received_rate;
-        report.channels[i].error_rate = c->error_rate;
-        report.channels[i].success_percent_x100 = (uint16_t)(c->success_percent * 100.0f);
-        report.channels[i].peak = c->peak;
-        report.channels[i].average = c->average;
+        const Channel *c = &monitor.counters.channels[i];
+        ChannelReport *out = &monitor.report.channels[i];
+        out->sent = c->sent;
+        out->received = c->received;
+        out->errors = error_count(c);
+        out->sent_rate = c->sent_rate;
+        out->received_rate = c->received_rate;
+        out->error_rate = c->error_rate;
+        out->success_percent_x100 = (uint16_t)(c->success_percent * 100.0f);
+        out->peak = c->peak;
+        out->average = c->average;
     }
-    report.seconds = monitor.seconds;
-    report.flags = monitor.enabled ? MONITOR_FLAG_ENABLED : 0;
-    if (monitor.periodic)
-        report.flags |= MONITOR_FLAG_PERIODIC;
-    return &report;
+    monitor.report.seconds = monitor.counters.seconds;
+    monitor.report.flags = monitor.counters.enabled ? MONITOR_FLAG_ENABLED : 0;
+    if (monitor.counters.periodic)
+        monitor.report.flags |= MONITOR_FLAG_PERIODIC;
+    return &monitor.report;
 }
