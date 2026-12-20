@@ -144,7 +144,8 @@ a capture can be read.
 | `01`, `04`, `07`, `0F` | versions, serial number, mapping version, product |
 | `10`, `1C` | read and claim control by a third-party program |
 | `11` | DInput reports on or off |
-| `1D`, `1E`, `1F` | reboot, power off, test sequence |
+| `1D`, `1E` | reboot, power off |
+| `1F` | service request: `0` Main update mode, `1` radio update mode, `2` power off |
 | `20` | key events |
 | `A0` | options |
 | `A1` to `A4`, `A7`, `AF` | profile list, select, read, write, save, reset |

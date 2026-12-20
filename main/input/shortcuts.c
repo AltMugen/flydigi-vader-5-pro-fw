@@ -171,17 +171,17 @@ static void toggle_turbo_c(void)
     toggle_extra_turbo(GP_C);
 }
 
-static void request_test_2(void)
+static void start_power_off(void)
 {
-    request_test(2);
+    request_service(SERVICE_POWER_OFF);
 }
-static void request_test_0(void)
+static void start_main_update(void)
 {
-    request_test(0);
+    request_service(SERVICE_MAIN_UPDATE);
 }
-static void request_test_1(void)
+static void start_radio_update(void)
 {
-    request_test(1);
+    request_service(SERVICE_RADIO_UPDATE);
 }
 
 static void finish_calibration(void)
@@ -290,10 +290,10 @@ static const Shortcut shortcuts[] = {
     {{GP_MENU, GP_DPAD_RIGHT}, 2, HOLD(3000), mode_right},
     {{GP_SELECT, GP_START, GP_DPAD_UP}, 3, HOLD(3000), start_calibration},
     {{GP_SELECT, GP_START, GP_DPAD_UP}, 3, TAP, finish_calibration},
-    {{GP_LB, GP_START, GP_DPAD_DOWN}, 3, HOLD(3000), request_test_1},
-    {{GP_LB, GP_START, GP_DPAD_RIGHT}, 3, HOLD(3000), request_test_0},
+    {{GP_LB, GP_START, GP_DPAD_DOWN}, 3, HOLD(3000), start_radio_update},
+    {{GP_LB, GP_START, GP_DPAD_RIGHT}, 3, HOLD(3000), start_main_update},
     {{GP_LB, GP_START, GP_DPAD_LEFT}, 3, HOLD(3000), reserved_shortcut},
-    {{GP_LB, GP_RB, GP_START}, 3, HOLD(3000), request_test_2},
+    {{GP_LB, GP_RB, GP_START}, 3, HOLD(3000), start_power_off},
     {{GP_MENU, GP_A}, 2, TAP, slot_a},
     {{GP_MENU, GP_B}, 2, TAP, slot_b},
     {{GP_MENU, GP_X}, 2, TAP, slot_x},

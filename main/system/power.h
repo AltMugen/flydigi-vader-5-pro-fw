@@ -13,7 +13,12 @@ void notify_mode_change(uint8_t mode);
 uint8_t companion_powered(void);
 uint8_t charging_inactive(void);
 
-int request_test(uint8_t test);
+/* What command 0x1f and three button chords ask for. Both update modes end in
+ * a restart: the radio's when its chip answers again, Main's when the loader
+ * resets the controller or the sequence times out. */
+enum { SERVICE_MAIN_UPDATE, SERVICE_RADIO_UPDATE, SERVICE_POWER_OFF, SERVICE_WAIT };
+
+int request_service(uint8_t service);
 void request_reboot(void);
 void request_reboot_after(uint32_t ms);
 void request_pairing_reboot(uint32_t ms);

@@ -9,7 +9,7 @@
 
 enum {
     /* A power sequence that has not finished by then restarts the controller.
-     * This also ends the USB loader mode, which is the suspend sequence. */
+     * This also ends Main's update mode, which has nothing to poll. */
     SEQUENCE_TIMEOUT_MS = 120000,
     /* Scheduler passes between two polls of the running sequence. */
     POLL_PASSES = 500,
@@ -105,7 +105,7 @@ int wake_poll(void)
     return reply[4] == 0 || reply[4] == 3;
 }
 
-int suspend_poll(void)
+int radio_update_poll(void)
 {
     uint8_t version[2] = {0};
     int seen = read_wake_frames(version);

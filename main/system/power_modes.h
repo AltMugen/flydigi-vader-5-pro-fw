@@ -3,7 +3,16 @@
 
 #include "input/inputs.h"
 
-enum { MODE_NONE, MODE_RESERVED, MODE_SUSPEND, MODE_LOW_POWER, MODE_WAKE, MODE_OFF };
+/* SEQUENCE_WAIT does nothing until the timeout restarts the controller. Nothing
+ * starts SEQUENCE_WAKE. */
+enum {
+    SEQUENCE_NONE,
+    SEQUENCE_WAIT,
+    SEQUENCE_RADIO_UPDATE,
+    SEQUENCE_MAIN_UPDATE,
+    SEQUENCE_WAKE,
+    SEQUENCE_OFF
+};
 enum { SEQ_IDLE, SEQ_BEGIN, SEQ_WAIT, SEQ_COMPLETE, SEQ_EXIT };
 
 typedef struct {
@@ -21,14 +30,14 @@ uint8_t sequence_mode(void);
 void set_sequence_mode(uint8_t next);
 const PowerMode *power_mode(uint8_t index);
 
-void enter_suspend(void);
-void select_low_power(void);
+void begin_radio_update(void);
+void begin_main_update(void);
 void select_wake(void);
 void select_off(void);
 void enter_shutdown(void);
 int shutdown_poll(void);
 int wake_poll(void);
-int suspend_poll(void);
+int radio_update_poll(void);
 void reset_power_poll(void);
 int sequence_timed_out(void);
 int poll_sequence(void);

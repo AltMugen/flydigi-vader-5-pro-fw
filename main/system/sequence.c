@@ -9,7 +9,12 @@
 #include "protocol/output.h"
 #include "protocol/transport.h"
 
-static const uint8_t test_modes[] = {MODE_LOW_POWER, MODE_SUSPEND, MODE_OFF, MODE_RESERVED};
+static const uint8_t services[] = {
+    [SERVICE_MAIN_UPDATE] = SEQUENCE_MAIN_UPDATE,
+    [SERVICE_RADIO_UPDATE] = SEQUENCE_RADIO_UPDATE,
+    [SERVICE_POWER_OFF] = SEQUENCE_OFF,
+    [SERVICE_WAIT] = SEQUENCE_WAIT,
+};
 
 static uint8_t notified, wake_delay;
 
@@ -34,7 +39,7 @@ void sequence_begin(uint8_t mode)
 
 void sequence_end(void)
 {
-    set_sequence_mode(MODE_NONE);
+    set_sequence_mode(SEQUENCE_NONE);
     notified = 0;
     wake_delay = 0;
     set_sequence_stage(SEQ_IDLE);
@@ -55,7 +60,7 @@ void sequence_update(void)
         case SEQ_BEGIN: {
             uint8_t index = sequence_mode();
             const PowerMode *mode = power_mode(index);
-            if (index == MODE_WAKE) {
+            if (index == SEQUENCE_WAKE) {
                 if (!notified) {
                     notified = 1;
                     wake_delay = 0;
@@ -96,11 +101,11 @@ void sequence_update(void)
     }
 }
 
-int request_test(uint8_t test)
+int request_service(uint8_t service)
 {
-    if (test >= sizeof test_modes)
+    if (service >= sizeof services)
         return 0;
-    start_power_sequence(STAGE_SEQUENCE, test_modes[test]);
+    start_power_sequence(STAGE_SEQUENCE, services[service]);
     return 1;
 }
 
@@ -108,18 +113,18 @@ uint8_t sequence_outputs(void)
 {
     uint8_t mode = sequence_mode();
     switch (mode) {
-        case MODE_WAKE:
+        case SEQUENCE_WAKE:
             return sequence_stage() == SEQ_BEGIN;
-        case MODE_OFF:
+        case SEQUENCE_OFF:
             return 3;
-        case MODE_SUSPEND:
+        case SEQUENCE_RADIO_UPDATE:
             return 9;
         default:
             return 1;
     }
 }
 
-void enter_suspend(void)
+void begin_radio_update(void)
 {
     set_pin_mode(0);
     route_wired();
@@ -127,7 +132,7 @@ void enter_suspend(void)
     set_power_mode(0);
 }
 
-void select_low_power(void)
+void begin_main_update(void)
 {
     set_power_mode(1);
 }

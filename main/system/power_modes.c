@@ -10,8 +10,8 @@
 const PowerMode power_modes[6] = {
     {0},
     {0},
-    {NULL, enter_suspend, suspend_poll, 1},
-    {NULL, select_low_power, NULL, 0},
+    {NULL, begin_radio_update, radio_update_poll, 1},
+    {NULL, begin_main_update, NULL, 0},
     {NULL, select_wake, wake_poll, 1},
     {enter_shutdown, select_off, shutdown_poll, 1},
 };
@@ -36,7 +36,7 @@ void set_sequence_stage(uint8_t next)
 
 void sequence_mode_init(void)
 {
-    mode = MODE_NONE;
+    mode = SEQUENCE_NONE;
 }
 
 uint8_t sequence_mode(void)
@@ -46,13 +46,13 @@ uint8_t sequence_mode(void)
 
 void set_sequence_mode(uint8_t next)
 {
-    if (next <= MODE_OFF)
+    if (next <= SEQUENCE_OFF)
         mode = next;
 }
 
 const PowerMode *power_mode(uint8_t index)
 {
-    return index <= MODE_OFF ? &power_modes[index] : NULL;
+    return index <= SEQUENCE_OFF ? &power_modes[index] : NULL;
 }
 
 void stop_controller(uint8_t low)

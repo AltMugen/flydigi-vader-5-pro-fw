@@ -257,10 +257,10 @@ def check_polling(fw):
     assert not frames
     for delay in [999, 1000]:
         now = (now + delay) & 0xffffffff
-        assert fw.call(sym("suspend_poll")) == 0
+        assert fw.call(sym("radio_update_poll")) == 0
         accepted += 1
         frames.append(frame)
-        assert fw.call(sym("suspend_poll")) == (delay == 1000)
+        assert fw.call(sym("radio_update_poll")) == (delay == 1000)
     for elapsed in (119999, 120000):
         now = (0xfffffff0 + elapsed) & 0xffffffff
         assert fw.call(sym("sequence_timed_out")) == (elapsed == 120000)
