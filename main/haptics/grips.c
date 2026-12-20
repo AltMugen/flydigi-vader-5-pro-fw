@@ -2,6 +2,7 @@
 #include "stream.h"
 #include "waveform.h"
 #include "base/motors.h"
+#include "base/util.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -21,12 +22,15 @@ const LevelPoint strong_levels[13] = {
     {107, 172}, {121, 179}, {138, 187}, {153, 194}, {204, 218}, {255, 242},
 };
 
+enum { LEVEL_POINTS = ARRAY_SIZE(weak_levels) };
+_Static_assert(ARRAY_SIZE(strong_levels) == LEVEL_POINTS, "both grips have as many level points");
+
 static uint8_t grip_level(uint8_t side, uint8_t level)
 {
     const LevelPoint *curve = side == 0 ? weak_levels : strong_levels;
     if (!level)
         return curve[0].output;
-    for (unsigned i = 1; i < 13; ++i) {
+    for (unsigned i = 1; i < LEVEL_POINTS; ++i) {
         if (level <= curve[i].input) {
             const LevelPoint *a = &curve[i - 1], *b = &curve[i];
             uint16_t span = b->input - a->input;
@@ -35,7 +39,7 @@ static uint8_t grip_level(uint8_t side, uint8_t level)
             return a->output + (offset * rise + span / 2) / span;
         }
     }
-    return curve[12].output;
+    return curve[LEVEL_POINTS - 1].output;
 }
 
 void set_grip_mode(uint8_t side, uint8_t mode)

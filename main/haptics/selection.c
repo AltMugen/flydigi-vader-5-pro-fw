@@ -1,6 +1,7 @@
 /* Select the sample and gain for each pair of input ranges. */
 #include "waveform.h"
 #include "motor.h"
+#include "base/util.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -50,12 +51,14 @@ int select_effect(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uint8_t pres
     uint8_t effect, gain, sustained;
     int release;
     if (type == 0) {
-        const EffectRange *range = find_range(sustained_effects, 21, x, y);
+        const EffectRange *range =
+            find_range(sustained_effects, ARRAY_SIZE(sustained_effects), x, y);
         if (!select_sustained(range, &effect, &gain, &release))
             return -3;
         sustained = 1;
     } else {
-        const EffectRange *range = find_range(short_effects, 6, x, press ? press : 1);
+        const EffectRange *range =
+            find_range(short_effects, ARRAY_SIZE(short_effects), x, press ? press : 1);
         if (!range)
             return -3;
         effect = range->effect;
