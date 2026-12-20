@@ -12,7 +12,7 @@
 #include "driver/timebase.h"
 #include "haptics/motor.h"
 #include "haptics/pulse.h"
-#include "protocol/output.h"
+#include "protocol/rumble.h"
 #include "storage/sleep.h"
 
 enum {

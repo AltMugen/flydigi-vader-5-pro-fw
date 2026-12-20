@@ -2,7 +2,6 @@
 #include "command.h"
 #include "protocol/handlers.h"
 #include "protocol/trace.h"
-#include "haptics/commands.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <string.h>
@@ -11,9 +10,7 @@ enum { NAME_LIMIT = 22, CONTROL_TIMEOUT = 60000 };
 
 static uint8_t claimed, dinput, changed;
 static char owner[NAME_LIMIT + 1];
-static uint16_t timeout, interval, timed_reports;
-static uint8_t reports;
-static uint8_t first = 1;
+static uint16_t timeout, interval;
 
 int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
@@ -24,18 +21,6 @@ int get_control(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
     return REPORT_SIZE;
 }
 
-int timed_feedback(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
-{
-    if (size < 25)
-        return 0;
-    timed_motor(data);
-    if (++timed_reports >= 250) {
-        timed_reports = 0;
-        trace_log("M57 d=%u", motor_playing());
-    }
-    return 0;
-}
-
 int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < 2 || !data || claimed)
@@ -43,43 +28,6 @@ int set_dinput(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
     if (data[1] <= 1) {
         dinput = data[1];
         trace_log("0x11 dinput=%u", dinput);
-    }
-    return 0;
-}
-
-int set_motor(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
-{
-    if (size < 3) {
-        build_reply(CMD_HAPTIC_MODE, 2, NULL, 0, reply);
-        return REPORT_SIZE;
-    }
-    int rc = motor_control(data, size);
-    trace_log("MOT53 area=%u target=%02X mode=%u rc=%d", data[0], data[1], data[2], rc);
-    build_reply(CMD_HAPTIC_MODE, rc != 0, NULL, 0, reply);
-    return REPORT_SIZE;
-}
-
-static void rumble(uint8_t left, uint8_t right)
-{
-    if (power_state() == DEVICE_STANDBY || !device_status()->active) {
-        clear_output();
-        return;
-    }
-    set_output(left, right);
-}
-
-int set_rumble(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
-{
-    if (size < 4)
-        return 0;
-    rumble(data[0], data[1]);
-    if (!(data[0] | data[1] | data[2] | data[3])) {
-        first = 1;
-        reports = 0;
-    } else if (first || ++reports >= 64) {
-        reports = 0;
-        first = 0;
-        trace_log("M12 %u,%u,%u,%u", data[0], data[1], data[2], data[3]);
     }
     return 0;
 }
@@ -186,11 +134,4 @@ uint8_t control_notice(uint8_t *reply)
     state[4] = settings()->global.third_party != 0;
     build_reply(CMD_DINPUT_REPORTS, 0, state, sizeof(state), reply);
     return 1;
-}
-
-void apply_rumble(const uint8_t *frame)
-{
-    if (!frame)
-        return;
-    rumble(frame[3], frame[4]);
 }

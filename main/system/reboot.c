@@ -8,7 +8,7 @@
 #include "driver/delay.h"
 #include "driver/pins.h"
 #include "haptics/pulse.h"
-#include "protocol/output.h"
+#include "protocol/rumble.h"
 #include "protocol/transport.h"
 
 static struct {

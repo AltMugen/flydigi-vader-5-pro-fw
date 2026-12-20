@@ -400,10 +400,11 @@ def check_controller(fw):
                 assert notices == ([] if transfer or stream else [sym("send_notice"), sym("send_mapping_notice"), sym("report_key_events")])
 
     slots = 0
-    fw.call(sym("set_output"), 5, 6)
+    cpu.mem_write(PACKET, bytes(3) + b"\5\6")
+    fw.call(sym("apply_rumble"), PACKET)
     assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
     now = 1500
-    fw.call(sym("set_output"), 5, 6)
+    fw.call(sym("apply_rumble"), PACKET)
     for _ in range(99):
         fw.call(sym("protocol_update"), BUFFER)
         assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes((5, 6))
@@ -411,7 +412,7 @@ def check_controller(fw):
     assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
     for active, power in ((0, 0), (1, 1)):
         cpu.mem_write(state + field("DeviceStatus.active"), bytes([active]))
-        fw.call(sym("set_output"), 5, 6)
+        fw.call(sym("apply_rumble"), PACKET)
         fw.call(sym("protocol_update"), BUFFER)
         assert cpu.mem_read(BUFFER + field("Inputs.feedback_left"), 2) == bytes(2)
     print("Frame priority, queue limits, idle notices and feedback timeout passed")

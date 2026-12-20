@@ -1,5 +1,4 @@
 #include "protocol/protocol.h"
-#include "driver/delay.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/events.h"
@@ -10,6 +9,7 @@
 #include "protocol/output.h"
 #include "protocol/profiles.h"
 #include "protocol/reports.h"
+#include "protocol/rumble.h"
 #include "protocol/signals.h"
 #include "protocol/snapshot.h"
 #include "protocol/test_stream.h"
@@ -23,55 +23,10 @@
 #include <stdbool.h>
 #include <string.h>
 
-enum { FEEDBACK_HOLD = 100, STARTUP_DELAY = 1500 };
-
-static Inputs *current;
-static uint8_t left, right;
-static uint16_t timeout;
-
 void protocol_init(void)
 {
     trace_init();
     key_events_init();
-}
-
-void set_output(uint8_t l, uint8_t r)
-{
-    if ((l || r) && ticks() < STARTUP_DELAY)
-        return;
-    timeout = FEEDBACK_HOLD;
-    left = l;
-    right = r;
-    if (current) {
-        current->feedback_left = l;
-        current->feedback_right = r;
-    }
-}
-
-void clear_output(void)
-{
-    timeout = 0;
-    left = 0;
-    right = 0;
-    if (current) {
-        current->feedback_left = 0;
-        current->feedback_right = 0;
-    }
-}
-
-static void update_output(Inputs *inputs)
-{
-    current = inputs;
-    if (!device_status()->active || power_state() == DEVICE_STANDBY)
-        clear_output();
-    if (timeout && !--timeout) {
-        left = 0;
-        right = 0;
-    }
-    if (inputs) {
-        inputs->feedback_left = left;
-        inputs->feedback_right = right;
-    }
 }
 
 static void receive_command(void)
@@ -194,7 +149,7 @@ static void send_input(Inputs *inputs, uint8_t *frame, uint8_t claimed, uint8_t 
  * subscribed to, or else one input report. */
 void protocol_update(Inputs *inputs)
 {
-    update_output(inputs);
+    rumble_update(inputs);
     control_tick();
     send_model_result();
     receive_command();

@@ -5,6 +5,7 @@
 #include "driver/pins.h"
 #include "haptics/pulse.h"
 #include "protocol/output.h"
+#include "protocol/rumble.h"
 #include "protocol/transport.h"
 #include "system/status.h"
 
