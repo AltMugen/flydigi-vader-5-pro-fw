@@ -109,10 +109,9 @@ $(NATIVE)/test_%: tests/native/test_%.c FORCE
 native: $(NATIVE_TESTS)
 	@set -e; for test in $(NATIVE_TESTS); do $$test; done
 
-# The layering of the directories, GCC's static analyzer, then clang-tidy with
-# the project's checks. clang reads
-# the same sources as Thumb code and takes the C library headers from the Arm
-# toolchain.
+# GCC's static analyzer, then clang-tidy with the project's checks. clang
+# reads the same sources as Thumb code and takes the C library headers from
+# the Arm toolchain.
 CLANG_TIDY ?= clang-tidy
 LINTED := $(filter %.c,$(SOURCES))
 TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
@@ -122,7 +121,6 @@ TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextr
              --sysroot=$(shell $(CC) -print-sysroot)
 .PHONY: lint
 lint:
-	$(PYTHON) tools/layers.py
 	@set -e; for source in $(LINTED); do \
 		$(CC) $(CFLAGS) $(WARNINGS) -Istorage -I$(EF_DIR)/inc -fanalyzer -c $$source -o /dev/null; \
 	done

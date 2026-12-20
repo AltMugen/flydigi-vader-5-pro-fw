@@ -36,10 +36,27 @@ fields by the offsets that `tests/layout.c` lists from the headers.
 checks; pass `CLANG_TIDY=` to name another binary. The project's sources build
 with `-Wall -Wextra -Werror`.
 Override `PYTHON`, `CROSS`, `HOSTCC`, `ST_DIR` or `EF_DIR` as needed.
-It starts with [tools/layers.py](tools/layers.py), which checks that the
-directories include each other only downwards: board, core, services, app.
-[tools/layers.allow](tools/layers.allow) lists the includes that still break
-that rule; the list may only shrink.
+
+## Layers
+
+The directories include each other only downwards.
+
+| Layer | Directories | What it holds |
+|---|---|---|
+| base | `base` | types and interfaces every layer shares, no code |
+| board | `startup` `driver` | registers, pins, clocks |
+| core | `input` `mapping` `haptics` `lighting` | arithmetic over plain data |
+| services | `storage` `usb` | flash records by key, the update loader |
+| app | `profile` `display` `system` `protocol` | what the records hold and their live copies, the display board and what it shows, state machines, commands, the scheduler |
+
+Anything may include base, and base includes none of the others. A board file
+may include board files. A core directory includes nothing but itself: it works
+on what it is given and returns what it found. What it needs from the board or
+the app it declares itself or finds in base, and that layer provides it; this
+is what lets tests/native build it for the build machine, and such a test stops
+linking when its module reaches for a neighbour. Services include the board.
+The app layer includes everything and is the only place where modules meet.
+Nothing checks the board and service layers; keeping them is up to review.
 
 Setup installs Arm GCC 12.3.1, STM32F10x StdPeriph 3.5.0 and EasyFlash next to
 the checkout. Existing directories are reused. [OpenFlydigi](https://github.com/mkaliaha/openflydigi/blob/main/docs/research/vader5.md)
