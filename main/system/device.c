@@ -1,7 +1,8 @@
 #include "system/device.h"
 #include "system/settings.h"
 #include "base/bytes.h"
-#include "driver/board.h"
+#include "driver/hardware.h"
+#include "driver/reset.h"
 #include "storage/records.h"
 #include <string.h>
 

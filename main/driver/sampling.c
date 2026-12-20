@@ -1,12 +1,8 @@
-#include "driver/board.h"
+#include "base/sampling.h"
 #include "driver/adc.h"
 #include "driver/board_pins.h"
+#include "driver/imu.h"
 #include <stm32f10x_gpio.h>
-
-void adc_start(void)
-{
-    adc_begin();
-}
 
 void read_axes(RawAxes *axes)
 {
@@ -41,5 +37,18 @@ uint8_t read_mode_switch(void)
         return 2;
     if (!GPIO_ReadInputDataBit(PIN_MODE_SWITCH_3))
         return 3;
+    return 0;
+}
+
+int board_imu_init(void)
+{
+    return imu_configure() == 0;
+}
+
+int board_imu_sample(int16_t accel[3], int16_t gyro[3])
+{
+    if (!accel || !gyro)
+        return 2;
+    imu_read(accel, gyro);
     return 0;
 }

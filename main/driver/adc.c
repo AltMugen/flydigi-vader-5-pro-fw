@@ -104,7 +104,7 @@ uint16_t adc_read_battery(void)
     return ADC_GetConversionValue(ADC2);
 }
 
-void adc_begin(void)
+void adc_start(void)
 {
     adc_dma_start(samples, ADC_SCANS * ADC_SLOTS);
 }

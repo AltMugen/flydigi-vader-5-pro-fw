@@ -1,5 +1,5 @@
 #include "protocol/transport.h"
-#include "driver/board.h"
+#include "driver/power_pins.h"
 #include "protocol/checksum.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"

@@ -2,8 +2,8 @@
 #include "system/reboot.h"
 #include "system/settings.h"
 #include "system/sleep.h"
-#include "driver/board.h"
 #include "driver/delay.h"
+#include "driver/power_pins.h"
 #include "display/display.h"
 #include "display/indication.h"
 

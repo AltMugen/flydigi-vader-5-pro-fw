@@ -1,7 +1,7 @@
 #include "system/scheduler.h"
 #include "display/link.h"
 #include "display/indication.h"
-#include "driver/board.h"
+#include "driver/hardware.h"
 #include "driver/monitor.h"
 #include "driver/timebase.h"
 #include "haptics/engine.h"
