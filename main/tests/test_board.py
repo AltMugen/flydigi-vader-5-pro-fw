@@ -41,12 +41,10 @@ def check_identity(fw):
         expected = frame(0x23, info[MAIN_VERSION:MAIN_VERSION + 2] + b"\x42" + info[SERIAL:] if present else b"")
         for ready in (0, 1, 2):
             reply = frame(0x23, bytes([4, 7, ready]))
-            assert fw.call(sym("identify_board"), version if present else 0, BUFFER, 66) == 1
-            assert fw.cpu.mem_read(BUFFER, 3) == bytes([4, 7, ready == 1])
-    assert not fw.call(sym("identify_board"), version, 0, 66)
-    fw.cpu.mem_write(BUFFER, b"\xcc" * 3)
-    assert fw.call(sym("board_version"), version, BUFFER, 66) == 1
-    assert fw.cpu.mem_read(BUFFER, 3) == b"\x04\x07\xcc"
+            fw.cpu.mem_write(BUFFER, b"\xcc" * 3)
+            assert fw.call(sym("board_version"), version if present else 0, BUFFER, 66) == 1
+            assert fw.cpu.mem_read(BUFFER, 3) == b"\x04\x07\xcc"
+    assert not fw.call(sym("board_version"), version, 0, 66)
     for offset in range(32):
         reply = frame(0x23, b"\x04\x07\x01")
         reply[offset] ^= 1

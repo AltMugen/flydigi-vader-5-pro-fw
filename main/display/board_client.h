@@ -9,10 +9,6 @@
  * answer is well formed and does not turn the request down. board_exchange()
  * without an output sends nothing and only reads the board's report. */
 
-typedef struct {
-    uint8_t version[2], ready;
-} BoardIdentity;
-
 /* What the display board is told to show. The transport is drawn by
  * display/icons.c, link is a LinkStatus and mode a DisplayMode. */
 typedef struct {
@@ -28,7 +24,9 @@ typedef struct {
 /* The action byte of board_select() and board_pair(). */
 typedef enum { BOARD_OFF, BOARD_CONNECT, BOARD_PAIR } BoardAction;
 
-bool identify_board(const uint8_t *version, BoardIdentity *identity, uint8_t model);
+/* Asks the board for its version and puts its two bytes in out. With a
+ * version of this firmware, the board is also told it, the model and the
+ * serial; without one, the request is empty. */
 bool board_version(const uint8_t *version, uint8_t *out, uint8_t model);
 bool board_select(uint8_t group, BoardAction action, const void *serial, uint8_t length);
 bool board_pair(BoardAction action);

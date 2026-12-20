@@ -48,7 +48,8 @@ typedef struct __attribute__((packed)) {
         } chunk;
         /* Answers. */
         struct {
-            uint8_t version[2], ready;
+            uint8_t version[2];
+            uint8_t ready; /* 1 when the board is ready; not read */
         } identity;
         BoardReport report;
         uint8_t accepted;    /* 1 when the board takes the request */
@@ -123,11 +124,9 @@ static bool upload_chunks(const uint8_t *data, uint16_t length, BoardCommand com
     return true;
 }
 
-/* Not inlined: the emulator test calls it by name. */
-__attribute__((noinline)) bool identify_board(const uint8_t *version, BoardIdentity *identity,
-                                              uint8_t model)
+bool board_version(const uint8_t *version, uint8_t *out, uint8_t model)
 {
-    if (!identity)
+    if (!out)
         return false;
     BoardFrame tx = request(IDENTIFY), rx;
     if (version) {
@@ -137,20 +136,8 @@ __attribute__((noinline)) bool identify_board(const uint8_t *version, BoardIdent
     }
     if (!transfer(&tx, &rx))
         return false;
-    memcpy(identity->version, rx.identity.version, sizeof identity->version);
-    identity->ready = rx.identity.ready == 1;
+    memcpy(out, rx.identity.version, sizeof rx.identity.version);
     return true;
-}
-
-bool board_version(const uint8_t *version, uint8_t *out, uint8_t model)
-{
-    BoardIdentity identity;
-    if (!out)
-        return false;
-    bool ok = identify_board(version, &identity, model);
-    if (ok)
-        memcpy(out, identity.version, 2);
-    return ok;
 }
 
 bool board_select(uint8_t group, BoardAction action, const void *serial, uint8_t length)
