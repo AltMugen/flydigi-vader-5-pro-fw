@@ -1,5 +1,5 @@
-#ifndef MAIN_MONITOR_H
-#define MAIN_MONITOR_H
+#ifndef MAIN_LINK_MONITOR_H
+#define MAIN_LINK_MONITOR_H
 
 #include <stdint.h>
 

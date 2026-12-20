@@ -5,7 +5,7 @@
 #include "display/display.h"
 #include "display/icons.h"
 #include "driver/delay.h"
-#include "driver/monitor.h"
+#include "protocol/link_monitor.h"
 #include "system/companion_power.h"
 #include "system/device.h"
 #include "system/power_state.h"

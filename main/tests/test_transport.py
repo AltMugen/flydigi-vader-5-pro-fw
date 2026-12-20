@@ -1,4 +1,4 @@
-"""Exercise the transport queues, which run from SRAM."""
+"""Exercise the transport queues, which run from SRAM, and the link monitor."""
 import struct
 import sys
 from pathlib import Path
@@ -286,6 +286,47 @@ def check_transfer(fw):
     print("43 data chunks, partial tail, retries, timeout, abort and ID wrap passed")
 
 
+def check_monitor(fw):
+    for mode in range(4):
+        fw.call(sym("monitor_mode"), mode)
+        for channel in range(4):
+            fw.call(sym("monitor_sent"), channel)
+            fw.call(sym("monitor_received"), channel)
+            for error in range(7):
+                fw.call(sym("monitor_error"), channel, error)
+        addr = fw.call(sym("monitor_report"))
+        expected = (1, 1, 4) if mode else (0, 0, 0)
+        for i in range(3):
+            assert struct.unpack("<3I", fw.cpu.mem_read(addr + i * field("ChannelReport"), 12)) == expected
+        assert fw.cpu.mem_read(addr + field("MonitorReport.flags"), 1)[0] == (0, 1, 3, 3)[mode]
+
+    start = 0xffffff00
+    fw.call(sym("monitor_mode"), 1)
+    fw.call(sym("monitor_update"), start)
+    totals = [
+        (10, 4, 1, 10, 4, 1, 7500, 10, 10),
+        (12, 8, 2, 2, 4, 1, 7500, 10, 6),
+        (12, 8, 2, 0, 0, 0, 7500, 10, 4),
+    ]
+    for second, expected in enumerate(totals, 1):
+        for _ in range(expected[3]):
+            fw.call(sym("monitor_sent"), 1)
+        for _ in range(expected[4]):
+            fw.call(sym("monitor_received"), 1)
+        for _ in range(expected[5]):
+            fw.call(sym("monitor_error"), 1, 1)
+        now = (start + second * 1000) & 0xffffffff
+        fw.call(sym("monitor_update"), now - 1)
+        addr = fw.call(sym("monitor_report"))
+        assert struct.unpack("<I", fw.cpu.mem_read(addr + field("MonitorReport.seconds"), 4))[0] == second - 1
+        fw.call(sym("monitor_update"), now)
+        addr = fw.call(sym("monitor_report"))
+        assert struct.unpack("<3I6H", fw.cpu.mem_read(addr + field("MonitorReport.channels[1]"), field("ChannelReport"))) == expected
+        assert struct.unpack("<I", fw.cpu.mem_read(addr + field("MonitorReport.seconds"), 4))[0] == second
+        assert fw.cpu.mem_read(addr + field("MonitorReport.channels[2]"), field("ChannelReport")) == bytes(field("ChannelReport"))
+    print("Link monitor modes, errors, rates, peaks and timer wrap passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -299,3 +340,4 @@ if __name__ == "__main__":
     check_notices(Firmware(elf))
     check_trace(Firmware(elf))
     check_transfer(Firmware(elf))
+    check_monitor(Firmware(elf))
