@@ -105,7 +105,7 @@ bool board_version(const uint8_t *version, uint8_t *out, uint8_t model)
     return ok;
 }
 
-bool board_select(uint8_t mode, uint8_t action, const void *serial, uint8_t length)
+bool board_select(uint8_t group, BoardAction action, const void *serial, uint8_t length)
 {
     /* The firmware checks the serial length here but only IDENTIFY sends it. */
     if (length > 13)
@@ -115,7 +115,7 @@ bool board_select(uint8_t mode, uint8_t action, const void *serial, uint8_t leng
     uint8_t rx[REPORT_SIZE];
     start_frame(tx, SELECT);
     tx[3] = REPORT_SIZE;
-    tx[4] = mode;
+    tx[4] = group;
     tx[5] = action;
     transfer(tx, rx);
     if (valid(rx) && rx[2] == SELECT)
@@ -123,7 +123,7 @@ bool board_select(uint8_t mode, uint8_t action, const void *serial, uint8_t leng
     return false;
 }
 
-bool board_pair(uint8_t action)
+bool board_pair(BoardAction action)
 {
     uint8_t tx[REPORT_SIZE] = {SYNC_FIRST, SYNC_SECOND, PAIR, REPORT_SIZE, action};
     uint8_t rx[REPORT_SIZE];

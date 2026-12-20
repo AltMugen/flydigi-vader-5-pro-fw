@@ -19,10 +19,13 @@ typedef struct {
     CompanionFeedback feedback;
 } BoardReport;
 
+/* The action byte of board_select() and board_pair(). */
+typedef enum { BOARD_OFF, BOARD_CONNECT, BOARD_PAIR } BoardAction;
+
 bool identify_board(const uint8_t *version, BoardIdentity *identity, uint8_t model);
 bool board_version(const uint8_t *version, uint8_t *out, uint8_t model);
-bool board_select(uint8_t mode, uint8_t action, const void *serial, uint8_t length);
-bool board_pair(uint8_t action);
+bool board_select(uint8_t group, BoardAction action, const void *serial, uint8_t length);
+bool board_pair(BoardAction action);
 bool board_display(const BoardDisplay *display);
 bool board_exchange(const CompanionOutput *output, BoardReport *report, bool slow);
 bool upload_animation(const uint8_t *data, uint16_t length);

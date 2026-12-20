@@ -15,9 +15,6 @@ typedef enum {
     OUTPUT_SHUTDOWN /* what the power-off sequence selects */
 } OutputMode;
 
-/* The action byte of board_select() and board_pair(). */
-typedef enum { BOARD_OFF, BOARD_CONNECT, BOARD_PAIR } BoardAction;
-
 /* The types take_display_event() hands out. */
 enum { DISPLAY_EVENT_SHUTDOWN = 2 /* the board answered again after OUTPUT_SHUTDOWN */ };
 
