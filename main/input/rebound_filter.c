@@ -1,6 +1,7 @@
 #include "stick.h"
 #include "base/trace.h"
 #include "base/ram_code.h"
+#include <string.h>
 
 static const char right_label[] = "R";
 static const char left_label[] = "L";
@@ -342,6 +343,12 @@ static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *ou
     *out_x = (int16_t)(x >> shift);
     *out_y = (int16_t)(y >> shift);
     release_tick(stick, ms);
+}
+
+void rebound_init(Rebound *rebound)
+{
+    if (rebound)
+        memset(rebound, 0, sizeof *rebound);
 }
 
 RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, const char *label,
