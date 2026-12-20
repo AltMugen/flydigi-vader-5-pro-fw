@@ -1,12 +1,12 @@
-#include "inputs.h"
-#include "battery.h"
+#include "input/process.h"
+#include "base/sampling.h"
 #include "input/axis_smoothing.h"
-#include <stdbool.h>
+#include "input/battery.h"
+#include "input/mode_switch.h"
 
 static struct {
     uint32_t sequence;
     AxisFilter axes;
-    uint8_t candidate, repeats, mode, changes;
     BatteryGauge gauge;
     uint8_t last_level;
     uint32_t last_sample;
@@ -19,10 +19,7 @@ void input_filters_init(void)
     axis_filter_init(&filters.axes);
     battery_gauge_init(&filters.gauge);
     filters.last_level = UINT8_MAX;
-    filters.candidate = 0;
-    filters.repeats = 0;
-    filters.mode = UINT8_MAX;
-    filters.changes = 0;
+    mode_switch_init();
     filters.override_pending = 0;
     filters.override_enabled = 0;
     filters.override_mv = 0;
@@ -76,46 +73,7 @@ bool sample_battery(Inputs *inputs, uint32_t now, uint8_t charging, uint8_t perc
     return true;
 }
 
-static bool debounce_mode(void)
-{
-    if (filters.repeats < 8)
-        return ++filters.repeats == 8;
-    return true;
-}
-
-bool debounce_switch(uint8_t position)
-{
-    if (!position)
-        return false;
-    if (filters.candidate != position) {
-        filters.candidate = position;
-        filters.repeats = 1;
-    } else if (!debounce_mode()) {
-        return false;
-    }
-    if (filters.repeats < 8 || filters.mode == position)
-        return false;
-
-    /* The first stable reading sets the position without announcing a change. */
-    uint8_t previous = filters.mode;
-    filters.mode = position;
-    if (previous == UINT8_MAX)
-        return false;
-    ++filters.changes;
-    return true;
-}
-
 void count_inputs(Inputs *inputs)
 {
     inputs->sequence = ++filters.sequence;
-}
-
-uint8_t stable_mode(void)
-{
-    return filters.mode;
-}
-
-uint8_t mode_changes(void)
-{
-    return filters.changes;
 }
