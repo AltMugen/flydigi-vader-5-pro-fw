@@ -5,6 +5,10 @@
 enum { BAD_HEADER = -1, NO_SPACE = -2, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
 enum { SCRATCH_SIZE = 2048, CURVE_SIZE = 12, END_MARKER = 255 };
 
+/* Where an edit assembles the records it keeps. Edits run one at a time
+ * from the device task, and the buffer is as large as that task's stack. */
+static uint8_t scratch[SCRATCH_SIZE];
+
 static bool skip_activators(Cursor *cursor, const LayerHeader *header, unsigned version)
 {
     for (uint16_t i = 0; i < header->activators; ++i)
@@ -126,7 +130,6 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
     unsigned end = cursor.at - data;
 
     /* Keep the activators of every other source. */
-    uint8_t scratch[SCRATCH_SIZE];
     unsigned used = 0;
     uint16_t kept = 0;
     for (uint16_t i = 0; i < layer_header.activators; ++i) {
@@ -259,7 +262,7 @@ static inline void write_curve(uint8_t *out, uint8_t id, uint8_t field, uint8_t 
 
 /* Drop the old pair, preserve complete records up to the first terminator,
  * then append both replacements and a fresh terminator. */
-static inline unsigned copy_curves(const uint8_t *curves, unsigned available, uint8_t *scratch,
+static inline unsigned copy_curves(const uint8_t *curves, unsigned available, uint8_t *kept,
                                    uint8_t left_id, uint8_t right_id, uint8_t field, uint8_t left,
                                    uint8_t right)
 {
@@ -272,19 +275,19 @@ static inline unsigned copy_curves(const uint8_t *curves, unsigned available, ui
         if (id != left_id && id != right_id) {
             if (used + 2 + length > SCRATCH_SIZE)
                 return 0;
-            memcpy(scratch + used, curves + pos, length + 2);
+            memcpy(kept + used, curves + pos, length + 2);
             used += 2 + length;
         }
         pos += 2 + length;
     }
     if (used + 2 * (CURVE_SIZE + 2) + 2 > SCRATCH_SIZE)
         return 0;
-    write_curve(scratch + used, left_id, field, left);
+    write_curve(kept + used, left_id, field, left);
     used += CURVE_SIZE + 2;
-    write_curve(scratch + used, right_id, field, right);
+    write_curve(kept + used, right_id, field, right);
     used += CURVE_SIZE + 2;
-    scratch[used++] = END_MARKER;
-    scratch[used++] = 0;
+    kept[used++] = END_MARKER;
+    kept[used++] = 0;
     return used;
 }
 
@@ -299,7 +302,6 @@ int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id, 
     if (error)
         return error;
 
-    uint8_t scratch[SCRATCH_SIZE];
     uint8_t *curves = data + offset;
     unsigned available = offset <= original ? original - offset : 0;
     unsigned used = copy_curves(curves, available, scratch, left_id, right_id, field, left, right);
