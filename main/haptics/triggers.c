@@ -100,19 +100,20 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
     bool streaming = motor_stream_active();
     uint8_t threshold[2] = {trigger_threshold(0), trigger_threshold(1)};
 
-    uint8_t raw_l[2], raw_r[2], grip_l[2], grip_r[2];
-    uint8_t started = 0;
+    const uint8_t travel[SIDES] = {lt, rt};
+    uint8_t raw[SIDES][STEP_SAMPLES];
+    bool started = false;
     if (playing) {
-        started = player_render(lt, rt, raw_l, raw_r, grip_l, grip_r);
+        started = player_render(travel, raw);
     } else {
-        raw_l[0] = raw_l[1] = 128;
-        raw_r[0] = raw_r[1] = 128;
+        raw[LEFT][0] = raw[LEFT][1] = 128;
+        raw[RIGHT][0] = raw[RIGHT][1] = 128;
     }
 
     uint8_t l[2], r[2];
     for (uint8_t i = 0; i < 2; ++i) {
-        l[i] = effect_l ? raw_l[i] : 128;
-        r[i] = effect_r ? raw_r[i] : 128;
+        l[i] = effect_l ? raw[LEFT][i] : 128;
+        r[i] = effect_r ? raw[RIGHT][i] : 128;
     }
     uint8_t travel_l = duty_l ? 0 : lt, travel_r = duty_r ? 0 : rt;
     attenuate_triggers(l, r, travel_l, travel_r, 2);
@@ -128,12 +129,9 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
         return;
     }
 
-    uint8_t prime = 0;
-    if (started)
-        prime = 1;
     bool play_l = !duty_l;
     bool play_r = !duty_r;
-    if (prime == 1) {
+    if (started) {
         stop_triggers();
         if (play_l || play_r) {
             queue_samples(l, r, play_l, play_r, 2);
@@ -141,10 +139,10 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_
             /* Preload three more pairs. Only the first pair goes in the report. */
             for (uint8_t pair = 0; pair < 3; ++pair) {
                 if (playing)
-                    player_render(lt, rt, raw_l, raw_r, grip_l, grip_r);
+                    player_render(travel, raw);
                 for (uint8_t i = 0; i < 2; ++i) {
-                    uint8_t x = effect_l ? raw_l[i] : 128;
-                    uint8_t y = effect_r ? raw_r[i] : 128;
+                    uint8_t x = effect_l ? raw[LEFT][i] : 128;
+                    uint8_t y = effect_r ? raw[RIGHT][i] : 128;
                     uint32_t lg = end_stop_gain(travel_l), rg = end_stop_gain(travel_r);
                     attenuate(&x, lg, 1);
                     attenuate(&y, rg, 1);

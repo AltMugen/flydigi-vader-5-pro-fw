@@ -1,7 +1,12 @@
 #ifndef MAIN_HAPTICS_PLAYER_H
 #define MAIN_HAPTICS_PLAYER_H
 
+#include "base/side.h"
+#include <stdbool.h>
 #include <stdint.h>
+
+/* The samples a trigger motor takes in a 1 ms step. */
+enum { STEP_SAMPLES = 2 };
 
 /* What a trigger plays in TRIGGER_PROGRAM, in the order a host sends it.
  * press and release are points of the trigger's travel. A sustained program
@@ -39,10 +44,9 @@ PlayerStatus player_select(uint8_t side, uint8_t type, uint8_t x, uint8_t y, uin
  * point until the trigger is let go past the release point, 0 otherwise. A
  * program without either point leaves value as it is. */
 uint8_t player_latch(uint8_t side, uint8_t value);
-/* One 1 ms step of both players for the triggers' travel: two samples each.
- * The grip outputs take the center value. Returns 1 when a waveform started
- * in this step. */
-uint8_t player_render(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out, uint8_t *left_out,
-                      uint8_t *right_out);
+/* One 1 ms step of both players for the triggers' travel, left and right:
+ * STEP_SAMPLES samples for each side. True when a waveform started in this
+ * step. */
+bool player_render(const uint8_t travel[SIDES], uint8_t out[SIDES][STEP_SAMPLES]);
 
 #endif

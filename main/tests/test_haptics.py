@@ -106,8 +106,9 @@ def check_triggers(fw):
     fw.call(sym("player_load"), 0, BUFFER)
 
     def render(position):
-        changed = fw.call(sym("player_render"), position, 0, BUFFER, BUFFER + 2, BUFFER + 4, BUFFER + 6)
-        assert fw.cpu.mem_read(BUFFER + 2, 6) == b"\x80" * 6
+        fw.cpu.mem_write(BUFFER + 4, bytes((position, 0)))
+        changed = fw.call(sym("player_render"), BUFFER + 4, BUFFER)
+        assert fw.cpu.mem_read(BUFFER + 2, 2) == b"\x80" * 2
         return changed, list(fw.cpu.mem_read(BUFFER, 2))
 
     assert render(0) == (0, [128, 128])
@@ -222,11 +223,10 @@ def check_trigger_output(fw):
     fw.stub(sym("stop_triggers"), lambda: writes.append("stop"), 0)
     fw.stub(sym("trigger_sample"), lambda l, r: writes.append((l, r)), 2)
 
-    def render(lt, rt, l_out, r_out, grip_l, grip_r):
-        assert (lt, rt) == (255, 245)
+    def render(travel, out):
+        assert fw.cpu.mem_read(travel, 2) == bytes((255, 245))
         writes.append("render")
-        fw.cpu.mem_write(l_out, bytes((28, 228)))
-        fw.cpu.mem_write(r_out, bytes((228, 28)))
+        fw.cpu.mem_write(out, bytes((28, 228, 228, 28)))
         return started
 
     def duty(side, left, right, travel, threshold):
@@ -243,7 +243,7 @@ def check_trigger_output(fw):
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])
 
-    fw.stub(sym("player_render"), render, 6)
+    fw.stub(sym("player_render"), render, 2)
     fw.stub(sym("trigger_duty"), duty, 5)
     fw.stub(sym("filter_duty"), lambda side, level: level + 2, 2)
     fw.stub(sym("drive_trigger"), lambda side, level: writes.append(("drive", side, level)), 2)

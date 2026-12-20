@@ -1,25 +1,47 @@
 /* Plays a trigger program: a waveform when the trigger passes a point of its
  * travel, once or for as long as it is held there. */
 #include "haptics/player.h"
+#include "haptics/units.h"
 #include "haptics/waveforms.h"
 #include "base/util.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
-enum { IDLE, PLAYING, GAP };
+typedef enum {
+    IDLE,    /* nothing plays */
+    PLAYING, /* active is being played from index */
+    GAP      /* a sustained program waits remaining steps to play again */
+} PlayerState;
 
+enum {
+    NO_TRAVEL = 255, /* Player.previous before the first step after a load or a reset */
+    REST_TRAVEL = 5  /* at or below this travel a trigger is at rest and its player stops */
+};
+
+/* One trigger's player. player_load() writes the program, the steps of
+ * player_render() the rest. */
 typedef struct {
-    uint8_t press, release, sustained, gap;
+    /* The program. */
+    uint8_t press, release, gap;
+    bool sustained;
     uint8_t gain, start_gain, end_gain;
-    const Waveform *down, *up, *active;
-    uint8_t state;
+    const Waveform *down, *up; /* NULL for an index the program has no waveform for */
+    /* What plays now. */
+    const Waveform *active;
+    PlayerState state;
     uint16_t index, remaining;
-    uint8_t previous, pressed, level, engaged;
-} Playback;
+    uint8_t level;    /* the gain the samples of active are scaled by */
+    uint8_t previous; /* the travel one step ago, for the crossings of a one-shot program */
+    bool pressed;     /* a one-shot program went down past press and not yet back up */
+    bool engaged;     /* player_latch() reports the trigger as held */
+} Player;
 
-static Playback players[2];
-static volatile uint8_t started;
+static struct {
+    Player side[SIDES];
+    /* A waveform began since the last player_render(), which clears it. */
+    volatile bool started;
+} player;
 
 static uint8_t scale(uint8_t level, uint8_t gain)
 {
@@ -36,7 +58,7 @@ static uint8_t clamp(int value)
     return (uint8_t)value;
 }
 
-static uint8_t interpolate(const Playback *p, uint8_t position)
+static uint8_t interpolate(const Player *p, uint8_t position)
 {
     uint16_t offset = position - p->press;
     uint16_t span = p->release - p->press;
@@ -46,14 +68,14 @@ static uint8_t interpolate(const Playback *p, uint8_t position)
 
 /* The gain runs from start_gain at the press point to end_gain at the release
  * point. A program without that span plays at start_gain. */
-static inline uint8_t gain_at(const Playback *p, uint8_t position)
+static inline uint8_t gain_at(const Player *p, uint8_t position)
 {
     if (p->release <= p->press)
         return p->start_gain;
     return interpolate(p, position);
 }
 
-static void play(Playback *p, const Waveform *waveform, uint8_t level)
+static void play(Player *p, const Waveform *waveform, uint8_t level)
 {
     p->active = waveform;
     p->state = PLAYING;
@@ -68,7 +90,7 @@ static const Waveform *nonempty(const Waveform *waveform)
     return waveform;
 }
 
-static void begin(Playback *p, const Waveform *waveform, uint8_t level)
+static void begin(Player *p, const Waveform *waveform, uint8_t level)
 {
     const Waveform *sample = waveform ? nonempty(waveform) : NULL;
     if (sample)
@@ -76,9 +98,9 @@ static void begin(Playback *p, const Waveform *waveform, uint8_t level)
 }
 
 /* One-shot programs play a separate sample at each threshold crossing. */
-static void update_edges(Playback *p, uint8_t position)
+static void update_edges(Player *p, uint8_t position)
 {
-    if (p->previous == 255) {
+    if (p->previous == NO_TRAVEL) {
         p->previous = position;
         return;
     }
@@ -86,17 +108,17 @@ static void update_edges(Playback *p, uint8_t position)
     p->previous = position;
     if (!p->pressed) {
         if (previous < p->press && position >= p->press) {
-            p->pressed = 1;
+            p->pressed = true;
             uint8_t value = scale(p->gain, p->start_gain);
-            started = 1;
+            player.started = true;
             begin(p, p->down, value);
             return;
         }
     } else {
         if (previous > p->release && position <= p->release) {
-            p->pressed = 0;
+            p->pressed = false;
             uint8_t value = scale(p->gain, p->end_gain);
-            started = 1;
+            player.started = true;
             begin(p, p->up, value);
             return;
         }
@@ -107,7 +129,7 @@ static void update_edges(Playback *p, uint8_t position)
     }
 }
 
-static uint8_t next_sample(Playback *p)
+static uint8_t next_sample(Player *p)
 {
     if (p->state != PLAYING || !p->active)
         return 128;
@@ -129,21 +151,21 @@ static uint8_t next_sample(Playback *p)
     return clamp(value);
 }
 
-static void stop(Playback *p)
+static void stop(Player *p)
 {
     p->state = IDLE;
     p->active = NULL;
     p->index = 0;
 }
 
-static void clear_loop(Playback *p)
+static void clear_loop(Player *p)
 {
     stop(p);
     p->remaining = 0;
 }
 
 /* A zero result restarts the sample. Outside a gap there is no countdown. */
-static int tick_gap(Playback *p)
+static int tick_gap(Player *p)
 {
     if (p->state != GAP)
         return -1;
@@ -152,13 +174,13 @@ static int tick_gap(Playback *p)
     return p->remaining;
 }
 
-static inline void play_loop(Playback *p, const Waveform *waveform, uint8_t position, int state,
+static inline void play_loop(Player *p, const Waveform *waveform, uint8_t position, int state,
                              int released)
 {
     if (released > 0) {
         clear_loop(p);
     } else if (state < PLAYING || tick_gap(p) == 0) {
-        started = 1;
+        player.started = true;
         play(p, waveform, scale(gain_at(p, position), p->gain));
     }
 }
@@ -172,7 +194,7 @@ static int below_press(uint8_t position, uint8_t press)
 
 /* Sustained programs use press and release as an inclusive interval.
  * Re-sample the gain when each gap expires. */
-static void update_loop(Playback *p, uint8_t position)
+static void update_loop(Player *p, uint8_t position)
 {
     const Waveform *sample = p->down ? nonempty(p->down) : NULL;
     if (!sample || below_press(position, p->press))
@@ -183,23 +205,23 @@ static void update_loop(Playback *p, uint8_t position)
 
 void player_init(void)
 {
-    Playback player;
-    memset(&player, 0, sizeof player);
-    player.previous = 255;
-    players[0] = player;
-    players[1] = player;
+    Player fresh;
+    memset(&fresh, 0, sizeof fresh);
+    fresh.previous = NO_TRAVEL;
+    player.side[LEFT] = fresh;
+    player.side[RIGHT] = fresh;
 }
 
 /* Not inlined: the emulator tests put their own in its place under
  * player_select(). */
 __attribute__((noinline)) void player_load(uint8_t side, const TriggerProgram *program)
 {
-    if (side > 1 || !program)
+    if (side >= SIDES || !program)
         return;
-    Playback *p = &players[side];
+    Player *p = &player.side[side];
     p->press = program->press;
     p->release = program->release;
-    p->sustained = program->sustained;
+    p->sustained = program->sustained != 0;
     p->gap = program->gap;
     p->gain = program->gain;
     p->start_gain = program->start_gain;
@@ -210,48 +232,48 @@ __attribute__((noinline)) void player_load(uint8_t side, const TriggerProgram *p
     p->state = IDLE;
     p->index = 0;
     p->remaining = 0;
-    p->previous = 255;
-    p->pressed = 0;
-    p->level = 64;
+    p->previous = NO_TRAVEL;
+    p->pressed = false;
+    p->level = GAIN_UNITY;
 }
 
 uint8_t player_latch(uint8_t side, uint8_t value)
 {
-    if (side > 1)
+    if (side >= SIDES)
         return value;
-    Playback *p = &players[side];
+    Player *p = &player.side[side];
     if (!p->press && !p->release)
         return value;
     if (!p->engaged) {
         if (value < p->press)
             return 0;
-        p->engaged = 1;
+        p->engaged = true;
         return 255;
     }
     uint8_t release = p->release;
     if (!release || release >= p->press) {
-        if (p->press <= 10)
+        if (p->press <= RELEASE_HYSTERESIS)
             return 255;
-        release = p->press - 10;
+        release = p->press - RELEASE_HYSTERESIS;
     }
     if (value >= release)
         return 255;
-    p->engaged = 0;
+    p->engaged = false;
     return 0;
 }
 
 void player_reset(uint8_t side)
 {
-    if (side > 1)
+    if (side >= SIDES)
         return;
-    Playback *p = &players[side];
+    Player *p = &player.side[side];
     clear_loop(p);
-    p->previous = 255;
-    p->pressed = 0;
-    p->engaged = 0;
+    p->previous = NO_TRAVEL;
+    p->pressed = false;
+    p->engaged = false;
 }
 
-static inline void update_player(Playback *p, uint8_t position)
+static inline void update_player(Player *p, uint8_t position)
 {
     if (p->sustained) {
         update_loop(p, position);
@@ -261,23 +283,20 @@ static inline void update_player(Playback *p, uint8_t position)
     }
 }
 
-uint8_t player_render(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out, uint8_t *left_out,
-                      uint8_t *right_out)
+bool player_render(const uint8_t travel[SIDES], uint8_t out[SIDES][STEP_SAMPLES])
 {
-    if (lt <= 5)
-        stop(&players[0]);
-    if (rt <= 5)
-        stop(&players[1]);
-    update_player(&players[0], lt);
-    update_player(&players[1], rt);
-    for (unsigned i = 0; i < 2; ++i) {
-        lt_out[i] = next_sample(&players[0]);
-        rt_out[i] = next_sample(&players[1]);
-        left_out[i] = 128;
-        right_out[i] = 128;
+    for (Side side = LEFT; side < SIDES; ++side) {
+        if (travel[side] <= REST_TRAVEL)
+            stop(&player.side[side]);
     }
-    uint8_t result = started;
-    started = 0;
+    for (Side side = LEFT; side < SIDES; ++side)
+        update_player(&player.side[side], travel[side]);
+    for (unsigned i = 0; i < STEP_SAMPLES; ++i) {
+        for (Side side = LEFT; side < SIDES; ++side)
+            out[side][i] = next_sample(&player.side[side]);
+    }
+    bool result = player.started;
+    player.started = false;
     return result;
 }
 
