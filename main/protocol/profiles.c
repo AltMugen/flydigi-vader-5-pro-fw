@@ -22,7 +22,18 @@ enum {
 enum { PAGE_SIZE = REPORT_SIZE - 12 };
 /* The first payload byte of PROFILE_READ and of PROFILE_WRITE. */
 enum { READ_PAGE, READ_DIGEST };
-enum { BEGIN, WRITE, COMMIT, ABORT, BEGIN_DELTA = 0x10, SPLICE };
+enum {
+    BEGIN,
+    WRITE,
+    COMMIT,
+    ABORT,
+    BEGIN_DELTA = 0x10,
+    SPLICE,
+    NO_OPERATION = 0x100 /* not a byte: stands for an empty payload */
+};
+
+/* What set_snapshot() is told to wait before a committed block goes to flash. */
+enum { SAVE_DELAY = 10000 };
 
 /* 7.2.2.8 keeps the zero-initialized transfer buffers above the stack. */
 #define PROFILE_BUFFER __attribute__((section(".profiles")))
@@ -282,113 +293,162 @@ _Static_assert(sizeof(BeginRequest) == 8 && sizeof(ChunkRequest) == 4 &&
                    sizeof(CommitRequest) == 7,
                "profile write requests");
 
+/* Starts a transfer that sends the whole block in chunks. */
+static int begin_upload(const BeginRequest *request, uint8_t *reply)
+{
+    unsigned length = request->size;
+    uint32_t crc = request->crc;
+    uint8_t kind = request->kind;
+    if (!valid_transfer(kind, length))
+        return fail_upload(BEGIN, 1, kind, 0, 0, reply);
+    upload.mode = UPLOAD_FULL;
+    upload.kind = kind;
+    upload.used = 0;
+    upload.expected_size = length;
+    upload.expected_crc = crc;
+    memset(upload.data, 0, length);
+    trace_log("mbx U A4full r%u len=%u", kind, length);
+    profile_ack(BEGIN, 0, kind, length, crc, reply);
+    return REPORT_SIZE;
+}
+
+/* Chunks may come in any order. A count larger than the payload is cut to
+ * what arrived. */
+static int write_chunk(const ChunkRequest *request, uint8_t size, uint8_t *reply)
+{
+    uint16_t offset = request->offset;
+    uint8_t available = size - sizeof(ChunkRequest);
+    uint8_t count = request->count < available ? request->count : available;
+    if ((unsigned)offset + count > upload.expected_size ||
+        (unsigned)offset + count > sizeof(upload.data))
+        return fail_upload(WRITE, 2, upload.kind, upload.used, 0, reply);
+    if (count)
+        memcpy(upload.data + offset, request->bytes, count);
+    uint16_t end = offset + count;
+    if (end > upload.used)
+        upload.used = end;
+    profile_ack(WRITE, 0, upload.kind, upload.used, 0, reply);
+    return REPORT_SIZE;
+}
+
+/* Starts a transfer that edits the current mapping in place. The host names
+ * the size and CRC of the block it started from, and the transfer is turned
+ * down when the controller holds something else. */
+static int begin_delta(const DeltaRequest *request, uint8_t *reply)
+{
+    uint8_t kind = request->kind;
+    uint16_t base_size = request->base_size;
+    uint32_t base_crc = request->base_crc;
+    uint16_t length = request->size;
+    uint32_t crc = request->crc;
+    if (kind != CURRENT_MAPPING || !length || length > sizeof(upload.data))
+        return fail_upload(BEGIN_DELTA, 1, kind, 0, 0, reply);
+    uint16_t current = get_snapshot(kind, upload.data, sizeof(upload.data));
+    uint32_t actual = crc32(upload.data, current);
+    if (!current || base_size != current || base_crc != actual)
+        return fail_upload(BEGIN_DELTA, 1, kind, current, actual, reply);
+    upload.mode = UPLOAD_DELTA;
+    upload.kind = kind;
+    upload.used = base_size;
+    upload.expected_size = length;
+    upload.expected_crc = crc;
+    trace_log("mbx U A4delta r%u %u>%u", kind, base_size, length);
+    profile_ack(BEGIN_DELTA, 0, kind, base_size, base_crc, reply);
+    return REPORT_SIZE;
+}
+
+/* Puts count new bytes in place of remove bytes at offset, in a buffer that
+ * holds *used bytes, and moves the tail to fit. Returns false and changes
+ * nothing when the cut reaches past the end or the result is over capacity. */
+static bool splice_bytes(uint8_t *buffer, uint16_t *used, uint16_t capacity, uint16_t offset,
+                         uint16_t remove, const uint8_t *insert, uint8_t count)
+{
+    if (offset > *used || remove > (uint16_t)(*used - offset))
+        return false;
+    uint16_t length = *used - remove + count;
+    if (length > capacity)
+        return false;
+    uint16_t from = offset + remove;
+    uint16_t to = offset + count;
+    memmove(buffer + to, buffer + from, *used - from);
+    if (count)
+        memcpy(buffer + offset, insert, count);
+    *used = length;
+    return true;
+}
+
+/* A count larger than the payload is cut to what arrived, as in a chunk. */
+static int splice(const SpliceRequest *request, uint8_t size, uint8_t *reply)
+{
+    uint8_t available = size - sizeof(SpliceRequest);
+    uint8_t count = request->count < available ? request->count : available;
+    if (!splice_bytes(upload.data, &upload.used, sizeof(upload.data), request->offset,
+                      request->remove, request->bytes, count))
+        return fail_upload(SPLICE, 2, upload.kind, upload.used, 0, reply);
+    ProfileReply *ack = start_reply(reply, PROFILE_WRITE, SPLICE, 0, upload.kind, upload.used);
+    ack->sum.offset = request->offset;
+    finish_frame(reply);
+    return REPORT_SIZE;
+}
+
+/* The host repeats the size and CRC it announced. The block is applied only
+ * when they also match what the buffer holds now. */
+static int commit_upload(const CommitRequest *request, uint8_t *reply)
+{
+    uint16_t length = request->size;
+    uint32_t crc = request->crc;
+    uint32_t actual = crc32(upload.data, upload.used);
+    uint8_t kind = upload.kind;
+    if (length != upload.expected_size || crc != upload.expected_crc || length != upload.used ||
+        crc != actual)
+        return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
+    if (set_snapshot(kind, upload.data, length, SAVE_DELAY))
+        return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
+    upload.mode = UPLOAD_IDLE;
+    profile_ack(COMMIT, 0, kind, length, crc, reply);
+    return REPORT_SIZE;
+}
+
+static int abort_upload(uint8_t *reply)
+{
+    upload.mode = UPLOAD_IDLE;
+    profile_ack(ABORT, 0, 0, 0, 0, reply);
+    return REPORT_SIZE;
+}
+
+/* Every operation has one payload size or a smallest one, and a chunk, a
+ * splice and a commit need a transfer of the right mode. A request that does
+ * not fit is answered as a bad length and leaves the transfer as it was. */
 static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (size == sizeof(BeginRequest) && data[0] == BEGIN) {
-        const BeginRequest *request = (const BeginRequest *)data;
-        unsigned length = request->size;
-        uint32_t crc = request->crc;
-        uint8_t kind = request->kind;
-        if (!valid_transfer(kind, length))
-            return fail_upload(BEGIN, 1, kind, 0, 0, reply);
-        upload.mode = UPLOAD_FULL;
-        upload.kind = kind;
-        upload.used = 0;
-        upload.expected_size = length;
-        upload.expected_crc = crc;
-        memset(upload.data, 0, length);
-        trace_log("mbx U A4full r%u len=%u", kind, length);
-        profile_ack(BEGIN, 0, kind, length, crc, reply);
-        return REPORT_SIZE;
-    }
-
-    if (upload.mode == UPLOAD_FULL && size >= sizeof(ChunkRequest) && data[0] == WRITE) {
-        const ChunkRequest *request = (const ChunkRequest *)data;
-        uint16_t offset = request->offset;
-        uint8_t available = size - sizeof(ChunkRequest);
-        uint8_t count = request->count < available ? request->count : available;
-        if ((unsigned)offset + count > upload.expected_size ||
-            (unsigned)offset + count > sizeof(upload.data))
-            return fail_upload(WRITE, 2, upload.kind, upload.used, 0, reply);
-        if (count)
-            memcpy(upload.data + offset, request->bytes, count);
-        uint16_t end = offset + count;
-        uint16_t previous = upload.used;
-        if (end > previous)
-            upload.used = end;
-        profile_ack(WRITE, 0, upload.kind, upload.used, 0, reply);
-        return REPORT_SIZE;
-    }
-
-    if (size == sizeof(DeltaRequest) && data[0] == BEGIN_DELTA) {
-        const DeltaRequest *request = (const DeltaRequest *)data;
-        uint8_t kind = request->kind;
-        uint16_t base_size = request->base_size;
-        uint32_t base_crc = request->base_crc;
-        uint16_t length = request->size;
-        uint32_t crc = request->crc;
-        if (kind != CURRENT_MAPPING || !length || length > sizeof(upload.data))
-            return fail_upload(BEGIN_DELTA, 1, kind, 0, 0, reply);
-        uint16_t n = get_snapshot(kind, upload.data, sizeof(upload.data));
-        uint32_t actual = crc32(upload.data, n);
-        if (!n || base_size != n || base_crc != actual)
-            return fail_upload(BEGIN_DELTA, 1, kind, n, actual, reply);
-        upload.mode = UPLOAD_DELTA;
-        upload.kind = kind;
-        upload.used = base_size;
-        upload.expected_size = length;
-        upload.expected_crc = crc;
-        trace_log("mbx U A4delta r%u %u>%u", kind, base_size, length);
-        profile_ack(BEGIN_DELTA, 0, kind, base_size, base_crc, reply);
-        return REPORT_SIZE;
-    }
-
-    if (upload.mode == UPLOAD_DELTA && size >= sizeof(SpliceRequest) && data[0] == SPLICE) {
-        const SpliceRequest *request = (const SpliceRequest *)data;
-        uint16_t offset = request->offset;
-        uint16_t remove = request->remove;
-        uint8_t available = size - sizeof(SpliceRequest);
-        uint8_t insert = request->count < available ? request->count : available;
-        uint8_t kind = upload.kind;
-        if (offset > upload.used || remove > (uint16_t)(upload.used - offset))
-            return fail_upload(SPLICE, 2, kind, upload.used, 0, reply);
-        uint16_t length = upload.used - remove + insert;
-        if (length > sizeof(upload.data))
-            return fail_upload(SPLICE, 2, kind, upload.used, 0, reply);
-        uint16_t from = offset + remove;
-        uint16_t to = offset + insert;
-        uint16_t tail = upload.used - from;
-        memmove(upload.data + to, upload.data + from, tail);
-        if (insert)
-            memcpy(upload.data + offset, request->bytes, insert);
-        upload.used = length;
-        profile_ack(SPLICE, 0, kind, upload.used, 0, reply);
-        ((ProfileReply *)reply)->sum.offset = offset;
-        finish_frame(reply);
-        return REPORT_SIZE;
-    }
-
-    if ((upload.mode == UPLOAD_FULL || upload.mode == UPLOAD_DELTA) &&
-        size == sizeof(CommitRequest) && data[0] == COMMIT) {
-        const CommitRequest *request = (const CommitRequest *)data;
-        uint16_t length = request->size;
-        uint32_t crc = request->crc;
-        uint32_t actual = crc32(upload.data, upload.used);
-        uint8_t kind = upload.kind;
-        if (length != upload.expected_size || crc != upload.expected_crc || length != upload.used ||
-            crc != actual)
-            return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
-        if (set_snapshot(kind, upload.data, length, 10000))
-            return fail_upload(COMMIT, 4, kind, upload.used, actual, reply);
-        upload.mode = UPLOAD_IDLE;
-        profile_ack(COMMIT, 0, kind, length, crc, reply);
-        return REPORT_SIZE;
-    }
-
-    if (size == 1 && data[0] == ABORT) {
-        upload.mode = UPLOAD_IDLE;
-        profile_ack(ABORT, 0, 0, 0, 0, reply);
-        return REPORT_SIZE;
+    switch (size ? data[0] : NO_OPERATION) {
+        case BEGIN:
+            if (size == sizeof(BeginRequest))
+                return begin_upload((const BeginRequest *)data, reply);
+            break;
+        case WRITE:
+            if (upload.mode == UPLOAD_FULL && size >= sizeof(ChunkRequest))
+                return write_chunk((const ChunkRequest *)data, size, reply);
+            break;
+        case BEGIN_DELTA:
+            if (size == sizeof(DeltaRequest))
+                return begin_delta((const DeltaRequest *)data, reply);
+            break;
+        case SPLICE:
+            if (upload.mode == UPLOAD_DELTA && size >= sizeof(SpliceRequest))
+                return splice((const SpliceRequest *)data, size, reply);
+            break;
+        case COMMIT:
+            if ((upload.mode == UPLOAD_FULL || upload.mode == UPLOAD_DELTA) &&
+                size == sizeof(CommitRequest))
+                return commit_upload((const CommitRequest *)data, reply);
+            break;
+        case ABORT:
+            if (size == 1)
+                return abort_upload(reply);
+            break;
+        default:
+            break;
     }
     build_reply(PROFILE_WRITE, 2, NULL, 0, reply);
     return REPORT_SIZE;
