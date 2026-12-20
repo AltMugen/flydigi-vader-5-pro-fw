@@ -1,4 +1,5 @@
 #include "storage/records.h"
+#include "storage/keys.h"
 #include <easyflash.h>
 #include <stdbool.h>
 #include <string.h>

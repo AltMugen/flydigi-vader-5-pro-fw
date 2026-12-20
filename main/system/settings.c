@@ -1,4 +1,5 @@
 #include "system/settings.h"
+#include "storage/keys.h"
 #include "system/change_queue.h"
 #include "system/companion_power.h"
 #include "system/connection_mode.h"

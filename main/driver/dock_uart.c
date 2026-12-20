@@ -1,6 +1,6 @@
 #include "driver/dock_uart.h"
+#include "base/clock.h"
 #include "base/wire.h"
-#include "driver/delay.h"
 #include "driver/irq.h"
 #include "driver/uart.h"
 #include "driver/uart_dma.h"

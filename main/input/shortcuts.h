@@ -1,7 +1,6 @@
 #ifndef MAIN_SHORTCUTS_H
 #define MAIN_SHORTCUTS_H
 
-#include "base/buttons.h"
 #include "base/frame.h"
 #include "input/remap.h"
 #include <stdbool.h>

@@ -3,6 +3,7 @@
 #include "lighting/record.h"
 #include "lighting/presets.h"
 #include "profile/defaults.h"
+#include "storage/keys.h"
 #include "storage/records.h"
 #include "system/device.h"
 #include <stdbool.h>

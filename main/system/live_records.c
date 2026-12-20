@@ -11,6 +11,7 @@
 #include "profile/records.h"
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
+#include "storage/keys.h"
 #include "storage/records.h"
 #include "system/device.h"
 #include "system/settings.h"

@@ -1,4 +1,5 @@
 #include "system/boot.h"
+#include "base/clock.h"
 #include "system/device.h"
 #include "system/factory.h"
 #include "system/power_state.h"

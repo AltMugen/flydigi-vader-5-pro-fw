@@ -1,4 +1,5 @@
 #include "driver/delay.h"
+#include "base/clock.h"
 #include <misc.h>
 
 static struct {

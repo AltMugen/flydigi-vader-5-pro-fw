@@ -1,8 +1,8 @@
 #ifndef MAIN_RECORDS_H
 #define MAIN_RECORDS_H
 
-#include "storage/keys.h"
 #include <stdbool.h>
+#include <stdint.h>
 
 typedef enum {
     KEY_STICKS = 1,

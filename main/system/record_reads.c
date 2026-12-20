@@ -7,6 +7,7 @@
 #include "profile/cache.h"
 #include "profile/defaults.h"
 #include "profile/live_lighting.h"
+#include "storage/keys.h"
 #include "storage/records.h"
 #include "system/device.h"
 #include "system/live_records.h"

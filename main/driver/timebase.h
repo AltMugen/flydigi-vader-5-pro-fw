@@ -1,8 +1,6 @@
 #ifndef MAIN_TIMEBASE_H
 #define MAIN_TIMEBASE_H
 
-/* ticks(), which timebase.c provides for every layer. */
-#include "base/clock.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -31,7 +29,7 @@ typedef struct {
     uint16_t phase;
 } Timebase;
 
-/* Starts the 1 kHz interrupt, which ticks() needs as well. */
+/* Starts the 1 kHz interrupt, which ticks() of base/clock.h needs as well. */
 void timebase_init(void);
 /* The milliseconds since the last call, and starts counting again from 0. One
  * that ends between the read and the clear is not counted. */

@@ -1,9 +1,7 @@
 #ifndef MAIN_DELAY_H
 #define MAIN_DELAY_H
 
-/* delay_ms(), which delay.c provides for every layer. */
-#include "base/clock.h"
-
+/* Prepares delay_ms(), which base/clock.h declares for every layer. */
 void delay_init(void);
 
 #endif

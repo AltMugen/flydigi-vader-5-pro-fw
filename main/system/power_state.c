@@ -1,4 +1,5 @@
 #include "system/power_state.h"
+#include "base/clock.h"
 #include "system/battery_state.h"
 #include "system/mode_switch.h"
 #include "system/modes.h"
@@ -8,7 +9,6 @@
 #include "system/sleep_policy.h"
 #include "system/status.h"
 #include "system/transitions.h"
-#include "driver/delay.h"
 #include "driver/power_pins.h"
 #include "driver/pwm.h"
 #include "driver/timebase.h"

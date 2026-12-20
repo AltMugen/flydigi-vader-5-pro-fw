@@ -1,4 +1,5 @@
 /* Chord and remapping detection, built for and run on the build machine. */
+#include "base/buttons.h"
 #include "input/shortcuts.h"
 #include <assert.h>
 #include <stdio.h>

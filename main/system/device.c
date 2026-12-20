@@ -1,4 +1,5 @@
 #include "system/device.h"
+#include "storage/keys.h"
 #include "system/settings.h"
 #include "base/bytes.h"
 #include "driver/hardware.h"
