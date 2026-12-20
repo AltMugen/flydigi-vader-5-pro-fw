@@ -85,6 +85,14 @@ def check_validation(fw):
     assert not valid(layer(0, zones=zones()))
     for invalid in (zones(low=100), zones(mode=3), zones(sector=8), zones(action=bytes([20, 0, 0, 0]))):
         assert not valid(layer(0, macros=[macro()], zones=invalid))
+    for count in (0, 6):
+        assert not valid(layer(0, [bytes([23, count, 0, 0]) + (b"\x06" + button) * count]))
+    assert valid(layer(0, [bytes([23, 5, 0, 0]) + (b"\x06" + button) * 5]))
+    for invalid in (bytes([2, 0, 0, 0]), bytes([0, 0, 0, 2]), bytes([1, 0, 0, 0, 0]),
+                    bytes([1, 5]) + (bytes([0, 100]) + button) * 5 + bytes(3),
+                    bytes([0, 0, 1, 2, 0]) + bytes(56) + bytes(1),
+                    bytes([0, 0, 1, 2, 9]) + (bytes([0, 100, 0]) + button) * 8 + bytes(1)):
+        assert not valid(layer(0, zones=invalid))
     second = layer(1, macros=[macro()], zones=zones())
     assert valid(first, second)
     # The decoder expects at least one byte after the final axis.
