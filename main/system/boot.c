@@ -23,6 +23,7 @@
 #include "haptics/engine.h"
 #include "haptics/motor.h"
 #include "input/calibration.h"
+#include "input/activity.h"
 #include "input/inputs.h"
 #include "input/shortcuts.h"
 #include "display/link.h"
@@ -111,6 +112,7 @@ void services_init(void)
     mapping_init();
     input_filters_init();
     calibration_init();
+    activity_init();
     shortcuts_init();
     protocol_init();
     device_init();

@@ -37,7 +37,6 @@ void calibration_init(void)
     gyro_reset(&axis_state.gyro);
     axis_state.gyro_saved = false;
     calibration_session_init();
-    axis_state.buttons_seen = false;
 
     const StickRecord *stick = stick_record();
     if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {

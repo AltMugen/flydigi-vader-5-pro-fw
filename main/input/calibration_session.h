@@ -70,10 +70,6 @@ typedef struct {
     TriggerGuard guard;
     TriggerStops stops;
     bool gyro_saved; /* the first bias learned at rest has been saved */
-    /* The buttons of the previous sample, to tell activity by a change, and
-     * whether there was a previous sample. */
-    uint32_t previous_buttons;
-    bool buttons_seen;
 } AxisState;
 
 extern AxisState axis_state;

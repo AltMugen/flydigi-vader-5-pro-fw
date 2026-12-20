@@ -1,4 +1,5 @@
 #include "input/calibration_session.h"
+#include "input/activity.h"
 #include "input/calibration.h"
 #include "input/inputs.h"
 #include "input/magnet_compensation.h"
@@ -366,32 +367,6 @@ static inline bool process_motion(Inputs *inputs, uint16_t ms)
     return gyro_ready(&axis_state.gyro);
 }
 
-static inline uint16_t axis_distance(int16_t value)
-{
-    uint16_t magnitude = value;
-    if (value < 0)
-        magnitude = -magnitude;
-    return magnitude;
-}
-
-static inline bool detect_activity(const Controls *out)
-{
-    if (out->buttons_valid) {
-        uint32_t buttons = out->buttons.mask;
-        if (!axis_state.buttons_seen || buttons != axis_state.previous_buttons) {
-            axis_state.previous_buttons = buttons;
-            axis_state.buttons_seen = true;
-            return true;
-        }
-    }
-    if (out->axes_valid) {
-        if (axis_distance(out->sticks[0]) > 24576 || axis_distance(out->sticks[1]) > 24576 ||
-            axis_distance(out->sticks[2]) > 24576 || axis_distance(out->sticks[3]) > 24576)
-            return true;
-    }
-    return false;
-}
-
 static inline void update_coverage(uint16_t ms)
 {
     if (session.remaining_ms <= ms) {
@@ -438,7 +413,7 @@ RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs, const CalibrationO
         if (inputs->axes_valid)
             process_axes(inputs, ms, options);
         inputs->controls.imu_valid = inputs->imu_valid ? process_motion(inputs, ms) : 0;
-        inputs->changed = detect_activity(&inputs->controls);
+        inputs->changed = activity_detect(&inputs->controls);
     }
 
     if (session.mode != CAL_IDLE)
