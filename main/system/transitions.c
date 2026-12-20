@@ -8,17 +8,18 @@ typedef struct {
     Notify *finish;
 } Transition;
 
+/* A step left out is one the state does not need: nothing is called, and a
+ * missing check passes. */
 static const Transition transitions[STATE_COUNT] = {
-    {0},
-    {prepare_boot, start_boot, leave_boot, finish_boot},
-    {prepare_factory, start_factory, leave_factory, finish_factory},
-    {prepare_sequence, start_sequence, leave_sequence, finish_sequence},
-    {prepare_sleep, start_sleep, leave_sleep, finish_sleep},
-    {prepare_ready, start_ready, leave_ready, finish_ready},
-    {prepare_run, start_run, leave_run, finish_run},
-    {prepare_run, start_run, leave_run, finish_run},
-    {prepare_companion, start_io, leave_io, finish_run},
-    {prepare_raw, start_io, leave_io, finish_run},
+    [STATE_BOOT] = {.prepare = prepare_boot, .start = start_boot, .finish = finish_boot},
+    [STATE_FACTORY] = {.start = start_factory, .finish = finish_factory},
+    [STATE_SEQUENCE] = {.finish = finish_sequence},
+    [STATE_SLEEP] = {.finish = finish_sleep},
+    [STATE_READY] = {.finish = finish_ready},
+    [STATE_RUN] = {.start = start_run, .leave = leave_run, .finish = finish_run},
+    [STATE_RUN_ALT] = {.start = start_run, .leave = leave_run, .finish = finish_run},
+    [STATE_COMPANION] = {.start = start_io, .leave = leave_io, .finish = finish_run},
+    [STATE_RAW] = {.start = start_io, .leave = leave_io, .finish = finish_run},
 };
 
 int transition(RunState from, RunState to)

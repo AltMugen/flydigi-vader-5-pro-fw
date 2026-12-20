@@ -8,13 +8,6 @@
 #include "driver/pins.h"
 #include "haptics/pulse.h"
 
-int prepare_run(const DeviceStatus *s)
-{
-    return 1;
-}
-
-void leave_boot(const DeviceStatus *s) {}
-
 void finish_run(const DeviceStatus *s)
 {
     post_link_ready();
@@ -51,13 +44,6 @@ void leave_run(const DeviceStatus *s)
     if (s->power == DEVICE_STANDBY)
         return;
     select_output(0);
-}
-
-void leave_ready(const DeviceStatus *s) {}
-
-int prepare_ready(const DeviceStatus *s)
-{
-    return 1;
 }
 
 static int wired_mode(uint8_t mode, uint8_t transport)
@@ -111,52 +97,6 @@ int start_run(const DeviceStatus *s)
     transport_init();
     return 1;
 }
-
-int start_ready(const DeviceStatus *s)
-{
-    return 1;
-}
-
-int prepare_companion(const DeviceStatus *s)
-{
-    return 1;
-}
-
-int prepare_raw(const DeviceStatus *s)
-{
-    return 1;
-}
-
-int prepare_factory(const DeviceStatus *s)
-{
-    return 1;
-}
-
-int prepare_sequence(const DeviceStatus *s)
-{
-    return 1;
-}
-
-int start_sequence(const DeviceStatus *s)
-{
-    return 1;
-}
-
-int prepare_sleep(const DeviceStatus *s)
-{
-    return 1;
-}
-
-int start_sleep(const DeviceStatus *s)
-{
-    return 1;
-}
-
-void leave_sleep(const DeviceStatus *s) {}
-
-void leave_sequence(const DeviceStatus *s) {}
-
-void leave_factory(const DeviceStatus *s) {}
 
 void finish_sleep(const DeviceStatus *s)
 {
