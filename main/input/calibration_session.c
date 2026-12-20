@@ -77,7 +77,7 @@ static void begin_session(void)
     gyro_offsets(&axis_state.gyro, session.bias, session.accel);
     session.mode = CAL_USER;
     session.remaining_ms = CAL_TIMEOUT_MS;
-    calibration_indicate(1);
+    calibration_indicate(true);
     calibration_cue();
     trace_log("cal enter");
     queue_notice("CAL_BEGIN");
@@ -89,7 +89,7 @@ static void end_session(void)
 {
     session.mode = CAL_IDLE;
     session.remaining_ms = 0;
-    calibration_indicate(0);
+    calibration_indicate(false);
     calibration_cue();
 }
 
@@ -187,7 +187,7 @@ static inline void accept_factory(void)
 static inline void end_factory(void)
 {
     if (session.mode != CAL_FACTORY) {
-        calibration_factory_result(FACTORY_STATUS_NOT_RUNNING, FACTORY_ERROR_NONE, 0, 0, 0);
+        calibration_factory_result(FACTORY_STATUS_NOT_RUNNING, FACTORY_ERROR_NONE, 0, 0, false);
         return;
     }
 

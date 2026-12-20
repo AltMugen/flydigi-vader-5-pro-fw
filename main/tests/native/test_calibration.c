@@ -29,7 +29,7 @@ void publish_gyro(const GyroRecord *record)
     (void)record;
 }
 
-void calibration_indicate(uint8_t active)
+void calibration_indicate(bool active)
 {
     indicator = active;
 }
@@ -51,8 +51,8 @@ void calibration_save_gyro(const GyroRecord *record)
     ++gyro_saves;
 }
 
-void calibration_factory_result(uint8_t status, uint8_t error, uint8_t covered,
-                                uint8_t centered_axes, uint8_t gyro_ok)
+void calibration_factory_result(FactoryStatus status, uint8_t error, uint8_t covered,
+                                uint8_t centered_axes, bool gyro_ok)
 {
     (void)status, (void)error, (void)covered, (void)centered_axes, (void)gyro_ok;
     assert(!"no factory run in this test");

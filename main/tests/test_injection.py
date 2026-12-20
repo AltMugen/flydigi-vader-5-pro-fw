@@ -105,7 +105,7 @@ def check_lighting(fw):
     assert fw.call(sym("transition_busy")) == 1
     now += 1
     assert fw.call(sym("transition_busy")) == 0
-    fw.call(sym("mute_output"), 2)
+    fw.call(sym("mute_output"), 1)
     fw.call(sym("mute_output"), 0)
     assert forced == [0]
     for i, rgb in enumerate((0, 0x00ff00, 0xff0000, 0x0000ff, 0xffffff, 0)):

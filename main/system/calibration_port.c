@@ -6,7 +6,7 @@
 
 /* What input/calibration.h asks the rest of the firmware for. */
 
-void calibration_indicate(uint8_t active)
+void calibration_indicate(bool active)
 {
     indicate_calibration(active);
 }
@@ -27,8 +27,8 @@ void calibration_save_gyro(const GyroRecord *record)
     update_gyro(record);
 }
 
-void calibration_factory_result(uint8_t status, uint8_t error, uint8_t covered,
-                                uint8_t centered_axes, uint8_t gyro_ok)
+void calibration_factory_result(FactoryStatus status, uint8_t error, uint8_t covered,
+                                uint8_t centered_axes, bool gyro_ok)
 {
     signal_factory_result(status, error, covered, centered_axes, gyro_ok);
 }

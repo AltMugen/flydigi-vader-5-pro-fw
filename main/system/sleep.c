@@ -122,7 +122,7 @@ void request_sleep(void)
 void poll_sleep_button(bool held)
 {
     if (hold_poll(&sleep_state.button, held, ticks()) == HOLD_DONE) {
-        mute_output(1);
+        mute_output(true);
         set_board_power(false);
         delay_ms(BOARD_OFF_DELAY_MS);
         begin_sleep(SLEEP_USER);

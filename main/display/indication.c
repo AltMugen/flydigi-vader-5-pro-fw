@@ -185,14 +185,14 @@ bool transition_busy(void)
     return status.transition.locked && (int32_t)(ticks() - status.transition.deadline) < 0;
 }
 
-void indicate_calibration(uint8_t active)
+void indicate_calibration(bool active)
 {
-    status.calibration = active != 0;
+    status.calibration = active;
 }
 
-void mute_output(uint8_t muted)
+void mute_output(bool muted)
 {
-    status.muted = muted != 0;
+    status.muted = muted;
     if (muted)
         force_display(DISPLAY_OFF);
 }

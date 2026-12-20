@@ -16,7 +16,9 @@ static struct {
     bool factory;
     /* The outcome of the factory calibration, as signal_factory_result() got
      * it, kept until the frame goes out. */
-    uint8_t result, calibration_error, coverage, centered, gyro_calibrated;
+    FactoryStatus result;
+    uint8_t calibration_error, coverage, centered;
+    bool gyro_calibrated;
 } signals;
 
 void signal_pairing(void)
@@ -34,14 +36,14 @@ void signal_menu_home(void)
     signals.menu_home = true;
 }
 
-void signal_factory_result(uint8_t status, uint8_t error, uint8_t covered, uint8_t centered_axes,
-                           uint8_t gyro_ready)
+void signal_factory_result(FactoryStatus status, uint8_t error, uint8_t covered,
+                           uint8_t centered_axes, bool gyro_ok)
 {
     signals.result = status;
     signals.calibration_error = error;
     signals.coverage = covered;
     signals.centered = centered_axes;
-    signals.gyro_calibrated = gyro_ready;
+    signals.gyro_calibrated = gyro_ok;
     signals.factory = true;
 }
 
@@ -68,9 +70,10 @@ void process_signals(void)
                           signals.coverage,
                           signals.centered,
                           signals.gyro_calibrated};
-        uint8_t result = signals.result;
+        FactoryStatus result = signals.result;
+        bool ok = result == FACTORY_STATUS_OK;
         signals.factory = false;
-        build_reply(CMD_FACTORY, result, result ? NULL : data, result ? 0 : sizeof(data), frame);
+        build_reply(CMD_FACTORY, result, ok ? data : NULL, ok ? sizeof(data) : 0, frame);
         send_reply(frame);
     }
 }

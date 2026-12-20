@@ -43,7 +43,7 @@ void notify_mode_change(uint8_t mode)
     change.deadline = ticks() + DISPLAY_OFF_TIMEOUT_MS;
     change.display_sequence = start_display(DISPLAY_OFF);
     request_mode_switch(mode);
-    mute_output(1);
+    mute_output(true);
 }
 
 bool resume_pending(void)
