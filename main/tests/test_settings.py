@@ -244,7 +244,7 @@ def check_record_updates(fw):
             if key == 21:
                 assert fw.cpu.mem_read(config + field("Settings.slot"), 1) == b"\x04"
             if key == 30:
-                assert fw.cpu.mem_read(config, 1) == fw.cpu.mem_read(link, 1) == b"\x02"
+                assert fw.cpu.mem_read(config, 1) == fw.cpu.mem_read(link + field("DeviceStatus.mode"), 1) == b"\x02"
             expected.append((key, *queued(key), 70))
         assert events == expected
 
@@ -495,12 +495,12 @@ def check_updates(fw):
         for current in (1, 2, 5, 6):
             for value in range(256):
                 events.clear()
-                fw.cpu.mem_write(link, bytes([current]))
+                fw.cpu.mem_write(link + field("DeviceStatus.mode"), bytes([current]))
                 fw.cpu.mem_write(config, bytes([current]))
                 fw.call(request, value)
                 fw.call(update, 0)
                 wanted = {1: 1, 2: 2, 3: 1, 4: 2, 5: 5, 6: 6}.get(value, current)
-                assert fw.cpu.mem_read(link, 1)[0] == fw.cpu.mem_read(config, 1)[0] == wanted
+                assert fw.cpu.mem_read(link + field("DeviceStatus.mode"), 1)[0] == fw.cpu.mem_read(config, 1)[0] == wanted
                 persisted = request == sym("request_mode") and wanted != current
                 assert events == ([(30, bytes([wanted])), "restart"] if persisted else [])
 
@@ -602,12 +602,13 @@ def check_pairing(fw):
     fw.cpu.mem_write(states, bytes([0, 1, 255, 0]))
     fw.call(sym("init_pairing"))
     assert updates == [bytes([2, 1, 2, 0])]
-    assert fw.cpu.mem_read(live, 3) == bytes([5, 1, 0])
+    assert [fw.cpu.mem_read(live + field("DeviceStatus." + name), 1)[0]
+            for name in ("mode", "transport", "link")] == [5, 1, 0]
     fw.call(sym("init_pairing"))
     assert len(updates) == 1
     for mode in range(256):
         slot = {2: 0, 5: 1, 6: 2}.get(mode)
-        fw.cpu.mem_write(live, bytes([mode]))
+        fw.cpu.mem_write(live + field("DeviceStatus.mode"), bytes([mode]))
         for value in (0, 1, 2, 3, 255):
             fw.cpu.mem_write(states, bytes([value]) * 4)
             expected = 1 if slot is None else 2 if value in (0, 255) else value
