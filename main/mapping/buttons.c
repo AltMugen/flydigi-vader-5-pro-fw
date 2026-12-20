@@ -21,7 +21,7 @@ void reset_buttons(MappingRuntime *rt, const MappingConfig *config)
         rt->keys[i].since = 0;
         rt->keys[i].gesture = GESTURE_IDLE;
         rt->keys[i].edge = EDGE_IDLE;
-        rt->keys[i].down = 0;
+        rt->keys[i].down = false;
     }
 }
 

@@ -164,7 +164,7 @@ void stop_macro(MappingRuntime *rt, const MappingConfig *config, const MappingLa
         if (macro->mode == MACRO_REPEAT || macro->mode == MACRO_HOLD)
             cancel_player(rt, player, layer);
         else
-            player->stopping = 1;
+            player->stopping = true;
     }
 }
 

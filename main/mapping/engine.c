@@ -12,7 +12,7 @@
 /* What the engine runs with until a mapping is loaded. */
 enum { DEFAULT_VERSION = 5, DEFAULT_HOLD_MS = 300, DEFAULT_DOUBLE_MS = 200 };
 
-static uint8_t ready;
+static bool ready; /* engine_reset() has run; nothing steps or loads before it */
 
 /* Put the runtime, the configuration and the expanded layer back to what they
  * are before a mapping is loaded. engine_init() does this once; a test calls
@@ -28,7 +28,7 @@ void engine_reset(void)
     mapping_config.layer_count = 1;
     mapping_config.slot_count = 1;
     clear_layer();
-    ready = 1;
+    ready = true;
     reset_buttons(&runtime, &mapping_config);
     curves_init();
 }
@@ -203,9 +203,9 @@ int engine_process(MappingFrame *frame, uint16_t elapsed)
     return 0;
 }
 
-const MappingVersion mapping_version = {1, 10, "Oct 30 2026 17:00:56", "standard", 16, 4};
+static const MappingVersion version = {1, 10, "Oct 30 2026 17:00:56", "standard", 16, 4};
 
 const MappingVersion *engine_version(void)
 {
-    return &mapping_version;
+    return &version;
 }

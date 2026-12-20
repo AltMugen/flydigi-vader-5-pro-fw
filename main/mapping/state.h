@@ -39,15 +39,15 @@ typedef struct {
     uint32_t since;  /* when the current press or gesture began */
     uint8_t gesture; /* a Gesture from buttons.h */
     uint8_t edge;    /* an Edge from buttons.h */
-    uint8_t down;    /* the key as sampled */
-    uint8_t latched; /* a toggle binding is on */
+    bool down;       /* the key as sampled */
+    bool latched;    /* a toggle binding is on */
 } ButtonState;
 
 typedef struct {
     uint8_t id;
     uint8_t active; /* a PlayerState from macros.c */
     uint16_t elapsed;
-    _Bool stopping;
+    bool stopping;
     uint8_t source;
     uint32_t held;
     uint64_t owners;

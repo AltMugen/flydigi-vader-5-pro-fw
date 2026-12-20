@@ -51,15 +51,15 @@ uint8_t axis_ratio(int32_t x, int32_t y)
     return radius * 255 / INT16_MAX;
 }
 
-_Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
+bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
 {
     if (!x && !y)
-        return 0;
+        return false;
     if (sector >= 8 || mode >= 3)
-        return 0;
+        return false;
     const AngleRange *range = &direction_ranges[mode][sector];
     if (!range->start && !range->end && !range->wraps)
-        return 0;
+        return false;
 
     uint16_t ax = abs(x);
     uint16_t ay = abs(y);
@@ -117,5 +117,5 @@ _Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
             }
             break;
     }
-    return 0;
+    return false;
 }

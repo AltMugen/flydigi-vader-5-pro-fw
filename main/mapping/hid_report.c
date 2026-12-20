@@ -13,19 +13,25 @@ enum {
     SYSTEM_LAST = 112
 };
 
-static uint8_t last_modifiers, last_keys[REPORT_KEYS], last_mouse, last_system;
-static uint8_t last_media = UINT8_MAX;
+/* What the last reports carried, so that the next ones can release it.
+ * make_reports() and media_report() update it. */
+static struct {
+    uint8_t modifiers, keys[REPORT_KEYS];
+    uint8_t mouse; /* the mouse buttons, as a mask */
+    uint8_t media; /* the MediaResult.code, UINT8_MAX for none */
+    bool system;   /* the media key went out in the system report */
+} last = {.media = UINT8_MAX};
 
-static inline int pending_release(void)
+static inline bool pending_release(void)
 {
-    if (last_modifiers || last_keys[0] || last_keys[1] || last_keys[2] || last_mouse)
-        return 1;
-    return last_media != UINT8_MAX;
+    if (last.modifiers || last.keys[0] || last.keys[1] || last.keys[2] || last.mouse)
+        return true;
+    return last.media != UINT8_MAX;
 }
 
 static inline bool previous_keys(void)
 {
-    return last_modifiers || last_keys[0] || last_keys[1] || last_keys[2];
+    return last.modifiers || last.keys[0] || last.keys[1] || last.keys[2];
 }
 
 static inline int8_t clip_wheel(int wheel)
@@ -90,14 +96,14 @@ static inline uint8_t media_report(KeyboardMouse *out, const HeldOutputs *result
     }
 
     /* A release goes to the same report as the preceding press. */
-    if (!active && last_media != UINT8_MAX) {
-        if (last_system)
+    if (!active && last.media != UINT8_MAX) {
+        if (last.system)
             flags |= SYSTEM_CONTROL;
         else
             flags |= CONSUMER_CONTROL;
     }
-    last_media = current;
-    last_system = system_group;
+    last.media = current;
+    last.system = system_group;
     return flags;
 }
 
@@ -135,10 +141,10 @@ void make_reports(KeyboardMouse *out, const HeldOutputs *result)
             out->keys[0] = keys[0];
             out->keys[1] = keys[1];
             out->keys[2] = keys[2];
-            last_modifiers = modifiers;
-            last_keys[0] = keys[0];
-            last_keys[1] = keys[1];
-            last_keys[2] = keys[2];
+            last.modifiers = modifiers;
+            last.keys[0] = keys[0];
+            last.keys[1] = keys[1];
+            last.keys[2] = keys[2];
         }
 
         uint8_t buttons = mouse_buttons(result->mouse.raw_buttons);
@@ -155,13 +161,13 @@ void make_reports(KeyboardMouse *out, const HeldOutputs *result)
             dy += result->analog.move_y;
             wheel += result->analog.scroll;
         }
-        if (buttons || last_mouse || dx || dy || wheel) {
+        if (buttons || last.mouse || dx || dy || wheel) {
             flags |= MOUSE;
             out->dx = (int16_t)dx;
             out->dy = (int16_t)dy;
             out->wheel = clip_wheel(wheel);
         }
-        last_mouse = buttons;
+        last.mouse = buttons;
         flags |= media_report(out, result);
     }
     out->flags = flags;

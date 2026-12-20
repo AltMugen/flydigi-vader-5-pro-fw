@@ -69,7 +69,7 @@ void runtime_reset(MappingRuntime *rt)
     rt->changed = 0;
     for (unsigned i = 0; i < KEY_COUNT; ++i) {
         reset_button(&rt->keys[i]);
-        rt->keys[i].down = 0;
+        rt->keys[i].down = false;
         rt->holds[i] = 0;
     }
     memset(rt->key_refs, 0, sizeof rt->key_refs);

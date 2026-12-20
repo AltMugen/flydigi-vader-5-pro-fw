@@ -26,12 +26,12 @@ enum {
     RADIUS_MARGIN = 5 /* hysteresis of the filtered stick radius */
 };
 
-static inline _Bool needs_trigger(uint16_t value, const uint8_t *active)
+static inline bool needs_trigger(uint16_t value, const uint8_t *active)
 {
     /* Even a fully released trigger can still owe a release event. */
     if (value < TRIGGER_REST && !*active)
-        return 0;
-    return 1;
+        return false;
+    return true;
 }
 
 /* Up, down, left, right, then the four diagonals in eight-way mode. The

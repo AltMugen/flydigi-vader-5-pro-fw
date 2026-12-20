@@ -3,12 +3,23 @@
 #include "mapping/engine.h"
 #include "mapping/format.h"
 #include "base/trace.h"
+#include <stdbool.h>
 
-static uint8_t loaded;
+enum { REQUEST_SLOTS = 4 };
+
+typedef struct {
+    MappingRequest items[REQUEST_SLOTS];
+    uint8_t read, write, count;
+} RequestQueue;
+
+static struct {
+    bool loaded;        /* the engine holds a mapping; set by the first reload that succeeds */
+    RequestQueue queue; /* reloads asked for with mapping_enqueue(), until mapping_drain() */
+} mapping;
 
 void mapping_init(void)
 {
-    loaded = 0;
+    mapping.loaded = false;
     engine_init();
 }
 
@@ -30,22 +41,13 @@ void mapping_reload(const MappingRequest *request)
         trace_log("mbx Mp RlFail load");
         return;
     }
-    loaded = 1;
+    mapping.loaded = true;
 }
 
-enum { REQUEST_SLOTS = 4 };
-
-typedef struct {
-    MappingRequest items[REQUEST_SLOTS];
-    uint8_t read, write, count;
-} RequestQueue;
-
-static RequestQueue queue;
-
-static inline int enqueue(RequestQueue *q, const MappingRequest *request)
+static inline bool enqueue(RequestQueue *q, const MappingRequest *request)
 {
     if (q->count >= REQUEST_SLOTS)
-        return -1;
+        return false;
     MappingRequest *entry = q->items + q->write;
     entry->action = request->action;
     entry->slot = request->slot;
@@ -53,29 +55,29 @@ static inline int enqueue(RequestQueue *q, const MappingRequest *request)
     entry->size = request->size;
     q->write = (q->write + 1) % REQUEST_SLOTS;
     ++q->count;
-    return 0;
+    return true;
 }
 
 void mapping_enqueue(uint8_t slot, const uint8_t *record, uint16_t size)
 {
     MappingRequest request = {0, slot, record, size};
-    enqueue(&queue, &request);
+    enqueue(&mapping.queue, &request);
 }
 
-static inline int dequeue(RequestQueue *q, MappingRequest *request)
+static inline bool dequeue(RequestQueue *q, MappingRequest *request)
 {
     if (!q->count)
-        return -1;
+        return false;
     *request = q->items[q->read];
     q->read = (q->read + 1) % REQUEST_SLOTS;
     --q->count;
-    return 0;
+    return true;
 }
 
 void mapping_drain(void)
 {
     MappingRequest request;
-    while (dequeue(&queue, &request) == 0) {
+    while (dequeue(&mapping.queue, &request)) {
         if (!request.action)
             mapping_reload(&request);
     }
@@ -151,7 +153,7 @@ int apply_mapping(Controls *controls, uint16_t elapsed)
 void mapping_update(uint16_t elapsed, Inputs *inputs)
 {
     mapping_drain();
-    if (!loaded || !inputs)
+    if (!mapping.loaded || !inputs)
         return;
     FeedbackSources sources = {inputs->feedback_left, inputs->feedback_right,
                                inputs->companion.feedback.left, inputs->companion.feedback.right,

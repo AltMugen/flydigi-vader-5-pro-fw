@@ -55,7 +55,7 @@ void reset_actions(MappingRuntime *rt, const MappingConfig *config, FrameResult 
     for (int i = 0; i < KEY_COUNT; ++i) {
         ButtonState *key = &rt->keys[i];
         if (keep_down) {
-            uint8_t down = key->down;
+            bool down = key->down;
             reset_button(key);
             key->down = down;
         } else {
