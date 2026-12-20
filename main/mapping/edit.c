@@ -240,28 +240,26 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
 
     /* Preserve both spans when they slide in the same buffer. Move the
      * macros and zones first when shifting left, the tail first otherwise. */
-    if (!extras)
-        goto move_tail;
-    if (end > length)
-        return XMUL_TRUNCATED;
-    if (move_order(new_end, end) == EXTRAS_FIRST) {
-        memmove(data + new_start, data + start, extras);
-        goto move_tail;
+    if (!extras) {
+        memmove(data + new_end, data + end, rest);
+    } else {
+        if (end > length)
+            return XMUL_TRUNCATED;
+        if (move_order(new_end, end) == EXTRAS_FIRST) {
+            memmove(data + new_start, data + start, extras);
+            memmove(data + new_end, data + end, rest);
+        } else {
+            memmove(data + new_end, data + end, rest);
+            memmove(data + new_start, data + start, extras);
+        }
     }
-    memmove(data + new_end, data + end, rest);
-    memmove(data + new_start, data + start, extras);
 
-commit:
     header[2] = active;
     header[3] = 0;
     memcpy(data + XMUL_LAYERS, header, sizeof header);
     memcpy(data + XMUL_MAPPINGS, scratch, used);
     *size = new_size;
     return 0;
-
-move_tail:
-    memmove(data + new_end, data + end, rest);
-    goto commit;
 }
 
 int find_curves(const uint8_t *data, unsigned size, unsigned *result)

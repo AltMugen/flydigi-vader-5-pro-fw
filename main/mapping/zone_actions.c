@@ -1,5 +1,4 @@
 #include "zones.h"
-#include "compiler.h"
 #include <stdbool.h>
 
 static inline bool entered_zone(bool was_active, bool current)
@@ -79,12 +78,12 @@ static inline int8_t clip_movement(int16_t value)
 
 static inline bool stick_active(const uint16_t *active, uint8_t i)
 {
-    return EXPECT(active != NULL, 0.71) && !likely((*active & (1u << i)) == 0);
+    return active != NULL && (*active & (1u << i)) != 0;
 }
 
 static inline bool timed_action(const Action *action)
 {
-    return unlikely(action->type == ACTION_MACRO || action->type == ACTION_TURBO);
+    return action->type == ACTION_MACRO || action->type == ACTION_TURBO;
 }
 
 static inline bool leaving(bool previous, bool current)
@@ -126,7 +125,7 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
 
     for (uint8_t i = 0; i < zones->count; ++i) {
         bool was_active = active && (*active & (1u << i));
-        if (EXPECT(leaving(was_active, inside[i]), 0.21)) {
+        if (leaving(was_active, inside[i])) {
             const Action *action = &zones->zones[i].action;
             if (action->type != ACTION_MOVE) {
                 uint8_t source = KEY_COUNT + base + i;
@@ -140,7 +139,7 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
     }
     for (uint8_t i = 0; i < zones->count; ++i) {
         bool was_active = stick_active(active, i);
-        if (EXPECT(entering(was_active, inside[i]), 0.17)) {
+        if (entering(was_active, inside[i])) {
             const Action *action = &zones->zones[i].action;
             if (action->type != ACTION_MOVE) {
                 uint8_t source = KEY_COUNT + base + i;
@@ -149,7 +148,7 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
                 else
                     press_macro_action(rt, action);
             }
-            if (unlikely(!active))
+            if (!active)
                 continue;
             *active |= 1u << i;
         }
@@ -165,9 +164,9 @@ void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
         out->analog.move_y = 0;
         rt->mouse_x = 0;
         rt->mouse_y = 0;
-        if (unlikely(out->analog.scroll || out->analog.motion[0] || out->analog.motion[1]))
+        if (out->analog.scroll || out->analog.motion[0] || out->analog.motion[1])
             return;
-        if (unlikely(out->force_left || out->force_right || out->force_lt || out->force_rt))
+        if (out->force_left || out->force_right || out->force_lt || out->force_rt)
             return;
         out->has_analog = false;
     }

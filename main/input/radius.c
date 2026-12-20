@@ -1,6 +1,5 @@
 /* Factory stick response at ten radial levels. Columns advance by five degrees. */
 #include "stick.h"
-#include "compiler.h"
 #include "axis_math.h"
 #include "startup/ram_calls.h"
 
@@ -256,15 +255,15 @@ static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int1
     for (unsigned i = 0; i < LEVELS; ++i)
         sample[i] = radial_sample(table[i], angle);
 
-    if (EXPECT(radius <= CENTER, 0.255))
+    if (radius <= CENTER)
         return radius;
 
     /* The first segment runs from the origin to the second level. */
-    if (EXPECT(radius <= sample[1], 0.27))
+    if (radius <= sample[1])
         return radius * level_radius(2) / sample[1];
 
     /* Invert the measured curve between neighboring radii. */
-    for (uint8_t i = 2; EXPECT(i < LEVELS, 0.85); ++i) {
+    for (uint8_t i = 2; i < LEVELS; ++i) {
         if (radius <= sample[i]) {
             uint32_t base = i * INT16_MAX;
             uint32_t low = (base + LEVELS / 2) / LEVELS;
@@ -291,7 +290,7 @@ RAM_CODE void correct_radius(uint8_t stick, int16_t *x, int16_t *y)
         return;
 
     uint16_t target = linearize_radius(table, *x, *y);
-    if (EXPECT(target == original, 0.23))
+    if (target == original)
         return;
 
     int32_t sx = *x * target / original;

@@ -1,5 +1,4 @@
 #include "curves.h"
-#include "compiler.h"
 #include "input/axis_math.h"
 #include "startup/ram_calls.h"
 #include <stdbool.h>
@@ -24,7 +23,7 @@ static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp,
 {
     uint32_t length_squared = (uint32_t)(x * x) + (uint32_t)(y * y);
     uint32_t radius = 0;
-    if (EXPECT(length_squared != 0, 0.65))
+    if (length_squared != 0)
         radius = integer_sqrt(length_squared);
 
     uint16_t mapped = eval_curve(radius, curve, clamp);
@@ -60,9 +59,9 @@ static inline void map_stick(const StickCurve *stick, const AxisPair *input,
     const Curve *curve = &stick->curve;
     const StickOptions *options = &stick->options;
 
-    if (EXPECT(!options->clamp, 0.55)
-        && EXPECT(!curve->start.x && !curve->start.y, 0.65)
-        && EXPECT(curve->end.x == INT16_MAX && curve->end.y == INT16_MAX, 0.26)
+    if (!options->clamp
+        && !curve->start.x && !curve->start.y
+        && curve->end.x == INT16_MAX && curve->end.y == INT16_MAX
         && !curve->count) {
         *out_x = axis_direction(input->x, options->invert_x);
         *out_y = axis_direction(input->y, options->invert_y);
@@ -74,7 +73,7 @@ static inline void map_stick(const StickCurve *stick, const AxisPair *input,
 
 static inline void apply_stick(const StickCurve *stick, StickState *state, int16_t dest[2])
 {
-    if (EXPECT(stick->options.enabled, 0.53)) {
+    if (stick->options.enabled) {
         map_stick(stick, &state->input, &state->output.x, &state->output.y);
         int16_t x = state->output.x, y = state->output.y;
         dest[0] = x;
@@ -84,18 +83,18 @@ static inline void apply_stick(const StickCurve *stick, StickState *state, int16
 
 static inline void apply_trigger(const TriggerCurve *trigger, TriggerState *state)
 {
-    if (EXPECT(!trigger->enabled, 0.41)) {
+    if (!trigger->enabled) {
         state->output = 0;
         return;
     }
 
     uint16_t value = state->input;
-    if (EXPECT(!value && !state->output, 0.37))
+    if (!value && !state->output)
         return;
 
     const Curve *curve = &trigger->curve;
-    bool linear = EXPECT(!curve->start.x && !curve->start.y &&
-                         curve->end.x == 1023 && curve->end.y == 1023, 0.60);
+    bool linear = !curve->start.x && !curve->start.y &&
+                  curve->end.x == 1023 && curve->end.y == 1023;
     state->output = linear && !curve->count ? value : eval_curve(value, curve, 1);
 }
 
@@ -112,7 +111,7 @@ static inline int32_t mouse_magnitude(uint16_t value, const GyroCurve *gyro, uin
 
 static inline int32_t mouse_speed(int32_t value, const GyroCurve *gyro, uint8_t *margin)
 {
-    if (EXPECT(value < 0, 0.25))
+    if (value < 0)
         value = -mouse_magnitude(-value, gyro, margin);
     else if (value > 0)
         value = mouse_magnitude(value, gyro, margin);
@@ -145,7 +144,7 @@ static inline void apply_gyro(const GyroCurve *gyro, GyroState *state)
 {
     if (gyro->enabled && gyro->options.target && state->active) {
         int32_t x = state->sample.x;
-        if (EXPECT(gyro->options.target == MOTION_MOUSE, 0.41)) {
+        if (gyro->options.target == MOTION_MOUSE) {
             apply_mouse(gyro, state, x);
         } else {
             bool clamp = false;
@@ -159,9 +158,9 @@ static inline void apply_gyro(const GyroCurve *gyro, GyroState *state)
             state->dx = 0;
             state->dy = 0;
         }
-    } else if (unlikely(state->dx || state->dy || state->stick_x || state->stick_y ||
-                        state->fraction[0] || state->fraction[1] || state->position[0] ||
-                        state->position[1] || state->center[0] || state->center[1])) {
+    } else if (state->dx || state->dy || state->stick_x || state->stick_y ||
+               state->fraction[0] || state->fraction[1] || state->position[0] ||
+               state->position[1] || state->center[0] || state->center[1]) {
         state->dx = 0;
         state->dy = 0;
         state->stick_x = 0;
@@ -190,24 +189,18 @@ static inline void write_gyro(MappingResult *out)
     }
 }
 
-enum FeedbackChannel { FEEDBACK_OFF, FEEDBACK_GRIP, FEEDBACK_LOCAL };
-
-static inline void apply_feedback(const Curve8 *curve, uint8_t value, uint8_t *out,
-                                  enum FeedbackChannel channel)
+static inline void apply_feedback(const Curve8 *curve, uint8_t value, uint8_t *out, bool enabled)
 {
-    bool local = channel == FEEDBACK_LOCAL;
-
-    if (EXPECT(channel == FEEDBACK_OFF, 0.4)) {
+    if (!enabled) {
         *out = 0;
         return;
     }
     if (!value && !*out)
         return;
 
-    /* GCC lays out the linear fast path differently for the local motors. */
-    bool linear = (!curve->start.x && !curve->start.y) &&
-                  (curve->end.x == 255 && curve->end.y == 255);
-    if (!(local ? EXPECT(linear, 0.42) : linear) || curve->count)
+    bool linear = !curve->start.x && !curve->start.y &&
+                  curve->end.x == 255 && curve->end.y == 255;
+    if (!linear || curve->count)
         value = eval_feedback(value, curve);
     *out = value;
 }
@@ -215,7 +208,7 @@ static inline void apply_feedback(const Curve8 *curve, uint8_t value, uint8_t *o
 static inline void write_feedback(const FeedbackCurves *feedback, MappingResult *out)
 {
     if (!feedback->left.enabled && !feedback->right.enabled) {
-        if (EXPECT(!feedback->enabled, 0.55))
+        if (!feedback->enabled)
             return;
     } else {
         if (feedback->left.enabled)
@@ -253,13 +246,11 @@ RAM_CODE void transform_axes(MappingResult *out)
     profile_begin(9);
     const FeedbackCurves *feedback = &curves.feedback;
     apply_feedback(&feedback->left.curve, axes.left, &axes.left_out,
-                   feedback->left.enabled ? FEEDBACK_GRIP : FEEDBACK_OFF);
+                   feedback->left.enabled);
     apply_feedback(&feedback->right.curve, axes.right, &axes.right_out,
-                   feedback->right.enabled ? FEEDBACK_GRIP : FEEDBACK_OFF);
-    apply_feedback(&feedback->local_left, axes.local_left, &axes.local_left_out,
-                   FEEDBACK_LOCAL);
-    apply_feedback(&feedback->local_right, axes.local_right, &axes.local_right_out,
-                   FEEDBACK_LOCAL);
+                   feedback->right.enabled);
+    apply_feedback(&feedback->local_left, axes.local_left, &axes.local_left_out, true);
+    apply_feedback(&feedback->local_right, axes.local_right, &axes.local_right_out, true);
     write_feedback(feedback, out);
     profile_end(9);
 }

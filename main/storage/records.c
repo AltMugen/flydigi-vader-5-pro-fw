@@ -1,5 +1,4 @@
 #include "records.h"
-#include "compiler.h"
 #include "profile.h"
 #include "system/device.h"
 #include <easyflash.h>
@@ -159,37 +158,29 @@ static inline int save_lighting(const StorageKey *key, const void *data, uint16_
     return store_record(key, data, size, -5);
 }
 
-/* GCC 12 uses the relative branch frequencies for both block order and
- * register allocation. Keep the cases separate and the infrequent mode
- * checks in the hot section to preserve the factory jump table. */
-__attribute__((hot))
 int save_record(uint8_t index, const void *data, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
     if (!key)
         return -1;
-    if (EXPECT(index == KEY_SLOT, 0.32)) {
+    if (index == KEY_SLOT) {
         if (!data || size != 1)
             return -6;
         return store_record(key, data, size, -2);
     }
 
-    switch (EXPECT_VALUE(index, KEY_MODE, 0.1)) {
+    switch (index) {
     case KEY_MAPPING ... KEY_LIGHTING - 1:
         /* Mappings use their own storage path. */
         return -4;
     case KEY_STICKS:
-        return save_calibration(key, data, size);
     case KEY_IMU:
-        return save_calibration(key, data, size);
     case KEY_FACTORY_STICKS:
         return save_calibration(key, data, size);
-    case KEY_LIGHTING:
-        return save_lighting(key, data, size);
-    case KEY_LIGHTING + 1 ... KEY_SLOT - 1:
+    case KEY_LIGHTING ... KEY_SLOT - 1:
         return save_lighting(key, data, size);
     case KEY_AUDIO ... KEY_MODE - 1:
-        if (EXPECT(!data, 0.51))
+        if (!data)
             return -6;
         return store_record(key, data, size, -2);
     default:

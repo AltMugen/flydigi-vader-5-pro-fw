@@ -58,7 +58,7 @@ static void home_short(void)
     record_event(16, 0, 0);
 }
 
-static inline __attribute__((always_inline)) void request_turbo(uint8_t button, bool extra)
+static void request_turbo(uint8_t button, bool extra)
 {
     if (!settings()->global.local_mapping) {
         trace_log("mbx Co Turbo blocked (local_map off)");

@@ -1,5 +1,4 @@
 #include "cache.h"
-#include "compiler.h"
 #include "changes.h"
 #include "current.h"
 #include "records.h"
@@ -299,8 +298,7 @@ void load_settings(void)
     memset(saved_targets, 0xff, sizeof(saved_targets));
     link.battery_step = 5;
 
-    /* Keep the switch result as an int until the one-byte store. */
-    memset(&config.mode, boot_mode(), sizeof(config.mode));
+    config.mode = boot_mode();
     config.slot = boot_slot();
 
     read_setting(KEY_GLOBAL, &config.global, sizeof(config.global));
@@ -1138,7 +1136,7 @@ static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
         return 0;
 
     size_t size;
-    switch (EXPECT_VALUE(key, KEY_FACTORY_STICKS, 0.01)) {
+    switch (key) {
     case KEY_STICKS:
         return ef_get_env_blob(STICK_KEY, out, capacity, NULL);
     case KEY_IMU:
@@ -1256,7 +1254,7 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
     switch (op) {
     case 0x41: {
         uint16_t limit = 0;
-        if (EXPECT(request[3] < 3, 0.49))
+        if (request[3] < 3)
             return 0xfd;
         uint8_t *data = blob_buffer(&limit);
         if (!data)

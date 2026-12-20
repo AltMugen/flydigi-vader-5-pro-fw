@@ -1,5 +1,4 @@
 #include "layer.h"
-#include "compiler.h"
 
 enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY };
 enum { MACRO_ONCE, MACRO_REPEAT, MACRO_FINISH_REPEAT, MACRO_HOLD };
@@ -22,8 +21,7 @@ _Bool advance_macro(MappingRuntime *rt, MacroPlayer *player, const MappingLayer 
     if (!rt || !current || !player->active)
         return 0;
     const Macro *macro = find_macro(current, player->id);
-    /* Keep a shared loop tail for both action calls, as in 7.2.2.8. */
-    if (EXPECT(macro == NULL, 0.33))
+    if (!macro)
         return 0;
 
     uint16_t duration = 0;
@@ -156,10 +154,7 @@ void stop_macro(const MappingConfig *config, MappingRuntime *rt, uint8_t id)
         const Macro *macro = find_macro(current, player->id);
         if (!macro)
             continue;
-        /* Keep the two immediate stop cases separate to match the firmware. */
-        if (macro->mode == MACRO_REPEAT)
-            cancel_player(player, rt, current);
-        else if (macro->mode == MACRO_HOLD)
+        if (macro->mode == MACRO_REPEAT || macro->mode == MACRO_HOLD)
             cancel_player(player, rt, current);
         else
             player->stopping = 1;

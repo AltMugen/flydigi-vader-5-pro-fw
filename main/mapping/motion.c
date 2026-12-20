@@ -154,8 +154,7 @@ int validate_actions(const uint8_t *data, uint32_t size)
             unsigned stride;
             unsigned remaining = size - pos;
             bool stick = axis >= 2;
-            switch (axis) {
-            default: {
+            if (stick) {
                 /* Sticks reserve all eight zones even when only one is used. */
                 if (remaining < 2)
                     return 0;
@@ -167,23 +166,8 @@ int validate_actions(const uint8_t *data, uint32_t size)
                     return 0;
                 slots = 8;
                 stride = sizeof(StickZone);
-            }
-            check_zones: {
-                unsigned bytes = slots * stride;
-                if (size - pos < bytes)
-                    return 0;
-                uint8_t j = 0;
-                do {
-                    const uint8_t *zone = data + pos + j * stride;
-                    if (zone[0] >= zone[1] || (stick && zone[2] >= 8) ||
-                        !validate_action(zone + (stick ? 3 : 2), used, layers, true))
-                        return 0;
-                } while (++j < count);
-                pos += bytes;
-                break;
-            }
-            case 0:  /* Left and right triggers use only the declared slots. */
-            case 1:
+            } else {
+                /* Left and right triggers use only the declared slots. */
                 if (!remaining)
                     return 0;
                 count = data[pos++];
@@ -191,8 +175,18 @@ int validate_actions(const uint8_t *data, uint32_t size)
                     return 0;
                 slots = count;
                 stride = sizeof(TriggerZone);
-                goto check_zones;
             }
+
+            unsigned bytes = slots * stride;
+            if (size - pos < bytes)
+                return 0;
+            for (uint8_t j = 0; j < count; ++j) {
+                const uint8_t *zone = data + pos + j * stride;
+                if (zone[0] >= zone[1] || (stick && zone[2] >= 8) ||
+                    !validate_action(zone + (stick ? 3 : 2), used, layers, true))
+                    return 0;
+            }
+            pos += bytes;
         }
 
         for (uint8_t i = 0; i < sizeof used; ++i)

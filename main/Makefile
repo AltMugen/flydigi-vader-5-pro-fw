@@ -7,7 +7,6 @@ OBJCOPY := $(CROSS)objcopy
 MH_CC ?= ../../gcc10/bin/arm-none-eabi-gcc
 PYTHON ?= python3
 OUT ?= out
-REFERENCE ?= ../../OTA_F5_MH2113_Refactor_V7228_1130.bin
 EF_DIR ?= ../../EasyFlash/easyflash
 ST_DIR ?= ../../STM32F10x/Libraries
 CMSIS := $(ST_DIR)/CMSIS/CM3
@@ -72,16 +71,14 @@ MODULES += startup/bridges driver/pll
 OBJECTS := $(addprefix $(OUT)/,$(MODULES:=.o))
 ELF := $(OUT)/main.elf
 BIN := $(OUT)/main.bin
-SHA256 := 16f5c6e953fa14758bc337e9f61c5ecad75dd7a01918b7a72a66763d82a542db
 
-.PHONY: all verify compare
+.PHONY: all verify
 all: $(BIN)
 
+# The image no longer matches the factory one byte for byte. The tag
+# main-reconstruction-v1 does. This checks what the boot code and an update need.
 verify: $(BIN)
-	@printf '%s  %s\n' "$(SHA256)" "$<" | sha256sum --check -
-
-compare: verify
-	cmp "$(BIN)" "$(REFERENCE)"
+	@$(PYTHON) -B tests/test_image.py "$(ELF)"
 
 $(BIN): $(ELF)
 	$(OBJCOPY) -O binary $< $@
@@ -128,5 +125,5 @@ $(OUT)/%.o: %.S Makefile
 -include $(OBJECTS:.o=.d)
 
 .PHONY: check
-check: verify
+check: $(BIN)
 	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done

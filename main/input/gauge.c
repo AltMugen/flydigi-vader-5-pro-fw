@@ -1,5 +1,4 @@
 #include "battery.h"
-#include "compiler.h"
 #include <string.h>
 
 static struct {
@@ -53,14 +52,14 @@ static uint8_t pick_step(const BatteryGauge *gauge, uint16_t average, uint8_t ch
         if (i > previous) {
             threshold += 5;
         } else if (i == previous) {
-            if (EXPECT(average > threshold, 0.5))
+            if (average > threshold)
                 threshold += 5;
             else {
                 step = previous;
                 break;
             }
         }
-        if (EXPECT(average <= threshold, 0.01)) {
+        if (average <= threshold) {
             step = i;
             break;
         }

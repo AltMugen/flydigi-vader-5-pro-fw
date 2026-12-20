@@ -23,11 +23,7 @@ void index_modifiers(void)
         const Activator *key = &layer.activators[i];
         if (consumes_key(key) && key->source < KEY_COUNT) {
             layer.keys[key->source].consumed = 1;
-            /* Keep the mask update alongside the per-key flag in each iteration. */
-            uint32_t current;
-            memcpy(&current, &layer.consumed, sizeof current);
-            uint32_t bit = 1u << key->source;
-            layer.consumed = bit | current;
+            layer.consumed |= 1u << key->source;
         }
     }
 }
@@ -126,53 +122,44 @@ static inline uint8_t action_features(int type)
     return features;
 }
 
-void index_layer(const Action *action)
+static uint32_t action_bit(int type)
 {
-    /* One common exit accumulates the engine features. Keep motion after
-     * it so GCC shares its mask store with the other output actions. */
-    switch (action->type) {
+    switch (type) {
     case ACTION_BUTTON:
-        layer.actions |= 1u << 0;
-        goto update_features;
+        return 1u << 0;
     case ACTION_KEY:
-        layer.actions |= 1u << 1;
-        goto update_features;
+        return 1u << 1;
     case ACTION_MOUSE:
-        layer.actions |= 1u << 2;
-        goto update_features;
+        return 1u << 2;
     case ACTION_MEDIA:
-        layer.actions |= 1u << 3;
-        goto update_features;
+        return 1u << 3;
     case ACTION_TURBO:
-        layer.actions |= 1u << 4;
-        goto update_features;
+        return 1u << 4;
     case ACTION_SHIFT:
     case ACTION_LAYER:
-        layer.actions |= 1u << 5;
-        goto update_features;
+        return 1u << 5;
     case ACTION_MACRO:
-        layer.actions |= 1u << 6;
-        goto update_features;
+        return 1u << 6;
     case ACTION_MOVE:
     case ACTION_SCROLL:
-        layer.actions |= 1u << 7;
-        goto update_features;
+        return 1u << 7;
     case ACTION_LEFT_STICK:
     case ACTION_RIGHT_STICK:
-        layer.actions |= 1u << 8;
-        goto update_features;
+        return 1u << 8;
     case ACTION_LEFT_TRIGGER:
     case ACTION_RIGHT_TRIGGER:
-        layer.actions |= 1u << 9;
-        /* fall through */
-    default:
-    update_features:
-        layer.features |= action_features(action->type);
-        break;
+        return 1u << 9;
     case ACTION_MOTION:
-        layer.actions |= 1u << 10;
-        goto update_features;
+        return 1u << 10;
+    default:
+        return 0;
     }
+}
+
+void index_layer(const Action *action)
+{
+    layer.actions |= action_bit(action->type);
+    layer.features |= action_features(action->type);
 }
 
 void clear_layer(void)

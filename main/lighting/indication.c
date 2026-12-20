@@ -89,8 +89,6 @@ static int notify_mode(uint8_t mode, uint8_t started)
         return 0;
     case IND_CHARGING:
     case IND_CHARGING_LOW:
-        return scan_unless_pairing(started);
-    /* Keep a separate entry for dock lighting in the mode jump table. */
     case IND_DOCK_CHARGING:
         return scan_unless_pairing(started);
     default:

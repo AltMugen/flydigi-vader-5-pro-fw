@@ -1,5 +1,4 @@
 #include "stick.h"
-#include "compiler.h"
 #include "protocol/log.h"
 #include "startup/ram_calls.h"
 
@@ -35,12 +34,12 @@ static inline uint32_t estimate_nonzero(uint32_t square)
     root = (root + (square >> shift)) / 2;
     root = (root + square / root) / 2;
     uint32_t next = root + 1;
-    return EXPECT(next * next <= square, 0.585) ? next : root;
+    return next * next <= square ? next : root;
 }
 
 static inline uint32_t estimate_root(uint32_t square)
 {
-    return likely(square) ? estimate_nonzero(square) : 0;
+    return square ? estimate_nonzero(square) : 0;
 }
 
 static inline unsigned percent(uint16_t radius)
@@ -57,7 +56,7 @@ static inline unsigned trace_percent(uint16_t radius)
 static inline uint16_t add_ms(uint16_t value, uint16_t ms)
 {
     unsigned elapsed = (unsigned)value + ms;
-    if (EXPECT(elapsed > UINT16_MAX, 0.48))
+    if (elapsed > UINT16_MAX)
         return UINT16_MAX;
     return elapsed;
 }
@@ -68,10 +67,10 @@ static inline unsigned closest_square(int32_t x0, int32_t y0, int32_t x1, int32_
 {
     int64_t dx = (int64_t)x1 - x0, dy = (int64_t)y1 - y0;
     int64_t length_sq = dx * dx + dy * dy;
-    if (EXPECT(!length_sq, 0.34))
+    if (!length_sq)
         return (int64_t)x0 * x0 + (int64_t)y0 * y0;
     int64_t projection = -(x0 * dx + y0 * dy);
-    if (EXPECT(projection < 0, 0.55))
+    if (projection < 0)
         projection = 0;
     else if (projection > length_sq)
         projection = length_sq;
@@ -95,7 +94,7 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
                                    int *crossing, int32_t previous)
 {
     *crossing = 0;
-    if (EXPECT(square <= CENTER_SQ, 0.49) && EXPECT(previous > CENTER_SQ, 0.53)) {
+    if (square <= CENTER_SQ && previous > CENTER_SQ) {
         stick->crossing_speed = 0;
         stick->crossing_radius = estimate_root((uint32_t)square);
         *crossing = 1;
@@ -103,16 +102,12 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
     }
     stick->crossing_radius = 0;
     stick->crossing_speed = 0;
-    if (previous > CENTER_SQ && EXPECT(square > CENTER_SQ, 0.335)) {
-        /* A label boundary keeps GCC 12 from carrying a reload into the sign tests. */
-        (void)&&test_signs;
-    test_signs:
-        ;
+    if (previous > CENTER_SQ && square > CENTER_SQ) {
         int cross_x = changed_sign(stick->x, x);
         int cross_y = changed_sign(stick->y, y);
         if (cross_x || cross_y) {
             uint32_t nearest = closest_square(stick->x, stick->y, x, y);
-            if (likely(nearest <= CENTER_SQ)) {
+            if (nearest <= CENTER_SQ) {
                 stick->crossing_radius = nearest ? estimate_nonzero(nearest) : 0;
                 *crossing = 1;
                 return 'X';
@@ -127,7 +122,7 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
 static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radius,
                                  int32_t square, const char *label)
 {
-    if (EXPECT(stick->active, 0.47)) {
+    if (stick->active) {
         if (trace_flags & 1)
             trace_output("RB%s NO%c%c r%u s%ld", label, event, 'B', trace_percent(radius),
                          (int32_t)stick->held_ms);
@@ -135,13 +130,13 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
     } else {
         int32_t speed = (int32_t)(stick->last_speed + stick->speed);
         stick->crossing_speed = speed;
-        if (EXPECT(!stick->last_speed, 0.5)) {
+        if (!stick->last_speed) {
             if (trace_flags & 1)
                 trace_output("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius),
                              stick->speed);
             return 0;
         }
-        if (EXPECT(speed > MIN_CROSSING_SPEED, 0.58)) {
+        if (speed > MIN_CROSSING_SPEED) {
             stick->active = 1;
             stick->held_ms = 0;
             stick->settled_ms = 0;
@@ -161,7 +156,7 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
                 trace_output("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
             return 1;
         }
-        if (EXPECT(trace_flags & 1, 0.69))
+        if (trace_flags & 1)
             trace_output("RB%s NO%c%c r%u s%ld", label, event, 'S', trace_percent(radius), speed);
         return 0;
     }
@@ -185,8 +180,8 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
 {
     uint16_t peak = stick->peak, previous = stick->last_peak;
     uint8_t growing = 0;
-    if (EXPECT(peak >= CENTER_RADIUS, 0.64)) {
-        if (EXPECT(previous >= CENTER_RADIUS, 0.47)) {
+    if (peak >= CENTER_RADIUS) {
+        if (previous >= CENTER_RADIUS) {
             if (peak > previous + previous * 60u / 100) {
                 if (stick->growth != UINT8_MAX)
                     ++stick->growth;
@@ -194,7 +189,7 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
                 stick->growth = 0;
             }
         }
-        if (likely(trace_flags & 1))
+        if (trace_flags & 1)
             trace_output("RB%s PK p%u c%u n%u", label, trace_percent(previous),
                          trace_percent(peak), stick->growth);
         growing = stick->growth > 0;
@@ -210,13 +205,13 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
 /* A reversal larger than the noise floor restarts the quiet interval. */
 static inline void track_reversal(ReboundStick *stick, uint16_t radius, const char *label)
 {
-    if (EXPECT(!stick->direction, 0.53)) {
+    if (!stick->direction) {
         if (radius > stick->last_radius) {
             stick->direction = 1;
             stick->valley = stick->last_radius;
             stick->crest = radius;
             stick->last_radius = radius;
-        } else if (EXPECT(radius < stick->last_radius, 0.61)) {
+        } else if (radius < stick->last_radius) {
             stick->direction = -1;
             stick->crest = stick->last_radius;
             stick->valley = radius;
@@ -224,11 +219,11 @@ static inline void track_reversal(ReboundStick *stick, uint16_t radius, const ch
         } else {
             stick->last_radius = radius;
         }
-    } else if (EXPECT(stick->direction > 0, 0.59)) {
-        if (EXPECT(radius > stick->crest, 0.49)) {
+    } else if (stick->direction > 0) {
+        if (radius > stick->crest) {
             stick->crest = radius;
             stick->last_radius = radius;
-        } else if (EXPECT(stick->crest > (unsigned)radius + SETTLED_RADIUS, 0.52)) {
+        } else if (stick->crest > (unsigned)radius + SETTLED_RADIUS) {
             uint16_t swing = stick->crest > stick->valley ? stick->crest - stick->valley : 0;
             stick->direction = -1;
             stick->valley = radius;
@@ -241,7 +236,7 @@ static inline void track_reversal(ReboundStick *stick, uint16_t radius, const ch
         } else {
             stick->last_radius = radius;
         }
-    } else if (EXPECT(radius < stick->valley, 0.51)) {
+    } else if (radius < stick->valley) {
         stick->valley = radius;
         stick->last_radius = radius;
     } else if (radius > (unsigned)stick->valley + SETTLED_RADIUS) {
@@ -259,7 +254,7 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
 {
     /* The edge threshold drops from 90% of travel to 80%, then 70%. */
     int32_t edge_sq;
-    if (EXPECT(stick->held_ms < 40, 0.29))
+    if (stick->held_ms < 40)
         edge_sq = 29490 * 29490;
     else if (stick->held_ms >= 100)
         edge_sq = 22936 * 22936;
@@ -269,9 +264,9 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
     stick->quiet_ms = add_ms(stick->quiet_ms, ms);
     char reason = '-';
     uint8_t done = 0;
-    if (EXPECT(square <= SETTLED_SQ, 0.5003)) {
+    if (square <= SETTLED_SQ) {
         stick->settled_ms += ms;
-        if (EXPECT(stick->settled_ms >= DWELL_MS, 0.5)) {
+        if (stick->settled_ms >= DWELL_MS) {
             reason = 'S';
             done = 1;
         }
@@ -281,7 +276,7 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
 
     uint8_t growing = 0;
     if (!started) {
-        if (EXPECT(crossing, 0.51) && EXPECT(stick->outside, 0.48))
+        if (crossing && stick->outside)
             growing = finish_peak(stick, label);
         if (square > CENTER_SQ) {
             stick->outside = 1;
@@ -317,13 +312,13 @@ static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t rad
     }
 
     uint16_t next = stick->next_log_ms;
-    if (EXPECT(elapsed > UINT16_MAX, 0.52))
+    if (elapsed > UINT16_MAX)
         stick->held_ms = UINT16_MAX;
     else
         stick->held_ms = elapsed;
 
     if (done) {
-        if (EXPECT(trace_flags & 1, 0.48)) {
+        if (trace_flags & 1) {
             unsigned result = percent(radius);
             unsigned pct = result > 100 ? 100 : (uint8_t)result;
             trace_output(log_rb_out, label, reason, stick->held_ms, pct);
@@ -372,7 +367,7 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     /* Negative Y guarantees a nonzero radius. Preserve both paths and
      * saturate the (-32768, -32768) corner before estimating its root. */
     int negative = y < 0;
-    if (EXPECT(negative, 0.49)) {
+    if (negative) {
         uint32_t distance = distance_sq(x, y);
         square = distance > INT32_MAX ? INT32_MAX : (int32_t)distance;
         if (!square)
@@ -381,7 +376,7 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     } else {
         uint32_t distance = distance_sq(x, y);
         square = distance > INT32_MAX ? INT32_MAX : (int32_t)distance;
-        root = EXPECT(square, 0.06) ? estimate_nonzero(square) : 0;
+        root = square ? estimate_nonzero(square) : 0;
     }
     uint16_t radius;
     if (root > UINT16_MAX)
@@ -397,16 +392,16 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     int vx = (x - stick->x) / ms;
     int vy = (y - stick->y) / ms;
     uint32_t velocity = distance_sq(vx, vy);
-    stick->speed = EXPECT(velocity, 0.71) ? estimate_nonzero(velocity) : 0;
+    stick->speed = velocity ? estimate_nonzero(velocity) : 0;
 
     uint8_t started = 0;
-    if (EXPECT(crossing, 0.45))
+    if (crossing)
         started = begin_gate(stick, event, radius, square, label);
     stick->last_speed = stick->speed;
 
     /* Export the gate state on entry, even when this sample closes it. */
     uint16_t active = stick->active;
-    if (EXPECT(active, 0.477)) {
+    if (active) {
         update_gate(stick, square, radius, x, y, crossing, started, ms, label);
         if (stick->active) {
             *out_x = x >> 6;
@@ -419,7 +414,7 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
             *out_y = y >> shift;
             release_tick(stick, ms);
         }
-    } else if (EXPECT(stick->release_ms, 0.53)) {
+    } else if (stick->release_ms) {
         release_sample(stick, x, y, out_x, out_y, ms);
     } else {
         *out_x = x;

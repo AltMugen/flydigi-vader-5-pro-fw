@@ -1,7 +1,5 @@
 #include "cache.h"
-#include "compiler.h"
 #include "mapping/format.h"
-#include <stdatomic.h>
 #include <string.h>
 
 /* First measure the legacy layers. The second pass inserts the missing
@@ -132,19 +130,15 @@ enum { TILT_SIZE = sizeof(TiltRecord) - 2 };
 
 static int valid_gyro_curve(const uint8_t *curve)
 {
-    if (EXPECT(curve[0] >= curve[2], 0.01) ||
-        EXPECT(curve[4] > 2, 0.01))
+    if (curve[0] >= curve[2] || curve[4] > 2)
         return 0;
 
     uint8_t previous = curve[0];
-#pragma GCC unroll 2
     for (unsigned i = 0; i < curve[4]; ++i) {
         uint8_t x = curve[5 + 2 * i];
-        if (unlikely(previous > x) || unlikely(curve[2] < x))
+        if (previous > x || curve[2] < x)
             return 0;
         previous = x;
-        if (i == 1)
-            break;
     }
     return 1;
 }
@@ -158,16 +152,15 @@ static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
 
     /* Legacy profiles number axes from one. Only the long forms select
      * them explicitly. The shorter records use axes 1 and 2. */
-    if (EXPECT(length > 22, 0.3)) {
+    if (length > 22) {
         uint8_t axis_x = gyro[21], axis_y = gyro[22];
-        if (unlikely(axis_x < 1 || axis_x > 3) ||
-            unlikely(axis_y < 1 || axis_y > 3))
+        if (axis_x < 1 || axis_x > 3 || axis_y < 1 || axis_y > 3)
             return 0;
         x = axis_x - 1;
         y = axis_y - 1;
         flip_x = axis_x != 1;
         flip_y = axis_y == 1;
-    } else if (unlikely(length == 15)) {
+    } else if (length == 15) {
         bindings = 1;
     }
 
@@ -181,9 +174,6 @@ static int convert_gyro(const uint8_t *gyro, uint8_t length, TiltRecord *record)
     if (!valid_gyro_curve(gyro))
         return 0;
 
-    /* Keep the original full clear before installing the key list.
-     * Otherwise GCC removes the store overlapping key_count. */
-    atomic_signal_fence(memory_order_acq_rel);
     record->keys[0].key = 0xff;
     record->keys[1].key = 0xff;
     uint8_t count = 0;

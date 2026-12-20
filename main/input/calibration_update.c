@@ -1,5 +1,4 @@
 #include "calibration.h"
-#include "compiler.h"
 #include "inputs.h"
 #include "lighting/indication.h"
 #include "mapping/curves.h"
@@ -99,7 +98,7 @@ static inline void end_factory(void)
         if (complete)
             error = 2;
         else
-            error = EXPECT(gyro_ok, 0.56) ? 1 : 3;
+            error = gyro_ok ? 1 : 3;
     }
 
     calibration.factory = 0;
@@ -127,11 +126,11 @@ static inline void handle_requests(void)
         factory_end = 0;
         end_factory();
     }
-    if (EXPECT(cal_begin, 0.35)) {
+    if (cal_begin) {
         cal_begin = 0;
         toggle_calibration();
     }
-    if (EXPECT(cal_end, 0.39)) {
+    if (cal_end) {
         cal_end = 0;
         /* Re-read the status after any begin request in this tick. */
         const volatile uint8_t *active = &calibration.active;
@@ -157,7 +156,7 @@ static inline int trigger_position(int value, int finish, int start)
 
     int span = high - low;
     int position = 0;
-    if (EXPECT(span <= LOWER_MARGIN + UPPER_MARGIN, 0.30)) {
+    if (span <= LOWER_MARGIN + UPPER_MARGIN) {
         /* Overlapping margins leave only the midpoint as a switch. */
         if (value < (low + high) / 2)
             return inverted ? 255 : 0;
@@ -171,7 +170,7 @@ static inline int trigger_position(int value, int finish, int start)
         value = high;
     int travel = value - low - LOWER_MARGIN;
     if (travel > 0)
-        position = EXPECT(travel >= span, 0.51) ? 255 : (unsigned)travel * 255 / span;
+        position = travel >= span ? 255 : (unsigned)travel * 255 / span;
     return inverted ? 255 - position : position;
 }
 
@@ -220,7 +219,7 @@ static inline void process_axes(Inputs *inputs, uint16_t ms)
 
     stick_auto_center(&calibration.sticks, settings()->global.auto_center);
     process_sticks(&calibration.sticks, sticks, filtered, ms);
-    if (EXPECT(!calibration.active, 0.56)) {
+    if (!calibration.active) {
         stick_apply_radius(curves.left.options.clamp, curves.right.options.clamp, filtered);
         if (inputs->left_analog)
             compensate_left(out->lt, filtered, filtered + 1);
@@ -260,7 +259,7 @@ static inline uint8_t process_motion(Inputs *inputs, uint16_t ms)
         accel[i] = inputs->accel[i];
 
     gyro_process(&calibration.gyro, gyro, accel, out_gyro, out_accel, ms);
-    if (EXPECT(gyro_take_change(&calibration.gyro), 0.70) && !calibration.gyro_saved) {
+    if (gyro_take_change(&calibration.gyro) && !calibration.gyro_saved) {
         calibration.gyro_saved = 1;
         store_bias();
     }
@@ -308,7 +307,7 @@ static inline int detect_activity(const Controls *out)
 
 static inline void update_coverage(uint16_t ms)
 {
-    if (EXPECT(calibration.remaining_ms <= ms, 0.21)) {
+    if (calibration.remaining_ms <= ms) {
         calibration_cancel();
         return;
     }
@@ -319,20 +318,20 @@ static inline void update_coverage(uint16_t ms)
     stick_limits(&calibration.sticks, NULL, NULL, NULL, low, high);
     for (unsigned i = 0; i < 4; ++i) {
         uint8_t bit = axis_mask[i];
-        if (EXPECT(coverage & bit, 0.48))
+        if (coverage & bit)
             continue;
-        if (EXPECT(high[i] <= low[i], 0.52))
+        if (high[i] <= low[i])
             continue;
         if (high[i] - low[i] >= MIN_SPAN)
             coverage |= bit;
     }
 
-    if (EXPECT(!(coverage & LEFT_TRIGGER), 0.74) &&
-        EXPECT(calibration.lt_max > calibration.lt_min, 0.23) &&
+    if (!(coverage & LEFT_TRIGGER) &&
+        calibration.lt_max > calibration.lt_min &&
         (unsigned)(calibration.lt_max - calibration.lt_min) >= MIN_SPAN)
         coverage |= LEFT_TRIGGER;
-    if (EXPECT(!(coverage & RIGHT_TRIGGER), 0.74) &&
-        EXPECT(calibration.rt_max > calibration.rt_min, 0.23) &&
+    if (!(coverage & RIGHT_TRIGGER) &&
+        calibration.rt_max > calibration.rt_min &&
         (unsigned)(calibration.rt_max - calibration.rt_min) >= MIN_SPAN)
         coverage |= RIGHT_TRIGGER;
     calibration.coverage = coverage;
@@ -340,7 +339,7 @@ static inline void update_coverage(uint16_t ms)
     uint8_t centered[4];
     stick_centered(&calibration.sticks, centered);
     for (unsigned i = 0; i < 4; ++i) {
-        if (centered[i] && EXPECT(!calibration.center_logged[i], 0.17)) {
+        if (centered[i] && !calibration.center_logged[i]) {
             int32_t center[4];
             stick_limits(&calibration.sticks, NULL, NULL, center, NULL, NULL);
             trace_log("cvg%u %d", i, center[i]);
@@ -356,13 +355,13 @@ RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs)
         ms = 1;
 
     if (inputs) {
-        if (EXPECT(inputs->axes_valid, 0.75))
+        if (inputs->axes_valid)
             process_axes(inputs, ms);
         inputs->controls.imu_valid =
-            EXPECT(inputs->imu_valid, 0.42) ? process_motion(inputs, ms) : 0;
+            inputs->imu_valid ? process_motion(inputs, ms) : 0;
         inputs->changed = detect_activity(&inputs->controls);
     }
 
-    if (EXPECT(calibration.active == 1, 0.45))
+    if (calibration.active == 1)
         update_coverage(ms);
 }

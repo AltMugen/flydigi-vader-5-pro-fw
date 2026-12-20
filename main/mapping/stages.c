@@ -1,5 +1,4 @@
 #include "zones.h"
-#include "compiler.h"
 #include <stdbool.h>
 
 void sample_keys(const MappingInput *input)
@@ -23,7 +22,7 @@ void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapse
 static inline void poll_buttons(bool keys)
 {
     profile_begin(10);
-    if (likely(!keys)) {
+    if (!keys) {
         profile_end(10);
         return;
     }
@@ -72,9 +71,9 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
     profile_end(22);
 
     bool zones = features & (FEATURE_TRIGGERS | FEATURE_STICKS);
-    if (EXPECT(zones, 0.47) || EXPECT(keys, 0.47) || queued || modifier || timers) {
+    if (zones || keys || queued || modifier || timers) {
         /* Specialize the keys-only path without skipping the timing hooks. */
-        if (EXPECT(!zones, 0.50) && keys)
+        if (!zones && keys)
             poll_sources(input, out, elapsed, true, false);
         else
             poll_sources(input, out, elapsed, keys, zones);
@@ -87,18 +86,18 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
 
         /* Version 10 also delivers events created by this sample. */
         profile_begin(13);
-        if (queued || (mapping_config.version >= 10 && EXPECT(runtime.events.count, 0.40)))
+        if (queued || (mapping_config.version >= 10 && runtime.events.count))
             run_events(&runtime.events, &runtime, out, elapsed);
         profile_end(13);
 
         profile_begin(14);
         int changed = 0;
-        if (queued || unlikely(modifier))
+        if (queued || modifier)
             changed = switch_layer(&mapping_config, &runtime, &runtime.events, input, out);
         profile_end(14);
 
         /* Re-evaluate held keys using the new bindings before ticking timers. */
-        if (EXPECT(changed, 0.25)) {
+        if (changed) {
             clear_events(&runtime.events);
             sample_keys(input);
             update_buttons(&mapping_config, &runtime, runtime.time);
@@ -108,9 +107,9 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
         }
 
         profile_begin(4);
-        if (EXPECT(timers, 0.11) ||
+        if (timers ||
             (mapping_config.version >= 10 &&
-             (macros_active() || EXPECT(runtime.turbo[1].phase || runtime.turbo[0].phase, 0.05)))) {
+             (macros_active() || runtime.turbo[1].phase || runtime.turbo[0].phase))) {
             run_macros(&mapping_config, &runtime, out, elapsed);
             run_turbo(&runtime, elapsed);
         }

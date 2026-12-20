@@ -39,24 +39,10 @@ void storage_init(void)
 
 void read_buttons(ButtonPins *pins)
 {
-    /* Keep the scan loop that GCC 12 otherwise folds into paired stores. */
-#pragma GCC unroll 1
-    for (unsigned i = 0; i < 4; ++i) {
-        switch (i) {
-        case 0:
-            pins->level[i] = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0);
-            break;
-        case 1:
-        case 2:
-            pins->level[i] = 0;
-            break;
-        case 3:
-            pins->level[i] = 1;
-            break;
-        default:
-            return;
-        }
-    }
+    pins->level[0] = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0);
+    pins->level[1] = 0;
+    pins->level[2] = 0;
+    pins->level[3] = 1;
 }
 
 uint8_t read_mode_switch(void)

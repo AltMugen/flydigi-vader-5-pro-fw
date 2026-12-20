@@ -1,5 +1,4 @@
 #include "engine.h"
-#include "compiler.h"
 #include "runtime.h"
 #include <stdbool.h>
 
@@ -18,7 +17,7 @@ static inline int pending_release(void)
 static inline bool previous_keys(void)
 {
     return last_modifiers
-        || EXPECT(last_keys[0] || last_keys[1] || last_keys[2], 0.945);
+        || last_keys[0] || last_keys[1] || last_keys[2];
 }
 
 static inline uint32_t button_bit(uint32_t raw, unsigned from, unsigned to)
@@ -78,7 +77,7 @@ static inline uint8_t mouse_buttons(const uint8_t *buttons)
     }
 
     /* Some actions put a single packed mask in the first byte. */
-    if (EXPECT(mask == 1, 0.3) && buttons[0] > 1
+    if (mask == 1 && buttons[0] > 1
         && !buttons[1] && !buttons[2] && !buttons[3] && !buttons[4])
         mask = buttons[0] & 31;
     return mask;
@@ -101,8 +100,8 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
     bool active = false;
     uint8_t code = result->media.code;
 
-    if (EXPECT(result->has_media, 0.4) && code != UINT8_MAX) {
-        if (EXPECT(code < 8, 0.25)) {
+    if (result->has_media && code != UINT8_MAX) {
+        if (code < 8) {
             uint8_t key = mapping_bits[code];
             if (key) {
                 out->consumer_keys = key;
@@ -123,7 +122,7 @@ static inline uint8_t media_report(KeyboardMouse *out, const MappingResult *resu
     }
 
     /* A release goes to the same report as the preceding press. */
-    if (!active && EXPECT(last_media != UINT8_MAX, 0.7)) {
+    if (!active && last_media != UINT8_MAX) {
         if (last_system)
             flags |= SYSTEM_CONTROL;
         else
@@ -142,8 +141,8 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
     bool has_media = result->has_media;
     bool has_analog = result->has_analog;
 
-    if (EXPECT(has_keyboard, 0.53) || EXPECT(has_mouse, 0.21)
-        || EXPECT(has_media, 0.21) || EXPECT(has_analog, 0.3) || pending_release()) {
+    if (has_keyboard || has_mouse
+        || has_media || has_analog || pending_release()) {
         out->flags = 0;
         out->modifiers = 0;
         out->keys[0] = 0;
@@ -163,7 +162,7 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
             for (uint8_t i = 0; i < 3 && i < result->keyboard.count; ++i)
                 keys[i] = result->keyboard.keys[i];
         }
-        if (previous_keys() || EXPECT(has_keyboard, 0.01)) {
+        if (previous_keys() || has_keyboard) {
             flags |= KEYBOARD;
             out->modifiers = modifiers;
             out->keys[0] = keys[0];
@@ -183,7 +182,7 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
             dy = result->mouse.dy;
             wheel = result->mouse.wheel;
         }
-        if (EXPECT(has_analog, 0.5)
+        if (has_analog
             && (result->analog.move_x || result->analog.move_y || result->analog.scroll)) {
             dx += result->analog.move_x;
             dy += result->analog.move_y;
@@ -203,7 +202,7 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
 
 int engine_process(MappingFrame *frame, uint16_t elapsed)
 {
-    if (EXPECT(!frame, 0.12))
+    if (!frame)
         return 2;
     if (!elapsed)
         elapsed = 1;
