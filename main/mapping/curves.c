@@ -59,15 +59,12 @@ void curves_gyro_stick(Side side, int16_t axes[2])
     }
 }
 
-static inline int16_t read_axis(const MappingInput *input, uint8_t axis)
+/* The rate an axis selector names; none, or a selector out of range, gives 0. */
+static int16_t read_axis(const MappingInput *input, uint8_t axis)
 {
-    if (axis == 1)
-        return input->gyro[0];
-    if (axis == 2)
-        return input->gyro[1];
-    if (axis == 3)
-        return input->gyro[2];
-    return 0;
+    if (axis < GYRO_AXIS_0 || axis > GYRO_AXIS_2)
+        return 0;
+    return input->gyro[axis - GYRO_AXIS_0];
 }
 
 static void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, uint16_t lt,
@@ -228,7 +225,8 @@ void init_gyro_curve(GyroCurve *gyro)
     gyro->enabled = true;
     gyro->invert.x = 0;
     gyro->invert.y = 0;
-    const GyroOptions options = {.target = GYRO_TO_RIGHT, .axis_x = 1, .axis_y = 2, .margin = 32};
+    const GyroOptions options = {
+        .target = GYRO_TO_RIGHT, .axis_x = GYRO_AXIS_0, .axis_y = GYRO_AXIS_1, .margin = 32};
     memcpy(&gyro->options, &options, sizeof(options));
 
     gyro->keys[0].mode = 0;

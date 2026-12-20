@@ -26,9 +26,15 @@ typedef struct {
  * gyro record. */
 typedef enum { GYRO_TO_NOTHING, GYRO_TO_LEFT, GYRO_TO_RIGHT, GYRO_TO_MOUSE } GyroTarget;
 
+/* Which of the three rates in MappingInput.gyro drives an axis of the gyro's
+ * output: GYRO_AXIS_0 to GYRO_AXIS_2 select gyro[0] to gyro[2]. A profile
+ * stores it in the axis bytes of the gyro record, where zero selects nothing. */
+typedef enum { GYRO_AXIS_NONE, GYRO_AXIS_0, GYRO_AXIS_1, GYRO_AXIS_2 } GyroAxis;
+
 typedef struct {
-    uint8_t target; /* a GyroTarget */
-    uint8_t axis_x, axis_y, margin;
+    uint8_t target;         /* a GyroTarget */
+    uint8_t axis_x, axis_y; /* GyroAxis each */
+    uint8_t margin;
 } GyroOptions;
 
 typedef struct {
