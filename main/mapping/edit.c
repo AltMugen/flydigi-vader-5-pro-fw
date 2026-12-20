@@ -27,15 +27,6 @@ static bool skip_extras(Cursor *cursor, const LayerHeader *header, unsigned vers
     return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
 }
 
-static inline int edit_header(const uint8_t *data, unsigned size)
-{
-    if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4) != 0)
-        return BAD_HEADER;
-    if (!xmul_supported(data[4]))
-        return UNSUPPORTED;
-    return 0;
-}
-
 static inline int stick_direction(uint8_t direction, uint8_t *type, int8_t *x, int8_t *y)
 {
     switch (direction) {
@@ -107,11 +98,11 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
         return BAD_ARGUMENT;
 
     unsigned length = *size;
-    int error = edit_header(data, length);
-    if (error)
-        return error;
-    uint8_t version = data[4];
-    if (!data[XMUL_GLOBAL])
+    const XmulHeader *xmul = xmul_open(data, length);
+    if (!xmul)
+        return BAD_HEADER;
+    uint8_t version = xmul->version;
+    if (!xmul_supported(version) || !xmul->layers)
         return UNSUPPORTED;
     if (length < XMUL_MAPPINGS)
         return XMUL_TRUNCATED;
@@ -224,27 +215,20 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
     return 0;
 }
 
+/* The curve records start where the last layer ends. */
 static int find_curves(const uint8_t *data, unsigned size, unsigned *result)
 {
-    if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4) != 0)
+    const XmulHeader *xmul = xmul_open(data, size);
+    if (!xmul)
         return BAD_HEADER;
-    if (!xmul_supported(data[4]) || !xmul_has_curves(data[4]))
+    if (!xmul_supported(xmul->version) || !xmul_has_curves(xmul->version))
         return UNSUPPORTED;
-    uint8_t version = data[4];
-    uint8_t count = data[XMUL_GLOBAL];
-    if (!count) {
-        *result = XMUL_LAYERS;
-    } else {
-        Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
-        for (int i = 0; i < count; ++i) {
-            LayerHeader header;
-            if (!take_layer(&cursor, &header) || !skip_activators(&cursor, &header, version) ||
-                !skip_extras(&cursor, &header, version))
-                return XMUL_TRUNCATED;
-        }
-        unsigned offset = cursor.at - data;
-        *result = offset;
-    }
+
+    Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
+    for (unsigned i = 0; i < xmul->layers; ++i)
+        if (!skip_layer(&cursor, xmul->version))
+            return XMUL_TRUNCATED;
+    *result = cursor.at - data;
     return 0;
 }
 

@@ -1,5 +1,12 @@
 #include "mapping/format.h"
 
+const XmulHeader *xmul_open(const uint8_t *data, unsigned size)
+{
+    if (size < sizeof(XmulHeader) || memcmp(data, XMUL_MAGIC, sizeof(XMUL_MAGIC) - 1) != 0)
+        return NULL;
+    return (const XmulHeader *)data;
+}
+
 _Bool take_layer(Cursor *cursor, LayerHeader *header)
 {
     const uint8_t *data = take(cursor, XMUL_LAYER);
@@ -74,4 +81,18 @@ _Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones)
            take_trigger(cursor, version, zones ? &zones->trigger[1] : NULL) &&
            take_stick(cursor, version, zones ? &zones->stick[0] : NULL) &&
            take_stick(cursor, version, zones ? &zones->stick[1] : NULL);
+}
+
+bool skip_layer(Cursor *cursor, unsigned version)
+{
+    LayerHeader header;
+    if (!take_layer(cursor, &header))
+        return false;
+    for (uint16_t i = 0; i < header.activators; ++i)
+        if (!take_activator(cursor, version))
+            return false;
+    for (uint16_t i = 0; i < header.macros; ++i)
+        if (!take_macro(cursor, version))
+            return false;
+    return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
 }

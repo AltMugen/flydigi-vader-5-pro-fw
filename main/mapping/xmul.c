@@ -3,20 +3,9 @@
 #include "mapping/edit.h"
 #include "mapping/format.h"
 #include "mapping/keys.h"
-#include <errno.h>
 #include <stdbool.h>
 
 enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
-
-static int compare_header(const uint8_t *data, unsigned size)
-{
-    return size < XMUL_LAYERS ? EMSGSIZE : memcmp(data, "XMUL", 4);
-}
-
-static int check_version(uint8_t version)
-{
-    return xmul_supported(version) ? 0 : UNSUPPORTED;
-}
 
 static bool read_up(int y, uint8_t first, uint8_t *out)
 {
@@ -64,16 +53,14 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
     if (target)
         *target = UINT8_MAX;
 
-    if (compare_header(data, size))
+    const XmulHeader *xmul = xmul_open(data, size);
+    if (!xmul)
         return BAD_HEADER;
-    int status = check_version(data[4]);
-    if (status)
-        return status;
-    if (!data[XMUL_GLOBAL]) {
-        *binding = BINDING_NONE;
+    if (!xmul_supported(xmul->version))
+        return UNSUPPORTED;
+    if (!xmul->layers)
         return 0;
-    }
-    uint8_t version = data[4];
+    uint8_t version = xmul->version;
     uint8_t stride = action_size(version) + 1;
     Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
     LayerHeader header;

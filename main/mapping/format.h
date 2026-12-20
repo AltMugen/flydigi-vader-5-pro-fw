@@ -2,6 +2,7 @@
 #define MAIN_MAPPING_FORMAT_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -28,6 +29,26 @@ enum {
     XMUL_MAX_MACROS = 16,
     XMUL_MAX_STEPS = 32
 };
+
+#define XMUL_MAGIC "XMUL"
+
+/* The global header and the header of the first slot, as the blob stores
+ * them. */
+typedef struct __attribute__((packed)) {
+    uint8_t magic[4];
+    uint8_t version;         /* XMUL_FIRST_VERSION to XMUL_LAST_VERSION */
+    uint8_t version_high[3]; /* zero; only the strict version checks that */
+    uint8_t slot_count;
+    uint8_t options[3];
+    uint16_t hold_ms, double_ms;
+    uint8_t policy[4];
+    uint8_t reserved[4];
+    uint8_t layers; /* in the first slot; none is a mapping that binds nothing */
+    uint8_t slot_reserved[3];
+} XmulHeader;
+
+_Static_assert(sizeof(XmulHeader) == XMUL_LAYERS, "XMUL header");
+_Static_assert(offsetof(XmulHeader, layers) == XMUL_GLOBAL, "XMUL slot");
 
 enum { LEGACY_GYRO = 5, TILT_TO_STICK = 33, STICK_TO_MOUSE, LAYER_MASK, END_MAPPING = 255 };
 
@@ -139,6 +160,10 @@ typedef struct {
 
 enum { XMUL_MAX_TRIGGER_ZONES = 4, XMUL_STICK_ZONES = 8 };
 
+/* The header of a blob that is long enough to hold one and starts with the
+ * magic, or NULL. The version is not checked. */
+const XmulHeader *xmul_open(const uint8_t *data, unsigned size);
+
 /* A layer is its header, the activators, the macros and, from version 7,
  * the zones, in that order. Each of these returns NULL or false when the
  * blob ends inside the record. */
@@ -149,6 +174,9 @@ const uint8_t *take_activator(Cursor *cursor, unsigned version);
 const uint8_t *take_macro(Cursor *cursor, unsigned version);
 /* `zones` may be NULL to step over the section. */
 _Bool take_zones(Cursor *cursor, unsigned version, ZoneSections *zones);
+
+/* Step over a whole layer. */
+bool skip_layer(Cursor *cursor, unsigned version);
 
 enum { XMUL_TRUNCATED = -4 };
 

@@ -1,4 +1,5 @@
 #include "mapping/config.h"
+#include "base/bytes.h"
 #include "mapping/curve_profile.h"
 #include "mapping/curves.h"
 #include "mapping/layer_index.h"
@@ -309,40 +310,24 @@ static int rebuild_layer(uint8_t id)
     return expand_layer(&cursor, mapping_config.version);
 }
 
-static bool read_slot_header(const MappingConfig *config, const uint8_t *data, uint32_t size,
-                             uint8_t *layers)
-{
-    if (!config->slot_count)
-        return false;
-    if (size < XMUL_LAYERS)
-        return false;
-    *layers = data[XMUL_GLOBAL];
-    return true;
-}
-
-static bool read_policy(MappingConfig *config, const uint8_t *data, uint32_t size)
-{
-    if (size < 20)
-        return false;
-    config->hold_ms = read_u16(data + 12);
-    config->double_ms = read_u16(data + 14);
-    memcpy(config->policy, data + 16, sizeof config->policy);
-    return true;
-}
-
+/* Copy what the engine keeps of the header. The engine takes the version as
+ * all four bytes, where the checks before it looked at the low one. A blob
+ * with no slot is refused. */
 static bool read_header(MappingConfig *config, const uint8_t *data, uint32_t size, uint8_t *layers)
 {
-    if (size < 12)
+    const XmulHeader *header = xmul_open(data, size);
+    if (!header || !header->slot_count)
         return false;
 
-    memcpy(config->magic, data, sizeof config->magic);
-    memcpy(&config->version, data + 4, sizeof config->version);
-    config->slot_count = data[8];
-    memcpy(config->options, data + 9, sizeof config->options);
-
-    if (!read_policy(config, data, size))
-        return false;
-    return read_slot_header(config, data, size, layers);
+    memcpy(config->magic, header->magic, sizeof config->magic);
+    config->version = get_le32(data + offsetof(XmulHeader, version));
+    config->slot_count = header->slot_count;
+    memcpy(config->options, header->options, sizeof config->options);
+    config->hold_ms = header->hold_ms;
+    config->double_ms = header->double_ms;
+    memcpy(config->policy, header->policy, sizeof config->policy);
+    *layers = header->layers;
+    return true;
 }
 
 static int apply_config(MappingConfig *config)
@@ -364,12 +349,6 @@ static bool too_many_layers(uint8_t count)
     if (count > XMUL_MAX_LAYERS)
         return true;
     return false;
-}
-
-static unsigned first_layer_offset(MappingConfig *config, const uint8_t *data, uint32_t size,
-                                   uint8_t *layers)
-{
-    return read_header(config, data, size, layers) ? XMUL_LAYERS : 0;
 }
 
 /* Walk one layer and refuse counts beyond what the expanded layer holds. */
@@ -407,7 +386,7 @@ int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
     MappingConfig parsed;
     MappingConfig *config = &parsed;
     memset(config, 0, sizeof *config);
-    memcpy(config->magic, "XMUL", sizeof config->magic);
+    memcpy(config->magic, XMUL_MAGIC, sizeof config->magic);
     config->version = 3;
     config->slot_count = 1;
     config->hold_ms = 300;
@@ -415,9 +394,9 @@ int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
     config->layer_count = 1;
 
     uint8_t layers;
-    unsigned offset = first_layer_offset(config, data, size, &layers);
-    if (!offset)
+    if (!read_header(config, data, size, &layers))
         return 0;
+    unsigned offset = XMUL_LAYERS;
 
     switch (layers) {
         case 0:

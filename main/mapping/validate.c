@@ -153,10 +153,13 @@ static bool validate_layer(Cursor *cursor, uint8_t id, uint8_t layers)
  * Something must follow the layers: the list of mappings that ends the blob. */
 int validate_actions(const uint8_t *data, uint32_t size)
 {
-    if (size < XMUL_LAYERS || data[8] != 1 || !data[XMUL_GLOBAL] || data[XMUL_GLOBAL] > 4)
+    if (size < sizeof(XmulHeader))
+        return 0;
+    const XmulHeader *header = (const XmulHeader *)data;
+    if (header->slot_count != 1 || !header->layers || header->layers > XMUL_MAX_LAYERS)
         return 0;
 
-    uint8_t layers = data[XMUL_GLOBAL];
+    uint8_t layers = header->layers;
     Cursor cursor = cursor_at(data + XMUL_LAYERS, size - XMUL_LAYERS);
     for (uint8_t id = 0; id < layers; ++id)
         if (!validate_layer(&cursor, id, layers))
@@ -164,17 +167,22 @@ int validate_actions(const uint8_t *data, uint32_t size)
     return cursor.at < cursor.end;
 }
 
+/* This looks no further into the header than the two times, so it accepts a
+ * blob that ends there. The loader asks for the whole header afterwards. */
+enum { CHECKED_HEADER = offsetof(XmulHeader, policy) };
+
 int check_config(const uint8_t *data, uint32_t size)
 {
-    if (size < 16)
+    if (size < CHECKED_HEADER)
         return 0;
-    if (memcmp(data, "XMUL", 4) != 0)
+    if (memcmp(data, XMUL_MAGIC, sizeof(XMUL_MAGIC) - 1) != 0)
         return 0;
-    uint8_t version = data[4];
+    uint8_t version = data[offsetof(XmulHeader, version)];
     if (!xmul_supported(version))
         return 0;
     if (xmul_is_strict(version)) {
-        if (data[5] || data[6] || data[7])
+        const uint8_t *high = data + offsetof(XmulHeader, version_high);
+        if (high[0] || high[1] || high[2])
             return 0;
         return validate_actions(data, size);
     }
