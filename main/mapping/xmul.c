@@ -2,7 +2,7 @@
 #include "mapping/action.h"
 #include "mapping/edit.h"
 #include "mapping/format.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include <stdbool.h>
 
 static int sign_of(int value)

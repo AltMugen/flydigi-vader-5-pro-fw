@@ -2,7 +2,7 @@
 #define MAIN_MAPPING_ACTIVATION_H
 
 #include "mapping/action.h"
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 #include <stdbool.h>
 
 bool press_macro_action(MappingRuntime *rt, const Action *action);

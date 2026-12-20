@@ -1,5 +1,5 @@
-#ifndef MAIN_MAPPING_IO_H
-#define MAIN_MAPPING_IO_H
+#ifndef MAIN_MAPPING_ENGINE_IO_H
+#define MAIN_MAPPING_ENGINE_IO_H
 
 #include <stdbool.h>
 #include <stdint.h>

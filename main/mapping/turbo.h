@@ -1,7 +1,7 @@
 #ifndef MAIN_MAPPING_TURBO_H
 #define MAIN_MAPPING_TURBO_H
 
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 
 void run_turbo(MappingRuntime *rt, uint32_t elapsed);
 void clear_turbo(MappingRuntime *rt);

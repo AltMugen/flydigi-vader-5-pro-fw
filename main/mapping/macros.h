@@ -2,7 +2,7 @@
 #define MAIN_MAPPING_MACROS_H
 
 #include "mapping/layer.h"
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 
 void reset_macros(MappingRuntime *rt, const MappingConfig *config);
 void start_macro(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,

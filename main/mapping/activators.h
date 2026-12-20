@@ -2,7 +2,7 @@
 #define MAIN_MAPPING_ACTIVATORS_H
 
 #include "mapping/layer.h"
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 
 /* One handler per activator kind. Each queues the actions its key state calls for. */
 void handle_edge(MappingRuntime *rt, const MappingConfig *config, const Activator *key,

@@ -1,7 +1,7 @@
 #ifndef MAIN_MAPPING_LAYERS_H
 #define MAIN_MAPPING_LAYERS_H
 
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 #include <stdbool.h>
 
 void reset_actions(MappingRuntime *rt, const MappingConfig *config, FrameResult *out,

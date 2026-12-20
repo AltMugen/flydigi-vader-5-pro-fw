@@ -1,7 +1,7 @@
 #include "protocol/reports.h"
 #include "base/buttons.h"
 #include "base/bytes.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/factory_commands.h"
@@ -26,7 +26,7 @@ void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4], uin
 
     const Controls *controls = &inputs->controls;
     const MappedControls *mapped = &controls->mapped;
-    /* The mapped buttons are numbered as in mapping/keys.h. */
+    /* The mapped buttons are numbered as in mapping/pad_keys.h. */
     uint32_t keys = mapped->buttons;
     XButtons buttons;
     memset(&buttons, 0, sizeof(buttons));

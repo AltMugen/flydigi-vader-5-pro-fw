@@ -1,6 +1,6 @@
 #include "mapping/curves.h"
 #include "mapping/curve_profile.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include "mapping/runtime.h"
 #include "mapping/transform.h"
 #include <stdbool.h>

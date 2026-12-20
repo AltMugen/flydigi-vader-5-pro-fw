@@ -2,7 +2,7 @@
 #define MAIN_MAPPING_BUTTONS_H
 
 #include "mapping/layer.h"
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 #include <stdbool.h>
 
 static inline void update_pending(MappingRuntime *rt, uint8_t source, const ButtonState *state)

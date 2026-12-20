@@ -3,7 +3,7 @@
 
 #include "mapping/action.h"
 #include "mapping/format.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include "base/side.h"
 #include <stdbool.h>
 #include <stdint.h>

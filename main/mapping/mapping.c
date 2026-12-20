@@ -4,7 +4,7 @@
 #include "mapping/engine.h"
 #include "mapping/format.h"
 #include "mapping/hid_report.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include "base/buttons.h"
 #include "base/trace.h"
 #include <stdbool.h>

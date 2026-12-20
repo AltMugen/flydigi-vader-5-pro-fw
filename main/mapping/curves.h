@@ -2,8 +2,8 @@
 #define MAIN_MAPPING_CURVES_H
 
 #include "mapping/curve.h"
+#include "mapping/engine_io.h"
 #include "mapping/format.h"
-#include "mapping/io.h"
 
 typedef struct {
     bool invert_x, invert_y, clamp, enabled;

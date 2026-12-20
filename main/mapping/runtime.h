@@ -1,7 +1,7 @@
 #ifndef MAIN_MAPPING_RUNTIME_H
 #define MAIN_MAPPING_RUNTIME_H
 
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 
 extern MappingRuntime runtime;
 

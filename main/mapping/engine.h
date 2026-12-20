@@ -1,7 +1,7 @@
 #ifndef MAIN_MAPPING_ENGINE_H
 #define MAIN_MAPPING_ENGINE_H
 
-#include "mapping/io.h"
+#include "mapping/engine_io.h"
 #include <stdint.h>
 
 typedef struct {

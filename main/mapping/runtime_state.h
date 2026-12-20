@@ -1,9 +1,9 @@
-#ifndef MAIN_MAPPING_STATE_H
-#define MAIN_MAPPING_STATE_H
+#ifndef MAIN_MAPPING_RUNTIME_STATE_H
+#define MAIN_MAPPING_RUNTIME_STATE_H
 
+#include "mapping/engine_io.h"
 #include "mapping/format.h"
-#include "mapping/io.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include "base/side.h"
 #include <stdbool.h>
 #include <stdint.h>

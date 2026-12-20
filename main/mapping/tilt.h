@@ -2,7 +2,7 @@
 #define MAIN_MAPPING_TILT_H
 
 #include "mapping/curve.h"
-#include "mapping/io.h"
+#include "mapping/engine_io.h"
 #include <stdbool.h>
 
 typedef struct {

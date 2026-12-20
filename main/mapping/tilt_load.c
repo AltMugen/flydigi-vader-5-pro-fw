@@ -1,7 +1,7 @@
 #include "mapping/tilt_load.h"
 #include "base/util.h"
 #include "mapping/format.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include "mapping/tilt.h"
 #include <stdbool.h>
 

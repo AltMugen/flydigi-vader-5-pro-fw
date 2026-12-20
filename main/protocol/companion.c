@@ -1,7 +1,7 @@
 #include "protocol/companion.h"
 #include "display/board_output.h"
 #include "base/buttons.h"
-#include "mapping/keys.h"
+#include "mapping/pad_keys.h"
 #include "protocol/command.h"
 #include "protocol/transport.h"
 #include "system/companion_power.h"
@@ -102,7 +102,7 @@ bool handle_companion(uint8_t *frame)
     return true;
 }
 
-/* The mapped buttons are numbered as in mapping/keys.h. */
+/* The mapped buttons are numbered as in mapping/pad_keys.h. */
 static void map_buttons(Buttons *buttons, uint32_t keys)
 {
     buttons->up = keys >> PAD_DPAD_UP;

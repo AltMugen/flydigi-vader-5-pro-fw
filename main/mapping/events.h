@@ -2,7 +2,7 @@
 #define MAIN_MAPPING_EVENTS_H
 
 #include "mapping/layer.h"
-#include "mapping/state.h"
+#include "mapping/runtime_state.h"
 #include <stdbool.h>
 
 enum {

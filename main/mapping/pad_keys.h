@@ -1,5 +1,5 @@
-#ifndef MAIN_MAPPING_KEYS_H
-#define MAIN_MAPPING_KEYS_H
+#ifndef MAIN_MAPPING_PAD_KEYS_H
+#define MAIN_MAPPING_PAD_KEYS_H
 
 /* The keys a mapping can bind, in the order XMUL numbers them. An output
  * button action names one of the first GAMEPAD_KEYS; the triggers are keys
