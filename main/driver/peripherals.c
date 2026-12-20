@@ -1,4 +1,5 @@
-#include "board.h"
+#include "driver/peripherals.h"
+#include "base/sampling.h"
 #include "imu.h"
 #include "pwm.h"
 #include "driver/display_bus.h"

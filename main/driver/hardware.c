@@ -1,3 +1,4 @@
+#include "driver/hardware.h"
 #include "adc.h"
 #include "board.h"
 #include "delay.h"
