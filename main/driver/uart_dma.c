@@ -1,9 +1,10 @@
 #include "driver/uart_dma.h"
 
 /* The DMA channel writes through buffer when it receives. */
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTBEGIN(readability-non-const-parameter)
 void uart_dma_init(DMA_Channel_TypeDef *channel, const USART_TypeDef *uart, uint32_t direction,
                    uint8_t *buffer, uint32_t size)
+// NOLINTEND(readability-non-const-parameter)
 {
     DMA_InitTypeDef dma;
     dma.DMA_PeripheralBaseAddr = (uint32_t)&uart->DR;
