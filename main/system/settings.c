@@ -394,20 +394,6 @@ static int enqueue_active_mapping(void)
     return 0;
 }
 
-static bool fits_gyro(uint16_t size)
-{
-    if (size <= sizeof(gyro))
-        return true;
-    return false;
-}
-
-static bool has_bytes(uint16_t required, uint16_t size)
-{
-    if (required - size <= 0)
-        return true;
-    return false;
-}
-
 void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
 {
     const uint8_t *bytes = data;
@@ -421,7 +407,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             }
             break;
         case KEY_IMU:
-            if (data && fits_gyro(size))
+            if (data && size <= sizeof(gyro))
                 memcpy(&gyro, data, size);
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
@@ -439,7 +425,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
                 schedule_write(key, data, size, delay);
             break;
         case KEY_SLOT:
-            if (data && has_bytes(sizeof(config.slot), size)) {
+            if (data && size >= sizeof(config.slot)) {
                 config.slot = *bytes;
                 notify_mapping();
             }
@@ -455,7 +441,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
                 cancel_write(key);
             break;
         case KEY_MODE:
-            if (data && has_bytes(sizeof(config.mode), size)) {
+            if (data && size >= sizeof(config.mode)) {
                 config.mode = normalize_mode(*bytes);
                 status_mode(config.mode);
             }
