@@ -18,34 +18,54 @@ enum { MIN_SPAN = 10000 };
 enum { CAL_TIMEOUT_MS = 60000 };
 
 Calibration calibration;
-/* What was asked for since the last update. Each request is a byte of its
- * own, so that setting one cannot lose another. */
-static volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
+/* What the request functions ask the next update for, in the order the
+ * update looks at them. */
+typedef enum {
+    REQUEST_CANCEL,
+    REQUEST_FACTORY_BEGIN,
+    REQUEST_FACTORY_END,
+    REQUEST_TOGGLE, /* begin a user's session, or accept the one that runs */
+    REQUEST_END,
+    REQUEST_COUNT
+} Request;
+
+/* Set by the request functions and taken by the update. Each request is a
+ * byte of its own and not a bit of a mask, so that setting one is a single
+ * store and cannot lose another. */
+static volatile bool requested[REQUEST_COUNT];
 static GyroRecord learned_bias;
 
 void request_calibration(void)
 {
-    cal_begin = 1;
+    requested[REQUEST_TOGGLE] = true;
 }
 
 void request_calibration_end(void)
 {
-    cal_end = 1;
+    requested[REQUEST_END] = true;
 }
 
 void request_factory_calibration(void)
 {
-    factory_begin = 1;
+    requested[REQUEST_FACTORY_BEGIN] = true;
 }
 
 void request_factory_end(void)
 {
-    factory_end = 1;
+    requested[REQUEST_FACTORY_END] = true;
 }
 
 void request_calibration_cancel(void)
 {
-    cal_cancel = 1;
+    requested[REQUEST_CANCEL] = true;
+}
+
+static bool take_request(Request request)
+{
+    if (!requested[request])
+        return false;
+    requested[request] = false;
+    return true;
 }
 
 static void begin_session(void)
@@ -209,25 +229,17 @@ static inline void end_factory(void)
 
 static inline void handle_requests(void)
 {
-    if (cal_cancel) {
-        cal_cancel = 0;
+    if (take_request(REQUEST_CANCEL)) {
         if (calibration.active)
             cancel_session();
     }
-    if (factory_begin) {
-        factory_begin = 0;
+    if (take_request(REQUEST_FACTORY_BEGIN))
         begin_factory();
-    }
-    if (factory_end) {
-        factory_end = 0;
+    if (take_request(REQUEST_FACTORY_END))
         end_factory();
-    }
-    if (cal_begin) {
-        cal_begin = 0;
+    if (take_request(REQUEST_TOGGLE))
         toggle_calibration();
-    }
-    if (cal_end) {
-        cal_end = 0;
+    if (take_request(REQUEST_END)) {
         /* Re-read the status after any begin request in this tick. */
         const volatile uint8_t *active = &calibration.active;
         if (!calibration.factory && *active)
