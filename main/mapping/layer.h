@@ -4,6 +4,8 @@
 #include "mapping/action.h"
 #include "mapping/format.h"
 #include "mapping/keys.h"
+#include "base/side.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 enum { ON_HOLD, ON_TAP, ON_LONG_PRESS, ON_DOUBLE_PRESS, ON_PRESS, ON_RELEASE, ON_TOGGLE };
@@ -75,14 +77,23 @@ typedef struct {
     Action action;
 } TriggerZone;
 
+/* The zones of one trigger. count is 0 when the layer gives it none. */
+typedef struct {
+    bool enabled;
+    uint8_t count;
+    TriggerZone zones[XMUL_MAX_TRIGGER_ZONES];
+} TriggerZones;
+
 typedef struct {
     uint8_t low, high, sector;
     Action action;
 } StickZone;
 
+/* The zones of one stick. count is 0 when the layer gives it none. */
 typedef struct {
+    bool enabled;
     uint8_t mode, count;
-    StickZone zones[8];
+    StickZone zones[XMUL_STICK_ZONES];
 } StickZones;
 
 typedef struct {
@@ -105,14 +116,8 @@ typedef struct {
     Macro macros[XMUL_MAX_MACROS];
     const Macro *macro_index[XMUL_MAX_MACROS];
     KeyFeatures keys[KEY_COUNT];
-    uint8_t lt_enabled;
-    const TriggerZone *lt;
-    uint8_t lt_count, rt_enabled;
-    const TriggerZone *rt;
-    uint8_t rt_count, left_enabled;
-    const StickZones *left;
-    uint8_t right_enabled;
-    const StickZones *right;
+    TriggerZones triggers[SIDES];
+    StickZones sticks[SIDES];
 } MappingLayer;
 
 #endif

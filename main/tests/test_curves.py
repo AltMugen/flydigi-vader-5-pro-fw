@@ -547,9 +547,9 @@ def check_motion(fw):
         assert fw.cpu.mem_read(TILT, field("TiltMapping")) == config
 
     # Indicate two trigger zones, a left stick zone and exclusive right-stick mouse.
-    fw.cpu.mem_write(LAYER + field("MappingLayer.lt_enabled"),
-                     struct.pack("<BxxxIBBxxIBBxxIBxxxI", 1, BUFFER, 1, 1, BUFFER, 1, 1, BUFFER, 0, 0))
-    fw.cpu.mem_write(BUFFER, b"\0\1")
+    fw.cpu.mem_write(LAYER + field("MappingLayer.triggers"),
+                     b"\1\1".ljust(field("TriggerZones"), b"\0") * 2)
+    fw.cpu.mem_write(LAYER + field("MappingLayer.sticks"), b"\1\0\1")
     output = BUFFER + 32
     fw.cpu.mem_write(output, struct.pack("<4hHHH", 1, 2, 3, 4, 5, 6, 7))
     fw.cpu.mem_write(CURVES + field("CurveProfile.gyro.enabled"), b"\1")

@@ -23,13 +23,16 @@ static inline void layout_mapping(void)
     OFFSET(MappingLayer, consumed);
     OFFSET(MappingLayer, features);
     OFFSET(MappingLayer, keys);
-    OFFSET(MappingLayer, lt);
-    OFFSET(MappingLayer, lt_enabled);
     OFFSET(MappingLayer, macro_count);
     OFFSET(MappingLayer, macro_index);
     OFFSET(MappingLayer, macros);
     OFFSET(MappingLayer, mapped);
     OFFSET(MappingLayer, shift_key);
+    OFFSET(MappingLayer, sticks);
+    OFFSET(MappingLayer, triggers);
+    SIZE(MappingLayer);
+    SIZE(StickZones);
+    SIZE(TriggerZones);
     OFFSET(MappingResult, has_keyboard);
     OFFSET(MappingResult, keyboard);
     OFFSET(MappingResult, keyboard.count);

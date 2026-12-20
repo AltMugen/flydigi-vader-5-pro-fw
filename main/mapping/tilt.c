@@ -66,13 +66,13 @@ enum { MASK_LT = 1, MASK_RT = 2, MASK_LEFT = 4, MASK_RIGHT = 8 };
 void mask_axes(MappingResult *out)
 {
     uint8_t mask = layer.id < 4 ? tilt_mapping.suppressed[layer.id] : 0;
-    if (!layer.lt_enabled || !layer.lt_count)
+    if (!layer.triggers[LEFT].enabled || !layer.triggers[LEFT].count)
         mask &= ~MASK_LT;
-    if (!layer.rt_enabled || !layer.rt_count)
+    if (!layer.triggers[RIGHT].enabled || !layer.triggers[RIGHT].count)
         mask &= ~MASK_RT;
-    if (!layer.left_enabled || !layer.left || !layer.left->count)
+    if (!layer.sticks[LEFT].enabled || !layer.sticks[LEFT].count)
         mask &= ~MASK_LEFT;
-    if (!layer.right_enabled || !layer.right || !layer.right->count)
+    if (!layer.sticks[RIGHT].enabled || !layer.sticks[RIGHT].count)
         mask &= ~MASK_RIGHT;
     if (tilt_mapping.mouse_enabled && tilt_mapping.exclusive)
         mask |= tilt_mapping.mouse_stick ? MASK_RIGHT : MASK_LEFT;

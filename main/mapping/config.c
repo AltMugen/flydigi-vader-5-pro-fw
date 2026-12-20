@@ -12,34 +12,6 @@
 MappingConfig mapping_config;
 MappingLayer layer;
 
-enum { TRIGGER_POOL = 32, STICK_POOL = 16 };
-
-/* Where the zones of the expanded layer live. Every expansion takes the next
- * entry of each pool, in a ring, and the layer points at what it took. Only
- * expand_layer() and index_triggers() write here. */
-static struct {
-    TriggerZone trigger[TRIGGER_POOL][XMUL_MAX_TRIGGER_ZONES];
-    StickZones left[STICK_POOL], right[STICK_POOL];
-    uint8_t next_trigger, next_left, next_right;
-} zone_pools;
-
-const TriggerZone *index_triggers(const uint8_t *data, uint8_t count, uint8_t width)
-{
-    if (!count || count > 4)
-        return NULL;
-    TriggerZone *zones = zone_pools.trigger[zone_pools.next_trigger++ % TRIGGER_POOL];
-    memset(zones, 0, sizeof zone_pools.trigger[0]);
-    uint8_t stride = width + 2;
-    for (int i = 0; i < count; ++i) {
-        zones[i].low = data[0];
-        zones[i].high = data[1];
-        memset(&zones[i].action, 0, sizeof zones[i].action);
-        memcpy(&zones[i].action, data + 2, width);
-        data += stride;
-    }
-    return zones;
-}
-
 void clear_layer(void)
 {
     memset(&layer, 0, sizeof layer);
@@ -85,9 +57,14 @@ static void read_macro(Macro *macro, const uint8_t *record, unsigned width)
     }
 }
 
-/* The table is the mode, the count and eight zone slots. */
-static void read_stick(StickZones *stick, const uint8_t *table, unsigned width)
+/* The table is the mode, the count and eight zone slots. A stick without a
+ * table, or with a count past the slots, keeps no zones. */
+static void read_stick(StickZones *stick, const StickSection *section, unsigned width)
 {
+    const uint8_t *table = section->table;
+    stick->enabled = section->enabled;
+    if (!table || table[1] > XMUL_STICK_ZONES)
+        return;
     stick->mode = table[0];
     stick->count = table[1];
     for (uint8_t i = 0; i < stick->count; ++i) {
@@ -138,25 +115,21 @@ static void mark_event(uint8_t when, uint8_t source, uint32_t bit)
 
 static void index_zones(void)
 {
-    if (layer.lt_enabled && layer.lt && layer.lt_count) {
-        layer.features |= FEATURE_TRIGGERS;
-        for (uint8_t i = 0; i < layer.lt_count; ++i)
-            index_layer(&layer.lt[i].action);
+    for (Side side = LEFT; side < SIDES; ++side) {
+        const TriggerZones *trigger = &layer.triggers[side];
+        if (trigger->enabled && trigger->count) {
+            layer.features |= FEATURE_TRIGGERS;
+            for (uint8_t i = 0; i < trigger->count; ++i)
+                index_layer(&trigger->zones[i].action);
+        }
     }
-    if (layer.rt_enabled && layer.rt && layer.rt_count) {
-        layer.features |= FEATURE_TRIGGERS;
-        for (uint8_t i = 0; i < layer.rt_count; ++i)
-            index_layer(&layer.rt[i].action);
-    }
-    if (layer.left_enabled && layer.left && layer.left->count) {
-        layer.features |= FEATURE_STICKS;
-        for (uint8_t i = 0; i < layer.left->count && i < 8; ++i)
-            index_layer(&layer.left->zones[i].action);
-    }
-    if (layer.right_enabled && layer.right && layer.right->count) {
-        layer.features |= FEATURE_STICKS;
-        for (uint8_t i = 0; i < layer.right->count && i < 8; ++i)
-            index_layer(&layer.right->zones[i].action);
+    for (Side side = LEFT; side < SIDES; ++side) {
+        const StickZones *stick = &layer.sticks[side];
+        if (stick->enabled && stick->count) {
+            layer.features |= FEATURE_STICKS;
+            for (uint8_t i = 0; i < stick->count && i < XMUL_STICK_ZONES; ++i)
+                index_layer(&stick->zones[i].action);
+        }
     }
 }
 
@@ -165,16 +138,8 @@ static void reset_index(void)
     layer.mapped = 0;
     layer.consumed = 0;
     memset(layer.keys, 0, sizeof layer.keys);
-    layer.lt_enabled = 0;
-    layer.lt = NULL;
-    layer.lt_count = 0;
-    layer.rt_enabled = 0;
-    layer.rt = NULL;
-    layer.rt_count = 0;
-    layer.left_enabled = 0;
-    layer.left = NULL;
-    layer.right_enabled = 0;
-    layer.right = NULL;
+    memset(layer.triggers, 0, sizeof layer.triggers);
+    memset(layer.sticks, 0, sizeof layer.sticks);
 
     layer.hold = 0;
     layer.edge = 0;
@@ -224,24 +189,23 @@ static void index_key(const Activator *key)
     }
 }
 
-static void read_trigger(const TriggerSection *section, unsigned width, uint8_t *enabled,
-                         const TriggerZone **zones, uint8_t *count)
+/* A trigger's zone records are each a low and a high bound and an action of
+ * the given width. A trigger without records, or with more than the layer
+ * holds, keeps no zones. */
+static void read_trigger(TriggerZones *trigger, const TriggerSection *section, unsigned width)
 {
-    *enabled = section->enabled;
-    if (section->zones) {
-        *zones = index_triggers(section->zones, section->count, width);
-        *count = section->count;
+    trigger->enabled = section->enabled;
+    if (!section->zones || !section->count || section->count > XMUL_MAX_TRIGGER_ZONES)
+        return;
+    trigger->count = section->count;
+    const uint8_t *record = section->zones;
+    for (uint8_t i = 0; i < trigger->count; ++i) {
+        TriggerZone *zone = &trigger->zones[i];
+        zone->low = record[0];
+        zone->high = record[1];
+        memcpy(&zone->action, record + 2, width);
+        record += width + 2;
     }
-}
-
-static const StickZones *expand_stick(const StickSection *section, unsigned width, StickZones *pool,
-                                      uint8_t *next)
-{
-    if (!section->table || section->table[1] > XMUL_STICK_ZONES)
-        return NULL;
-    StickZones *stick = &pool[(*next)++ % STICK_POOL];
-    read_stick(stick, section->table, width);
-    return stick;
 }
 
 /* Only one layer is expanded at a time. Changing layers replays the slot
@@ -287,13 +251,10 @@ static bool expand_layer(Cursor *cursor, unsigned version)
         ZoneSections zones;
         if (!take_zones(cursor, version, &zones))
             return false;
-        read_trigger(&zones.trigger[0], width, &layer.lt_enabled, &layer.lt, &layer.lt_count);
-        read_trigger(&zones.trigger[1], width, &layer.rt_enabled, &layer.rt, &layer.rt_count);
-        layer.left_enabled = zones.stick[0].enabled;
-        layer.left = expand_stick(&zones.stick[0], width, zone_pools.left, &zone_pools.next_left);
-        layer.right_enabled = zones.stick[1].enabled;
-        layer.right =
-            expand_stick(&zones.stick[1], width, zone_pools.right, &zone_pools.next_right);
+        for (Side side = LEFT; side < SIDES; ++side)
+            read_trigger(&layer.triggers[side], &zones.trigger[side], width);
+        for (Side side = LEFT; side < SIDES; ++side)
+            read_stick(&layer.sticks[side], &zones.stick[side], width);
     }
 
     index_zones();

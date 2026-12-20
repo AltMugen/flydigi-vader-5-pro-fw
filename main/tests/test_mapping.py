@@ -655,8 +655,8 @@ def check_zone_sizes(fw):
 
 def check_trigger_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
-    rt, out, triggers = BUFFER, BUFFER + 800, BUFFER + 960
-    bindings = sym("layer") + field("MappingLayer.lt_enabled")
+    rt, out = BUFFER, BUFFER + 800
+    bindings = sym("layer") + field("MappingLayer.triggers")
     version = (sym("mapping_config") + field("MappingConfig.version"))
 
     def scan(left, right=0):
@@ -664,8 +664,7 @@ def check_trigger_zones(fw):
         fw.call(sym("update_zones"), 0, rt, 0, out, 4, limit=8000)
 
     # Move from zone 0 to 1 and back. A held zone must not press the key twice.
-    write(triggers, bytes([6, 80, 0, 7, 0, 0, 85, 255, 0, 9, 0, 0]))
-    write(bindings, struct.pack("<B3xIB", 1, triggers, 2))
+    write(bindings, bytes([1, 2, 6, 80, 0, 7, 0, 0, 85, 255, 0, 9, 0, 0]))
     for value, active, buttons in [(23, 0, 0), (44, 1, 128), (340, 1, 128), (1023, 2, 512),
                                    (1023, 2, 512), (300, 1, 128), (0, 0, 0)]:
         scan(value)
@@ -673,8 +672,7 @@ def check_trigger_zones(fw):
         assert read(rt + field("MappingRuntime.held"), 4) == struct.pack("<I", buttons)
 
     # Two trigger zones can share one turbo channel starting with XMUL 10.
-    write(triggers, bytes([6, 255, 10, 7, 25, 0]))
-    write(bindings, struct.pack("<B3xIBB2xIB", 1, triggers, 1, 1, triggers, 1))
+    write(bindings, bytes([1, 1, 6, 255, 10, 7, 25, 0]).ljust(field("TriggerZones"), b"\0") * 2)
     for v in (9, 10):
         write(version, struct.pack("<I", v))
         for left, right, mask in [(900, 0, 1), (900, 800, 17), (0, 900, 16), (0, 0, 0)]:
@@ -686,16 +684,16 @@ def check_trigger_zones(fw):
 
 def check_stick_zones(fw):
     read, write = fw.cpu.mem_read, fw.cpu.mem_write
-    rt, out, sticks = BUFFER, BUFFER + 800, BUFFER + 960
-    bindings = sym("layer") + field("MappingLayer.lt_enabled")
+    rt, out = BUFFER, BUFFER + 800
+    left = sym("layer") + field("MappingLayer.sticks")
+    right = left + field("StickZones")
 
     def scan(x, y, right=0):
         write(out, struct.pack("<4h", x, y, 0, right))
         fw.call(sym("update_zones"), 0, rt, 0, out, 4, limit=8000)
 
     # At 45 degrees, movement in the up and right sectors adds and saturates.
-    write(sticks, bytes([0, 2, 1, 255, 0, 40, 90, 166, 0, 1, 255, 3, 40, 70, 176, 0]))
-    write(bindings + 17, struct.pack("<B2xI", 1, sticks))
+    write(left, bytes([1, 0, 2, 1, 255, 0, 40, 90, 166, 0, 1, 255, 3, 40, 70, 176, 0]))
     for x, y, mask, dx, dy in [(20000, 0, 2, 70, -80), (20000, 20000, 3, 127, -128),
                                (0, 20000, 1, 90, -90), (0, 0, 0, 0, 0)]:
         scan(x, y)
@@ -716,8 +714,8 @@ def check_stick_zones(fw):
 
     # Left and right sticks use separate slots even when sharing one turbo action.
     write((sym("mapping_config") + field("MappingConfig.version")), struct.pack("<I", 10))
-    write(sticks, bytes([0, 1, 1, 255, 0, 10, 7, 25, 0]))
-    write(bindings + 24, struct.pack("<B3xI", 1, sticks))
+    for stick in (left, right):
+        write(stick, bytes([1, 0, 1, 1, 255, 0, 10, 7, 25, 0]))
     for left, right, mask in [(20000, 0, 1), (20000, 20000, 257), (0, 20000, 256), (0, 0, 0)]:
         scan(0, left, right)
         assert read(rt + field("MappingRuntime.turbo[0].owners"), 8) == struct.pack("<Q", mask << 32)
@@ -1038,9 +1036,8 @@ def check_load_mapping(fw):
         assert read(layer + field("MappingLayer.activators"), 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
         assert read(layer + field("MappingLayer.macros"), 14) == macro[:6] + b"\x01" + padded + b"\0\x03\x02"
         if version >= 7:
-            lt, left = struct.unpack("<I12xI", read(layer + field("MappingLayer.lt"), 20))
-            assert read(lt, 18) == (bytes([2, 10]) + padded) * 3
-            assert read(left, 16) == bytes([0, 2]) + (bytes([10, 90, 4]) + padded) * 2
+            assert read(layer + field("MappingLayer.triggers"), 20) == bytes([1, 3]) + (bytes([2, 10]) + padded) * 3
+            assert read(layer + field("MappingLayer.sticks"), 17) == bytes([1, 0, 2]) + (bytes([10, 90, 4]) + padded) * 2
         assert fw.call(sym("select_layer"), 1, limit=80000)
         assert read(layer, 6) == bytes([1]) + bytes(5)
         assert read(layer + field("MappingLayer.activators"), 27) == bytes(27)
@@ -1069,9 +1066,10 @@ def check_load_mapping(fw):
 
 def check_layer(fw):
     layer = sym("layer")
-    fw.cpu.mem_write(layer, b"\xff" * 5220)
+    size = field("MappingLayer")
+    fw.cpu.mem_write(layer, b"\xff" * size)
     fw.call(sym("clear_layer"), limit=80000)
-    assert fw.cpu.mem_read(layer, 5220) == bytes(6) + b"\x18" + bytes(5213)
+    assert fw.cpu.mem_read(layer, size) == bytes(6) + b"\x18" + bytes(size - 7)
     assert fw.call(sym("active_layer"), BUFFER, BUFFER + 64) == layer
     assert not fw.call(sym("active_layer"), 0, BUFFER + 64)
 
@@ -1082,17 +1080,7 @@ def check_layer(fw):
     fw.cpu.mem_write(BUFFER + 4, bytes([10, 0, 1]))
     assert not fw.call(sym("check_config"), BUFFER, 16)
 
-    for count in (0, 5):
-        assert not fw.call(sym("index_triggers"), BUFFER, count, 4)
-    base = sym("zone_pools")  # the trigger pool is its first member
-    for i in range(34):
-        width = 3 if i < 32 else 4
-        raw = bytes(range(1, 3 + width))
-        fw.cpu.mem_write(BUFFER, raw * 3)
-        entry = fw.call(sym("index_triggers"), BUFFER, 3, width)
-        assert entry == base + (i % 32) * 24
-        assert fw.cpu.mem_read(entry, 24) == raw.ljust(6, b"\0") * 3 + bytes(6)
-    print("Layer defaults, XMUL header and three- and four-byte trigger actions passed")
+    print("Layer defaults and XMUL header passed")
 
 
 if __name__ == "__main__":

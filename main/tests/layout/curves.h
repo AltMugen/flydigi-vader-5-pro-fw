@@ -58,7 +58,9 @@ static inline void layout_curves(void)
     OFFSET(MappingInput, accel);
     OFFSET(MappingInput, buttons);
     OFFSET(MappingInput, sticks);
-    OFFSET(MappingLayer, lt_enabled);
+    OFFSET(MappingLayer, sticks);
+    OFFSET(MappingLayer, triggers);
+    SIZE(TriggerZones);
     SIZE(MappingResult);
     OFFSET(MappingResult, feedback);
     OFFSET(MappingResult, has_feedback);
