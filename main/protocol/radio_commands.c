@@ -13,7 +13,9 @@
 #include <stdbool.h>
 
 enum {
-    FLAG_COMMANDS = 50 /* every 50th RADIO_CMD_LINK_FLAGS is looked at */
+    FLAG_COMMANDS = 50,   /* every 50th RADIO_CMD_LINK_FLAGS is looked at */
+    MAX_GRIP_LEVEL = 100, /* percent; a larger one is cut to this */
+    LAST_TRIGGER_TYPE = 5 /* the largest set_trigger_type() takes */
 };
 
 /* The mode each received ID stands for, from ID 1 on. An ID that is not
@@ -56,6 +58,34 @@ static bool valid_mode(uint8_t index)
     return mode_lookup[index] != CONNECTION_NONE;
 }
 
+/* For a dry run: whether the mode command is another one than the last, so
+ * that a repeated one is traced once. */
+static bool new_dry_mode(uint8_t raw)
+{
+    if (radio.mode_seen && radio.last_mode == raw)
+        return false;
+    radio.mode_seen = true;
+    radio.last_mode = raw;
+    return true;
+}
+
+static void start_pairing(void)
+{
+    if (radio.dry) {
+        if (new_dry_mode(0))
+            trace_log("mbx L Mode raw00 pair dry1");
+        return;
+    }
+    trace_log("mbx L Mode raw00 pair dry0");
+    if (on_dongle(device_status()->mode) || device_status()->transport == TRANSPORT_CABLE) {
+        signal_pairing();
+    } else {
+        reset_current_pairing();
+        restart_pairing();
+    }
+}
+
+/* A mode ID, or 0 to start pairing. */
 static void set_mode(const uint8_t *data, uint8_t size)
 {
     if (!size) {
@@ -64,21 +94,7 @@ static void set_mode(const uint8_t *data, uint8_t size)
     }
     uint8_t raw = data[0];
     if (!raw) {
-        if (radio.dry) {
-            if (radio.mode_seen && radio.last_mode == raw)
-                return;
-            radio.mode_seen = true;
-            radio.last_mode = raw;
-            trace_log("mbx L Mode raw00 pair dry1");
-        } else {
-            trace_log("mbx L Mode raw00 pair dry0");
-            if (on_dongle(device_status()->mode) || device_status()->transport == TRANSPORT_CABLE) {
-                signal_pairing();
-            } else {
-                reset_current_pairing();
-                restart_pairing();
-            }
-        }
+        start_pairing();
         return;
     }
     uint8_t index = raw - 1;
@@ -86,18 +102,16 @@ static void set_mode(const uint8_t *data, uint8_t size)
         trace_log("mbx L Mode raw%02X bad", raw);
         return;
     }
+    if (radio.dry && !new_dry_mode(raw))
+        return;
     ConnectionMode mode = mode_lookup[index];
-    if (radio.dry) {
-        if (radio.mode_seen && radio.last_mode == raw)
-            return;
-        radio.mode_seen = true;
-        radio.last_mode = raw;
-        trace_log("mbx L Mode raw%02X p%u", raw, mode);
-    } else {
-        trace_log("mbx L Mode raw%02X p%u", raw, mode);
+    trace_log("mbx L Mode raw%02X p%u", raw, mode);
+    if (!radio.dry)
         request_mode(mode);
-    }
 }
+
+/* What RADIO_CMD_RESET covers. */
+enum { RADIO_RESET_PROFILES = 1, RADIO_RESET_ALL = 2 };
 
 static void reset(const uint8_t *data, uint8_t size)
 {
@@ -113,87 +127,111 @@ static void reset(const uint8_t *data, uint8_t size)
     trace_log("mbx L Factory kind%u dry%u", kind, radio.dry);
     if (radio.dry)
         return;
-    if (kind == 2)
+    if (kind == RADIO_RESET_ALL)
         request_reset(RESET_WITH_CALIBRATION);
-    else if (kind == 1)
+    else if (kind == RADIO_RESET_PROFILES)
         request_reset(RESET_PROFILES);
+}
+
+static void store_version(const uint8_t *data)
+{
+    const VersionReport *report = (const VersionReport *)data;
+    if (report->kind == 1) {
+        radio.version[0] = report->version[0];
+        radio.version[1] = report->version[1];
+    }
+}
+
+static void set_link_flags(const uint8_t *data)
+{
+    if (++radio.flag_commands < FLAG_COMMANDS)
+        return;
+    uint8_t old = radio.link_flags;
+    radio.link_flags = data[0];
+    radio.flag_commands = 0;
+    if (old != radio.link_flags)
+        status_flags(radio.link_flags != 0);
+}
+
+static void set_slot(const uint8_t *data, uint8_t size)
+{
+    if (!size)
+        return;
+    uint8_t slot = data[0], current = settings()->slot;
+    trace_log("mbx L Cfg s%u a%u", slot, current);
+    if (slot < SLOT_COUNT && slot != current)
+        request_slot(0, slot);
+}
+
+static void set_sleep_minutes(const uint8_t *data, uint8_t size)
+{
+    if (!size)
+        return;
+    uint8_t minutes = data[0];
+    trace_log("mbx L Sleep %u", minutes);
+    GlobalConfig config = settings()->global;
+    config.sleep_minutes = minutes;
+    update_global(&config, SAVE_LATER);
+}
+
+static void set_grip_level(const uint8_t *data, uint8_t size)
+{
+    if (!size) {
+        trace_log("0x34 ERR plen=0");
+        return;
+    }
+    uint8_t level = data[0] > MAX_GRIP_LEVEL ? MAX_GRIP_LEVEL : data[0];
+    /* Level edits only carry a slot and source. */
+    LocalEdit edit = {.operation = LOCAL_EDIT_GRIP, .slot = settings()->slot, .source = level};
+    trace_log("0x34 Vib L%u→%u s%u", level, level, edit.slot);
+    request_edit(&edit);
+}
+
+static void set_trigger_types(const uint8_t *data, uint8_t size)
+{
+    if (size < 2) {
+        trace_log("0x35 ERR plen%u", size);
+        return;
+    }
+    uint8_t left = data[0], right = data[1];
+    if (left > LAST_TRIGGER_TYPE || right > LAST_TRIGGER_TYPE) {
+        trace_log("0x35 ERR type l%u r%u", left, right);
+        return;
+    }
+    trace_log("0x35 TrigType l%u r%u dry%u", left, right, radio.dry);
+    if (!radio.dry) {
+        set_trigger_type(LEFT, left);
+        set_trigger_type(RIGHT, right);
+    }
 }
 
 void output_command(uint8_t command, const uint8_t *data, uint8_t size)
 {
     switch (command) {
-        case RADIO_CMD_VERSION: {
-            const VersionReport *report = (const VersionReport *)data;
-            if (report->kind == 1) {
-                radio.version[0] = report->version[0];
-                radio.version[1] = report->version[1];
-            }
-            return;
-        }
-        case RADIO_CMD_LINK_FLAGS: {
-            if (++radio.flag_commands < FLAG_COMMANDS)
-                return;
-            uint8_t old = radio.link_flags;
-            radio.link_flags = data[0];
-            radio.flag_commands = 0;
-            if (old != radio.link_flags)
-                status_flags(radio.link_flags != 0);
-            return;
-        }
+        case RADIO_CMD_VERSION:
+            store_version(data);
+            break;
+        case RADIO_CMD_LINK_FLAGS:
+            set_link_flags(data);
+            break;
         case RADIO_CMD_MODE:
             set_mode(data, size);
-            return;
-        case RADIO_CMD_SLOT: {
-            if (!size)
-                return;
-            uint8_t slot = data[0], current = settings()->slot;
-            trace_log("mbx L Cfg s%u a%u", slot, current);
-            if (slot < 4 && slot != current)
-                request_slot(0, slot);
-            return;
-        }
-        case RADIO_CMD_SLEEP_MINUTES: {
-            if (!size)
-                return;
-            trace_log("mbx L Sleep %u", data[0]);
-            GlobalConfig config = settings()->global;
-            config.sleep_minutes = data[0];
-            update_global(&config, SAVE_LATER);
-            return;
-        }
-        case RADIO_CMD_GRIP_LEVEL: {
-            if (!size) {
-                trace_log("0x34 ERR plen=0");
-                return;
-            }
-            uint8_t level = data[0] > 100 ? 100 : data[0];
-            /* Level edits only carry a slot and source. */
-            LocalEdit edit = {
-                .operation = LOCAL_EDIT_GRIP, .slot = settings()->slot, .source = level};
-            trace_log("0x34 Vib L%u→%u s%u", level, level, edit.slot);
-            request_edit(&edit);
-            return;
-        }
-        case RADIO_CMD_TRIGGER_TYPE: {
-            if (size < 2) {
-                trace_log("0x35 ERR plen%u", size);
-                return;
-            }
-            uint8_t left = data[0], right = data[1];
-            if (left > 5 || right > 5) {
-                trace_log("0x35 ERR type l%u r%u", left, right);
-                return;
-            }
-            trace_log("0x35 TrigType l%u r%u dry%u", left, right, radio.dry);
-            if (!radio.dry) {
-                set_trigger_type(LEFT, left);
-                set_trigger_type(RIGHT, right);
-            }
-            return;
-        }
+            break;
+        case RADIO_CMD_SLOT:
+            set_slot(data, size);
+            break;
+        case RADIO_CMD_SLEEP_MINUTES:
+            set_sleep_minutes(data, size);
+            break;
+        case RADIO_CMD_GRIP_LEVEL:
+            set_grip_level(data, size);
+            break;
+        case RADIO_CMD_TRIGGER_TYPE:
+            set_trigger_types(data, size);
+            break;
         case RADIO_CMD_RESET:
             reset(data, size);
-            return;
+            break;
         default:
             break;
     }
