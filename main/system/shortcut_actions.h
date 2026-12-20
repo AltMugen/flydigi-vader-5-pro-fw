@@ -1,7 +1,7 @@
 #ifndef MAIN_SHORTCUT_ACTIONS_H
 #define MAIN_SHORTCUT_ACTIONS_H
 
-#include "input/inputs.h"
+#include "base/frame.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -17,7 +17,8 @@ typedef struct {
     uint16_t reset_delay_ms;
 } ShortcutActions;
 
-/* Recognises the button chords in this pass's inputs and acts on them. */
-void shortcuts_step(uint32_t elapsed, Inputs *inputs);
+/* Recognises the button chords in this pass's controls and acts on them.
+ * mode_switch is where the switch stands in the same pass. */
+void shortcuts_step(uint32_t elapsed, const Controls *controls, SwitchPosition mode_switch);
 
 #endif

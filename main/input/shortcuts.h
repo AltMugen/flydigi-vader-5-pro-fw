@@ -2,7 +2,7 @@
 #define MAIN_SHORTCUTS_H
 
 #include "base/buttons.h"
-#include "input/inputs.h"
+#include "base/frame.h"
 #include "input/remap.h"
 #include <stdbool.h>
 
@@ -51,7 +51,8 @@ typedef struct {
     RemapSink remap;
 } ShortcutHandlers;
 
-void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
+/* controls is NULL when there is no sample; that lets go of every chord. */
+void shortcuts_update(uint32_t elapsed, const Controls *controls, bool local_mapping,
                       const ShortcutHandlers *handlers);
 
 #endif

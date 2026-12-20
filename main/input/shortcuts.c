@@ -166,25 +166,25 @@ static void update_press(int i, bool pressed, uint8_t count, uint32_t elapsed, S
     press->pressed = pressed;
 }
 
-void shortcuts_update(uint32_t elapsed, Inputs *inputs, bool local_mapping,
+void shortcuts_update(uint32_t elapsed, const Controls *controls, bool local_mapping,
                       const ShortcutHandlers *handlers)
 {
-    if (!inputs || !inputs->controls.buttons_valid) {
+    if (!controls || !controls->buttons_valid) {
         memset(combos.press, 0, sizeof combos.press);
         combos.previous_count = 0;
         return;
     }
 
-    uint32_t mask = inputs->controls.buttons.mask;
+    uint32_t mask = controls->buttons.mask;
     uint8_t count = __builtin_popcount(mask);
     int16_t sticks[4] = {
-        inputs->controls.sticks[0],
-        inputs->controls.sticks[1],
-        inputs->controls.sticks[2],
-        inputs->controls.sticks[3],
+        controls->sticks[0],
+        controls->sticks[1],
+        controls->sticks[2],
+        controls->sticks[3],
     };
-    if (remap_update(&inputs->controls.buttons, sticks, inputs->controls.axes_valid, (int)elapsed,
-                     local_mapping, handlers->remap)) {
+    if (remap_update(&controls->buttons, sticks, controls->axes_valid, (int)elapsed, local_mapping,
+                     handlers->remap)) {
         memset(combos.press, 0, sizeof combos.press);
         combos.previous_count = count;
         return;

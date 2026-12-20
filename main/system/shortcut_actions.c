@@ -238,7 +238,7 @@ static void on_remap(const RemapEvent *event)
     play_pulse(remap_pulse);
 }
 
-void shortcuts_step(uint32_t elapsed, Inputs *inputs)
+void shortcuts_step(uint32_t elapsed, const Controls *controls, SwitchPosition mode_switch)
 {
     if (actions.reset_pending) {
         if (actions.reset_delay_ms > elapsed) {
@@ -249,8 +249,8 @@ void shortcuts_step(uint32_t elapsed, Inputs *inputs)
             request_reset(RESET_WITH_PAIRING);
         }
     }
-    bool valid = inputs && inputs->controls.buttons_valid;
-    actions.mode_switch = valid ? inputs->switches.mode : SWITCH_UNREAD;
+    bool valid = controls && controls->buttons_valid;
+    actions.mode_switch = valid ? mode_switch : SWITCH_UNREAD;
     static const ShortcutHandlers handlers = {on_shortcut, on_remap};
-    shortcuts_update(elapsed, inputs, settings()->global.local_mapping, &handlers);
+    shortcuts_update(elapsed, controls, settings()->global.local_mapping, &handlers);
 }

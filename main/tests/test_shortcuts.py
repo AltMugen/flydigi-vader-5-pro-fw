@@ -59,7 +59,7 @@ def check_shortcuts(fw):
     def step(mask, elapsed):
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons"), struct.pack("<I", mask))
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), b"\x01")
-        fw.call(sym("shortcuts_update"), elapsed, BUFFER, fw.cpu.mem_read(local, 1)[0], handlers,
+        fw.call(sym("shortcuts_update"), elapsed, BUFFER + field("Inputs.controls"), fw.cpu.mem_read(local, 1)[0], handlers,
                 limit=20000)
 
     def sequence(steps, expected):
@@ -101,10 +101,10 @@ def check_shortcuts(fw):
     delay = actions + field("ShortcutActions.reset_delay_ms")
     fw.cpu.mem_write(delay, struct.pack("<H", 100))
     fw.cpu.mem_write(pending, b"\x01")
-    fw.call(sym("shortcuts_step"), 99, 0)
+    fw.call(sym("shortcuts_step"), 99, 0, 0)
     assert not resets
-    fw.call(sym("shortcuts_step"), 1, 0)
-    fw.call(sym("shortcuts_step"), 100, 0)
+    fw.call(sym("shortcuts_step"), 1, 0, 0)
+    fw.call(sym("shortcuts_step"), 100, 0, 0)
     assert resets == [0xfd]
     assert fw.cpu.mem_read(delay, 2) == bytes(2) and fw.cpu.mem_read(pending, 1) == b"\0"
     print("41 shortcuts, tap and hold thresholds, overlapping buttons and delayed reset passed")

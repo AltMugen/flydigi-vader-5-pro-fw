@@ -25,12 +25,12 @@ static bool local_mapping;
 
 static void step(uint32_t buttons, uint32_t ms)
 {
-    Inputs inputs;
-    memset(&inputs, 0, sizeof inputs);
-    inputs.controls.buttons.mask = buttons;
-    inputs.controls.buttons_valid = 1;
-    inputs.controls.axes_valid = 1;
-    shortcuts_update(ms, &inputs, local_mapping, &handlers);
+    Controls controls;
+    memset(&controls, 0, sizeof controls);
+    controls.buttons.mask = buttons;
+    controls.buttons_valid = 1;
+    controls.axes_valid = 1;
+    shortcuts_update(ms, &controls, local_mapping, &handlers);
 }
 
 static void reset(void)
