@@ -8,7 +8,7 @@
 #include "haptics/profile.h"
 #include "input/calibration.h"
 #include "protocol/command.h"
-#include "protocol/diagnostics.h"
+#include "protocol/diagnostic_commands.h"
 #include "protocol/transfer.h"
 #include "profile/cache.h"
 #include "profile/current.h"

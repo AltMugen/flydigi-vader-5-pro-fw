@@ -2,7 +2,8 @@
  * table. */
 #include "protocol/diagnostic_commands.h"
 #include "protocol/command.h"
-#include "protocol/diagnostics.h"
+#include "protocol/injection.h"
+#include "protocol/snapshot.h"
 #include "protocol/test_stream.h"
 #include "protocol/trace.h"
 #include "base/bytes.h"

@@ -1,5 +1,5 @@
+#include "protocol/snapshot.h"
 #include "command.h"
-#include "diagnostics.h"
 #include "dock.h"
 #include "keyboard.h"
 #include "protocol/diagnostic_commands.h"

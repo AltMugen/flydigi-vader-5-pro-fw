@@ -15,6 +15,16 @@ typedef enum {
     LEGACY_TEST_STREAM = 0x3c       /* the test stream, both its control and its data */
 } LegacyCommand;
 
+/* What reads one group of LEGACY_DIAGNOSTIC: it is given the whole request,
+ * fills out and says in written how much, and returns zero or a
+ * DiagnosticStatus. */
+typedef uint8_t Diagnostic(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
+                           uint8_t capacity, uint8_t *written);
+
+/* The settings group. Defined in system/record_reads.c, next to the records
+ * it reads. */
+Diagnostic read_settings;
+
 void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t size);
 int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigned capacity);
 

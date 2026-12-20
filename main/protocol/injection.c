@@ -1,7 +1,7 @@
+#include "protocol/injection.h"
 #include "display/display.h"
 #include "display/indication.h"
 #include "command.h"
-#include "diagnostics.h"
 #include "keyboard.h"
 #include "protocol/trace.h"
 #include "modes.h"
