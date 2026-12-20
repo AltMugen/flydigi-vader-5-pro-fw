@@ -2,7 +2,6 @@
 #include "driver/adc.h"
 #include "driver/pwm.h"
 #include "driver/board_pins.h"
-#include <easyflash.h>
 #include <stm32f10x_gpio.h>
 
 void adc_start(void)
@@ -25,11 +24,6 @@ void read_axes(RawAxes *axes)
 uint16_t read_battery(void)
 {
     return adc_read_battery();
-}
-
-void storage_init(void)
-{
-    easyflash_init();
 }
 
 void read_buttons(ButtonPins *pins)

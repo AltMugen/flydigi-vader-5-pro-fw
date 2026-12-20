@@ -14,7 +14,6 @@
 #include <stdint.h>
 
 void adc_start(void);
-void storage_init(void);
 /* Stops the PWM of both grip motors. */
 void board_wake(void);
 

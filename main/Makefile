@@ -55,7 +55,7 @@ $(OUT)/spl/stm32f10x_flash.o: $(SPL)/src/stm32f10x_flash.c Makefile
 	$(CC) $(CFLAGS) -MMD -MP -c $(@:.o=.c) -o $@
 
 FLASH_OBJECTS := $(filter $(OUT)/storage/% $(OUT)/easyflash/%,$(OBJECTS))
-$(FLASH_OBJECTS) $(OUT)/driver/board.o: CFLAGS += -Istorage -I$(EF_DIR)/inc
+$(FLASH_OBJECTS): CFLAGS += -Istorage -I$(EF_DIR)/inc
 $(OUT)/easyflash/%.o: $(EF_DIR)/src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@

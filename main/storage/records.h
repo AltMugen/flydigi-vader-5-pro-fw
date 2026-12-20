@@ -16,6 +16,10 @@ typedef enum {
     KEY_FACTORY_STICKS
 } RecordId;
 
+/* Finds the records in flash and formats the area when it holds none. Comes
+ * before any other call here. */
+void storage_init(void);
+
 /* Records kept under a name of their own, outside the numbered table: the
  * calibration and the model. read_named() returns the stored size. */
 uint16_t read_named(const char *name, void *out, uint16_t capacity);

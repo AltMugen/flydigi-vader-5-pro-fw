@@ -3,6 +3,11 @@
 #include <stdbool.h>
 #include <string.h>
 
+void storage_init(void)
+{
+    easyflash_init();
+}
+
 uint16_t read_named(const char *name, void *out, uint16_t capacity)
 {
     return ef_get_env_blob(name, out, capacity, NULL);

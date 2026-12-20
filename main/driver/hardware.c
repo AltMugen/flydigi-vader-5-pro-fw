@@ -7,6 +7,7 @@
 #include "driver/mh2113_unlock.h"
 #include "driver/spi.h"
 #include "driver/pins.h"
+#include "storage/records.h"
 #include <stm32f10x_iwdg.h>
 
 enum {
