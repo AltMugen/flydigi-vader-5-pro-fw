@@ -129,9 +129,14 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
     return 0;
 }
 
+/* The tags of the two grip motor curves, as load_curves() numbers them, and
+ * the flag that turns such a curve on. */
+enum { GRIP_LEFT_TAG = 8, GRIP_RIGHT_TAG = 9, GRIP_CURVE_ON = 1 };
+
 int xmul_set_grip(uint8_t *data, unsigned *size, unsigned limit, uint8_t level)
 {
-    return edit_curves(data, size, limit, 8, 9, 1, level, level);
+    return edit_curves(data, size, limit, GRIP_LEFT_TAG, GRIP_RIGHT_TAG, GRIP_CURVE_ON, level,
+                       level);
 }
 
 int xmul_set_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t target,
