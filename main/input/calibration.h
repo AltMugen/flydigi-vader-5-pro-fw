@@ -20,15 +20,8 @@ typedef struct {
 } GyroRecord;
 
 typedef struct {
-    /* The two calibration contexts have fixed-size slots in the application. */
-    union {
-        StickCalibration sticks;
-        uint8_t stick_storage[384];
-    };
-    union {
-        GyroCalibration gyro;
-        uint8_t gyro_storage[256];
-    };
+    StickCalibration sticks;
+    GyroCalibration gyro;
     uint16_t lt_min, lt_max, rt_min, rt_max;
     uint8_t active;
     uint32_t remaining_ms;
