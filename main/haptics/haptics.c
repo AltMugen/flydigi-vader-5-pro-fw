@@ -1,9 +1,12 @@
 #include "haptics/haptics.h"
 #include "haptics/channels.h"
+#include "haptics/grips.h"
 #include "haptics/notify.h"
+#include "haptics/player.h"
 #include "haptics/required.h"
 #include "haptics/stats.h"
 #include "haptics/stream.h"
+#include "haptics/triggers.h"
 #include "base/clock.h"
 #include "base/motors.h"
 #include "base/trace.h"
@@ -113,13 +116,13 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
     GripMode right_mode = active_grip(grip_mode(HAPTIC_RIGHT));
     MappedControls *mapped = &controls->mapped;
     while (steps--) {
-        uint8_t trigger[SIDES][STEP_SAMPLES], left[2], right[2];
-        uint8_t low = mapped->left, high = mapped->right;
+        uint8_t trigger[SIDES][STEP_SAMPLES], grip[SIDES][STEP_SAMPLES];
+        const uint8_t rumble[SIDES] = {mapped->left, mapped->right};
         const uint8_t travel[SIDES] = {controls->lt, controls->rt};
         triggers_update(mapped->status, travel, trigger);
-        update_grips(low, high, inputs->feedback_active, pulse_locked(), left, right);
-        record_haptics(lt_mode, rt_mode, left_mode, right_mode, trigger[LEFT], trigger[RIGHT], left,
-                       right, 2);
+        grips_update(rumble, inputs->feedback_active, pulse_locked(), grip);
+        record_haptics(lt_mode, rt_mode, left_mode, right_mode, trigger[LEFT], trigger[RIGHT],
+                       grip[LEFT], grip[RIGHT], STEP_SAMPLES);
         notify_tick();
     }
 

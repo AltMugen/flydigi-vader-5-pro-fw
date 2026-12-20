@@ -1,12 +1,17 @@
-#include "motor.h"
-#include "stream.h"
+/* What the two grip motors are given in a 1 ms step. */
+#include "haptics/grips.h"
+#include "haptics/units.h"
 #include "base/motors.h"
 #include "base/util.h"
-#include <stdbool.h>
-#include <stddef.h>
+#include <string.h>
 
-uint8_t left_level, right_level;
-uint8_t grip_modes[2];
+static struct {
+    /* The controller's own level for each side, from grips_set_levels(). Not 0:
+     * it plays instead of the host's rumble. */
+    uint8_t level[SIDES];
+    /* The side plays the host's rumble. channels.c sets it with the mode. */
+    bool rumble[SIDES];
+} grips;
 
 typedef struct {
     uint8_t input, output;
@@ -28,9 +33,10 @@ static const LevelPoint strong_levels[13] = {
 enum { LEVEL_POINTS = ARRAY_SIZE(weak_levels) };
 _Static_assert(ARRAY_SIZE(strong_levels) == LEVEL_POINTS, "both grips have as many level points");
 
-static uint8_t grip_level(uint8_t side, uint8_t level)
+/* Not inlined: the emulator test calls it by name. */
+__attribute__((noinline)) static uint8_t grip_level(uint8_t side, uint8_t level)
 {
-    const LevelPoint *curve = side == 0 ? weak_levels : strong_levels;
+    const LevelPoint *curve = side == LEFT ? weak_levels : strong_levels;
     if (!level)
         return curve[0].output;
     for (unsigned i = 1; i < LEVEL_POINTS; ++i) {
@@ -45,73 +51,46 @@ static uint8_t grip_level(uint8_t side, uint8_t level)
     return curve[LEVEL_POINTS - 1].output;
 }
 
-void set_grip_mode(uint8_t side, uint8_t mode)
+void grips_enable_rumble(Side side, bool enabled)
 {
-    if (side < 2)
-        grip_modes[side] = mode;
+    if (side < SIDES)
+        grips.rumble[side] = enabled;
 }
 
 void grip_motor_init(void)
 {
-    left_level = 0;
-    right_level = 0;
+    grips.level[LEFT] = 0;
+    grips.level[RIGHT] = 0;
 }
 
-void set_grip_levels(uint8_t left, uint8_t right)
+void grips_set_levels(uint8_t left, uint8_t right)
 {
-    left_level = left;
-    right_level = right;
+    grips.level[LEFT] = left;
+    grips.level[RIGHT] = right;
     drive_grips(left, right);
 }
 
-static uint8_t direct_level(uint8_t side, uint8_t value, bool active, bool override, uint8_t level)
+void grips_update(const uint8_t rumble[SIDES], bool feedback, bool locked,
+                  uint8_t out[SIDES][STEP_SAMPLES])
 {
-    return !override && active ? grip_level(side, value) : level;
-}
+    uint8_t drive[SIDES];
+    for (Side side = LEFT; side < SIDES; ++side) {
+        uint8_t own = grips.level[side];
+        bool direct = feedback && !locked && grips.rumble[side];
+        /* A side that neither has a level of its own nor takes the rumble is
+         * driven with that level, which is 0. */
+        drive[side] = !own && direct ? grip_level(side, rumble[side]) : own;
 
-static uint8_t rumble_enabled(uint8_t side)
-{
-    if (grip_modes[side] == 1)
-        return 1;
-    return 0;
-}
-
-static void drive_feedback(uint8_t left, uint8_t right, uint8_t use_l, uint8_t use_r,
-                           uint8_t left_override, uint8_t right_override)
-{
-    uint8_t l = direct_level(0, left, use_l, left_override, left_level);
-    uint8_t r = direct_level(1, right, use_r, right_override, right_level);
-
-    if (left_override || right_override || use_l || use_r)
-        drive_grips(l, r);
-    else
-        drive_grips(0, 0);
-}
-
-void update_grips(uint8_t left, uint8_t right, uint8_t feedback, uint8_t locked, uint8_t *left_out,
-                  uint8_t *right_out)
-{
-    bool rumble_l = rumble_enabled(0);
-    bool rumble_r = rumble_enabled(1);
-    uint8_t left_override = 0, right_override = 0;
-
-    if (left_level)
-        left_override = 1;
-    if (right_level)
-        right_override = 1;
-
-    uint8_t use_l = feedback && !locked && rumble_l;
-    uint8_t use_r = feedback && !locked && rumble_r;
-    drive_feedback(left, right, use_l, use_r, left_override, right_override);
-
-    /* Report the requested levels even when feedback is locked. */
-    left_out[0] = left_out[1] = left_override ? left_level : rumble_l ? left : 128;
-    right_out[0] = right_out[1] = right_override ? right_level : rumble_r ? right : 128;
+        /* Report the requested levels even when feedback is locked. */
+        uint8_t asked = own ? own : grips.rumble[side] ? rumble[side] : SAMPLE_CENTER;
+        memset(out[side], asked, STEP_SAMPLES);
+    }
+    drive_grips(drive[LEFT], drive[RIGHT]);
 }
 
 void silence_grips(void)
 {
-    right_level = 0;
-    left_level = 0;
+    grips.level[RIGHT] = 0;
+    grips.level[LEFT] = 0;
     drive_grips(0, 0);
 }

@@ -1,6 +1,6 @@
 #include "stream.h"
 #include "attenuation.h"
-#include "motor.h"
+#include "haptics/triggers.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include "base/clock.h"

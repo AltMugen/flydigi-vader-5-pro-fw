@@ -4,7 +4,7 @@
 #include "base/clock.h"
 #include "base/motors.h"
 #include "haptics/haptics.h"
-#include "haptics/motor.h"
+#include "haptics/grips.h"
 #include "haptics/profile.h"
 #include "haptics/pulse.h"
 #include "haptics/required.h"

@@ -31,7 +31,7 @@ def check_counters(fw):
 def check_pulses(fw):
     events = []
     fw.stub(sym("reload_effects"), lambda group: events.append(group), 1)
-    fw.stub(sym("set_grip_levels"), lambda left, right: events.append((left, right)), 2)
+    fw.stub(sym("grips_set_levels"), lambda left, right: events.append((left, right)), 2)
     fw.stub(sym("silence_grips"), lambda: events.append("stop"), 0)
 
     def pulse(kind, left=0, right=0):
@@ -277,10 +277,10 @@ def check_grip_output(fw):
 
     def update(modes, feedback=1, locked=0):
         for side, mode in enumerate(modes):
-            fw.call(sym("set_grip_mode"), side, mode)
+            fw.call(sym("grips_enable_rumble"), side, int(mode == 1))
         writes.clear()
-        fw.cpu.mem_write(BUFFER, b"!" * 6)
-        fw.call(sym("update_grips"), 80, 160, feedback, locked, BUFFER + 1, BUFFER + 3)
+        fw.cpu.mem_write(BUFFER, b"!" * 6 + bytes((80, 160)))
+        fw.call(sym("grips_update"), BUFFER + 6, feedback, locked, BUFFER + 1)
         report = fw.cpu.mem_read(BUFFER, 6)
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])
@@ -289,13 +289,13 @@ def check_grip_output(fw):
     for feedback, locked in ((0, 0), (1, 1), (1, 0)):
         assert update((1, 1), feedback, locked) == [80, 80, 160, 160]
         assert writes == [levels if feedback and not locked else (0, 0)]
-    fw.call(sym("set_grip_levels"), 30, 0)
+    fw.call(sym("grips_set_levels"), 30, 0)
     assert update((0, 1)) == [30, 30, 160, 160]
     assert writes == [(30, levels[1])]
-    fw.call(sym("set_grip_levels"), 0, 60)
+    fw.call(sym("grips_set_levels"), 0, 60)
     assert update((1, 2), locked=1) == [80, 80, 60, 60]
     assert writes == [(0, 60)]
-    fw.call(sym("set_grip_levels"), 0, 0)
+    fw.call(sym("grips_set_levels"), 0, 0)
     print("Grip levels, locked feedback and overrides passed")
 
 
@@ -569,7 +569,7 @@ def check_reload(fw):
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
     fw.stub(sym("load_trigger"), lambda *args: calls.append(("trigger", *args)), 2)
     fw.stub(sym("load_grip"), lambda *args: calls.append(("grip", *args)), 2)
-    fw.stub(sym("set_grip_levels"), lambda *args: calls.append(("preview", *args)), 2)
+    fw.stub(sym("grips_set_levels"), lambda *args: calls.append(("preview", *args)), 2)
     triggers = [("trigger", side, BUFFER) for side in (0, 1)]
     grips = [("grip", side, BUFFER) for side in (0, 1)]
     expected = {1: triggers, 2: grips + [("preview", 24, 26)], 255: triggers + grips}
@@ -591,10 +591,10 @@ def check_update(fw):
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
     fw.stub(sym("triggers_update"), lambda: None, 0)
-    fw.stub(sym("update_grips"), lambda: None, 0)
+    fw.stub(sym("grips_update"), lambda: None, 0)
     fw.stub(sym("record_haptics"), lambda *modes: frames.append(modes), 4)
     fw.stub(sym("player_latch"), lambda side, raw: raw + side + 1, 2)
-    fw.stub(sym("set_grip_levels"), lambda *pair: levels.append(pair), 2)
+    fw.stub(sym("grips_set_levels"), lambda *pair: levels.append(pair), 2)
     fw.stub(sym("silence_grips"), lambda: levels.append("stop"), 0)
     fw.stub(sym("motor_stats"), lambda out: reports.append(out), 1)
 

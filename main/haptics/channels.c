@@ -1,4 +1,5 @@
 #include "haptics/channels.h"
+#include "haptics/grips.h"
 #include "haptics/required.h"
 #include "haptics/stream.h"
 #include "haptics/units.h"
@@ -70,7 +71,7 @@ static int set_channel(uint8_t side, bool grip, uint8_t mode, const uint8_t *dat
             default:
                 return HAPTIC_BAD_MODE;
         }
-        set_grip_mode(side, mode);
+        grips_enable_rumble(side, mode == GRIP_WAVE);
         return HAPTIC_OK;
     }
     TriggerChannel *channel = &channels.trigger[side];

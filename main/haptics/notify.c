@@ -1,6 +1,6 @@
 #include "haptics/notify.h"
 #include "haptics/haptics.h"
-#include "haptics/motor.h"
+#include "haptics/grips.h"
 
 static NotifyState notify;
 
@@ -35,7 +35,7 @@ void notify_play(uint8_t left, uint8_t right, uint16_t duration)
     notify.shot.left = left;
     notify.shot.right = right;
     notify.shot.remaining_ms = duration;
-    set_grip_levels(left, right);
+    grips_set_levels(left, right);
 }
 
 static void start_pulse(uint16_t on, uint16_t off, uint8_t left, uint8_t right, uint8_t repeat)
@@ -168,6 +168,6 @@ void notify_tick(void)
         notify.shot.right = 0;
         notify.locked = false;
         notify.lock_ms = 0;
-        set_grip_levels(0, 0);
+        grips_set_levels(0, 0);
     }
 }

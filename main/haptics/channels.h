@@ -1,7 +1,7 @@
 #ifndef MAIN_HAPTICS_CHANNELS_H
 #define MAIN_HAPTICS_CHANNELS_H
 
-#include "haptics/motor.h"
+#include "haptics/player.h"
 #include "haptics/profile.h"
 #include <stdbool.h>
 
