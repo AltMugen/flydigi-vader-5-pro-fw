@@ -7,7 +7,7 @@ from test_command import BUFFER, Firmware
 from elf import field, sym
 
 INPUTS = BUFFER + 512
-CONTROLS = INPUTS + 76
+CONTROLS = INPUTS + field("Inputs.controls")
 
 
 def check_requests(fw):
@@ -61,15 +61,15 @@ def check_frames(fw):
     fw.stub(sym("engine_step"), step, 3)
     fw.stub(sym("make_reports"), reports, 2)
     fw.cpu.mem_write(CONTROLS, struct.pack("<IBx4h", 0x12345678, 1, -32768, 32767, 50, -40))
-    fw.cpu.mem_write(CONTROLS + 18, struct.pack("<6hB4B", 1, 2, 3, -4, -5, -6, 1, 10, 11, 12, 13))
+    fw.cpu.mem_write(CONTROLS + field("Controls.gyro"), struct.pack("<6hB4B", 1, 2, 3, -4, -5, -6, 1, 10, 11, 12, 13))
     assert fw.call(sym("mapping_apply"), 0, 7) == 2
     cases = [(value, 0) for value in range(1024)] + [(1023, 5)]
     for output, error in cases:
         travel = output & 255
-        fw.cpu.mem_write(CONTROLS + 14, bytes((travel, 255 - travel, 1)))
-        fw.cpu.mem_write(CONTROLS + 36, b"\xcc" * 32)
+        fw.cpu.mem_write(CONTROLS + field("Controls.lt"), bytes((travel, 255 - travel, 1)))
+        fw.cpu.mem_write(CONTROLS + field("Controls.mapped"), b"\xcc" * 32)
         assert fw.call(sym("mapping_apply"), CONTROLS, 7) == error
-        result = fw.cpu.mem_read(CONTROLS + 36, 32)
+        result = fw.cpu.mem_read(CONTROLS + field("Controls.mapped"), 32)
         if error:
             assert result == b"\xcc" * 32
         else:
@@ -89,14 +89,14 @@ def check_feedback(fw):
     fw.call(sym("mapping_enqueue"), 0, BUFFER, 16)
     for remote in (0, 1):
         for left, right in ((0, 0), (0, 7), (12, 0), (100, 200)):
-            fw.cpu.mem_write(INPUTS + 67, bytes((left, right)))
-            fw.cpu.mem_write(INPUTS + 9, bytes((right, left, remote)))
+            fw.cpu.mem_write(INPUTS + field("Inputs.feedback_left"), bytes((left, right)))
+            fw.cpu.mem_write(INPUTS + field("Inputs.companion.feedback"), bytes((right, left, remote)))
             fw.call(sym("mapping_update"), 1, INPUTS)
             a, b = (right, left) if remote else (left, right)
-            assert fw.cpu.mem_read(INPUTS + 69, 1)[0] == bool(a | b)
-            assert fw.cpu.mem_read(INPUTS + 107, 4) == (
+            assert fw.cpu.mem_read(INPUTS + field("Inputs.feedback_active"), 1)[0] == bool(a | b)
+            assert fw.cpu.mem_read(CONTROLS + field("Controls.left"), 4) == (
                 bytes((a, b, 0, 0)) if remote else bytes((a, b, a, b)))
-            assert fw.cpu.mem_read(INPUTS + 124, 2) == bytes((35 if a else 0, 66 if b else 0))
+            assert fw.cpu.mem_read(CONTROLS + field("Controls.mapped.left"), 2) == bytes((35 if a else 0, 66 if b else 0))
     print("Local and companion feedback selection, including independent mute, passed")
 
 

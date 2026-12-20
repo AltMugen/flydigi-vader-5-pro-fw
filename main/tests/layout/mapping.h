@@ -1,3 +1,4 @@
+#include "base/frame.h"
 #include "mapping/layer.h"
 #include "mapping/runtime.h"
 
@@ -10,6 +11,15 @@ static inline void layout_mapping(void)
     OFFSET(ButtonState, edge);
     OFFSET(ButtonState, gesture);
     OFFSET(ButtonState, latched);
+    OFFSET(Controls, gyro);
+    OFFSET(Controls, left);
+    OFFSET(Controls, lt);
+    OFFSET(Controls, mapped);
+    OFFSET(Controls, mapped.left);
+    OFFSET(Inputs, companion.feedback);
+    OFFSET(Inputs, controls);
+    OFFSET(Inputs, feedback_active);
+    OFFSET(Inputs, feedback_left);
     SIZE(MacroPlayer);
     OFFSET(MacroPlayer, active);
     OFFSET(MacroPlayer, held);
