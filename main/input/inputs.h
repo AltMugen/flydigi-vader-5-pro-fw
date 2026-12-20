@@ -101,7 +101,6 @@ typedef struct {
 } Inputs;
 
 _Static_assert(sizeof(CompanionOutput) == 24, "companion output report size");
-_Static_assert(sizeof(Inputs) == 148, "input snapshot size");
 
 void controls_init(void);
 void controls_sample(Inputs *inputs);

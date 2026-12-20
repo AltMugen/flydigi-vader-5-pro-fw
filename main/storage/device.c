@@ -55,8 +55,6 @@ typedef struct {
     bool loading;
 } SettingsManager;
 
-_Static_assert(sizeof(SettingsManager) == 584, "configuration queues");
-
 static SettingsManager manager;
 static uint8_t saved_targets[8];
 

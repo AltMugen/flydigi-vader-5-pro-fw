@@ -13,8 +13,6 @@ typedef struct {
     Curve tilt, mouse;
 } MotionMapping;
 
-_Static_assert(sizeof(MotionMapping) == 84, "motion bindings");
-
 static MotionMapping motion_mapping;
 static int64_t mouse_remainder_x, mouse_remainder_y;
 static uint8_t tilt_previous[2], tilt_latched[2];

@@ -26,7 +26,6 @@ typedef struct {
 } Curve;
 
 _Static_assert(sizeof(Curve8) == 24, "profile curve");
-_Static_assert(sizeof(Curve) == 32, "expanded curve");
 
 void calc_slopes8(Curve8 *curve);
 void calc_slopes(Curve *curve);

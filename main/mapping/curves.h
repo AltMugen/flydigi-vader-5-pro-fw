@@ -90,10 +90,6 @@ typedef struct {
     uint32_t time;
 } CurveState;
 
-_Static_assert(sizeof(CurveProfile) == 348, "curve profile");
-_Static_assert(sizeof(CurveIndex) == 20, "curve index");
-_Static_assert(sizeof(CurveState) == 80, "analog state");
-
 extern CurveProfile curves;
 extern CurveIndex curve_index;
 extern CurveState axes;

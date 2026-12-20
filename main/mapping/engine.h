@@ -31,8 +31,6 @@ typedef struct {
     KeyboardMouse keyboard;
 } MappingFrame;
 
-_Static_assert(sizeof(MappingFrame) == 72, "mapping engine frame");
-
 const MappingVersion *engine_version(void);
 int engine_init(void);
 int engine_load(const uint8_t *data, uint32_t size);

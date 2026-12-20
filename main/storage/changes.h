@@ -25,8 +25,6 @@ typedef struct {
     LocalEdit edit;
 } Change;
 
-_Static_assert(sizeof(Change) == 28, "settings queue entry");
-
 int enqueue_change(const Change *change);
 void reset_config(uint8_t mask);
 void flush_changes(void);

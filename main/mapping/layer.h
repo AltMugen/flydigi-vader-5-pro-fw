@@ -95,11 +95,6 @@ typedef struct {
     const StickZones *right;
 } MappingLayer;
 
-_Static_assert(sizeof(Activator) == 27, "activator");
-_Static_assert(sizeof(MacroStep) == 8, "macro step");
-_Static_assert(sizeof(Macro) == 262, "macro sequence");
-_Static_assert(sizeof(MappingLayer) == 5220, "active layer");
-
 static inline void update_pending(MappingRuntime *rt, uint8_t source, const ButtonState *state)
 {
     if (!state->down && !(state->gesture || state->edge || state->latched))

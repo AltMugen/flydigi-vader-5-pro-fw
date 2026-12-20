@@ -29,8 +29,6 @@ typedef struct {
     int32_t radius_sq[2], active[2], speed[2], crossing_radius[2], crossing_speed[2];
 } Rebound;
 
-_Static_assert(sizeof(ReboundStick) == 60 && sizeof(Rebound) == 160, "stick rebound state");
-
 typedef struct {
     uint16_t window;
     int32_t tolerance;

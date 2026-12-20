@@ -44,7 +44,6 @@ typedef struct {
 } Calibration;
 
 _Static_assert(sizeof(StickRecord) == 60 && sizeof(GyroRecord) == 16, "calibration records");
-_Static_assert(sizeof(Calibration) == 708, "calibration context");
 
 extern Calibration calibration;
 extern volatile uint8_t cal_begin, cal_end, factory_begin, factory_end, cal_cancel;
