@@ -108,8 +108,8 @@ void calibration_init(void)
     const StickRecord *stick = stick_record();
     if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {
         stick_load(&calibration.sticks, stick->minimum, stick->maximum, stick->center, 15);
-        trigger_load(&calibration.sticks, stick->lt_min, stick->lt_max, stick->rt_min,
-                     stick->rt_max);
+        trigger_load(&calibration.sticks, (TriggerRange){stick->lt_min, stick->lt_max},
+                     (TriggerRange){stick->rt_min, stick->rt_max});
     }
     const GyroRecord *gyro = gyro_record();
     if (gyro->signature == GYRO_SIGNATURE)
@@ -120,10 +120,15 @@ void save_stick_calibration(void)
 {
     memset(&stick_data, 0, sizeof stick_data);
     stick_data.signature = STICK_SIGNATURE;
-    stick_limits(&calibration.sticks, stick_data.minimum, stick_data.maximum, stick_data.center,
-                 NULL, NULL);
-    trigger_limits(&calibration.sticks, &stick_data.lt_min, &stick_data.lt_max, &stick_data.rt_min,
-                   &stick_data.rt_max);
+    const AxisLimits *limits = stick_limits(&calibration.sticks);
+    memcpy(stick_data.minimum, limits->minimum, sizeof stick_data.minimum);
+    memcpy(stick_data.maximum, limits->maximum, sizeof stick_data.maximum);
+    memcpy(stick_data.center, limits->center, sizeof stick_data.center);
+    const TriggerRange *trigger = trigger_ranges(&calibration.sticks);
+    stick_data.lt_min = trigger[LEFT].minimum;
+    stick_data.lt_max = trigger[LEFT].maximum;
+    stick_data.rt_min = trigger[RIGHT].minimum;
+    stick_data.rt_max = trigger[RIGHT].maximum;
     if (stick_data.signature != STICK_SIGNATURE || !valid_stick_record(&stick_data)) {
         trace_log("cal stick invalid");
         return;
@@ -152,30 +157,25 @@ void calibration_finish(void)
     trace_log("mbx A CalEnd");
     stick_finish(&calibration.sticks);
     if (calibration.lt_min < calibration.lt_max || calibration.rt_min < calibration.rt_max) {
-        uint16_t lt_min, lt_max, rt_min, rt_max;
-        trigger_limits(&calibration.sticks, &lt_min, &lt_max, &rt_min, &rt_max);
-        if (calibration.lt_min < calibration.lt_max) {
-            lt_min = calibration.lt_min;
-            lt_max = calibration.lt_max;
-        }
-        if (calibration.rt_min < calibration.rt_max) {
-            rt_min = calibration.rt_min;
-            rt_max = calibration.rt_max;
-        }
-        trigger_load(&calibration.sticks, lt_min, lt_max, rt_min, rt_max);
+        const TriggerRange *old = trigger_ranges(&calibration.sticks);
+        TriggerRange left = old[LEFT], right = old[RIGHT];
+        if (calibration.lt_min < calibration.lt_max)
+            left = (TriggerRange){calibration.lt_min, calibration.lt_max};
+        if (calibration.rt_min < calibration.rt_max)
+            right = (TriggerRange){calibration.rt_min, calibration.rt_max};
+        trigger_load(&calibration.sticks, left, right);
     }
     save_stick_calibration();
     save_gyro_calibration();
     calibration_end_session();
     queue_notice("CAL_END");
 
-    int32_t center[4], low[4], high[4];
-    stick_limits(&calibration.sticks, low, high, center, NULL, NULL);
+    const AxisLimits *limits = stick_limits(&calibration.sticks);
     trace_log("cal exit");
-    trace_log("cL %d %d", center[0], center[1]);
-    trace_log("cR %d %d", center[2], center[3]);
-    trace_log("mnL %d %d", low[0], low[1]);
-    trace_log("mxL %d %d", high[0], high[1]);
-    trace_log("mnR %d %d", low[2], low[3]);
-    trace_log("mxR %d %d", high[2], high[3]);
+    trace_log("cL %d %d", limits->center[0], limits->center[1]);
+    trace_log("cR %d %d", limits->center[2], limits->center[3]);
+    trace_log("mnL %d %d", limits->minimum[0], limits->minimum[1]);
+    trace_log("mxL %d %d", limits->maximum[0], limits->maximum[1]);
+    trace_log("mnR %d %d", limits->minimum[2], limits->minimum[3]);
+    trace_log("mxR %d %d", limits->maximum[2], limits->maximum[3]);
 }

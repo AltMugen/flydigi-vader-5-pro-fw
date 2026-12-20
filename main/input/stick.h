@@ -86,14 +86,14 @@ void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *ma
 void stick_begin(StickCalibration *cal);
 void stick_finish(StickCalibration *cal);
 void stick_cancel(StickCalibration *cal);
-void stick_centered(const StickCalibration *cal, uint8_t *centered);
 void stick_auto_center(StickCalibration *cal, uint8_t enabled);
 void stick_center_mask(StickCalibration *cal, uint8_t mask);
-void trigger_load(StickCalibration *cal, uint16_t lt_min, uint16_t lt_max, uint16_t rt_min,
-                  uint16_t rt_max);
-void trigger_limits(const StickCalibration *cal, uint16_t *lt_min, uint16_t *lt_max,
-                    uint16_t *rt_min, uint16_t *rt_max);
-void stick_limits(const StickCalibration *cal, int32_t *minimum, int32_t *maximum, int32_t *center,
-                  int32_t *low, int32_t *high);
+void trigger_load(StickCalibration *cal, TriggerRange left, TriggerRange right);
+
+/* What the pipeline works with now. The pointers stay valid as long as cal
+ * does, and trigger_ranges() gives an array indexed by Side. */
+const AxisLimits *stick_limits(const StickCalibration *cal);
+const TriggerRange *trigger_ranges(const StickCalibration *cal);
+const StickRun *stick_run(const StickCalibration *cal);
 
 #endif

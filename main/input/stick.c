@@ -131,12 +131,9 @@ void stick_cancel(StickCalibration *cal)
     reset_windows(&cal->tracker);
 }
 
-void stick_centered(const StickCalibration *cal, uint8_t *centered)
+const StickRun *stick_run(const StickCalibration *cal)
 {
-    if (!cal || !centered)
-        return;
-    for (unsigned i = 0; i < 4; ++i)
-        centered[i] = cal->run.centered[i];
+    return &cal->run;
 }
 
 void stick_auto_center(StickCalibration *cal, uint8_t enabled)
@@ -165,47 +162,20 @@ void stick_center_mask(StickCalibration *cal, uint8_t mask)
     cal->tracker.disabled = mask;
 }
 
-void trigger_load(StickCalibration *cal, uint16_t lt_min, uint16_t lt_max, uint16_t rt_min,
-                  uint16_t rt_max)
+void trigger_load(StickCalibration *cal, TriggerRange left, TriggerRange right)
 {
     if (!cal)
         return;
-    cal->trigger[LEFT].minimum = lt_min;
-    cal->trigger[LEFT].maximum = lt_max;
-    cal->trigger[RIGHT].minimum = rt_min;
-    cal->trigger[RIGHT].maximum = rt_max;
+    cal->trigger[LEFT] = left;
+    cal->trigger[RIGHT] = right;
 }
 
-void trigger_limits(const StickCalibration *cal, uint16_t *lt_min, uint16_t *lt_max,
-                    uint16_t *rt_min, uint16_t *rt_max)
+const TriggerRange *trigger_ranges(const StickCalibration *cal)
 {
-    if (!cal)
-        return;
-    if (lt_min)
-        *lt_min = cal->trigger[LEFT].minimum;
-    if (lt_max)
-        *lt_max = cal->trigger[LEFT].maximum;
-    if (rt_min)
-        *rt_min = cal->trigger[RIGHT].minimum;
-    if (rt_max)
-        *rt_max = cal->trigger[RIGHT].maximum;
+    return cal->trigger;
 }
 
-void stick_limits(const StickCalibration *cal, int32_t *minimum, int32_t *maximum, int32_t *center,
-                  int32_t *low, int32_t *high)
+const AxisLimits *stick_limits(const StickCalibration *cal)
 {
-    if (!cal)
-        return;
-    for (unsigned i = 0; i < 4; ++i) {
-        if (minimum)
-            minimum[i] = cal->limits.minimum[i];
-        if (maximum)
-            maximum[i] = cal->limits.maximum[i];
-        if (center)
-            center[i] = cal->limits.center[i];
-        if (low)
-            low[i] = cal->run.low[i];
-        if (high)
-            high[i] = cal->run.high[i];
-    }
+    return &cal->limits;
 }

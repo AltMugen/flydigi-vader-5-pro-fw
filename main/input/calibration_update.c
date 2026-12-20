@@ -42,17 +42,20 @@ static inline void begin_factory(void)
 
 static inline void accept_factory(void)
 {
-    uint16_t lt_min, lt_max, rt_min, rt_max;
     stick_finish(&calibration.sticks);
-    /* The factory path reads back the old limits before replacing them. */
-    trigger_limits(&calibration.sticks, &lt_min, &lt_max, &rt_min, &rt_max);
-    trigger_load(&calibration.sticks, calibration.lt_min, calibration.lt_max, calibration.rt_min,
-                 calibration.rt_max);
+    trigger_load(&calibration.sticks, (TriggerRange){calibration.lt_min, calibration.lt_max},
+                 (TriggerRange){calibration.rt_min, calibration.rt_max});
 
     StickRecord record = {.signature = STICK_SIGNATURE};
-    stick_limits(&calibration.sticks, record.minimum, record.maximum, record.center, NULL, NULL);
-    trigger_limits(&calibration.sticks, &record.lt_min, &record.lt_max, &record.rt_min,
-                   &record.rt_max);
+    const AxisLimits *limits = stick_limits(&calibration.sticks);
+    memcpy(record.minimum, limits->minimum, sizeof record.minimum);
+    memcpy(record.maximum, limits->maximum, sizeof record.maximum);
+    memcpy(record.center, limits->center, sizeof record.center);
+    const TriggerRange *trigger = trigger_ranges(&calibration.sticks);
+    record.lt_min = trigger[LEFT].minimum;
+    record.lt_max = trigger[LEFT].maximum;
+    record.rt_min = trigger[RIGHT].minimum;
+    record.rt_max = trigger[RIGHT].maximum;
     calibration_save(CALIBRATION_STICKS, &record, sizeof record);
 }
 
@@ -63,14 +66,13 @@ static inline void end_factory(void)
         return;
     }
 
-    uint8_t centered[4];
+    const StickRun *run = stick_run(&calibration.sticks);
     uint8_t mask = 0;
-    stick_centered(&calibration.sticks, centered);
     int complete = 1;
     if ((calibration.coverage & COVERED_ALL) != COVERED_ALL)
         complete = 0;
     for (uint8_t i = 0; i < 4; ++i) {
-        if (centered[i])
+        if (run->centered[i])
             mask |= 1 << i;
         else
             complete = 0;
@@ -187,10 +189,9 @@ static inline void process_axes(Inputs *inputs, uint16_t ms, const CalibrationOp
             calibration.rt_max = inputs->axes.rt;
     }
 
-    uint16_t lt_min, lt_max, rt_min, rt_max;
-    trigger_limits(&calibration.sticks, &lt_min, &lt_max, &rt_min, &rt_max);
-    uint8_t lt = trigger_position(inputs->axes.lt, lt_max, lt_min);
-    uint8_t rt = trigger_position(inputs->axes.rt, rt_max, rt_min);
+    const TriggerRange *range = trigger_ranges(&calibration.sticks);
+    uint8_t lt = trigger_position(inputs->axes.lt, range[LEFT].maximum, range[LEFT].minimum);
+    uint8_t rt = trigger_position(inputs->axes.rt, range[RIGHT].maximum, range[RIGHT].minimum);
     TriggerValues triggers =
         trigger_stops(&calibration.stops, out->buttons.lt, lt, out->buttons.rt, rt);
     inputs->left_analog = triggers.left_analog;
@@ -299,15 +300,14 @@ static inline void update_coverage(uint16_t ms)
     calibration.remaining_ms -= ms;
 
     uint8_t coverage = calibration.coverage;
-    int32_t low[4], high[4];
-    stick_limits(&calibration.sticks, NULL, NULL, NULL, low, high);
+    const StickRun *run = stick_run(&calibration.sticks);
     for (unsigned i = 0; i < 4; ++i) {
         uint8_t bit = COVERED_LX << i;
         if (coverage & bit)
             continue;
-        if (high[i] <= low[i])
+        if (run->high[i] <= run->low[i])
             continue;
-        if (high[i] - low[i] >= MIN_SPAN)
+        if (run->high[i] - run->low[i] >= MIN_SPAN)
             coverage |= bit;
     }
 
@@ -319,13 +319,9 @@ static inline void update_coverage(uint16_t ms)
         coverage |= COVERED_RT;
     calibration.coverage = coverage;
 
-    uint8_t centered[4];
-    stick_centered(&calibration.sticks, centered);
     for (unsigned i = 0; i < 4; ++i) {
-        if (centered[i] && !calibration.center_logged[i]) {
-            int32_t center[4];
-            stick_limits(&calibration.sticks, NULL, NULL, center, NULL, NULL);
-            trace_log("cvg%u %d", i, center[i]);
+        if (run->centered[i] && !calibration.center_logged[i]) {
+            trace_log("cvg%u %d", i, stick_limits(&calibration.sticks)->center[i]);
             calibration.center_logged[i] = 1;
         }
     }
