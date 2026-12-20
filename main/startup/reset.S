@@ -6,6 +6,9 @@
 .global Reset_Handler
 .type Reset_Handler, %function
 Reset_Handler:
+    /* The boot code loads the stack pointer from the vector table and then
+     * pops two words from it, so it arrives here eight bytes too high. */
+    ldr     sp, =_estack
     movs    r1, #0
     b       .Lcopy_test
 .Lcopy:

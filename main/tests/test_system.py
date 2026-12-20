@@ -18,7 +18,8 @@ def check_entry(fw, image):
     stack, reset = struct.unpack_from("<II", image)
     assert (stack, reset) == (sym("_estack"), sym("Reset_Handler") | 1)
     cpu.mem_write(0x08005000, image)
-    cpu.reg_write(UC_ARM_REG_SP, stack)
+    # The boot code sets the stack pointer and then pops two words from it.
+    cpu.reg_write(UC_ARM_REG_SP, stack + 8)
     cpu.emu_start(sym("Boot_Entry") | 1, reset & ~1, count=1)
     assert cpu.reg_read(UC_ARM_REG_PC) == reset & ~1
 
