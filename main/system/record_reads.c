@@ -68,8 +68,8 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
     return 0;
 }
 
-/* Not inlined: the emulator test calls it by name. */
-__attribute__((noinline)) static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
+/* The factory value of a record that flash does not hold. */
+static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
 {
     uint16_t size = 0;
     const void *record;

@@ -33,6 +33,7 @@ static inline void layout_system(void)
     OFFSET(ControlClaim, timeout);
     SIZE(DeviceInfo);
     OFFSET(DeviceInfo, main_version);
+    OFFSET(DeviceInfo, model);
     OFFSET(DeviceInfo, name);
     OFFSET(DeviceInfo, radio_version);
     OFFSET(DeviceInfo, revision);

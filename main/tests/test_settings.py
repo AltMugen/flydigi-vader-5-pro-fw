@@ -181,12 +181,15 @@ def check_queries(fw):
     values.clear()
     read(0x41, 1, None)
     read(0x41, 30, live[30])
-    for key in (3, 12, 22, 31):
-        size = fw.call(sym("read_default"), key, transfer, room, limit=50000)
+    # A record that flash does not hold reads as its factory value.
+    model = fw.cpu.mem_read(fw.call(sym("device_info")) + field("DeviceInfo.model"), 1)[0]
+    for key, entry, args in ((3, "default_mapping", ()), (12, "default_lighting", (model,)),
+                             (22, "default_audio", ()), (31, "default_global", ())):
+        record = fw.call(sym(entry), *args, out)
+        size, = struct.unpack("<H", fw.cpu.mem_read(out, 2))
         assert size
-        expected = fw.cpu.mem_read(transfer, size)
         fw.cpu.mem_write(transfer, b"!" * size)
-        read(0x41, key, expected)
+        read(0x41, key, bytes(fw.cpu.mem_read(record, size)))
     for key in live:
         room = len(live[key]) - 1
         read(0x46, key, None)
