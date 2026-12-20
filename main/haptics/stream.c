@@ -13,6 +13,15 @@ static uint8_t lt_threshold = 6, rt_threshold = 6;
 static uint8_t lt_gain = 64, rt_gain = 64;
 static uint8_t last_trigger_l = 128, last_trigger_r = 128;
 
+/* The first byte of a stream packet. */
+enum {
+    STREAM_SIDE = 0x03,        /* which trigger the samples are for: one of the three below */
+    STREAM_TRIGGERS = 0x04,    /* the packet carries trigger samples */
+    STREAM_INTERPOLATE = 0x80, /* play a midpoint before each sample */
+};
+
+enum { STREAM_LEFT, STREAM_RIGHT, STREAM_BOTH };
+
 static uint8_t sample(uint8_t level, uint8_t gain)
 {
     int value = 128 + (level - 128) * gain / 64;
@@ -27,14 +36,14 @@ static uint8_t sample(uint8_t level, uint8_t gain)
 void stream_motor_packet(const uint8_t *data)
 {
     uint8_t flags = data[0];
-    uint8_t side = flags & 3;
-    bool triggers = (flags >> 2) & 1;
+    uint8_t side = flags & STREAM_SIDE;
+    bool triggers = (flags & STREAM_TRIGGERS) != 0;
     struct {
         bool lt, rt;
     } channels = {triggers, triggers};
     if (triggers) {
-        channels.lt = lt_stream && (side == 0 || side == 2);
-        channels.rt = rt_stream && (side == 1 || side == 2);
+        channels.lt = lt_stream && (side == STREAM_LEFT || side == STREAM_BOTH);
+        channels.rt = rt_stream && (side == STREAM_RIGHT || side == STREAM_BOTH);
     }
     if (!active) {
         last_trigger_l = 128;
@@ -55,7 +64,7 @@ void stream_motor_packet(const uint8_t *data)
     attenuate_triggers(lt, rt, lt_pos, rt_pos, 8);
 
     /* Insert a midpoint before each sample, carrying the last frame across packets. */
-    if (flags & 0x80) {
+    if (flags & STREAM_INTERPOLATE) {
         uint8_t lt2[16], rt2[16];
         for (uint8_t i = 0; i < 8; ++i) {
             lt2[2 * i] = (last_trigger_l + lt[i]) >> 1;
