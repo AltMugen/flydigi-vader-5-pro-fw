@@ -1,0 +1,303 @@
+"""Run the same inputs through this image and the factory one and compare what
+comes out.
+
+Each test file runs with two arguments, the ELF of this image and that of the
+factory image (REF_ELF). Only what crosses a boundary whose format has not
+changed is compared: frames, replies, flash records and profile blobs. RAM
+structs are not, as their layout differs between the two images.
+"""
+import os
+import random
+import re
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+import unicorn as uc
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_SP
+
+from elf import SRAM, symbols
+from test_command import BUFFER, END, PACKET, STACK, Firmware
+import symbols as renames
+
+SRAM_SIZE = 0x20000
+DIVERGENCES = Path(__file__).with_name("divergences.md")
+
+# What the reference image fills in at boot and this one has as a constant
+# table: the factory image registers its command handlers one by one from
+# protocol_init(). Named as in the reference image, called in its order.
+REFERENCE_SETUP = ("register_key_events", "init_commands")
+
+
+class Image:
+    """One image in the emulator, with its own symbol table. The reference
+    image looks up a name of this image under its old name from symbols.py."""
+
+    def __init__(self, path, reference):
+        elf = Path(path).read_bytes()
+        self.path = path
+        self.reference = reference
+        self.symbols = symbols(elf)
+        self.firmware = Firmware(elf)
+        self.cpu = self.firmware.cpu
+        if reference:
+            for name in REFERENCE_SETUP:
+                assert not isinstance(self.run(self.symbols[name]), Fault), name
+        self.pristine = bytes(self.cpu.mem_read(SRAM, SRAM_SIZE))
+
+    def sym(self, name):
+        if self.reference:
+            name = renames.RENAMED.get(name, name)
+        return self.symbols[name]
+
+    def has(self, name):
+        if self.reference:
+            name = renames.RENAMED.get(name, name)
+        return name in self.symbols
+
+    def reset(self):
+        """Put RAM back as the ELF loads it, after REFERENCE_SETUP in the
+        reference and before any other init code. Stubs stay in place."""
+        self.cpu.mem_write(SRAM, self.pristine)
+
+    def stub(self, name, function, nargs):
+        return self.firmware.stub(self.sym(name), function, nargs)
+
+    def call(self, name, *args, limit=500000):
+        """Run a function and return R0, or a Fault if the emulator stopped
+        anywhere other than at the return."""
+        return self.run(self.sym(name), *args, limit=limit)
+
+    def run(self, entry, *args, limit=500000):
+        cpu = self.cpu
+        for i, value in enumerate(args[:4]):
+            cpu.reg_write(UC_ARM_REG_R0 + i, value & 0xffffffff)
+        for i, value in enumerate(args[4:]):
+            cpu.mem_write(STACK + 4 * i, struct.pack("<I", value & 0xffffffff))
+        cpu.reg_write(UC_ARM_REG_SP, STACK)
+        cpu.reg_write(UC_ARM_REG_LR, END | 1)
+        try:
+            cpu.emu_start(entry | 1, END, count=limit)
+        except uc.UcError as error:
+            return Fault(str(error))
+        if cpu.reg_read(UC_ARM_REG_PC) != END:
+            return Fault("instruction limit")
+        if cpu.reg_read(UC_ARM_REG_SP) != STACK:
+            return Fault("stack not balanced")
+        return cpu.reg_read(UC_ARM_REG_R0)
+
+    def read(self, address, size):
+        return bytes(self.cpu.mem_read(address, size))
+
+    def write(self, address, data):
+        self.cpu.mem_write(address, bytes(data))
+
+    def string(self, address, limit=64):
+        data = self.read(address, limit)
+        return data[:data.index(0)].decode("latin-1") if 0 in data else data.decode("latin-1")
+
+
+class Fault:
+    """The emulator stopped a call. Two faults compare equal by their kind
+    only, since the address where each image stops differs."""
+
+    def __init__(self, kind):
+        self.kind = kind
+
+    def __eq__(self, other):
+        return isinstance(other, Fault) and other.kind == self.kind
+
+    def __repr__(self):
+        return f"fault({self.kind})"
+
+
+class Storage:
+    """EasyFlash in Python, the same for both images. Records are keyed by
+    the key string, not by its address, and every write and delete is logged
+    in order."""
+
+    def __init__(self, image):
+        self.image = image
+        self.records = {}
+        self.log = []
+        image.stub("ef_get_env_blob", self.get, 4)
+        image.stub("ef_set_env_blob", self.set, 3)
+        image.stub("ef_del_env", self.delete, 1)
+
+    def get(self, key, out, capacity, saved):
+        value = self.records.get(self.image.string(key))
+        if value is None:
+            return 0
+        if saved:
+            self.image.write(saved, struct.pack("<I", len(value)))
+        size = min(capacity, len(value))
+        self.image.write(out, value[:size])
+        return size
+
+    def set(self, key, data, size):
+        name = self.image.string(key)
+        self.records[name] = self.image.read(data, size) if size else b""
+        self.log.append(("set", name, self.records[name]))
+        return 0
+
+    def delete(self, key):
+        name = self.image.string(key)
+        self.records.pop(name, None)
+        self.log.append(("delete", name))
+        return 0
+
+
+class Pair:
+    """This image and the reference one, with the same stubs on both."""
+
+    def __init__(self, now=0):
+        if len(sys.argv) != 3:
+            raise SystemExit(f"usage: {sys.argv[0]} image.elf reference.elf")
+        self.image = Image(sys.argv[1], reference=False)
+        self.reference = Image(sys.argv[2], reference=True)
+        self.both = (self.reference, self.image)
+        for name in renames.RENAMED:
+            assert self.image.has(name), f"symbols.py: {name} is not in this image"
+            assert self.reference.has(name), f"symbols.py: {renames.RENAMED[name]} is not in the reference"
+        self.storage = [Storage(image) for image in self.both]
+        for image in self.both:
+            image.stub("ticks", lambda: now, 0)
+            image.stub("trace_log", lambda *args: None, 4)
+        # Hardware the reference reads where this image does not.
+        self.reference.stub("board_pin_status", lambda: 0, 0)
+
+    def stub(self, name, function, nargs):
+        """The same Python function on both images. It gets the image as its
+        first argument."""
+        for image in self.both:
+            image.stub(name, lambda *args, image=image: function(image, *args), nargs)
+
+    def run(self, case, records=None):
+        """Run case(image, storage) on each image from a fresh RAM, with
+        flash holding records, and return the two outcomes, reference
+        first."""
+        outcomes = []
+        for image, storage in zip(self.both, self.storage):
+            image.reset()
+            storage.records = dict(records or {})
+            storage.log = []
+            outcomes.append(case(image, storage))
+        return outcomes
+
+
+def render(outcome):
+    """One line for an outcome: bytes as hex, numbers as they are, nested
+    tuples and lists in brackets."""
+    if isinstance(outcome, (bytes, bytearray)):
+        return outcome.hex()
+    if isinstance(outcome, (tuple, list)):
+        return "(" + " ".join(render(part) for part in outcome) + ")"
+    return str(outcome)
+
+
+def known_divergences():
+    """The entries of divergences.md, by case. Text inside code fences is
+    the template and is skipped."""
+    entries, entry, fenced = {}, None, False
+    for line in DIVERGENCES.read_text(encoding="utf-8").split("\n"):
+        if line.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if line.startswith("### "):
+            entry = {"title": line[4:]}
+            continue
+        match = re.match(r"- (Case|Reference|Image|Commit|Why): `?(.*?)`?$", line)
+        if entry is not None and match:
+            entry[match.group(1)] = match.group(2)
+            if match.group(1) == "Case":
+                entries[match.group(2)] = entry
+    return entries
+
+
+class Comparison:
+    """Collects the cases of one test file and fails it at the end if any
+    case differs without an entry in divergences.md, or if an entry no
+    longer describes what the images answer."""
+
+    def __init__(self, name):
+        self.name = name
+        self.cases = 0
+        self.failures = []
+        self.accepted = 0
+        self.divergences = known_divergences()
+
+    def check(self, case, reference, image):
+        self.cases += 1
+        if reference == image:
+            return True
+        expected = self.divergences.get(case)
+        actual = (render(reference), render(image))
+        if expected and (expected.get("Reference"), expected.get("Image")) == actual:
+            self.accepted += 1
+            return False
+        self.failures.append((case, *actual, expected))
+        return False
+
+    def finish(self):
+        for case, reference, image, expected in self.failures[:int(os.environ.get("DIFF_SHOW", 20))]:
+            print(f"DIVERGENCE {case}")
+            print(f"  reference {reference}")
+            print(f"  image     {image}")
+            if expected:
+                print(f"  divergences.md has {expected['title']} for this case, with other answers")
+        if self.failures:
+            raise SystemExit(f"{self.name}: {len(self.failures)} of {self.cases} cases differ")
+        agree = self.cases - self.accepted
+        accepted = f", {self.accepted:,} differ as recorded in divergences.md" if self.accepted else ""
+        print(f"{self.name}: {agree:,} cases agree{accepted}")
+
+
+def runs(default=200):
+    """How many random inputs a generator adds to its boundary ones, from
+    DIFF_RUNS."""
+    return int(os.environ.get("DIFF_RUNS", default))
+
+
+def generator(name):
+    """A random generator whose sequence depends only on DIFF_SEED and the
+    name, so that a case comes back the same on the next run."""
+    seed = int(os.environ.get("DIFF_SEED", 7228))
+    return random.Random(seed ^ zlib.crc32(name.encode()))
+
+
+EDGE_BYTES = (0x00, 0x01, 0x7f, 0x80, 0xfe, 0xff)
+
+
+def payloads(name, limit, count=None):
+    """Payloads of every length up to limit: each edge byte repeated, a
+    counting pattern, then count random ones (DIFF_RUNS if not given)."""
+    yield b""
+    for size in range(1, limit + 1):
+        for edge in EDGE_BYTES:
+            yield bytes([edge]) * size
+        yield bytes(range(1, size + 1))
+    rng = generator(name)
+    for _ in range(runs() if count is None else count):
+        yield rng.randbytes(rng.randrange(limit + 1))
+
+
+def request(command, data=b"", length=None, checksum=None):
+    """A 32-byte request frame: 5a a5, command, length, payload, checksum.
+    length and checksum, when given, replace the right ones."""
+    frame = bytes([0x5a, 0xa5, command, len(data) + 2 if length is None else length]) + data
+    assert len(frame) <= 31
+    frame = frame.ljust(31, b"\0")
+    return frame + bytes([sum(frame[2:]) & 255 if checksum is None else checksum])
+
+
+def exchange(image, frame):
+    """Hand a request frame to dispatch_command and return what it returned
+    and the 32 bytes it left in the reply buffer, plus the byte after it."""
+    image.write(BUFFER, frame)
+    image.write(PACKET, b"!" * 33)
+    result = image.call("dispatch_command", BUFFER, PACKET)
+    return result, image.read(PACKET, 33)
+
