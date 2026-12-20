@@ -13,6 +13,7 @@
 #include "mapping/xmul.h"
 #include "protocol/diagnostics.h"
 #include "protocol/events.h"
+#include "base/bytes.h"
 #include "base/trace.h"
 #include "protocol/modes.h"
 #include "protocol/profiles.h"
@@ -283,9 +284,22 @@ uint8_t model_pending(void)
     return model_request.state == ID_QUEUED || model_request.state == ID_WRITING;
 }
 
+/* What this firmware reports about itself. */
+enum {
+    VADER_5_PRO = 0x82,    /* the model when flash names none */
+    MAIN_VERSION = 0x7228, /* 7.2.2.8 as packed BCD */
+    /* The serial number is the chip's unique ID behind a prefix byte, with its
+     * first byte replaced. What the two values stand for is not known. */
+    SERIAL_PREFIX = 0x14,
+    SERIAL_FIRST_BYTE = 0x20
+};
+
+/* Sent in the device information reply. What the three numbers count is not
+ * known. */
+static const uint8_t device_revision[3] = {5, 4, 1};
+
 void device_init(void)
 {
-    enum { VADER_5_PRO = 0x82 };
     memset(&device, 0, sizeof(device));
 
     {
@@ -303,18 +317,15 @@ void device_init(void)
     /* Nothing uses the reason, but reading it clears the wake and reset flags. */
     (void)reset_reason();
 
-    device.main_version[0] = 0x28;
-    device.main_version[1] = 0x72;
-    device.revision[0] = 5;
-    device.revision[1] = 4;
-    device.revision[2] = 1;
+    put_le16(device.main_version, MAIN_VERSION);
+    memcpy(device.revision, device_revision, sizeof(device.revision));
     device.features = FEATURE_IMU | FEATURE_LED | FEATURE_SWITCH | FEATURE_TRIGGER_VIBRATION;
     strncpy(device.name, product_name, sizeof(device.name));
     config.slot = config.slot < SLOT_COUNT ? config.slot : 0;
 
     memcpy(device.serial.id, uid, sizeof(uid));
-    device.serial.prefix = 0x14;
-    device.serial.id[0] = 0x20;
+    device.serial.prefix = SERIAL_PREFIX;
+    device.serial.id[0] = SERIAL_FIRST_BYTE;
 }
 
 /* An edit from the host is written half a minute after the last one. */
