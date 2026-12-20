@@ -18,56 +18,15 @@ CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver -I$(SPL)/inc \
           -I$(CMSIS)/CoreSupport -I$(CMSIS)/DeviceSupport/ST/STM32F10x
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 
-# Link in firmware order. Flash and SRAM code follow the same module list.
-MODULES := startup/reset startup/syscalls spl/stm32f10x_adc spl/stm32f10x_dma \
-           spl/stm32f10x_exti spl/stm32f10x_flash spl/stm32f10x_gpio spl/stm32f10x_iwdg \
-           spl/stm32f10x_pwr driver/clock spl/stm32f10x_spi driver/timer spl/stm32f10x_tim \
-           driver/aux_device driver/uart spl/stm32f10x_usart spl/misc
-MODULES += driver/system driver/clock_init driver/delay startup/main system/boot \
-           system/scheduler system/state system/status system/actions system/transitions \
-           system/select mapping/patch system/timebase system/board system/hardware \
-           system/peripherals system/spi system/timers system/serial startup/interrupts
-MODULES += driver/adc driver/pins system/pins driver/pwm driver/interval driver/half_duplex \
-           driver/serial driver/spi driver/monitor driver/imu driver/motor_pwm driver/motors
-MODULES += easyflash/easyflash easyflash/ef_env storage/port easyflash/ef_utils
-MODULES += usb/standard usb/control usb/transfer usb/io usb/hardware usb/descriptors \
-           usb/regions usb/hid usb/reports usb/power usb/image usb/features
-MODULES += input/debounce input/process input/gauge input/filter input/battery input/motion \
-           input/controls input/calibration input/calibration_update input/gyro_filter \
-           input/stick_filter input/radius input/rebound_filter input/compensation \
-           protocol/queue input/gyro input/stick input/rebound input/triggers \
-           mapping/handler mapping/requests mapping/frame input/shortcuts input/remap \
-           input/mode
-MODULES += haptics/channels haptics/defaults haptics/engine haptics/pulse haptics/commands \
-           haptics/stats haptics/stream haptics/bands haptics/waveform haptics/rumble \
-           haptics/duty haptics/playback haptics/effects haptics/selection haptics/motor \
-           haptics/triggers haptics/grips haptics/tone
-MODULES += protocol/controller protocol/signals protocol/blob haptics/levels \
-           protocol/transfer protocol/keyboard protocol/routes protocol/link \
-           protocol/transport protocol/buffers protocol/companion protocol/reports \
-           protocol/init protocol/frame protocol/dispatch protocol/device protocol/profiles \
-           protocol/output protocol/power protocol/factory protocol/settings \
-           protocol/notices protocol/key_events input/buttons protocol/injection \
-           protocol/keyboard_state protocol/snapshot protocol/legacy
-MODULES += storage/device storage/changes storage/lighting storage/sleep storage/keys \
-           storage/cache storage/convert storage/records storage/profile
-MODULES += lighting/presets protocol/mode_select system/events protocol/reserved \
-           protocol/test_mode protocol/wake protocol/mode_control lighting/indication \
-           lighting/palette protocol/feedback protocol/dock_serial protocol/dock \
-           protocol/dock_commands system/pairing system/factory haptics/test \
-           protocol/board_report lighting/display protocol/board lighting/animation
-MODULES += system/sequence system/power_poll system/power_modes system/power_state \
-           system/requests system/power system/companion_power system/sleep \
-           system/sleep_policy
-MODULES += mapping/version mapping/merge mapping/transform mapping/interpolate \
-           mapping/engine mapping/output mapping/stages mapping/index \
-           mapping/config mapping/sectors mapping/edit mapping/xmul mapping/runtime \
-           mapping/buttons mapping/events mapping/holds mapping/actions mapping/activation \
-           mapping/result mapping/bindings mapping/macros mapping/turbo mapping/turbo_owners \
-           mapping/layers mapping/motion mapping/zone_actions mapping/zones mapping/geometry \
-           mapping/curves mapping/curve_state mapping/curve mapping/curve_profile \
-           mapping/defaults
-MODULES += startup/bridges driver/pll
+# Every source under these directories is part of the firmware. The libraries
+# contribute only the files named here.
+DIRS := startup driver system usb storage input haptics lighting mapping protocol
+SOURCES := $(sort $(wildcard $(addsuffix /*.c,$(DIRS)) $(addsuffix /*.S,$(DIRS))))
+SPL_MODULES := stm32f10x_adc stm32f10x_dma stm32f10x_exti stm32f10x_flash stm32f10x_gpio \
+               stm32f10x_iwdg stm32f10x_pwr stm32f10x_spi stm32f10x_tim stm32f10x_usart misc
+EF_MODULES := easyflash ef_env ef_utils
+MODULES := $(basename $(SOURCES)) $(addprefix spl/,$(SPL_MODULES)) \
+           $(addprefix easyflash/,$(EF_MODULES))
 OBJECTS := $(addprefix $(OUT)/,$(MODULES:=.o))
 ELF := $(OUT)/main.elf
 BIN := $(OUT)/main.bin
