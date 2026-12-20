@@ -93,11 +93,11 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
                 unsigned key = action[1];
                 if (type == ACTION_TURBO) {
                     turbo = 1;
-                    if (key < 14)
+                    if (key < GAMEPAD_KEYS)
                         turbo_id = key;
                 } else if (type == ACTION_BUTTON) {
                     button = 1;
-                    if (key < 14)
+                    if (key < GAMEPAD_KEYS)
                         button_id = key;
                 } else if (type == ACTION_LEFT_STICK || type == ACTION_RIGHT_STICK) {
                     int8_t x = (int8_t)key, y = (int8_t)action[2];

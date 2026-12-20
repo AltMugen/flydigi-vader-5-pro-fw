@@ -4,7 +4,7 @@
 #include "input/axis_math.h"
 
 enum {
-    GAMEPAD_BUTTONS = (1u << 14) - 1,
+    GAMEPAD_BUTTONS = (1u << GAMEPAD_KEYS) - 1,
     EXTENDED_ACTIONS = (1u << 1) | (1u << 2) | (1u << 3) | (1u << 7) | (1u << 8) | (1u << 9) |
         (1u << 10)
 };

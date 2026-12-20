@@ -18,9 +18,9 @@ _Bool button_down(const MappingInput *input, uint8_t key)
         return 0;
     if (key < DIGITAL_KEYS)
         return (input->buttons >> key) & 1;
-    if (key == KEY_LT)
+    if (key == PAD_LT)
         return trigger_down(input->lt, &left_down);
-    if (key == KEY_RT)
+    if (key == PAD_RT)
         return trigger_down(input->rt, &right_down);
     return 0;
 }
@@ -31,9 +31,9 @@ uint32_t button_mask(const MappingInput *input)
         return 0;
     uint32_t mask = input->buttons & ((1u << DIGITAL_KEYS) - 1);
     if (trigger_down(input->lt, &left_down))
-        mask |= 1u << KEY_LT;
+        mask |= 1u << PAD_LT;
     if (trigger_down(input->rt, &right_down))
-        mask |= 1u << KEY_RT;
+        mask |= 1u << PAD_RT;
     return mask;
 }
 

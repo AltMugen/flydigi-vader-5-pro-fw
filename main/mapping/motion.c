@@ -21,7 +21,7 @@ static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers
 {
     switch (action[0]) {
         case ACTION_BUTTON:
-            return action[1] < 14;
+            return action[1] < GAMEPAD_KEYS;
         case ACTION_KEY:
             return action[1] != UINT8_MAX || action[2] != 0;
         case ACTION_MOUSE:

@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "runtime.h"
+#include "input/buttons.h"
 #include <stdbool.h>
 
 static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;
@@ -17,42 +18,36 @@ static inline bool previous_keys(void)
     return last_modifiers || last_keys[0] || last_keys[1] || last_keys[2];
 }
 
-static inline uint32_t button_bit(uint32_t raw, unsigned from, unsigned to)
-{
-    return ((raw >> from) & 1u) << to;
-}
-
 static inline uint32_t map_buttons(uint32_t raw)
 {
+    static const uint8_t buttons[DIGITAL_KEYS] = {
+        [PAD_A] = GP_A,
+        [PAD_B] = GP_B,
+        [PAD_X] = GP_X,
+        [PAD_Y] = GP_Y,
+        [PAD_LB] = GP_LB,
+        [PAD_RB] = GP_RB,
+        [PAD_SELECT] = GP_SELECT,
+        [PAD_START] = GP_START,
+        [PAD_LS] = GP_THL,
+        [PAD_RS] = GP_THR,
+        [PAD_DPAD_UP] = GP_DPAD_UP,
+        [PAD_DPAD_DOWN] = GP_DPAD_DOWN,
+        [PAD_DPAD_LEFT] = GP_DPAD_LEFT,
+        [PAD_DPAD_RIGHT] = GP_DPAD_RIGHT,
+        [PAD_C] = GP_C,
+        [PAD_Z] = GP_Z,
+        [PAD_M1] = GP_M1,
+        [PAD_M2] = GP_M2,
+        [PAD_M3] = GP_M3,
+        [PAD_M4] = GP_M4,
+        [PAD_M5] = GP_M5,
+        [PAD_M6] = GP_M6,
+    };
     uint32_t mask = 0;
 
-    /* A, B, X, Y, LB, RB, Select, Start, LS, RS */
-    mask |= button_bit(raw, 4, 0);
-    mask |= button_bit(raw, 5, 1);
-    mask |= button_bit(raw, 7, 2);
-    mask |= button_bit(raw, 8, 3);
-    mask |= button_bit(raw, 10, 4);
-    mask |= button_bit(raw, 11, 5);
-    mask |= button_bit(raw, 6, 6);
-    mask |= button_bit(raw, 9, 7);
-    mask |= button_bit(raw, 14, 8);
-    mask |= button_bit(raw, 15, 9);
-
-    /* D-pad in up, down, left, right order. */
-    mask |= button_bit(raw, 0, 10);
-    mask |= button_bit(raw, 2, 11);
-    mask |= button_bit(raw, 3, 12);
-    mask |= button_bit(raw, 1, 13);
-
-    /* C, Z and the six extra buttons. */
-    mask |= button_bit(raw, 16, 14);
-    mask |= button_bit(raw, 17, 15);
-    mask |= button_bit(raw, 18, 16);
-    mask |= button_bit(raw, 19, 17);
-    mask |= button_bit(raw, 20, 18);
-    mask |= button_bit(raw, 21, 19);
-    mask |= button_bit(raw, 22, 20);
-    mask |= button_bit(raw, 23, 21);
+    for (unsigned key = 0; key < DIGITAL_KEYS; ++key)
+        mask |= ((raw >> buttons[key]) & 1u) << key;
     return mask;
 }
 
