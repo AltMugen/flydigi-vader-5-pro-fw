@@ -3,6 +3,10 @@
 #include "driver/flash.h"
 #include <stm32f10x_iwdg.h>
 
+/* The release passes a non-null pointer with zero entries to ef_env_init. */
+static const ef_env default_settings[1] = {0};
+static const size_t default_setting_count = 0;
+
 /* The F5 starts with the backup slot and resets this pointer after ENV init. */
 uint32_t backup_start = 0x08090000;
 
