@@ -31,9 +31,9 @@ typedef struct {
     unsigned size, limit;
 } MappingPatch;
 
-static bool patch_ok(int rc)
+static bool patch_ok(XmulError rc)
 {
-    if (rc) {
+    if (rc != XMUL_OK) {
         trace_log("mbx F MpPatErr rc%d", rc);
         return false;
     }
@@ -43,8 +43,8 @@ static bool patch_ok(int rc)
 static bool edit_button(MappingPatch *patch, uint8_t source, uint8_t target)
 {
     trace_log("mbx F MpSimpleReq %u>%u", source, target);
-    int rc = xmul_set_button(patch->data, &patch->size, patch->limit, source, target, 0);
-    if (rc)
+    XmulError rc = xmul_set_button(patch->data, &patch->size, patch->limit, source, target, 0);
+    if (rc != XMUL_OK)
         return patch_ok(rc);
     trace_log("mbx F MpSimple %u>%u", source, target);
     if (source >= STANDARD_KEYS && source < LOCAL_KEYS)
@@ -55,12 +55,12 @@ static bool edit_button(MappingPatch *patch, uint8_t source, uint8_t target)
 /* Binds the source to the button as a turbo, or as a plain button again. */
 static bool set_turbo(MappingPatch *patch, uint8_t source, uint8_t button, bool on)
 {
-    int rc;
+    XmulError rc;
     if (on)
         rc = xmul_set_turbo(patch->data, &patch->size, patch->limit, source, button);
     else
         rc = xmul_set_button(patch->data, &patch->size, patch->limit, source, button, 0);
-    if (!rc)
+    if (rc == XMUL_OK)
         trace_log("mbx F MpTurbo %u>%u %s", source, button, on ? "on" : "off");
     return patch_ok(rc);
 }
@@ -85,7 +85,7 @@ static bool toggle_turbo_extra(MappingPatch *patch, uint8_t source, uint8_t butt
 {
     Binding binding = BINDING_NONE;
     unsigned index = source - STANDARD_KEYS;
-    if (!xmul_binding(patch->data, patch->size, source, &binding, &button) &&
+    if (xmul_binding(patch->data, patch->size, source, &binding, &button) == XMUL_OK &&
         (binding == BINDING_BUTTON || binding == BINDING_TURBO) && button < STANDARD_KEYS) {
         saved_targets[index] = button;
     } else {
@@ -122,8 +122,8 @@ static bool edit_stick(MappingPatch *patch, uint8_t source, uint8_t direction)
         return false;
     }
     trace_log("mbx F MpJoyReq %u>d%u", source, direction);
-    int rc = xmul_set_stick(patch->data, &patch->size, patch->limit, source, direction);
-    if (!rc) {
+    XmulError rc = xmul_set_stick(patch->data, &patch->size, patch->limit, source, direction);
+    if (rc == XMUL_OK) {
         if (source >= STANDARD_KEYS)
             saved_targets[source - STANDARD_KEYS] = 0xff;
         trace_log("mbx F MpJoy %u>d%u", source, direction);
