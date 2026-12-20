@@ -1,4 +1,5 @@
 #include "mapping/mapping.h"
+#include "mapping/action.h"
 #include "mapping/engine.h"
 #include "mapping/format.h"
 #include "base/trace.h"
@@ -96,11 +97,6 @@ static void select_feedback(const FeedbackSources *sources, Feedback *out)
         out->local_right = sources->right;
     }
     out->active = (out->left | out->right) != 0;
-}
-
-static inline uint16_t expand_trigger(uint8_t value)
-{
-    return value == 255 ? 1023 : value << 2;
 }
 
 static inline uint8_t reduce_trigger(uint16_t value)
