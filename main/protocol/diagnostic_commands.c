@@ -12,17 +12,8 @@ static const char trace_core_inject[] = "CORE inj a%02X op%02X st%02X";
 static const char trace_system_version[] = "mbx S Ver %04X %s";
 static const char firmware_build[] = "V7228 17:29:39";
 
-enum {
-    SYSTEM_QUERY = 0x30,
-    TRACE_REPLY = 0x31,
-    DIAGNOSTIC_REQUEST = 0x34,
-    DIAGNOSTIC_REPLY = 0x35,
-    EVENT_REPLY = 0x36,
-    UNSUPPORTED_REPLY = 0x37,
-    STREAM_COMMAND = 0x3c
-};
 enum { VERSION = 0x7228, BUILD_LENGTH = sizeof firmware_build - 1 };
-enum { BAD_LENGTH = 0xfd, UNSUPPORTED = 0xfe, DIAGNOSTIC_SIZE = MAX_REQUEST - 3 };
+enum { DIAGNOSTIC_SIZE = MAX_REQUEST - 3 };
 
 void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t size)
 {
@@ -31,14 +22,14 @@ void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t 
     frame[3] = size;
     if (payload && size)
         memcpy(frame + 4, payload, size > MAX_REQUEST ? MAX_REQUEST : size);
-    frame[REPORT_SIZE - 1] = frame_checksum(frame);
+    finish_frame(frame);
 }
 
 static void snapshot_request(const uint8_t *request, unsigned size, uint8_t *out, uint8_t *written,
                              uint8_t *status)
 {
     if (size < 7) {
-        *status = BAD_LENGTH;
+        *status = DIAGNOSTIC_INVALID;
     } else {
         *status = snapshot(request[6], request + 7, size - 7, out, DIAGNOSTIC_SIZE, written);
     }
@@ -48,7 +39,7 @@ static void inject_request(const uint8_t *request, unsigned size, uint8_t *out, 
                            uint8_t *status)
 {
     if (size < 8) {
-        *status = BAD_LENGTH;
+        *status = DIAGNOSTIC_INVALID;
     } else {
         *status =
             inject(request[6], request[7], request + 8, size - 8, out, DIAGNOSTIC_SIZE, written);
@@ -59,7 +50,7 @@ static void inject_request(const uint8_t *request, unsigned size, uint8_t *out, 
 static uint8_t subscribe_request(const uint8_t *request, unsigned size)
 {
     if (size < 9)
-        return BAD_LENGTH;
+        return DIAGNOSTIC_INVALID;
     return subscribe(request[6], request[7], request[8]);
 }
 
@@ -90,7 +81,7 @@ static uint8_t read_diagnostics(const uint8_t *request, unsigned size, uint8_t *
     switch (group) {
         case 0: {
             uint8_t written = 0;
-            uint8_t result = UNSUPPORTED;
+            uint8_t result = DIAGNOSTIC_UNKNOWN;
             if (op == 0x80) {
                 snapshot_request(request, size, payload + 3, &written, &result);
             } else if (op == 0x81) {
@@ -112,10 +103,10 @@ static uint8_t read_diagnostics(const uint8_t *request, unsigned size, uint8_t *
             length = dispatch_group(read_group9, op, request, size, payload);
             break;
         default:
-            payload[2] = UNSUPPORTED;
+            payload[2] = DIAGNOSTIC_UNKNOWN;
             break;
     }
-    legacy_frame(reply, DIAGNOSTIC_REPLY, payload, length);
+    legacy_frame(reply, LEGACY_DIAGNOSTIC_REPLY, payload, length);
     return REPORT_SIZE;
 }
 
@@ -164,10 +155,10 @@ static uint8_t read_system(const uint8_t *request, unsigned size, uint8_t *reply
         }
         default:
             payload[0] = op;
-            payload[1] = UNSUPPORTED;
+            payload[1] = DIAGNOSTIC_UNKNOWN;
             break;
     }
-    legacy_frame(reply, SYSTEM_QUERY, payload, length);
+    legacy_frame(reply, LEGACY_SYSTEM, payload, length);
     return REPORT_SIZE;
 }
 
@@ -179,8 +170,8 @@ static uint8_t unsupported_request(const uint8_t *request, unsigned size, uint8_
     memset(payload, 0, sizeof payload);
     payload[0] = group;
     payload[1] = op;
-    payload[2] = UNSUPPORTED;
-    legacy_frame(reply, UNSUPPORTED_REPLY, payload, 3);
+    payload[2] = DIAGNOSTIC_UNKNOWN;
+    legacy_frame(reply, LEGACY_UNSUPPORTED, payload, 3);
     return REPORT_SIZE;
 }
 
@@ -193,16 +184,16 @@ int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigne
 
     uint8_t cmd = request[2];
     switch (cmd) {
-        case SYSTEM_QUERY:
+        case LEGACY_SYSTEM:
             return read_system(request, size, reply);
-        case DIAGNOSTIC_REQUEST:
+        case LEGACY_DIAGNOSTIC:
             return read_diagnostics(request, size, reply);
-        case 0x37:
+        case LEGACY_UNSUPPORTED:
             return unsupported_request(request, size, reply);
-        case STREAM_COMMAND:
+        case LEGACY_TEST_STREAM:
             return stream_request(request, size, reply);
         default: {
-            uint8_t status = UNSUPPORTED;
+            uint8_t status = DIAGNOSTIC_UNKNOWN;
             legacy_frame(reply, cmd, &status, 1);
             return REPORT_SIZE;
         }

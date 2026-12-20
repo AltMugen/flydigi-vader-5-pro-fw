@@ -7,8 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { TRACE_REPLY = 0x31 };
-
 enum { TRACE_COUNT = 32, TRACE_LENGTH = 28 };
 
 static char messages[TRACE_COUNT][TRACE_LENGTH];
@@ -75,7 +73,7 @@ uint8_t trace_read(uint8_t discard, uint8_t *frame, uint8_t capacity)
         uint8_t index = trace_read_index;
         trace_read_index = (trace_read_index + 1) % TRACE_COUNT;
         --trace_count;
-        legacy_frame(frame, TRACE_REPLY, messages[index], lengths[index]);
+        legacy_frame(frame, LEGACY_TRACE, messages[index], lengths[index]);
         return 1;
     }
     return 0;

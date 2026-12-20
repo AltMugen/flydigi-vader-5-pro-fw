@@ -6,8 +6,6 @@
 #include "protocol/legacy.h"
 #include <string.h>
 
-enum { EVENT_REPLY = 0x36 };
-
 enum { EVENT_COUNT = 16 };
 
 typedef struct {
@@ -60,7 +58,7 @@ uint8_t event_poll(uint8_t *frame, uint8_t capacity)
             size = sizeof payload - 4;
         memcpy(payload + 4, event->data, size);
     }
-    legacy_frame(frame, EVENT_REPLY, payload, size + 4);
+    legacy_frame(frame, LEGACY_EVENT, payload, size + 4);
     return REPORT_SIZE;
 }
 

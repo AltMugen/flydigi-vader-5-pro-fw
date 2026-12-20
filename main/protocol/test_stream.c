@@ -6,9 +6,7 @@
 #include "driver/delay.h"
 #include <string.h>
 
-enum { STREAM_COMMAND = 0x3c };
 enum { STREAM_DATA = 0x80, STREAM_HEADER = 13 };
-enum { BAD_LENGTH = 0xfd, UNSUPPORTED = 0xfe };
 
 typedef struct {
     uint8_t active;
@@ -38,7 +36,7 @@ uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
     switch (op) {
         case 1: {
             if (size < 10) {
-                payload[1] = BAD_LENGTH;
+                payload[1] = DIAGNOSTIC_INVALID;
                 break;
             }
             uint16_t rate, duration;
@@ -82,7 +80,7 @@ uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
             break;
         case 3: {
             if (size < 11) {
-                payload[1] = BAD_LENGTH;
+                payload[1] = DIAGNOSTIC_INVALID;
                 break;
             }
             uint16_t last = request[5] | request[6] << 8;
@@ -92,10 +90,10 @@ uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
         }
         case STREAM_DATA: /* Only the device sends data frames. */
         default:
-            payload[1] = UNSUPPORTED;
+            payload[1] = DIAGNOSTIC_UNKNOWN;
             break;
     }
-    legacy_frame(reply, STREAM_COMMAND, payload, length);
+    legacy_frame(reply, LEGACY_TEST_STREAM, payload, length);
     return REPORT_SIZE;
 }
 
@@ -137,7 +135,7 @@ uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
         data[i] = s->sequence + i;
     ++s->sequence;
     ++s->sent;
-    legacy_frame(frame, STREAM_COMMAND, data, length);
+    legacy_frame(frame, LEGACY_TEST_STREAM, data, length);
     return REPORT_SIZE;
 }
 

@@ -310,18 +310,18 @@ uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out,
                  uint8_t *written)
 {
     if (!out || !written)
-        return 0xfd;
+        return DIAGNOSTIC_INVALID;
     *written = 0;
     for (unsigned i = 0; snapshots[i].run; i++) {
         if (snapshots[i].id == group) {
             uint8_t n = snapshots[i].run(out, capacity);
             if (!n)
-                return 0xff;
+                return DIAGNOSTIC_NOT_READY;
             *written = n;
             return 0;
         }
     }
-    return 0xfe;
+    return DIAGNOSTIC_UNKNOWN;
 }
 
 static Snapshot *find_snapshot(uint8_t group)
@@ -335,7 +335,7 @@ static Snapshot *find_snapshot(uint8_t group)
 uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
 {
     if (!find_snapshot(group))
-        return 0xfe;
+        return DIAGNOSTIC_UNKNOWN;
     if (!period)
         period = 1;
     int i = 0;
@@ -358,7 +358,7 @@ uint8_t subscribe(uint8_t group, uint8_t period, uint8_t enabled)
     if (!enabled)
         return 0;
     if (free_slot < 0)
-        return 0xff;
+        return DIAGNOSTIC_NOT_READY;
 
     Subscription *s = &subscriptions[free_slot];
     s->active = 1;
@@ -412,7 +412,7 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
                 memcpy(s->previous, payload + 1, size);
                 s->elapsed = 0;
                 next = (index + 1) % SUBSCRIPTIONS;
-                legacy_frame(frame, 0x3e, payload, length);
+                legacy_frame(frame, CMD_SNAPSHOT, payload, length);
                 return REPORT_SIZE;
             }
             next = (index + 1) % SUBSCRIPTIONS;
@@ -428,9 +428,9 @@ static uint8_t empty_status(uint8_t op, uint8_t *out, uint8_t capacity, uint8_t 
 {
     *written = 0;
     if (op != 0x10)
-        return 0xfe;
+        return DIAGNOSTIC_UNKNOWN;
     if (capacity < 8)
-        return 0xff;
+        return DIAGNOSTIC_NOT_READY;
     memset(out, 0, 8);
     *written = 8;
     return 0;

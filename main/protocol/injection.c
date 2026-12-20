@@ -1,5 +1,6 @@
 #include "display/display.h"
 #include "display/indication.h"
+#include "command.h"
 #include "diagnostics.h"
 #include "keyboard.h"
 #include "log.h"
@@ -23,8 +24,6 @@ typedef struct {
     Injection *run;
 } InjectionGroup;
 
-enum { INVALID = 0xfd, UNKNOWN = 0xfe, NOT_READY = 0xff };
-
 static uint8_t inject_mode(uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
                            uint8_t capacity, uint8_t *written)
 {
@@ -35,11 +34,11 @@ static uint8_t inject_mode(uint8_t op, const uint8_t *data, uint8_t size, uint8_
             return 0;
         case 2:
             if (!data || size < 2 || data[0] > 2 || data[1] > 3)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             request_pairing(data[0], data[1]);
             return 0;
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
 }
 
@@ -49,7 +48,7 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
     *written = 0;
     if (op == 0x80) {
         if (!size)
-            return INVALID;
+            return DIAGNOSTIC_INVALID;
         set_dry_run(data[0]);
         if (capacity) {
             out[0] = dry_run();
@@ -59,32 +58,32 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
     }
     if (op == 0x81) {
         if (size < 2)
-            return INVALID;
+            return DIAGNOSTIC_INVALID;
         uint8_t length = data[1];
         if ((uint8_t)(size - 2) < length)
-            return INVALID;
+            return DIAGNOSTIC_INVALID;
         uint8_t cmd = data[0];
         if ((cmd == 0x31 || cmd == 0x3f) && !dry_run()) {
             trace_log("mbx L RxReject c%02X dry0", cmd);
-            return INVALID;
+            return DIAGNOSTIC_INVALID;
         }
         output_command(cmd, data + 2, length);
         return 0;
     }
     if (size < 2)
-        return INVALID;
+        return DIAGNOSTIC_INVALID;
     uint8_t value = data[0];
     uint8_t detail = data[1];
     switch (op) {
         case 1:
             if ((value != 1 && value != 2) || detail)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             break;
         case 5:
         case 11:
         case 17:
             if (value || detail)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             break;
         case 6:
         case 7:
@@ -93,18 +92,18 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
         case 15:
         case 16:
             if (value > 1 || detail)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             break;
         case 13:
             if (value > 5 || detail)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             break;
         case 14:
             if (value > 4 || detail)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             break;
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
     return 0;
 }
@@ -122,10 +121,10 @@ static uint8_t inject_pairing(uint8_t op, const uint8_t *data, uint8_t size, uin
             break;
         case 3:
             if (!size)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             break;
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
     return 0;
 }
@@ -137,16 +136,16 @@ static uint8_t inject_haptics(uint8_t op, const uint8_t *data, uint8_t size, uin
     switch (op) {
         case 1:
             if (!size)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             if ((data[0] < 1 || data[0] > 3) && data[0] != 0xff)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             refresh_haptics(data[0]);
             return 0;
         case 2:
             if (size < 8)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             if (data[0] > 1)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             play_pulse((Pulse){.type = data[0],
                                .left = data[1],
                                .right = data[2],
@@ -155,7 +154,7 @@ static uint8_t inject_haptics(uint8_t op, const uint8_t *data, uint8_t size, uin
                                .repeat = data[7]});
             return 0;
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
 }
 
@@ -165,7 +164,7 @@ static uint8_t inject_mapping(uint8_t op, const uint8_t *data, uint8_t size, uin
     *written = 0;
     if (op == 3) {
         if (!data || size < 11)
-            return INVALID;
+            return DIAGNOSTIC_INVALID;
         KeyboardMouse state;
         memset(&state, 0, sizeof state);
         state.flags = data[0] & GROUP_DESKTOP;
@@ -207,10 +206,10 @@ static uint8_t inject_mapping(uint8_t op, const uint8_t *data, uint8_t size, uin
         return 0;
     }
     if (op != 1)
-        return UNKNOWN;
+        return DIAGNOSTIC_UNKNOWN;
     if (!mapping_active()) {
         trace_log("mbx Mp RldFail noRAM");
-        return NOT_READY;
+        return DIAGNOSTIC_NOT_READY;
     }
     uint8_t slot = mapping_slot();
     uint16_t length = mapping_size();
@@ -237,7 +236,7 @@ static uint8_t inject_calibration(uint8_t op, const uint8_t *data, uint8_t size,
             request_calibration_end();
             break;
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
     return 0;
 }
@@ -249,19 +248,19 @@ static uint8_t inject_stick(uint8_t op, const uint8_t *data, uint8_t size, uint8
     switch (op) {
         case 1:
             if (size < 3)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             override_battery(data[0] | data[1] << 8, data[2]);
             break;
         case 2:
             if (!data || !size)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             override_controls(data[0], data + 1, size - 1);
             break;
         case 3:
             clear_overrides();
             break;
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
     return 0;
 }
@@ -273,12 +272,12 @@ static uint8_t inject_patch(uint8_t op, const uint8_t *data, uint8_t size, uint8
     switch (op) {
         case 1:
             if (size < 2)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             request_slot(data[0], data[1]);
             break;
         case 2:
             if (!size)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             request_reset(data[0]);
             break;
         case 3:
@@ -289,25 +288,25 @@ static uint8_t inject_patch(uint8_t op, const uint8_t *data, uint8_t size, uint8
                 request_mode(data[0]);
                 return 0;
             }
-            return INVALID;
+            return DIAGNOSTIC_INVALID;
         case 5: {
             if (size < 5 || data[0] < 1 || data[0] > 4 || settings()->slot >= 4)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             LocalEdit edit = {.operation = data[0], .slot = settings()->slot, .source = data[1]};
             if (edit.operation != LOCAL_EDIT_GRIP) {
                 edit.target = data[2];
                 if (edit.operation == LOCAL_EDIT_STICK) {
                     if (edit.source > 21 || edit.target > 7)
-                        return INVALID;
+                        return DIAGNOSTIC_INVALID;
                 } else if (edit.source > 21 || edit.target > 13) {
-                    return INVALID;
+                    return DIAGNOSTIC_INVALID;
                 }
             }
             request_edit(&edit);
             break;
         }
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
     return 0;
 }
@@ -323,13 +322,13 @@ static uint8_t inject_power(uint8_t op, const uint8_t *data, uint8_t size, uint8
             return 0;
         case 2: {
             if (!data || !size)
-                return INVALID;
+                return DIAGNOSTIC_INVALID;
             uint8_t percent = data[0] > 10 ? 10 : data[0];
             status_percent(percent);
             return 0;
         }
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
 }
 
@@ -389,7 +388,7 @@ static uint8_t inject_status(uint8_t op, const uint8_t *data, uint8_t size, uint
             override_indication(5);
             break;
         default:
-            return UNKNOWN;
+            return DIAGNOSTIC_UNKNOWN;
     }
     return 0;
 }
@@ -412,11 +411,11 @@ uint8_t inject(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size, uin
                uint8_t capacity, uint8_t *written)
 {
     if (!written)
-        return 0xfd;
+        return DIAGNOSTIC_INVALID;
     *written = 0;
     for (unsigned i = 0; injections[i].run; i++) {
         if (injections[i].id == group)
             return injections[i].run(op, data, size, out, capacity, written);
     }
-    return 0xfe;
+    return DIAGNOSTIC_UNKNOWN;
 }
