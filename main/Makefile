@@ -105,9 +105,17 @@ INPUT_ALONE := $(wildcard input/*.c) tests/native/trace.c tests/native/board.c
 $(NATIVE)/test_shortcuts: input/shortcuts.c input/remap.c
 $(NATIVE)/test_calibration: $(INPUT_ALONE)
 $(NATIVE)/test_lighting: $(wildcard lighting/*.c) profile/live_lighting.c
-$(NATIVE)/test_mapping: $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
-                         tests/native/trace.c
 $(NATIVE)/test_haptics: $(wildcard haptics/*.c) profile/defaults.c tests/native/trace.c
+$(NATIVE)/test_system_policy: system/state_select.c system/sleep_policy.c
+$(NATIVE)/test_connection_mode: system/connection_mode.c
+$(NATIVE)/test_display: display/icons.c display/policy.c
+$(NATIVE)/test_profile_upload: protocol/profile_upload.c
+$(NATIVE)/test_queue: protocol/queue.c
+$(NATIVE)/test_rebound: input/rebound.c tests/native/trace.c
+$(NATIVE)/test_curve: mapping/curve.c
+MAPPING_ALONE := $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
+                 tests/native/trace.c
+$(NATIVE)/test_mapping $(NATIVE)/test_xmul $(NATIVE)/test_convert: $(MAPPING_ALONE)
 $(NATIVE)/test_%: tests/native/test_%.c FORCE
 	@mkdir -p $(@D)
 	@$(HOSTCC) $(HOSTFLAGS) -I. $(filter %.c,$^) -lm -o $@
