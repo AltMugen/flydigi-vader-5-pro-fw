@@ -30,11 +30,6 @@ void set_board_power(uint8_t enabled)
         GPIO_WriteBit(PIN_BOARD_POWER, Bit_RESET);
 }
 
-void board_power_off(void)
-{
-    GPIO_WriteBit(PIN_BOARD_POWER, Bit_RESET);
-}
-
 void set_usb_route(uint8_t enabled)
 {
     if (enabled)

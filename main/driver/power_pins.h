@@ -19,7 +19,6 @@ typedef enum {
 /* Takes a RadioPower. Any other value acts as RADIO_POWER_LOW_HIGH. */
 void set_power_mode(uint8_t mode);
 void set_board_power(uint8_t enabled);
-void board_power_off(void);
 void set_usb_route(uint8_t enabled);
 void pins_power_down(void);
 void pins_standby(void);
