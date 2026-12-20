@@ -3,7 +3,7 @@
 #include "motor.h"
 #include <stdbool.h>
 #include <stddef.h>
-#include "driver/delay.h"
+#include "base/clock.h"
 
 static uint32_t last_packet;
 static uint8_t active;

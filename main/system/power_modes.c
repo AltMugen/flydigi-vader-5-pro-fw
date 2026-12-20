@@ -2,6 +2,8 @@
 #include "power.h"
 #include "status.h"
 #include "driver/pins.h"
+#include "driver/board.h"
+#include "driver/delay.h"
 #include "haptics/motor.h"
 #include "haptics/pulse.h"
 #include "protocol/output.h"
@@ -17,6 +19,13 @@ const PowerMode power_modes[6] = {
 };
 
 static uint8_t mode, stage;
+
+void stop_effects(void)
+{
+    silence_grips();
+    board_wake();
+    delay_ms(20);
+}
 
 void sequence_stage_init(void)
 {

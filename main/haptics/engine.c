@@ -3,11 +3,9 @@
 #include "stats.h"
 #include "stream.h"
 #include "waveform.h"
-#include "driver/delay.h"
-#include "driver/motors.h"
+#include "base/clock.h"
+#include "base/motors.h"
 #include "base/trace.h"
-#include "system/device.h"
-#include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -27,7 +25,6 @@ static void load_profile(const HapticProfile *profile)
 
 void haptics_init(void)
 {
-    device_info();
     grip_stream = 0;
     effects_init();
     memset(&overrides, 0, sizeof overrides);
@@ -334,10 +331,10 @@ static void report_motors(void)
         trace_output(log_grip, stats.grips.produced, stats.grips.consumed, stats.grips.underruns);
 }
 
-void haptics_update(Inputs *inputs, uint32_t elapsed)
+void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
 {
     process_pulses();
-    if (!link_state()->active) {
+    if (!active) {
         cancel_pulse();
         return;
     }

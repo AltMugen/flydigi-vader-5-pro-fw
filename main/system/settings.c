@@ -355,6 +355,12 @@ void device_init(void)
     device.serial.id[0] = 0x20;
 }
 
+/* An edit from the host is written half a minute after the last one. */
+void save_haptic_profile(const HapticProfile *profile)
+{
+    update_record(KEY_AUDIO + config.slot, profile, sizeof(*profile), 30000);
+}
+
 const HapticProfile *haptic_profile(void)
 {
     return &haptics;

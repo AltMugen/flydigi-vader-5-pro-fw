@@ -26,7 +26,10 @@ typedef struct {
 
 _Static_assert(sizeof(HapticProfile) == 32, "haptic profile size");
 
+/* The selected slot's profile, and a request to keep an edited one. The
+ * settings manager provides both. */
 const HapticProfile *haptic_profile(void);
+void save_haptic_profile(const HapticProfile *profile);
 const HapticProfile *haptic_overrides(void);
 void set_trigger_type(uint8_t side, uint8_t type);
 void refresh_haptics(uint8_t group);

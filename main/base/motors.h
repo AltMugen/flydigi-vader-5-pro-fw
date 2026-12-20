@@ -3,6 +3,10 @@
 
 #include <stdint.h>
 
+/* The motor outputs. The haptics code drives them; the board's PWM and
+ * sample timers provide them, and a build of haptics on its own supplies
+ * stand-ins. */
+
 typedef struct {
     uint32_t produced, consumed, underruns;
 } MotorCounters;

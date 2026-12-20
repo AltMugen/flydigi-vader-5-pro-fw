@@ -8,8 +8,6 @@ typedef struct {
     uint8_t gain, start_gain, end_gain, effect, release_effect;
 } TriggerProgram;
 
-void motor_init(void);
-void stop_effects(void);
 void load_trigger_program(uint8_t side, const TriggerProgram *program);
 void trigger_reset(uint8_t side);
 void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t count);

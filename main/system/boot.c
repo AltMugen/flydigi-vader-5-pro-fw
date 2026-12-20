@@ -61,7 +61,7 @@ void devices_init(void)
 {
     imu_init();
     controls_init();
-    motor_init();
+    grip_motor_init();
     transport_init();
     feedback_init();
 }

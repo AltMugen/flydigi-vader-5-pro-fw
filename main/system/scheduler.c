@@ -50,7 +50,7 @@ static void run_gamepad(uint16_t elapsed, int companion, int raw)
     shortcuts_step(elapsed, &inputs);
     if (!raw) {
         mapping_update(elapsed, &inputs);
-        haptics_update(&inputs, elapsed);
+        haptics_update(&inputs, elapsed, link_state()->active);
     }
     save_inputs(&inputs);
     if (companion) {
@@ -150,7 +150,7 @@ void scheduler_step(void)
                 test_update(elapsed, &inputs);
                 save_inputs(&inputs);
                 protocol_update(&inputs);
-                haptics_update(&inputs, elapsed);
+                haptics_update(&inputs, elapsed, link_state()->active);
                 indication_update(elapsed);
                 reports_update();
                 device_update(&inputs);

@@ -2,12 +2,14 @@
 #define MAIN_HAPTICS_ENGINE_H
 
 #include "input/inputs.h"
+#include <stdbool.h>
 
 enum { HAPTIC_LEFT, HAPTIC_RIGHT, HAPTIC_BOTH, HAPTIC_GRIP = 0x10 };
 enum { UPDATE_TRIGGERS = 1, UPDATE_GRIPS = 2, UPDATE_ALL = 0xff };
 
 void haptics_init(void);
-void haptics_update(Inputs *inputs, uint32_t elapsed);
+/* active: a host is using the controller; without one only pulses play. */
+void haptics_update(Inputs *inputs, uint32_t elapsed, bool active);
 int set_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
 int override_effect(uint8_t channel, uint8_t mode, const uint8_t *parameters, uint8_t size);
 uint32_t trigger_mode(uint8_t side);

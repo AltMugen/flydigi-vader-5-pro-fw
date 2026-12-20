@@ -443,9 +443,8 @@ def check_motor_commands(fw):
     payload = bytes(range(100, 112))
     calls = []
     fw.cpu.mem_write(BUFFER, profile)
-    fw.cpu.mem_write(BUFFER + 64 + field("Settings.slot"), b"\x03")
+    fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.slot"), b"\x03")
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
-    fw.stub(sym("settings"), lambda: BUFFER + 64, 0)
     fw.stub(sym("override_effect"), lambda *args: calls.append(args), 4)
     fw.stub(sym("refresh_haptics"), lambda group: calls.append(group), 1)
 
@@ -579,7 +578,8 @@ def check_update(fw):
 
     def update(ms):
         frames.clear()
-        fw.call(sym("haptics_update"), BUFFER, ms, limit=20000)
+        active = fw.cpu.mem_read(link + field("LinkState.active"), 1)[0]
+        fw.call(sym("haptics_update"), BUFFER, ms, active, limit=20000)
 
     now = 0
     fw.cpu.mem_write(link + field("LinkState.active"), b"\x01")

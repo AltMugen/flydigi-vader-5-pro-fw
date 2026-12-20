@@ -3,8 +3,7 @@
 #include "channels.h"
 #include "engine.h"
 #include "stream.h"
-#include "driver/motors.h"
-#include "driver/pins.h"
+#include "base/motors.h"
 #include <stdbool.h>
 #include <stddef.h>
 

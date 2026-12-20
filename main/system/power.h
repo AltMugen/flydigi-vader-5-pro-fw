@@ -32,6 +32,8 @@ void enable_pairing_pin(void);
 void restart_pairing(void);
 void restart_pairing_after(uint32_t ms);
 void power_cut(void);
+/* Silences the grip motors and gives the display board time to wake. */
+void stop_effects(void);
 void reboot_after(uint32_t ms);
 
 #endif

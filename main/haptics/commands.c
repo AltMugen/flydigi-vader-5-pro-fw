@@ -3,9 +3,7 @@
 #include "channels.h"
 #include "stats.h"
 #include "stream.h"
-#include "driver/motors.h"
-#include "storage/records.h"
-#include "system/settings.h"
+#include "base/motors.h"
 #include <string.h>
 
 static inline int check_mode(uint8_t channel, uint8_t mode, uint8_t length)
@@ -107,7 +105,7 @@ int motor_control(const uint8_t *data, uint8_t size)
 
     profile.version = 2;
     profile.reserved = 0;
-    update_record(KEY_AUDIO + settings()->slot, &profile, sizeof profile, 30000);
+    save_haptic_profile(&profile);
     refresh_haptics(group);
     return 0;
 }
