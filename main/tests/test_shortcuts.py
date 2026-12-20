@@ -6,7 +6,10 @@ from pathlib import Path
 from test_command import BUFFER, Firmware
 from elf import field, sym
 
-TABLE = sym("shortcuts")
+TABLE, ROW = sym("shortcuts"), 16
+# ShortcutAction and ShortcutTrigger values from input/shortcuts.h.
+SLOT, TURBO, EXTRA_TURBO, SHORT_PRESS = 9, 10, 11, 1
+EVENT = BUFFER + 512
 HOME = 1 << 27
 MENU = 1 << 24
 
@@ -14,7 +17,7 @@ MENU = 1 << 24
 def check_masks(fw):
     masks = []
     for i in range(41):
-        row = fw.cpu.mem_read(TABLE + 20 * i, 20)
+        row = fw.cpu.mem_read(TABLE + ROW * i, ROW)
         masks.append(sum(1 << key for key in row[:row[3]]))
     fw.call(sym("shortcuts_init"), limit=10000)
     assert list(struct.unpack("<41I", fw.cpu.mem_read((sym("combos") + 328), 164))) == masks
@@ -35,20 +38,27 @@ def check_shortcuts(fw):
     fw.stub(sym("trace_log"), lambda fmt, index: None, 2)
     fw.stub(sym("settings"), lambda: BUFFER + 256, 0)
     for i in range(41):
-        row = fw.cpu.mem_read(TABLE + 20 * i, 20)
+        row = fw.cpu.mem_read(TABLE + ROW * i, ROW)
         masks.append(sum(1 << key for key in row[:row[3]]))
-        address, = struct.unpack_from("<I", row, 16)
-        fw.stub(address & ~1, lambda index=i: events.append(index), 0)
+    # The detector reports each chord to its caller; record the table rows it names.
+    sink = sym("on_shortcut")
+
+    def record(event):
+        index, trigger, action, argument = fw.cpu.mem_read(event, 4)
+        assert bytes((trigger, action, argument)) == fw.cpu.mem_read(TABLE + ROW * index + 12, 3)
+        events.append(index)
+
+    fw.stub(sink, record, 1)
     fw.call(sym("shortcuts_init"), limit=10000)
 
     def step(mask, elapsed):
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons"), struct.pack("<I", mask))
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), b"\x01")
-        fw.call(sym("shortcuts_update"), elapsed, BUFFER, limit=20000)
+        fw.call(sym("shortcuts_update"), elapsed, BUFFER, sink | 1, limit=20000)
 
     def sequence(steps, expected):
         events.clear()
-        fw.call(sym("shortcuts_update"), 1, 0, limit=10000)
+        fw.call(sym("shortcuts_update"), 1, 0, sink | 1, limit=10000)
         for mask, elapsed in steps:
             step(mask, elapsed)
         step(0, 1)
@@ -62,7 +72,7 @@ def check_shortcuts(fw):
     sequence([(HOME | MENU, 3000), (HOME, 1)], [1])
 
     for index, mask in enumerate(masks):
-        row = fw.cpu.mem_read(TABLE + 20 * index, 20)
+        row = fw.cpu.mem_read(TABLE + ROW * index, ROW)
         minimum, maximum, kind = struct.unpack_from("<IIB", row, 4)
         duration = maximum - 1 if kind == 1 else minimum
         if index == 39:
@@ -80,13 +90,15 @@ def check_shortcuts(fw):
 
     resets = []
     fw.stub(sym("request_reset"), resets.append, 1)
-    fw.cpu.mem_write(sym("reset_delay"), struct.pack("<HB", 100, 1))
-    fw.call(sym("shortcuts_update"), 99, 0)
+    pending = sym("shortcut_actions.c:reset_pending")
+    fw.cpu.mem_write(sym("reset_delay"), struct.pack("<H", 100))
+    fw.cpu.mem_write(pending, b"\x01")
+    fw.call(sym("shortcuts_step"), 99, 0)
     assert not resets
-    fw.call(sym("shortcuts_update"), 1, 0)
-    fw.call(sym("shortcuts_update"), 100, 0)
+    fw.call(sym("shortcuts_step"), 1, 0)
+    fw.call(sym("shortcuts_step"), 100, 0)
     assert resets == [0xfd]
-    assert fw.cpu.mem_read(sym("reset_delay"), 3) == bytes(3)
+    assert fw.cpu.mem_read(sym("reset_delay"), 2) == bytes(2) and fw.cpu.mem_read(pending, 1) == b"\0"
     print("41 shortcuts, tap and hold thresholds, overlapping buttons and delayed reset passed")
 
 
@@ -149,10 +161,13 @@ def check_turbo(fw):
     for enabled in (0, 1):
         fw.cpu.mem_write(BUFFER + field("Settings.global.local_mapping"), bytes((enabled,)))
         requests.clear()
-        for index in range(14):
-            fw.call(sym("toggle_turbo_thr") + index * 8)
-        for index in range(8):
-            fw.call(sym("toggle_turbo_m6") + index * 8)
+        # THR, THL, RT, LT, RB, LB, Y, X, B, A and the D-pad, then M6 to M1, Z and C.
+        for button in (15, 14, 13, 12, 11, 10, 8, 7, 5, 4, 3, 2, 1, 0):
+            fw.cpu.mem_write(EVENT, bytes((0, SHORT_PRESS, TURBO, button)))
+            fw.call(sym("on_shortcut"), EVENT)
+        for button in range(23, 15, -1):
+            fw.cpu.mem_write(EVENT, bytes((0, SHORT_PRESS, EXTRA_TURBO, button)))
+            fw.call(sym("on_shortcut"), EVENT)
         expected = [bytes((2, 3, t, t)) for t in targets if t != 255]
         expected += [bytes((2, 3, t, 0)) for t in range(21, 13, -1)]
         assert requests == (expected if enabled else [])
@@ -165,10 +180,12 @@ def check_slots(fw):
     fw.stub(sym("settings"), lambda: BUFFER, 0)
     fw.stub(sym("play_pulse"), lambda pattern: pulses.append(pattern), 1)
     fw.stub(sym("request_slot"), lambda source, slot: slots.append((source, slot)), 2)
+    fw.stub(sym("trace_log"), lambda: None, 0)
     for enabled in (0, 1):
         fw.cpu.mem_write(BUFFER + field("Settings.global.quick_switch"), bytes((enabled,)))
-        for handler in (sym("slot_a"), sym("slot_b"), sym("slot_x"), sym("slot_y")):
-            fw.call(handler)
+        for slot in range(4):
+            fw.cpu.mem_write(EVENT, bytes((0, SHORT_PRESS, SLOT, slot)))
+            fw.call(sym("on_shortcut"), EVENT)
         assert slots == ([(0, n) for n in range(4)] if enabled else [])
         assert pulses == ([3] * 4 if enabled else [])
     print("Quick-switch setting, four slot indices and confirmation pulse passed")

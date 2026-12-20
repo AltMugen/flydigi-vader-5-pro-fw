@@ -1,14 +1,4 @@
 #include "shortcuts.h"
-#include "calibration.h"
-#include "haptics/pulse.h"
-#include "lighting/display.h"
-#include "protocol/log.h"
-#include "protocol/signals.h"
-#include "system/pairing.h"
-#include "system/power.h"
-#include "system/settings.h"
-#include "system/sleep.h"
-#include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -16,314 +6,57 @@ typedef struct {
     uint8_t buttons[3];
     uint8_t count;
     uint32_t min_ms, max_ms;
-    enum { SIMPLE_PRESS, SHORT_PRESS, LONG_PRESS } trigger;
-    void (*action)(void);
+    uint8_t trigger; /* ShortcutTrigger */
+    uint8_t action;  /* ShortcutAction */
+    uint8_t argument;
 } Shortcut;
-
-static uint8_t mode_switch;
-static uint8_t reset_pending;
-static uint16_t reset_delay;
-
-static void reserved_shortcut(void) {}
-
-static void menu_home(void)
-{
-    uint8_t mode = link_state()->mode;
-    uint8_t transport = link_state()->transport;
-    uint8_t link = link_state()->link;
-    if (can_send_menu_home(mode, transport, link))
-        signal_menu_home();
-}
-
-static void home_sleep(void)
-{
-    trace_log("[COMBO] HOME sleep\r\n");
-    request_sleep();
-}
-
-static void home_long(void)
-{
-    trace_log("[COMBO] HOME long press\r\n");
-}
-
-static void home_short(void)
-{
-    trace_log("[COMBO] HOME short press\r\n");
-}
-
-static void request_turbo(uint8_t button, bool extra)
-{
-    if (!settings()->global.local_mapping) {
-        trace_log("mbx Co Turbo blocked (local_map off)");
-        return;
-    }
-    uint8_t source = shortcut_button(button);
-    bool valid = extra ? source >= STANDARD_KEYS && source < LOCAL_KEYS : source < LOCAL_KEYS;
-    if (!valid)
-        return;
-    LocalEdit edit;
-    memset(&edit, 0, sizeof edit);
-    edit.operation = LOCAL_EDIT_TURBO;
-    edit.slot = settings()->slot;
-    edit.source = source;
-    edit.target = extra ? 0 : source;
-    trace_log("mbx Co Turbo s%u b%u", edit.slot, source);
-    request_edit(&edit);
-}
-
-static void toggle_turbo(uint8_t button)
-{
-    request_turbo(button, false);
-}
-
-static void toggle_turbo_thr(void)
-{
-    toggle_turbo(GP_THR);
-}
-static void toggle_turbo_thl(void)
-{
-    toggle_turbo(GP_THL);
-}
-static void toggle_turbo_rt(void)
-{
-    toggle_turbo(GP_RT);
-}
-static void toggle_turbo_lt(void)
-{
-    toggle_turbo(GP_LT);
-}
-static void toggle_turbo_rb(void)
-{
-    toggle_turbo(GP_RB);
-}
-static void toggle_turbo_lb(void)
-{
-    toggle_turbo(GP_LB);
-}
-static void toggle_turbo_y(void)
-{
-    toggle_turbo(GP_Y);
-}
-static void toggle_turbo_x(void)
-{
-    toggle_turbo(GP_X);
-}
-static void toggle_turbo_b(void)
-{
-    toggle_turbo(GP_B);
-}
-static void toggle_turbo_a(void)
-{
-    toggle_turbo(GP_A);
-}
-static void toggle_turbo_dpad_left(void)
-{
-    toggle_turbo(GP_DPAD_LEFT);
-}
-static void toggle_turbo_dpad_down(void)
-{
-    toggle_turbo(GP_DPAD_DOWN);
-}
-static void toggle_turbo_dpad_right(void)
-{
-    toggle_turbo(GP_DPAD_RIGHT);
-}
-static void toggle_turbo_dpad_up(void)
-{
-    toggle_turbo(GP_DPAD_UP);
-}
-
-static void toggle_extra_turbo(uint8_t button)
-{
-    request_turbo(button, true);
-}
-
-static void toggle_turbo_m6(void)
-{
-    toggle_extra_turbo(GP_M6);
-}
-static void toggle_turbo_m5(void)
-{
-    toggle_extra_turbo(GP_M5);
-}
-static void toggle_turbo_m4(void)
-{
-    toggle_extra_turbo(GP_M4);
-}
-static void toggle_turbo_m3(void)
-{
-    toggle_extra_turbo(GP_M3);
-}
-static void toggle_turbo_m2(void)
-{
-    toggle_extra_turbo(GP_M2);
-}
-static void toggle_turbo_m1(void)
-{
-    toggle_extra_turbo(GP_M1);
-}
-static void toggle_turbo_z(void)
-{
-    toggle_extra_turbo(GP_Z);
-}
-static void toggle_turbo_c(void)
-{
-    toggle_extra_turbo(GP_C);
-}
-
-static void start_power_off(void)
-{
-    request_service(SERVICE_POWER_OFF);
-}
-static void start_main_update(void)
-{
-    request_service(SERVICE_MAIN_UPDATE);
-}
-static void start_radio_update(void)
-{
-    request_service(SERVICE_RADIO_UPDATE);
-}
-
-static void finish_calibration(void)
-{
-    request_calibration_end();
-}
-static void start_calibration(void)
-{
-    request_calibration();
-}
-
-static void select_mode(uint8_t direction)
-{
-    uint8_t mode = shortcut_mode(direction, mode_switch, link_state()->transport);
-    if (mode && mode != link_state()->mode)
-        request_mode(mode);
-}
-
-static void mode_right(void)
-{
-    select_mode(2);
-}
-static void mode_left(void)
-{
-    select_mode(1);
-}
-static void mode_up(void)
-{
-    select_mode(0);
-}
-
-static inline uint8_t pairing_target(void)
-{
-    uint8_t mode = link_state()->mode;
-    if (mode_switch == SWITCH_AT_BLUETOOTH)
-        return mode == CONNECTION_FLASHPLAY ? CONNECTION_FLASHPLAY : CONNECTION_BLUETOOTH;
-    if (!on_dongle(mode) && link_state()->transport)
-        return mode;
-    return 0;
-}
-
-static void clear_pairing(void)
-{
-    uint8_t target = pairing_target();
-    if (target) {
-        reset_mode_pairing(target);
-        if (target != link_state()->mode)
-            request_mode(target);
-        else
-            show_pairing();
-    } else if (on_dongle(link_state()->mode) || !link_state()->transport) {
-        signal_pairing();
-    } else {
-        reset_current_pairing();
-        restart_pairing();
-    }
-    queue_notice("PAIR_CLEARED");
-}
-
-static void request_factory_reset(void)
-{
-    trace_log("[COMBO] factory reset\r\n");
-    if (reset_pending)
-        return;
-    Pulse pulse = {0, 64, 64, 200, 0, 1};
-    play_pulse(pulse);
-    reset_delay = 220;
-    reset_pending = 1;
-}
-
-static inline int select_slot(uint8_t slot)
-{
-    if (!settings()->global.quick_switch)
-        return -1;
-    play_pulse((Pulse){.type = 3});
-    request_slot(0, slot);
-    return 0;
-}
-
-static void slot_x(void)
-{
-    select_slot(2);
-}
-static void slot_a(void)
-{
-    select_slot(0);
-}
-static void slot_b(void)
-{
-    select_slot(1);
-}
-static void slot_y(void)
-{
-    select_slot(3);
-}
 
 /* Tap actions fire on release. The firmware checks only the upper time limit. */
 #define TAP      2, 400, SHORT_PRESS
 #define HOLD(ms) ms, UINT32_MAX, LONG_PRESS
 
 static const Shortcut shortcuts[] = {
-    {{GP_SELECT, GP_START, GP_MENU}, 3, HOLD(5000), request_factory_reset},
-    {{GP_MENU, GP_HOME}, 2, HOLD(3000), clear_pairing},
-    {{GP_MENU, GP_DPAD_UP}, 2, HOLD(3000), mode_up},
-    {{GP_MENU, GP_DPAD_LEFT}, 2, HOLD(3000), mode_left},
-    {{GP_MENU, GP_DPAD_RIGHT}, 2, HOLD(3000), mode_right},
-    {{GP_SELECT, GP_START, GP_DPAD_UP}, 3, HOLD(3000), start_calibration},
-    {{GP_SELECT, GP_START, GP_DPAD_UP}, 3, TAP, finish_calibration},
-    {{GP_LB, GP_START, GP_DPAD_DOWN}, 3, HOLD(3000), start_radio_update},
-    {{GP_LB, GP_START, GP_DPAD_RIGHT}, 3, HOLD(3000), start_main_update},
-    {{GP_LB, GP_START, GP_DPAD_LEFT}, 3, HOLD(3000), reserved_shortcut},
-    {{GP_LB, GP_RB, GP_START}, 3, HOLD(3000), start_power_off},
-    {{GP_MENU, GP_A}, 2, TAP, slot_a},
-    {{GP_MENU, GP_B}, 2, TAP, slot_b},
-    {{GP_MENU, GP_X}, 2, TAP, slot_x},
-    {{GP_MENU, GP_Y}, 2, TAP, slot_y},
-    {{GP_MODE, GP_C}, 2, TAP, toggle_turbo_c},
-    {{GP_MODE, GP_Z}, 2, TAP, toggle_turbo_z},
-    {{GP_MODE, GP_M1}, 2, TAP, toggle_turbo_m1},
-    {{GP_MODE, GP_M2}, 2, TAP, toggle_turbo_m2},
-    {{GP_MODE, GP_M3}, 2, TAP, toggle_turbo_m3},
-    {{GP_MODE, GP_M4}, 2, TAP, toggle_turbo_m4},
-    {{GP_MODE, GP_M5}, 2, TAP, toggle_turbo_m5},
-    {{GP_MODE, GP_M6}, 2, TAP, toggle_turbo_m6},
-    {{GP_MODE, GP_DPAD_UP}, 2, TAP, toggle_turbo_dpad_up},
-    {{GP_MODE, GP_DPAD_RIGHT}, 2, TAP, toggle_turbo_dpad_right},
-    {{GP_MODE, GP_DPAD_DOWN}, 2, TAP, toggle_turbo_dpad_down},
-    {{GP_MODE, GP_DPAD_LEFT}, 2, TAP, toggle_turbo_dpad_left},
-    {{GP_MODE, GP_A}, 2, TAP, toggle_turbo_a},
-    {{GP_MODE, GP_B}, 2, TAP, toggle_turbo_b},
-    {{GP_MODE, GP_X}, 2, TAP, toggle_turbo_x},
-    {{GP_MODE, GP_Y}, 2, TAP, toggle_turbo_y},
-    {{GP_MODE, GP_LB}, 2, TAP, toggle_turbo_lb},
-    {{GP_MODE, GP_RB}, 2, TAP, toggle_turbo_rb},
-    {{GP_MODE, GP_LT}, 2, TAP, toggle_turbo_lt},
-    {{GP_MODE, GP_RT}, 2, TAP, toggle_turbo_rt},
-    {{GP_MODE, GP_THL}, 2, TAP, toggle_turbo_thl},
-    {{GP_MODE, GP_THR}, 2, TAP, toggle_turbo_thr},
-    {{GP_HOME}, 1, TAP, home_short},
-    {{GP_HOME}, 1, HOLD(2000), home_long},
-    {{GP_HOME}, 1, HOLD(5000), home_sleep},
-    {{GP_MENU, GP_HOME}, 2, TAP, menu_home},
+    {{GP_SELECT, GP_START, GP_MENU}, 3, HOLD(5000), SHORTCUT_FACTORY_RESET, 0},
+    {{GP_MENU, GP_HOME}, 2, HOLD(3000), SHORTCUT_CLEAR_PAIRING, 0},
+    {{GP_MENU, GP_DPAD_UP}, 2, HOLD(3000), SHORTCUT_MODE, 0},
+    {{GP_MENU, GP_DPAD_LEFT}, 2, HOLD(3000), SHORTCUT_MODE, 1},
+    {{GP_MENU, GP_DPAD_RIGHT}, 2, HOLD(3000), SHORTCUT_MODE, 2},
+    {{GP_SELECT, GP_START, GP_DPAD_UP}, 3, HOLD(3000), SHORTCUT_CALIBRATE, 0},
+    {{GP_SELECT, GP_START, GP_DPAD_UP}, 3, TAP, SHORTCUT_END_CALIBRATION, 0},
+    {{GP_LB, GP_START, GP_DPAD_DOWN}, 3, HOLD(3000), SHORTCUT_RADIO_UPDATE, 0},
+    {{GP_LB, GP_START, GP_DPAD_RIGHT}, 3, HOLD(3000), SHORTCUT_MAIN_UPDATE, 0},
+    {{GP_LB, GP_START, GP_DPAD_LEFT}, 3, HOLD(3000), SHORTCUT_NONE, 0},
+    {{GP_LB, GP_RB, GP_START}, 3, HOLD(3000), SHORTCUT_POWER_OFF, 0},
+    {{GP_MENU, GP_A}, 2, TAP, SHORTCUT_SLOT, 0},
+    {{GP_MENU, GP_B}, 2, TAP, SHORTCUT_SLOT, 1},
+    {{GP_MENU, GP_X}, 2, TAP, SHORTCUT_SLOT, 2},
+    {{GP_MENU, GP_Y}, 2, TAP, SHORTCUT_SLOT, 3},
+    {{GP_MODE, GP_C}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_C},
+    {{GP_MODE, GP_Z}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_Z},
+    {{GP_MODE, GP_M1}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_M1},
+    {{GP_MODE, GP_M2}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_M2},
+    {{GP_MODE, GP_M3}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_M3},
+    {{GP_MODE, GP_M4}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_M4},
+    {{GP_MODE, GP_M5}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_M5},
+    {{GP_MODE, GP_M6}, 2, TAP, SHORTCUT_EXTRA_TURBO, GP_M6},
+    {{GP_MODE, GP_DPAD_UP}, 2, TAP, SHORTCUT_TURBO, GP_DPAD_UP},
+    {{GP_MODE, GP_DPAD_RIGHT}, 2, TAP, SHORTCUT_TURBO, GP_DPAD_RIGHT},
+    {{GP_MODE, GP_DPAD_DOWN}, 2, TAP, SHORTCUT_TURBO, GP_DPAD_DOWN},
+    {{GP_MODE, GP_DPAD_LEFT}, 2, TAP, SHORTCUT_TURBO, GP_DPAD_LEFT},
+    {{GP_MODE, GP_A}, 2, TAP, SHORTCUT_TURBO, GP_A},
+    {{GP_MODE, GP_B}, 2, TAP, SHORTCUT_TURBO, GP_B},
+    {{GP_MODE, GP_X}, 2, TAP, SHORTCUT_TURBO, GP_X},
+    {{GP_MODE, GP_Y}, 2, TAP, SHORTCUT_TURBO, GP_Y},
+    {{GP_MODE, GP_LB}, 2, TAP, SHORTCUT_TURBO, GP_LB},
+    {{GP_MODE, GP_RB}, 2, TAP, SHORTCUT_TURBO, GP_RB},
+    {{GP_MODE, GP_LT}, 2, TAP, SHORTCUT_TURBO, GP_LT},
+    {{GP_MODE, GP_RT}, 2, TAP, SHORTCUT_TURBO, GP_RT},
+    {{GP_MODE, GP_THL}, 2, TAP, SHORTCUT_TURBO, GP_THL},
+    {{GP_MODE, GP_THR}, 2, TAP, SHORTCUT_TURBO, GP_THR},
+    {{GP_HOME}, 1, TAP, SHORTCUT_HOME, 0},
+    {{GP_HOME}, 1, HOLD(2000), SHORTCUT_HOME_LONG, 0},
+    {{GP_HOME}, 1, HOLD(5000), SHORTCUT_HOME_SLEEP, 0},
+    {{GP_MENU, GP_HOME}, 2, TAP, SHORTCUT_MENU_HOME, 0},
 };
 
 enum { SHORTCUT_COUNT = sizeof shortcuts / sizeof shortcuts[0] };
@@ -360,15 +93,12 @@ void shortcuts_init(void)
     remap_init();
 }
 
-static const char log_short[] = "mbx Co Short %u";
-static const char log_hold[] = "mbx Co Trig %u";
-static const char log_simple[] = "mbx Co Simple %u";
+static ShortcutSink sink;
 
-static inline void run_shortcut(const Shortcut *key, const char *message, unsigned index)
+static inline void run_shortcut(const Shortcut *key, unsigned index)
 {
-    trace_log(message, index);
-    if (key->action)
-        key->action();
+    ShortcutEvent event = {index, key->trigger, key->action, key->argument};
+    sink(&event);
 }
 
 static inline int hold_elapsed(Press *press, const Shortcut *key, uint32_t elapsed)
@@ -393,7 +123,7 @@ static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
     if (key->trigger != SIMPLE_PRESS) {
         if (key->trigger == LONG_PRESS) {
             if (hold_elapsed(press, key, elapsed))
-                run_shortcut(key, log_hold, i);
+                run_shortcut(key, i);
         } else {
             /* Releasing part of a larger chord must not start a tap. */
             if (!press->pressed && combos.previous_count > count)
@@ -403,7 +133,7 @@ static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed)
                 press->fired = 1;
         }
     } else if (hold_elapsed(press, key, elapsed)) {
-        run_shortcut(key, log_simple, i);
+        run_shortcut(key, i);
     }
 }
 
@@ -416,7 +146,7 @@ static void on_release(Press *press, const Shortcut *key, unsigned i, uint8_t co
             if (count > key->count)
                 press->blocked = 1;
             if (!press->fired && !press->blocked && press->elapsed < key->max_ms)
-                run_shortcut(key, log_short, i);
+                run_shortcut(key, i);
         }
         reset_hold(press);
         press->blocked = 0;
@@ -434,26 +164,15 @@ static void update_press(int i, uint8_t pressed, uint8_t count, uint32_t elapsed
     press->pressed = pressed;
 }
 
-void shortcuts_update(uint32_t elapsed, Inputs *inputs)
+void shortcuts_update(uint32_t elapsed, Inputs *inputs, ShortcutSink on_shortcut)
 {
-    if (reset_pending) {
-        if (reset_delay > elapsed) {
-            reset_delay -= elapsed;
-        } else {
-            reset_delay = 0;
-            reset_pending = 0;
-            request_reset(0xfd);
-        }
-    }
-
     if (!inputs || !inputs->controls.buttons_valid) {
         memset(combos.press, 0, sizeof combos.press);
         combos.previous_count = 0;
-        mode_switch = 0;
         return;
     }
 
-    mode_switch = inputs->switches.mode;
+    sink = on_shortcut;
     uint32_t mask = inputs->controls.buttons.mask;
     uint8_t count = __builtin_popcount(mask);
     int16_t sticks[4] = {

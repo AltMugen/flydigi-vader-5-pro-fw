@@ -1,4 +1,5 @@
 #include "system/scheduler.h"
+#include "system/shortcut_actions.h"
 #include "driver/board.h"
 #include "system/device.h"
 #include "system/factory.h"
@@ -32,7 +33,7 @@ static void run_gamepad(uint16_t elapsed, int companion, int raw)
 {
     process_inputs(&inputs);
     calibration_update(elapsed, &inputs);
-    shortcuts_update(elapsed, &inputs);
+    shortcuts_step(elapsed, &inputs);
     if (!raw) {
         mapping_update(elapsed, &inputs);
         haptics_update(&inputs, elapsed);
@@ -131,7 +132,7 @@ void scheduler_step(void)
             case STATE_FACTORY:
                 process_inputs(&inputs);
                 calibration_update(elapsed, &inputs);
-                shortcuts_update(elapsed, &inputs);
+                shortcuts_step(elapsed, &inputs);
                 test_update(elapsed, &inputs);
                 save_inputs(&inputs);
                 protocol_update(&inputs);
