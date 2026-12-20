@@ -90,6 +90,9 @@ typedef struct {
     int16_t sticks[4];
     uint8_t lt, rt;
     uint8_t axes_valid;
+    /* lt and rt are readings, not values the stop at the end of the travel
+     * has put in their place. */
+    uint8_t lt_analog, rt_analog;
     int16_t gyro[3], accel[3];
     uint8_t imu_valid;
     uint8_t left, right, local_left, local_right;
@@ -137,7 +140,6 @@ typedef struct {
     CompanionOutput output;
     uint8_t output_ready;
     Switches switches;
-    uint8_t left_analog, right_analog;
     RawSample raw;
     Feedback feedback;
     BatteryReading battery;

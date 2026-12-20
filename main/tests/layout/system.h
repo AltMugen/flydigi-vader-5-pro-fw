@@ -72,6 +72,7 @@ static inline void layout_system(void)
     OFFSET(Inputs, controls.keyboard.wheel);
     OFFSET(Inputs, controls.left);
     OFFSET(Inputs, controls.lt);
+    OFFSET(Inputs, controls.lt_analog);
     OFFSET(Inputs, controls.mapped);
     OFFSET(Inputs, controls.mapped.buttons);
     OFFSET(Inputs, controls.mapped.left);
@@ -80,7 +81,6 @@ static inline void layout_system(void)
     OFFSET(Inputs, controls.mapped.valid);
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, feedback.left);
-    OFFSET(Inputs, left_analog);
     OFFSET(Inputs, output);
     OFFSET(Inputs, raw.axes);
     OFFSET(Inputs, raw.gyro);

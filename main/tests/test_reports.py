@@ -96,7 +96,7 @@ def check_input_frames(fw):
 
     for raw in (0, 1):
         for level in range(256):
-            data[span("Inputs.left_analog", 2)] = bytes([level & 1, level & 2])
+            data[span("Inputs.controls.lt_analog", 2)] = bytes([level & 1, level & 2])
             data[span("Inputs.controls.buttons", 4)] = bytes([level, 0x41, 0xc3, 0x18])
             data[span("Inputs.controls.lt", 2)] = bytes([level, 255 - level])
             out = bytearray(32)
@@ -106,7 +106,7 @@ def check_input_frames(fw):
             out[12] |= (level > 64) << 4 | (255 - level > 64) << 5
             out[15:17] = data[span("Inputs.controls.lt", 2)]
             out[17:29] = data[span("Inputs.raw.gyro", 12)]
-            analog = data[span("Inputs.left_analog", 2)]
+            analog = data[span("Inputs.controls.lt_analog", 2)]
             out[30] = bool(raw) | (not analog[1]) << 1 | (not analog[0]) << 2
             check(sym("build_dinput"), out)
 

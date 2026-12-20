@@ -187,9 +187,9 @@ bool build_dinput(uint8_t *frame, const Inputs *inputs)
     put_le16(frame + 25, (uint16_t)sample->accel[1]);
     put_le16(frame + 27, (uint16_t)sample->accel[2]);
     uint8_t flags = raw ? 1 : 0;
-    if (!inputs->right_analog)
+    if (!controls->rt_analog)
         flags |= 2;
-    if (!inputs->left_analog)
+    if (!controls->lt_analog)
         flags |= 4;
     frame[30] = flags;
     frame[REPORT_SIZE - 1] = frame_checksum(frame);

@@ -41,14 +41,14 @@ static bool trigger_idle(TriggerGuard *guard, unsigned i, uint8_t value, bool an
 }
 
 void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
-                          bool left_analog, bool right_analog, uint16_t ms, bool *idle)
+                          bool lt_analog, bool rt_analog, uint16_t ms, bool *idle)
 {
     if (!guard || !idle)
         return;
     if (!ms)
         ms = 1;
-    idle[0] = trigger_idle(guard, 0, lt, left_analog, ms);
-    idle[1] = trigger_idle(guard, 1, rt, right_analog, ms);
+    idle[0] = trigger_idle(guard, 0, lt, lt_analog, ms);
+    idle[1] = trigger_idle(guard, 1, rt, rt_analog, ms);
 }
 
 void trigger_stops_init(TriggerStops *stops)
@@ -80,9 +80,9 @@ static inline bool apply_stop(TriggerStops *stops, unsigned i, bool down, uint8_
 TriggerValues trigger_stops(TriggerStops *stops, bool left, uint8_t lt, bool right, uint8_t rt)
 {
     TriggerValues result;
-    result.left_analog = apply_stop(stops, 0, left, &lt);
-    result.left = lt;
-    result.right_analog = apply_stop(stops, 1, right, &rt);
-    result.right = rt;
+    result.lt_analog = apply_stop(stops, 0, left, &lt);
+    result.lt = lt;
+    result.rt_analog = apply_stop(stops, 1, right, &rt);
+    result.rt = rt;
     return result;
 }

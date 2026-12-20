@@ -106,8 +106,8 @@ static inline int16_t invert_axis(int16_t value)
     return (int16_t)(value == INT16_MIN ? INT16_MAX : -value);
 }
 
-RAM_CODE TriggerValues axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *options,
-                                   Controls *out)
+RAM_CODE void axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *options,
+                          Controls *out)
 {
     const int16_t sticks[4] = {(int16_t)raw->lx, (int16_t)raw->ly, (int16_t)raw->rx,
                                (int16_t)raw->ry};
@@ -119,12 +119,14 @@ RAM_CODE TriggerValues axes_update(uint16_t ms, const RawAxes *raw, const AxisOp
     uint8_t rt = trigger_position(raw->rt, range[RIGHT].maximum, range[RIGHT].minimum);
     TriggerValues triggers =
         trigger_stops(&axis_state.stops, out->buttons.lt, lt, out->buttons.rt, rt);
-    out->lt = triggers.left;
-    out->rt = triggers.right;
+    out->lt = triggers.lt;
+    out->rt = triggers.rt;
+    out->lt_analog = triggers.lt_analog;
+    out->rt_analog = triggers.rt_analog;
 
     if (!options->calibrating) {
-        trigger_guard_update(&axis_state.guard, sticks, out->lt, out->rt, triggers.left_analog,
-                             triggers.right_analog, ms, idle);
+        trigger_guard_update(&axis_state.guard, sticks, out->lt, out->rt, triggers.lt_analog,
+                             triggers.rt_analog, ms, idle);
         stick_center_mask(&axis_state.sticks, (!idle[0]) | (!idle[1] << 1));
     } else {
         trigger_guard_init(&axis_state.guard);
@@ -135,9 +137,9 @@ RAM_CODE TriggerValues axes_update(uint16_t ms, const RawAxes *raw, const AxisOp
     process_sticks(&axis_state.sticks, sticks, filtered, ms);
     if (!options->calibrating) {
         stick_apply_radius(options->clamp_left, options->clamp_right, filtered);
-        if (triggers.left_analog)
+        if (triggers.lt_analog)
             compensate_left(out->lt, filtered, filtered + 1);
-        if (triggers.right_analog)
+        if (triggers.rt_analog)
             compensate_right(out->rt, filtered + 2, filtered + 3);
     }
 
@@ -146,5 +148,4 @@ RAM_CODE TriggerValues axes_update(uint16_t ms, const RawAxes *raw, const AxisOp
     out->sticks[2] = filtered[2];
     out->sticks[3] = filtered[3];
     out->axes_valid = 1;
-    return triggers;
 }

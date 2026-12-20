@@ -58,9 +58,7 @@ static void update_controls(Inputs *inputs, uint16_t elapsed)
             .clamp_right = mapping_clamps_stick(RIGHT),
             .calibrating = calibration_active(),
         };
-        TriggerValues triggers = axes_update(elapsed, &raw->axes, &options, controls);
-        inputs->left_analog = triggers.left_analog;
-        inputs->right_analog = triggers.right_analog;
+        axes_update(elapsed, &raw->axes, &options, controls);
     }
     controls->imu_valid = raw->imu_valid && motion_update(elapsed, raw->gyro, raw->accel, controls);
     inputs->changed = activity_detect(controls);

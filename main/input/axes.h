@@ -30,10 +30,8 @@ typedef struct {
 void axes_init(void);
 
 /* Turns the smoothed readings of the sticks and triggers into the positions
- * in out, and answers with those of the triggers, which also say whether each
- * is an analog reading. */
-TriggerValues axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *options,
-                          Controls *out);
+ * in out. Takes the triggers' stops from out->buttons. */
+void axes_update(uint16_t ms, const RawAxes *raw, const AxisOptions *options, Controls *out);
 
 void axes_load(const StickRecord *record);
 /* Writes the limits the pipeline works with into the record. The signature

@@ -20,15 +20,15 @@ typedef struct {
 /* Each trigger's position, and whether it is an analog reading and not one
  * the stop has replaced. */
 typedef struct {
-    bool left_analog;
-    uint8_t left;
-    bool right_analog;
-    uint8_t right;
+    bool lt_analog;
+    uint8_t lt;
+    bool rt_analog;
+    uint8_t rt;
 } TriggerValues;
 
 void trigger_guard_init(TriggerGuard *guard);
 void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
-                          bool left_analog, bool right_analog, uint16_t ms, bool *idle);
+                          bool lt_analog, bool rt_analog, uint16_t ms, bool *idle);
 void trigger_stops_init(TriggerStops *stops);
 TriggerValues trigger_stops(TriggerStops *stops, bool left, uint8_t lt, bool right, uint8_t rt);
 
