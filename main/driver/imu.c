@@ -1,6 +1,6 @@
-#include "imu.h"
-#include "delay.h"
-#include "spi.h"
+#include "driver/imu.h"
+#include "driver/delay.h"
+#include "driver/spi.h"
 #include <stm32f10x_gpio.h>
 #include <stdbool.h>
 #include <string.h>
@@ -73,7 +73,7 @@ static inline void read_reg(uint8_t reg, uint8_t *value)
     release_imu();
 }
 
-uint8_t imu_identify(void)
+bool imu_identify(void)
 {
     uint8_t id = 0;
     write_reg(REG_BANK, BANK_USER);
@@ -193,7 +193,7 @@ void imu_read(int16_t accel[3], int16_t gyro[3])
         save_motion(accel, gyro);
 }
 
-uint8_t imu_power_down(void)
+bool imu_power_down(void)
 {
     uint8_t power = 0xff;
     write_reg(REG_BANK, BANK_USER);
@@ -205,7 +205,7 @@ uint8_t imu_power_down(void)
 }
 
 /* The register values are the factory image's. */
-uint8_t imu_configure(void)
+bool imu_configure(void)
 {
     uint8_t value = 0;
     write_reg(REG_BANK, BANK_USER);
@@ -222,7 +222,7 @@ uint8_t imu_configure(void)
     delay_ms(1);
 
     if (!imu_identify() || !imu_power_down())
-        return 0;
+        return false;
 
     write_reg(REG_BANK, BANK_USER);
     delay_ms(1);
@@ -249,5 +249,5 @@ uint8_t imu_configure(void)
     write_reg(REG_BANK8C_30, value);
     write_reg(REG_BANK, BANK_USER);
     delay_ms(1);
-    return 1;
+    return true;
 }
