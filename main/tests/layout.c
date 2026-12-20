@@ -13,6 +13,7 @@
 #include "layout/mapping.h"
 #include "layout/storage.h"
 #include "layout/system.h"
+#include "layout/usb.h"
 
 void layout(void);
 
@@ -24,4 +25,5 @@ void layout(void)
     layout_mapping();
     layout_storage();
     layout_system();
+    layout_usb();
 }

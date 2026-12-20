@@ -10,7 +10,10 @@ USB = 0x40005c00
 PMA = 0x40006000
 UID = 0x1ffff7e8
 SERIAL = sym("usb_serial")
-DEVICE = sym("control.c:device")
+# The tests drive single stages of a control transfer, so they set the request
+# and read the outcome in the one static UsbControl of usb/control.c.
+CONTROL = sym("control")
+DEVICE = CONTROL + field("UsbControl.device")
 REPORT = sym("hid_report_buffer")
 
 
@@ -162,7 +165,7 @@ def check_setup(fw):
 
 def check_control(fw):
     state, transfer = DEVICE + field("UsbDevice.state"), DEVICE + field("UsbDevice.transfer")
-    ep0_tx, ep0_rx = sym("ep0_tx"), sym("ep0_rx")
+    ep0_tx, ep0_rx = CONTROL + field("UsbControl.ep0_tx"), CONTROL + field("UsbControl.ep0_rx")
     fw.call(sym("hid_reset"))
     for count in (0, 1, 8):
         write(fw, sym("usb_limits"), count, 1)
@@ -205,7 +208,7 @@ def check_control(fw):
 
 def check_control_in(fw):
     state, transfer = DEVICE + field("UsbDevice.state"), DEVICE + field("UsbDevice.transfer")
-    need_zero, ep0_tx = sym("usb_need_zero"), sym("ep0_tx")
+    need_zero, ep0_tx = CONTROL + field("UsbControl.need_zero"), CONTROL + field("UsbControl.ep0_tx")
     fw.call(sym("hid_reset"))
     for length in (1, 63, 64, 65, 103):
         write(fw, state, 2, 1)

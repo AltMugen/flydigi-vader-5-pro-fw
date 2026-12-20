@@ -6,21 +6,14 @@
 #include <stddef.h>
 
 UsbDevice *usb_device;
-static UsbDevice device;
-/* The STAT fields that endpoint 0 gets once its packet is handled.
- * usb_control_packet() reads them from the register, and what handles the
- * packet changes them. */
-static volatile uint16_t ep0_tx, ep0_rx;
-/* Set when a response is shorter than the host asked for and ends on a packet
- * boundary. Only a zero-length packet tells the host that it is complete. */
-static bool usb_need_zero;
+static UsbControl control;
 
 /* Arms endpoint 0 to send a packet without data: the status stage of a request
  * that carries data to the device or none, or the end of a short response. */
 static void send_zero_length(void)
 {
     usb_tx_count(0, 0);
-    ep0_tx = EP_TX_VALID;
+    control.ep0_tx = EP_TX_VALID;
 }
 
 /* Says whether the class driver deferred the request. */
@@ -28,8 +21,8 @@ static bool finish_transfer(void)
 {
     usb_rx_count(0, hid_properties.packet_size);
     if (usb_device->state == CONTROL_STALLED) {
-        ep0_rx = EP_RX_STALL;
-        ep0_tx = EP_TX_STALL;
+        control.ep0_rx = EP_RX_STALL;
+        control.ep0_tx = EP_TX_STALL;
     }
     return usb_device->state == CONTROL_PAUSED;
 }
@@ -111,11 +104,11 @@ static ControlState send_next(void)
 
     /* A short response ending on a packet boundary needs a zero-length packet. */
     if (size == 0 && state == CONTROL_LAST_IN) {
-        if (usb_need_zero) {
+        if (control.need_zero) {
             send_zero_length();
-            usb_need_zero = false;
+            control.need_zero = false;
         } else {
-            ep0_tx = EP_TX_STALL;
+            control.ep0_tx = EP_TX_STALL;
             state = CONTROL_STATUS_OUT;
         }
         return state;
@@ -129,8 +122,8 @@ static ControlState send_next(void)
     usb_tx_count(0, size);
     transfer->remaining -= size;
     transfer->offset += size;
-    ep0_tx = EP_TX_VALID;
-    ep0_rx = EP_RX_VALID;
+    control.ep0_tx = EP_TX_VALID;
+    control.ep0_rx = EP_RX_VALID;
     return state;
 }
 
@@ -213,15 +206,15 @@ static void start_data_stage(void)
             transfer->remaining = requested;
         } else if (transfer->remaining < requested) {
             if (transfer->remaining < hid_properties.packet_size)
-                usb_need_zero = false;
+                control.need_zero = false;
             else if (transfer->remaining % hid_properties.packet_size == 0)
-                usb_need_zero = true;
+                control.need_zero = true;
         }
         transfer->packet_size = hid_properties.packet_size;
         usb_send_control();
     } else {
         usb_device->state = CONTROL_OUT;
-        ep0_rx = EP_RX_VALID;
+        control.ep0_rx = EP_RX_VALID;
     }
 }
 
@@ -286,8 +279,8 @@ bool usb_control_in(void)
             hid_requests.set_address();
         }
         hid_properties.status_in();
-        ep0_rx = EP_RX_NAK;
-        ep0_tx = EP_TX_STALL;
+        control.ep0_rx = EP_RX_NAK;
+        control.ep0_tx = EP_TX_STALL;
         state = CONTROL_STATUS_IN;
     } else {
         state = CONTROL_STALLED;
@@ -310,7 +303,7 @@ static void receive_control(void)
     }
 
     if (transfer->remaining != 0) {
-        ep0_rx = EP_RX_VALID;
+        control.ep0_rx = EP_RX_VALID;
         send_zero_length();
     }
 
@@ -334,8 +327,8 @@ bool usb_control_out(void)
         state = CONTROL_STALLED;
     } else if (state == CONTROL_STATUS_OUT) {
         hid_properties.status_out();
-        ep0_rx = EP_RX_NAK;
-        ep0_tx = EP_TX_STALL;
+        control.ep0_rx = EP_RX_NAK;
+        control.ep0_tx = EP_TX_STALL;
     } else if (state == CONTROL_LAST_OUT || state == CONTROL_OUT) {
         receive_control();
         state = usb_device->state;
@@ -350,16 +343,16 @@ bool usb_control_out(void)
  * endpoint. */
 static inline void restore_control(void)
 {
-    uint16_t rx = ep0_rx & EP_RX_STATUS;
-    uint16_t tx = ep0_tx & EP_TX_STATUS;
+    uint16_t rx = control.ep0_rx & EP_RX_STATUS;
+    uint16_t tx = control.ep0_tx & EP_TX_STATUS;
     set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, rx | tx);
 }
 
 bool usb_control_packet(bool out)
 {
-    ep0_rx = USB_EP(0);
-    ep0_tx = ep0_rx & EP_TX_STATUS;
-    ep0_rx &= EP_RX_STATUS;
+    control.ep0_rx = USB_EP(0);
+    control.ep0_tx = control.ep0_rx & EP_TX_STATUS;
+    control.ep0_rx &= EP_RX_STATUS;
     set_ep_status(0, EP_RX_STATUS | EP_TX_STATUS, EP_RX_NAK | EP_TX_NAK);
 
     if (!out) {
@@ -393,7 +386,7 @@ void usb_noop(void) {}
 
 void usb_init(void)
 {
-    usb_device = &device;
+    usb_device = &control.device;
     usb_device->state = CONTROL_IN;
     hid_properties.init();
 }
