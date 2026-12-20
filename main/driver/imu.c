@@ -35,8 +35,7 @@ enum { MOTION_READY = 0x03 }; /* The REG_STATUS bits a sample needs to be used. 
 
 enum {
     AXES = 3,
-    FRAME_SIZE = 1 + 2 * AXES * 2, /* The status and six 16-bit axes. */
-    ACCEL_DIVIDER = 2,             /* Raw counts per reported count. */
+    ACCEL_DIVIDER = 2, /* Raw counts per reported count. */
     GYRO_DIVIDER = 4,
     /* A sample that differs from the last one by more than this is a spike. */
     ACCEL_JUMP_LIMIT = 6000,
@@ -44,6 +43,14 @@ enum {
     HOLD_SAMPLES = 6,      /* Rejected samples that repeat the last reading. */
     GYRO_DECAY_STEP = 300, /* Per rejected sample after that. */
 };
+
+/* What one read from REG_STATUS on returns. */
+typedef struct {
+    uint8_t status;
+    uint8_t accel[AXES][2], gyro[AXES][2]; /* 16 bits each, high byte first */
+} MotionFrame;
+
+_Static_assert(sizeof(MotionFrame) == 13, "motion sensor frame");
 
 static inline void select_imu(void)
 {
@@ -143,15 +150,14 @@ static bool jumped(int delta, int limit)
 
 typedef enum { MOTION_VALID, MOTION_NOT_READY, MOTION_GYRO_SPIKE, MOTION_ACCEL_SPIKE } MotionError;
 
-static MotionError decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gyro)
+static MotionError decode_motion(const MotionFrame *frame, int16_t *accel, int16_t *gyro)
 {
     MotionError error = MOTION_VALID;
 
-    if ((raw[0] & MOTION_READY) == MOTION_READY) {
-        const uint8_t *axes = raw + 1;
+    if ((frame->status & MOTION_READY) == MOTION_READY) {
         for (uint8_t i = 0; i < AXES; ++i) {
-            accel[i] = (int16_t)(sample(axes + 2 * i) / ACCEL_DIVIDER);
-            gyro[i] = (int16_t)(sample(axes + 2 * (AXES + i)) / GYRO_DIVIDER);
+            accel[i] = (int16_t)(sample(frame->accel[i]) / ACCEL_DIVIDER);
+            gyro[i] = (int16_t)(sample(frame->gyro[i]) / GYRO_DIVIDER);
         }
     } else {
         error = MOTION_NOT_READY;
@@ -182,12 +188,12 @@ static MotionError decode_motion(const uint8_t *raw, int16_t *accel, int16_t *gy
 void imu_read(int16_t accel[3], int16_t gyro[3])
 {
     uint8_t command = REG_STATUS | READ;
-    uint8_t raw[FRAME_SIZE];
+    MotionFrame frame;
     select_imu();
-    spi_read_register(&command, 1, raw, sizeof raw);
+    spi_read_register(&command, 1, (uint8_t *)&frame, sizeof frame);
     release_imu();
 
-    if (decode_motion(raw, accel, gyro) != MOTION_VALID)
+    if (decode_motion(&frame, accel, gyro) != MOTION_VALID)
         hold_motion(accel, gyro);
     else
         save_motion(accel, gyro);
