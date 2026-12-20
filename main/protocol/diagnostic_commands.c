@@ -5,6 +5,7 @@
 #include "protocol/diagnostics.h"
 #include "protocol/events.h"
 #include "protocol/log.h"
+#include "base/bytes.h"
 #include "system/settings.h"
 #include <string.h>
 
@@ -13,7 +14,39 @@ static const char trace_system_version[] = "mbx S Ver %04X %s";
 static const char firmware_build[] = "V7228 17:29:39";
 
 enum { VERSION = 0x7228, BUILD_LENGTH = sizeof firmware_build - 1 };
-enum { DIAGNOSTIC_SIZE = MAX_REQUEST - 3 };
+
+/* Where a request keeps its fields. LEGACY_SYSTEM has no group, so its
+ * operation and arguments sit a byte earlier. */
+enum { REQUEST_GROUP = 4, REQUEST_OP = 5, REQUEST_ARGS = 6 };
+enum { SYSTEM_OP = 4, SYSTEM_ARGS = 5 };
+
+/* A LEGACY_DIAGNOSTIC reply starts with the group, the operation and a
+ * DiagnosticStatus, and the result follows. */
+enum {
+    RESULT_GROUP,
+    RESULT_OP,
+    RESULT_STATUS,
+    RESULT_HEADER,
+    RESULT_ROOM = MAX_REQUEST - RESULT_HEADER
+};
+
+/* The groups of LEGACY_DIAGNOSTIC. */
+enum {
+    DIAG_CORE = 0,
+    DIAG_SETTINGS = 1,
+    DIAG_EMPTY_8 = 8, /* these two answer one empty status, see snapshot.c */
+    DIAG_EMPTY_9 = 9
+};
+
+/* The operations of DIAG_CORE. Each takes a group of its own as its first
+ * argument: of the snapshots, or of the injections for CORE_INJECT. */
+enum { CORE_SNAPSHOT = 0x80, CORE_INJECT = 0x81, CORE_SUBSCRIBE = 0x82 };
+
+/* The operations of LEGACY_SYSTEM. */
+enum { SYSTEM_ECHO = 1, SYSTEM_VERSION = 2, SYSTEM_TRACE_FLAGS = 6, SYSTEM_TRACE_SUPPRESSED = 7 };
+
+/* What SYSTEM_TRACE_SUPPRESSED answers while the trace is held back. */
+enum { TRACE_SUPPRESSED = 2 };
 
 void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t size)
 {
@@ -25,136 +58,109 @@ void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t 
     finish_frame(frame);
 }
 
-static void snapshot_request(const uint8_t *request, unsigned size, uint8_t *out, uint8_t *written,
-                             uint8_t *status)
-{
-    if (size < 7) {
-        *status = DIAGNOSTIC_INVALID;
-    } else {
-        *status = snapshot(request[6], request + 7, size - 7, out, DIAGNOSTIC_SIZE, written);
-    }
-}
-
-static void inject_request(const uint8_t *request, unsigned size, uint8_t *out, uint8_t *written,
-                           uint8_t *status)
-{
-    if (size < 8) {
-        *status = DIAGNOSTIC_INVALID;
-    } else {
-        *status =
-            inject(request[6], request[7], request + 8, size - 8, out, DIAGNOSTIC_SIZE, written);
-        trace_log(trace_core_inject, request[6], request[7], *status);
-    }
-}
-
-static uint8_t subscribe_request(const uint8_t *request, unsigned size)
-{
-    if (size < 9)
-        return DIAGNOSTIC_INVALID;
-    return subscribe(request[6], request[7], request[8]);
-}
-
+/* A request shorter than the field reads as zero there. */
 static uint8_t request_byte(const uint8_t *packet, unsigned size, unsigned index)
 {
     return size > index ? packet[index] : 0;
 }
 
-static uint8_t dispatch_group(Diagnostic *read, uint8_t op, const uint8_t *request, unsigned size,
-                              uint8_t *payload)
+static uint8_t core_request(uint8_t op, const uint8_t *request, unsigned size, uint8_t *out,
+                            uint8_t *written)
 {
-    uint8_t written = 0;
-    payload[2] = read(op, request, size, payload + 3, DIAGNOSTIC_SIZE, &written);
-    return 3 + written;
+    const uint8_t *args = request + REQUEST_ARGS;
+    switch (op) {
+        case CORE_SNAPSHOT:
+            if (size < REQUEST_ARGS + 1)
+                return DIAGNOSTIC_INVALID;
+            return snapshot(args[0], args + 1, size - (REQUEST_ARGS + 1), out, RESULT_ROOM,
+                            written);
+        case CORE_INJECT: {
+            if (size < REQUEST_ARGS + 2)
+                return DIAGNOSTIC_INVALID;
+            uint8_t status = inject(args[0], args[1], args + 2, size - (REQUEST_ARGS + 2), out,
+                                    RESULT_ROOM, written);
+            trace_log(trace_core_inject, args[0], args[1], status);
+            return status;
+        }
+        case CORE_SUBSCRIBE:
+            if (size < REQUEST_ARGS + 3)
+                return DIAGNOSTIC_INVALID;
+            return subscribe(args[0], args[1], args[2]);
+        default:
+            return DIAGNOSTIC_UNKNOWN;
+    }
 }
 
-/* The first three reply bytes carry the group, operation and status. */
+/* The groups other than DIAG_CORE are each read by one function. */
+static Diagnostic *group_reader(uint8_t group)
+{
+    switch (group) {
+        case DIAG_SETTINGS:
+            return read_settings;
+        case DIAG_EMPTY_8:
+            return read_group8;
+        case DIAG_EMPTY_9:
+            return read_group9;
+        default:
+            return NULL;
+    }
+}
+
 static uint8_t read_diagnostics(const uint8_t *request, unsigned size, uint8_t *reply)
 {
-    uint8_t group = request_byte(request, size, 4);
-    uint8_t op = request_byte(request, size, 5);
+    uint8_t group = request_byte(request, size, REQUEST_GROUP);
+    uint8_t op = request_byte(request, size, REQUEST_OP);
     uint8_t payload[MAX_REQUEST];
     memset(payload, 0, sizeof payload);
-    payload[0] = group;
-    payload[1] = op;
-    uint8_t length = 3;
+    payload[RESULT_GROUP] = group;
+    payload[RESULT_OP] = op;
 
-    switch (group) {
-        case 0: {
-            uint8_t written = 0;
-            uint8_t result = DIAGNOSTIC_UNKNOWN;
-            if (op == 0x80) {
-                snapshot_request(request, size, payload + 3, &written, &result);
-            } else if (op == 0x81) {
-                inject_request(request, size, payload + 3, &written, &result);
-            } else if (op == 0x82) {
-                result = subscribe_request(request, size);
-            }
-            payload[2] = result;
-            length = 3 + written;
-            break;
-        }
-        case 1:
-            length = dispatch_group(read_settings, op, request, size, payload);
-            break;
-        case 8:
-            length = dispatch_group(read_group8, op, request, size, payload);
-            break;
-        case 9:
-            length = dispatch_group(read_group9, op, request, size, payload);
-            break;
-        default:
-            payload[2] = DIAGNOSTIC_UNKNOWN;
-            break;
-    }
-    legacy_frame(reply, LEGACY_DIAGNOSTIC_REPLY, payload, length);
+    uint8_t *out = payload + RESULT_HEADER;
+    uint8_t written = 0;
+    Diagnostic *read = group_reader(group);
+    if (group == DIAG_CORE)
+        payload[RESULT_STATUS] = core_request(op, request, size, out, &written);
+    else if (read)
+        payload[RESULT_STATUS] = read(op, request, size, out, RESULT_ROOM, &written);
+    else
+        payload[RESULT_STATUS] = DIAGNOSTIC_UNKNOWN;
+    legacy_frame(reply, LEGACY_DIAGNOSTIC_REPLY, payload, RESULT_HEADER + written);
     return REPORT_SIZE;
 }
 
+/* The reply starts with the operation and a status byte, which stays zero
+ * unless the operation is unknown. */
 static uint8_t read_system(const uint8_t *request, unsigned size, uint8_t *reply)
 {
-    uint8_t op = request_byte(request, size, 4);
+    uint8_t op = request_byte(request, size, SYSTEM_OP);
     uint8_t payload[MAX_REQUEST];
     memset(payload, 0, sizeof payload);
+    payload[0] = op;
     uint8_t length = 2;
 
     switch (op) {
-        case 1: {
+        case SYSTEM_ECHO:
             /* Echo up to two bytes, padding a short request with zeros. */
-            uint8_t first = size > 5 ? request[5] : 0;
-            uint8_t second = size > 6 ? request[6] : 0;
-            payload[0] = op;
-            payload[2] = first;
-            payload[3] = second;
+            payload[2] = request_byte(request, size, SYSTEM_ARGS);
+            payload[3] = request_byte(request, size, SYSTEM_ARGS + 1);
             length = 4;
             break;
-        }
-        case 2:
-            payload[0] = op;
-            payload[2] = VERSION & 0xff;
-            payload[3] = VERSION >> 8;
+        case SYSTEM_VERSION:
+            put_le16(payload + 2, VERSION);
             payload[4] = BUILD_LENGTH;
             memcpy(payload + 5, firmware_build, BUILD_LENGTH);
             trace_log(trace_system_version, VERSION, firmware_build);
             length = 5 + BUILD_LENGTH;
             break;
-        case 6: {
-            uint16_t flags = trace_flags;
-            payload[0] = op;
-            payload[2] = flags;
-            payload[3] = flags >> 8;
+        case SYSTEM_TRACE_FLAGS:
+            put_le16(payload + 2, trace_flags);
             length = 4;
             break;
-        }
-        case 7: {
-            uint8_t suppressed = settings()->global.suppress_trace ? 2 : 0;
-            payload[0] = op;
-            payload[1] = 0;
-            payload[2] = suppressed;
+        case SYSTEM_TRACE_SUPPRESSED:
+            payload[2] = settings()->global.suppress_trace ? TRACE_SUPPRESSED : 0;
             length = 3;
             break;
-        }
         default:
-            payload[0] = op;
             payload[1] = DIAGNOSTIC_UNKNOWN;
             break;
     }
@@ -164,14 +170,11 @@ static uint8_t read_system(const uint8_t *request, unsigned size, uint8_t *reply
 
 static uint8_t unsupported_request(const uint8_t *request, unsigned size, uint8_t *reply)
 {
-    uint8_t group = request_byte(request, size, 4);
-    uint8_t op = request_byte(request, size, 5);
-    uint8_t payload[MAX_REQUEST];
-    memset(payload, 0, sizeof payload);
-    payload[0] = group;
-    payload[1] = op;
-    payload[2] = DIAGNOSTIC_UNKNOWN;
-    legacy_frame(reply, LEGACY_UNSUPPORTED, payload, 3);
+    uint8_t payload[RESULT_HEADER];
+    payload[RESULT_GROUP] = request_byte(request, size, REQUEST_GROUP);
+    payload[RESULT_OP] = request_byte(request, size, REQUEST_OP);
+    payload[RESULT_STATUS] = DIAGNOSTIC_UNKNOWN;
+    legacy_frame(reply, LEGACY_UNSUPPORTED, payload, RESULT_HEADER);
     return REPORT_SIZE;
 }
 
