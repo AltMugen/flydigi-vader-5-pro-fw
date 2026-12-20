@@ -27,9 +27,9 @@ typedef struct {
 
 static RadioCommands radio;
 
-void set_dry_run(uint8_t enabled)
+void set_dry_run(bool enabled)
 {
-    radio.dry = enabled != 0;
+    radio.dry = enabled;
     radio.mode_seen = false;
     radio.reset_seen = false;
     trace_log("mbx L DryRun %u", radio.dry);

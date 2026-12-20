@@ -49,9 +49,9 @@ void trigger_sample(uint8_t l, uint8_t r)
     (void)l, (void)r;
 }
 
-uint8_t motors_busy(void)
+bool motors_busy(void)
 {
-    return 0;
+    return false;
 }
 
 void stop_motors(void)

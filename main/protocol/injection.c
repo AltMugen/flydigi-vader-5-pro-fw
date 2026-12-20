@@ -140,7 +140,7 @@ static uint8_t set_dry_run_mode(const DiagnosticCall *call)
 {
     if (!call->size)
         return DIAGNOSTIC_INVALID;
-    set_dry_run(call->data[0]);
+    set_dry_run(call->data[0] != 0);
     if (call->capacity) {
         call->out[0] = dry_run();
         *call->written = 1;
@@ -377,7 +377,7 @@ static uint8_t inject_stick(uint8_t op, const DiagnosticCall *call)
         case OP_OVERRIDE_BATTERY:
             if (call->size < 3)
                 return DIAGNOSTIC_INVALID;
-            override_battery(get_le16(data), data[2]);
+            override_battery(get_le16(data), data[2] != 0);
             break;
         case OP_OVERRIDE_CONTROLS:
             if (!data || !call->size)

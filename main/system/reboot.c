@@ -93,7 +93,7 @@ void process_power_requests(void)
             board_reset();
         }
     }
-    if (requests.power_off && !send_depth(0)) {
+    if (requests.power_off && !send_depth(false)) {
         requests.power_off = false;
         begin_sleep(SLEEP_USER);
     }

@@ -206,12 +206,12 @@ bool poll_frame(uint8_t *out)
     return true;
 }
 
-int send_depth(uint8_t priority)
+int send_depth(bool priority)
 {
-    return queue_count(priority == 1 ? &priority_queue : &tx_queue);
+    return queue_count(priority ? &priority_queue : &tx_queue);
 }
 
-int send_capacity(uint8_t priority)
+int send_capacity(bool priority)
 {
     int used = send_depth(priority);
     return used < QUEUE_SIZE ? QUEUE_SIZE - used : 0;

@@ -37,7 +37,7 @@ static void receive_command(void)
         return;
     FrameKind kind = classify_frame(request);
     /* Leave the command queued until its reply can be sent. */
-    if (kind == FRAME_COMMAND && send_capacity(0) <= 0)
+    if (kind == FRAME_COMMAND && send_capacity(false) <= 0)
         return;
     reset_inactivity();
     if (!poll_frame(request))
@@ -67,7 +67,7 @@ static void receive_command(void)
 static void send_buffered(bool transfer, bool stream)
 {
     uint8_t frame[REPORT_SIZE];
-    int space = send_capacity(0);
+    int space = send_capacity(false);
 
     if (space > 0 && transfer_poll(frame, sizeof(frame)) == REPORT_SIZE) {
         send_reply(frame);
@@ -170,7 +170,7 @@ void protocol_update(Inputs *inputs)
         report_key_events(inputs);
     }
 
-    if (send_depth(0) > 0 || send_depth(1) > 0)
+    if (send_depth(false) > 0 || send_depth(true) > 0)
         return;
     if (power_state() == DEVICE_STANDBY || transfer)
         return;

@@ -1,6 +1,7 @@
 #ifndef MAIN_MOTORS_H
 #define MAIN_MOTORS_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* The motor outputs. The haptics code drives them; the board's PWM and
@@ -18,7 +19,7 @@ typedef struct {
 void drive_grips(uint8_t left, uint8_t right);
 void drive_trigger(uint8_t channel, uint16_t duty);
 void trigger_sample(uint8_t left, uint8_t right);
-uint8_t motors_busy(void);
+bool motors_busy(void);
 void stop_motors(void);
 void stop_triggers(void);
 void motor_stats(MotorStats *stats);

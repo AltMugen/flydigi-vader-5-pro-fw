@@ -423,8 +423,10 @@ def check_reserved(fw):
         size = 0 if result else 8
         assert fw.cpu.mem_read(BUFFER, 1) == bytes([size])
         assert fw.cpu.mem_read(PACKET, 9) == bytes(size) + b"!" * (9 - size)
+    # The host's byte goes through the dry run injection, which makes it a truth value.
     for enabled in (0, 1, 2, 255, 0):
-        fw.call(sym("set_dry_run"), enabled)
+        fw.cpu.mem_write(BUFFER, bytes([enabled]))
+        assert fw.call(sym("inject"), 8, 0x80, BUFFER, 1, PACKET, 0, BUFFER + 1) == 0
         assert fw.call(sym("dry_run")) == bool(enabled)
     print("Optional diagnostic groups and dry-run mode flag passed")
 

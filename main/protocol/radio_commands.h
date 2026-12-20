@@ -23,7 +23,7 @@ typedef struct {
     uint8_t last_mode, last_reset;
 } RadioCommands;
 
-void set_dry_run(uint8_t enabled);
+void set_dry_run(bool enabled);
 bool dry_run(void);
 /* Carries out a RadioCommand with its payload. */
 void output_command(uint8_t command, const uint8_t *data, uint8_t size);

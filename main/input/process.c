@@ -25,10 +25,10 @@ void input_filters_init(void)
     filters.override_mv = 0;
 }
 
-void override_battery(uint16_t mv, uint8_t enabled)
+void override_battery(uint16_t mv, bool enabled)
 {
     filters.override_mv = mv;
-    filters.override_enabled = enabled != 0;
+    filters.override_enabled = enabled;
     filters.override_pending = true;
 }
 

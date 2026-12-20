@@ -31,8 +31,10 @@ void send_report(const uint8_t *frame);
 void send_priority(const uint8_t *frame);
 bool peek_frame(uint8_t *frame);
 bool poll_frame(uint8_t *out);
-int send_depth(uint8_t priority);
-int send_capacity(uint8_t priority);
+/* The frames waiting in the priority queue or in the ordinary one, and the
+ * room left there. */
+int send_depth(bool priority);
+int send_capacity(bool priority);
 
 void route_wired(void);
 void route_wireless(void);

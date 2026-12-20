@@ -8,7 +8,7 @@
 /* Also starts the mode switch over, see mode_switch.h. */
 void input_filters_init(void);
 /* Takes effect at the next smooth_inputs(). */
-void override_battery(uint16_t mv, uint8_t enabled);
+void override_battery(uint16_t mv, bool enabled);
 
 /* One pass over a fresh sample, in the order the caller runs them. Each
  * returns what it found and leaves acting on it to the caller. */

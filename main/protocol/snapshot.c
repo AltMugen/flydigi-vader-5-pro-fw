@@ -182,10 +182,10 @@ static uint8_t read_runtime(uint8_t *out, uint8_t capacity)
     TransportStats stats;
     transport_stats(&stats);
     s.companion = companion_snapshot(in);
-    s.send_depth[0] = send_depth(0);
-    s.send_depth[1] = send_depth(1);
-    s.send_capacity[0] = send_capacity(0);
-    s.send_capacity[1] = send_capacity(1);
+    s.send_depth[0] = send_depth(false);
+    s.send_depth[1] = send_depth(true);
+    s.send_capacity[0] = send_capacity(false);
+    s.send_capacity[1] = send_capacity(true);
     s.cable = device_status()->cable;
     s.dock_active = dock_active();
     s.peripheral_status = peripheral_status();

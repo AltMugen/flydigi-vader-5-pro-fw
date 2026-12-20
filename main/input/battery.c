@@ -23,10 +23,10 @@ void battery_gauge_init(BatteryGauge *gauge)
     }
 }
 
-void battery_set_voltage(uint16_t mv, uint8_t enabled)
+void battery_set_voltage(uint16_t mv, bool enabled)
 {
     forced.mv = mv;
-    forced.enabled = enabled != 0;
+    forced.enabled = enabled;
 }
 
 uint16_t battery_voltage(uint16_t measured)

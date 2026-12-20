@@ -130,7 +130,7 @@ void send_model_result(void)
     } else {
         build_reply(factory_commands.model_command, REPLY_FAILED, NULL, 0, reply);
     }
-    if (send_capacity(0) <= 0)
+    if (send_capacity(false) <= 0)
         return;
     send_reply(reply);
     factory_commands.model_command = 0;

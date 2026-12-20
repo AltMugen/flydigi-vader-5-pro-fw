@@ -60,10 +60,10 @@ void trigger_sample(uint8_t left, uint8_t right)
     ++counters.consumed;
 }
 
-/* Kept from the factory image. Always 0: no output here can be busy. */
-uint8_t motors_busy(void)
+/* Kept from the factory image. Always false: no output here can be busy. */
+bool motors_busy(void)
 {
-    return 0;
+    return false;
 }
 
 void stop_motors(void)

@@ -73,7 +73,7 @@ def check_input_defaults(fw):
     assert fw.call(sym("stable_mode")) == 255
     assert fw.call(sym("mode_changes")) == 0
     assert fw.call(sym("battery_voltage"), 3100) == 3100
-    fw.call(sym("battery_set_voltage"), 3700, 2)
+    fw.call(sym("battery_set_voltage"), 3700, 1)
     assert fw.call(sym("battery_voltage"), 3100) == 3700
     fw.call(sym("battery_set_voltage"), 0, 0)
     assert fw.call(sym("battery_voltage"), 3100) == 3100
