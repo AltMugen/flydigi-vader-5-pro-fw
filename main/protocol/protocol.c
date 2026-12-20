@@ -17,6 +17,7 @@
 #include "protocol/transfer.h"
 #include "protocol/transport.h"
 #include "system/factory.h"
+#include "system/power_state.h"
 #include "system/settings.h"
 #include "system/sleep.h"
 #include "system/status.h"

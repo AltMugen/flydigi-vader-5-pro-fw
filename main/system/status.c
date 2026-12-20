@@ -1,4 +1,5 @@
 #include "system/status.h"
+#include "system/power_state.h"
 #include "system/stage.h"
 
 static DeviceStatus status;

@@ -4,6 +4,7 @@
 #include "protocol/command.h"
 #include "protocol/handlers.h"
 #include "protocol/trace.h"
+#include "system/power_state.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <stddef.h>

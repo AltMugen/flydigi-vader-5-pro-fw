@@ -45,6 +45,5 @@ void status_flags(uint8_t flags);
 void status_extra(uint8_t extra);
 void status_refresh(void);
 uint32_t battery_status(void);
-uint8_t power_state(void);
 
 #endif

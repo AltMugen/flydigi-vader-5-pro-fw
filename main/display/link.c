@@ -8,6 +8,7 @@
 #include "protocol/board.h"
 #include "protocol/companion.h"
 #include "system/device.h"
+#include "system/power_state.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
