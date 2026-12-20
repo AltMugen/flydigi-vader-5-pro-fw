@@ -23,8 +23,6 @@ void request_sleep_update(void);
 void process_power_requests(void);
 
 int resume_pending(void);
-uint8_t power_interlock(void);
-void release_interlock(uint8_t power, uint8_t link);
 void enable_pairing_pin(void);
 void restart_pairing(void);
 void restart_pairing_after(uint32_t ms);

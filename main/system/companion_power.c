@@ -62,7 +62,6 @@ void companion_status(uint8_t charging, uint8_t power, uint8_t link)
     update_power_flags(charging);
     update_pairing(link);
     previous_link = link;
-    release_interlock(power, link);
 }
 
 uint8_t companion_power(void)

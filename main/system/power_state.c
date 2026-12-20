@@ -11,27 +11,16 @@
 
 static uint8_t low_power, previous_power, suspending, switching, waiting_display;
 static uint32_t deadline, display_sequence;
-static uint8_t interlock, was_connected, shutdown_seconds;
+static uint8_t was_connected, shutdown_seconds;
 
 uint8_t power_state(void)
 {
     return low_power;
 }
 
-uint8_t power_interlock(void)
-{
-    return interlock;
-}
-
 void power_idle(void)
 {
     process_power_requests();
-}
-
-void release_interlock(uint8_t power, uint8_t link)
-{
-    if (interlock && !(power & 15) && !link)
-        interlock = 0;
 }
 
 int resume_pending(void)
@@ -72,7 +61,6 @@ void power_init(void)
     waiting_display = 0;
     deadline = 0;
     display_sequence = 0;
-    interlock = 0;
     was_connected = 0;
     status_power(0);
 }
@@ -113,10 +101,10 @@ static inline void check_battery(uint8_t level)
 static inline void update_standby(Inputs *inputs)
 {
     uint8_t inactive = charging_inactive(inputs);
-    uint8_t low = link_state()->battery_low || interlock;
+    uint8_t low = link_state()->battery_low;
     uint8_t cable = link_state()->cable;
     uint8_t connected = device_status()->connected;
-    uint8_t next = low_power_needed(!!interlock, !!cable, !!connected, inactive ^ 1, low) != 0;
+    uint8_t next = low_power_needed(!!cable, !!connected, inactive ^ 1, low) != 0;
     if (previous_power != next) {
         stop_controller(next);
         previous_power = next;
@@ -151,7 +139,7 @@ void power_update(Inputs *inputs)
 
     uint8_t home = inputs ? inputs->controls.buttons.home : 0;
     uint8_t cable = link_state()->cable;
-    uint8_t low = link_state()->battery_low || interlock;
+    uint8_t low = link_state()->battery_low;
     if (cable)
         was_connected = device_status()->connected != 0;
     if (!just_unplugged(was_connected, cable, low)) {

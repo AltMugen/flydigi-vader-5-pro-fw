@@ -16,10 +16,9 @@ uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t low)
     return was_connected && !cable && !low;
 }
 
-uint8_t low_power_needed(uint8_t forced, uint8_t cable, uint8_t connected, uint8_t active,
-                         uint8_t low)
+uint8_t low_power_needed(uint8_t cable, uint8_t connected, uint8_t active, uint8_t low)
 {
-    if (forced || (cable && connected))
+    if (cable && connected)
         return 1;
     return !active && low;
 }

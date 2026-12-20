@@ -109,7 +109,7 @@ static uint8_t link_icon(const LinkState *s)
 static uint8_t board_indicator(void)
 {
     const LinkState *s = link_state();
-    if (power_interlock() || s->startup == 1)
+    if (s->startup == 1)
         return 0;
     if (!s->charging && (s->battery_low || s->cable))
         return 0;
@@ -131,7 +131,7 @@ static uint8_t battery_icon(void)
     uint8_t power = s->battery_low;
     uint8_t remote = companion_power();
     uint8_t level = s->percent & 15;
-    if (!power_interlock() && s->startup != 1 && s->charging && s->transport != 2)
+    if (s->startup != 1 && s->charging && s->transport != 2)
         power = 0;
     else if (remote == 1 || remote == 2)
         power = remote;

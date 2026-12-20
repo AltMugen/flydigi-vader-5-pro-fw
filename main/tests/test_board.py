@@ -100,10 +100,9 @@ def check_icons(fw):
     fw.stub(sym("device_status"), lambda: BUFFER, 0)
     fw.stub(sym("companion_mode"), lambda: companion, 0)
     fw.stub(sym("companion_power"), lambda: remote_power, 0)
-    fw.stub(sym("power_interlock"), lambda: interlock, 0)
     fw.stub(sym("board_display"), display, 1)
     accepted = True
-    remote_power = interlock = 0
+    remote_power = 0
     fw.cpu.mem_write(BUFFER + 10, b"\x01")
     for mode, icon in enumerate((1, 1, 1, 2, 2, 3, 4, 1)):
         for companion in (0, 2):
@@ -134,18 +133,17 @@ def check_icons(fw):
     fw.cpu.mem_write(sym("display_mode"), b"\x01")
     fw.cpu.mem_write(sym("display.c:forced"), b"\x01\x01")
     remote_power = 2
-    for interlock, startup, charging, low, cable, transport, enabled, battery in (
-            (0, 0, 0, 0, 0, 1, 1, 0x26),
-            (1, 0, 1, 0, 0, 1, 0, 0x26),
-            (0, 1, 1, 0, 0, 1, 0, 0x26),
-            (0, 0, 0, 1, 0, 1, 0, 0x26),
-            (0, 0, 0, 0, 1, 1, 0, 0x26),
-            (0, 0, 1, 1, 1, 1, 1, 0x02),
-            (0, 0, 1, 1, 1, 2, 1, 0x26)):
+    for startup, charging, low, cable, transport, enabled, battery in (
+            (0, 0, 0, 0, 1, 1, 0x26),
+            (1, 1, 0, 0, 1, 0, 0x26),
+            (0, 0, 1, 0, 1, 0, 0x26),
+            (0, 0, 0, 1, 1, 0, 0x26),
+            (0, 1, 1, 1, 1, 1, 0x02),
+            (0, 1, 1, 1, 2, 1, 0x26)):
         fw.cpu.mem_write(PACKET, bytes([2, transport, 3, charging, startup, low, cable, 6]))
         fw.call(sym("update_display"), 1)
         assert displays[-1][2:] == bytes([enabled, battery, 1])
-    print("Transport, link and battery icons, power interlock and display retries passed")
+    print("Transport, link and battery icons and display retries passed")
 
 
 def check_poll(fw):
@@ -157,7 +155,6 @@ def check_poll(fw):
     events = []
     fw.stub(sym("link_state"), lambda: PACKET, 0)
     fw.stub(sym("companion_mode"), lambda: companion, 0)
-    fw.stub(sym("power_interlock"), lambda: 0, 0)
     fw.stub(sym("board_exchange"), transfer, 3)
     fw.stub(sym("monitor_sent"), lambda port: events.append(("tx", port)), 1)
     fw.stub(sym("monitor_received"), lambda port: events.append(("rx", port)), 1)
