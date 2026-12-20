@@ -1,29 +1,44 @@
-#include "transfer.h"
-#include "command.h"
-#include "protocol/trace.h"
+#include "protocol/transfer.h"
 #include "base/bytes.h"
+#include "protocol/command.h"
+#include "protocol/trace.h"
+#include <stdbool.h>
 #include <string.h>
 
-enum { CHUNK_SIZE = 24, RETRY_COUNT = 5, RETRY_TIMEOUT = 500, COMMIT_TIMEOUT = 200 };
+enum {
+    CHUNK_SIZE = 24,
+    RETRY_COUNT = 5,     /* times a chunk is sent when the host asks for it again */
+    RETRY_TIMEOUT = 500, /* ticks a transfer stays open after such a request */
+    COMMIT_TIMEOUT = 200 /* ticks it stays open after its last chunk */
+};
 
-typedef struct {
-    uint8_t active, id;
+/* One large reply on its way to the host in chunks. record_reads.c in system/
+ * fills data and starts the transfer; the protocol tick polls a chunk at a
+ * time. */
+static struct {
+    /* Chunks are being sent, or the host may still ask for one again. */
+    bool active;
+    /* The ID of this transfer and of the one before it. IDs run from 1 to 255
+     * and skip 0. */
+    uint8_t id, last_id;
+    /* Bytes of data, the chunks they make and the next chunk to send. */
     uint16_t size, chunks, next;
+    /* A chunk the host asked for again, or -1, and how often it is still
+     * sent. */
     int16_t retry;
     uint8_t repeats;
+    /* Ticks until the transfer ends by itself; 0 while chunks remain. */
     uint16_t timeout;
+    /* Ticks to skip before the next chunk. */
     uint8_t pause;
     uint8_t data[1024];
-} Transfer;
-
-static Transfer transfer;
-static uint8_t next_id = 1;
+} transfer;
 
 static void build_chunk(uint8_t *frame, uint8_t id, uint16_t index, const uint8_t *data,
                         uint8_t length)
 {
     memset(frame, 0, REPORT_SIZE);
-    start_frame(frame, 0x39);
+    start_frame(frame, CMD_TRANSFER_CHUNK);
     frame[3] = 3 + length;
     frame[4] = id;
     put_le16(frame + 5, index);
@@ -41,16 +56,16 @@ uint8_t *transfer_buffer(uint16_t *capacity)
     return transfer.data;
 }
 
-uint8_t transfer_start(uint16_t size, uint8_t *id, uint16_t *chunks)
+TransferStatus transfer_start(uint16_t size, uint8_t *id, uint16_t *chunks)
 {
     if (transfer.active)
-        return 1;
+        return TRANSFER_BUSY;
     if (!size || size > sizeof(transfer.data))
-        return 2;
-    transfer.active = 1;
-    transfer.id = next_id;
-    uint8_t next = next_id + 1;
-    next_id = next ? next : 1;
+        return TRANSFER_BAD_SIZE;
+    transfer.active = true;
+    uint8_t next = transfer.last_id + 1;
+    transfer.id = next ? next : 1;
+    transfer.last_id = transfer.id;
     transfer.size = size;
     transfer.chunks = (uint16_t)(size + CHUNK_SIZE - 1) / CHUNK_SIZE;
     transfer.next = 0;
@@ -62,49 +77,49 @@ uint8_t transfer_start(uint16_t size, uint8_t *id, uint16_t *chunks)
         *id = transfer.id;
     if (chunks)
         *chunks = transfer.chunks;
-    return 0;
+    return TRANSFER_OK;
 }
 
-uint8_t transfer_retry(uint8_t id, uint16_t chunk)
+TransferStatus transfer_retry(uint8_t id, uint16_t chunk)
 {
-    if (transfer.active != 1)
-        return 1;
+    if (!transfer.active)
+        return TRANSFER_NONE;
     if (transfer.id != id)
-        return 2;
+        return TRANSFER_WRONG_ID;
     if (chunk >= transfer.chunks)
-        return 3;
+        return TRANSFER_BAD_CHUNK;
     transfer.retry = (int16_t)chunk;
     transfer.repeats = RETRY_COUNT;
     transfer.timeout = RETRY_TIMEOUT;
-    return 0;
+    return TRANSFER_OK;
 }
 
-uint8_t transfer_abort(uint8_t id)
+TransferStatus transfer_abort(uint8_t id)
 {
     if (!transfer.active)
-        return 1;
+        return TRANSFER_NONE;
     if (transfer.id != id)
-        return 2;
-    transfer.active = 0;
+        return TRANSFER_WRONG_ID;
+    transfer.active = false;
     trace_log("mbx U BlbAb");
-    return 0;
+    return TRANSFER_OK;
 }
 
-uint8_t transfer_commit(uint8_t id)
+TransferStatus transfer_commit(uint8_t id)
 {
-    if (transfer.active != 1)
-        return 1;
+    if (!transfer.active)
+        return TRANSFER_NONE;
     if (transfer.id != id)
-        return 2;
+        return TRANSFER_WRONG_ID;
     transfer.timeout = 0;
-    transfer.active = 0;
+    transfer.active = false;
     trace_log("mbx U BlbCmt id%u", id);
-    return 0;
+    return TRANSFER_OK;
 }
 
-uint8_t transfer_active(void)
+bool transfer_active(void)
 {
-    return transfer.active == 1;
+    return transfer.active;
 }
 
 static uint8_t chunk_length(uint16_t offset)
@@ -117,7 +132,7 @@ uint8_t transfer_poll(uint8_t *frame, uint8_t capacity)
 {
     if (!frame || capacity < REPORT_SIZE)
         return 0;
-    if (transfer.active != 1)
+    if (!transfer.active)
         return 0;
     if (transfer.retry >= 0) {
         uint16_t index = transfer.retry;
@@ -151,8 +166,8 @@ uint8_t transfer_poll(uint8_t *frame, uint8_t capacity)
 
 void transfer_tick(void)
 {
-    if (transfer.active == 1 && transfer.timeout && !--transfer.timeout) {
-        transfer.active = 0;
+    if (transfer.active && transfer.timeout && !--transfer.timeout) {
+        transfer.active = false;
         trace_log("mbx U BlbDone id%u", transfer.id);
     }
 }
