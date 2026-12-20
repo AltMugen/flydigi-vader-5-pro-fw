@@ -14,10 +14,10 @@ enum {
 /* What the host's test commands leave for the next pass of factory_update(),
  * and the pointer the gyro drives while the test runs. */
 static struct {
-    volatile bool pending; /* a command waits in command and argument */
+    bool pending; /* a command waits in command and argument */
     FactoryCommand command;
     uint8_t argument;
-    volatile bool motors; /* strengths wait in left, right, lt and rt */
+    bool motors; /* strengths wait in left, right, lt and rt */
     uint8_t left, right, lt, rt;
     bool mouse; /* the gyro moves the pointer; Menu turns this on and off */
     bool menu;  /* Menu was held on the last pass */
