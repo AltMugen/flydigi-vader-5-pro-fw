@@ -370,11 +370,9 @@ def check_options(fw):
 
 def check_device(fw, values):
     uid = bytes(range(12))
-    events = []
     fw.stub(sym("board_pin_status"), lambda: 3, 0)
     fw.stub(sym("read_uid"), lambda out: fw.cpu.mem_write(out, uid), 1)
     fw.stub(sym("reset_reason"), lambda: 5, 0)
-    fw.stub(sym("record_event"), lambda *args: events.append(args), 3)
     config = fw.call(sym("settings"))
     for model, slot in ((b"", 0), (b"\0", 3), (b"\xff", 4), (b"\x90", 255)):
         values[MODEL] = model
@@ -388,8 +386,7 @@ def check_device(fw, values):
         assert identity[26:46] == b"F5".ljust(20, b"\0")
         assert identity[46:] == bytes([20, 32]) + uid[1:]
         assert fw.cpu.mem_read(config + 1, 1)[0] == (slot if slot < 4 else 0)
-    assert events == [(6, 0, 0)] * 4
-    print("Device identity, firmware version, slot and wake reporting passed")
+    print("Device identity, firmware version and slot passed")
 
 
 def check_calibration(fw, values):

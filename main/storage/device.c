@@ -17,7 +17,6 @@
 #include "protocol/transfer.h"
 #include "system/board.h"
 #include "system/device.h"
-#include "system/events.h"
 #include "system/pairing.h"
 #include "system/power.h"
 #include "system/scheduler.h"
@@ -454,8 +453,9 @@ void device_init(void)
     uint32_t uid[3];
     read_uid(uid);
     memcpy(device.uid, uid, sizeof(uid));
-    if (reset_reason() == RESET_WAKE)
-        record_event(6, 0, 0);
+
+    /* Nothing uses the reason, but reading it clears the wake and reset flags. */
+    (void)reset_reason();
 
     device.main_version[0] = 0x28;
     device.main_version[1] = 0x72;
@@ -776,7 +776,6 @@ static void select_slot(uint8_t source, uint8_t slot)
         trace_log("mbx F SlotErr range");
         return;
     }
-    record_event(8, 0, 0);
     flush_changes();
     if (cache_load(slot)) {
         trace_log("mbx F SlotErr load");

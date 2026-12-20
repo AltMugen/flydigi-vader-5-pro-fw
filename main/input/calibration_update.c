@@ -4,7 +4,6 @@
 #include "mapping/curves.h"
 #include "protocol/log.h"
 #include "protocol/signals.h"
-#include "system/events.h"
 #include "system/settings.h"
 #include "startup/ram_calls.h"
 #include <string.h>
@@ -106,7 +105,6 @@ static inline void end_factory(void)
     calibration.remaining_ms = 0;
     indicate_calibration(0);
     signal_calibration();
-    record_event(6, 0, 0);
     queue_notice("FACT_CAL_END %u", error);
     signal_factory_result(0, error, calibration.coverage, mask, gyro_ok);
 }

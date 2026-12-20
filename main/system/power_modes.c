@@ -1,7 +1,6 @@
 #include "power_modes.h"
 #include "power.h"
 #include "status.h"
-#include "events.h"
 #include "driver/pins.h"
 #include "haptics/motor.h"
 #include "haptics/pulse.h"
@@ -64,6 +63,4 @@ void stop_controller(uint8_t low)
     play_pulse((Pulse){.type = 1});
     stop_effects();
     pins_power_down();
-    if (!link_state()->cable)
-        record_event(7, 1, 0);
 }

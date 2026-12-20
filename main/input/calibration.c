@@ -1,7 +1,6 @@
 #include "calibration.h"
 #include "lighting/indication.h"
 #include "protocol/log.h"
-#include "system/events.h"
 #include "system/settings.h"
 #include <string.h>
 
@@ -42,7 +41,6 @@ void calibration_begin(void)
     calibration.remaining_ms = 60000;
     indicate_calibration(1);
     signal_calibration();
-    record_event(5, 0, 0);
     trace_log("cal enter");
     queue_notice("CAL_BEGIN");
 }
@@ -64,7 +62,6 @@ void calibration_cancel(void)
     calibration.remaining_ms = 0;
     indicate_calibration(0);
     signal_calibration();
-    record_event(6, 0, 0);
     trace_log("cal timeout");
     queue_notice("CAL_TIMEOUT");
 }
@@ -164,7 +161,6 @@ void calibration_finish(void)
     calibration.remaining_ms = 0;
     indicate_calibration(0);
     signal_calibration();
-    record_event(6, 0, 0);
     queue_notice("CAL_END");
 
     int32_t center[4], low[4], high[4];

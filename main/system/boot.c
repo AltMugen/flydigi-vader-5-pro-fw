@@ -1,7 +1,6 @@
 #include "system/boot.h"
 #include "system/board.h"
 #include "system/device.h"
-#include "system/events.h"
 #include "system/factory.h"
 #include "system/power.h"
 #include "system/power_modes.h"
@@ -114,8 +113,6 @@ static void enter_state(void)
         else
             indicate_after(INDICATE_DELAY_MS);
     }
-    record_event(6, 1, 0);
-    record_event(8, 0, 0);
 }
 
 void boot_step(void)

@@ -5,7 +5,6 @@
 #include "log.h"
 #include "input/calibration.h"
 #include "system/device.h"
-#include "system/events.h"
 #include "system/factory.h"
 #include "system/status.h"
 #include <stddef.h>
@@ -57,7 +56,6 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
                 return test_error(reply, 5);
             raw_axes = 0;
             request_calibration_cancel();
-            record_event(14, 0, 0);
             reset_test_mouse();
             set_startup_stage(STAGE_NORMAL);
             trace_log("mbx U FA exit");

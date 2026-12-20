@@ -4,7 +4,6 @@
 #include "driver/delay.h"
 #include "protocol/companion.h"
 #include "protocol/modes.h"
-#include "system/events.h"
 #include "system/power.h"
 #include "system/settings.h"
 #include "system/status.h"
@@ -72,7 +71,6 @@ static void update_companion(const CompanionInput *status)
             link.battery_low = power;
             update_record(0x80, &link, sizeof link, 0);
             status_battery_low(power);
-            record_event(8, 0, 0);
         }
     }
     if (status->valid)
@@ -97,7 +95,6 @@ static void update_battery(Inputs *inputs)
             link.percent = level;
             update_record(0x80, &link, sizeof link, 0);
             status_percent(level);
-            record_event(8, 0, 0);
         }
     } else {
         inputs->battery_level = link_state()->percent;

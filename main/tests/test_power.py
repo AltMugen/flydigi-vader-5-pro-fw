@@ -192,10 +192,8 @@ def check_companion_power(fw):
 
 
 def check_battery(fw):
-    events = []
     sleeps = []
     fw.stub(sym("ticks"), lambda: 0, 0)
-    fw.stub(sym("record_event"), lambda code, value, extra: events.append((code, value)), 3)
     fw.stub(sym("begin_sleep"), sleeps.append, 1)
 
     def second(level):
@@ -209,11 +207,9 @@ def check_battery(fw):
     assert second(3) == 2
     assert second(2) == 3
     assert second(0) == 4
-    assert events == [(12, 1), (12, 1), (13, 5)]
     for count in range(4, -1, -1):
         assert not sleeps
         assert second(0) == 4
-        assert events[-1] == (13, count)
     assert sleeps == [2]
 
     sleeps.clear()
@@ -221,27 +217,8 @@ def check_battery(fw):
     fw.call(sym("companion_status"), 1, 0xf2, 0)
     assert second(0) == 3
     assert second(3) == 2
-    assert events[-2:] == [(12, 1), (12, 0)]
     assert not sleeps
     print("Critical battery countdown, external power and recovery passed")
-
-
-def check_low_warning(fw):
-    events = []
-    fw.stub(sym("record_event"), lambda code, value, extra: events.append((code, value, extra)), 3)
-    link = fw.call(sym("link_state"))
-    fw.cpu.mem_write(link + 5, bytes([1, 1]))
-    for _ in range(201):
-        fw.call(sym("watch_power_input"), BUFFER)
-    fw.cpu.mem_write(link + 6, bytes([0]))
-    for _ in range(200):
-        fw.call(sym("watch_power_input"), BUFFER)
-    assert not events
-    for mask, count in [(4, 1), (4, 1), (0, 1), (4, 2), (6, 3), (2, 3)]:
-        fw.cpu.mem_write(BUFFER + 76, mask.to_bytes(4, "little"))
-        fw.call(sym("watch_power_input"), BUFFER)
-        assert events == [(7, 1, 0)] * count
-    print("Cable suppression, startup delay and rising button edges passed")
 
 
 def check_polling(fw):
@@ -294,7 +271,7 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
     for check in (check_policy, check_boot, check_requests, check_companion_power,
-                  check_battery, check_low_warning, check_polling):
+                  check_battery, check_polling):
         check(Firmware(image))
     for ack in (False, True):
         check_mode_switch(Firmware(image), ack)

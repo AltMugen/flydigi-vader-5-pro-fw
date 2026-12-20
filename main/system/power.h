@@ -12,7 +12,6 @@ void notify_mode_change(uint8_t mode, uint8_t previous, uint8_t current);
 
 uint8_t companion_powered(void);
 uint8_t charging_inactive(const Inputs *inputs);
-void watch_power_input(const Inputs *inputs);
 
 int request_test(uint8_t test);
 void request_reboot(void);

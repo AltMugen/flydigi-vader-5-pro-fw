@@ -26,7 +26,6 @@ def check_boot(fw):
     fw.stub(sym("lights_update"), lambda: events.append("lights"), 0)
     fw.stub(sym("indicate_now"), lambda: events.append("now"), 0)
     fw.stub(sym("indicate_after"), lambda ms: events.append(ms), 1)
-    fw.stub(sym("record_event"), lambda code: events.append(("event", code)), 1)
     fw.stub(sym("watchdog_init"), lambda: events.append("watchdog"), 0)
 
     for flags in itertools.product(range(2), repeat=8):
@@ -52,7 +51,6 @@ def check_boot(fw):
                         expected.append("now")
                     elif charging:
                         expected.append(500)
-                expected.extend([("event", 6), ("event", 8)])
             assert events == expected + ["watchdog"], (flags, state, events)
     print("768 boot and wake paths passed")
 

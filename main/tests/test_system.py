@@ -125,9 +125,11 @@ def check_modes(fw):
 def check_commands(fw):
     actions = []
     hooks = (sym("request_slot"), sym("request_reset"), sym("request_mode"), sym("set_trigger_type"), sym("signal_pairing"), sym("reset_current_pairing"),
-             sym("restart_pairing"), sym("record_event"))
-    for pc, n in zip(hooks, (2, 1, 1, 2, 0, 0, 0, 3)):
+             sym("restart_pairing"))
+    for pc, n in zip(hooks, (2, 1, 1, 2, 0, 0, 0)):
         fw.stub(pc, lambda *a, pc=pc: actions.append((pc, a)), n)
+    traces = []
+    fw.stub(sym("trace_log"), lambda: traces.append(1), 0)
     fw.stub(sym("settings"), lambda: BUFFER + 128, 0)
     fw.stub(sym("link_state"), lambda: BUFFER + 256, 0)
     fw.stub(sym("request_edit"), lambda addr: actions.append(('edit', bytes(fw.cpu.mem_read(addr, 3)))), 1)
@@ -136,6 +138,7 @@ def check_commands(fw):
 
     def run(cmd, *data):
         actions.clear()
+        traces.clear()
         fw.cpu.mem_write(PACKET, bytes(data))
         fw.call(sym("output_command"), cmd, PACKET, len(data))
         return actions[:]
@@ -158,7 +161,7 @@ def check_commands(fw):
             assert run(0x31, 0) == [(hooks[5], ()), (hooks[6], ())]
     fw.cpu.mem_write(BUFFER + 256, bytes(2))
     for left, right in itertools.product(range(7), repeat=2):
-        events = [(hooks[3], (0, left)), (hooks[3], (1, right)), (hooks[7], (15, 0, 0))]
+        events = [(hooks[3], (0, left)), (hooks[3], (1, right))]
         assert run(0x35, left, right) == (events if left < 6 and right < 6 else [])
     for value in range(256):
         assert run(0x34, value) == [('edit', bytes((3, 0, min(100, value))))]
@@ -172,9 +175,10 @@ def check_commands(fw):
     fw.call(sym("set_test_mode"), 1)
     assert fw.call(sym("test_mode")) == 1
     for cmd in (0x31, 0x3f):
-        assert run(cmd, 1) == [(hooks[7], (8, 0, 0))]
-        assert not run(cmd, 1)
-        assert run(cmd, 2) == [(hooks[7], (8, 0, 0))]
+        # A dry run only traces the request, and traces a repeated one once.
+        assert not run(cmd, 1) and traces
+        assert not run(cmd, 1) and not traces
+        assert not run(cmd, 2) and traces
     assert not run(0x35, 2, 3)
     # Dry-run applies to mode, reset and trigger commands only.
     assert run(0x32, 2) == [(hooks[0], (0, 2))]

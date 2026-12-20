@@ -1,7 +1,6 @@
 #include "pairing.h"
 #include "settings.h"
 #include "status.h"
-#include "events.h"
 #include "storage/records.h"
 
 static uint8_t pairing_slot(uint8_t mode)
@@ -90,7 +89,6 @@ void apply_pairing(uint8_t transport, uint8_t state)
     }
     set_transport(transport);
     set_link(state);
-    record_event(8, 0, 0);
 }
 
 uint32_t battery_status(void)

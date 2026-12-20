@@ -1,5 +1,4 @@
 #include "power.h"
-#include "events.h"
 #include "settings.h"
 #include "system/sleep.h"
 #include "sleep_policy.h"
@@ -83,7 +82,6 @@ static inline void check_battery(uint8_t level)
     uint8_t power = power_level();
     if (power == POWER_CRITICAL) {
         if (!companion_powered()) {
-            record_event(13, shutdown_seconds, 0);
             if (!shutdown_seconds) {
                 begin_sleep(SLEEP_BATTERY);
                 return;
@@ -92,7 +90,6 @@ static inline void check_battery(uint8_t level)
         } else {
             shutdown_seconds = 0;
             set_power_level(POWER_LOW);
-            record_event(12, 1, 0);
         }
         return;
     }
@@ -100,8 +97,6 @@ static inline void check_battery(uint8_t level)
         if (!companion_powered()) {
             shutdown_seconds = 5;
             set_power_level(POWER_CRITICAL);
-            record_event(12, 1, 0);
-            record_event(13, shutdown_seconds, 0);
             --shutdown_seconds;
             return;
         }
@@ -110,10 +105,8 @@ static inline void check_battery(uint8_t level)
     }
     if (power == POWER_LOW && level > 2) {
         set_power_level(POWER_ACTIVE);
-        record_event(12, 0, 0);
     } else if (power == POWER_ACTIVE && level <= 2) {
         set_power_level(POWER_LOW);
-        record_event(12, 1, 0);
     }
 }
 
@@ -134,7 +127,6 @@ static inline void update_standby(Inputs *inputs)
 
 void power_update(Inputs *inputs)
 {
-    watch_power_input(inputs);
     process_power_requests();
     if (link_state()->cable && device_status()->connected) {
         was_connected = 1;

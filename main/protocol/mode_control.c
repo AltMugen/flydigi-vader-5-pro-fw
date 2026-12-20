@@ -3,7 +3,6 @@
 #include "signals.h"
 #include "haptics/profile.h"
 #include "storage/records.h"
-#include "system/events.h"
 #include "system/pairing.h"
 #include "system/power.h"
 #include "system/settings.h"
@@ -72,7 +71,6 @@ static void set_mode(const uint8_t *data, uint8_t size)
             mode_valid = 1;
             last_mode = raw;
             trace_log("mbx L Mode raw00 pair dry1");
-            record_event(8, 0, 0);
         } else {
             trace_log("mbx L Mode raw00 pair dry0");
             if (link_state()->mode == 1 || link_state()->mode == 3 || !link_state()->transport) {
@@ -96,7 +94,6 @@ static void set_mode(const uint8_t *data, uint8_t size)
         mode_valid = 1;
         last_mode = raw;
         trace_log("mbx L Mode raw%02X p%u", raw, mode);
-        record_event(8, 0, 0);
     } else {
         trace_log("mbx L Mode raw%02X p%u", raw, mode);
         request_mode(mode);
@@ -113,7 +110,6 @@ static void factory(const uint8_t *data, uint8_t size)
             return;
         last_factory = kind;
         factory_valid = 1;
-        record_event(8, 0, 0);
     }
     trace_log("mbx L Factory kind%u dry%u", kind, dry);
     if (dry)
@@ -193,7 +189,6 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
             if (!dry) {
                 set_trigger_type(0, left);
                 set_trigger_type(1, right);
-                record_event(15, 0, 0);
             }
             return;
         }

@@ -10,7 +10,6 @@
 #include "input/calibration.h"
 #include "mapping/mapping.h"
 #include "storage/current.h"
-#include "system/events.h"
 #include "system/power.h"
 #include "system/settings.h"
 #include "system/status.h"
@@ -106,7 +105,6 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
         default:
             return UNKNOWN;
     }
-    record_event(op, value, detail);
     return 0;
 }
 

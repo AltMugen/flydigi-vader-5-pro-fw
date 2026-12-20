@@ -2,7 +2,6 @@
 #include "scheduler.h"
 #include "power_modes.h"
 #include "power.h"
-#include "events.h"
 #include "status.h"
 #include "driver/pins.h"
 #include "haptics/motor.h"
@@ -58,7 +57,6 @@ void sequence_update(Inputs *inputs)
             const PowerMode *mode = power_mode(index);
             if (index == MODE_WAKE) {
                 if (!notified) {
-                    record_event(11, 0, 0);
                     notified = 1;
                     wake_delay = 0;
                     break;
@@ -74,8 +72,6 @@ void sequence_update(Inputs *inputs)
                 if (mode->enter)
                     mode->enter();
             }
-            if (index != MODE_WAKE)
-                record_event(11, 0, 0);
             set_sequence_stage(SEQ_WAIT);
             break;
         }

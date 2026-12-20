@@ -4,7 +4,6 @@
 #include "lighting/display.h"
 #include "protocol/log.h"
 #include "protocol/signals.h"
-#include "system/events.h"
 #include "system/pairing.h"
 #include "system/power.h"
 #include "system/settings.h"
@@ -45,15 +44,11 @@ static void home_sleep(void)
 static void home_long(void)
 {
     trace_log("[COMBO] HOME long press\r\n");
-    record_event(1, 2, 0);
-    record_event(15, 0, 0);
 }
 
 static void home_short(void)
 {
     trace_log("[COMBO] HOME short press\r\n");
-    record_event(1, 1, 0);
-    record_event(16, 0, 0);
 }
 
 static void request_turbo(uint8_t button, bool extra)
