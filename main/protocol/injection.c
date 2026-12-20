@@ -539,60 +539,54 @@ static uint8_t inject_power(uint8_t op, const DiagnosticCall *call)
     }
 }
 
-/* An indication is sent together with the IndicationMode that brings it up in
- * display/indication.c. */
+/* The operations of INJECT_STATUS up to OP_CLEAR_INDICATION: each records
+ * the IndicationMode that brings its indication up in display/indication.c,
+ * if it has one, and then calls it. */
+static const struct {
+    uint8_t op;
+    IndicationMode extra; /* IND_UNSET when nothing is recorded */
+    void (*indicate)(void);
+} indications[] = {
+    {OP_INDICATE_SCAN, IND_CHARGING, indicate_scan},
+    {OP_INDICATE_PAIRING, IND_DOCK_CHARGING, indicate_pairing},
+    {OP_INDICATE_DISCONNECTED, IND_IDLE, indicate_disconnected},
+    {OP_INDICATE_CONNECTED, IND_DOCK_CONNECTED, indicate_connected},
+    {OP_POST_LINK_READY, IND_UNSET, post_link_ready},
+    {OP_INDICATE_LINK, IND_DOCK_CONNECTED, indicate_link},
+    {OP_REFRESH_INDICATION, IND_DOCK_CHARGING, refresh_indication},
+    {OP_CLEAR_INDICATION, IND_UNSET, clear_indication},
+};
+
+/* The operations of INJECT_STATUS that show one mode in place of the
+ * indication. */
+static const struct {
+    uint8_t op;
+    DisplayMode mode;
+} display_overrides[] = {
+    {OP_SHOW_OFF, DISPLAY_OFF},
+    {OP_SHOW_TRANSITION, DISPLAY_TRANSITION},
+    {OP_SHOW_PROFILE, DISPLAY_PROFILE},
+    {OP_SHOW_DOCK, DISPLAY_DOCK},
+    {OP_SHOW_CALIBRATION, DISPLAY_CALIBRATION},
+};
+
 static uint8_t inject_status(uint8_t op, const DiagnosticCall *call)
 {
-    switch (op) {
-        case OP_INDICATE_SCAN:
-            status_extra(IND_CHARGING);
-            indicate_scan();
-            break;
-        case OP_INDICATE_PAIRING:
-            status_extra(IND_DOCK_CHARGING);
-            indicate_pairing();
-            break;
-        case OP_INDICATE_DISCONNECTED:
-            status_extra(IND_IDLE);
-            indicate_disconnected();
-            break;
-        case OP_INDICATE_CONNECTED:
-            status_extra(IND_DOCK_CONNECTED);
-            indicate_connected();
-            break;
-        case OP_POST_LINK_READY:
-            post_link_ready();
-            break;
-        case OP_INDICATE_LINK:
-            status_extra(IND_DOCK_CONNECTED);
-            indicate_link();
-            break;
-        case OP_REFRESH_INDICATION:
-            status_extra(IND_DOCK_CHARGING);
-            refresh_indication();
-            break;
-        case OP_CLEAR_INDICATION:
-            clear_indication();
-            break;
-        case OP_SHOW_OFF:
-            override_indication(DISPLAY_OFF);
-            break;
-        case OP_SHOW_TRANSITION:
-            override_indication(DISPLAY_TRANSITION);
-            break;
-        case OP_SHOW_PROFILE:
-            override_indication(DISPLAY_PROFILE);
-            break;
-        case OP_SHOW_DOCK:
-            override_indication(DISPLAY_DOCK);
-            break;
-        case OP_SHOW_CALIBRATION:
-            override_indication(DISPLAY_CALIBRATION);
-            break;
-        default:
-            return DIAGNOSTIC_UNKNOWN;
+    for (unsigned i = 0; i < ARRAY_SIZE(indications); ++i) {
+        if (indications[i].op == op) {
+            if (indications[i].extra != IND_UNSET)
+                status_extra(indications[i].extra);
+            indications[i].indicate();
+            return 0;
+        }
     }
-    return 0;
+    for (unsigned i = 0; i < ARRAY_SIZE(display_overrides); ++i) {
+        if (display_overrides[i].op == op) {
+            override_indication(display_overrides[i].mode);
+            return 0;
+        }
+    }
+    return DIAGNOSTIC_UNKNOWN;
 }
 
 static const InjectionGroup injections[] = {
