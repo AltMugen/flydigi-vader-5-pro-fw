@@ -1,4 +1,5 @@
 #include "haptics/channels.h"
+#include "haptics/required.h"
 #include "haptics/stream.h"
 #include "haptics/units.h"
 #include "base/util.h"

@@ -2,6 +2,7 @@
 #include "haptics/channels.h"
 #include "haptics/haptics.h"
 #include "haptics/notify.h"
+#include "haptics/required.h"
 #include "haptics/stats.h"
 #include "haptics/stream.h"
 #include "haptics/units.h"

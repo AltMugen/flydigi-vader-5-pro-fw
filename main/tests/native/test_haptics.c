@@ -7,6 +7,7 @@
 #include "haptics/motor.h"
 #include "haptics/profile.h"
 #include "haptics/pulse.h"
+#include "haptics/required.h"
 #include "profile/defaults.h"
 #include <assert.h>
 #include <stdio.h>
