@@ -41,34 +41,50 @@ _Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
     /* Slopes are scaled by 1000. Border directions can match two sectors. */
     int slope = ax ? ay * 1000 / ax : 10000;
     switch (mode) {
-    default:
-        switch (sector) {
-        case 0: return y > 0 && slope >= 1000;
-        case 1: return y <= 0 && slope >= 1000;
-        case 2: return x <= 0 && slope <= 1000;
-        case 3: return x > 0 && slope <= 1000;
-        }
-        break;
-    case 1:
-        switch (sector) {
-        case 0: return y > 0 && slope >= 2356;
-        case 1: return y <= 0 && slope >= 2356;
-        case 2: return x <= 0 && slope <= 404;
-        case 3: return x > 0 && slope <= 404;
-        case 4: return x <= 0 && y > 0 && slope >= 404 && slope <= 2356;
-        case 5: return x > 0 && y > 0 && slope >= 404 && slope <= 2356;
-        case 6: return x <= 0 && y <= 0 && slope >= 404 && slope <= 2356;
-        case 7: return x > 0 && y <= 0 && slope >= 404 && slope <= 2356;
-        }
-        break;
-    case 2:
-        switch (sector) {
-        case 0: return y > 0 && slope >= 404;
-        case 1: return y <= 0 && slope >= 404;
-        case 2: return x <= 0 && slope <= 2356;
-        case 3: return x > 0 && slope <= 2356;
-        }
-        break;
+        default:
+            switch (sector) {
+                case 0:
+                    return y > 0 && slope >= 1000;
+                case 1:
+                    return y <= 0 && slope >= 1000;
+                case 2:
+                    return x <= 0 && slope <= 1000;
+                case 3:
+                    return x > 0 && slope <= 1000;
+            }
+            break;
+        case 1:
+            switch (sector) {
+                case 0:
+                    return y > 0 && slope >= 2356;
+                case 1:
+                    return y <= 0 && slope >= 2356;
+                case 2:
+                    return x <= 0 && slope <= 404;
+                case 3:
+                    return x > 0 && slope <= 404;
+                case 4:
+                    return x <= 0 && y > 0 && slope >= 404 && slope <= 2356;
+                case 5:
+                    return x > 0 && y > 0 && slope >= 404 && slope <= 2356;
+                case 6:
+                    return x <= 0 && y <= 0 && slope >= 404 && slope <= 2356;
+                case 7:
+                    return x > 0 && y <= 0 && slope >= 404 && slope <= 2356;
+            }
+            break;
+        case 2:
+            switch (sector) {
+                case 0:
+                    return y > 0 && slope >= 404;
+                case 1:
+                    return y <= 0 && slope >= 404;
+                case 2:
+                    return x <= 0 && slope <= 2356;
+                case 3:
+                    return x > 0 && slope <= 2356;
+            }
+            break;
     }
     return 0;
 }

@@ -7,10 +7,14 @@
 static uint8_t pairing_slot(uint8_t mode)
 {
     switch (mode) {
-    case 2: return 0;
-    case 5: return 1;
-    case 6: return 2;
-    default: return 0xff;
+        case 2:
+            return 0;
+        case 5:
+            return 1;
+        case 6:
+            return 2;
+        default:
+            return 0xff;
     }
 }
 
@@ -38,13 +42,9 @@ void init_pairing(void)
     set_link(0);
 }
 
-void pairing_start(void)
-{
-}
+void pairing_start(void) {}
 
-void pairing_tick(void)
-{
-}
+void pairing_tick(void) {}
 
 uint8_t mode_pairing(uint8_t mode)
 {

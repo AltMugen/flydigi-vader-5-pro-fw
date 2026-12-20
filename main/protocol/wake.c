@@ -10,8 +10,8 @@ uint8_t wake_checksum(const uint8_t *data, uint16_t size)
 }
 
 /* The optional peripheral is stubbed out in this build. */
-void wake_exchange(const uint8_t *request, uint8_t size, uint8_t *reply,
-                   uint8_t capacity, uint32_t timeout)
+void wake_exchange(const uint8_t *request, uint8_t size, uint8_t *reply, uint8_t capacity,
+                   uint32_t timeout)
 {
     if (reply && capacity)
         memset(reply, 0, capacity);

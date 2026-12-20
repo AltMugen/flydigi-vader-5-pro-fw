@@ -96,8 +96,8 @@ static inline bool entering(bool previous, bool current)
     return !previous && current;
 }
 
-void update_stick_zones(const StickZones *zones, int16_t x, int16_t y,
-                        uint16_t *previous, MappingRuntime *rt, uint16_t *active)
+void update_stick_zones(const StickZones *zones, int16_t x, int16_t y, uint16_t *previous,
+                        MappingRuntime *rt, uint16_t *active)
 {
     uint8_t base = previous == &rt->zones.sticks[0] ? 8 : 16;
     uint8_t radius = zone_threshold(axis_ratio(x, y), *previous, 5, 255);

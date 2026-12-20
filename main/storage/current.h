@@ -4,8 +4,14 @@
 #include <stdint.h>
 
 typedef enum {
-    CURRENT_LINK, CURRENT_SETTINGS, CURRENT_DEVICE, CURRENT_STICKS,
-    CURRENT_LIGHTING, CURRENT_MAPPING, CURRENT_HAPTICS, CURRENT_GYRO
+    CURRENT_LINK,
+    CURRENT_SETTINGS,
+    CURRENT_DEVICE,
+    CURRENT_STICKS,
+    CURRENT_LIGHTING,
+    CURRENT_MAPPING,
+    CURRENT_HAPTICS,
+    CURRENT_GYRO
 } CurrentRecord;
 
 uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity);

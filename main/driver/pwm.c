@@ -5,8 +5,7 @@
 static RCC_ClocksTypeDef clocks;
 PwmBuffers pwm_buffers;
 
-static inline void pwm_base(TIM_TypeDef *timer, TIM_TimeBaseInitTypeDef *config,
-                            uint32_t frequency)
+static inline void pwm_base(TIM_TypeDef *timer, TIM_TimeBaseInitTypeDef *config, uint32_t frequency)
 {
     TIM_TimeBaseStructInit(config);
     RCC_GetClocksFreq(&clocks);
@@ -88,50 +87,50 @@ void pwm_tim4_init(uint32_t frequency)
 void pwm_stop(uint8_t channel)
 {
     switch (channel) {
-    case 0:
-        TIM_CCxCmd(TIM4, TIM_Channel_3, TIM_CCx_Disable);
-        TIM4->CCR3 = 0;
-        GPIO_ResetBits(GPIOB, GPIO_Pin_8);
-        break;
-    case 1:
-        TIM_CCxCmd(TIM4, TIM_Channel_1, TIM_CCx_Disable);
-        TIM4->CCR1 = 0;
-        GPIO_ResetBits(GPIOB, GPIO_Pin_6);
-        break;
-    case 2:
-        TIM1->CCR1 = TIM1->ARR + 1;
-        break;
-    case 3:
-        TIM1->CCR3 = 0;
-        break;
+        case 0:
+            TIM_CCxCmd(TIM4, TIM_Channel_3, TIM_CCx_Disable);
+            TIM4->CCR3 = 0;
+            GPIO_ResetBits(GPIOB, GPIO_Pin_8);
+            break;
+        case 1:
+            TIM_CCxCmd(TIM4, TIM_Channel_1, TIM_CCx_Disable);
+            TIM4->CCR1 = 0;
+            GPIO_ResetBits(GPIOB, GPIO_Pin_6);
+            break;
+        case 2:
+            TIM1->CCR1 = TIM1->ARR + 1;
+            break;
+        case 3:
+            TIM1->CCR3 = 0;
+            break;
     }
 }
 
 void pwm_start(uint8_t channel, uint16_t frequency, uint16_t duty)
 {
     switch (channel) {
-    case 0:
-        if (duty > 255)
-            duty = 255;
-        TIM4->CCR3 = (uint32_t)TIM4->ARR * duty / 255;
-        TIM_CCxCmd(TIM4, TIM_Channel_3, TIM_CCx_Enable);
-        break;
-    case 1:
-        if (duty > 255)
-            duty = 255;
-        TIM4->CCR1 = (uint32_t)TIM4->ARR * duty / 255;
-        TIM_CCxCmd(TIM4, TIM_Channel_1, TIM_CCx_Enable);
-        break;
-    case 2:
-        duty = duty > 255 ? 0 : 255 - duty;
-        TIM1->CCR1 = (uint32_t)TIM1->ARR * duty / 255;
-        TIM_Cmd(TIM1, ENABLE);
-        break;
-    case 3:
-        if (duty > 255)
-            duty = 255;
-        TIM1->CCR3 = (uint32_t)TIM1->ARR * duty / 255;
-        TIM_Cmd(TIM1, ENABLE);
-        break;
+        case 0:
+            if (duty > 255)
+                duty = 255;
+            TIM4->CCR3 = (uint32_t)TIM4->ARR * duty / 255;
+            TIM_CCxCmd(TIM4, TIM_Channel_3, TIM_CCx_Enable);
+            break;
+        case 1:
+            if (duty > 255)
+                duty = 255;
+            TIM4->CCR1 = (uint32_t)TIM4->ARR * duty / 255;
+            TIM_CCxCmd(TIM4, TIM_Channel_1, TIM_CCx_Enable);
+            break;
+        case 2:
+            duty = duty > 255 ? 0 : 255 - duty;
+            TIM1->CCR1 = (uint32_t)TIM1->ARR * duty / 255;
+            TIM_Cmd(TIM1, ENABLE);
+            break;
+        case 3:
+            if (duty > 255)
+                duty = 255;
+            TIM1->CCR3 = (uint32_t)TIM1->ARR * duty / 255;
+            TIM_Cmd(TIM1, ENABLE);
+            break;
     }
 }

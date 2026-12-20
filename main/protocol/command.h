@@ -3,11 +3,7 @@
 
 #include <stdint.h>
 
-enum {
-    REPORT_SIZE = 32,
-    MAX_REQUEST = 27,
-    MAX_REPLY = 26
-};
+enum { REPORT_SIZE = 32, MAX_REQUEST = 27, MAX_REPLY = 26 };
 
 static inline uint8_t frame_checksum(const uint8_t *frame)
 {

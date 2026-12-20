@@ -52,8 +52,8 @@ static bool read_direction(uint8_t first, int x, int y, uint8_t *direction)
     return false;
 }
 
-int xmul_binding(const uint8_t *data, unsigned size, uint8_t source,
-                 Binding *binding, uint8_t *target)
+int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *binding,
+                 uint8_t *target)
 {
     if (!data || !binding || source >= KEY_COUNT)
         return BAD_ARGUMENT;
@@ -152,8 +152,8 @@ int xmul_set_grip(uint8_t *data, unsigned *size, unsigned limit, uint8_t level)
     return edit_curves(data, size, limit, 8, 9, 1, level, level);
 }
 
-int xmul_set_button(uint8_t *data, unsigned *size, unsigned limit,
-                    uint8_t source, uint8_t target, uint8_t flags)
+int xmul_set_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t target,
+                    uint8_t flags)
 {
     return edit_binding(data, size, limit, source, EDIT_BUTTON, target, flags);
 }

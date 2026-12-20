@@ -72,9 +72,7 @@ uint8_t startup_stage(void)
     return stage;
 }
 
-void scheduler_init(void)
-{
-}
+void scheduler_init(void) {}
 
 void scheduler_bind(void)
 {
@@ -93,15 +91,15 @@ static void apply_stage(uint8_t old, uint8_t now)
     if (old == STAGE_SEQUENCE && now != STAGE_SEQUENCE)
         sequence_end();
     switch (now) {
-    case STAGE_NORMAL:
-        power_normal();
-        break;
-    case STAGE_SEQUENCE:
-        sequence_begin(power_sequence);
-        break;
-    case STAGE_FACTORY:
-        test_begin();
-        break;
+        case STAGE_NORMAL:
+            power_normal();
+            break;
+        case STAGE_SEQUENCE:
+            sequence_begin(power_sequence);
+            break;
+        case STAGE_FACTORY:
+            test_begin();
+            break;
     }
     previous_stage = stage;
 }
@@ -129,63 +127,63 @@ void scheduler_step(void)
         }
 
         switch (current_state()) {
-        case STATE_BOOT:
-            device_update(&inputs);
-            break;
-        case STATE_FACTORY:
-            process_inputs(&inputs);
-            calibration_update(elapsed, &inputs);
-            shortcuts_update(elapsed, &inputs);
-            test_update(elapsed, &inputs);
-            save_inputs(&inputs);
-            protocol_update(&inputs);
-            haptics_update(&inputs, elapsed);
-            indication_update(elapsed);
-            reports_update(elapsed);
-            device_update(&inputs);
-            power_update(&inputs);
-            boot_poll();
-            break;
-        case STATE_SEQUENCE: {
-            device_update(&inputs);
-            power_update(&inputs);
-            sequence_update(&inputs);
-            uint8_t outputs = sequence_outputs();
-            if (outputs & 2) {
+            case STATE_BOOT:
+                device_update(&inputs);
+                break;
+            case STATE_FACTORY:
+                process_inputs(&inputs);
+                calibration_update(elapsed, &inputs);
+                shortcuts_update(elapsed, &inputs);
+                test_update(elapsed, &inputs);
+                save_inputs(&inputs);
                 protocol_update(&inputs);
+                haptics_update(&inputs, elapsed);
+                indication_update(elapsed);
                 reports_update(elapsed);
+                device_update(&inputs);
+                power_update(&inputs);
+                boot_poll();
+                break;
+            case STATE_SEQUENCE: {
+                device_update(&inputs);
+                power_update(&inputs);
+                sequence_update(&inputs);
+                uint8_t outputs = sequence_outputs();
+                if (outputs & 2) {
+                    protocol_update(&inputs);
+                    reports_update(elapsed);
+                }
+                if (outputs & 8)
+                    reports_update(elapsed);
+                if (outputs & 4)
+                    companion_reports_update(&inputs);
+                break;
             }
-            if (outputs & 8)
-                reports_update(elapsed);
-            if (outputs & 4)
-                companion_reports_update(&inputs);
-            break;
-        }
-        case STATE_SLEEP:
-            process_inputs(&inputs);
-            save_inputs(&inputs);
-            device_update(&inputs);
-            power_update(&inputs);
-            feedback_update(elapsed);
-            indication_update(elapsed);
-            break;
-        case STATE_READY:
-            power_idle();
-            break;
-        case STATE_RUN:
-            run_gamepad(elapsed, 0, 0);
-            break;
-        case STATE_RUN_ALT:
-            run_gamepad(elapsed, 0, 0);
-            break;
-        case STATE_COMPANION:
-            run_gamepad(elapsed, 1, 0);
-            break;
-        case STATE_RAW:
-            run_gamepad(elapsed, 1, 1);
-            break;
-        default:
-            break;
+            case STATE_SLEEP:
+                process_inputs(&inputs);
+                save_inputs(&inputs);
+                device_update(&inputs);
+                power_update(&inputs);
+                feedback_update(elapsed);
+                indication_update(elapsed);
+                break;
+            case STATE_READY:
+                power_idle();
+                break;
+            case STATE_RUN:
+                run_gamepad(elapsed, 0, 0);
+                break;
+            case STATE_RUN_ALT:
+                run_gamepad(elapsed, 0, 0);
+                break;
+            case STATE_COMPANION:
+                run_gamepad(elapsed, 1, 0);
+                break;
+            case STATE_RAW:
+                run_gamepad(elapsed, 1, 1);
+                break;
+            default:
+                break;
         }
     }
 

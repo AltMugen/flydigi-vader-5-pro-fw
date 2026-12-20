@@ -16,9 +16,7 @@ void hid_set_address(void)
     usb_state = ADDRESSED;
 }
 
-void hid_status_out(void)
-{
-}
+void hid_status_out(void) {}
 
 UsbResult hid_data_setup(uint8_t request)
 {
@@ -31,19 +29,19 @@ UsbResult hid_data_setup(uint8_t request)
             copy = hid_get_descriptor;
     } else if (recipient == (USB_CLASS | USB_INTERFACE)) {
         switch (request) {
-        case GET_REPORT: {
-            uint8_t id = usb_device->value.low;
-            if (id >= 1 && id <= 3) {
-                uint8_t index = 2 * id - 1;
-                hid_features[index](hid_report_buffer + 1);
-                copy = hid_get_report;
+            case GET_REPORT: {
+                uint8_t id = usb_device->value.low;
+                if (id >= 1 && id <= 3) {
+                    uint8_t index = 2 * id - 1;
+                    hid_features[index](hid_report_buffer + 1);
+                    copy = hid_get_report;
+                }
+                break;
             }
-            break;
-        }
-        case SET_REPORT:
-            hid_pending_request = SET_REPORT;
-            copy = hid_set_report;
-            break;
+            case SET_REPORT:
+                hid_pending_request = SET_REPORT;
+                copy = hid_set_report;
+                break;
         }
     }
     if (!copy)

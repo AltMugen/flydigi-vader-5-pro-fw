@@ -61,47 +61,47 @@ void usb_resume(uint8_t event)
     if (event != RESUME_TICK)
         resume.state = event;
     switch (resume.state) {
-    case RESUME_EXTERNAL:
-        if (!remote_wakeup) {
+        case RESUME_EXTERNAL:
+            if (!remote_wakeup) {
+                leave_suspend();
+                resume.state = RESUME_OFF;
+            } else {
+                resume.state = RESUME_SIGNAL;
+            }
+            break;
+        case RESUME_INTERNAL:
             leave_suspend();
-            resume.state = RESUME_OFF;
-        } else {
-            resume.state = RESUME_SIGNAL;
-        }
-        break;
-    case RESUME_INTERNAL:
-        leave_suspend();
-        resume.state = RESUME_START;
-        remote_wakeup = 1;
-        break;
-    case RESUME_DELAYED:
-        resume.ticks = 2;
-        resume.state = RESUME_WAIT;
-        break;
-    case RESUME_WAIT:
-        --resume.ticks;
-        if (!resume.ticks)
             resume.state = RESUME_START;
-        break;
-    case RESUME_START:
-        control = USB_CONTROL;
-        control |= USB_RESUME;
-        USB_CONTROL = control;
-        resume.state = RESUME_SIGNAL;
-        resume.ticks = 10;
-        break;
-    case RESUME_SIGNAL:
-        --resume.ticks;
-        if (!resume.ticks) {
+            remote_wakeup = 1;
+            break;
+        case RESUME_DELAYED:
+            resume.ticks = 2;
+            resume.state = RESUME_WAIT;
+            break;
+        case RESUME_WAIT:
+            --resume.ticks;
+            if (!resume.ticks)
+                resume.state = RESUME_START;
+            break;
+        case RESUME_START:
             control = USB_CONTROL;
-            control &= ~USB_RESUME;
+            control |= USB_RESUME;
             USB_CONTROL = control;
+            resume.state = RESUME_SIGNAL;
+            resume.ticks = 10;
+            break;
+        case RESUME_SIGNAL:
+            --resume.ticks;
+            if (!resume.ticks) {
+                control = USB_CONTROL;
+                control &= ~USB_RESUME;
+                USB_CONTROL = control;
+                resume.state = RESUME_OFF;
+                remote_wakeup = 0;
+            }
+            break;
+        default:
             resume.state = RESUME_OFF;
-            remote_wakeup = 0;
-        }
-        break;
-    default:
-        resume.state = RESUME_OFF;
-        break;
+            break;
     }
 }

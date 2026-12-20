@@ -22,35 +22,35 @@ static uint8_t tilt_previous[2], tilt_latched[2];
 static bool validate_action(const uint8_t *action, uint8_t *used, uint8_t layers, bool zone)
 {
     switch (action[0]) {
-    case ACTION_BUTTON:
-        return action[1] < 14;
-    case ACTION_KEY:
-        return action[1] != UINT8_MAX || action[2] != 0;
-    case ACTION_MOUSE:
-        return action[1] < 8;
-    case ACTION_TURBO: {
-        if (action[1] >= 14)
+        case ACTION_BUTTON:
+            return action[1] < 14;
+        case ACTION_KEY:
+            return action[1] != UINT8_MAX || action[2] != 0;
+        case ACTION_MOUSE:
+            return action[1] < 8;
+        case ACTION_TURBO: {
+            if (action[1] >= 14)
+                return 0;
+            uint16_t interval = read_u16(action + 2);
+            return interval && interval <= UINT16_MAX / 10;
+        }
+        case ACTION_SHIFT:
+        case ACTION_LAYER:
+            return !zone && action[1] < layers;
+        case ACTION_MACRO:
+            used[action[1] >> 3] |= 1u << (action[1] & 7);
+            return 1;
+        case ACTION_MEDIA:
+        case ACTION_MOVE:
+        case ACTION_SCROLL:
+        case ACTION_LEFT_STICK:
+        case ACTION_RIGHT_STICK:
+        case ACTION_LEFT_TRIGGER:
+        case ACTION_RIGHT_TRIGGER:
+        case ACTION_MOTION:
+            return 1;
+        default:
             return 0;
-        uint16_t interval = read_u16(action + 2);
-        return interval && interval <= UINT16_MAX / 10;
-    }
-    case ACTION_SHIFT:
-    case ACTION_LAYER:
-        return !zone && action[1] < layers;
-    case ACTION_MACRO:
-        used[action[1] >> 3] |= 1u << (action[1] & 7);
-        return 1;
-    case ACTION_MEDIA:
-    case ACTION_MOVE:
-    case ACTION_SCROLL:
-    case ACTION_LEFT_STICK:
-    case ACTION_RIGHT_STICK:
-    case ACTION_LEFT_TRIGGER:
-    case ACTION_RIGHT_TRIGGER:
-    case ACTION_MOTION:
-        return 1;
-    default:
-        return 0;
     }
 }
 
@@ -70,8 +70,7 @@ static int read_zone_flag(const uint8_t *data, uint32_t pos, uint32_t size)
  * loading any bindings. Macro IDs are bytes, including sparse IDs above 15. */
 int validate_actions(const uint8_t *data, uint32_t size)
 {
-    if (size < XMUL_LAYERS || data[8] != 1 ||
-        !data[XMUL_GLOBAL] || data[XMUL_GLOBAL] > 4)
+    if (size < XMUL_LAYERS || data[8] != 1 || !data[XMUL_GLOBAL] || data[XMUL_GLOBAL] > 4)
         return 0;
 
     /* Wire steps have one event byte, an action and a 16-bit timestamp. */
@@ -135,8 +134,8 @@ int validate_actions(const uint8_t *data, uint32_t size)
                 previous = time;
 
                 uint8_t type = data[pos + 1];
-                if (type == ACTION_MACRO || type == ACTION_TURBO ||
-                    type == ACTION_SHIFT || type == ACTION_LAYER)
+                if (type == ACTION_MACRO || type == ACTION_TURBO || type == ACTION_SHIFT ||
+                    type == ACTION_LAYER)
                     return 0;
                 pos += step_bytes;
             }
@@ -242,8 +241,8 @@ static int32_t scale_gyro(const MappingInput *input, uint8_t axis, uint8_t inver
     return negative != invert ? -result : result;
 }
 
-int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size,
-                       uint32_t version, uint8_t layers)
+int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint32_t version,
+                       uint8_t layers)
 {
     MotionMapping config = {0};
     if (version >= 10) {
@@ -264,8 +263,8 @@ int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size,
                 break;
             }
             if (tag == TILT_TO_STICK) {
-                if (tilt || length != 18 || item[0] > 2 || item[1] > 2 ||
-                    item[2] > 1 || item[3] > 3)
+                if (tilt || length != 18 || item[0] > 2 || item[1] > 2 || item[2] > 1 ||
+                    item[3] > 3)
                     return 0;
                 config.axis_x = item[0];
                 config.axis_y = item[1];
@@ -297,8 +296,8 @@ int load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size,
                 config.exclusive = item[1];
                 mouse = 1;
             } else if (tag == LAYER_MASK) {
-                if (length != 3 || item[0] >= layers || item[0] >= 4 ||
-                    item[1] > 15 || (item[2] & ~item[1]) || seen[item[0]]++)
+                if (length != 3 || item[0] >= layers || item[0] >= 4 || item[1] > 15 ||
+                    (item[2] & ~item[1]) || seen[item[0]]++)
                     return 0;
                 config.suppressed[item[0]] = item[2];
             }
@@ -422,8 +421,8 @@ static bool tilt_active(const MappingInput *input)
 
 /* Mouse speed uses eight fractional bits. Keep the sub-pixel remainder
  * between frames and discard it when the stick enters the dead zone. */
-static int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius,
-                                uint32_t elapsed, int64_t *remainder)
+static int32_t integrate_motion(int axis, uint32_t speed, uint32_t radius, uint32_t elapsed,
+                                int64_t *remainder)
 {
     const int units_per_pixel = 1000 * 256;
     int64_t velocity = (int64_t)axis * speed / radius;

@@ -3,12 +3,7 @@
 #include "startup/ram_calls.h"
 #include <string.h>
 
-enum {
-    SAMPLE_MS = 4,
-    SKIP_SAMPLES = 50,
-    STARTUP_SAMPLES = 50,
-    STABLE_MS = 3000
-};
+enum { SAMPLE_MS = 4, SKIP_SAMPLES = 50, STARTUP_SAMPLES = 50, STABLE_MS = 3000 };
 
 static inline void clear_axes(int16_t *output)
 {
@@ -111,7 +106,7 @@ static inline void track_bias(GyroCalibration *gyro, const int16_t *raw, uint16_
 }
 
 RAM_CODE void gyro_process(GyroCalibration *gyro, const int16_t *raw, const int16_t *accel,
-                  int16_t *filtered, int16_t *out_accel, uint16_t ms)
+                           int16_t *filtered, int16_t *out_accel, uint16_t ms)
 {
     if (!gyro || !raw || !accel) {
         clear_axes(filtered);

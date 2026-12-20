@@ -40,35 +40,35 @@ int update_edge(ButtonState *button, uint32_t time)
     int down = button->down;
     uint8_t changed = 0;
     switch (button->edge) {
-    case EDGE_IDLE:
-        if (!down)
-            break;
-        button->edge = EDGE_PRESS;
-        button->since = time;
-        changed = 1;
-        break;
-    case EDGE_PRESS:
-        if (down)
-            button->edge = EDGE_DOWN;
-        else
-            button->edge = EDGE_RELEASE;
-        return 1;
-    case EDGE_DOWN:
-        if (down)
-            break;
-        button->edge = EDGE_RELEASE;
-        changed = 1;
-        break;
-    case EDGE_RELEASE:
-        if (down) {
+        case EDGE_IDLE:
+            if (!down)
+                break;
             button->edge = EDGE_PRESS;
             button->since = time;
-        } else {
-            button->edge = EDGE_IDLE;
-        }
-        return 1;
-    default:
-        break;
+            changed = 1;
+            break;
+        case EDGE_PRESS:
+            if (down)
+                button->edge = EDGE_DOWN;
+            else
+                button->edge = EDGE_RELEASE;
+            return 1;
+        case EDGE_DOWN:
+            if (down)
+                break;
+            button->edge = EDGE_RELEASE;
+            changed = 1;
+            break;
+        case EDGE_RELEASE:
+            if (down) {
+                button->edge = EDGE_PRESS;
+                button->since = time;
+            } else {
+                button->edge = EDGE_IDLE;
+            }
+            return 1;
+        default:
+            break;
     }
     return changed;
 }
@@ -87,70 +87,70 @@ int update_gesture(const MappingConfig *config, ButtonState *button, uint8_t key
         return 0;
     int down = button->down;
     switch (button->gesture) {
-    case GESTURE_IDLE:
-        if (down) {
-            button->gesture = FIRST_PRESS;
-            button->since = time;
-            break;
-        }
-        return 0;
-    case FIRST_PRESS:
-        if (down) {
-            button->gesture = FIRST_DOWN;
-            break;
-        }
-        first_release(button, key);
-        break;
-    case FIRST_DOWN:
-        if (down) {
-            /* This test uses a fixed threshold even if hold_ms differs. */
-            if (layer.keys[key].long_press && time - button->since >= 300) {
-                button->gesture = LONG_PRESS;
+        case GESTURE_IDLE:
+            if (down) {
+                button->gesture = FIRST_PRESS;
+                button->since = time;
                 break;
             }
             return 0;
-        }
-        first_release(button, key);
-        break;
-    case LONG_PRESS:
-        button->gesture = LONG_DOWN;
-        break;
-    case LONG_DOWN:
-        if (!down) {
-            button->gesture = LONG_RELEASE;
+        case FIRST_PRESS:
+            if (down) {
+                button->gesture = FIRST_DOWN;
+                break;
+            }
+            first_release(button, key);
             break;
-        }
-        return 0;
-    case WAIT_SECOND: {
-        /* The double-press window starts on the first press. */
-        uint32_t deadline = button->since + config->double_ms;
-        if (down) {
-            button->gesture = DOUBLE_PRESS;
-            button->since = time;
+        case FIRST_DOWN:
+            if (down) {
+                /* This test uses a fixed threshold even if hold_ms differs. */
+                if (layer.keys[key].long_press && time - button->since >= 300) {
+                    button->gesture = LONG_PRESS;
+                    break;
+                }
+                return 0;
+            }
+            first_release(button, key);
             break;
-        }
-        if ((int32_t)(time - deadline) >= 0) {
-            button->gesture = SINGLE_TAP;
-            return 1;
-        }
-        return 0;
-    }
-    case DOUBLE_PRESS:
-        button->gesture = DOUBLE_DOWN;
-        break;
-    case DOUBLE_DOWN:
-        if (!down) {
-            button->gesture = DOUBLE_RELEASE;
+        case LONG_PRESS:
+            button->gesture = LONG_DOWN;
             break;
+        case LONG_DOWN:
+            if (!down) {
+                button->gesture = LONG_RELEASE;
+                break;
+            }
+            return 0;
+        case WAIT_SECOND: {
+            /* The double-press window starts on the first press. */
+            uint32_t deadline = button->since + config->double_ms;
+            if (down) {
+                button->gesture = DOUBLE_PRESS;
+                button->since = time;
+                break;
+            }
+            if ((int32_t)(time - deadline) >= 0) {
+                button->gesture = SINGLE_TAP;
+                return 1;
+            }
+            return 0;
         }
-        return 0;
-    case SINGLE_TAP:
-    case LONG_RELEASE:
-    case DOUBLE_RELEASE:
-        button->gesture = GESTURE_IDLE;
-        break;
-    default:
-        return 0;
+        case DOUBLE_PRESS:
+            button->gesture = DOUBLE_DOWN;
+            break;
+        case DOUBLE_DOWN:
+            if (!down) {
+                button->gesture = DOUBLE_RELEASE;
+                break;
+            }
+            return 0;
+        case SINGLE_TAP:
+        case LONG_RELEASE:
+        case DOUBLE_RELEASE:
+            button->gesture = GESTURE_IDLE;
+            break;
+        default:
+            return 0;
     }
     return 1;
 }

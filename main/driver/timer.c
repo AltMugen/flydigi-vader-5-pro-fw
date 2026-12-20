@@ -3,8 +3,8 @@
 void timer_base_init(TIM_TypeDef *timer, const TIM_TimeBaseInitTypeDef *config)
 {
     uint16_t control = timer->CR1;
-    if (timer == TIM1 || timer == TIM8 || timer == TIM2 || timer == TIM3 ||
-        timer == TIM4 || timer == TIM5) {
+    if (timer == TIM1 || timer == TIM8 || timer == TIM2 || timer == TIM3 || timer == TIM4 ||
+        timer == TIM5) {
         control &= ~(TIM_CR1_DIR | TIM_CR1_CMS);
         control |= config->TIM_CounterMode;
     }

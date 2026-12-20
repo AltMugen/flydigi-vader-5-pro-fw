@@ -103,8 +103,8 @@ void usb_send_control(void)
 
 UsbResult usb_set_configuration(void)
 {
-    if (usb_device->value.low > usb_limits.configurations ||
-        usb_device->value.high || usb_device->index.word)
+    if (usb_device->value.low > usb_limits.configurations || usb_device->value.high ||
+        usb_device->index.word)
         return USB_UNSUPPORTED;
 
     usb_device->configuration = usb_device->value.low;
@@ -114,9 +114,10 @@ UsbResult usb_set_configuration(void)
 
 UsbResult usb_set_interface(void)
 {
-    UsbResult result = usb_properties->check_interface(usb_device->index.low, usb_device->value.low);
-    if (!usb_device->configuration || result != USB_OK ||
-        usb_device->index.high || usb_device->value.high)
+    UsbResult result =
+        usb_properties->check_interface(usb_device->index.low, usb_device->value.low);
+    if (!usb_device->configuration || result != USB_OK || usb_device->index.high ||
+        usb_device->value.high)
         return USB_UNSUPPORTED;
 
     usb_requests->set_interface();
@@ -171,7 +172,8 @@ UsbResult usb_set_endpoint_feature(void)
     uint8_t index = usb_device->index.low;
     unsigned ep = index & ~USB_IN;
     uint16_t state = (index & USB_IN) ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
-    if (ep >= usb_limits.endpoints || usb_device->value.word || !state || !usb_device->configuration)
+    if (ep >= usb_limits.endpoints || usb_device->value.word || !state ||
+        !usb_device->configuration)
         return USB_UNSUPPORTED;
 
     if (index & USB_IN) {

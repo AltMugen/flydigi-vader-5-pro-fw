@@ -3,18 +3,20 @@
 
 /* The two trigger lists precede the two fixed-size stick tables. The cursor
  * must remain at the last complete field if a record is truncated. */
-#define READ_BYTE(value) do {           \
-    if (*offset + 1 > size)             \
-        return XMUL_TRUNCATED;          \
-    (value) = data[*offset];            \
-    ++*offset;                          \
-} while (0)
+#define READ_BYTE(value)                                                                           \
+    do {                                                                                           \
+        if (*offset + 1 > size)                                                                    \
+            return XMUL_TRUNCATED;                                                                 \
+        (value) = data[*offset];                                                                   \
+        ++*offset;                                                                                 \
+    } while (0)
 
-#define SKIP_BYTES(length) do {         \
-    if (*offset + (length) > size)      \
-        return XMUL_TRUNCATED;          \
-    *offset += (length);                \
-} while (0)
+#define SKIP_BYTES(length)                                                                         \
+    do {                                                                                           \
+        if (*offset + (length) > size)                                                             \
+            return XMUL_TRUNCATED;                                                                 \
+        *offset += (length);                                                                       \
+    } while (0)
 
 int skip_zones(const uint8_t *data, unsigned size, unsigned *offset, uint8_t version)
 {
@@ -65,8 +67,8 @@ static inline unsigned skip_activators(const uint8_t *data, unsigned size, unsig
     return offset;
 }
 
-static inline int skip_macros(const uint8_t *data, unsigned size, unsigned *offset,
-                              uint16_t count, unsigned stride)
+static inline int skip_macros(const uint8_t *data, unsigned size, unsigned *offset, uint16_t count,
+                              unsigned stride)
 {
     for (uint16_t i = 0; i < count; ++i) {
         if (*offset + XMUL_MACRO > size)
@@ -91,15 +93,48 @@ static inline int edit_header(const uint8_t *data, unsigned size)
 static inline int stick_direction(uint8_t direction, uint8_t *type, int8_t *x, int8_t *y)
 {
     switch (direction) {
-    case 0: *type = ACTION_LEFT_STICK;  *x = 0;    *y = 127;  break;
-    case 1: *type = ACTION_LEFT_STICK;  *x = 0;    *y = -127; break;
-    case 2: *type = ACTION_LEFT_STICK;  *x = -127; *y = 0;    break;
-    case 3: *type = ACTION_LEFT_STICK;  *x = 127;  *y = 0;    break;
-    case 4: *type = ACTION_RIGHT_STICK; *x = 0;    *y = 127;  break;
-    case 5: *type = ACTION_RIGHT_STICK; *x = 0;    *y = -127; break;
-    case 6: *type = ACTION_RIGHT_STICK; *x = -127; *y = 0;    break;
-    case 7: *type = ACTION_RIGHT_STICK; *x = 127;  *y = 0;    break;
-    default: return BAD_ARGUMENT;
+        case 0:
+            *type = ACTION_LEFT_STICK;
+            *x = 0;
+            *y = 127;
+            break;
+        case 1:
+            *type = ACTION_LEFT_STICK;
+            *x = 0;
+            *y = -127;
+            break;
+        case 2:
+            *type = ACTION_LEFT_STICK;
+            *x = -127;
+            *y = 0;
+            break;
+        case 3:
+            *type = ACTION_LEFT_STICK;
+            *x = 127;
+            *y = 0;
+            break;
+        case 4:
+            *type = ACTION_RIGHT_STICK;
+            *x = 0;
+            *y = 127;
+            break;
+        case 5:
+            *type = ACTION_RIGHT_STICK;
+            *x = 0;
+            *y = -127;
+            break;
+        case 6:
+            *type = ACTION_RIGHT_STICK;
+            *x = -127;
+            *y = 0;
+            break;
+        case 7:
+            *type = ACTION_RIGHT_STICK;
+            *x = 127;
+            *y = 0;
+            break;
+        default:
+            return BAD_ARGUMENT;
     }
     return 0;
 }
@@ -122,8 +157,8 @@ static _Bool has_analog_zones(uint8_t version)
 
 /* Replace all bindings for one source in the first layer. Preserve the
  * following macro and zone records, then all subsequent layers and curves. */
-int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
-                 uint8_t kind, uint8_t target, uint8_t flags)
+int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
+                 uint8_t target, uint8_t flags)
 {
     if (source >= KEY_COUNT)
         return BAD_ARGUMENT;
@@ -315,11 +350,11 @@ static inline void write_curve(uint8_t *out, uint8_t id, uint8_t field, uint8_t 
 /* Drop the old pair, preserve complete records up to the first terminator,
  * then append both replacements and a fresh terminator. */
 static inline unsigned copy_curves(const uint8_t *curves, unsigned available, uint8_t *scratch,
-                                   uint8_t left_id, uint8_t right_id, uint8_t field,
-                                   uint8_t left, uint8_t right)
+                                   uint8_t left_id, uint8_t right_id, uint8_t field, uint8_t left,
+                                   uint8_t right)
 {
     unsigned used = 0;
-    for (unsigned pos = 0; pos < available && pos + 2 <= available; ) {
+    for (unsigned pos = 0; pos < available && pos + 2 <= available;) {
         uint8_t id = curves[pos];
         unsigned length = curves[pos + 1];
         if (id == END_MARKER || pos + 2 + length > available)
@@ -343,8 +378,8 @@ static inline unsigned copy_curves(const uint8_t *curves, unsigned available, ui
     return used;
 }
 
-int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id,
-                uint8_t right_id, uint8_t field, uint8_t left, uint8_t right)
+int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id, uint8_t right_id,
+                uint8_t field, uint8_t left, uint8_t right)
 {
     if (!data || !size)
         return BAD_ARGUMENT;

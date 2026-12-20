@@ -1,8 +1,6 @@
 #include "curve.h"
 
-void reset_curve_filter(void)
-{
-}
+void reset_curve_filter(void) {}
 
 /* Each intermediate point adds one segment. Repeated x values have zero
  * slope. Expanded coordinates need a 64-bit numerator for the Q16 ratio. */

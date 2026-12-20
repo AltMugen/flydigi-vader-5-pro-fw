@@ -23,7 +23,8 @@ void adc_configure(void)
     GPIO_InitTypeDef pin;
     ADC_InitTypeDef config;
 
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB | RCC_APB2Periph_ADC1, ENABLE);
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB | RCC_APB2Periph_ADC1,
+                           ENABLE);
     pin.GPIO_Pin = GPIO_Pin_2 | GPIO_Pin_3 | GPIO_Pin_4 | GPIO_Pin_5 | GPIO_Pin_6 | GPIO_Pin_7;
     pin.GPIO_Speed = GPIO_Speed_50MHz;
     pin.GPIO_Mode = GPIO_Mode_AIN;

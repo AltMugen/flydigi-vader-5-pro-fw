@@ -5,8 +5,13 @@
 #include <string.h>
 
 enum {
-    SELECT = 0x20, PAIR = 0x22, IDENTIFY = 0x23, EXCHANGE = 0x24,
-    ANIMATION = 0x31, DISPLAY = 0x32, COLORS = 0x33,
+    SELECT = 0x20,
+    PAIR = 0x22,
+    IDENTIFY = 0x23,
+    EXCHANGE = 0x24,
+    ANIMATION = 0x31,
+    DISPLAY = 0x32,
+    COLORS = 0x33,
     CHUNK_SIZE = 24
 };
 

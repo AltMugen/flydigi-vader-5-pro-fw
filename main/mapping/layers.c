@@ -2,8 +2,8 @@
 
 enum { LAYER_HELD = 1, LAYER_TOGGLE = 2 };
 
-static int change_layer(const MappingConfig *config, MappingRuntime *rt,
-                 uint8_t id, uint8_t source, _Bool held)
+static int change_layer(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source,
+                        _Bool held)
 {
     if (!config || !rt || id >= 4)
         return 0;
@@ -72,7 +72,7 @@ static inline _Bool should_leave_layer(const MappingRuntime *rt)
 static inline _Bool apply_layer_events(const MappingConfig *config, MappingRuntime *rt,
                                        ActionQueue *queue)
 {
-    for (int i = 0; ; ++i) {
+    for (int i = 0;; ++i) {
         if (i >= queue->count)
             return 0;
         const ActionEvent *event = &queue->items[i];

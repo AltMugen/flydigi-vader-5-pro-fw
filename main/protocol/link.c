@@ -45,8 +45,7 @@ int poll_frame(uint8_t *out)
             return 0;
         }
         if (frame[2] == CMD_INPUT) {
-            if (handle_companion(frame) &&
-                (!replied || memcmp(frame, last_reply, sizeof frame))) {
+            if (handle_companion(frame) && (!replied || memcmp(frame, last_reply, sizeof frame))) {
                 queue_priority(frame);
                 memcpy(last_reply, frame, sizeof frame);
                 replied = 1;

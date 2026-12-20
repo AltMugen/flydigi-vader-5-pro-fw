@@ -2,7 +2,6 @@
 #include "runtime.h"
 #include <stdbool.h>
 
-
 static uint8_t last_modifiers, last_keys[3], last_mouse, last_system;
 static uint8_t last_media = UINT8_MAX;
 
@@ -15,8 +14,7 @@ static inline int pending_release(void)
 
 static inline bool previous_keys(void)
 {
-    return last_modifiers
-        || last_keys[0] || last_keys[1] || last_keys[2];
+    return last_modifiers || last_keys[0] || last_keys[1] || last_keys[2];
 }
 
 static inline uint32_t button_bit(uint32_t raw, unsigned from, unsigned to)
@@ -76,8 +74,7 @@ static inline uint8_t mouse_buttons(const uint8_t *buttons)
     }
 
     /* Some actions put a single packed mask in the first byte. */
-    if (mask == 1 && buttons[0] > 1
-        && !buttons[1] && !buttons[2] && !buttons[3] && !buttons[4])
+    if (mask == 1 && buttons[0] > 1 && !buttons[1] && !buttons[2] && !buttons[3] && !buttons[4])
         mask = buttons[0] & 31;
     return mask;
 }
@@ -140,8 +137,7 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
     bool has_media = result->has_media;
     bool has_analog = result->has_analog;
 
-    if (has_keyboard || has_mouse
-        || has_media || has_analog || pending_release()) {
+    if (has_keyboard || has_mouse || has_media || has_analog || pending_release()) {
         out->flags = 0;
         out->modifiers = 0;
         out->keys[0] = 0;
@@ -181,8 +177,8 @@ static inline void make_reports(KeyboardMouse *out, const MappingResult *result)
             dy = result->mouse.dy;
             wheel = result->mouse.wheel;
         }
-        if (has_analog
-            && (result->analog.move_x || result->analog.move_y || result->analog.scroll)) {
+        if (has_analog &&
+            (result->analog.move_x || result->analog.move_y || result->analog.scroll)) {
             dx += result->analog.move_x;
             dy += result->analog.move_y;
             wheel += result->analog.scroll;

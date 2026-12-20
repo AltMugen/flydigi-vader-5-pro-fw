@@ -1,11 +1,11 @@
 #include "mh2113.h"
 
-#define AUX_CLOCK (*(volatile uint32_t *)(RCC_BASE + 0xf0))
-#define AUX_KEY (*(volatile uint32_t *)0x40016c00u)
-#define AUX_LIMIT (*(volatile uint32_t *)0x40016c18u)
-#define FLASH_KEY (*(volatile uint32_t *)(FLASH_R_BASE + 0x28cu))
-#define REVISION (*(const uint32_t *)0x1ffff7e8u >> 24)
-#define ROM_PLL 0x1fffd00cu
+#define AUX_CLOCK    (*(volatile uint32_t *)(RCC_BASE + 0xf0))
+#define AUX_KEY      (*(volatile uint32_t *)0x40016c00u)
+#define AUX_LIMIT    (*(volatile uint32_t *)0x40016c18u)
+#define FLASH_KEY    (*(volatile uint32_t *)(FLASH_R_BASE + 0x28cu))
+#define REVISION     (*(const uint32_t *)0x1ffff7e8u >> 24)
+#define ROM_PLL      0x1fffd00cu
 #define PLL_MUL_MASK (RCC_CFGR_PLLMULL | (1u << 28))
 
 typedef void (*PllSetup)(uint32_t multiplier, uint32_t latency, uint32_t, uint32_t);

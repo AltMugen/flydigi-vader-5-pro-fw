@@ -13,7 +13,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-
 typedef struct {
     uint8_t status, charging, power, link, buttons[4];
 } WakeReport;
@@ -274,8 +273,8 @@ uint32_t start_display(uint8_t mode)
 
 int display_ready(uint8_t mode, uint32_t before)
 {
-    return mode <= DISPLAY_CALIBRATION && display_valid && previous.mode == mode
-           && sequence != before;
+    return mode <= DISPLAY_CALIBRATION && display_valid && previous.mode == mode &&
+           sequence != before;
 }
 
 static int probe(uint8_t *version)
@@ -351,10 +350,14 @@ static bool match_pairing(void)
 {
     const LinkState *s = link_state();
     switch (output_mode) {
-    case 1: return wants_pairing(s, 2);
-    case 3: return wants_pairing(s, 5);
-    case 4: return wants_pairing(s, 6);
-    default: return false;
+        case 1:
+            return wants_pairing(s, 2);
+        case 3:
+            return wants_pairing(s, 5);
+        case 4:
+            return wants_pairing(s, 6);
+        default:
+            return false;
     }
 }
 

@@ -35,11 +35,9 @@ void mapping_update(uint16_t elapsed, Inputs *inputs)
     mapping_drain();
     if (!loaded || !inputs)
         return;
-    FeedbackSources sources = {
-        inputs->feedback_left, inputs->feedback_right,
-        inputs->companion.feedback.left, inputs->companion.feedback.right,
-        inputs->companion.feedback_enabled
-    };
+    FeedbackSources sources = {inputs->feedback_left, inputs->feedback_right,
+                               inputs->companion.feedback.left, inputs->companion.feedback.right,
+                               inputs->companion.feedback_enabled};
     Feedback feedback;
     select_feedback(&sources, &feedback);
     inputs->controls.left = feedback.left;

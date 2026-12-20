@@ -370,8 +370,8 @@ void haptics_update(Inputs *inputs, uint32_t elapsed)
         uint8_t lt[2], rt[2], left[2], right[2];
         uint8_t low = mapped->left, high = mapped->right;
         update_triggers(mapped->status[0], mapped->status[1], controls->lt, controls->rt, lt, rt);
-        update_grips(low, high, controls->lt, controls->rt, inputs->feedback_active,
-                     engine.locked, left, right);
+        update_grips(low, high, controls->lt, controls->rt, inputs->feedback_active, engine.locked,
+                     left, right);
         record_haptics(lt_mode, rt_mode, left_mode, right_mode, lt, rt, left, right, 2);
         pulse_tick();
     }

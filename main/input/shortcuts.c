@@ -25,9 +25,7 @@ static uint8_t mode_switch;
 static uint8_t reset_pending;
 static uint16_t reset_delay;
 
-static void reserved_shortcut(void)
-{
-}
+static void reserved_shortcut(void) {}
 
 static void menu_home(void)
 {
@@ -65,8 +63,7 @@ static void request_turbo(uint8_t button, bool extra)
         return;
     }
     uint8_t source = shortcut_button(button);
-    bool valid = extra ? source >= STANDARD_KEYS && source < LOCAL_KEYS
-                       : source < LOCAL_KEYS;
+    bool valid = extra ? source >= STANDARD_KEYS && source < LOCAL_KEYS : source < LOCAL_KEYS;
     if (!valid)
         return;
     LocalEdit edit;
@@ -84,41 +81,122 @@ static void toggle_turbo(uint8_t button)
     request_turbo(button, false);
 }
 
-static void toggle_turbo_thr(void)        { toggle_turbo(GP_THR); }
-static void toggle_turbo_thl(void)        { toggle_turbo(GP_THL); }
-static void toggle_turbo_rt(void)         { toggle_turbo(GP_RT); }
-static void toggle_turbo_lt(void)         { toggle_turbo(GP_LT); }
-static void toggle_turbo_rb(void)         { toggle_turbo(GP_RB); }
-static void toggle_turbo_lb(void)         { toggle_turbo(GP_LB); }
-static void toggle_turbo_y(void)          { toggle_turbo(GP_Y); }
-static void toggle_turbo_x(void)          { toggle_turbo(GP_X); }
-static void toggle_turbo_b(void)          { toggle_turbo(GP_B); }
-static void toggle_turbo_a(void)          { toggle_turbo(GP_A); }
-static void toggle_turbo_dpad_left(void)  { toggle_turbo(GP_DPAD_LEFT); }
-static void toggle_turbo_dpad_down(void)  { toggle_turbo(GP_DPAD_DOWN); }
-static void toggle_turbo_dpad_right(void) { toggle_turbo(GP_DPAD_RIGHT); }
-static void toggle_turbo_dpad_up(void)    { toggle_turbo(GP_DPAD_UP); }
+static void toggle_turbo_thr(void)
+{
+    toggle_turbo(GP_THR);
+}
+static void toggle_turbo_thl(void)
+{
+    toggle_turbo(GP_THL);
+}
+static void toggle_turbo_rt(void)
+{
+    toggle_turbo(GP_RT);
+}
+static void toggle_turbo_lt(void)
+{
+    toggle_turbo(GP_LT);
+}
+static void toggle_turbo_rb(void)
+{
+    toggle_turbo(GP_RB);
+}
+static void toggle_turbo_lb(void)
+{
+    toggle_turbo(GP_LB);
+}
+static void toggle_turbo_y(void)
+{
+    toggle_turbo(GP_Y);
+}
+static void toggle_turbo_x(void)
+{
+    toggle_turbo(GP_X);
+}
+static void toggle_turbo_b(void)
+{
+    toggle_turbo(GP_B);
+}
+static void toggle_turbo_a(void)
+{
+    toggle_turbo(GP_A);
+}
+static void toggle_turbo_dpad_left(void)
+{
+    toggle_turbo(GP_DPAD_LEFT);
+}
+static void toggle_turbo_dpad_down(void)
+{
+    toggle_turbo(GP_DPAD_DOWN);
+}
+static void toggle_turbo_dpad_right(void)
+{
+    toggle_turbo(GP_DPAD_RIGHT);
+}
+static void toggle_turbo_dpad_up(void)
+{
+    toggle_turbo(GP_DPAD_UP);
+}
 
 static void toggle_extra_turbo(uint8_t button)
 {
     request_turbo(button, true);
 }
 
-static void toggle_turbo_m6(void) { toggle_extra_turbo(GP_M6); }
-static void toggle_turbo_m5(void) { toggle_extra_turbo(GP_M5); }
-static void toggle_turbo_m4(void) { toggle_extra_turbo(GP_M4); }
-static void toggle_turbo_m3(void) { toggle_extra_turbo(GP_M3); }
-static void toggle_turbo_m2(void) { toggle_extra_turbo(GP_M2); }
-static void toggle_turbo_m1(void) { toggle_extra_turbo(GP_M1); }
-static void toggle_turbo_z(void)  { toggle_extra_turbo(GP_Z); }
-static void toggle_turbo_c(void)  { toggle_extra_turbo(GP_C); }
+static void toggle_turbo_m6(void)
+{
+    toggle_extra_turbo(GP_M6);
+}
+static void toggle_turbo_m5(void)
+{
+    toggle_extra_turbo(GP_M5);
+}
+static void toggle_turbo_m4(void)
+{
+    toggle_extra_turbo(GP_M4);
+}
+static void toggle_turbo_m3(void)
+{
+    toggle_extra_turbo(GP_M3);
+}
+static void toggle_turbo_m2(void)
+{
+    toggle_extra_turbo(GP_M2);
+}
+static void toggle_turbo_m1(void)
+{
+    toggle_extra_turbo(GP_M1);
+}
+static void toggle_turbo_z(void)
+{
+    toggle_extra_turbo(GP_Z);
+}
+static void toggle_turbo_c(void)
+{
+    toggle_extra_turbo(GP_C);
+}
 
-static void request_test_2(void) { request_test(2); }
-static void request_test_0(void) { request_test(0); }
-static void request_test_1(void) { request_test(1); }
+static void request_test_2(void)
+{
+    request_test(2);
+}
+static void request_test_0(void)
+{
+    request_test(0);
+}
+static void request_test_1(void)
+{
+    request_test(1);
+}
 
-static void finish_calibration(void) { request_calibration_end(); }
-static void start_calibration(void)  { request_calibration(); }
+static void finish_calibration(void)
+{
+    request_calibration_end();
+}
+static void start_calibration(void)
+{
+    request_calibration();
+}
 
 static void select_mode(uint8_t direction)
 {
@@ -127,9 +205,18 @@ static void select_mode(uint8_t direction)
         request_mode(mode);
 }
 
-static void mode_right(void) { select_mode(2); }
-static void mode_left(void)  { select_mode(1); }
-static void mode_up(void)    { select_mode(0); }
+static void mode_right(void)
+{
+    select_mode(2);
+}
+static void mode_left(void)
+{
+    select_mode(1);
+}
+static void mode_up(void)
+{
+    select_mode(0);
+}
 
 static inline uint8_t pairing_target(void)
 {
@@ -179,13 +266,25 @@ static inline int select_slot(uint8_t slot)
     return 0;
 }
 
-static void slot_x(void) { select_slot(2); }
-static void slot_a(void) { select_slot(0); }
-static void slot_b(void) { select_slot(1); }
-static void slot_y(void) { select_slot(3); }
+static void slot_x(void)
+{
+    select_slot(2);
+}
+static void slot_a(void)
+{
+    select_slot(0);
+}
+static void slot_b(void)
+{
+    select_slot(1);
+}
+static void slot_y(void)
+{
+    select_slot(3);
+}
 
 /* Tap actions fire on release. The firmware checks only the upper time limit. */
-#define TAP 2, 400, SHORT_PRESS
+#define TAP      2, 400, SHORT_PRESS
 #define HOLD(ms) ms, UINT32_MAX, LONG_PRESS
 
 static const Shortcut shortcuts[] = {
@@ -365,8 +464,10 @@ void shortcuts_update(uint32_t elapsed, Inputs *inputs)
     uint32_t mask = inputs->controls.buttons.mask;
     uint8_t count = __builtin_popcount(mask);
     int16_t sticks[4] = {
-        inputs->controls.sticks[0], inputs->controls.sticks[1],
-        inputs->controls.sticks[2], inputs->controls.sticks[3],
+        inputs->controls.sticks[0],
+        inputs->controls.sticks[1],
+        inputs->controls.sticks[2],
+        inputs->controls.sticks[3],
     };
     if (remap_update(&inputs->controls.buttons, sticks, inputs->controls.axes_valid, elapsed)) {
         memset(combos.press, 0, sizeof combos.press);

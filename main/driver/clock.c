@@ -6,12 +6,9 @@
 #define ADC_DIV_MASK 0x6000c000u
 #define PLL_HIGH_BIT (1u << 28)
 
-static const volatile uint8_t bus_shift[16] = {
-    0, 0, 0, 0, 1, 2, 3, 4, 1, 2, 3, 4, 6, 7, 8, 9
-};
-static const volatile uint8_t adc_divisor[16] = {
-    2, 4, 6, 8, 16, 32, 36, 48, 64, 72, 96, 120, 144, 168, 192, 216
-};
+static const volatile uint8_t bus_shift[16] = {0, 0, 0, 0, 1, 2, 3, 4, 1, 2, 3, 4, 6, 7, 8, 9};
+static const volatile uint8_t adc_divisor[16] = {2,  4,  6,  8,   16,  32,  36,  48,
+                                                 64, 72, 96, 120, 144, 168, 192, 216};
 
 /* Use the Cortex-M3 bit-band alias for atomic oscillator enables. */
 static void set_clock_bit(volatile uint32_t *reg, unsigned bit, FunctionalState state)
@@ -26,13 +23,13 @@ void RCC_DeInit(void)
     /* The power-on reset sequence clears the original divider fields.
      * The extended MH2113 fields are programmed separately below. */
     RCC->CR |= RCC_CR_HSION;
-    RCC->CFGR &= ~(RCC_CFGR_SW | RCC_CFGR_SWS | RCC_CFGR_HPRE | RCC_CFGR_PPRE1 |
-                   RCC_CFGR_PPRE2 | RCC_CFGR_ADCPRE | RCC_CFGR_MCO);
+    RCC->CFGR &= ~(RCC_CFGR_SW | RCC_CFGR_SWS | RCC_CFGR_HPRE | RCC_CFGR_PPRE1 | RCC_CFGR_PPRE2 |
+                   RCC_CFGR_ADCPRE | RCC_CFGR_MCO);
     RCC->CR &= ~(RCC_CR_PLLON | RCC_CR_CSSON | RCC_CR_HSEON);
     RCC->CR &= ~RCC_CR_HSEBYP;
     RCC->CFGR &= ~(RCC_CFGR_PLLSRC | RCC_CFGR_PLLXTPRE | RCC_CFGR_PLLMULL | RCC_CFGR_USBPRE);
-    RCC->CIR = RCC_CIR_LSIRDYC | RCC_CIR_LSERDYC | RCC_CIR_HSIRDYC |
-               RCC_CIR_HSERDYC | RCC_CIR_PLLRDYC | RCC_CIR_CSSC;
+    RCC->CIR = RCC_CIR_LSIRDYC | RCC_CIR_LSERDYC | RCC_CIR_HSIRDYC | RCC_CIR_HSERDYC |
+               RCC_CIR_PLLRDYC | RCC_CIR_CSSC;
 }
 
 void RCC_HSEConfig(uint32_t mode)
@@ -40,12 +37,12 @@ void RCC_HSEConfig(uint32_t mode)
     RCC->CR &= ~RCC_CR_HSEON;
     RCC->CR &= ~RCC_CR_HSEBYP;
     switch (mode) {
-    case RCC_HSE_ON:
-        RCC->CR |= RCC_CR_HSEON;
-        break;
-    case RCC_HSE_Bypass:
-        RCC->CR |= RCC_CR_HSEON | RCC_CR_HSEBYP;
-        break;
+        case RCC_HSE_ON:
+            RCC->CR |= RCC_CR_HSEON;
+            break;
+        case RCC_HSE_Bypass:
+            RCC->CR |= RCC_CR_HSEON | RCC_CR_HSEBYP;
+            break;
     }
 }
 

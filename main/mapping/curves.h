@@ -113,12 +113,12 @@ void init_grip_left(FeedbackCurves *feedback);
 void init_grip_right(FeedbackCurves *feedback);
 void init_feedback_curves(FeedbackCurves *feedback);
 void curve_tick(CurveState *state);
-void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry,
-                        uint16_t lt, uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
-                        uint8_t local_left, uint8_t local_right, uint32_t time);
+void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, uint16_t lt, uint16_t rt,
+                        const AxisPair *gyro, uint8_t left, uint8_t right, uint8_t local_left,
+                        uint8_t local_right, uint32_t time);
 void select_curve_input(KeyReader read, const MappingInput *input);
 void transform_axes(MappingResult *out);
-int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position,
-                    int32_t *center, uint32_t margin);
+int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t *center,
+                    uint32_t margin);
 
 #endif

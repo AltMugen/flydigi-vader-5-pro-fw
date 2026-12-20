@@ -16,31 +16,28 @@ enum { RECORD_OVERHEAD = sizeof(LightHeader) + sizeof(uint16_t) };
 _Static_assert(sizeof(Animation) == 320, "LED animation layout");
 
 static const Color rainbow[LED_COUNT] = {
-    {255,   0,   0}, {255,  96,   0}, {255, 192,   0}, {160, 255,   0}, {  0, 255,   0},
-    {  0, 255, 160}, {  0, 192, 255}, {  0,  64, 255}, { 96,   0, 255}, {224,   0, 255},
+    {255, 0, 0},   {255, 96, 0},  {255, 192, 0}, {160, 255, 0}, {0, 255, 0},
+    {0, 255, 160}, {0, 192, 255}, {0, 64, 255},  {96, 0, 255},  {224, 0, 255},
 };
 
 static const Color gradient[FRAME_COUNT * LED_COUNT] = {
-    {159,   0,  96}, {182,   0,  73}, {212,   0,  43}, {255,   0,   0}, {212,  42,   0},
-    {182,  73,   0}, {159,  96,   0}, {142, 113,   0}, {128, 128,   0}, {113, 142,   0},
-    {113,   0, 142}, {128,   0, 128}, {142,   0, 113}, {159,   0,  96}, {182,   0,  73},
-    {212,   0,  43}, {255,   0,   0}, {212,  42,   0}, {182,  73,   0}, {159,  96,   0},
-    { 42,   0, 213}, { 73,   0, 182}, { 96,   0, 159}, {113,   0, 142}, {128,   0, 128},
-    {142,   0, 113}, {159,   0,  96}, {182,   0,  73}, {212,   0,  43}, {255,   0,   0},
-    {  0,  73, 182}, {  0,  43, 212}, {  0,   0, 255}, { 42,   0, 213}, { 73,   0, 182},
-    { 96,   0, 159}, {113,   0, 142}, {128,   0, 128}, {142,   0, 113}, {159,   0,  96},
-    {  0, 128, 128}, {  0, 113, 142}, {  0,  96, 159}, {  0,  73, 182}, {  0,  43, 212},
-    {  0,   0, 255}, { 42,   0, 213}, { 73,   0, 182}, { 96,   0, 159}, {113,   0, 142},
-    {  0, 182,  73}, {  0, 159,  96}, {  0, 142, 113}, {  0, 128, 128}, {  0, 113, 142},
-    {  0,  96, 159}, {  0,  73, 182}, {  0,  43, 212}, {  0,   0, 255}, { 42,   0, 213},
-    { 43, 212,   0}, {  0, 255,   0}, {  0, 213,  42}, {  0, 182,  73}, {  0, 159,  96},
-    {  0, 142, 113}, {  0, 128, 128}, {  0, 113, 142}, {  0,  96, 159}, {  0,  73, 182},
-    {113, 142,   0}, { 96, 159,   0}, { 73, 182,   0}, { 43, 212,   0}, {  0, 255,   0},
-    {  0, 213,  42}, {  0, 182,  73}, {  0, 159,  96}, {  0, 142, 113}, {  0, 128, 128},
-    {159,  96,   0}, {142, 113,   0}, {128, 128,   0}, {113, 142,   0}, { 96, 159,   0},
-    { 73, 182,   0}, { 43, 212,   0}, {  0, 255,   0}, {  0, 213,  42}, {  0, 182,  73},
-    {255,   0,   0}, {212,  42,   0}, {182,  73,   0}, {159,  96,   0}, {142, 113,   0},
-    {128, 128,   0}, {113, 142,   0}, { 96, 159,   0}, { 73, 182,   0}, { 43, 212,   0},
+    {159, 0, 96},  {182, 0, 73},  {212, 0, 43},  {255, 0, 0},   {212, 42, 0},  {182, 73, 0},
+    {159, 96, 0},  {142, 113, 0}, {128, 128, 0}, {113, 142, 0}, {113, 0, 142}, {128, 0, 128},
+    {142, 0, 113}, {159, 0, 96},  {182, 0, 73},  {212, 0, 43},  {255, 0, 0},   {212, 42, 0},
+    {182, 73, 0},  {159, 96, 0},  {42, 0, 213},  {73, 0, 182},  {96, 0, 159},  {113, 0, 142},
+    {128, 0, 128}, {142, 0, 113}, {159, 0, 96},  {182, 0, 73},  {212, 0, 43},  {255, 0, 0},
+    {0, 73, 182},  {0, 43, 212},  {0, 0, 255},   {42, 0, 213},  {73, 0, 182},  {96, 0, 159},
+    {113, 0, 142}, {128, 0, 128}, {142, 0, 113}, {159, 0, 96},  {0, 128, 128}, {0, 113, 142},
+    {0, 96, 159},  {0, 73, 182},  {0, 43, 212},  {0, 0, 255},   {42, 0, 213},  {73, 0, 182},
+    {96, 0, 159},  {113, 0, 142}, {0, 182, 73},  {0, 159, 96},  {0, 142, 113}, {0, 128, 128},
+    {0, 113, 142}, {0, 96, 159},  {0, 73, 182},  {0, 43, 212},  {0, 0, 255},   {42, 0, 213},
+    {43, 212, 0},  {0, 255, 0},   {0, 213, 42},  {0, 182, 73},  {0, 159, 96},  {0, 142, 113},
+    {0, 128, 128}, {0, 113, 142}, {0, 96, 159},  {0, 73, 182},  {113, 142, 0}, {96, 159, 0},
+    {73, 182, 0},  {43, 212, 0},  {0, 255, 0},   {0, 213, 42},  {0, 182, 73},  {0, 159, 96},
+    {0, 142, 113}, {0, 128, 128}, {159, 96, 0},  {142, 113, 0}, {128, 128, 0}, {113, 142, 0},
+    {96, 159, 0},  {73, 182, 0},  {43, 212, 0},  {0, 255, 0},   {0, 213, 42},  {0, 182, 73},
+    {255, 0, 0},   {212, 42, 0},  {182, 73, 0},  {159, 96, 0},  {142, 113, 0}, {128, 128, 0},
+    {113, 142, 0}, {96, 159, 0},  {73, 182, 0},  {43, 212, 0},
 };
 
 static int has_magic(const uint8_t *data)
@@ -97,36 +94,36 @@ static int read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
     lighting->mode = body[0];
     uint8_t expected;
     switch (lighting->mode) {
-    case OFF:
-        expected = 2;
-        break;
-    case SOLID:
-        lighting->brightness = body[4];
-        lighting->colors = (const Color *)(body + 1);
-        lighting->count = 1;
-        if (length != 6)
+        case OFF:
+            expected = 2;
+            break;
+        case SOLID:
+            lighting->brightness = body[4];
+            lighting->colors = (const Color *)(body + 1);
+            lighting->count = 1;
+            if (length != 6)
+                return 0;
+            return 1;
+        case PULSE:
+        case FADE:
+            if (length < 5)
+                return 0;
+            lighting->brightness = body[1];
+            lighting->speed = body[2];
+            if (!body[3] || body[3] > 8)
+                return 0;
+            lighting->count = body[3];
+            lighting->colors = (const Color *)(body + 4);
+            expected = 5 + sizeof(Color) * lighting->count;
+            break;
+        case RAINBOW:
+        case GRADIENT:
+            lighting->brightness = body[1];
+            lighting->speed = body[2];
+            expected = 4;
+            break;
+        default:
             return 0;
-        return 1;
-    case PULSE:
-    case FADE:
-        if (length < 5)
-            return 0;
-        lighting->brightness = body[1];
-        lighting->speed = body[2];
-        if (!body[3] || body[3] > 8)
-            return 0;
-        lighting->count = body[3];
-        lighting->colors = (const Color *)(body + 4);
-        expected = 5 + sizeof(Color) * lighting->count;
-        break;
-    case RAINBOW:
-    case GRADIENT:
-        lighting->brightness = body[1];
-        lighting->speed = body[2];
-        expected = 4;
-        break;
-    default:
-        return 0;
     }
     return length == expected;
 }
@@ -191,50 +188,50 @@ int decode_lighting(const uint8_t *data, uint16_t size, Animation *out)
     out->led_count = LED_COUNT;
 
     switch (lighting.mode) {
-    case OFF:
-        return 1;
-    case SOLID: {
-        Color color = scale(lighting.colors[0], lighting.brightness);
-        for (uint8_t i = 0; i < FRAME_COUNT; ++i)
-            for (uint8_t led = 0; led < LED_COUNT; ++led)
-                set_led(out, i, led, color);
-        return 1;
-    }
-    case PULSE:
-        for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
-            uint8_t amount = i <= FRAME_COUNT / 2 ? 20 * i : 20 * (FRAME_COUNT - i);
-            uint8_t brightness = lighting.brightness * amount / 100u;
-            uint8_t index = i % lighting.count;
-            for (uint8_t led = 0; led < LED_COUNT; ++led)
-                set_led(out, i, led, scale(lighting.colors[index], brightness));
+        case OFF:
+            return 1;
+        case SOLID: {
+            Color color = scale(lighting.colors[0], lighting.brightness);
+            for (uint8_t i = 0; i < FRAME_COUNT; ++i)
+                for (uint8_t led = 0; led < LED_COUNT; ++led)
+                    set_led(out, i, led, color);
+            return 1;
         }
-        return 1;
-    case FADE: {
-        uint16_t cycle = lighting.count * FRAME_COUNT;
-        for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
-            Color color = fade(&lighting, i, cycle);
-            Color result = scale(color, lighting.brightness);
-            for (uint8_t led = 0; led < LED_COUNT; ++led)
-                set_led(out, i, led, result);
-        }
-        return 1;
-    }
-    case RAINBOW:
-        for (uint8_t i = 0; i < FRAME_COUNT; ++i)
-            for (unsigned led = 0; led < LED_COUNT; ++led) {
-                uint8_t index = (i + led) % LED_COUNT;
-                Color color = rainbow[index];
-                set_led(out, i, led, scale(color, lighting.brightness));
+        case PULSE:
+            for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
+                uint8_t amount = i <= FRAME_COUNT / 2 ? 20 * i : 20 * (FRAME_COUNT - i);
+                uint8_t brightness = lighting.brightness * amount / 100u;
+                uint8_t index = i % lighting.count;
+                for (uint8_t led = 0; led < LED_COUNT; ++led)
+                    set_led(out, i, led, scale(lighting.colors[index], brightness));
             }
-        return 1;
-    case GRADIENT:
-        out->interval = 4;
-        out->brightness = 20;
-        out->gradient = 1;
-        memset(out->mask, 0xff, sizeof(out->mask));
-        memcpy(out->frames, gradient, sizeof(gradient));
-        return 1;
-    default:
-        return 0;
+            return 1;
+        case FADE: {
+            uint16_t cycle = lighting.count * FRAME_COUNT;
+            for (uint8_t i = 0; i < FRAME_COUNT; ++i) {
+                Color color = fade(&lighting, i, cycle);
+                Color result = scale(color, lighting.brightness);
+                for (uint8_t led = 0; led < LED_COUNT; ++led)
+                    set_led(out, i, led, result);
+            }
+            return 1;
+        }
+        case RAINBOW:
+            for (uint8_t i = 0; i < FRAME_COUNT; ++i)
+                for (unsigned led = 0; led < LED_COUNT; ++led) {
+                    uint8_t index = (i + led) % LED_COUNT;
+                    Color color = rainbow[index];
+                    set_led(out, i, led, scale(color, lighting.brightness));
+                }
+            return 1;
+        case GRADIENT:
+            out->interval = 4;
+            out->brightness = 20;
+            out->gradient = 1;
+            memset(out->mask, 0xff, sizeof(out->mask));
+            memcpy(out->frames, gradient, sizeof(gradient));
+            return 1;
+        default:
+            return 0;
     }
 }

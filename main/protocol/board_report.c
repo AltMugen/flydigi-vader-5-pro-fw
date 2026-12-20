@@ -11,9 +11,7 @@ void show_pairing(void)
     request_pairing_display();
 }
 
-void companion_reports_init(void)
-{
-}
+void companion_reports_init(void) {}
 
 static void map_buttons(Buttons *buttons, uint32_t keys)
 {
@@ -39,8 +37,8 @@ static bool swap_faces(Buttons *buttons, uint8_t mode)
         const uint32_t faces = (1u << GP_A) | (1u << GP_B) | (1u << GP_X) | (1u << GP_Y);
         uint32_t swap = buttons->mask & faces;
         buttons->mask &= ~faces;
-        buttons->mask |= ((swap << 1) & (1u << GP_B)) | ((swap >> 1) & (1u << GP_A))
-                       | ((swap << 1) & (1u << GP_Y)) | ((swap >> 1) & (1u << GP_X));
+        buttons->mask |= ((swap << 1) & (1u << GP_B)) | ((swap >> 1) & (1u << GP_A)) |
+                         ((swap << 1) & (1u << GP_Y)) | ((swap >> 1) & (1u << GP_X));
         return true;
     }
     return false;

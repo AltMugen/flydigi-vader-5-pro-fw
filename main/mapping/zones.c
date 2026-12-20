@@ -42,11 +42,12 @@ void update_zones(const MappingConfig *config, MappingRuntime *rt, const Mapping
         int16_t rx = out->sticks[2], ry = out->sticks[3];
 
         if (lt_enabled && left && lt_count && needs_trigger(left_value, &state->trigger_active[0]))
-            update_trigger_zones(left, lt_count, left_value, &state->triggers[0],
-                                 rt, &state->trigger_active[0]);
-        if (rt_enabled && right && rt_count && needs_trigger(right_value, &state->trigger_active[1]))
-            update_trigger_zones(right, rt_count, right_value, &state->triggers[1],
-                                 rt, &state->trigger_active[1]);
+            update_trigger_zones(left, lt_count, left_value, &state->triggers[0], rt,
+                                 &state->trigger_active[0]);
+        if (rt_enabled && right && rt_count &&
+            needs_trigger(right_value, &state->trigger_active[1]))
+            update_trigger_zones(right, rt_count, right_value, &state->triggers[1], rt,
+                                 &state->trigger_active[1]);
         if (left_enabled && left_stick && left_stick->count)
             update_stick_zones(left_stick, lx, ly, &state->sticks[0], rt, &state->stick_active[0]);
         if (right_enabled && right_stick && right_stick->count)

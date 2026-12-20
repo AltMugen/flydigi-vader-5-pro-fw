@@ -55,8 +55,7 @@ void remove_turbo_owner(uint8_t key, MappingRuntime *rt, uint8_t source)
     if (mapping_config.version >= 10 && source < 64) {
         for (int i = 0; i < 2; ++i) {
             Turbo *turbo = &rt->turbo[i];
-            if (turbo->phase && turbo->button == key &&
-                !release_last_owner(turbo, source))
+            if (turbo->phase && turbo->button == key && !release_last_owner(turbo, source))
                 return;
         }
     }

@@ -10,8 +10,8 @@ void trigger_guard_init(TriggerGuard *guard)
 /* Allow automatic centering again after a second at rest. */
 enum { TRIGGER_HELD = -1, TRIGGER_IDLE = 1 };
 
-static int center_status(TriggerGuard *guard, unsigned i, uint8_t value,
-                         uint8_t analog, uint16_t elapsed)
+static int center_status(TriggerGuard *guard, unsigned i, uint8_t value, uint8_t analog,
+                         uint16_t elapsed)
 {
     if (!analog) {
         guard->held[i] = 0;
@@ -77,7 +77,8 @@ static inline uint8_t apply_stop(TriggerStops *stops, unsigned i, uint8_t down, 
     return 1;
 }
 
-TriggerValues trigger_stops(TriggerStops *stops, uint8_t left, uint8_t lt, uint8_t right, uint8_t rt)
+TriggerValues trigger_stops(TriggerStops *stops, uint8_t left, uint8_t lt, uint8_t right,
+                            uint8_t rt)
 {
     TriggerValues result;
     result.left_analog = apply_stop(stops, 0, left, &lt);

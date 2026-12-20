@@ -15,10 +15,10 @@ enum {
 enum { STREAM_TRIGGERS = 4, STREAM_GRIPS = 8 | 16, TRIGGER_PAIR = STREAM_TRIGGERS | HAPTIC_BOTH };
 
 static const int8_t pulse_samples[64] = {
-    0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 117, 122, 125, 127,
-    127, 125, 122, 117, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12, 0,
-    0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -117, -122, -125, -127,
-    -127, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12, 0,
+    0,    12,   25,   37,   49,   60,   71,  81,  90,  98,  106,  112,  117,  122,  125,  127,
+    127,  125,  122,  117,  112,  106,  98,  90,  81,  71,  60,   49,   37,   25,   12,   0,
+    0,    -12,  -25,  -37,  -49,  -60,  -71, -81, -90, -98, -106, -112, -117, -122, -125, -127,
+    -127, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60,  -49,  -37,  -25,  -12,  0,
 };
 
 static uint8_t test_state;
@@ -130,8 +130,7 @@ static void sweep_grips(void)
         level = strength * sweep_time / 2000;
     else if (sweep_time >= 3000)
         level = strength - strength * (sweep_time - 3000) / 2000;
-    test_grips(sweep_channel == TEST_LEFT ? level : 0,
-               sweep_channel == TEST_RIGHT ? level : 0);
+    test_grips(sweep_channel == TEST_LEFT ? level : 0, sweep_channel == TEST_RIGHT ? level : 0);
 }
 
 static void sweep_frame(void)
@@ -188,52 +187,52 @@ void motor_test_update(uint16_t elapsed)
 void motor_test_command(uint8_t op, uint8_t value, uint8_t *status)
 {
     switch (op) {
-    case 0:
-        if (test_state == OFF) {
+        case 0:
+            if (test_state == OFF) {
+                test_channels();
+                test_state = MANUAL;
+            }
+            *status = 0;
+            break;
+        case 1:
+            if (test_state == OFF) {
+                *status = 1;
+                break;
+            }
+            if (test_state == SWEEP)
+                stop_sweep();
             test_channels();
-            test_state = MANUAL;
-        }
-        *status = 0;
-        break;
-    case 1:
-        if (test_state == OFF) {
-            *status = 1;
+            test_state = OFF;
+            *status = 0;
             break;
-        }
-        if (test_state == SWEEP)
-            stop_sweep();
-        test_channels();
-        test_state = OFF;
-        *status = 0;
-        break;
-    case 2:
-        if (test_state == SWEEP)
-            stop_sweep();
-        *status = 0;
-        break;
-    case TEST_LT:
-    case TEST_RT:
-    case TEST_LEFT:
-    case TEST_RIGHT:
-        if (test_state == OFF) {
-            *status = 1;
+        case 2:
+            if (test_state == SWEEP)
+                stop_sweep();
+            *status = 0;
             break;
-        }
-        if (test_state == SWEEP)
-            stop_sweep();
-        reset_stream_inputs();
-        test_stream_gains(64, 64, 64, 64);
-        strength = value;
-        sweep_channel = op;
-        sweep_time = 0;
-        sweep_ms = 0;
-        sweep_phase = 0;
-        sweep_index = 0;
-        test_state = SWEEP;
-        *status = 0;
-        break;
-    default:
-        *status = 255;
-        return;
+        case TEST_LT:
+        case TEST_RT:
+        case TEST_LEFT:
+        case TEST_RIGHT:
+            if (test_state == OFF) {
+                *status = 1;
+                break;
+            }
+            if (test_state == SWEEP)
+                stop_sweep();
+            reset_stream_inputs();
+            test_stream_gains(64, 64, 64, 64);
+            strength = value;
+            sweep_channel = op;
+            sweep_time = 0;
+            sweep_ms = 0;
+            sweep_phase = 0;
+            sweep_index = 0;
+            test_state = SWEEP;
+            *status = 0;
+            break;
+        default:
+            *status = 255;
+            return;
     }
 }

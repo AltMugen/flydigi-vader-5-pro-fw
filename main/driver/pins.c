@@ -20,8 +20,9 @@ static inline void configure(GPIO_TypeDef *port, uint16_t pin, GPIOMode_TypeDef 
 
 void pins_init(void)
 {
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOA |
-                           RCC_APB2Periph_GPIOB | RCC_APB2Periph_GPIOC, ENABLE);
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB |
+                               RCC_APB2Periph_GPIOC,
+                           ENABLE);
     GPIO_PinRemapConfig(GPIO_Remap_SWJ_Disable, ENABLE);
     configure(PIN_BOARD_POWER, GPIO_Mode_Out_PP);
     configure(PIN_STANDBY_2, GPIO_Mode_Out_PP);

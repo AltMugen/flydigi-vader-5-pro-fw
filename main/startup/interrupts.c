@@ -4,9 +4,7 @@
 #include <stm32f10x_dma.h>
 #include <stm32f10x_exti.h>
 
-void NMI_Handler(void)
-{
-}
+void NMI_Handler(void) {}
 
 static volatile uint32_t r0, r1, r2, r3, r12, lr, pc, psr;
 
@@ -27,12 +25,11 @@ void capture_fault(const uint32_t *frame)
 
 __attribute__((naked)) void HardFault_Handler(void)
 {
-    __asm volatile (
-        "tst lr, #4\n"
-        "ite eq\n"
-        "mrseq r0, msp\n"
-        "mrsne r0, psp\n"
-        "b capture_fault\n");
+    __asm volatile("tst lr, #4\n"
+                   "ite eq\n"
+                   "mrseq r0, msp\n"
+                   "mrsne r0, psp\n"
+                   "b capture_fault\n");
 }
 
 void MemManage_Handler(void)
@@ -53,17 +50,11 @@ void UsageFault_Handler(void)
         ;
 }
 
-void SVC_Handler(void)
-{
-}
+void SVC_Handler(void) {}
 
-void DebugMon_Handler(void)
-{
-}
+void DebugMon_Handler(void) {}
 
-void PendSV_Handler(void)
-{
-}
+void PendSV_Handler(void) {}
 
 void USB_LP_CAN1_RX0_IRQHandler(void)
 {

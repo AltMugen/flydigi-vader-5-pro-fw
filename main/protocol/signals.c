@@ -22,8 +22,8 @@ void signal_menu_home(void)
     menu_home = 1;
 }
 
-void signal_factory_result(uint8_t status, uint8_t error, uint8_t covered,
-                           uint8_t centered_axes, uint8_t gyro_ready)
+void signal_factory_result(uint8_t status, uint8_t error, uint8_t covered, uint8_t centered_axes,
+                           uint8_t gyro_ready)
 {
     result = status;
     calibration_error = error;

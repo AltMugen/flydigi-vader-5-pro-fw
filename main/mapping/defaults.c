@@ -102,6 +102,4 @@ void default_curves(CurveProfile *profile)
     init_feedback_curves(&profile->feedback);
 }
 
-void curve_tick(CurveState *state)
-{
-}
+void curve_tick(CurveState *state) {}

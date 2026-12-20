@@ -16,8 +16,8 @@ uint8_t just_unplugged(uint8_t was_connected, uint8_t cable, uint8_t low)
     return was_connected && !cable && !low;
 }
 
-uint8_t low_power_needed(uint8_t forced, uint8_t cable, uint8_t connected,
-                         uint8_t active, uint8_t low)
+uint8_t low_power_needed(uint8_t forced, uint8_t cable, uint8_t connected, uint8_t active,
+                         uint8_t low)
 {
     if (forced || (cable && connected))
         return 1;
@@ -55,8 +55,8 @@ void disconnect_init(DisconnectTimer *timer)
         timer->ticks = 0;
 }
 
-void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport,
-                       uint8_t before, uint8_t after)
+void disconnect_update(DisconnectTimer *timer, uint8_t mode, uint8_t transport, uint8_t before,
+                       uint8_t after)
 {
     if (!timer)
         return;

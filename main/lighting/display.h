@@ -3,8 +3,14 @@
 
 #include "input/inputs.h"
 
-enum { DISPLAY_OFF, DISPLAY_TRANSITION, DISPLAY_PROFILE, DISPLAY_IDLE, DISPLAY_DOCK,
-       DISPLAY_CALIBRATION };
+enum {
+    DISPLAY_OFF,
+    DISPLAY_TRANSITION,
+    DISPLAY_PROFILE,
+    DISPLAY_IDLE,
+    DISPLAY_DOCK,
+    DISPLAY_CALIBRATION
+};
 
 void show_pairing(void);
 void request_pairing_display(void);

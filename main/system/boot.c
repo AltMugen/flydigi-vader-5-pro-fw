@@ -100,7 +100,8 @@ static void enter_state(void)
 {
     status_refresh();
     const LinkState *link = link_state();
-    uint8_t power = pending_resume || ((link->startup == 1 || !link->charging) && link->battery_low);
+    uint8_t power =
+        pending_resume || ((link->startup == 1 || !link->charging) && link->battery_low);
     if (power_state() == 2)
         power = 2;
     status_power(power);
@@ -122,36 +123,36 @@ static void enter_state(void)
 void boot_step(void)
 {
     switch (step) {
-    case CHECK_INPUT:
-        if (quick) {
+        case CHECK_INPUT:
+            if (quick) {
+                step = CHECK_WAKE;
+                break;
+            }
+            if (!startup_indicator() && (wake || resume) && attempts < WAKE_RETRIES) {
+                ++attempts;
+                delay_ms(WAKE_RETRY_MS);
+                return;
+            }
             step = CHECK_WAKE;
             break;
-        }
-        if (!startup_indicator() && (wake || resume) && attempts < WAKE_RETRIES) {
-            ++attempts;
-            delay_ms(WAKE_RETRY_MS);
-            return;
-        }
-        step = CHECK_WAKE;
-        break;
-    case CHECK_WAKE:
-        if (resume && !link_state()->battery_low && check_wake_input()) {
-            set_resume_flag(0);
-            resume = 0;
-            pending_resume = 0;
-            quick = 1;
-        }
-        resume_boot(wake);
-        step = READ_STATUS;
-        break;
-    case READ_STATUS:
-        status_refresh();
-        step = ENTER_STATE;
-        break;
-    case ENTER_STATE:
-        enter_state();
-        step = RUNNING;
-        break;
+        case CHECK_WAKE:
+            if (resume && !link_state()->battery_low && check_wake_input()) {
+                set_resume_flag(0);
+                resume = 0;
+                pending_resume = 0;
+                quick = 1;
+            }
+            resume_boot(wake);
+            step = READ_STATUS;
+            break;
+        case READ_STATUS:
+            status_refresh();
+            step = ENTER_STATE;
+            break;
+        case ENTER_STATE:
+            enter_state();
+            step = RUNNING;
+            break;
     }
 }
 

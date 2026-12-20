@@ -7,8 +7,17 @@
 enum { KEY_COUNT = 24, DIGITAL_KEYS = 22, KEY_LT = 22, KEY_RT = 23 };
 enum { EDGE_IDLE, EDGE_PRESS, EDGE_DOWN, EDGE_RELEASE };
 enum {
-    GESTURE_IDLE, FIRST_PRESS, FIRST_DOWN, LONG_PRESS, LONG_DOWN,
-    WAIT_SECOND, SINGLE_TAP, DOUBLE_PRESS, DOUBLE_DOWN, LONG_RELEASE, DOUBLE_RELEASE
+    GESTURE_IDLE,
+    FIRST_PRESS,
+    FIRST_DOWN,
+    LONG_PRESS,
+    LONG_DOWN,
+    WAIT_SECOND,
+    SINGLE_TAP,
+    DOUBLE_PRESS,
+    DOUBLE_DOWN,
+    LONG_RELEASE,
+    DOUBLE_RELEASE
 };
 
 typedef struct {
@@ -95,9 +104,15 @@ typedef struct {
 typedef struct {
     uint8_t type;
     union {
-        struct { uint8_t code, value, extra; };
-        struct { uint8_t keycode, modifiers; };
-        struct { int8_t x, y; };
+        struct {
+            uint8_t code, value, extra;
+        };
+        struct {
+            uint8_t keycode, modifiers;
+        };
+        struct {
+            int8_t x, y;
+        };
         uint8_t target;
     };
 } Action;
@@ -105,9 +120,13 @@ typedef struct {
 _Static_assert(sizeof(Action) == 4, "mapping action");
 
 enum {
-    EVENT_PRESS = 1, EVENT_RELEASE = 2, EVENT_END_ACTION = 3,
-    EVENT_START_MACRO = 10, EVENT_STOP_MACRO = 11,
-    EVENT_SHIFT = 20, EVENT_LAYER = 21
+    EVENT_PRESS = 1,
+    EVENT_RELEASE = 2,
+    EVENT_END_ACTION = 3,
+    EVENT_START_MACRO = 10,
+    EVENT_STOP_MACRO = 11,
+    EVENT_SHIFT = 20,
+    EVENT_LAYER = 21
 };
 
 typedef struct {
@@ -203,10 +222,12 @@ void run_turbo(MappingRuntime *rt, uint32_t elapsed);
 void add_turbo_owner(uint8_t key, uint16_t interval, MappingRuntime *rt, uint8_t source);
 void remove_turbo_owner(uint8_t key, MappingRuntime *rt, uint8_t source);
 void reset_macros(const MappingConfig *config, MappingRuntime *rt);
-void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *out, uint32_t elapsed);
+void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *out,
+                uint32_t elapsed);
 void stop_macro(const MappingConfig *config, MappingRuntime *rt, uint8_t id);
 void start_macro(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source);
-void remove_macro_owner(const MappingConfig *config, MappingRuntime *rt, uint8_t id, uint8_t source);
+void remove_macro_owner(const MappingConfig *config, MappingRuntime *rt, uint8_t id,
+                        uint8_t source);
 void init_zones(ZoneState *zones);
 void reset_zones(ZoneState *zones);
 void reset_gyro_mapping(void);

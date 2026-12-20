@@ -4,15 +4,24 @@
 const ToneConfig tone_config = {1000, 160};
 
 const uint8_t trigger_filter[4] = {
-    0, 64, 1, 0,
+    0,
+    64,
+    1,
+    0,
 };
 
 const uint8_t trigger_range[4] = {
-    1, 180, 0, 50,
+    1,
+    180,
+    0,
+    50,
 };
 
 const uint8_t trigger_press[4] = {
-    0, 180, 20, 1,
+    0,
+    180,
+    20,
+    1,
 };
 
 enum { NO_PRESET = -1000 };
@@ -20,15 +29,15 @@ enum { NO_PRESET = -1000 };
 static int apply_preset(uint8_t side, const HapticProfile *profile)
 {
     switch (profile->presets[side].type) {
-    case 1:
-    case 3:
-        return set_effect(side, 2, trigger_filter, 3);
-    case 2:
-        return set_effect(side, 4, trigger_range, 4);
-    case 4:
-        return set_effect(side, 4, trigger_press, 4);
-    default:
-        return NO_PRESET;
+        case 1:
+        case 3:
+            return set_effect(side, 2, trigger_filter, 3);
+        case 2:
+            return set_effect(side, 4, trigger_range, 4);
+        case 4:
+            return set_effect(side, 4, trigger_press, 4);
+        default:
+            return NO_PRESET;
     }
 }
 

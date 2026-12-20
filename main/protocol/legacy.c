@@ -15,9 +15,13 @@ static const char trace_system_version[] = "mbx S Ver %04X %s";
 static const char firmware_build[] = "V7228 17:29:39";
 
 enum {
-    SYSTEM_QUERY = 0x30, TRACE_REPLY = 0x31,
-    DIAGNOSTIC_REQUEST = 0x34, DIAGNOSTIC_REPLY = 0x35, EVENT_REPLY = 0x36,
-    UNSUPPORTED_REPLY = 0x37, STREAM_COMMAND = 0x3c
+    SYSTEM_QUERY = 0x30,
+    TRACE_REPLY = 0x31,
+    DIAGNOSTIC_REQUEST = 0x34,
+    DIAGNOSTIC_REPLY = 0x35,
+    EVENT_REPLY = 0x36,
+    UNSUPPORTED_REPLY = 0x37,
+    STREAM_COMMAND = 0x3c
 };
 enum { VERSION = 0x7228, BUILD_LENGTH = sizeof firmware_build - 1 };
 enum { STREAM_DATA = 0x80, STREAM_HEADER = 13 };
@@ -228,8 +232,8 @@ void save_inputs(const Inputs *inputs)
         update_legacy_reports(inputs);
 }
 
-static void snapshot_request(const uint8_t *request, unsigned size, uint8_t *out,
-                             uint8_t *written, uint8_t *status)
+static void snapshot_request(const uint8_t *request, unsigned size, uint8_t *out, uint8_t *written,
+                             uint8_t *status)
 {
     if (size < 7) {
         *status = BAD_LENGTH;
@@ -238,14 +242,14 @@ static void snapshot_request(const uint8_t *request, unsigned size, uint8_t *out
     }
 }
 
-static void inject_request(const uint8_t *request, unsigned size, uint8_t *out,
-                           uint8_t *written, uint8_t *status)
+static void inject_request(const uint8_t *request, unsigned size, uint8_t *out, uint8_t *written,
+                           uint8_t *status)
 {
     if (size < 8) {
         *status = BAD_LENGTH;
     } else {
-        *status = inject(request[6], request[7], request + 8, size - 8, out,
-                         DIAGNOSTIC_SIZE, written);
+        *status =
+            inject(request[6], request[7], request + 8, size - 8, out, DIAGNOSTIC_SIZE, written);
         trace_log(trace_core_inject, request[6], request[7], *status);
     }
 }
@@ -262,8 +266,8 @@ static uint8_t request_byte(const uint8_t *packet, unsigned size, unsigned index
     return size > index ? packet[index] : 0;
 }
 
-static uint8_t dispatch_group(Diagnostic *read, uint8_t op, const uint8_t *request,
-                              unsigned size, uint8_t *payload)
+static uint8_t dispatch_group(Diagnostic *read, uint8_t op, const uint8_t *request, unsigned size,
+                              uint8_t *payload)
 {
     uint8_t written = 0;
     payload[2] = read(op, request, size, payload + 3, DIAGNOSTIC_SIZE, &written);
@@ -282,32 +286,32 @@ static uint8_t read_diagnostics(const uint8_t *request, unsigned size, uint8_t *
     uint8_t length = 3;
 
     switch (group) {
-    case 0: {
-        uint8_t written = 0;
-        uint8_t result = UNSUPPORTED;
-        if (op == 0x80) {
-            snapshot_request(request, size, payload + 3, &written, &result);
-        } else if (op == 0x81) {
-            inject_request(request, size, payload + 3, &written, &result);
-        } else if (op == 0x82) {
-            result = subscribe_request(request, size);
+        case 0: {
+            uint8_t written = 0;
+            uint8_t result = UNSUPPORTED;
+            if (op == 0x80) {
+                snapshot_request(request, size, payload + 3, &written, &result);
+            } else if (op == 0x81) {
+                inject_request(request, size, payload + 3, &written, &result);
+            } else if (op == 0x82) {
+                result = subscribe_request(request, size);
+            }
+            payload[2] = result;
+            length = 3 + written;
+            break;
         }
-        payload[2] = result;
-        length = 3 + written;
-        break;
-    }
-    case 1:
-        length = dispatch_group(read_settings, op, request, size, payload);
-        break;
-    case 8:
-        length = dispatch_group(read_group8, op, request, size, payload);
-        break;
-    case 9:
-        length = dispatch_group(read_group9, op, request, size, payload);
-        break;
-    default:
-        payload[2] = UNSUPPORTED;
-        break;
+        case 1:
+            length = dispatch_group(read_settings, op, request, size, payload);
+            break;
+        case 8:
+            length = dispatch_group(read_group8, op, request, size, payload);
+            break;
+        case 9:
+            length = dispatch_group(read_group9, op, request, size, payload);
+            break;
+        default:
+            payload[2] = UNSUPPORTED;
+            break;
     }
     legacy_frame(reply, DIAGNOSTIC_REPLY, payload, length);
     return REPORT_SIZE;
@@ -321,45 +325,45 @@ static uint8_t read_system(const uint8_t *request, unsigned size, uint8_t *reply
     uint8_t length = 2;
 
     switch (op) {
-    case 1: {
-        /* Echo up to two bytes, padding a short request with zeros. */
-        uint8_t first = size > 5 ? request[5] : 0;
-        uint8_t second = size > 6 ? request[6] : 0;
-        payload[0] = op;
-        payload[2] = first;
-        payload[3] = second;
-        length = 4;
-        break;
-    }
-    case 2:
-        payload[0] = op;
-        payload[2] = VERSION & 0xff;
-        payload[3] = VERSION >> 8;
-        payload[4] = BUILD_LENGTH;
-        memcpy(payload + 5, firmware_build, BUILD_LENGTH);
-        trace_log(trace_system_version, VERSION, firmware_build);
-        length = 5 + BUILD_LENGTH;
-        break;
-    case 6: {
-        uint16_t flags = trace_flags;
-        payload[0] = op;
-        payload[2] = flags;
-        payload[3] = flags >> 8;
-        length = 4;
-        break;
-    }
-    case 7: {
-        uint8_t suppressed = settings()->global.suppress_trace ? 2 : 0;
-        payload[0] = op;
-        payload[1] = 0;
-        payload[2] = suppressed;
-        length = 3;
-        break;
-    }
-    default:
-        payload[0] = op;
-        payload[1] = UNSUPPORTED;
-        break;
+        case 1: {
+            /* Echo up to two bytes, padding a short request with zeros. */
+            uint8_t first = size > 5 ? request[5] : 0;
+            uint8_t second = size > 6 ? request[6] : 0;
+            payload[0] = op;
+            payload[2] = first;
+            payload[3] = second;
+            length = 4;
+            break;
+        }
+        case 2:
+            payload[0] = op;
+            payload[2] = VERSION & 0xff;
+            payload[3] = VERSION >> 8;
+            payload[4] = BUILD_LENGTH;
+            memcpy(payload + 5, firmware_build, BUILD_LENGTH);
+            trace_log(trace_system_version, VERSION, firmware_build);
+            length = 5 + BUILD_LENGTH;
+            break;
+        case 6: {
+            uint16_t flags = trace_flags;
+            payload[0] = op;
+            payload[2] = flags;
+            payload[3] = flags >> 8;
+            length = 4;
+            break;
+        }
+        case 7: {
+            uint8_t suppressed = settings()->global.suppress_trace ? 2 : 0;
+            payload[0] = op;
+            payload[1] = 0;
+            payload[2] = suppressed;
+            length = 3;
+            break;
+        }
+        default:
+            payload[0] = op;
+            payload[1] = UNSUPPORTED;
+            break;
     }
     legacy_frame(reply, SYSTEM_QUERY, payload, length);
     return REPORT_SIZE;
@@ -376,67 +380,67 @@ static uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *re
     TestStream *s = &test_stream;
 
     switch (op) {
-    case 1: {
-        if (size < 10) {
-            payload[1] = BAD_LENGTH;
+        case 1: {
+            if (size < 10) {
+                payload[1] = BAD_LENGTH;
+                break;
+            }
+            uint16_t rate, duration;
+            memcpy(&rate, request + 5, sizeof rate);
+            memcpy(&duration, request + 7, sizeof duration);
+            uint8_t n = request[9];
+
+            if (!rate)
+                rate = 1000;
+            if (rate > 1000)
+                rate = 1000;
+
+            s->active = 1;
+            s->rate = rate;
+            s->period = 1000 / rate;
+            s->deadline = duration ? now + duration : 0;
+            s->last_sent = 0;
+            s->sequence = 0;
+            s->sent = 0;
+            s->received = 0;
+            s->last_received = 0xffff;
+
+            if (n < STREAM_HEADER)
+                n = STREAM_HEADER;
+            if (n > MAX_REQUEST)
+                n = MAX_REQUEST;
+            s->length = n;
+
+            payload[2] = rate;
+            payload[3] = rate >> 8;
+            length = 4;
             break;
         }
-        uint16_t rate, duration;
-        memcpy(&rate, request + 5, sizeof rate);
-        memcpy(&duration, request + 7, sizeof duration);
-        uint8_t n = request[9];
-
-        if (!rate)
-            rate = 1000;
-        if (rate > 1000)
-            rate = 1000;
-
-        s->active = 1;
-        s->rate = rate;
-        s->period = 1000 / rate;
-        s->deadline = duration ? now + duration : 0;
-        s->last_sent = 0;
-        s->sequence = 0;
-        s->sent = 0;
-        s->received = 0;
-        s->last_received = 0xffff;
-
-        if (n < STREAM_HEADER)
-            n = STREAM_HEADER;
-        if (n > MAX_REQUEST)
-            n = MAX_REQUEST;
-        s->length = n;
-
-        payload[2] = rate;
-        payload[3] = rate >> 8;
-        length = 4;
-        break;
-    }
-    case 2:
-        s->active = 0;
-        payload[2] = s->sent;
-        payload[3] = s->sent >> 8;
-        payload[4] = s->received;
-        payload[5] = s->received >> 8;
-        length = 6;
-        break;
-    case 3: {
-        if (size < 11) {
-            payload[1] = BAD_LENGTH;
+        case 2:
+            s->active = 0;
+            payload[2] = s->sent;
+            payload[3] = s->sent >> 8;
+            payload[4] = s->received;
+            payload[5] = s->received >> 8;
+            length = 6;
             break;
+        case 3: {
+            if (size < 11) {
+                payload[1] = BAD_LENGTH;
+                break;
+            }
+            uint16_t last = request[5] | request[6] << 8;
+            ++s->received;
+            s->last_received = last;
+            return 0; /* The host reads both counters when it stops the stream. */
         }
-        uint16_t last = request[5] | request[6] << 8;
-        ++s->received;
-        s->last_received = last;
-        return 0;  /* The host reads both counters when it stops the stream. */
-    }
-    case STREAM_DATA:
-        /* Only the device sends data frames. */
-        payload[1] = UNSUPPORTED;
-        break;
-    default:
-        payload[1] = UNSUPPORTED;
-        break;
+        case STREAM_DATA:
+            /* Only the device sends data frames. */
+            payload[1] = UNSUPPORTED;
+            break;
+        default:
+            payload[1] = UNSUPPORTED;
+            break;
     }
     legacy_frame(reply, STREAM_COMMAND, payload, length);
     return REPORT_SIZE;
@@ -464,19 +468,19 @@ int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigne
 
     uint8_t cmd = request[2];
     switch (cmd) {
-    case SYSTEM_QUERY:
-        return read_system(request, size, reply);
-    case DIAGNOSTIC_REQUEST:
-        return read_diagnostics(request, size, reply);
-    case 0x37:
-        return unsupported_request(request, size, reply);
-    case STREAM_COMMAND:
-        return stream_request(request, size, reply);
-    default: {
-        uint8_t status = UNSUPPORTED;
-        legacy_frame(reply, cmd, &status, 1);
-        return REPORT_SIZE;
-    }
+        case SYSTEM_QUERY:
+            return read_system(request, size, reply);
+        case DIAGNOSTIC_REQUEST:
+            return read_diagnostics(request, size, reply);
+        case 0x37:
+            return unsupported_request(request, size, reply);
+        case STREAM_COMMAND:
+            return stream_request(request, size, reply);
+        default: {
+            uint8_t status = UNSUPPORTED;
+            legacy_frame(reply, cmd, &status, 1);
+            return REPORT_SIZE;
+        }
     }
 }
 
@@ -546,8 +550,8 @@ uint8_t stream_active(void)
     return test_stream.active;
 }
 
-void queue_event(uint8_t group, uint8_t code, uint8_t first, uint8_t second,
-                 const void *data, uint8_t size)
+void queue_event(uint8_t group, uint8_t code, uint8_t first, uint8_t second, const void *data,
+                 uint8_t size)
 {
     if (event_count >= EVENT_COUNT) {
         event_read_index = (event_read_index + 1) % EVENT_COUNT;

@@ -5,15 +5,14 @@
 
 enum {
     GAMEPAD_BUTTONS = (1u << 14) - 1,
-    EXTENDED_ACTIONS = (1u << 1) | (1u << 2) | (1u << 3) |
-                       (1u << 7) | (1u << 8) | (1u << 9) | (1u << 10)
+    EXTENDED_ACTIONS = (1u << 1) | (1u << 2) | (1u << 3) | (1u << 7) | (1u << 8) | (1u << 9) |
+        (1u << 10)
 };
 
 static inline int has_output(const MappingResult *result)
 {
-    if (result->has_keyboard || result->has_mouse || result->has_media ||
-        result->has_analog || result->has_feedback || result->force_left ||
-        result->force_right || result->force_lt)
+    if (result->has_keyboard || result->has_mouse || result->has_media || result->has_analog ||
+        result->has_feedback || result->force_left || result->force_right || result->force_lt)
         return true;
     return result->force_rt;
 }

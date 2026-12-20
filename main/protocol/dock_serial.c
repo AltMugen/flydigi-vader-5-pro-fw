@@ -69,17 +69,17 @@ void process_dock_frame(void)
         uint8_t length = frame[3] < 2 ? 0 : frame[3] - 2;
         ++stats.handled;
         switch (command) {
-        case DOCK_STATUS:
-            ++stats.status;
-            handle_dock_status(frame + 4, length);
-            break;
-        case DOCK_COLORS:
-            ++stats.colors;
-            handle_dock_colors(frame + 4, length);
-            break;
-        default:
-            ++stats.unknown;
-            break;
+            case DOCK_STATUS:
+                ++stats.status;
+                handle_dock_status(frame + 4, length);
+                break;
+            case DOCK_COLORS:
+                ++stats.colors;
+                handle_dock_colors(frame + 4, length);
+                break;
+            default:
+                ++stats.unknown;
+                break;
         }
         pending = 0;
     }

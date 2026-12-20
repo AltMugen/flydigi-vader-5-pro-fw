@@ -8,9 +8,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t right,
-                    uint8_t lt, uint8_t rt, uint8_t lt_threshold, uint8_t rt_threshold,
-                    uint8_t *lt_out, uint8_t *rt_out)
+static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t right, uint8_t lt,
+                           uint8_t rt, uint8_t lt_threshold, uint8_t rt_threshold, uint8_t *lt_out,
+                           uint8_t *rt_out)
 {
     if (lt_on) {
         uint8_t level = trigger_duty(0, left, right, lt, lt_threshold);
@@ -26,9 +26,7 @@ static void drive_triggers(uint8_t lt_on, uint8_t rt_on, uint8_t left, uint8_t r
     }
 }
 
-void trigger_motor_init(void)
-{
-}
+void trigger_motor_init(void) {}
 
 void load_trigger_program(uint8_t side, const TriggerProgram *program)
 {
@@ -45,8 +43,8 @@ static inline bool uses_effect(uint8_t mode)
     return mode == TRIGGER_PROGRAM || mode == TRIGGER_EFFECT;
 }
 
-void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt,
-                     uint8_t *lt_out, uint8_t *rt_out)
+void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, uint8_t *lt_out,
+                     uint8_t *rt_out)
 {
     uint8_t lm = trigger_mode(0), rm = trigger_mode(1);
     bool effect_l = uses_effect(lm), effect_r = uses_effect(rm);
@@ -78,8 +76,8 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt,
 
     /* Stream packets supply their own samples. Duty channels still run locally. */
     if (streaming) {
-        drive_triggers(duty_l, duty_r, left, right, lt, rt,
-                       threshold[0], threshold[1], lt_out, rt_out);
+        drive_triggers(duty_l, duty_r, left, right, lt, rt, threshold[0], threshold[1], lt_out,
+                       rt_out);
         return;
     }
 
@@ -113,8 +111,7 @@ void update_triggers(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt,
         for (unsigned i = 0; i < 2; ++i)
             trigger_sample(play_l ? l[i] : 128, play_r ? r[i] : 128);
     }
-    drive_triggers(duty_l, duty_r, left, right, lt, rt,
-                   threshold[0], threshold[1], lt_out, rt_out);
+    drive_triggers(duty_l, duty_r, left, right, lt, rt, threshold[0], threshold[1], lt_out, rt_out);
 }
 
 void write_trigger_samples(const uint8_t *left, const uint8_t *right, uint32_t count)

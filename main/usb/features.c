@@ -91,8 +91,8 @@ static uint8_t erase_image(uint8_t *data)
 /* SET_REPORT takes reports 1 to 5 through hid_set_report_index. GET_REPORT
  * takes reports 1 to 3, the odd entries. */
 HidFeature hid_features[] = {
-    set_position, read_position,
-    write_image, read_image,
-    write_metadata, read_metadata,
-    erase_image, reset_device,
+    set_position,   read_position, /* report 1, the offset into the slot */
+    write_image,    read_image,    /* report 2, one chunk at the offset */
+    write_metadata, read_metadata, /* report 3, the activation record */
+    erase_image,    reset_device,  /* reports 4 and 5, SET only */
 };

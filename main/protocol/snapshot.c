@@ -299,25 +299,15 @@ typedef struct {
 } SnapshotGroup;
 
 static const SnapshotGroup snapshots[] = {
-    {0x10, read_inputs},
-    {0x11, read_processed},
-    {0x12, read_legacy},
-    {0x13, read_raw_imu},
-    {0x14, read_feedback},
-    {0x16, read_power},
-    {0x17, read_reserved},
-    {0x1a, read_dock},
-    {0x1b, read_radio},
-    {0x1c, read_runtime},
-    {0x1d, read_transport},
-    {0x1e, read_dock_stats},
-    {0x1f, read_haptics},
-    {0x20, read_keyboard},
-    {0, NULL},
+    {0x10, read_inputs},   {0x11, read_processed}, {0x12, read_legacy},
+    {0x13, read_raw_imu},  {0x14, read_feedback},  {0x16, read_power},
+    {0x17, read_reserved}, {0x1a, read_dock},      {0x1b, read_radio},
+    {0x1c, read_runtime},  {0x1d, read_transport}, {0x1e, read_dock_stats},
+    {0x1f, read_haptics},  {0x20, read_keyboard},  {0, NULL},
 };
 
-uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size,
-                 uint8_t *out, uint8_t capacity, uint8_t *written)
+uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out, uint8_t capacity,
+                 uint8_t *written)
 {
     if (!out || !written)
         return 0xfd;
@@ -414,8 +404,7 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
                 return 0;
             uint8_t length = size + 1;
 
-            int changed = !s->valid || s->size != size ||
-                          memcmp(s->previous, payload + 1, size);
+            int changed = !s->valid || s->size != size || memcmp(s->previous, payload + 1, size);
             if (changed) {
                 s->valid = 1;
                 s->size = size;

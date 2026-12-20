@@ -42,7 +42,11 @@ typedef struct {
 
 /* The EE 10 group bits are independent of USB report IDs. */
 enum {
-    GROUP_GAMEPAD = 1, MOUSE = 2, KEYBOARD = 4, CONSUMER_CONTROL = 8, SYSTEM_CONTROL = 16,
+    GROUP_GAMEPAD = 1,
+    MOUSE = 2,
+    KEYBOARD = 4,
+    CONSUMER_CONTROL = 8,
+    SYSTEM_CONTROL = 16,
     GROUP_DESKTOP = MOUSE | KEYBOARD | CONSUMER_CONTROL | SYSTEM_CONTROL
 };
 

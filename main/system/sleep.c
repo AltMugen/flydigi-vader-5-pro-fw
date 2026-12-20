@@ -43,8 +43,8 @@ void reset_sleep_timer(void)
 
 void activity_update(const Inputs *inputs)
 {
-    if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport
-            || power_state() == 1 || !timeout)
+    if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport ||
+        power_state() == 1 || !timeout)
         return;
     if (inputs && inputs->changed)
         reload();
@@ -74,8 +74,8 @@ void begin_sleep(uint8_t reason)
 
 void inactivity_tick(void)
 {
-    if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport
-            || power_state() == 1 || !timeout)
+    if (power_level() == POWER_SLEEP || startup_stage() || !link_state()->transport ||
+        power_state() == 1 || !timeout)
         return;
 
     if (remaining)
@@ -160,6 +160,4 @@ void resume_boot(uint8_t wake)
     }
 }
 
-void boot_poll(void)
-{
-}
+void boot_poll(void) {}

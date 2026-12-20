@@ -107,8 +107,8 @@ void calibration_init(void)
     const StickRecord *stick = stick_record();
     if (stick->signature == STICK_SIGNATURE && valid_stick_record(stick)) {
         stick_load(&calibration.sticks, stick->minimum, stick->maximum, stick->center, 15);
-        trigger_load(&calibration.sticks, stick->lt_min, stick->lt_max,
-                     stick->rt_min, stick->rt_max);
+        trigger_load(&calibration.sticks, stick->lt_min, stick->lt_max, stick->rt_min,
+                     stick->rt_max);
     }
     const GyroRecord *gyro = gyro_record();
     if (gyro->signature == GYRO_SIGNATURE)
@@ -121,8 +121,8 @@ void save_stick_calibration(void)
     stick_data.signature = STICK_SIGNATURE;
     stick_limits(&calibration.sticks, stick_data.minimum, stick_data.maximum, stick_data.center,
                  NULL, NULL);
-    trigger_limits(&calibration.sticks, &stick_data.lt_min, &stick_data.lt_max,
-                   &stick_data.rt_min, &stick_data.rt_max);
+    trigger_limits(&calibration.sticks, &stick_data.lt_min, &stick_data.lt_max, &stick_data.rt_min,
+                   &stick_data.rt_max);
     if (stick_data.signature != STICK_SIGNATURE || !valid_stick_record(&stick_data)) {
         trace_log("cal stick invalid");
         return;

@@ -90,8 +90,8 @@ static inline int changed_sign(int32_t a, int32_t b)
 }
 
 /* C marks a sample inside the center. X marks a crossing between samples. */
-static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t square,
-                                   int *crossing, int32_t previous)
+static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t square, int *crossing,
+                                   int32_t previous)
 {
     *crossing = 0;
     if (square <= CENTER_SQ && previous > CENTER_SQ) {
@@ -119,8 +119,8 @@ static inline char detect_crossing(ReboundStick *stick, int x, int y, int32_t sq
 
 /* Suppress a fast return through the center until the stick settles or
  * a deliberate new movement breaks the gate. The first sample has no history. */
-static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radius,
-                                 int32_t square, const char *label)
+static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radius, int32_t square,
+                                 const char *label)
 {
     if (stick->active) {
         if (trace_flags & 1)
@@ -190,8 +190,8 @@ static inline uint8_t finish_peak(ReboundStick *stick, const char *label)
             }
         }
         if (trace_flags & 1)
-            trace_output("RB%s PK p%u c%u n%u", label, trace_percent(previous),
-                         trace_percent(peak), stick->growth);
+            trace_output("RB%s PK p%u c%u n%u", label, trace_percent(previous), trace_percent(peak),
+                         stick->growth);
         growing = stick->growth > 0;
         stick->last_peak = peak;
     } else {
@@ -248,9 +248,8 @@ static inline void track_reversal(ReboundStick *stick, uint16_t radius, const ch
     }
 }
 
-static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t radius,
-                               int x, int y, int crossing, uint8_t started, uint16_t ms,
-                               const char *label)
+static inline void update_gate(ReboundStick *stick, int32_t square, uint16_t radius, int x, int y,
+                               int crossing, uint8_t started, uint16_t ms, const char *label)
 {
     /* The edge threshold drops from 90% of travel to 80%, then 70%. */
     int32_t edge_sq;
@@ -348,8 +347,8 @@ static inline uint16_t release_shift(uint16_t delay)
     return shift;
 }
 
-static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *out_x,
-                                  int16_t *out_y, uint16_t ms)
+static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *out_x, int16_t *out_y,
+                                  uint16_t ms)
 {
     uint16_t shift = release_shift(stick->release_ms);
     *out_x = x >> shift;
@@ -357,8 +356,8 @@ static inline void release_sample(ReboundStick *stick, int x, int y, int16_t *ou
     release_tick(stick, ms);
 }
 
-RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y,
-                              int32_t *gated, const char *label, uint16_t ms)
+RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, int32_t *gated,
+                             const char *label, uint16_t ms)
 {
     int x = *out_x, y = *out_y;
     int32_t previous = stick->radius_sq;

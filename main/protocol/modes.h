@@ -19,9 +19,15 @@ static inline int mode_for_switch(uint8_t position, uint8_t current)
     int target = current;
 
     switch (position) {
-    case 1: target = 1; break;
-    case 2: target = current == 6 ? 6 : 2; break;
-    case 3: target = 5; break;
+        case 1:
+            target = 1;
+            break;
+        case 2:
+            target = current == 6 ? 6 : 2;
+            break;
+        case 3:
+            target = 5;
+            break;
     }
 
     return target;

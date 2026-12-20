@@ -10,7 +10,8 @@ void uart_init(USART_TypeDef *uart, const USART_InitTypeDef *config)
     control |= config->USART_StopBits;
     uart->CR2 = control;
     control = uart->CR1;
-    control &= (uint16_t)~(USART_CR1_M | USART_CR1_PCE | USART_CR1_PS | USART_CR1_TE | USART_CR1_RE);
+    control &=
+        (uint16_t)~(USART_CR1_M | USART_CR1_PCE | USART_CR1_PS | USART_CR1_TE | USART_CR1_RE);
     control |= (uint32_t)config->USART_WordLength | config->USART_Parity | config->USART_Mode;
     uart->CR1 = control;
     control = uart->CR3;

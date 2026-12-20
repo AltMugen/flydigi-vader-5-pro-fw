@@ -31,16 +31,16 @@ static uint8_t inject_mode(uint8_t op, const uint8_t *data, uint8_t size, uint8_
 {
     *written = 0;
     switch (op) {
-    case 1:
-        show_pairing();
-        return 0;
-    case 2:
-        if (!data || size < 2 || data[0] > 2 || data[1] > 3)
-            return INVALID;
-        request_pairing(data[0], data[1]);
-        return 0;
-    default:
-        return UNKNOWN;
+        case 1:
+            show_pairing();
+            return 0;
+        case 2:
+            if (!data || size < 2 || data[0] > 2 || data[1] > 3)
+                return INVALID;
+            request_pairing(data[0], data[1]);
+            return 0;
+        default:
+            return UNKNOWN;
     }
 }
 
@@ -76,28 +76,35 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
     uint8_t value = data[0];
     uint8_t detail = data[1];
     switch (op) {
-    case 1:
-        if ((value != 1 && value != 2) || detail)
-            return INVALID;
-        break;
-    case 5: case 11: case 17:
-        if (value || detail)
-            return INVALID;
-        break;
-    case 6: case 7: case 8: case 12: case 15: case 16:
-        if (value > 1 || detail)
-            return INVALID;
-        break;
-    case 13:
-        if (value > 5 || detail)
-            return INVALID;
-        break;
-    case 14:
-        if (value > 4 || detail)
-            return INVALID;
-        break;
-    default:
-        return UNKNOWN;
+        case 1:
+            if ((value != 1 && value != 2) || detail)
+                return INVALID;
+            break;
+        case 5:
+        case 11:
+        case 17:
+            if (value || detail)
+                return INVALID;
+            break;
+        case 6:
+        case 7:
+        case 8:
+        case 12:
+        case 15:
+        case 16:
+            if (value > 1 || detail)
+                return INVALID;
+            break;
+        case 13:
+            if (value > 5 || detail)
+                return INVALID;
+            break;
+        case 14:
+            if (value > 4 || detail)
+                return INVALID;
+            break;
+        default:
+            return UNKNOWN;
     }
     record_event(op, value, detail);
     return 0;
@@ -108,18 +115,18 @@ static uint8_t inject_pairing(uint8_t op, const uint8_t *data, uint8_t size, uin
 {
     *written = 0;
     switch (op) {
-    case 1:
-        signal_pairing();
-        break;
-    case 2:
-        signal_connected();
-        break;
-    case 3:
-        if (!size)
-            return INVALID;
-        break;
-    default:
-        return UNKNOWN;
+        case 1:
+            signal_pairing();
+            break;
+        case 2:
+            signal_connected();
+            break;
+        case 3:
+            if (!size)
+                return INVALID;
+            break;
+        default:
+            return UNKNOWN;
     }
     return 0;
 }
@@ -129,26 +136,27 @@ static uint8_t inject_haptics(uint8_t op, const uint8_t *data, uint8_t size, uin
 {
     *written = 0;
     switch (op) {
-    case 1:
-        if (!size)
-            return INVALID;
-        if ((data[0] < 1 || data[0] > 3) && data[0] != 0xff)
-            return INVALID;
-        refresh_haptics(data[0]);
-        return 0;
-    case 2:
-        if (size < 8)
-            return INVALID;
-        if (data[0] > 1)
-            return INVALID;
-        play_pulse((Pulse){
-            .type = data[0], .left = data[1], .right = data[2],
-            .on_ms = data[3] | data[4] << 8, .off_ms = data[5] | data[6] << 8,
-            .repeat = data[7]
-        });
-        return 0;
-    default:
-        return UNKNOWN;
+        case 1:
+            if (!size)
+                return INVALID;
+            if ((data[0] < 1 || data[0] > 3) && data[0] != 0xff)
+                return INVALID;
+            refresh_haptics(data[0]);
+            return 0;
+        case 2:
+            if (size < 8)
+                return INVALID;
+            if (data[0] > 1)
+                return INVALID;
+            play_pulse((Pulse){.type = data[0],
+                               .left = data[1],
+                               .right = data[2],
+                               .on_ms = data[3] | data[4] << 8,
+                               .off_ms = data[5] | data[6] << 8,
+                               .repeat = data[7]});
+            return 0;
+        default:
+            return UNKNOWN;
     }
 }
 
@@ -223,14 +231,14 @@ static uint8_t inject_calibration(uint8_t op, const uint8_t *data, uint8_t size,
 {
     *written = 0;
     switch (op) {
-    case 1:
-        request_calibration();
-        break;
-    case 2:
-        request_calibration_end();
-        break;
-    default:
-        return UNKNOWN;
+        case 1:
+            request_calibration();
+            break;
+        case 2:
+            request_calibration_end();
+            break;
+        default:
+            return UNKNOWN;
     }
     return 0;
 }
@@ -240,21 +248,21 @@ static uint8_t inject_stick(uint8_t op, const uint8_t *data, uint8_t size, uint8
 {
     *written = 0;
     switch (op) {
-    case 1:
-        if (size < 3)
-            return INVALID;
-        override_battery(data[0] | data[1] << 8, data[2]);
-        break;
-    case 2:
-        if (!data || !size)
-            return INVALID;
-        override_controls(data[0], data + 1, size - 1);
-        break;
-    case 3:
-        clear_overrides();
-        break;
-    default:
-        return UNKNOWN;
+        case 1:
+            if (size < 3)
+                return INVALID;
+            override_battery(data[0] | data[1] << 8, data[2]);
+            break;
+        case 2:
+            if (!data || !size)
+                return INVALID;
+            override_controls(data[0], data + 1, size - 1);
+            break;
+        case 3:
+            clear_overrides();
+            break;
+        default:
+            return UNKNOWN;
     }
     return 0;
 }
@@ -264,48 +272,48 @@ static uint8_t inject_patch(uint8_t op, const uint8_t *data, uint8_t size, uint8
 {
     *written = 0;
     switch (op) {
-    case 1:
-        if (size < 2)
-            return INVALID;
-        request_slot(data[0], data[1]);
-        break;
-    case 2:
-        if (!size)
-            return INVALID;
-        request_reset(data[0]);
-        break;
-    case 3:
-        save_stick_calibration();
-        return 0;
-    case 4:
-        if (size && data[0] >= 1 && data[0] <= 6) {
-            request_mode(data[0]);
-            return 0;
-        }
-        return INVALID;
-    case 5: {
-        if (size < 5 || data[0] < 1 || data[0] > 4 || settings()->slot >= 4)
-            return INVALID;
-        LocalEdit edit;
-        edit.operation = data[0];
-        edit.slot = settings()->slot;
-        if (edit.operation == LOCAL_EDIT_GRIP) {
-            edit.source = data[1];
-        } else {
-            edit.source = data[1];
-            edit.target = data[2];
-            if (edit.operation == LOCAL_EDIT_STICK) {
-                if (edit.source > 21 || edit.target > 7)
-                    return INVALID;
-            } else if (edit.source > 21 || edit.target > 13) {
+        case 1:
+            if (size < 2)
                 return INVALID;
+            request_slot(data[0], data[1]);
+            break;
+        case 2:
+            if (!size)
+                return INVALID;
+            request_reset(data[0]);
+            break;
+        case 3:
+            save_stick_calibration();
+            return 0;
+        case 4:
+            if (size && data[0] >= 1 && data[0] <= 6) {
+                request_mode(data[0]);
+                return 0;
             }
+            return INVALID;
+        case 5: {
+            if (size < 5 || data[0] < 1 || data[0] > 4 || settings()->slot >= 4)
+                return INVALID;
+            LocalEdit edit;
+            edit.operation = data[0];
+            edit.slot = settings()->slot;
+            if (edit.operation == LOCAL_EDIT_GRIP) {
+                edit.source = data[1];
+            } else {
+                edit.source = data[1];
+                edit.target = data[2];
+                if (edit.operation == LOCAL_EDIT_STICK) {
+                    if (edit.source > 21 || edit.target > 7)
+                        return INVALID;
+                } else if (edit.source > 21 || edit.target > 13) {
+                    return INVALID;
+                }
+            }
+            request_edit(&edit);
+            break;
         }
-        request_edit(&edit);
-        break;
-    }
-    default:
-        return UNKNOWN;
+        default:
+            return UNKNOWN;
     }
     return 0;
 }
@@ -315,21 +323,21 @@ static uint8_t inject_power(uint8_t op, const uint8_t *data, uint8_t size, uint8
 {
     *written = 0;
     switch (op) {
-    case 1:
-        trace_log("PWR reset inject");
-        request_reboot();
-        return 0;
-    case 2: {
-        if (!data || !size)
-            return INVALID;
-        uint8_t percent = data[0] > 10 ? 10 : data[0];
-        LinkState state = *link_state();
-        state.percent = percent;
-        update_record(UPDATE_LINK, &state, sizeof(state), 0);
-        return 0;
-    }
-    default:
-        return UNKNOWN;
+        case 1:
+            trace_log("PWR reset inject");
+            request_reboot();
+            return 0;
+        case 2: {
+            if (!data || !size)
+                return INVALID;
+            uint8_t percent = data[0] > 10 ? 10 : data[0];
+            LinkState state = *link_state();
+            state.percent = percent;
+            update_record(UPDATE_LINK, &state, sizeof(state), 0);
+            return 0;
+        }
+        default:
+            return UNKNOWN;
     }
 }
 
@@ -345,53 +353,53 @@ static uint8_t inject_status(uint8_t op, const uint8_t *data, uint8_t size, uint
 {
     *written = 0;
     switch (op) {
-    case 1:
-        indicate_status(2);
-        indicate_scan();
-        break;
-    case 2:
-        indicate_status(4);
-        indicate_pairing();
-        break;
-    case 3:
-        indicate_status(0);
-        indicate_disconnected();
-        break;
-    case 4:
-        indicate_status(1);
-        indicate_connected();
-        break;
-    case 5:
-        post_link_ready();
-        break;
-    case 6:
-        indicate_status(1);
-        indicate_link();
-        break;
-    case 7:
-        indicate_status(4);
-        refresh_indication();
-        break;
-    case 8:
-        clear_indication();
-        break;
-    case 9:
-        override_indication(0);
-        break;
-    case 10:
-        override_indication(1);
-        break;
-    case 11:
-        override_indication(2);
-        break;
-    case 12:
-        override_indication(4);
-        break;
-    case 13:
-        override_indication(5);
-        break;
-    default:
-        return UNKNOWN;
+        case 1:
+            indicate_status(2);
+            indicate_scan();
+            break;
+        case 2:
+            indicate_status(4);
+            indicate_pairing();
+            break;
+        case 3:
+            indicate_status(0);
+            indicate_disconnected();
+            break;
+        case 4:
+            indicate_status(1);
+            indicate_connected();
+            break;
+        case 5:
+            post_link_ready();
+            break;
+        case 6:
+            indicate_status(1);
+            indicate_link();
+            break;
+        case 7:
+            indicate_status(4);
+            refresh_indication();
+            break;
+        case 8:
+            clear_indication();
+            break;
+        case 9:
+            override_indication(0);
+            break;
+        case 10:
+            override_indication(1);
+            break;
+        case 11:
+            override_indication(2);
+            break;
+        case 12:
+            override_indication(4);
+            break;
+        case 13:
+            override_indication(5);
+            break;
+        default:
+            return UNKNOWN;
     }
     return 0;
 }
@@ -410,8 +418,8 @@ static const InjectionGroup injections[] = {
     {0, NULL},
 };
 
-uint8_t inject(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size,
-               uint8_t *out, uint8_t capacity, uint8_t *written)
+uint8_t inject(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
+               uint8_t capacity, uint8_t *written)
 {
     if (!written)
         return 0xfd;

@@ -28,25 +28,25 @@ void monitor_init(void)
 void monitor_mode(uint8_t mode)
 {
     switch (mode) {
-    case 0:
-        monitor_init();
-        break;
-    case 1:
-        monitor_init();
-        monitor.enabled = 1;
-        break;
-    case 2:
-        monitor_init();
-        monitor.enabled = 1;
-        monitor.periodic = 1;
-        monitor.interval = 1000;
-        break;
-    case 3:
-        monitor_init();
-        monitor.enabled = 1;
-        monitor.periodic = 1;
-        monitor.interval = 100;
-        break;
+        case 0:
+            monitor_init();
+            break;
+        case 1:
+            monitor_init();
+            monitor.enabled = 1;
+            break;
+        case 2:
+            monitor_init();
+            monitor.enabled = 1;
+            monitor.periodic = 1;
+            monitor.interval = 1000;
+            break;
+        case 3:
+            monitor_init();
+            monitor.enabled = 1;
+            monitor.periodic = 1;
+            monitor.interval = 100;
+            break;
     }
 }
 
@@ -121,18 +121,18 @@ void monitor_error(uint8_t channel, uint8_t error)
 
     Channel *c = &monitor.channels[channel];
     switch (error) {
-    case 1:
-        ++c->errors[0];
-        break;
-    case 2:
-        ++c->errors[1];
-        break;
-    case 3:
-        ++c->errors[2];
-        break;
-    case 5:
-        ++c->errors[3];
-        break;
+        case 1:
+            ++c->errors[0];
+            break;
+        case 2:
+            ++c->errors[1];
+            break;
+        case 3:
+            ++c->errors[2];
+            break;
+        case 5:
+            ++c->errors[3];
+            break;
     }
 }
 

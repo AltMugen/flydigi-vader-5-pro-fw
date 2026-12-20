@@ -152,20 +152,18 @@ static unsigned gain_points(const Playback *p)
     return 1;
 }
 
-static inline void play_loop(Playback *p, const Effect *effect, uint8_t position,
-                             int state, int released)
+static inline void play_loop(Playback *p, const Effect *effect, uint8_t position, int state,
+                             int released)
 {
     if (released > 0) {
         clear_loop(p);
     } else if (state < PLAYING) {
         started = 1;
-        uint8_t level = p->release > p->press
-                      ? interpolate(p, position) : p->start_gain;
+        uint8_t level = p->release > p->press ? interpolate(p, position) : p->start_gain;
         play(p, effect, scale(level, p->gain));
     } else if (tick_gap(p) == 0) {
         started = 1;
-        uint8_t level = gain_points(p) == 1
-                      ? p->start_gain : interpolate(p, position);
+        uint8_t level = gain_points(p) == 1 ? p->start_gain : interpolate(p, position);
         play(p, effect, scale(level, p->gain));
     }
 }
@@ -267,8 +265,8 @@ static inline void update_player(Playback *p, uint8_t position)
     }
 }
 
-uint8_t render_effect(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out,
-                      uint8_t *left_out, uint8_t *right_out)
+uint8_t render_effect(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out, uint8_t *left_out,
+                      uint8_t *right_out)
 {
     if (lt <= 5)
         stop(&players[0]);

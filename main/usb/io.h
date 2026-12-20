@@ -5,14 +5,14 @@
 
 /* Every 16-bit USB register occupies a 32-bit word on the peripheral bus. */
 #define USB_REG(offset) (*(volatile uint32_t *)(0x40005c00u + (offset)))
-#define USB_EP(ep) USB_REG(4 * (int)(ep))
-#define USB_CONTROL USB_REG(0x40)
-#define USB_STATUS USB_REG(0x44)
-#define USB_FRAME USB_REG(0x48)
-#define USB_ADDRESS USB_REG(0x4c)
-#define USB_TABLE USB_REG(0x50)
-#define USB_CONNECT USB_REG(0x54)
-#define USB_PMA 0x40006000u
+#define USB_EP(ep)      USB_REG(4 * (int)(ep))
+#define USB_CONTROL     USB_REG(0x40)
+#define USB_STATUS      USB_REG(0x44)
+#define USB_FRAME       USB_REG(0x48)
+#define USB_ADDRESS     USB_REG(0x4c)
+#define USB_TABLE       USB_REG(0x50)
+#define USB_CONNECT     USB_REG(0x54)
+#define USB_PMA         0x40006000u
 
 enum {
     EP_ADDRESS = 0x000f,
@@ -52,8 +52,8 @@ enum {
     USB_WAKEUP = 0x1000,
     USB_ERROR = 0x2000,
     USB_TRANSFER = 0x8000,
-    USB_IRQ_MASK = USB_TRANSFER | USB_ERROR | USB_WAKEUP | USB_SUSPEND |
-                   USB_RESET | USB_SOF | USB_ESOF
+    USB_IRQ_MASK = USB_TRANSFER | USB_ERROR | USB_WAKEUP | USB_SUSPEND | USB_RESET | USB_SOF |
+        USB_ESOF
 };
 
 /* Packet memory holds a halfword per bus word. Offsets are USB byte addresses. */

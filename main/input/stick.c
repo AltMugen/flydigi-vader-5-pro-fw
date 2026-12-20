@@ -152,8 +152,8 @@ void stick_center_mask(StickCalibration *cal, uint8_t mask)
     cal->disabled = mask;
 }
 
-void trigger_load(StickCalibration *cal, uint16_t lt_min, uint16_t lt_max,
-                  uint16_t rt_min, uint16_t rt_max)
+void trigger_load(StickCalibration *cal, uint16_t lt_min, uint16_t lt_max, uint16_t rt_min,
+                  uint16_t rt_max)
 {
     if (!cal)
         return;
@@ -178,8 +178,8 @@ void trigger_limits(const StickCalibration *cal, uint16_t *lt_min, uint16_t *lt_
         *rt_max = cal->rt_max;
 }
 
-void stick_limits(const StickCalibration *cal, int32_t *minimum, int32_t *maximum,
-                  int32_t *center, int32_t *low, int32_t *high)
+void stick_limits(const StickCalibration *cal, int32_t *minimum, int32_t *maximum, int32_t *center,
+                  int32_t *low, int32_t *high)
 {
     if (!cal)
         return;

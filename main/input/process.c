@@ -49,10 +49,8 @@ void override_battery(uint16_t mv, uint8_t enabled)
 
 static void smooth_axes(Inputs *inputs)
 {
-    int32_t raw[6] = {
-        inputs->axes.ly, inputs->axes.lx, inputs->axes.ry,
-        inputs->axes.rx, inputs->axes.lt, inputs->axes.rt
-    };
+    int32_t raw[6] = {inputs->axes.ly, inputs->axes.lx, inputs->axes.ry,
+                      inputs->axes.rx, inputs->axes.lt, inputs->axes.rt};
     uint32_t values[6];
     filter_axes(raw, &filters.axes, values);
     inputs->axes.ly = values[0];

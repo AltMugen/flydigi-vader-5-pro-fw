@@ -72,18 +72,10 @@ EfErrCode ef_port_write(uint32_t address, const uint32_t *buffer, size_t size)
     return status;
 }
 
-void ef_port_env_lock(void)
-{
-}
+void ef_port_env_lock(void) {}
 
-void ef_port_env_unlock(void)
-{
-}
+void ef_port_env_unlock(void) {}
 
-void ef_log_debug(const char *file, long line, const char *format, ...)
-{
-}
+void ef_log_debug(const char *file, long line, const char *format, ...) {}
 
-void ef_log_info(const char *format, ...)
-{
-}
+void ef_log_info(const char *format, ...) {}

@@ -1,9 +1,7 @@
 #include "board.h"
 #include "driver/spi.h"
 
-static void spi_complete(void)
-{
-}
+static void spi_complete(void) {}
 
 void board_spi_init(void)
 {

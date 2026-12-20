@@ -43,21 +43,21 @@ int reset_record(uint8_t index, void *out, uint16_t size)
     if (!out)
         return -1;
     switch (index) {
-    case KEY_MAPPING ... KEY_LIGHTING - 1:
-        return copy_default(out, size, default_mapping);
-    case KEY_LIGHTING ... KEY_SLOT - 1:
-        return reset_lighting(out, size);
-    case KEY_AUDIO ... KEY_MODE - 1:
-        return copy_default(out, size, default_audio);
-    case KEY_MODE:
-        return copy_default(out, size, default_mode);
-    case KEY_GLOBAL:
-        return copy_default(out, size, default_global);
-    case KEY_SLOT:
-        return copy_default(out, size, default_slot);
-    default:
-        memset(out, 0, size);
-        return 0;
+        case KEY_MAPPING ... KEY_LIGHTING - 1:
+            return copy_default(out, size, default_mapping);
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            return reset_lighting(out, size);
+        case KEY_AUDIO ... KEY_MODE - 1:
+            return copy_default(out, size, default_audio);
+        case KEY_MODE:
+            return copy_default(out, size, default_mode);
+        case KEY_GLOBAL:
+            return copy_default(out, size, default_global);
+        case KEY_SLOT:
+            return copy_default(out, size, default_slot);
+        default:
+            memset(out, 0, size);
+            return 0;
     }
 }
 
@@ -107,33 +107,33 @@ int load_record(uint8_t index, void *out, uint16_t size)
     }
     /* A nonempty lighting record can be shorter than the current schema. */
     switch (index) {
-    case KEY_STICKS:
-    case KEY_IMU:
-    case KEY_FACTORY_STICKS:
-        if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) != size)
-            break;
-        return 0;
-    case KEY_LIGHTING ... KEY_SLOT - 1:
-        if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL))
+        case KEY_STICKS:
+        case KEY_IMU:
+        case KEY_FACTORY_STICKS:
+            if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) != size)
+                break;
             return 0;
-        reset_record(index, out, size);
-        return 1;
-    case KEY_AUDIO ... KEY_MODE - 1:
-        if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) != size)
-            break;
-        return 0;
-    case KEY_MODE:
-        if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) == size)
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL))
+                return 0;
+            reset_record(index, out, size);
+            return 1;
+        case KEY_AUDIO ... KEY_MODE - 1:
+            if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) != size)
+                break;
             return 0;
-        copy_default(out, size, default_mode);
-        return 1;
-    case KEY_GLOBAL:
-        if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) >= size)
-            return 0;
-        copy_default(out, size, default_global);
-        return 1;
-    default:
-        return -3;
+        case KEY_MODE:
+            if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) == size)
+                return 0;
+            copy_default(out, size, default_mode);
+            return 1;
+        case KEY_GLOBAL:
+            if ((uint16_t)ef_get_env_blob(key->name, out, size, NULL) >= size)
+                return 0;
+            copy_default(out, size, default_global);
+            return 1;
+        default:
+            return -3;
     }
     reset_record(index, out, size);
     return 1;
@@ -170,22 +170,22 @@ int save_record(uint8_t index, const void *data, uint16_t size)
     }
 
     switch (index) {
-    case KEY_MAPPING ... KEY_LIGHTING - 1:
-        /* Mappings use their own storage path. */
-        return -4;
-    case KEY_STICKS:
-    case KEY_IMU:
-    case KEY_FACTORY_STICKS:
-        return save_calibration(key, data, size);
-    case KEY_LIGHTING ... KEY_SLOT - 1:
-        return save_lighting(key, data, size);
-    case KEY_AUDIO ... KEY_MODE - 1:
-        if (!data)
-            return -6;
-        return store_record(key, data, size, -2);
-    default:
-        if ((index != KEY_MODE && index != KEY_GLOBAL) || !data)
-            return -6;
-        return store_record(key, data, size, -2);
+        case KEY_MAPPING ... KEY_LIGHTING - 1:
+            /* Mappings use their own storage path. */
+            return -4;
+        case KEY_STICKS:
+        case KEY_IMU:
+        case KEY_FACTORY_STICKS:
+            return save_calibration(key, data, size);
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            return save_lighting(key, data, size);
+        case KEY_AUDIO ... KEY_MODE - 1:
+            if (!data)
+                return -6;
+            return store_record(key, data, size, -2);
+        default:
+            if ((index != KEY_MODE && index != KEY_GLOBAL) || !data)
+                return -6;
+            return store_record(key, data, size, -2);
     }
 }

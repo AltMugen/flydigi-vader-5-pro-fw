@@ -48,57 +48,57 @@ static int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8
     uint8_t length = size - 1;
     uint8_t value = length ? data[1] : 0;
     switch (op) {
-    case FACTORY_ENTER:
-        set_startup_stage(STAGE_FACTORY);
-        trace_log("mbx U FA enter");
-        return test_reply(reply, op, 0);
-    case FACTORY_EXIT:
-        if (model_command)
-            return test_error(reply, 5);
-        raw_axes = 0;
-        request_calibration_cancel();
-        record_event(14, 0, 0);
-        reset_test_mouse();
-        set_startup_stage(STAGE_NORMAL);
-        trace_log("mbx U FA exit");
-        return test_reply(reply, op, 0);
-    case FACTORY_CALIBRATE:
-        if (!length)
-            return test_error(reply, 2);
-        if (value != 1 && value != 2)
-            return test_error(reply, 1);
-        if (startup_stage() != STAGE_FACTORY)
-            return test_error(reply, 5);
-        queue_test(op, value);
-        if (value == 2)
+        case FACTORY_ENTER:
+            set_startup_stage(STAGE_FACTORY);
+            trace_log("mbx U FA enter");
+            return test_reply(reply, op, 0);
+        case FACTORY_EXIT:
+            if (model_command)
+                return test_error(reply, 5);
+            raw_axes = 0;
+            request_calibration_cancel();
+            record_event(14, 0, 0);
+            reset_test_mouse();
+            set_startup_stage(STAGE_NORMAL);
+            trace_log("mbx U FA exit");
+            return test_reply(reply, op, 0);
+        case FACTORY_CALIBRATE:
+            if (!length)
+                return test_error(reply, 2);
+            if (value != 1 && value != 2)
+                return test_error(reply, 1);
+            if (startup_stage() != STAGE_FACTORY)
+                return test_error(reply, 5);
+            queue_test(op, value);
+            if (value == 2)
+                return 0;
+            return test_reply(reply, op, value);
+        case FACTORY_LED:
+        case FACTORY_RAW_AXES:
+            if (!length)
+                return test_error(reply, 2);
+            if (op == FACTORY_LED && value > 4)
+                return test_error(reply, 1);
+            queue_test(op, value);
+            return test_reply(reply, op, value);
+        case FACTORY_RESET:
+            queue_test(op, 0);
+            return test_reply(reply, op, 0);
+        case FACTORY_MODEL:
+            if (size != 2)
+                return test_error(reply, 2);
+            if (startup_stage() != STAGE_FACTORY || model_command || model_pending())
+                return test_error(reply, 5);
+            model_command = 0xfa;
+            request_model(value);
             return 0;
-        return test_reply(reply, op, value);
-    case FACTORY_LED:
-    case FACTORY_RAW_AXES:
-        if (!length)
-            return test_error(reply, 2);
-        if (op == FACTORY_LED && value > 4)
-            return test_error(reply, 1);
-        queue_test(op, value);
-        return test_reply(reply, op, value);
-    case FACTORY_RESET:
-        queue_test(op, 0);
-        return test_reply(reply, op, 0);
-    case FACTORY_MODEL:
-        if (size != 2)
-            return test_error(reply, 2);
-        if (startup_stage() != STAGE_FACTORY || model_command || model_pending())
-            return test_error(reply, 5);
-        model_command = 0xfa;
-        request_model(value);
-        return 0;
-    case FACTORY_MOTORS:
-        if (length < 4)
-            return test_error(reply, 2);
-        queue_motor_test(value, data[2], data[3], data[4]);
-        return 0;
-    default:
-        return test_error(reply, 3);
+        case FACTORY_MOTORS:
+            if (length < 4)
+                return test_error(reply, 2);
+            queue_motor_test(value, data[2], data[3], data[4]);
+            return 0;
+        default:
+            return test_error(reply, 3);
     }
 }
 

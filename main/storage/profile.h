@@ -37,13 +37,16 @@ typedef struct {
     uint16_t checksum;
 } DefaultLighting;
 
-#define DEFAULT_LIGHTING {                     \
-    .length = sizeof(DefaultLighting),          \
-    .crc = 0x8f62,                              \
-    .header = {"LGHT", 2, 4, 0x0135},           \
-    .mode = 5, .brightness = 80, .speed = 50,   \
-    .checksum = 135,                            \
-}
+#define DEFAULT_LIGHTING                                                                           \
+    {                                                                                              \
+        .length = sizeof(DefaultLighting),                                                         \
+        .crc = 0x8f62,                                                                             \
+        .header = {"LGHT", 2, 4, 0x0135},                                                          \
+        .mode = 5,                                                                                 \
+        .brightness = 80,                                                                          \
+        .speed = 50,                                                                               \
+        .checksum = 135,                                                                           \
+    }
 
 const void *default_mapping(uint16_t *size);
 const void *default_lighting(uint8_t model, uint16_t *size);

@@ -32,8 +32,10 @@ const char global_key[] = "sys.gcfg";
 const char mode_key[] = "sys.mode";
 
 enum {
-    RESET_GLOBAL = 0x80, RESET_WITH_PAIRING = 0xfd,
-    RESET_PROFILES = 0xfe, RESET_WITH_CALIBRATION = 0xff
+    RESET_GLOBAL = 0x80,
+    RESET_WITH_PAIRING = 0xfd,
+    RESET_PROFILES = 0xfe,
+    RESET_WITH_CALIBRATION = 0xff
 };
 
 typedef struct {
@@ -110,30 +112,30 @@ static void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_
         return;
     }
     switch (key) {
-    case KEY_STICKS:
-    case KEY_FACTORY_STICKS:
-        entry->data = &sticks;
-        entry->size = sizeof(sticks);
-        break;
-    case KEY_MODE:
-        entry->data = &config.mode;
-        entry->size = sizeof(config.mode);
-        break;
-    case KEY_GLOBAL:
-        entry->data = &config.global;
-        entry->size = sizeof(config.global);
-        break;
-    case KEY_SLOT:
-        entry->data = &config.slot;
-        entry->size = sizeof(config.slot);
-        break;
-    case KEY_AUDIO ... KEY_MODE - 1:
-        entry->data = &haptics;
-        entry->size = sizeof(haptics);
-        break;
-    default:
-        entry->data = data;
-        entry->size = size;
+        case KEY_STICKS:
+        case KEY_FACTORY_STICKS:
+            entry->data = &sticks;
+            entry->size = sizeof(sticks);
+            break;
+        case KEY_MODE:
+            entry->data = &config.mode;
+            entry->size = sizeof(config.mode);
+            break;
+        case KEY_GLOBAL:
+            entry->data = &config.global;
+            entry->size = sizeof(config.global);
+            break;
+        case KEY_SLOT:
+            entry->data = &config.slot;
+            entry->size = sizeof(config.slot);
+            break;
+        case KEY_AUDIO ... KEY_MODE - 1:
+            entry->data = &haptics;
+            entry->size = sizeof(haptics);
+            break;
+        default:
+            entry->data = data;
+            entry->size = size;
     }
 }
 
@@ -146,49 +148,49 @@ static uint16_t read_current(CurrentRecord kind, uint8_t *out, uint16_t capacity
         return 0;
 
     switch (kind) {
-    case CURRENT_LINK:
-        if (capacity < sizeof(link))
-            break;
-        memcpy(out, &link, sizeof(link));
-        return sizeof(link);
-    case CURRENT_SETTINGS:
-        if (capacity < sizeof(config))
-            break;
-        memcpy(out, &config, sizeof(config));
-        return sizeof(config);
-    case CURRENT_DEVICE:
-        if (capacity < sizeof(device))
-            break;
-        memcpy(out, &device, sizeof(device));
-        return sizeof(device);
-    case CURRENT_STICKS:
-        if (capacity < sizeof(sticks))
-            break;
-        memcpy(out, &sticks, sizeof(sticks));
-        return sizeof(sticks);
-    case CURRENT_LIGHTING:
-        size = lighting_size();
-        if (!size || capacity < size)
-            break;
-        memcpy(out, lighting_data(), size);
-        return size;
-    case CURRENT_MAPPING:
-        size = cache_size();
-        if (!size || capacity < size)
-            break;
-        memcpy(out, cache_data(), size);
-        return size;
-    case CURRENT_HAPTICS:
-        if (capacity < 2 * sizeof(haptics))
-            break;
-        memcpy(out, &haptics, sizeof(haptics));
-        memcpy(out + sizeof(haptics), haptic_overrides(), sizeof(haptics));
-        return 2 * sizeof(haptics);
-    case CURRENT_GYRO:
-        if (capacity < sizeof(live_gyro))
-            break;
-        memcpy(out, &live_gyro, sizeof(live_gyro));
-        return sizeof(live_gyro);
+        case CURRENT_LINK:
+            if (capacity < sizeof(link))
+                break;
+            memcpy(out, &link, sizeof(link));
+            return sizeof(link);
+        case CURRENT_SETTINGS:
+            if (capacity < sizeof(config))
+                break;
+            memcpy(out, &config, sizeof(config));
+            return sizeof(config);
+        case CURRENT_DEVICE:
+            if (capacity < sizeof(device))
+                break;
+            memcpy(out, &device, sizeof(device));
+            return sizeof(device);
+        case CURRENT_STICKS:
+            if (capacity < sizeof(sticks))
+                break;
+            memcpy(out, &sticks, sizeof(sticks));
+            return sizeof(sticks);
+        case CURRENT_LIGHTING:
+            size = lighting_size();
+            if (!size || capacity < size)
+                break;
+            memcpy(out, lighting_data(), size);
+            return size;
+        case CURRENT_MAPPING:
+            size = cache_size();
+            if (!size || capacity < size)
+                break;
+            memcpy(out, cache_data(), size);
+            return size;
+        case CURRENT_HAPTICS:
+            if (capacity < 2 * sizeof(haptics))
+                break;
+            memcpy(out, &haptics, sizeof(haptics));
+            memcpy(out + sizeof(haptics), haptic_overrides(), sizeof(haptics));
+            return 2 * sizeof(haptics);
+        case CURRENT_GYRO:
+            if (capacity < sizeof(live_gyro))
+                break;
+            memcpy(out, &live_gyro, sizeof(live_gyro));
+            return sizeof(live_gyro);
     }
     return 0;
 }
@@ -200,20 +202,20 @@ static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
     if (!out || !capacity)
         return 0;
     switch (key) {
-    case KEY_MAPPING ... KEY_LIGHTING - 1:
-        record = default_mapping(&size);
-        break;
-    case KEY_LIGHTING ... KEY_SLOT - 1:
-        record = default_lighting(device.model, &size);
-        break;
-    case KEY_AUDIO ... KEY_MODE - 1:
-        record = default_audio(&size);
-        break;
-    case KEY_GLOBAL:
-        record = default_global(&size);
-        break;
-    default:
-        return 0;
+        case KEY_MAPPING ... KEY_LIGHTING - 1:
+            record = default_mapping(&size);
+            break;
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            record = default_lighting(device.model, &size);
+            break;
+        case KEY_AUDIO ... KEY_MODE - 1:
+            record = default_audio(&size);
+            break;
+        case KEY_GLOBAL:
+            record = default_global(&size);
+            break;
+        default:
+            return 0;
     }
     if (!record || !size || size > capacity)
         return 0;
@@ -221,8 +223,8 @@ static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
     return size;
 }
 
-static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out,
-                             uint8_t capacity, uint8_t *written, uint8_t source)
+static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t capacity,
+                             uint8_t *written, uint8_t source)
 {
     uint8_t id = 0;
     uint16_t chunks = 0;
@@ -279,14 +281,20 @@ static uint8_t boot_slot(void)
 static int stick_resolution(int value)
 {
     switch (value) {
-    case 1: return 8;
-    case 2: return 10;
-    case 3:
-    case 4:
-    case 5: return 12;
-    case 7: return 11;
-    case 6: return 9;
-    default: return value >= 8 && value <= 12 ? value : 10;
+        case 1:
+            return 8;
+        case 2:
+            return 10;
+        case 3:
+        case 4:
+        case 5:
+            return 12;
+        case 7:
+            return 11;
+        case 6:
+            return 9;
+        default:
+            return value >= 8 && value <= 12 ? value : 10;
     }
 }
 
@@ -367,8 +375,8 @@ uint8_t mapping_header(uint8_t slot, uint8_t *out)
         out[3] = data[3];
         return MAPPING_HEADER;
     }
-    return read_blob(KEY_MAPPING + slot, out, MAPPING_HEADER) >= MAPPING_HEADER ?
-           MAPPING_HEADER : 0;
+    return read_blob(KEY_MAPPING + slot, out, MAPPING_HEADER) >= MAPPING_HEADER ? MAPPING_HEADER
+                                                                                : 0;
 }
 
 void set_link_mode(uint8_t mode)
@@ -530,83 +538,83 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
 {
     const uint8_t *bytes = data;
     switch (key) {
-    case KEY_STICKS:
-        if (data && size <= sizeof(sticks))
-            memcpy(&sticks, data, size);
-        if (delay != NO_SAVE) {
-            RecordId id = startup_stage() == STAGE_FACTORY ? KEY_FACTORY_STICKS : KEY_STICKS;
-            schedule_write(id, &sticks, sizeof(sticks), delay);
-        }
-        break;
-    case KEY_IMU:
-        if (data && fits_gyro(size))
-            memcpy(&gyro, data, size);
-        if (delay != NO_SAVE)
-            schedule_write(key, data, size, delay);
-        break;
-    case KEY_MAPPING ... KEY_LIGHTING - 1:
-        if (data && size) {
-            cache_replace(data, size);
+        case KEY_STICKS:
+            if (data && size <= sizeof(sticks))
+                memcpy(&sticks, data, size);
+            if (delay != NO_SAVE) {
+                RecordId id = startup_stage() == STAGE_FACTORY ? KEY_FACTORY_STICKS : KEY_STICKS;
+                schedule_write(id, &sticks, sizeof(sticks), delay);
+            }
+            break;
+        case KEY_IMU:
+            if (data && fits_gyro(size))
+                memcpy(&gyro, data, size);
+            if (delay != NO_SAVE)
+                schedule_write(key, data, size, delay);
+            break;
+        case KEY_MAPPING ... KEY_LIGHTING - 1:
+            if (data && size) {
+                cache_replace(data, size);
+                release_blob(data);
+            }
+            enqueue_active_mapping();
+            cache_schedule(cache_slot(), delay);
+            break;
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            set_lighting(data, size);
+            post_link_ready();
             release_blob(data);
+            if (delay != NO_SAVE)
+                schedule_write(key, data, size, delay);
+            break;
+        case KEY_SLOT:
+            if (data && has_bytes(sizeof(config.slot), size)) {
+                config.slot = *bytes;
+                notify_mapping();
+            }
+            if (delay != NO_SAVE)
+                schedule_write(key, data, size, delay);
+            break;
+        case KEY_AUDIO ... KEY_MODE - 1:
+            if (data && size <= sizeof(haptics))
+                memcpy(&haptics, data, size);
+            if (delay != NO_SAVE)
+                schedule_write(key, data, size, delay);
+            else
+                cancel_write(key);
+            break;
+        case KEY_MODE:
+            if (data && has_bytes(sizeof(config.mode), size)) {
+                config.mode = normalize_mode(*bytes);
+                link.mode = config.mode;
+            }
+            if (delay != NO_SAVE)
+                schedule_write(key, data, size, delay);
+            break;
+        case KEY_GLOBAL: {
+            unsigned bits = config.global.stick_bits;
+            if (data && size <= sizeof(config.global)) {
+                /* Only a full profile can signal a resolution change. */
+                unsigned next = bits;
+                if (size == sizeof(config.global))
+                    next = ((const GlobalConfig *)data)->stick_bits;
+                memcpy(&config.global, data, size);
+                notify_mapping();
+                if (next != bits)
+                    signal_connected();
+            }
+            if (delay != NO_SAVE)
+                schedule_write(key, data, size, delay);
+            break;
         }
-        enqueue_active_mapping();
-        cache_schedule(cache_slot(), delay);
-        break;
-    case KEY_LIGHTING ... KEY_SLOT - 1:
-        set_lighting(data, size);
-        post_link_ready();
-        release_blob(data);
-        if (delay != NO_SAVE)
-            schedule_write(key, data, size, delay);
-        break;
-    case KEY_SLOT:
-        if (data && has_bytes(sizeof(config.slot), size)) {
-            config.slot = *bytes;
-            notify_mapping();
-        }
-        if (delay != NO_SAVE)
-            schedule_write(key, data, size, delay);
-        break;
-    case KEY_AUDIO ... KEY_MODE - 1:
-        if (data && size <= sizeof(haptics))
-            memcpy(&haptics, data, size);
-        if (delay != NO_SAVE)
-            schedule_write(key, data, size, delay);
-        else
-            cancel_write(key);
-        break;
-    case KEY_MODE:
-        if (data && has_bytes(sizeof(config.mode), size)) {
-            config.mode = normalize_mode(*bytes);
-            link.mode = config.mode;
-        }
-        if (delay != NO_SAVE)
-            schedule_write(key, data, size, delay);
-        break;
-    case KEY_GLOBAL: {
-        unsigned bits = config.global.stick_bits;
-        if (data && size <= sizeof(config.global)) {
-            /* Only a full profile can signal a resolution change. */
-            unsigned next = bits;
-            if (size == sizeof(config.global))
-                next = ((const GlobalConfig *)data)->stick_bits;
-            memcpy(&config.global, data, size);
-            notify_mapping();
-            if (next != bits)
-                signal_connected();
-        }
-        if (delay != NO_SAVE)
-            schedule_write(key, data, size, delay);
-        break;
-    }
-    case UPDATE_LINK:
-        if (data && size <= sizeof(link))
-            memcpy(&link, data, size);
-        break;
-    case UPDATE_DEVICE:
-        if (data && size <= sizeof(device))
-            memcpy(&device, data, size);
-        break;
+        case UPDATE_LINK:
+            if (data && size <= sizeof(link))
+                memcpy(&link, data, size);
+            break;
+        case UPDATE_DEVICE:
+            if (data && size <= sizeof(device))
+                memcpy(&device, data, size);
+            break;
     }
 }
 
@@ -843,7 +851,8 @@ static bool patch_ok(int rc)
     return true;
 }
 
-static int edit_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t target)
+static int edit_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
+                       uint8_t target)
 {
     trace_log("mbx F MpSimpleReq %u>%u", source, target);
     int rc = mapping_set_button(data, size, limit, source, target, 0);
@@ -893,76 +902,77 @@ static void edit_mapping(const LocalEdit *edit)
     int rc;
 
     switch (edit->operation) {
-    case LOCAL_EDIT_BUTTON:
-        rc = edit_button(data, &size, limit, source, target);
-        break;
-    case LOCAL_EDIT_TURBO: {
-        Binding binding = BINDING_NONE;
-        uint8_t button = target;
-        if (source >= LOCAL_KEYS) {
-            trace_log("mbx F MpPatErr turbo src%u", source);
-            return;
-        }
-        bool extra = source >= STANDARD_KEYS;
-        if (extra) {
-            /* An extra button needs its last usable target when toggling turbo. */
-            unsigned index = source - STANDARD_KEYS;
-            if (!mapping_binding(data, size, source, &binding, &button) &&
-                (binding == BINDING_BUTTON || binding == BINDING_TURBO) && button < STANDARD_KEYS) {
-                saved_targets[index] = button;
-            } else {
-                button = saved_targets[index];
-                if (button >= STANDARD_KEYS) {
-                    trace_log("mbx F MpTurboMiss s%u", source);
-                    return;
-                }
-            }
-        } else if (button >= STANDARD_KEYS) {
-            trace_log("mbx F MpPatErr turbo tgt%u", button);
-            return;
-        }
-        if (extra) {
-            trace_log("mbx F MpTurboReq %u>%u", source, button);
-            if (binding == BINDING_BUTTON)
-                turbo = true;
-            else if (check_turbo_binding(binding, source) != 0)
+        case LOCAL_EDIT_BUTTON:
+            rc = edit_button(data, &size, limit, source, target);
+            break;
+        case LOCAL_EDIT_TURBO: {
+            Binding binding = BINDING_NONE;
+            uint8_t button = target;
+            if (source >= LOCAL_KEYS) {
+                trace_log("mbx F MpPatErr turbo src%u", source);
                 return;
-        } else {
-            trace_log("mbx F MpTurboReq %u>%u", source, button);
-            mapping_binding(data, size, source, &binding, NULL);
-            if (binding != BINDING_TURBO)
-                turbo = true;
+            }
+            bool extra = source >= STANDARD_KEYS;
+            if (extra) {
+                /* An extra button needs its last usable target when toggling turbo. */
+                unsigned index = source - STANDARD_KEYS;
+                if (!mapping_binding(data, size, source, &binding, &button) &&
+                    (binding == BINDING_BUTTON || binding == BINDING_TURBO) &&
+                    button < STANDARD_KEYS) {
+                    saved_targets[index] = button;
+                } else {
+                    button = saved_targets[index];
+                    if (button >= STANDARD_KEYS) {
+                        trace_log("mbx F MpTurboMiss s%u", source);
+                        return;
+                    }
+                }
+            } else if (button >= STANDARD_KEYS) {
+                trace_log("mbx F MpPatErr turbo tgt%u", button);
+                return;
+            }
+            if (extra) {
+                trace_log("mbx F MpTurboReq %u>%u", source, button);
+                if (binding == BINDING_BUTTON)
+                    turbo = true;
+                else if (check_turbo_binding(binding, source) != 0)
+                    return;
+            } else {
+                trace_log("mbx F MpTurboReq %u>%u", source, button);
+                mapping_binding(data, size, source, &binding, NULL);
+                if (binding != BINDING_TURBO)
+                    turbo = true;
+            }
+            if (turbo)
+                rc = mapping_set_turbo(data, &size, limit, source, button);
+            else
+                rc = mapping_set_button(data, &size, limit, source, button, 0);
+            if (!rc) {
+                trace_log("mbx F MpTurbo %u>%u %s", source, button, turbo ? "on" : "off");
+                pulse = true;
+            }
+            break;
         }
-        if (turbo)
-            rc = mapping_set_turbo(data, &size, limit, source, button);
-        else
-            rc = mapping_set_button(data, &size, limit, source, button, 0);
-        if (!rc) {
-            trace_log("mbx F MpTurbo %u>%u %s", source, button, turbo ? "on" : "off");
-            pulse = true;
-        }
-        break;
-    }
-    case LOCAL_EDIT_STICK:
-        if (source >= LOCAL_KEYS || target >= 8) {
-            trace_log("mbx F MpPatErr joy s%u t%u", source, target);
+        case LOCAL_EDIT_STICK:
+            if (source >= LOCAL_KEYS || target >= 8) {
+                trace_log("mbx F MpPatErr joy s%u t%u", source, target);
+                return;
+            }
+            trace_log("mbx F MpJoyReq %u>d%u", source, target);
+            rc = mapping_set_stick(data, &size, limit, source, target);
+            if (!rc) {
+                if (source >= STANDARD_KEYS)
+                    saved_targets[source - STANDARD_KEYS] = 0xff;
+                trace_log("mbx F MpJoy %u>d%u", source, target);
+            }
+            break;
+        case LOCAL_EDIT_GRIP:
+            trace_log("mbx F MpGripReq %u", source);
+            rc = mapping_set_grip(data, &size, limit, source);
+            break;
+        default:
+            trace_log("mbx F MpPatErr op");
             return;
-        }
-        trace_log("mbx F MpJoyReq %u>d%u", source, target);
-        rc = mapping_set_stick(data, &size, limit, source, target);
-        if (!rc) {
-            if (source >= STANDARD_KEYS)
-                saved_targets[source - STANDARD_KEYS] = 0xff;
-            trace_log("mbx F MpJoy %u>d%u", source, target);
-        }
-        break;
-    case LOCAL_EDIT_GRIP:
-        trace_log("mbx F MpGripReq %u", source);
-        rc = mapping_set_grip(data, &size, limit, source);
-        break;
-    default:
-        trace_log("mbx F MpPatErr op");
-        return;
     }
 
     if (!patch_ok(rc))
@@ -1037,29 +1047,29 @@ static void apply_changes(void)
         manager.read = (manager.read + 1) % CHANGE_CAPACITY;
         manager.count--;
         switch (change.operation) {
-        case READ_RECORD:
-            trace_log("mbx F RdR r%u", change.key);
-            load_record(change.key, change.data, change.size);
-            break;
-        case SELECT_SLOT:
-            select_slot(change.source, change.value);
-            break;
-        case RESET_CONFIG:
-            reset_settings(change.value);
-            break;
-        case EDIT_MAPPING:
-            edit_mapping(&change.edit);
-            break;
-        case PAIR_RADIO:
-            apply_pairing(change.source, change.value);
-            break;
-        case SET_MODE:
-        case SWITCH_MODE:
-            change_mode(change.operation, change.value);
-            break;
-        case SET_TRIGGER_PROFILE:
-            trigger_profile(change.value);
-            break;
+            case READ_RECORD:
+                trace_log("mbx F RdR r%u", change.key);
+                load_record(change.key, change.data, change.size);
+                break;
+            case SELECT_SLOT:
+                select_slot(change.source, change.value);
+                break;
+            case RESET_CONFIG:
+                reset_settings(change.value);
+                break;
+            case EDIT_MAPPING:
+                edit_mapping(&change.edit);
+                break;
+            case PAIR_RADIO:
+                apply_pairing(change.source, change.value);
+                break;
+            case SET_MODE:
+            case SWITCH_MODE:
+                change_mode(change.operation, change.value);
+                break;
+            case SET_TRIGGER_PROFILE:
+                trigger_profile(change.value);
+                break;
         }
     }
 }
@@ -1136,49 +1146,49 @@ static uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
 
     size_t size;
     switch (key) {
-    case KEY_STICKS:
-        return ef_get_env_blob(STICK_KEY, out, capacity, NULL);
-    case KEY_IMU:
-        return ef_get_env_blob(IMU_KEY, out, capacity, NULL);
-    case KEY_FACTORY_STICKS:
-        return ef_get_env_blob(FACTORY_STICK_KEY, out, capacity, NULL);
-    case KEY_MAPPING ... KEY_LIGHTING - 1:
-    case KEY_LIGHTING ... KEY_SLOT - 1:
-        size = read_blob(key, out, capacity);
-        if (size)
-            return size;
-        return read_default(key, out, capacity);
-    case KEY_SLOT:
-        *out = config.slot;
-        return 1;
-    case KEY_AUDIO ... KEY_MODE - 1: {
-        const StorageKey *entry = storage_key(key);
-        if (!entry)
+        case KEY_STICKS:
+            return ef_get_env_blob(STICK_KEY, out, capacity, NULL);
+        case KEY_IMU:
+            return ef_get_env_blob(IMU_KEY, out, capacity, NULL);
+        case KEY_FACTORY_STICKS:
+            return ef_get_env_blob(FACTORY_STICK_KEY, out, capacity, NULL);
+        case KEY_MAPPING ... KEY_LIGHTING - 1:
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            size = read_blob(key, out, capacity);
+            if (size)
+                return size;
+            return read_default(key, out, capacity);
+        case KEY_SLOT:
+            *out = config.slot;
+            return 1;
+        case KEY_AUDIO ... KEY_MODE - 1: {
+            const StorageKey *entry = storage_key(key);
+            if (!entry)
+                return 0;
+            size = ef_get_env_blob(entry->name, out, capacity, NULL);
+            if (size)
+                return size;
+            return read_default(key, out, capacity);
+        }
+        case KEY_GLOBAL: {
+            size = ef_get_env_blob(global_key, out, capacity, NULL);
+            if (size >= sizeof(config.global))
+                return sizeof(config.global);
+            uint16_t len = 0;
+            const void *preset = default_global(&len);
+            if (!preset || !len || len > capacity)
+                return 0;
+            memcpy(out, preset, len);
+            return len;
+        }
+        case KEY_MODE:
+            size = ef_get_env_blob(mode_key, out, capacity, NULL);
+            if (size)
+                return size;
+            *out = config.mode;
+            return 1;
+        default:
             return 0;
-        size = ef_get_env_blob(entry->name, out, capacity, NULL);
-        if (size)
-            return size;
-        return read_default(key, out, capacity);
-    }
-    case KEY_GLOBAL: {
-        size = ef_get_env_blob(global_key, out, capacity, NULL);
-        if (size >= sizeof(config.global))
-            return sizeof(config.global);
-        uint16_t len = 0;
-        const void *preset = default_global(&len);
-        if (!preset || !len || len > capacity)
-            return 0;
-        memcpy(out, preset, len);
-        return len;
-    }
-    case KEY_MODE:
-        size = ef_get_env_blob(mode_key, out, capacity, NULL);
-        if (size)
-            return size;
-        *out = config.mode;
-        return 1;
-    default:
-        return 0;
     }
 }
 
@@ -1191,48 +1201,48 @@ static uint16_t read_live(uint8_t key, uint8_t *out, uint16_t capacity)
         return 0;
 
     switch (key) {
-    case KEY_STICKS:
-        if (capacity < sizeof(sticks))
-            break;
-        memcpy(out, &sticks, sizeof(sticks));
-        return sizeof(sticks);
-    case KEY_IMU:
-        if (capacity < sizeof(live_gyro))
-            break;
-        memcpy(out, &live_gyro, sizeof(live_gyro));
-        return sizeof(live_gyro);
-    case KEY_LIGHTING ... KEY_SLOT - 1:
-        if (key != (uint8_t)(KEY_LIGHTING + slot))
-            break;
-        size = lighting_size();
-        if (!size || size > capacity)
-            break;
-        memcpy(out, lighting_data(), size);
-        return size;
-    case KEY_MAPPING ... KEY_LIGHTING - 1:
-        if (key != (uint8_t)(KEY_MAPPING + slot))
-            break;
-        size = cache_size();
-        if (!size || size > capacity)
-            break;
-        memcpy(out, cache_data(), size);
-        return size;
-    case KEY_AUDIO ... KEY_MODE - 1:
-        if (key != (uint8_t)(KEY_AUDIO + slot) || capacity < sizeof(haptics))
-            break;
-        memcpy(out, &haptics, sizeof(haptics));
-        return sizeof(haptics);
-    case KEY_SLOT:
-        *out = slot;
-        return 1;
-    case KEY_MODE:
-        *out = config.mode;
-        return 1;
-    case KEY_GLOBAL:
-        if (capacity < sizeof(config.global))
-            break;
-        memcpy(out, &config.global, sizeof(config.global));
-        return sizeof(config.global);
+        case KEY_STICKS:
+            if (capacity < sizeof(sticks))
+                break;
+            memcpy(out, &sticks, sizeof(sticks));
+            return sizeof(sticks);
+        case KEY_IMU:
+            if (capacity < sizeof(live_gyro))
+                break;
+            memcpy(out, &live_gyro, sizeof(live_gyro));
+            return sizeof(live_gyro);
+        case KEY_LIGHTING ... KEY_SLOT - 1:
+            if (key != (uint8_t)(KEY_LIGHTING + slot))
+                break;
+            size = lighting_size();
+            if (!size || size > capacity)
+                break;
+            memcpy(out, lighting_data(), size);
+            return size;
+        case KEY_MAPPING ... KEY_LIGHTING - 1:
+            if (key != (uint8_t)(KEY_MAPPING + slot))
+                break;
+            size = cache_size();
+            if (!size || size > capacity)
+                break;
+            memcpy(out, cache_data(), size);
+            return size;
+        case KEY_AUDIO ... KEY_MODE - 1:
+            if (key != (uint8_t)(KEY_AUDIO + slot) || capacity < sizeof(haptics))
+                break;
+            memcpy(out, &haptics, sizeof(haptics));
+            return sizeof(haptics);
+        case KEY_SLOT:
+            *out = slot;
+            return 1;
+        case KEY_MODE:
+            *out = config.mode;
+            return 1;
+        case KEY_GLOBAL:
+            if (capacity < sizeof(config.global))
+                break;
+            memcpy(out, &config.global, sizeof(config.global));
+            return sizeof(config.global);
     }
     return 0;
 }
@@ -1246,58 +1256,58 @@ static bool has_record_key(const uint8_t *request)
 
 /* F, R and B identify flash records, live records and whole snapshots
  * respectively in the transfer log. The reply describes the queued blob. */
-uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size,
-                      uint8_t *out, uint8_t capacity, uint8_t *written)
+uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
+                      uint8_t capacity, uint8_t *written)
 {
     *written = 0;
     switch (op) {
-    case 0x41: {
-        uint16_t limit = 0;
-        if (request[3] < 3)
-            return 0xfd;
-        uint8_t *data = blob_buffer(&limit);
-        if (!data)
-            return 0xff;
-        uint8_t key = request[6];
-        uint16_t bytes = read_stored(key, data, limit);
-        return dispatch_blob(bytes, key, out, capacity, written, 'F');
-    }
-    case 0x42:
-        if (!has_record_key(request))
-            return 0xfd;
-        return commit_blob(request[6]) ? 0xff : 0;
-    case 0x43:
-        if (!has_record_key(request))
-            return 0xfd;
-        return abort_blob(request[6]) ? 0xff : 0;
-    case 0x44:
-        if (request[3] < 5)
-            return 0xfd;
-        return retry_blob(request[6], request[7] | request[8] << 8) ? 0xff : 0;
-    case 0x46: {
-        uint16_t limit = 0;
-        if (has_record_key(request)) {
+        case 0x41: {
+            uint16_t limit = 0;
+            if (request[3] < 3)
+                return 0xfd;
             uint8_t *data = blob_buffer(&limit);
             if (!data)
                 return 0xff;
             uint8_t key = request[6];
-            uint16_t bytes = read_live(key, data, limit);
-            return dispatch_blob(bytes, key, out, capacity, written, 'R');
+            uint16_t bytes = read_stored(key, data, limit);
+            return dispatch_blob(bytes, key, out, capacity, written, 'F');
         }
-        return 0xfd;
-    }
-    case 0x47: {
-        uint16_t limit = 0;
-        if (!has_record_key(request))
+        case 0x42:
+            if (!has_record_key(request))
+                return 0xfd;
+            return commit_blob(request[6]) ? 0xff : 0;
+        case 0x43:
+            if (!has_record_key(request))
+                return 0xfd;
+            return abort_blob(request[6]) ? 0xff : 0;
+        case 0x44:
+            if (request[3] < 5)
+                return 0xfd;
+            return retry_blob(request[6], request[7] | request[8] << 8) ? 0xff : 0;
+        case 0x46: {
+            uint16_t limit = 0;
+            if (has_record_key(request)) {
+                uint8_t *data = blob_buffer(&limit);
+                if (!data)
+                    return 0xff;
+                uint8_t key = request[6];
+                uint16_t bytes = read_live(key, data, limit);
+                return dispatch_blob(bytes, key, out, capacity, written, 'R');
+            }
             return 0xfd;
-        uint8_t *data = blob_buffer(&limit);
-        if (!data)
-            return 0xff;
-        uint8_t key = request[6];
-        uint16_t bytes = read_current(key, data, limit);
-        return dispatch_blob(bytes, key, out, capacity, written, 'B');
-    }
-    default:
-        return 0xfe;
+        }
+        case 0x47: {
+            uint16_t limit = 0;
+            if (!has_record_key(request))
+                return 0xfd;
+            uint8_t *data = blob_buffer(&limit);
+            if (!data)
+                return 0xff;
+            uint8_t key = request[6];
+            uint16_t bytes = read_current(key, data, limit);
+            return dispatch_blob(bytes, key, out, capacity, written, 'B');
+        }
+        default:
+            return 0xfe;
     }
 }

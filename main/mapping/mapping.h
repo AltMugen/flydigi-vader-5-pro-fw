@@ -18,7 +18,6 @@ typedef struct {
     uint8_t left, right, local_left, local_right, active;
 } Feedback;
 
-
 typedef struct {
     uint8_t action, slot;
     const uint8_t *record;

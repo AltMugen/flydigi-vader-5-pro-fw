@@ -14,8 +14,8 @@ typedef struct {
 } AuxDevice;
 
 #define AUX_CLOCK (*(volatile uint32_t *)(RCC_BASE + 0xf0))
-#define AUX_CTRL ((volatile AuxControl *)0x40016c00u)
-#define AUX ((volatile AuxDevice *)0x50060800u)
+#define AUX_CTRL  ((volatile AuxControl *)0x40016c00u)
+#define AUX       ((volatile AuxDevice *)0x50060800u)
 
 void aux_disable(void)
 {

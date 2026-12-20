@@ -39,7 +39,8 @@ void configure_grip_wave(uint8_t side, uint8_t mode, uint8_t level)
         right_phase = 0;
 }
 
-static void sample_wave(bool active, uint8_t channel, uint8_t level, uint32_t *phase, uint8_t *value)
+static void sample_wave(bool active, uint8_t channel, uint8_t level, uint32_t *phase,
+                        uint8_t *value)
 {
     if (active) {
         if (!level)

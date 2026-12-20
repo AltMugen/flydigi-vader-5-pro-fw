@@ -10,19 +10,21 @@
 #include <string.h>
 
 enum {
-    IND_IDLE, IND_DOCK_CONNECTED, IND_CHARGING, IND_CHARGING_LOW,
-    IND_DOCK_CHARGING, IND_DOCK_LIGHTS, IND_UNSET
+    IND_IDLE,
+    IND_DOCK_CONNECTED,
+    IND_CHARGING,
+    IND_CHARGING_LOW,
+    IND_DOCK_CHARGING,
+    IND_DOCK_LIGHTS,
+    IND_UNSET
 };
 
 enum { OVERRIDE_NONE, OVERRIDE_SET, OVERRIDE_CLEAR };
 
 static const uint8_t display_for_mode[IND_UNSET] = {
-    [IND_IDLE] = DISPLAY_IDLE,
-    [IND_DOCK_CONNECTED] = DISPLAY_OFF,
-    [IND_CHARGING] = DISPLAY_PROFILE,
-    [IND_CHARGING_LOW] = DISPLAY_PROFILE,
-    [IND_DOCK_CHARGING] = DISPLAY_DOCK,
-    [IND_DOCK_LIGHTS] = DISPLAY_DOCK,
+    [IND_IDLE] = DISPLAY_IDLE,          [IND_DOCK_CONNECTED] = DISPLAY_OFF,
+    [IND_CHARGING] = DISPLAY_PROFILE,   [IND_CHARGING_LOW] = DISPLAY_PROFILE,
+    [IND_DOCK_CHARGING] = DISPLAY_DOCK, [IND_DOCK_LIGHTS] = DISPLAY_DOCK,
 };
 
 typedef struct {
@@ -32,7 +34,7 @@ typedef struct {
 
 static struct {
     DockState dock;
-    uint8_t mode, charging;  /* Charging here tracks the dock only. */
+    uint8_t mode, charging; /* Charging here tracks the dock only. */
     uint8_t frame[36];
     uint8_t test;
     Color colors[LED_COUNT];
@@ -48,8 +50,7 @@ static int profile_active(const LinkState *state)
 {
     if (!state->charging && state->battery_low)
         return 0;
-    return state->link == 1 ||
-           ((state->mode == 1 || state->mode == 3) && !state->transport);
+    return state->link == 1 || ((state->mode == 1 || state->mode == 3) && !state->transport);
 }
 
 static int dock_lights(uint8_t mode)
@@ -82,19 +83,19 @@ static void remember_mode(uint8_t charging, uint8_t mode)
 static int notify_mode(uint8_t mode, uint8_t started)
 {
     switch (mode) {
-    case IND_DOCK_CONNECTED:
-    case IND_DOCK_LIGHTS:
-        indicate_charging(started);
-        indicate_connected();
-        return 0;
-    case IND_CHARGING:
-    case IND_CHARGING_LOW:
-    case IND_DOCK_CHARGING:
-        return scan_unless_pairing(started);
-    default:
-        indicate_charging(started);
-        indicate_disconnected();
-        return 0;
+        case IND_DOCK_CONNECTED:
+        case IND_DOCK_LIGHTS:
+            indicate_charging(started);
+            indicate_connected();
+            return 0;
+        case IND_CHARGING:
+        case IND_CHARGING_LOW:
+        case IND_DOCK_CHARGING:
+            return scan_unless_pairing(started);
+        default:
+            indicate_charging(started);
+            indicate_disconnected();
+            return 0;
     }
 }
 
@@ -243,11 +244,31 @@ void clear_indication(void)
 static void test_rgb(uint8_t color, uint8_t *red, uint8_t *green, uint8_t *blue)
 {
     switch (color) {
-    default: *red =   0; *green =   0; *blue =   0; return;
-    case 1: *red =   0; *green = 255; *blue =   0; return;
-    case 2: *red = 255; *green =   0; *blue =   0; return;
-    case 3: *red =   0; *green =   0; *blue = 255; return;
-    case 4: *red = 255; *green = 255; *blue = 255; return;
+        default:
+            *red = 0;
+            *green = 0;
+            *blue = 0;
+            return;
+        case 1:
+            *red = 0;
+            *green = 255;
+            *blue = 0;
+            return;
+        case 2:
+            *red = 255;
+            *green = 0;
+            *blue = 0;
+            return;
+        case 3:
+            *red = 0;
+            *green = 0;
+            *blue = 255;
+            return;
+        case 4:
+            *red = 255;
+            *green = 255;
+            *blue = 255;
+            return;
     }
 }
 
@@ -425,13 +446,13 @@ static void send_test_colors(void)
 static void apply_override(void)
 {
     switch (status.command) {
-    case OVERRIDE_SET:
-        status.override = 1;
-        break;
-    case OVERRIDE_CLEAR:
-        status.override = 0;
-        status.requested = DISPLAY_PROFILE;
-        break;
+        case OVERRIDE_SET:
+            status.override = 1;
+            break;
+        case OVERRIDE_CLEAR:
+            status.override = 0;
+            status.requested = DISPLAY_PROFILE;
+            break;
     }
     status.command = OVERRIDE_NONE;
 }

@@ -53,48 +53,48 @@ static inline void restart(void)
 void sequence_update(Inputs *inputs)
 {
     switch (sequence_stage()) {
-    case SEQ_BEGIN: {
-        uint8_t index = sequence_mode();
-        const PowerMode *mode = power_mode(index);
-        if (index == MODE_WAKE) {
-            if (!notified) {
+        case SEQ_BEGIN: {
+            uint8_t index = sequence_mode();
+            const PowerMode *mode = power_mode(index);
+            if (index == MODE_WAKE) {
+                if (!notified) {
+                    record_event(11, 0, 0);
+                    notified = 1;
+                    wake_delay = 0;
+                    break;
+                }
+                if (wake_delay < 30) {
+                    ++wake_delay;
+                    break;
+                }
+            }
+            if (mode) {
+                if (mode->prepare)
+                    mode->prepare();
+                if (mode->enter)
+                    mode->enter();
+            }
+            if (index != MODE_WAKE)
                 record_event(11, 0, 0);
-                notified = 1;
-                wake_delay = 0;
-                break;
-            }
-            if (wake_delay < 30) {
-                ++wake_delay;
-                break;
-            }
+            set_sequence_stage(SEQ_WAIT);
+            break;
         }
-        if (mode) {
-            if (mode->prepare)
-                mode->prepare();
-            if (mode->enter)
-                mode->enter();
+        case SEQ_WAIT:
+            if (sequence_timed_out())
+                restart();
+            if (poll_sequence())
+                set_sequence_stage(SEQ_COMPLETE);
+            break;
+        case SEQ_COMPLETE: {
+            const PowerMode *mode = power_mode(sequence_mode());
+            if (mode && mode->restart)
+                restart();
+            set_startup_stage(STAGE_NORMAL);
+            break;
         }
-        if (index != MODE_WAKE)
-            record_event(11, 0, 0);
-        set_sequence_stage(SEQ_WAIT);
-        break;
-    }
-    case SEQ_WAIT:
-        if (sequence_timed_out())
-            restart();
-        if (poll_sequence())
-            set_sequence_stage(SEQ_COMPLETE);
-        break;
-    case SEQ_COMPLETE: {
-        const PowerMode *mode = power_mode(sequence_mode());
-        if (mode && mode->restart)
-            restart();
-        set_startup_stage(STAGE_NORMAL);
-        break;
-    }
-    case SEQ_EXIT:
-        set_startup_stage(STAGE_NORMAL);
-        break;
+        case SEQ_EXIT:
+            set_startup_stage(STAGE_NORMAL);
+            break;
     }
 }
 
@@ -110,10 +110,14 @@ uint8_t sequence_outputs(void)
 {
     uint8_t mode = sequence_mode();
     switch (mode) {
-    case MODE_WAKE: return sequence_stage() == SEQ_BEGIN;
-    case MODE_OFF: return 3;
-    case MODE_SUSPEND: return 9;
-    default: return 1;
+        case MODE_WAKE:
+            return sequence_stage() == SEQ_BEGIN;
+        case MODE_OFF:
+            return 3;
+        case MODE_SUSPEND:
+            return 9;
+        default:
+            return 1;
     }
 }
 

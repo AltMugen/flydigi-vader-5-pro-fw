@@ -12,41 +12,41 @@ static inline int check_mode(uint8_t channel, uint8_t mode, uint8_t length)
 {
     if ((channel & 0xf0) == HAPTIC_GRIP) {
         switch (mode) {
-        case GRIP_OFF:
-            break;
-        case GRIP_WAVE:
-            if (length < 1)
-                return -3;
-            break;
-        case GRIP_STREAM:
-            if (length < 2)
-                return -3;
-            break;
-        default:
-            return -2;
+            case GRIP_OFF:
+                break;
+            case GRIP_WAVE:
+                if (length < 1)
+                    return -3;
+                break;
+            case GRIP_STREAM:
+                if (length < 2)
+                    return -3;
+                break;
+            default:
+                return -2;
         }
     } else {
         switch (mode) {
-        case TRIGGER_OFF:
-            break;
-        case TRIGGER_PROGRAM:
-            if (length < 10)
-                return -3;
-            break;
-        case TRIGGER_WAVE:
-            if (length < 3)
-                return -3;
-            break;
-        case TRIGGER_STREAM:
-            if (length < 2)
-                return -3;
-            break;
-        case TRIGGER_EFFECT:
-            if (length < 4)
-                return -3;
-            break;
-        default:
-            return -2;
+            case TRIGGER_OFF:
+                break;
+            case TRIGGER_PROGRAM:
+                if (length < 10)
+                    return -3;
+                break;
+            case TRIGGER_WAVE:
+                if (length < 3)
+                    return -3;
+                break;
+            case TRIGGER_STREAM:
+                if (length < 2)
+                    return -3;
+                break;
+            case TRIGGER_EFFECT:
+                if (length < 4)
+                    return -3;
+                break;
+            default:
+                return -2;
         }
     }
     return 0;

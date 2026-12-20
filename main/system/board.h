@@ -12,7 +12,13 @@ typedef struct {
 } ButtonPins;
 
 typedef enum {
-    RESET_PIN, RESET_POWER, RESET_SOFTWARE, RESET_IWDG, RESET_WWDG, RESET_WAKE, RESET_UNKNOWN
+    RESET_PIN,
+    RESET_POWER,
+    RESET_SOFTWARE,
+    RESET_IWDG,
+    RESET_WWDG,
+    RESET_WAKE,
+    RESET_UNKNOWN
 } ResetReason;
 
 void board_adc_init(void);

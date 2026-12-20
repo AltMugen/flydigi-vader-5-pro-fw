@@ -35,26 +35,26 @@ static uint32_t no_data_request(void)
     uint8_t recipient = usb_device->request_type & 0x7f;
     if (recipient == USB_DEVICE) {
         switch (request) {
-        case USB_SET_CONFIGURATION:
-            result = usb_set_configuration();
-            break;
-        case USB_SET_ADDRESS:
-            if (!valid_address())
-                return CONTROL_STALLED;
-            result = USB_OK;
-            break;
-        case USB_SET_FEATURE:
-            if (usb_device->value.low == 1 && !usb_device->index.word) {
-                usb_device->features |= USB_REMOTE_WAKEUP;
-                usb_requests->set_device_feature();
+            case USB_SET_CONFIGURATION:
+                result = usb_set_configuration();
+                break;
+            case USB_SET_ADDRESS:
+                if (!valid_address())
+                    return CONTROL_STALLED;
                 result = USB_OK;
-            }
-            break;
-        case USB_CLEAR_FEATURE:
-            if (usb_device->value.low == 1 && !usb_device->index.word &&
-                (usb_device->features & USB_REMOTE_WAKEUP))
-                result = usb_clear_feature();
-            break;
+                break;
+            case USB_SET_FEATURE:
+                if (usb_device->value.low == 1 && !usb_device->index.word) {
+                    usb_device->features |= USB_REMOTE_WAKEUP;
+                    usb_requests->set_device_feature();
+                    result = USB_OK;
+                }
+                break;
+            case USB_CLEAR_FEATURE:
+                if (usb_device->value.low == 1 && !usb_device->index.word &&
+                    (usb_device->features & USB_REMOTE_WAKEUP))
+                    result = usb_clear_feature();
+                break;
         }
     } else if (recipient == USB_INTERFACE) {
         if (request == USB_SET_INTERFACE)
@@ -103,8 +103,8 @@ static void data_request(void)
             else if (usb_device->value.high == STRING_DESCRIPTOR)
                 copy = usb_properties->string;
         }
-    } else if (request == USB_GET_STATUS && !usb_device->value.word &&
-               !usb_device->index.high && usb_device->length == 2) {
+    } else if (request == USB_GET_STATUS && !usb_device->value.word && !usb_device->index.high &&
+               usb_device->length == 2) {
         uint8_t recipient = usb_device->request_type & 0x7f;
         if (recipient == USB_DEVICE) {
             copy = device_status();
@@ -115,7 +115,8 @@ static void data_request(void)
         } else if (recipient == USB_ENDPOINT) {
             uint8_t index = usb_device->index.low;
             unsigned ep = index & EP_ADDRESS;
-            uint16_t state = (index & USB_IN) ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
+            uint16_t state =
+                (index & USB_IN) ? USB_EP(ep) & EP_TX_STATUS : USB_EP(ep) & EP_RX_STATUS;
             if (ep < usb_limits.endpoints && !(index & 0x70) && state)
                 copy = usb_get_status;
         }
@@ -123,9 +124,8 @@ static void data_request(void)
         if ((usb_device->request_type & 0x7f) == USB_DEVICE)
             copy = usb_get_configuration;
     } else if (request == USB_GET_INTERFACE) {
-        if ((usb_device->request_type & 0x7f) == USB_INTERFACE &&
-            usb_device->configuration && !usb_device->value.word &&
-            !usb_device->index.high && usb_device->length == 1 &&
+        if ((usb_device->request_type & 0x7f) == USB_INTERFACE && usb_device->configuration &&
+            !usb_device->value.word && !usb_device->index.high && usb_device->length == 1 &&
             usb_properties->check_interface(usb_device->index.low, 0) == USB_OK)
             copy = usb_get_interface;
     }
@@ -277,9 +277,7 @@ void usb_address(uint8_t address)
     USB_ADDRESS = address | USB_ENABLED;
 }
 
-void usb_noop(void)
-{
-}
+void usb_noop(void) {}
 
 void usb_init(void)
 {

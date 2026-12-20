@@ -36,8 +36,8 @@ int validate_mapping(const uint8_t *data, uint16_t size)
     if (status)
         return status;
     unsigned length;
-    int rc = convert_mapping(data + MAPPING_HEADER, size - MAPPING_HEADER,
-                             NULL, MAPPING_PAYLOAD, &length);
+    int rc = convert_mapping(data + MAPPING_HEADER, size - MAPPING_HEADER, NULL, MAPPING_PAYLOAD,
+                             &length);
     if (rc < 0)
         return rc == -2 ? MAP_CONVERSION : MAP_SIZE;
     return MAP_OK;

@@ -15,14 +15,14 @@ enum {
 /* Shortcut order differs from the bit order in the input report.
  * The two trigger positions are unused for local remapping. */
 static const uint8_t scan_order[24] = {
-    GP_A, GP_B, GP_X, GP_Y, GP_LB, GP_RB, GP_SELECT, GP_START, GP_THL, GP_THR,
-    GP_DPAD_UP, GP_DPAD_DOWN, GP_DPAD_LEFT, GP_DPAD_RIGHT, 0, 0,
-    GP_C, GP_Z, GP_M1, GP_M2, GP_M3, GP_M4, GP_M5, GP_M6,
+    GP_A,   GP_B,   GP_X,       GP_Y,         GP_LB,        GP_RB,         GP_SELECT, GP_START,
+    GP_THL, GP_THR, GP_DPAD_UP, GP_DPAD_DOWN, GP_DPAD_LEFT, GP_DPAD_RIGHT, 0,         0,
+    GP_C,   GP_Z,   GP_M1,      GP_M2,        GP_M3,        GP_M4,         GP_M5,     GP_M6,
 };
 
 static const uint8_t shortcut_ids[24] = {
-    10, 13, 11, 12, 0, 1, 6, 2, 3, 7, 4, 5,
-    UINT8_MAX, UINT8_MAX, 8, 9, 14, 15, 16, 17, 18, 19, 20, 21,
+    10,        13,        11, 12, 0,  1,  6,  2,  3,  7,  4,  5,
+    UINT8_MAX, UINT8_MAX, 8,  9,  14, 15, 16, 17, 18, 19, 20, 21,
 };
 
 static uint8_t remap_source = UINT8_MAX;
@@ -71,8 +71,8 @@ static inline int scan_extra_buttons(const Buttons *buttons, uint8_t *out)
 static int extra_button(const Buttons *buttons, uint8_t *out)
 {
     uint8_t selected;
-    if (scan_extra_buttons(buttons, &selected) ||
-        selected < STANDARD_KEYS || selected >= LOCAL_KEYS)
+    if (scan_extra_buttons(buttons, &selected) || selected < STANDARD_KEYS ||
+        selected >= LOCAL_KEYS)
         return -1;
     *out = selected;
     return 0;
@@ -256,8 +256,7 @@ static void hold_buttons(uint8_t from, uint8_t to, int elapsed)
 }
 
 /* Holding the extra button alone restores its own binding. */
-static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction,
-                          int status, int elapsed)
+static uint8_t hold_extra(uint8_t from, uint8_t axis, uint8_t direction, int status, int elapsed)
 {
     if (remap_candidate != from) {
         remap_candidate = from;
@@ -301,8 +300,7 @@ static int match_candidate(const Buttons *buttons, uint8_t *from, uint8_t *to)
 static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
 {
     uint8_t source, target;
-    if (scan_extra_buttons(buttons, &source) ||
-        scan_target_buttons(buttons, scan_order, &target) ||
+    if (scan_extra_buttons(buttons, &source) || scan_target_buttons(buttons, scan_order, &target) ||
         source < STANDARD_KEYS || source >= LOCAL_KEYS || target >= STANDARD_KEYS)
         return -1;
     *from = source;
@@ -310,8 +308,7 @@ static int read_pair(const Buttons *buttons, uint8_t *from, uint8_t *to)
     return 0;
 }
 
-uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4],
-                     uint8_t valid, int elapsed)
+uint8_t remap_update(const Buttons *buttons, const int16_t sticks[4], uint8_t valid, int elapsed)
 {
     if (!buttons) {
         remap_init();

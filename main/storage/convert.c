@@ -257,8 +257,7 @@ int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsign
         return -3;
     if (out != NULL) {
         memmove(out, source, length);
-        memmove(out + offset + sizeof(record), out + offset + 2 + size,
-                length - 2 - offset - size);
+        memmove(out + offset + sizeof(record), out + offset + 2 + size, length - 2 - offset - size);
         memcpy(out + offset, &record, sizeof(record));
         cursor.data = out;
         cursor.size = length + TILT_SIZE - size;

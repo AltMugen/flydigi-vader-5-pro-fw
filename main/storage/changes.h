@@ -5,8 +5,14 @@
 #include "system/settings.h"
 
 typedef enum {
-    READ_RECORD, SELECT_SLOT, RESET_CONFIG, EDIT_MAPPING, PAIR_RADIO,
-    SET_MODE, SWITCH_MODE, SET_TRIGGER_PROFILE
+    READ_RECORD,
+    SELECT_SLOT,
+    RESET_CONFIG,
+    EDIT_MAPPING,
+    PAIR_RADIO,
+    SET_MODE,
+    SWITCH_MODE,
+    SET_TRIGGER_PROFILE
 } ChangeOp;
 
 typedef struct {
@@ -14,7 +20,7 @@ typedef struct {
     RecordId key;
     void *data;
     uint16_t size;
-    uint8_t reserved[10];  /* Unused by the operations in this build. */
+    uint8_t reserved[10]; /* Unused by the operations in this build. */
     uint8_t source, value, flags;
     LocalEdit edit;
 } Change;

@@ -9,27 +9,73 @@ typedef struct {
 } KeyStroke;
 
 enum {
-    SHIFT = 2, WIN = 8, KEY_A = 4, KEY_ENTER = 40, KEY_ESC = 41,
-    KEY_MINUS = 45, KEY_SEMICOLON = 51, KEY_DOT = 55, KEY_SLASH = 56, KEY_CAPS = 57
+    SHIFT = 2,
+    WIN = 8,
+    KEY_A = 4,
+    KEY_ENTER = 40,
+    KEY_ESC = 41,
+    KEY_MINUS = 45,
+    KEY_SEMICOLON = 51,
+    KEY_DOT = 55,
+    KEY_SLASH = 56,
+    KEY_CAPS = 57
 };
 
-#define LETTER(c) {0, KEY_A + ((c) - 'a')}, {0, 0}
+#define LETTER(c)  {0, KEY_A + ((c) - 'a')}, {0, 0}
 #define RUN_DIALOG {WIN, 0}, {WIN, KEY_A + ('r' - 'a')}, {WIN, 0}, {0, 0}
 
 const KeyStroke website_keys[] = {
     RUN_DIALOG,
-    {0, KEY_CAPS}, {0, 0}, {0, KEY_ESC}, {0, 0},
+    {0, KEY_CAPS},
+    {0, 0},
+    {0, KEY_ESC},
+    {0, 0},
     RUN_DIALOG,
-    LETTER('h'), LETTER('t'), LETTER('t'), LETTER('p'), LETTER('s'),
-    {SHIFT, KEY_SEMICOLON}, {0, 0}, {0, KEY_SLASH}, {0, 0}, {0, KEY_SLASH}, {0, 0},
-    LETTER('s'), LETTER('p'), LETTER('a'), LETTER('c'), LETTER('e'),
-    {SHIFT, KEY_MINUS}, {0, 0},
-    LETTER('s'), LETTER('t'), LETTER('a'), LETTER('t'), LETTER('i'), LETTER('o'), LETTER('n'),
-    {0, KEY_DOT}, {0, 0},
-    LETTER('f'), LETTER('l'), LETTER('y'), LETTER('d'), LETTER('i'), LETTER('g'), LETTER('i'),
-    {0, KEY_DOT}, {0, 0},
-    LETTER('c'), LETTER('o'), LETTER('m'), {0, KEY_SLASH}, {0, 0},
-    {0, KEY_CAPS}, {0, 0}, {0, KEY_ENTER}, {0, 0},
+    LETTER('h'),
+    LETTER('t'),
+    LETTER('t'),
+    LETTER('p'),
+    LETTER('s'),
+    {SHIFT, KEY_SEMICOLON},
+    {0, 0},
+    {0, KEY_SLASH},
+    {0, 0},
+    {0, KEY_SLASH},
+    {0, 0},
+    LETTER('s'),
+    LETTER('p'),
+    LETTER('a'),
+    LETTER('c'),
+    LETTER('e'),
+    {SHIFT, KEY_MINUS},
+    {0, 0},
+    LETTER('s'),
+    LETTER('t'),
+    LETTER('a'),
+    LETTER('t'),
+    LETTER('i'),
+    LETTER('o'),
+    LETTER('n'),
+    {0, KEY_DOT},
+    {0, 0},
+    LETTER('f'),
+    LETTER('l'),
+    LETTER('y'),
+    LETTER('d'),
+    LETTER('i'),
+    LETTER('g'),
+    LETTER('i'),
+    {0, KEY_DOT},
+    {0, 0},
+    LETTER('c'),
+    LETTER('o'),
+    LETTER('m'),
+    {0, KEY_SLASH},
+    {0, 0},
+    {0, KEY_CAPS},
+    {0, 0},
+    {0, KEY_ENTER},
+    {0, 0},
 };
 
 static struct {
@@ -51,12 +97,18 @@ void start_website_shortcut(void)
 static uint16_t hold_time(uint16_t index)
 {
     switch (index) {
-    case 6:  return 100;
-    case 8:  return 80;
-    case 12: return 200;
-    case 82: return 150;
-    case 83: return 20;
-    default: return 5;
+        case 6:
+            return 100;
+        case 8:
+            return 80;
+        case 12:
+            return 200;
+        case 82:
+            return 150;
+        case 83:
+            return 20;
+        default:
+            return 5;
     }
 }
 

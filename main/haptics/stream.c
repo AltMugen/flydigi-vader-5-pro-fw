@@ -29,7 +29,9 @@ void stream_motor_packet(const uint8_t *data)
     uint8_t flags = data[0];
     uint8_t side = flags & 3;
     bool triggers = (flags >> 2) & 1;
-    struct { bool lt, rt; } channels = {triggers, triggers};
+    struct {
+        bool lt, rt;
+    } channels = {triggers, triggers};
     if (triggers) {
         channels.lt = lt_stream && (side == 0 || side == 2);
         channels.rt = rt_stream && (side == 1 || side == 2);
@@ -73,13 +75,11 @@ void stream_motor_packet(const uint8_t *data)
         }
         write_trigger_samples(channels.lt ? lt2 : NULL, channels.rt ? rt2 : NULL,
                               (channels.lt || channels.rt) ? 16 : 0);
-        write_grip_samples(left ? left2 : NULL, right ? right2 : NULL,
-                           (left || right) ? 16 : 0);
+        write_grip_samples(left ? left2 : NULL, right ? right2 : NULL, (left || right) ? 16 : 0);
     } else {
         write_trigger_samples(channels.lt ? lt : NULL, channels.rt ? rt : NULL,
                               (channels.lt || channels.rt) ? 8 : 0);
-        write_grip_samples(left ? grip_l : NULL, right ? grip_r : NULL,
-                           (left || right) ? 8 : 0);
+        write_grip_samples(left ? grip_l : NULL, right ? grip_r : NULL, (left || right) ? 8 : 0);
         last_trigger_l = lt[7];
         last_trigger_r = rt[7];
         last_grip_l = grip_l[7];

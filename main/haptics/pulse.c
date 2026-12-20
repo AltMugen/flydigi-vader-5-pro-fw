@@ -28,19 +28,19 @@ void process_pulses(void)
         Pulse pulse = request;
         pending = 0;
         switch (pulse.type) {
-        case 0:
-            if (!pulse_locked())
-                start_pulse(pulse.on_ms, pulse.off_ms, pulse.left, pulse.right, pulse.repeat);
-            break;
-        case 1:
-            cancel_pulse();
-            break;
-        case 2:
-            start_long_pulse();
-            break;
-        case 3:
-            start_short_pulse();
-            break;
+            case 0:
+                if (!pulse_locked())
+                    start_pulse(pulse.on_ms, pulse.off_ms, pulse.left, pulse.right, pulse.repeat);
+                break;
+            case 1:
+                cancel_pulse();
+                break;
+            case 2:
+                start_long_pulse();
+                break;
+            case 3:
+                start_short_pulse();
+                break;
         }
     }
 }

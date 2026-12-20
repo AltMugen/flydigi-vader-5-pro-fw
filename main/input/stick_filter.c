@@ -19,7 +19,7 @@ static inline void sample_axis(StickCalibration *cal, unsigned i, int32_t value)
 }
 
 static inline int16_t scale_axis(const StickCalibration *cal, unsigned i, int32_t value,
-                                int32_t default_range)
+                                 int32_t default_range)
 {
     int32_t center = cal->center[i];
     int32_t delta = value - center;
@@ -164,8 +164,8 @@ static void calibrate_sticks(StickCalibration *cal, const int16_t *raw, int16_t 
     }
 }
 
-static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes,
-                          int32_t range, uint16_t ms)
+static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, int32_t range,
+                          uint16_t ms)
 {
     follow_center(cal, raw);
     for (uint8_t i = 0; i < 4; ++i)

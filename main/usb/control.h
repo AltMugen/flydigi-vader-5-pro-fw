@@ -7,12 +7,7 @@
 typedef uint8_t *(*UsbCopy)(uint16_t size);
 typedef void (*UsbCallback)(void);
 
-typedef enum {
-    USB_OK,
-    USB_ERROR_REQUEST,
-    USB_UNSUPPORTED,
-    USB_NOT_READY
-} UsbResult;
+typedef enum { USB_OK, USB_ERROR_REQUEST, USB_UNSUPPORTED, USB_NOT_READY } UsbResult;
 
 enum {
     USB_GET_STATUS,
@@ -53,7 +48,9 @@ enum {
 /* wValue and wIndex are stored byte-swapped by the SETUP handler. */
 typedef union {
     uint16_t word;
-    struct { uint8_t high, low; };
+    struct {
+        uint8_t high, low;
+    };
 } UsbParameter;
 
 typedef struct {

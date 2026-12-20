@@ -12,10 +12,7 @@
 
 /* Received mode IDs start at 1. Unassigned IDs have no transition. */
 static const uint8_t mode_lookup[52] = {
-    1, 2, 3, 4, 5, 6,
-    [16] = 1, [18] = 5,
-    [32] = 1, 3,
-    [48] = 2, 4, 5, 6,
+    1, 2, 3, 4, 5, 6, [16] = 1, [18] = 5, [32] = 1, 3, [48] = 2, 4, 5, 6,
 };
 
 typedef struct {
@@ -78,8 +75,7 @@ static void set_mode(const uint8_t *data, uint8_t size)
             record_event(8, 0, 0);
         } else {
             trace_log("mbx L Mode raw00 pair dry0");
-            if (link_state()->mode == 1 || link_state()->mode == 3 ||
-                !link_state()->transport) {
+            if (link_state()->mode == 1 || link_state()->mode == 3 || !link_state()->transport) {
                 signal_pairing();
             } else {
                 reset_current_pairing();
@@ -131,78 +127,78 @@ static void factory(const uint8_t *data, uint8_t size)
 void output_command(uint8_t command, const uint8_t *data, uint8_t size)
 {
     switch (command) {
-    case 0: {
-        const VersionReport *report = (const VersionReport *)data;
-        if (report->kind == 1)
-            output_version = report->version;
-        return;
-    }
-    case 4: {
-        if (++output_divider < 50)
-            return;
-        uint8_t old = last_flags;
-        last_flags = data[0];
-        output_divider = 0;
-        if (old != last_flags)
-            update_link_flags(last_flags);
-        return;
-    }
-    case 0x31:
-        set_mode(data, size);
-        return;
-    case 0x32: {
-        if (!size)
-            return;
-        uint8_t slot = data[0], current = settings()->slot;
-        trace_log("mbx L Cfg s%u a%u", slot, current);
-        if (slot < 4 && slot != current)
-            request_slot(0, slot);
-        return;
-    }
-    case 0x33: {
-        if (!size)
-            return;
-        trace_log("mbx L Sleep %u", data[0]);
-        Settings copy = *settings();
-        copy.global.sleep_minutes = data[0];
-        update_record(KEY_GLOBAL, &copy.global, sizeof copy.global, 10000);
-        return;
-    }
-    case 0x34: {
-        if (!size) {
-            trace_log("0x34 ERR plen=0");
+        case 0: {
+            const VersionReport *report = (const VersionReport *)data;
+            if (report->kind == 1)
+                output_version = report->version;
             return;
         }
-        uint8_t level = data[0] > 100 ? 100 : data[0];
-        /* Level edits only carry a slot and source. */
-        LocalEdit edit;
-        edit.operation = LOCAL_EDIT_GRIP;
-        edit.slot = settings()->slot;
-        edit.source = level;
-        trace_log("0x34 Vib L%u→%u s%u", level, level, edit.slot);
-        request_edit(&edit);
-        return;
-    }
-    case 0x35: {
-        if (size < 2) {
-            trace_log("0x35 ERR plen%u", size);
+        case 4: {
+            if (++output_divider < 50)
+                return;
+            uint8_t old = last_flags;
+            last_flags = data[0];
+            output_divider = 0;
+            if (old != last_flags)
+                update_link_flags(last_flags);
             return;
         }
-        uint8_t left = data[0], right = data[1];
-        if (left > 5 || right > 5) {
-            trace_log("0x35 ERR type l%u r%u", left, right);
+        case 0x31:
+            set_mode(data, size);
+            return;
+        case 0x32: {
+            if (!size)
+                return;
+            uint8_t slot = data[0], current = settings()->slot;
+            trace_log("mbx L Cfg s%u a%u", slot, current);
+            if (slot < 4 && slot != current)
+                request_slot(0, slot);
             return;
         }
-        trace_log("0x35 TrigType l%u r%u dry%u", left, right, dry);
-        if (!dry) {
-            set_trigger_type(0, left);
-            set_trigger_type(1, right);
-            record_event(15, 0, 0);
+        case 0x33: {
+            if (!size)
+                return;
+            trace_log("mbx L Sleep %u", data[0]);
+            Settings copy = *settings();
+            copy.global.sleep_minutes = data[0];
+            update_record(KEY_GLOBAL, &copy.global, sizeof copy.global, 10000);
+            return;
         }
-        return;
-    }
-    case 0x3f:
-        factory(data, size);
-        return;
+        case 0x34: {
+            if (!size) {
+                trace_log("0x34 ERR plen=0");
+                return;
+            }
+            uint8_t level = data[0] > 100 ? 100 : data[0];
+            /* Level edits only carry a slot and source. */
+            LocalEdit edit;
+            edit.operation = LOCAL_EDIT_GRIP;
+            edit.slot = settings()->slot;
+            edit.source = level;
+            trace_log("0x34 Vib L%u→%u s%u", level, level, edit.slot);
+            request_edit(&edit);
+            return;
+        }
+        case 0x35: {
+            if (size < 2) {
+                trace_log("0x35 ERR plen%u", size);
+                return;
+            }
+            uint8_t left = data[0], right = data[1];
+            if (left > 5 || right > 5) {
+                trace_log("0x35 ERR type l%u r%u", left, right);
+                return;
+            }
+            trace_log("0x35 TrigType l%u r%u dry%u", left, right, dry);
+            if (!dry) {
+                set_trigger_type(0, left);
+                set_trigger_type(1, right);
+                record_event(15, 0, 0);
+            }
+            return;
+        }
+        case 0x3f:
+            factory(data, size);
+            return;
     }
 }

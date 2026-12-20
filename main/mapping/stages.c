@@ -19,8 +19,8 @@ void apply_curves(const MappingInput *input, MappingResult *out, uint32_t elapse
     process_curves(input, out, elapsed);
 }
 
-static inline void poll_sources(const MappingInput *input, MappingResult *out,
-                                uint16_t elapsed, bool keys, bool zones)
+static inline void poll_sources(const MappingInput *input, MappingResult *out, uint16_t elapsed,
+                                bool keys, bool zones)
 {
     if (keys)
         update_buttons(&mapping_config, &runtime, runtime.time);
@@ -79,9 +79,8 @@ void process_actions(const MappingInput *input, MappingResult *out, uint16_t ela
             run_events(&runtime.events, &runtime, out, elapsed);
         }
 
-        if (timers ||
-            (mapping_config.version >= 10 &&
-             (macros_active() || runtime.turbo[1].phase || runtime.turbo[0].phase))) {
+        if (timers || (mapping_config.version >= 10 &&
+                       (macros_active() || runtime.turbo[1].phase || runtime.turbo[0].phase))) {
             run_macros(&mapping_config, &runtime, out, elapsed);
             run_turbo(&runtime, elapsed);
         }

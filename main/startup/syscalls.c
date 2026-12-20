@@ -67,10 +67,6 @@ int _lseek(int fd, int offset, int whence)
     return 0;
 }
 
-void _init(void)
-{
-}
+void _init(void) {}
 
-void _fini(void)
-{
-}
+void _fini(void) {}

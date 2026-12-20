@@ -24,8 +24,8 @@ static bool have_byte(const uint8_t *data, unsigned pos, const uint8_t *end)
     return data + pos + 1 <= end;
 }
 
-static void read_bindings(Activator *key, const uint8_t *data, unsigned pos,
-                          uint8_t width, uint8_t binding_size)
+static void read_bindings(Activator *key, const uint8_t *data, unsigned pos, uint8_t width,
+                          uint8_t binding_size)
 {
     key->source = data[pos];
     key->count = data[pos + 1];
@@ -44,8 +44,8 @@ static void read_bindings(Activator *key, const uint8_t *data, unsigned pos,
     }
 }
 
-static inline void read_stick(StickZones *stick, uint8_t mode, uint8_t count,
-                              const uint8_t *data, unsigned base, unsigned width, unsigned stride)
+static inline void read_stick(StickZones *stick, uint8_t mode, uint8_t count, const uint8_t *data,
+                              unsigned base, unsigned width, unsigned stride)
 {
     stick->mode = mode;
     stick->count = count;
@@ -69,33 +69,33 @@ static inline void read_stick(StickZones *stick, uint8_t mode, uint8_t count,
 static void mark_event(uint8_t when, uint8_t source, uint32_t bit)
 {
     switch (when) {
-    case ON_HOLD:
-        layer.hold |= bit;
-        layer.features |= FEATURE_KEYS;
-        layer.keys[source].hold = 1;
-        break;
-    case ON_PRESS:
-    case ON_RELEASE:
-        layer.edge |= bit;
-        layer.features |= FEATURE_KEYS;
-        layer.keys[source].edge = 1;
-        break;
-    case ON_TAP:
-    case ON_LONG_PRESS:
-    case ON_DOUBLE_PRESS:
-        layer.gesture |= bit;
-        layer.features |= FEATURE_KEYS | FEATURE_GESTURES;
-        layer.keys[source].gesture = 1;
-        if (when == ON_LONG_PRESS)
-            layer.keys[source].long_press = 1;
-        else if (when == ON_DOUBLE_PRESS)
-            layer.keys[source].double_press = 1;
-        break;
-    case ON_TOGGLE:
-        layer.toggle |= bit;
-        layer.features |= FEATURE_KEYS;
-        layer.keys[source].toggle = 1;
-        break;
+        case ON_HOLD:
+            layer.hold |= bit;
+            layer.features |= FEATURE_KEYS;
+            layer.keys[source].hold = 1;
+            break;
+        case ON_PRESS:
+        case ON_RELEASE:
+            layer.edge |= bit;
+            layer.features |= FEATURE_KEYS;
+            layer.keys[source].edge = 1;
+            break;
+        case ON_TAP:
+        case ON_LONG_PRESS:
+        case ON_DOUBLE_PRESS:
+            layer.gesture |= bit;
+            layer.features |= FEATURE_KEYS | FEATURE_GESTURES;
+            layer.keys[source].gesture = 1;
+            if (when == ON_LONG_PRESS)
+                layer.keys[source].long_press = 1;
+            else if (when == ON_DOUBLE_PRESS)
+                layer.keys[source].double_press = 1;
+            break;
+        case ON_TOGGLE:
+            layer.toggle |= bit;
+            layer.features |= FEATURE_KEYS;
+            layer.keys[source].toggle = 1;
+            break;
     }
 }
 
@@ -175,8 +175,7 @@ static Activator *first_activator(void)
         return layer.activators;
 }
 
-static unsigned read_keys(const uint8_t *data, unsigned pos,
-                          unsigned width, unsigned binding_size)
+static unsigned read_keys(const uint8_t *data, unsigned pos, unsigned width, unsigned binding_size)
 {
     for (uint16_t i = 0; i < layer.activator_count && i < XMUL_MAX_ACTIVATORS; ++i) {
         Activator *key = &layer.activators[i];
@@ -243,22 +242,22 @@ static int rebuild_layer(uint8_t id)
                         uint8_t when = binding->when;
                         index_layer(&binding->action);
                         switch (binding->action.type) {
-                        case ACTION_KEY:
-                        case ACTION_MOUSE:
-                        case ACTION_MEDIA:
-                        case ACTION_TURBO:
-                        case ACTION_SHIFT:
-                        case ACTION_LAYER:
-                        case ACTION_MACRO:
-                        case ACTION_MOVE:
-                        case ACTION_SCROLL:
-                        case ACTION_LEFT_STICK:
-                        case ACTION_RIGHT_STICK:
-                        case ACTION_LEFT_TRIGGER:
-                        case ACTION_RIGHT_TRIGGER:
-                        case ACTION_MOTION:
-                            layer.special |= bit;
-                            break;
+                            case ACTION_KEY:
+                            case ACTION_MOUSE:
+                            case ACTION_MEDIA:
+                            case ACTION_TURBO:
+                            case ACTION_SHIFT:
+                            case ACTION_LAYER:
+                            case ACTION_MACRO:
+                            case ACTION_MOVE:
+                            case ACTION_SCROLL:
+                            case ACTION_LEFT_STICK:
+                            case ACTION_RIGHT_STICK:
+                            case ACTION_LEFT_TRIGGER:
+                            case ACTION_RIGHT_TRIGGER:
+                            case ACTION_MOTION:
+                                layer.special |= bit;
+                                break;
                         }
                         mark_event(when, source, bit);
                     }
@@ -362,8 +361,8 @@ static int rebuild_layer(uint8_t id)
                 unsigned base = pos;
                 layer.left_enabled = data[pos++];
                 if (layer.left_enabled) {
-                    unsigned bytes = mapping_config.version >= 8
-                                     ? sizeof(StickZones) : sizeof(StickZones) - 8;
+                    unsigned bytes =
+                        mapping_config.version >= 8 ? sizeof(StickZones) : sizeof(StickZones) - 8;
                     if (fits_layer(data + pos + bytes, end)) {
                         uint8_t mode = data[pos];
                         uint8_t count = data[pos + 1];
@@ -381,8 +380,8 @@ static int rebuild_layer(uint8_t id)
                 unsigned base = pos;
                 layer.right_enabled = data[pos++];
                 if (layer.right_enabled) {
-                    unsigned bytes = mapping_config.version >= 8
-                                     ? sizeof(StickZones) : sizeof(StickZones) - 8;
+                    unsigned bytes =
+                        mapping_config.version >= 8 ? sizeof(StickZones) : sizeof(StickZones) - 8;
                     if (fits_layer(data + pos + bytes, end)) {
                         uint8_t mode = data[pos];
                         uint8_t count = data[pos + 1];
@@ -402,8 +401,8 @@ static int rebuild_layer(uint8_t id)
     return 1;
 }
 
-static bool read_slot_header(const MappingConfig *config, const uint8_t *data,
-                             uint32_t size, uint8_t *layers)
+static bool read_slot_header(const MappingConfig *config, const uint8_t *data, uint32_t size,
+                             uint8_t *layers)
 {
     if (!config->slot_count) {
         puts("Error: slot_count is 0");
@@ -427,8 +426,7 @@ static bool read_policy(MappingConfig *config, const uint8_t *data, uint32_t siz
     return true;
 }
 
-static bool read_header(MappingConfig *config, const uint8_t *data,
-                        uint32_t size, uint8_t *layers)
+static bool read_header(MappingConfig *config, const uint8_t *data, uint32_t size, uint8_t *layers)
 {
     if (size < 12) {
         puts("Error: Insufficient data for global header");
@@ -470,8 +468,8 @@ static bool too_many_layers(uint8_t count)
     return false;
 }
 
-static unsigned first_layer_offset(MappingConfig *config, const uint8_t *data,
-                                   uint32_t size, uint8_t *layers)
+static unsigned first_layer_offset(MappingConfig *config, const uint8_t *data, uint32_t size,
+                                   uint8_t *layers)
 {
     return read_header(config, data, size, layers) ? XMUL_LAYERS : 0;
 }
@@ -499,141 +497,144 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         return 0;
 
     switch (layers) {
-    case 0:
-        puts("Warning: Binary has 0 layers, setting to 1 (empty default layer).");
-        config->layer_count = 1;
-        for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i)
-            config->layers[i] = NULL;
-        config->address = (uintptr_t)data;
-        config->size = offset;
-        puts("Empty default layer will be initialized (no layer data in binary).");
-        break;
-    default:
-        config->layer_count = layers;
-        if (too_many_layers(layers)) {
-            printf("Error: Layer count %u exceeds maximum %d\n",
-                   (unsigned)layers, XMUL_MAX_LAYERS);
-            return 0;
-        }
-        config->address = (uintptr_t)data;
-
-        for (uint8_t i = 0; i < layers; ++i) {
-            config->layers[i] = data + offset;
-            if (offset + XMUL_LAYER > size) {
-                printf("Error: Insufficient data for layer %d header\n", i);
+        case 0:
+            puts("Warning: Binary has 0 layers, setting to 1 (empty default layer).");
+            config->layer_count = 1;
+            for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i)
+                config->layers[i] = NULL;
+            config->address = (uintptr_t)data;
+            config->size = offset;
+            puts("Empty default layer will be initialized (no layer data in binary).");
+            break;
+        default:
+            config->layer_count = layers;
+            if (too_many_layers(layers)) {
+                printf("Error: Layer count %u exceeds maximum %d\n", (unsigned)layers,
+                       XMUL_MAX_LAYERS);
                 return 0;
             }
+            config->address = (uintptr_t)data;
 
-            uint8_t width = config->version >= 8 ? sizeof(Action) : sizeof(Action) - 1;
-            uint8_t step_size = width + 3;
-            uint16_t activators = data[offset + 2] | (data[offset + 3] << 8);
-            uint16_t macros = data[offset + 4] | (data[offset + 5] << 8);
-            offset += XMUL_LAYER;
+            for (uint8_t i = 0; i < layers; ++i) {
+                config->layers[i] = data + offset;
+                if (offset + XMUL_LAYER > size) {
+                    printf("Error: Insufficient data for layer %d header\n", i);
+                    return 0;
+                }
 
-            for (uint16_t j = 0; j < activators; ++j) {
-                if (offset + XMUL_ACTIVATOR > size) {
-                    printf("Error: Insufficient data for activator %d header\n", j);
-                    return 0;
-                }
-                uint8_t count = data[offset + 1];
-                unsigned bytes = count * (width + 1);
-                if (offset + XMUL_ACTIVATOR + bytes > size) {
-                    printf("Error: Insufficient data for activator %d (count=%d)\n", j, count);
-                    return 0;
-                }
-                offset += XMUL_ACTIVATOR + bytes;
-            }
+                uint8_t width = config->version >= 8 ? sizeof(Action) : sizeof(Action) - 1;
+                uint8_t step_size = width + 3;
+                uint16_t activators = data[offset + 2] | (data[offset + 3] << 8);
+                uint16_t macros = data[offset + 4] | (data[offset + 5] << 8);
+                offset += XMUL_LAYER;
 
-            for (uint16_t j = 0; j < macros; ++j) {
-                if (offset + XMUL_MACRO > size) {
-                    printf("Error: Insufficient data for macro %d header\n", j);
-                    return 0;
-                }
-                uint8_t count = data[offset + 4];
-                if (offset + XMUL_MACRO + count * step_size > size) {
-                    printf("Error: Insufficient data for macro %d (action_count=%d)\n",
-                           j, count);
-                    return 0;
-                }
-                offset += XMUL_MACRO + count * step_size;
-            }
-
-            if (config->version >= 7) {
-                if (offset + 1 > size) {
-                    puts("Error: Insufficient data for trigger_zones_left enable flag");
-                    return 0;
-                }
-                if (data[offset++]) {
-                    if (offset + 1 > size) {
-                        puts("Error: Insufficient data for trigger_zones_left count");
+                for (uint16_t j = 0; j < activators; ++j) {
+                    if (offset + XMUL_ACTIVATOR > size) {
+                        printf("Error: Insufficient data for activator %d header\n", j);
                         return 0;
                     }
-                    uint8_t count = data[offset++];
-                    if (count > 0 && count <= 4) {
-                        if (offset + count * (width + 2) > size) {
-                            printf("Error: Insufficient data for trigger_zones_left "
-                                   "zones (count=%d)\n", count);
+                    uint8_t count = data[offset + 1];
+                    unsigned bytes = count * (width + 1);
+                    if (offset + XMUL_ACTIVATOR + bytes > size) {
+                        printf("Error: Insufficient data for activator %d (count=%d)\n", j, count);
+                        return 0;
+                    }
+                    offset += XMUL_ACTIVATOR + bytes;
+                }
+
+                for (uint16_t j = 0; j < macros; ++j) {
+                    if (offset + XMUL_MACRO > size) {
+                        printf("Error: Insufficient data for macro %d header\n", j);
+                        return 0;
+                    }
+                    uint8_t count = data[offset + 4];
+                    if (offset + XMUL_MACRO + count * step_size > size) {
+                        printf("Error: Insufficient data for macro %d (action_count=%d)\n", j,
+                               count);
+                        return 0;
+                    }
+                    offset += XMUL_MACRO + count * step_size;
+                }
+
+                if (config->version >= 7) {
+                    if (offset + 1 > size) {
+                        puts("Error: Insufficient data for trigger_zones_left enable flag");
+                        return 0;
+                    }
+                    if (data[offset++]) {
+                        if (offset + 1 > size) {
+                            puts("Error: Insufficient data for trigger_zones_left count");
                             return 0;
                         }
-                        offset += count * (width + 2);
+                        uint8_t count = data[offset++];
+                        if (count > 0 && count <= 4) {
+                            if (offset + count * (width + 2) > size) {
+                                printf("Error: Insufficient data for trigger_zones_left "
+                                       "zones (count=%d)\n",
+                                       count);
+                                return 0;
+                            }
+                            offset += count * (width + 2);
+                        }
                     }
-                }
 
-                if (offset + 1 > size) {
-                    puts("Error: Insufficient data for trigger_zones_right enable flag");
-                    return 0;
-                }
-                if (data[offset++]) {
                     if (offset + 1 > size) {
-                        puts("Error: Insufficient data for trigger_zones_right count");
+                        puts("Error: Insufficient data for trigger_zones_right enable flag");
                         return 0;
                     }
-                    uint8_t count = data[offset++];
-                    if (count > 0 && count <= 4) {
-                        if (offset + count * (width + 2) > size) {
-                            printf("Error: Insufficient data for trigger_zones_right "
-                                   "zones (count=%d)\n", count);
+                    if (data[offset++]) {
+                        if (offset + 1 > size) {
+                            puts("Error: Insufficient data for trigger_zones_right count");
                             return 0;
                         }
-                        offset += count * (width + 2);
+                        uint8_t count = data[offset++];
+                        if (count > 0 && count <= 4) {
+                            if (offset + count * (width + 2) > size) {
+                                printf("Error: Insufficient data for trigger_zones_right "
+                                       "zones (count=%d)\n",
+                                       count);
+                                return 0;
+                            }
+                            offset += count * (width + 2);
+                        }
                     }
-                }
 
-                if (offset + 1 > size) {
-                    puts("Error: Insufficient data for stick_zones_left enable flag");
-                    return 0;
-                }
-                if (data[offset++]) {
-                    size_t stick_size = 2 + 8 * step_size;
-                    if (offset + stick_size > size) {
-                        printf("Error: Insufficient data for stick_zones_left "
-                               "(StickZoneList, need %zu bytes)\n", stick_size);
+                    if (offset + 1 > size) {
+                        puts("Error: Insufficient data for stick_zones_left enable flag");
                         return 0;
                     }
-                    offset += stick_size;
-                }
+                    if (data[offset++]) {
+                        size_t stick_size = 2 + 8 * step_size;
+                        if (offset + stick_size > size) {
+                            printf("Error: Insufficient data for stick_zones_left "
+                                   "(StickZoneList, need %zu bytes)\n",
+                                   stick_size);
+                            return 0;
+                        }
+                        offset += stick_size;
+                    }
 
-                if (offset + 1 > size) {
-                    puts("Error: Insufficient data for stick_zones_right enable flag");
-                    return 0;
-                }
-                if (data[offset++]) {
-                    size_t stick_size = 2 + 8 * step_size;
-                    if (offset + stick_size > size) {
-                        printf("Error: Insufficient data for stick_zones_right "
-                               "(StickZoneList, need %zu bytes)\n", stick_size);
+                    if (offset + 1 > size) {
+                        puts("Error: Insufficient data for stick_zones_right enable flag");
                         return 0;
                     }
-                    offset += stick_size;
+                    if (data[offset++]) {
+                        size_t stick_size = 2 + 8 * step_size;
+                        if (offset + stick_size > size) {
+                            printf("Error: Insufficient data for stick_zones_right "
+                                   "(StickZoneList, need %zu bytes)\n",
+                                   stick_size);
+                            return 0;
+                        }
+                        offset += stick_size;
+                    }
                 }
             }
-        }
-        config->size = offset;
-        break;
+            config->size = offset;
+            break;
     }
 
-    if (!load_gyro_mappings(data, offset, size, config->version,
-                            config->layer_count))
+    if (!load_gyro_mappings(data, offset, size, config->version, config->layer_count))
         return 0;
     if (config->version >= 6 && offset < size) {
         if (!load_curves(data, offset, size) && config->version >= 10)

@@ -26,11 +26,9 @@ int engine_init(void)
 
 static bool controls_idle(const MappingInput *input)
 {
-    if (input->sticks[0] || input->sticks[1] ||
-        input->sticks[2] || input->sticks[3] || input->lt || input->rt ||
-        input->gyro[0] || input->gyro[1] || input->gyro[2] ||
-        input->left || input->right || input->local_left || input->local_right ||
-        runtime.events.count)
+    if (input->sticks[0] || input->sticks[1] || input->sticks[2] || input->sticks[3] || input->lt ||
+        input->rt || input->gyro[0] || input->gyro[1] || input->gyro[2] || input->left ||
+        input->right || input->local_left || input->local_right || runtime.events.count)
         return false;
 
     for (int i = 0; i < KEY_COUNT; ++i) {
@@ -46,9 +44,9 @@ static bool controls_idle(const MappingInput *input)
         return false;
 
     const MappingResult *out = &runtime.result;
-    return !(out->has_keyboard || out->has_mouse || out->has_media ||
-             out->has_analog || out->has_feedback ||
-             out->force_left || out->force_right || out->force_lt || out->force_rt);
+    return !(out->has_keyboard || out->has_mouse || out->has_media || out->has_analog ||
+             out->has_feedback || out->force_left || out->force_right || out->force_lt ||
+             out->force_rt);
 }
 
 /* An apparently neutral frame may still advance a macro or release a key. */

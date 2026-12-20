@@ -99,25 +99,25 @@ static inline uint8_t action_features(int type)
         features |= FEATURE_OUTPUT;
 
     switch (type) {
-    case ACTION_TURBO:
-        features |= FEATURE_TURBO;
-        break;
-    case ACTION_SHIFT:
-    case ACTION_LAYER:
-        features |= FEATURE_LAYERS;
-        break;
-    case ACTION_MACRO:
-        features |= FEATURE_MACROS;
-        break;
-    case ACTION_MOVE:
-    case ACTION_SCROLL:
-    case ACTION_LEFT_STICK:
-    case ACTION_RIGHT_STICK:
-    case ACTION_LEFT_TRIGGER:
-    case ACTION_RIGHT_TRIGGER:
-    case ACTION_MOTION:
-        features |= FEATURE_OUTPUT;
-        break;
+        case ACTION_TURBO:
+            features |= FEATURE_TURBO;
+            break;
+        case ACTION_SHIFT:
+        case ACTION_LAYER:
+            features |= FEATURE_LAYERS;
+            break;
+        case ACTION_MACRO:
+            features |= FEATURE_MACROS;
+            break;
+        case ACTION_MOVE:
+        case ACTION_SCROLL:
+        case ACTION_LEFT_STICK:
+        case ACTION_RIGHT_STICK:
+        case ACTION_LEFT_TRIGGER:
+        case ACTION_RIGHT_TRIGGER:
+        case ACTION_MOTION:
+            features |= FEATURE_OUTPUT;
+            break;
     }
     return features;
 }
@@ -125,34 +125,34 @@ static inline uint8_t action_features(int type)
 static uint32_t action_bit(int type)
 {
     switch (type) {
-    case ACTION_BUTTON:
-        return 1u << 0;
-    case ACTION_KEY:
-        return 1u << 1;
-    case ACTION_MOUSE:
-        return 1u << 2;
-    case ACTION_MEDIA:
-        return 1u << 3;
-    case ACTION_TURBO:
-        return 1u << 4;
-    case ACTION_SHIFT:
-    case ACTION_LAYER:
-        return 1u << 5;
-    case ACTION_MACRO:
-        return 1u << 6;
-    case ACTION_MOVE:
-    case ACTION_SCROLL:
-        return 1u << 7;
-    case ACTION_LEFT_STICK:
-    case ACTION_RIGHT_STICK:
-        return 1u << 8;
-    case ACTION_LEFT_TRIGGER:
-    case ACTION_RIGHT_TRIGGER:
-        return 1u << 9;
-    case ACTION_MOTION:
-        return 1u << 10;
-    default:
-        return 0;
+        case ACTION_BUTTON:
+            return 1u << 0;
+        case ACTION_KEY:
+            return 1u << 1;
+        case ACTION_MOUSE:
+            return 1u << 2;
+        case ACTION_MEDIA:
+            return 1u << 3;
+        case ACTION_TURBO:
+            return 1u << 4;
+        case ACTION_SHIFT:
+        case ACTION_LAYER:
+            return 1u << 5;
+        case ACTION_MACRO:
+            return 1u << 6;
+        case ACTION_MOVE:
+        case ACTION_SCROLL:
+            return 1u << 7;
+        case ACTION_LEFT_STICK:
+        case ACTION_RIGHT_STICK:
+            return 1u << 8;
+        case ACTION_LEFT_TRIGGER:
+        case ACTION_RIGHT_TRIGGER:
+            return 1u << 9;
+        case ACTION_MOTION:
+            return 1u << 10;
+        default:
+            return 0;
     }
 }
 

@@ -1,9 +1,9 @@
 #include "curves.h"
 #include <stdbool.h>
 
-void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry,
-                        uint16_t lt, uint16_t rt, const AxisPair *gyro, uint8_t left, uint8_t right,
-                        uint8_t local_left, uint8_t local_right, uint32_t time)
+void update_curve_state(int16_t lx, int16_t ly, int16_t rx, int16_t ry, uint16_t lt, uint16_t rt,
+                        const AxisPair *gyro, uint8_t left, uint8_t right, uint8_t local_left,
+                        uint8_t local_right, uint32_t time)
 {
     axes.left_stick.input.x = lx;
     axes.left_stick.input.y = ly;
@@ -63,8 +63,8 @@ static bool fits_mouse_report(int32_t pixels)
     return false;
 }
 
-int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position,
-                    int32_t *center, uint32_t margin)
+int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t *center,
+                    uint32_t margin)
 {
     int32_t current = *position + delta;
     *position = current;

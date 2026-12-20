@@ -12,9 +12,7 @@ int prepare_run(DeviceStatus *s)
     return 1;
 }
 
-void leave_boot(DeviceStatus *s)
-{
-}
+void leave_boot(DeviceStatus *s) {}
 
 void finish_run(DeviceStatus *s)
 {
@@ -54,9 +52,7 @@ void leave_run(DeviceStatus *s)
     select_output(0);
 }
 
-void leave_ready(DeviceStatus *s)
-{
-}
+void leave_ready(DeviceStatus *s) {}
 
 int prepare_ready(DeviceStatus *s)
 {
@@ -66,14 +62,14 @@ int prepare_ready(DeviceStatus *s)
 static int wired_mode(uint8_t mode, uint8_t transport)
 {
     switch (mode) {
-    case 1:
-    case 3:
-        return 1;
-    case 2:
-    case 4:
-        return !transport;
-    default:
-        return 0;
+        case 1:
+        case 3:
+            return 1;
+        case 2:
+        case 4:
+            return !transport;
+        default:
+            return 0;
     }
 }
 
@@ -82,20 +78,20 @@ static uint8_t output_mode(uint8_t mode, uint8_t transport)
     if (transport == 2)
         return 0;
     switch (mode) {
-    case 2:
-        if (transport == 0)
+        case 2:
+            if (transport == 0)
+                return 5;
+            return 1;
+        case 4:
+            if (transport == 0)
+                return 5;
+            return 2;
+        case 5:
+            return 3;
+        case 6:
+            return 4;
+        default:
             return 5;
-        return 1;
-    case 4:
-        if (transport == 0)
-            return 5;
-        return 2;
-    case 5:
-        return 3;
-    case 6:
-        return 4;
-    default:
-        return 5;
     }
 }
 
@@ -155,17 +151,11 @@ int start_sleep(DeviceStatus *s)
     return 1;
 }
 
-void leave_sleep(DeviceStatus *s)
-{
-}
+void leave_sleep(DeviceStatus *s) {}
 
-void leave_sequence(DeviceStatus *s)
-{
-}
+void leave_sequence(DeviceStatus *s) {}
 
-void leave_factory(DeviceStatus *s)
-{
-}
+void leave_factory(DeviceStatus *s) {}
 
 void finish_sleep(DeviceStatus *s)
 {

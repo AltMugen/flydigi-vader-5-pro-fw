@@ -171,7 +171,8 @@ static inline uint16_t macro_duration(const Macro *macro)
     return duration;
 }
 
-void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *out, uint32_t elapsed)
+void run_macros(const MappingConfig *config, MappingRuntime *rt, MappingResult *out,
+                uint32_t elapsed)
 {
     if (!config || !rt || !out)
         return;

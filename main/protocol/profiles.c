@@ -9,8 +9,12 @@
 #include <string.h>
 
 enum {
-    PROFILE_LIST = 0xa1, PROFILE_SELECT = 0xa2, PROFILE_READ = 0xa3,
-    PROFILE_WRITE = 0xa4, PROFILE_SAVE = 0xa7, PROFILE_RESET = 0xaf
+    PROFILE_LIST = 0xa1,
+    PROFILE_SELECT = 0xa2,
+    PROFILE_READ = 0xa3,
+    PROFILE_WRITE = 0xa4,
+    PROFILE_SAVE = 0xa7,
+    PROFILE_RESET = 0xaf
 };
 
 enum { PAGE_SIZE = REPORT_SIZE - 12 };
@@ -43,12 +47,12 @@ static uint16_t read16(const uint8_t *data)
 
 static uint32_t read32(const uint8_t *data)
 {
-    return (uint32_t)data[0] | (uint32_t)data[1] << 8 |
-           (uint32_t)data[2] << 16 | (uint32_t)data[3] << 24;
+    return (uint32_t)data[0] | (uint32_t)data[1] << 8 | (uint32_t)data[2] << 16 |
+           (uint32_t)data[3] << 24;
 }
 
-static void profile_ack(uint8_t op, uint8_t status, uint8_t kind, uint16_t size,
-                        uint32_t crc, uint8_t *reply)
+static void profile_ack(uint8_t op, uint8_t status, uint8_t kind, uint16_t size, uint32_t crc,
+                        uint8_t *reply)
 {
     memset(reply, 0, REPORT_SIZE);
     reply[0] = 0x5a;
@@ -146,8 +150,8 @@ static int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t 
     return REPORT_SIZE;
 }
 
-static int switch_reply(const char *message, uint8_t slot, const uint8_t *checksums,
-                        uint8_t size, uint8_t *reply)
+static int switch_reply(const char *message, uint8_t slot, const uint8_t *checksums, uint8_t size,
+                        uint8_t *reply)
 {
     trace_log(message, slot);
     build_reply(PROFILE_SELECT, 0, checksums, size, reply);
@@ -181,8 +185,8 @@ static int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_
 
 static int valid_transfer(uint8_t kind, unsigned length)
 {
-    return (kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING) &&
-           length && length <= sizeof(upload);
+    return (kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING) && length &&
+           length <= sizeof(upload);
 }
 
 static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
@@ -315,8 +319,8 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
     return REPORT_SIZE;
 }
 
-static void send_page(uint8_t *reply, uint8_t error, uint8_t kind,
-                      uint16_t total, uint8_t index, const uint8_t *data, uint8_t count)
+static void send_page(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t total, uint8_t index,
+                      const uint8_t *data, uint8_t count)
 {
     uint8_t slot = settings()->slot;
     memset(reply, 0, REPORT_SIZE);
@@ -336,8 +340,7 @@ static void send_page(uint8_t *reply, uint8_t error, uint8_t kind,
     reply[31] = frame_checksum(reply);
 }
 
-static void send_digest(uint8_t *reply, uint8_t error, uint8_t kind,
-                        uint16_t total, uint32_t crc)
+static void send_digest(uint8_t *reply, uint8_t error, uint8_t kind, uint16_t total, uint32_t crc)
 {
     uint8_t slot = settings()->slot;
     memset(reply, 0, REPORT_SIZE);

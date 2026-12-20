@@ -105,21 +105,21 @@ void test_update(uint16_t elapsed, Inputs *inputs)
     if (pending) {
         pending = 0;
         switch (operation) {
-        case FACTORY_CALIBRATE:
-            if (argument == 1)
-                request_factory_calibration();
-            else if (argument == 2)
-                request_factory_end();
-            break;
-        case FACTORY_RAW_AXES:
-            set_raw_axes(argument != 0);
-            break;
-        case FACTORY_LED:
-            test_color(argument);
-            break;
-        case FACTORY_RESET:
-            request_reset(0xff);
-            break;
+            case FACTORY_CALIBRATE:
+                if (argument == 1)
+                    request_factory_calibration();
+                else if (argument == 2)
+                    request_factory_end();
+                break;
+            case FACTORY_RAW_AXES:
+                set_raw_axes(argument != 0);
+                break;
+            case FACTORY_LED:
+                test_color(argument);
+                break;
+            case FACTORY_RESET:
+                request_reset(0xff);
+                break;
         }
     }
     if (motors) {

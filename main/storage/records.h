@@ -4,12 +4,15 @@
 #include "keys.h"
 
 typedef enum {
-    KEY_STICKS = 1, KEY_IMU,
+    KEY_STICKS = 1,
+    KEY_IMU,
     KEY_MAPPING = 3,
     KEY_LIGHTING = 12,
     KEY_SLOT = 21,
     KEY_AUDIO = 22,
-    KEY_MODE = 30, KEY_GLOBAL, KEY_FACTORY_STICKS
+    KEY_MODE = 30,
+    KEY_GLOBAL,
+    KEY_FACTORY_STICKS
 } RecordId;
 
 uint16_t read_blob(uint8_t key, void *out, uint16_t capacity);

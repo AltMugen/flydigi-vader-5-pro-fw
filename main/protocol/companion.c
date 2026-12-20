@@ -12,20 +12,24 @@ static uint8_t resolution(void)
 {
     uint8_t bits = settings()->global.stick_bits;
     switch (bits) {
-    case 8:
-        return 1;
-    case 10:
-        return 2;
-    case 12:
-        return 3;
-    case 9:
-        return 4;
-    case 11:
-        return 5;
-    case 1: case 2: case 3: case 4: case 5:
-        return bits;
-    default:
-        return 2;
+        case 8:
+            return 1;
+        case 10:
+            return 2;
+        case 12:
+            return 3;
+        case 9:
+            return 4;
+        case 11:
+            return 5;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+            return bits;
+        default:
+            return 2;
     }
 }
 

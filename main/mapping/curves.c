@@ -47,8 +47,8 @@ int process_curves(const MappingInput *input, MappingResult *out, uint32_t elaps
         gyro = &motion;
     }
     update_curve_state(input->sticks[0], input->sticks[1], input->sticks[2], input->sticks[3],
-                       input->lt, input->rt, gyro, input->left, input->right,
-                       input->local_left, input->local_right, curve_time);
+                       input->lt, input->rt, gyro, input->left, input->right, input->local_left,
+                       input->local_right, curve_time);
     if (curve_index.motion)
         select_curve_input(button_down, input);
     transform_axes(out);

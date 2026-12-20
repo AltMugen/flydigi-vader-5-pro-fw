@@ -3,11 +3,7 @@
 #include "startup/ram_calls.h"
 #include <stdbool.h>
 
-enum MotionTarget {
-    MOTION_LEFT = 1,
-    MOTION_RIGHT,
-    MOTION_MOUSE
-};
+enum MotionTarget { MOTION_LEFT = 1, MOTION_RIGHT, MOTION_MOUSE };
 
 static inline int16_t axis_direction(int16_t value, bool invert)
 {
@@ -18,8 +14,8 @@ static inline int16_t axis_direction(int16_t value, bool invert)
 
 /* Scale both components by the same Q12 factor. The curve still sees
  * radius zero, but the center has no direction to project onto. */
-static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp,
-                          bool invert_x, bool invert_y, int16_t *out_x, int16_t *out_y)
+static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp, bool invert_x,
+                          bool invert_y, int16_t *out_x, int16_t *out_y)
 {
     uint32_t length_squared = (uint32_t)(x * x) + (uint32_t)(y * y);
     uint32_t radius = 0;
@@ -53,21 +49,19 @@ static inline void radial(const Curve *curve, int16_t x, int16_t y, bool clamp,
     *out_y = dy;
 }
 
-static inline void map_stick(const StickCurve *stick, const AxisPair *input,
-                             int16_t *out_x, int16_t *out_y)
+static inline void map_stick(const StickCurve *stick, const AxisPair *input, int16_t *out_x,
+                             int16_t *out_y)
 {
     const Curve *curve = &stick->curve;
     const StickOptions *options = &stick->options;
 
-    if (!options->clamp
-        && !curve->start.x && !curve->start.y
-        && curve->end.x == INT16_MAX && curve->end.y == INT16_MAX
-        && !curve->count) {
+    if (!options->clamp && !curve->start.x && !curve->start.y && curve->end.x == INT16_MAX &&
+        curve->end.y == INT16_MAX && !curve->count) {
         *out_x = axis_direction(input->x, options->invert_x);
         *out_y = axis_direction(input->y, options->invert_y);
     } else {
-        radial(curve, input->x, input->y, options->clamp,
-               options->invert_x, options->invert_y, out_x, out_y);
+        radial(curve, input->x, input->y, options->clamp, options->invert_x, options->invert_y,
+               out_x, out_y);
     }
 }
 
@@ -93,8 +87,8 @@ static inline void apply_trigger(const TriggerCurve *trigger, TriggerState *stat
         return;
 
     const Curve *curve = &trigger->curve;
-    bool linear = !curve->start.x && !curve->start.y &&
-                  curve->end.x == 1023 && curve->end.y == 1023;
+    bool linear =
+        !curve->start.x && !curve->start.y && curve->end.x == 1023 && curve->end.y == 1023;
     state->output = linear && !curve->count ? value : eval_curve(value, curve, 1);
 }
 
@@ -129,13 +123,13 @@ static inline void apply_mouse(const GyroCurve *gyro, GyroState *state, int32_t 
 
     int32_t dx = mouse_speed(x, gyro, NULL);
     uint8_t margin = gyro->options.margin;
-    state->dx = filter_mouse(dx, &state->fraction[0], &state->position[0],
-                             &state->center[0], margin ? margin << 4 : 1);
+    state->dx = filter_mouse(dx, &state->fraction[0], &state->position[0], &state->center[0],
+                             margin ? margin << 4 : 1);
 
     /* A zero Y sample reuses the margin read for X. */
     int32_t dy = mouse_speed(y, gyro, &margin);
-    state->dy = filter_mouse(dy, &state->fraction[1], &state->position[1],
-                             &state->center[1], margin ? margin << 4 : 1);
+    state->dy = filter_mouse(dy, &state->fraction[1], &state->position[1], &state->center[1],
+                             margin ? margin << 4 : 1);
     state->stick_x = 0;
     state->stick_y = 0;
 }
@@ -158,9 +152,9 @@ static inline void apply_gyro(const GyroCurve *gyro, GyroState *state)
             state->dx = 0;
             state->dy = 0;
         }
-    } else if (state->dx || state->dy || state->stick_x || state->stick_y ||
-               state->fraction[0] || state->fraction[1] || state->position[0] ||
-               state->position[1] || state->center[0] || state->center[1]) {
+    } else if (state->dx || state->dy || state->stick_x || state->stick_y || state->fraction[0] ||
+               state->fraction[1] || state->position[0] || state->position[1] || state->center[0] ||
+               state->center[1]) {
         state->dx = 0;
         state->dy = 0;
         state->stick_x = 0;
@@ -198,8 +192,7 @@ static inline void apply_feedback(const Curve8 *curve, uint8_t value, uint8_t *o
     if (!value && !*out)
         return;
 
-    bool linear = !curve->start.x && !curve->start.y &&
-                  curve->end.x == 255 && curve->end.y == 255;
+    bool linear = !curve->start.x && !curve->start.y && curve->end.x == 255 && curve->end.y == 255;
     if (!linear || curve->count)
         value = eval_feedback(value, curve);
     *out = value;
@@ -240,10 +233,8 @@ RAM_CODE void transform_axes(MappingResult *out)
     write_gyro(out);
 
     const FeedbackCurves *feedback = &curves.feedback;
-    apply_feedback(&feedback->left.curve, axes.left, &axes.left_out,
-                   feedback->left.enabled);
-    apply_feedback(&feedback->right.curve, axes.right, &axes.right_out,
-                   feedback->right.enabled);
+    apply_feedback(&feedback->left.curve, axes.left, &axes.left_out, feedback->left.enabled);
+    apply_feedback(&feedback->right.curve, axes.right, &axes.right_out, feedback->right.enabled);
     apply_feedback(&feedback->local_left, axes.local_left, &axes.local_left_out, true);
     apply_feedback(&feedback->local_right, axes.local_right, &axes.local_right_out, true);
     write_feedback(feedback, out);

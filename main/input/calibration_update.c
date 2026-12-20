@@ -52,8 +52,8 @@ static inline void accept_factory(void)
     stick_finish(&calibration.sticks);
     /* The factory path reads back the old limits before replacing them. */
     trigger_limits(&calibration.sticks, &lt_min, &lt_max, &rt_min, &rt_max);
-    trigger_load(&calibration.sticks, calibration.lt_min, calibration.lt_max,
-                 calibration.rt_min, calibration.rt_max);
+    trigger_load(&calibration.sticks, calibration.lt_min, calibration.lt_max, calibration.rt_min,
+                 calibration.rt_max);
 
     StickRecord record = {.signature = STICK_SIGNATURE};
     stick_limits(&calibration.sticks, record.minimum, record.maximum, record.center, NULL, NULL);
@@ -201,8 +201,8 @@ static inline void process_axes(Inputs *inputs, uint16_t ms)
     trigger_limits(&calibration.sticks, &lt_min, &lt_max, &rt_min, &rt_max);
     uint8_t lt = trigger_position(inputs->axes.lt, lt_max, lt_min);
     uint8_t rt = trigger_position(inputs->axes.rt, rt_max, rt_min);
-    TriggerValues triggers = trigger_stops(&calibration.stops, out->buttons.lt, lt,
-                                          out->buttons.rt, rt);
+    TriggerValues triggers =
+        trigger_stops(&calibration.stops, out->buttons.lt, lt, out->buttons.rt, rt);
     inputs->left_analog = triggers.left_analog;
     inputs->right_analog = triggers.right_analog;
     out->lt = triggers.left;
@@ -296,10 +296,8 @@ static inline int detect_activity(const Controls *out)
         }
     }
     if (out->axes_valid) {
-        if (axis_distance(out->sticks[0]) > 24576 ||
-            axis_distance(out->sticks[1]) > 24576 ||
-            axis_distance(out->sticks[2]) > 24576 ||
-            axis_distance(out->sticks[3]) > 24576)
+        if (axis_distance(out->sticks[0]) > 24576 || axis_distance(out->sticks[1]) > 24576 ||
+            axis_distance(out->sticks[2]) > 24576 || axis_distance(out->sticks[3]) > 24576)
             return 1;
     }
     return 0;
@@ -326,12 +324,10 @@ static inline void update_coverage(uint16_t ms)
             coverage |= bit;
     }
 
-    if (!(coverage & LEFT_TRIGGER) &&
-        calibration.lt_max > calibration.lt_min &&
+    if (!(coverage & LEFT_TRIGGER) && calibration.lt_max > calibration.lt_min &&
         (unsigned)(calibration.lt_max - calibration.lt_min) >= MIN_SPAN)
         coverage |= LEFT_TRIGGER;
-    if (!(coverage & RIGHT_TRIGGER) &&
-        calibration.rt_max > calibration.rt_min &&
+    if (!(coverage & RIGHT_TRIGGER) && calibration.rt_max > calibration.rt_min &&
         (unsigned)(calibration.rt_max - calibration.rt_min) >= MIN_SPAN)
         coverage |= RIGHT_TRIGGER;
     calibration.coverage = coverage;
@@ -357,8 +353,7 @@ RAM_CODE void calibration_update(uint16_t ms, Inputs *inputs)
     if (inputs) {
         if (inputs->axes_valid)
             process_axes(inputs, ms);
-        inputs->controls.imu_valid =
-            inputs->imu_valid ? process_motion(inputs, ms) : 0;
+        inputs->controls.imu_valid = inputs->imu_valid ? process_motion(inputs, ms) : 0;
         inputs->changed = detect_activity(&inputs->controls);
     }
 

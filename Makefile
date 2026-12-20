@@ -148,7 +148,7 @@ endif
 test: all
 	F5_TARGET=$(TARGET) OUT="$(OUT)" $(PYTHON) -B tests/test_$(T).py
 
-FORMATTED := $(wildcard common/*.[ch] controller/*.[ch] dongle/*.[ch] tools/*.c)
+FORMATTED := $(wildcard common/*.[ch] controller/*.[ch] dongle/*.[ch] tools/*.c main/*/*.[ch])
 format:
 	$(CLANG_FORMAT) -i $(FORMATTED)
 
