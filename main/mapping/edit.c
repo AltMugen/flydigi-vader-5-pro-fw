@@ -92,7 +92,7 @@ enum { TURBO_INTERVAL = 5 };
 
 /* An activator with a single binding that acts while the key is held.
  * `bytes` cuts it short: versions before 8 omit the last action byte. */
-static void write_activator(uint8_t *out, unsigned bytes, uint8_t source, uint8_t kind,
+static void write_activator(uint8_t *out, unsigned bytes, uint8_t source, EditKind kind,
                             uint8_t target, uint8_t flags)
 {
     struct {
@@ -119,7 +119,7 @@ static void write_activator(uint8_t *out, unsigned bytes, uint8_t source, uint8_
 
 /* Replace all bindings for one source in the first layer. Preserve the
  * following macro and zone records, then all subsequent layers and curves. */
-XmulError edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
+XmulError edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, EditKind kind,
                        uint8_t target, uint8_t flags)
 {
     if (source >= KEY_COUNT)
