@@ -1,6 +1,8 @@
 #include "animation.h"
+#include "base/bytes.h"
 #include "base/crc.h"
 #include "record.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -11,7 +13,14 @@ typedef struct {
     const Color *colors;
 } Lighting;
 
-enum { RECORD_OVERHEAD = sizeof(LightHeader) + sizeof(uint16_t) };
+enum {
+    MAGIC_SIZE = 4,
+    RECORD_VERSION = 2,
+    /* The header and the checksum that follows the body. */
+    RECORD_OVERHEAD = sizeof(LightHeader) + sizeof(uint16_t),
+    /* The length and CRC in front of a stored record. */
+    WRAPPER_SIZE = offsetof(DefaultLighting, header),
+};
 
 _Static_assert(sizeof(Animation) == 320, "LED animation layout");
 
@@ -40,16 +49,13 @@ static const Color gradient[FRAME_COUNT * LED_COUNT] = {
     {113, 142, 0}, {96, 159, 0},  {73, 182, 0},  {43, 212, 0},
 };
 
-static int has_magic(const uint8_t *data)
+static bool has_magic(const uint8_t *data)
 {
-    return memcmp(data, "LGHT", 4) == 0;
+    return memcmp(data, "LGHT", MAGIC_SIZE) == 0;
 }
 
-static uint16_t read16(const uint8_t *data)
-{
-    return data[0] | data[1] << 8;
-}
-
+/* Both checksums inside an LGHT record are the plain sum of the bytes they
+ * cover, modulo 65536. */
 static uint16_t checksum(const uint8_t *data, uint16_t size)
 {
     uint16_t sum = 0;
@@ -58,38 +64,52 @@ static uint16_t checksum(const uint8_t *data, uint16_t size)
     return sum;
 }
 
-/* Model presets contain a bare LGHT record. Stored profiles add a size and CRC. */
-static int read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
+/* Model presets contain a bare LGHT record. Stored profiles add a size and CRC
+ * in front: the size counts the whole wrapped record, the CRC covers what
+ * follows the two. Steps over them when they are there and right. */
+static bool unwrap_record(const uint8_t **data, uint16_t *size)
 {
-    if (!data || size < 4)
-        return 0;
-    if (!has_magic(data)) {
-        if (size < RECORD_OVERHEAD + 4)
-            return 0;
-        uint16_t length = read16(data);
-        uint16_t crc = read16(data + 2);
-        if (length != size || crc != crc16(data + 4, size - 4))
-            return 0;
-        data += 4;
-        size -= 4;
-    }
+    const uint8_t *record = *data;
+    if (!record || *size < MAGIC_SIZE)
+        return false;
+    if (has_magic(record))
+        return true;
+    if (*size < RECORD_OVERHEAD + WRAPPER_SIZE)
+        return false;
+    uint16_t length = get_le16(record + offsetof(DefaultLighting, length));
+    uint16_t crc = get_le16(record + offsetof(DefaultLighting, crc));
+    if (length != *size || crc != crc16(record + WRAPPER_SIZE, *size - WRAPPER_SIZE))
+        return false;
+    *data += WRAPPER_SIZE;
+    *size -= WRAPPER_SIZE;
+    return true;
+}
 
-    if (size < RECORD_OVERHEAD || !has_magic(data) || data[4] != 2 || data[5] != 0)
-        return 0;
+/* The header's checksum covers the fields in front of it. The length it gives
+ * is the body's alone and has to account for the whole record. */
+static bool check_header(const uint8_t *data, uint16_t size, uint16_t *length)
+{
+    if (size < RECORD_OVERHEAD || !has_magic(data) ||
+        get_le16(data + offsetof(LightHeader, version)) != RECORD_VERSION)
+        return false;
     const uint16_t header_size = offsetof(LightHeader, checksum);
-    if (checksum(data, header_size) != read16(data + header_size))
-        return 0;
+    if (checksum(data, header_size) != get_le16(data + header_size))
+        return false;
 
-    uint32_t length;
-    memcpy(&length, data + offsetof(LightHeader, size), sizeof(length));
-    if (length > UINT16_MAX || (uint16_t)(length + RECORD_OVERHEAD) != size)
-        return 0;
+    uint32_t body_size = get_le32(data + offsetof(LightHeader, size));
+    if (body_size > UINT16_MAX || (uint16_t)(body_size + RECORD_OVERHEAD) != size)
+        return false;
+    *length = (uint16_t)body_size;
+    return true;
+}
 
-    const uint8_t *body = data + sizeof(LightHeader);
-    if (checksum(body, length) != (body[length] | body[length + 1] << 8))
-        return 0;
+/* The body is followed by its own checksum. Its first byte is the mode, and
+ * each mode reserves the last byte of the body for vibration. */
+static bool parse_body(const uint8_t *body, uint16_t length, Lighting *lighting)
+{
+    if (checksum(body, length) != get_le16(body + length))
+        return false;
 
-    /* Each mode reserves the last byte of the body for vibration. */
     memset(lighting, 0, sizeof(*lighting));
     lighting->mode = body[0];
     uint8_t expected;
@@ -99,19 +119,19 @@ static int read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
             break;
         case SOLID:
             if (length != 6)
-                return 0;
+                return false;
             lighting->brightness = body[4];
             lighting->colors = (const Color *)(body + 1);
             lighting->count = 1;
-            return 1;
+            return true;
         case PULSE:
         case FADE:
             if (length < 5)
-                return 0;
+                return false;
             lighting->brightness = body[1];
             lighting->speed = body[2];
             if (!body[3] || body[3] > 8)
-                return 0;
+                return false;
             lighting->count = body[3];
             lighting->colors = (const Color *)(body + 4);
             expected = 5 + sizeof(Color) * lighting->count;
@@ -119,14 +139,22 @@ static int read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
         case RAINBOW:
         case GRADIENT:
             if (length != 4)
-                return 0;
+                return false;
             lighting->brightness = body[1];
             lighting->speed = body[2];
-            return 1;
+            return true;
         default:
-            return 0;
+            return false;
     }
     return length == expected;
+}
+
+static bool read_lighting(const uint8_t *data, uint16_t size, Lighting *lighting)
+{
+    uint16_t length;
+    if (!unwrap_record(&data, &size) || !check_header(data, size, &length))
+        return false;
+    return parse_body(data + sizeof(LightHeader), length, lighting);
 }
 
 static uint8_t interval(uint8_t speed)
