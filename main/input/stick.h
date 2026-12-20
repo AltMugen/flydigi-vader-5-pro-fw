@@ -86,9 +86,6 @@ void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, const c
                     uint16_t ms);
 void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms);
 void correct_radius(uint8_t stick, int16_t *x, int16_t *y);
-void compensate_left(uint8_t travel, int16_t *x, int16_t *y);
-void compensate_right(uint8_t travel, int16_t *x, int16_t *y);
-void compensate_sticks(uint8_t left, uint8_t right, int16_t *axes);
 void correct_sticks(int16_t *axes);
 
 #endif

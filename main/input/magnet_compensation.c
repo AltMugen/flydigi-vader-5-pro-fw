@@ -11,7 +11,7 @@
  * constant that applies as soon as the trigger has left its rest. The four
  * pairs of coefficients are the factory image's; how the factory arrived at
  * them is not known. */
-#include "stick.h"
+#include "input/magnet_compensation.h"
 #include "base/axis_math.h"
 #include "base/ram_code.h"
 
