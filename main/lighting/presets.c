@@ -8,9 +8,11 @@ typedef struct {
     uint16_t checksum;
 } SolidLighting;
 
-static const SolidLighting orange = {{"LGHT", 2, 6, 0x0137}, 1, 255, 30, 0, 100, 0, 0x0182};
+static const SolidLighting orange = {
+    {{'L', 'G', 'H', 'T'}, 2, 6, 0x0137}, 1, 255, 30, 0, 100, 0, 0x0182};
 
-static const SolidLighting coral = {{"LGHT", 2, 6, 0x0137}, 1, 255, 54, 60, 100, 0, 0x01d6};
+static const SolidLighting coral = {
+    {{'L', 'G', 'H', 'T'}, 2, 6, 0x0137}, 1, 255, 54, 60, 100, 0, 0x01d6};
 
 const void *model_lighting(uint8_t model, uint16_t *size)
 {

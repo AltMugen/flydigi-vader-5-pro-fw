@@ -176,7 +176,7 @@ static inline int trigger_position(int value, int finish, int start)
 
 static inline int16_t invert_axis(int16_t value)
 {
-    return value == INT16_MIN ? INT16_MAX : (int16_t)(-value);
+    return (int16_t)(value == INT16_MIN ? INT16_MAX : -value);
 }
 
 static inline void process_axes(Inputs *inputs, uint16_t ms)

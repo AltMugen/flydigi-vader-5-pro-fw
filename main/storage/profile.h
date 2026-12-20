@@ -23,7 +23,7 @@ typedef struct __attribute__((packed)) {
 } GlobalConfig;
 
 typedef struct __attribute__((packed)) {
-    char magic[4] __attribute__((nonstring));
+    char magic[4];
     uint16_t version;
     uint32_t size;
     uint16_t checksum;
@@ -41,7 +41,7 @@ typedef struct {
     {                                                                                              \
         .length = sizeof(DefaultLighting),                                                         \
         .crc = 0x8f62,                                                                             \
-        .header = {"LGHT", 2, 4, 0x0135},                                                          \
+        .header = {{'L', 'G', 'H', 'T'}, 2, 4, 0x0135},                                            \
         .mode = 5,                                                                                 \
         .brightness = 80,                                                                          \
         .speed = 50,                                                                               \

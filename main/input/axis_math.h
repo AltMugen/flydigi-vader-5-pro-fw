@@ -27,7 +27,7 @@ static inline int16_t clamp_axis(int32_t value)
         return INT16_MAX;
     if (value < INT16_MIN)
         return INT16_MIN;
-    return value;
+    return (int16_t)value;
 }
 
 static inline int8_t clamp_mouse(int16_t value)
@@ -36,7 +36,7 @@ static inline int8_t clamp_mouse(int16_t value)
         return INT8_MAX;
     if (value < INT8_MIN)
         return INT8_MIN;
-    return value;
+    return (int8_t)value;
 }
 
 #endif

@@ -9,7 +9,7 @@ static inline int8_t mouse_delta(int16_t value)
         return INT8_MAX;
     if (value < INT8_MIN)
         return INT8_MIN;
-    return value;
+    return (int8_t)value;
 }
 
 void start_website_shortcut(void);

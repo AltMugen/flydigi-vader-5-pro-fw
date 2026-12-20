@@ -18,8 +18,9 @@ make check
 size, the vector table, the SRAM bounds, and the update slots and report
 handlers of the USB loader. `check` runs the emulator tests, which need Python
 3.10+ and `unicorn==2.1.4`. The tests find code and data by ELF symbol.
-`make lint` runs GCC's static analyzer. The project's sources build with
-`-Wall -Wextra -Werror`.
+`make lint` runs GCC's static analyzer and clang-tidy with the project's
+checks; pass `CLANG_TIDY=` to name another binary. The project's sources build
+with `-Wall -Wextra -Werror`.
 Override `PYTHON`, `CROSS`, `MH_CC`, `ST_DIR` or `EF_DIR` as needed.
 
 Setup installs Arm GCC 12.3.1, STM32F10x StdPeriph 3.5.0 and EasyFlash next to

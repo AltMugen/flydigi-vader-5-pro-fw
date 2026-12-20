@@ -45,7 +45,7 @@ static inline int16_t scale_axis(const StickCalibration *cal, unsigned i, int32_
     if (below < 1)
         below = 1;
     uint32_t scaled = (uint32_t)-delta * 32768 / below;
-    return scaled > 32768 ? INT16_MIN : (int16_t)(-(int32_t)scaled);
+    return (int16_t)(scaled > 32768 ? INT16_MIN : -(int32_t)scaled);
 }
 
 static bool update_center(StickCalibration *cal, unsigned i, int32_t span)
@@ -151,7 +151,7 @@ static inline int16_t suppress_jitter(int16_t value, int16_t previous)
         output += delta + BAND;
 
     if (output <= INT16_MAX)
-        return output < INT16_MIN ? INT16_MIN : (int16_t)output;
+        return (int16_t)(output < INT16_MIN ? INT16_MIN : output);
     return INT16_MAX;
 }
 

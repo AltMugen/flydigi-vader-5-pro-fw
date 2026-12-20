@@ -18,7 +18,7 @@ static inline void attenuate(uint8_t *samples, uint32_t percent, unsigned count)
 {
     if (percent != 100) {
         for (unsigned i = 0; i < count; ++i) {
-            int16_t value = (samples[i] - 128) * (int)percent / 100 + 128;
+            int16_t value = (int16_t)((samples[i] - 128) * (int)percent / 100 + 128);
             if (value > 255)
                 value = 255;
             if (value < 0)

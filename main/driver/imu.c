@@ -94,9 +94,9 @@ static inline void hold_motion(int16_t *accel, int16_t *gyro)
         for (uint8_t i = 0; i < 3; ++i) {
             int16_t value = recovery.gyro[i];
             if (value > 0)
-                recovery.gyro[i] -= value > 300 ? 300 : value;
+                recovery.gyro[i] = (int16_t)(recovery.gyro[i] - (value > 300 ? 300 : value));
             else if (value < 0)
-                recovery.gyro[i] += value < -300 ? 300 : (int16_t)(-value);
+                recovery.gyro[i] = (int16_t)(recovery.gyro[i] + (value < -300 ? 300 : -value));
         }
         memcpy(accel, last_accel, sizeof last_accel);
         memcpy(gyro, recovery.gyro, sizeof last_gyro);

@@ -28,6 +28,8 @@ static inline int mode_for_switch(uint8_t position, uint8_t current)
         case 3:
             target = 5;
             break;
+        default:
+            break;
     }
 
     return target;

@@ -366,14 +366,14 @@ static int16_t clamp_tilt_y(int32_t value)
 {
     if (value > INT16_MAX)
         return INT16_MAX;
-    return value >= INT16_MIN ? (int16_t)value : INT16_MIN;
+    return (int16_t)(value >= INT16_MIN ? value : INT16_MIN);
 }
 
 static int8_t clamp_mouse_x(int32_t value)
 {
     if (value > INT8_MAX)
         return INT8_MAX;
-    return value >= INT8_MIN ? (int8_t)value : INT8_MIN;
+    return (int8_t)(value >= INT8_MIN ? value : INT8_MIN);
 }
 
 static int8_t clamp_mouse_y(int32_t value)

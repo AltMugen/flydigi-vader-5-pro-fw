@@ -1,0 +1,19 @@
+# Main adds to the project's checks in ../.clang-tidy.
+InheritParentConfig: true
+Checks: >
+  -bugprone-not-null-terminated-result,
+  -clang-analyzer-optin.core.FixedAddressDereference,
+  -clang-analyzer-optin.performance.Padding,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -misc-unused-parameters,
+  -performance-no-int-to-ptr
+# Why these are off here:
+# - not-null-terminated-result: frames and flash records hold text without a
+#   terminator.
+# - FixedAddressDereference, no-int-to-ptr: registers, the device ID and the
+#   flash slots sit at fixed addresses.
+# - Padding: the structs it would reorder are flash records and frames.
+# - DeprecatedOrUnsafeBufferHandling: it asks for the C11 Annex K functions,
+#   which newlib does not have.
+# - unused-parameters: handlers that share a table share its signature.
+HeaderFilterRegex: '.*'

@@ -92,10 +92,19 @@ $(OUT)/%.o: %.S Makefile
 check: $(BIN)
 	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done
 
-# GCC's static analyzer over this project's sources. The PLL helper builds
-# with another compiler and is left out.
+# GCC's static analyzer, then clang-tidy with the project's checks. The PLL
+# helper builds with another compiler and is left out. clang reads the same
+# sources as Thumb code and takes the C library headers from the Arm toolchain.
+CLANG_TIDY ?= clang-tidy
+LINTED := $(filter-out driver/pll.c,$(filter %.c,$(SOURCES)))
+TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
+             -Wno-unused-parameter -I. -Idriver -Istorage -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER \
+             -isystem $(SPL)/inc -isystem $(CMSIS)/CoreSupport \
+             -isystem $(CMSIS)/DeviceSupport/ST/STM32F10x -isystem $(EF_DIR)/inc \
+             --sysroot=$(shell $(CC) -print-sysroot)
 .PHONY: lint
 lint:
-	@set -e; for source in $(filter-out driver/pll.c,$(filter %.c,$(SOURCES))); do \
+	@set -e; for source in $(LINTED); do \
 		$(CC) $(CFLAGS) $(WARNINGS) -Istorage -I$(EF_DIR)/inc -fanalyzer -c $$source -o /dev/null; \
 	done
+	$(CLANG_TIDY) --quiet --warnings-as-errors='*' $(LINTED) -- $(TIDY_FLAGS)

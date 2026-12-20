@@ -14,8 +14,8 @@ typedef struct {
 static inline int16_t gyro_round(int32_t value)
 {
     if (value >= 0)
-        return ((value + 128) >> 8);
-    return -((128 - value) >> 8);
+        return (int16_t)((value + 128) >> 8);
+    return (int16_t)-((128 - value) >> 8);
 }
 
 void gyro_reset(GyroCalibration *gyro);

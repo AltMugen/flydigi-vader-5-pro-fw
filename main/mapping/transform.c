@@ -9,7 +9,7 @@ static inline int16_t axis_direction(int16_t value, bool invert)
 {
     if (!invert)
         return value;
-    return value == INT16_MIN ? INT16_MAX : (int16_t)(-value);
+    return (int16_t)(value == INT16_MIN ? INT16_MAX : -value);
 }
 
 /* Scale both components by the same Q12 factor. The curve still sees

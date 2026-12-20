@@ -163,10 +163,10 @@ uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
         return 0;
     const Controls *controls = &inputs->controls;
     uint8_t raw = raw_axes_enabled();
-    int16_t lx = raw ? (int16_t)inputs->axes.lx : controls->sticks[0];
-    int16_t ly = raw ? (int16_t)inputs->axes.ly : controls->sticks[1];
-    int16_t rx = raw ? (int16_t)inputs->axes.rx : controls->sticks[2];
-    int16_t ry = raw ? (int16_t)inputs->axes.ry : controls->sticks[3];
+    int16_t lx = (int16_t)(raw ? inputs->axes.lx : controls->sticks[0]);
+    int16_t ly = (int16_t)(raw ? inputs->axes.ly : controls->sticks[1]);
+    int16_t rx = (int16_t)(raw ? inputs->axes.rx : controls->sticks[2]);
+    int16_t ry = (int16_t)(raw ? inputs->axes.ry : controls->sticks[3]);
     memset(frame, 0, REPORT_SIZE);
     frame[0] = 0x5a;
     frame[1] = 0xa5;
