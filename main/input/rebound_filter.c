@@ -130,6 +130,17 @@ typedef struct {
     bool crossing;
 } Sample;
 
+/* The radius comes from estimate_nonzero(), not from an exact square root. */
+static inline Sample measure(int x, int y)
+{
+    /* Only the corner (-32768, -32768) is above INT32_MAX. */
+    uint32_t distance = distance_sq(x, y);
+    int32_t square = distance > INT32_MAX ? INT32_MAX : (int32_t)distance;
+    uint32_t root = square ? estimate_nonzero(square) : 0;
+    uint16_t radius = root > UINT16_MAX ? UINT16_MAX : root;
+    return (Sample){.x = x, .y = y, .square = square, .radius = radius};
+}
+
 /* Sets sample->crossing and returns the letter for the trace: C marks a sample
  * inside the center, X a crossing between samples. */
 static inline char detect_crossing(const ReboundStick *stick, Sample *sample, int32_t previous)
@@ -396,29 +407,7 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
 {
     int x = *out_x, y = *out_y;
     int32_t previous = stick->radius_sq;
-    int32_t square;
-    uint32_t root;
-    /* Negative Y guarantees a nonzero radius. Preserve both paths and
-     * saturate the (-32768, -32768) corner before estimating its root. */
-    int negative = y < 0;
-    if (negative) {
-        uint32_t distance = distance_sq(x, y);
-        square = distance > INT32_MAX ? INT32_MAX : (int32_t)distance;
-        if (!square)
-            __builtin_unreachable();
-        root = estimate_nonzero(square);
-    } else {
-        uint32_t distance = distance_sq(x, y);
-        square = distance > INT32_MAX ? INT32_MAX : (int32_t)distance;
-        root = square ? estimate_nonzero(square) : 0;
-    }
-    uint16_t radius;
-    if (root > UINT16_MAX)
-        radius = UINT16_MAX;
-    else
-        radius = root;
-
-    Sample sample = {.x = x, .y = y, .square = square, .radius = radius};
+    Sample sample = measure(x, y);
     char event = detect_crossing(stick, &sample, previous);
 
     if (!ms)
@@ -460,7 +449,7 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
         stick->edge_ms = 0;
     }
 
-    stick->radius_sq = square;
+    stick->radius_sq = sample.square;
     stick->x = (int16_t)x;
     stick->y = (int16_t)y;
 }
