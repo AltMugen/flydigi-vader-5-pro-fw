@@ -34,9 +34,9 @@ typedef enum {
  * the timeout, or done. Nothing sets SEQ_EXIT. */
 typedef enum { SEQ_IDLE, SEQ_BEGIN, SEQ_WAIT, SEQ_COMPLETE, SEQ_EXIT } SequencePhase;
 
-/* Takes a ServiceRequest as the host sent it and starts its sequence. False
- * for a value that is none. */
-bool request_service(uint8_t request);
+/* Starts the sequence of the request. False for a value that is none, which
+ * the host can send. */
+bool request_service(ServiceRequest request);
 
 void sequence_init(void);
 void sequence_begin(ServiceSequence sequence);

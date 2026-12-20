@@ -3,6 +3,7 @@
 #include "system/power_state.h"
 #include "system/stage.h"
 #include "base/clock.h"
+#include "base/util.h"
 #include "base/wire.h"
 #include "driver/pins.h"
 #include "driver/power_pins.h"
@@ -66,7 +67,7 @@ static const SequenceSteps steps[SEQUENCE_OFF + 1] = {
                       .restart = true},
 };
 
-static const uint8_t services[] = {
+static const ServiceSequence services[] = {
     [SERVICE_MAIN_UPDATE] = SEQUENCE_MAIN_UPDATE,
     [SERVICE_RADIO_UPDATE] = SEQUENCE_RADIO_UPDATE,
     [SERVICE_POWER_OFF] = SEQUENCE_OFF,
@@ -312,9 +313,9 @@ void sequence_update(void)
     }
 }
 
-bool request_service(uint8_t request)
+bool request_service(ServiceRequest request)
 {
-    if (request >= sizeof services)
+    if (request >= ARRAY_SIZE(services))
         return false;
     start_power_sequence(STAGE_SEQUENCE, services[request]);
     return true;
