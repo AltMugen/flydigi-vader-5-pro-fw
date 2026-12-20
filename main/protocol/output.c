@@ -87,7 +87,7 @@ static uint8_t matches_owner(const uint8_t *name, uint8_t length)
 {
     if (length > NAME_LIMIT)
         length = NAME_LIMIT;
-    if (memcmp(owner, name, length))
+    if (memcmp(owner, name, length) != 0)
         return 0;
     if (length < NAME_LIMIT && owner[length])
         return 0;

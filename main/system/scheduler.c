@@ -100,6 +100,8 @@ static void apply_stage(uint8_t old, uint8_t now)
         case STAGE_FACTORY:
             test_begin();
             break;
+        default:
+            break;
     }
     previous_stage = stage;
 }

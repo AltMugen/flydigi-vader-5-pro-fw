@@ -55,6 +55,8 @@ static uint32_t no_data_request(void)
                     (usb_device->features & USB_REMOTE_WAKEUP))
                     result = usb_clear_feature();
                 break;
+            default:
+                break;
         }
     } else if (recipient == USB_INTERFACE) {
         if (request == USB_SET_INTERFACE)

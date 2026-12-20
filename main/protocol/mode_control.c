@@ -200,5 +200,7 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
         case 0x3f:
             factory(data, size);
             return;
+        default:
+            break;
     }
 }

@@ -42,6 +42,8 @@ UsbResult hid_data_setup(uint8_t request)
                 hid_pending_request = SET_REPORT;
                 copy = hid_set_report;
                 break;
+            default:
+                break;
         }
     }
     if (!copy)

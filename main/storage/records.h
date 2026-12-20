@@ -15,9 +15,9 @@ typedef enum {
     KEY_FACTORY_STICKS
 } RecordId;
 
-uint16_t read_blob(uint8_t key, void *out, uint16_t capacity);
-int write_blob(uint8_t key, const void *data, uint16_t size);
-int delete_blob(uint8_t key);
+uint16_t read_blob(uint8_t index, void *out, uint16_t capacity);
+int write_blob(uint8_t index, const void *data, uint16_t size);
+int delete_blob(uint8_t index);
 
 int reset_record(uint8_t index, void *out, uint16_t size);
 int load_record(uint8_t index, void *out, uint16_t size);

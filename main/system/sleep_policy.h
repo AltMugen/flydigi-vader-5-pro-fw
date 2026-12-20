@@ -36,6 +36,6 @@ uint8_t standby_needed(uint8_t state, uint8_t low);
 
 void power_level_init(void);
 uint8_t power_level(void);
-void set_power_level(uint8_t level);
+void set_power_level(uint8_t value);
 
 #endif

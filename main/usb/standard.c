@@ -139,7 +139,8 @@ UsbResult usb_clear_feature(void)
     if (recipient == USB_DEVICE) {
         usb_device->features &= ~USB_REMOTE_WAKEUP;
         return USB_OK;
-    } else if (recipient == USB_ENDPOINT) {
+    }
+    if (recipient == USB_ENDPOINT) {
         if (usb_device->value.word || usb_device->index.high)
             return USB_UNSUPPORTED;
 

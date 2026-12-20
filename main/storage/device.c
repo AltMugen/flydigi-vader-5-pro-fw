@@ -615,6 +615,8 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
             if (data && size <= sizeof(device))
                 memcpy(&device, data, size);
             break;
+        default:
+            break;
     }
 }
 
@@ -1243,6 +1245,8 @@ static uint16_t read_live(uint8_t key, uint8_t *out, uint16_t capacity)
                 break;
             memcpy(out, &config.global, sizeof(config.global));
             return sizeof(config.global);
+        default:
+            break;
     }
     return 0;
 }

@@ -15,7 +15,7 @@ enum {
 };
 
 void queue_test(uint8_t command, uint8_t value);
-void queue_motor_test(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt);
+void queue_motor_test(uint8_t left, uint8_t right, uint8_t l_trigger, uint8_t r_trigger);
 uint8_t read_test_mouse(uint8_t *active, int16_t *x, int16_t *y);
 uint8_t test_mouse_active(void);
 void reset_test_mouse(void);

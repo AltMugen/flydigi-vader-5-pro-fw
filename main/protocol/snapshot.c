@@ -404,7 +404,8 @@ uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
                 return 0;
             uint8_t length = size + 1;
 
-            int changed = !s->valid || s->size != size || memcmp(s->previous, payload + 1, size);
+            int changed =
+                !s->valid || s->size != size || memcmp(s->previous, payload + 1, size) != 0;
             if (changed) {
                 s->valid = 1;
                 s->size = size;

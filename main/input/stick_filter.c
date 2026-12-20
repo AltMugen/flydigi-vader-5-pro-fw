@@ -39,12 +39,11 @@ static inline int16_t scale_axis(const StickCalibration *cal, unsigned i, int32_
             above = 1;
         int32_t scaled = (uint32_t)delta * INT16_MAX / above;
         return scaled > INT16_MAX ? INT16_MAX : scaled;
-    } else {
-        if (below < 1)
-            below = 1;
-        uint32_t scaled = (uint32_t)-delta * 32768 / below;
-        return scaled > 32768 ? INT16_MIN : -(int32_t)scaled;
     }
+    if (below < 1)
+        below = 1;
+    uint32_t scaled = (uint32_t)-delta * 32768 / below;
+    return scaled > 32768 ? INT16_MIN : -(int32_t)scaled;
 }
 
 static bool update_center(StickCalibration *cal, unsigned i, int32_t span)

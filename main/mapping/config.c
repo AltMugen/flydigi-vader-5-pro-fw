@@ -96,6 +96,8 @@ static void mark_event(uint8_t when, uint8_t source, uint32_t bit)
             layer.features |= FEATURE_KEYS;
             layer.keys[source].toggle = 1;
             break;
+        default:
+            break;
     }
 }
 
@@ -171,8 +173,8 @@ static Activator *first_activator(void)
 {
     if (!layer.activator_count)
         return NULL;
-    else
-        return layer.activators;
+
+    return layer.activators;
 }
 
 static unsigned read_keys(const uint8_t *data, unsigned pos, unsigned width, unsigned binding_size)
@@ -257,6 +259,8 @@ static int rebuild_layer(uint8_t id)
                             case ACTION_RIGHT_TRIGGER:
                             case ACTION_MOTION:
                                 layer.special |= bit;
+                                break;
+                            default:
                                 break;
                         }
                         mark_event(when, source, bit);

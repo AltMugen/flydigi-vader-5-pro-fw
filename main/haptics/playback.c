@@ -230,18 +230,17 @@ uint8_t trigger_engaged(uint8_t side, uint8_t value)
             return 0;
         p->engaged = 1;
         return 255;
-    } else {
-        uint8_t release = p->release;
-        if (!release || release >= p->press) {
-            if (p->press <= 10)
-                return 255;
-            release = p->press - 10;
-        }
-        if (value >= release)
-            return 255;
-        p->engaged = 0;
-        return 0;
     }
+    uint8_t release = p->release;
+    if (!release || release >= p->press) {
+        if (p->press <= 10)
+            return 255;
+        release = p->press - 10;
+    }
+    if (value >= release)
+        return 255;
+    p->engaged = 0;
+    return 0;
 }
 
 void reset_effect(uint8_t side)

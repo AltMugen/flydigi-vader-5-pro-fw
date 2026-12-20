@@ -27,7 +27,7 @@ void select_output(uint8_t mode);
 void set_display(uint8_t mode);
 void force_display(uint8_t mode);
 uint32_t start_display(uint8_t mode);
-int display_ready(uint8_t mode, uint32_t sequence);
+int display_ready(uint8_t mode, uint32_t before);
 int send_animation(const void *data, uint16_t length);
 int send_colors(const void *data, uint16_t length);
 

@@ -51,6 +51,8 @@ _Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
                     return x <= 0 && slope <= 1000;
                 case 3:
                     return x > 0 && slope <= 1000;
+                default:
+                    break;
             }
             break;
         case 1:
@@ -71,6 +73,8 @@ _Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
                     return x <= 0 && y <= 0 && slope >= 404 && slope <= 2356;
                 case 7:
                     return x > 0 && y <= 0 && slope >= 404 && slope <= 2356;
+                default:
+                    break;
             }
             break;
         case 2:
@@ -83,6 +87,8 @@ _Bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
                     return x <= 0 && slope <= 2356;
                 case 3:
                     return x > 0 && slope <= 2356;
+                default:
+                    break;
             }
             break;
     }

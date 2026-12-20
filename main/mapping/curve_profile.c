@@ -389,6 +389,8 @@ int load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
                 case CURVE_GRIP_RIGHT:
                     read_grip(data, offset, &profile.feedback.right);
                     break;
+                default:
+                    break;
             }
         }
         offset += length;

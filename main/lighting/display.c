@@ -579,11 +579,10 @@ static uint8_t exchange_input(Inputs *inputs)
         input->charging = board_indicator();
         update_feedback(input, report.feedback);
         return 1;
-    } else {
-        monitor_error(0, 2);
-        display_valid = 0;
-        return 0;
     }
+    monitor_error(0, 2);
+    display_valid = 0;
+    return 0;
 }
 
 static bool wait_active(void)
@@ -617,7 +616,8 @@ static bool process_uploads(void)
         animation_pending = 0;
         finish_upload(upload_animation(animation_data, animation_size));
         return true;
-    } else if (colors_pending) {
+    }
+    if (colors_pending) {
         colors_pending = 0;
         finish_upload(upload_colors(colors, colors_size));
         return true;

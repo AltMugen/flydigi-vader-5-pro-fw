@@ -120,6 +120,8 @@ void test_update(uint16_t elapsed, Inputs *inputs)
             case FACTORY_RESET:
                 request_reset(0xff);
                 break;
+            default:
+                break;
         }
     }
     if (motors) {

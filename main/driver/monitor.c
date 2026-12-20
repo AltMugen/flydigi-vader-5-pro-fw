@@ -47,6 +47,8 @@ void monitor_mode(uint8_t mode)
             monitor.periodic = 1;
             monitor.interval = 100;
             break;
+        default:
+            break;
     }
 }
 
@@ -132,6 +134,8 @@ void monitor_error(uint8_t channel, uint8_t error)
             break;
         case 5:
             ++c->errors[3];
+            break;
+        default:
             break;
     }
 }

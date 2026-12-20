@@ -28,6 +28,6 @@ void queue_mode_switch(uint8_t mode);
 void request_save(uint8_t type, uint8_t key);
 void request_config_reset(uint8_t mask);
 uint8_t settings_busy(void);
-void update_record(uint8_t id, const void *data, uint16_t size, uint16_t delay);
+void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay);
 
 #endif

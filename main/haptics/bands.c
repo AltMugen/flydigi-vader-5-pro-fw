@@ -79,6 +79,8 @@ static int get_bands(uint8_t channel, const RumbleBand **bands, const uint8_t **
             *bands = right_bands;
             *count = &right_count;
             break;
+        default:
+            break;
     }
     return 0;
 }

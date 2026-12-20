@@ -391,8 +391,8 @@ static int ensure_snapshot(uint8_t kind, uint8_t index)
 {
     if (!index || !snapshot_valid || cached_kind != kind)
         return refresh(kind) != 0;
-    else
-        return 1;
+
+    return 1;
 }
 
 static int profile_read(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)

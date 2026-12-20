@@ -389,8 +389,8 @@ static uint16_t mouse_level(uint32_t radius)
 {
     if (radius > INT16_MAX)
         return INT16_MAX;
-    else
-        return radius;
+
+    return radius;
 }
 
 static bool has_tilt(void)
@@ -442,10 +442,9 @@ static unsigned apply_left_tilt(int16_t *axes, int32_t x, int32_t y)
 {
     if (motion_mapping.stick) {
         return 2;
-    } else {
-        apply_tilt(axes, x, y);
-        return 0;
     }
+    apply_tilt(axes, x, y);
+    return 0;
 }
 
 void map_gyro(const MappingInput *input, MappingResult *out, uint32_t elapsed)

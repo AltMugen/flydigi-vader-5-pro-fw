@@ -153,6 +153,8 @@ void boot_step(void)
             enter_state();
             step = RUNNING;
             break;
+        default:
+            break;
     }
 }
 

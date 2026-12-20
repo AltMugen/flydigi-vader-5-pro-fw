@@ -93,6 +93,8 @@ void activate_action(const MappingConfig *config, MappingRuntime *rt, const Acti
                 }
             }
             break;
+        default:
+            break;
     }
 }
 
@@ -110,6 +112,8 @@ void deactivate_action(const MappingConfig *config, MappingRuntime *rt, const Ac
         case ACTION_MACRO:
             if (queue)
                 add_event(queue, EVENT_STOP_MACRO, action->target, source);
+            break;
+        default:
             break;
     }
 }

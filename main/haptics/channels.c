@@ -132,7 +132,8 @@ static inline int apply_effect(uint8_t channel, uint8_t mode, const uint8_t *par
             return result;
         refresh_stream_gains();
         return 0;
-    } else if (side <= 1) {
+    }
+    if (side <= 1) {
         result = set_channel(side, grip, mode, parameters, size);
     } else {
         return -1;

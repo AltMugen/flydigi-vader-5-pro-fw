@@ -17,7 +17,7 @@ int peek_frame(uint8_t *out);
 int poll_frame(uint8_t *out);
 int send_depth(uint8_t priority);
 int send_capacity(uint8_t priority);
-void link_stats(TransportStats *stats);
+void link_stats(TransportStats *out);
 
 void reports_init(void);
 void report_start(void);
@@ -36,6 +36,6 @@ void queue_priority(const uint8_t *frame);
 int priority_depth(void);
 void send_next_frame(void);
 void transport_init(void);
-void transport_stats(TransportStats *stats);
+void transport_stats(TransportStats *out);
 
 #endif

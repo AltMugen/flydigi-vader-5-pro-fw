@@ -95,6 +95,8 @@ void sequence_update(Inputs *inputs)
         case SEQ_EXIT:
             set_startup_stage(STAGE_NORMAL);
             break;
+        default:
+            break;
     }
 }
 

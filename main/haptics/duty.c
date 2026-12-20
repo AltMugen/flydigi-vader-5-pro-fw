@@ -34,9 +34,8 @@ uint8_t filter_duty(uint8_t side, uint8_t duty)
             return value;
         }
         return duty;
-    } else {
-        boost[side] = 0;
-        running[side] = 0;
-        return 0;
     }
+    boost[side] = 0;
+    running[side] = 0;
+    return 0;
 }

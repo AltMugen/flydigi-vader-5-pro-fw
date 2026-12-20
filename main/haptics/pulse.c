@@ -41,6 +41,8 @@ void process_pulses(void)
             case 3:
                 start_short_pulse();
                 break;
+            default:
+                break;
         }
     }
 }

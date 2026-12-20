@@ -63,6 +63,8 @@ void handle_gesture(const MappingConfig *config, MappingRuntime *rt, const Activ
         case DOUBLE_RELEASE:
             release_binding(config, rt, key, queue, ON_DOUBLE_PRESS);
             break;
+        default:
+            break;
     }
 }
 

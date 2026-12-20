@@ -103,6 +103,8 @@ void pwm_stop(uint8_t channel)
         case 3:
             TIM1->CCR3 = 0;
             break;
+        default:
+            break;
     }
 }
 
@@ -131,6 +133,8 @@ void pwm_start(uint8_t channel, uint16_t frequency, uint16_t duty)
                 duty = 255;
             TIM1->CCR3 = (uint32_t)TIM1->ARR * duty / 255;
             TIM_Cmd(TIM1, ENABLE);
+            break;
+        default:
             break;
     }
 }

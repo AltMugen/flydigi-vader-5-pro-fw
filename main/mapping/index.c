@@ -34,7 +34,7 @@ int check_config(const uint8_t *data, uint32_t size)
         printf("Error: Binary config too short (need at least %d bytes)\n", 16);
         return 0;
     }
-    if (memcmp(data, "XMUL", 4)) {
+    if (memcmp(data, "XMUL", 4) != 0) {
         puts("Error: Invalid magic number");
         return 0;
     }
@@ -117,6 +117,8 @@ static inline uint8_t action_features(int type)
         case ACTION_RIGHT_TRIGGER:
         case ACTION_MOTION:
             features |= FEATURE_OUTPUT;
+            break;
+        default:
             break;
     }
     return features;

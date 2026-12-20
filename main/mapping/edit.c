@@ -83,7 +83,7 @@ static inline int skip_macros(const uint8_t *data, unsigned size, unsigned *offs
 
 static inline int edit_header(const uint8_t *data, unsigned size)
 {
-    if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4))
+    if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4) != 0)
         return BAD_HEADER;
     if (data[4] < 5 || data[4] > 10)
         return UNSUPPORTED;
@@ -299,7 +299,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
 
 static int find_curves(const uint8_t *data, unsigned size, unsigned *result)
 {
-    if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4))
+    if (size < XMUL_LAYERS || memcmp(data, "XMUL", 4) != 0)
         return BAD_HEADER;
     if (data[4] < 6 || data[4] > 10)
         return UNSUPPORTED;

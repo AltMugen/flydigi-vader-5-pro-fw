@@ -15,11 +15,11 @@ typedef struct {
 
 void sequence_stage_init(void);
 uint8_t sequence_stage(void);
-void set_sequence_stage(uint8_t stage);
+void set_sequence_stage(uint8_t next);
 void sequence_mode_init(void);
 uint8_t sequence_mode(void);
-void set_sequence_mode(uint8_t mode);
-const PowerMode *power_mode(uint8_t mode);
+void set_sequence_mode(uint8_t next);
+const PowerMode *power_mode(uint8_t index);
 
 void enter_suspend(void);
 void select_low_power(void);

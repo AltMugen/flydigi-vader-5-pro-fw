@@ -118,6 +118,8 @@ void run_events(ActionQueue *queue, MappingRuntime *rt, MappingResult *out, uint
                     case ACTION_MEDIA:
                         action.code = event->code;
                         break;
+                    default:
+                        break;
                 }
                 release_macro_action(rt, &action);
                 break;
@@ -131,6 +133,8 @@ void run_events(ActionQueue *queue, MappingRuntime *rt, MappingResult *out, uint
             case EVENT_SHIFT:
             case EVENT_LAYER:
                 continue;
+            default:
+                break;
         }
         event->delay = UINT16_MAX;
     }

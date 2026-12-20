@@ -32,16 +32,18 @@ void RCC_DeInit(void)
                RCC_CIR_PLLRDYC | RCC_CIR_CSSC;
 }
 
-void RCC_HSEConfig(uint32_t mode)
+void RCC_HSEConfig(uint32_t RCC_HSE)
 {
     RCC->CR &= ~RCC_CR_HSEON;
     RCC->CR &= ~RCC_CR_HSEBYP;
-    switch (mode) {
+    switch (RCC_HSE) {
         case RCC_HSE_ON:
             RCC->CR |= RCC_CR_HSEON;
             break;
         case RCC_HSE_Bypass:
             RCC->CR |= RCC_CR_HSEON | RCC_CR_HSEBYP;
+            break;
+        default:
             break;
     }
 }
@@ -61,30 +63,30 @@ void RCC_SYSCLKConfig(uint32_t source)
     RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | source;
 }
 
-void RCC_HCLKConfig(uint32_t divider)
+void RCC_HCLKConfig(uint32_t RCC_SYSCLK)
 {
-    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_HPRE) | divider;
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_HPRE) | RCC_SYSCLK;
 }
 
-void RCC_PCLK1Config(uint32_t divider)
+void RCC_PCLK1Config(uint32_t RCC_HCLK)
 {
-    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_PPRE1) | divider;
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_PPRE1) | RCC_HCLK;
 }
 
-void RCC_PCLK2Config(uint32_t divider)
+void RCC_PCLK2Config(uint32_t RCC_HCLK)
 {
-    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_PPRE2) | (divider << 3);
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_PPRE2) | (RCC_HCLK << 3);
 }
 
-void RCC_USBCLKConfig(uint32_t divider)
+void RCC_USBCLKConfig(uint32_t RCC_USBCLKSource)
 {
     RCC->CFGR &= ~USB_DIV_MASK;
-    RCC->CFGR |= divider;
+    RCC->CFGR |= RCC_USBCLKSource;
 }
 
-void RCC_ADCCLKConfig(uint32_t divider)
+void RCC_ADCCLKConfig(uint32_t RCC_PCLK2)
 {
-    RCC->CFGR = (RCC->CFGR & ~ADC_DIV_MASK) | divider;
+    RCC->CFGR = (RCC->CFGR & ~ADC_DIV_MASK) | RCC_PCLK2;
 }
 
 void RCC_LSICmd(FunctionalState state)
@@ -122,36 +124,36 @@ void RCC_GetClocksFreq(RCC_ClocksTypeDef *clocks)
     clocks->ADCCLK_Frequency = clocks->PCLK2_Frequency / adc_divisor[index];
 }
 
-void RCC_AHBPeriphClockCmd(uint32_t mask, FunctionalState state)
+void RCC_AHBPeriphClockCmd(uint32_t RCC_AHBPeriph, FunctionalState state)
 {
     if (state != DISABLE)
-        RCC->AHBENR |= mask;
+        RCC->AHBENR |= RCC_AHBPeriph;
     else
-        RCC->AHBENR &= ~mask;
+        RCC->AHBENR &= ~RCC_AHBPeriph;
 }
 
-void RCC_APB2PeriphClockCmd(uint32_t mask, FunctionalState state)
+void RCC_APB2PeriphClockCmd(uint32_t RCC_APB2Periph, FunctionalState state)
 {
     if (state != DISABLE)
-        RCC->APB2ENR |= mask;
+        RCC->APB2ENR |= RCC_APB2Periph;
     else
-        RCC->APB2ENR &= ~mask;
+        RCC->APB2ENR &= ~RCC_APB2Periph;
 }
 
-void RCC_APB1PeriphClockCmd(uint32_t mask, FunctionalState state)
+void RCC_APB1PeriphClockCmd(uint32_t RCC_APB1Periph, FunctionalState state)
 {
     if (state != DISABLE)
-        RCC->APB1ENR |= mask;
+        RCC->APB1ENR |= RCC_APB1Periph;
     else
-        RCC->APB1ENR &= ~mask;
+        RCC->APB1ENR &= ~RCC_APB1Periph;
 }
 
-void RCC_APB2PeriphResetCmd(uint32_t mask, FunctionalState state)
+void RCC_APB2PeriphResetCmd(uint32_t RCC_APB2Periph, FunctionalState state)
 {
     if (state != DISABLE)
-        RCC->APB2RSTR |= mask;
+        RCC->APB2RSTR |= RCC_APB2Periph;
     else
-        RCC->APB2RSTR &= ~mask;
+        RCC->APB2RSTR &= ~RCC_APB2Periph;
 }
 
 FlagStatus RCC_GetFlagStatus(uint8_t flag)

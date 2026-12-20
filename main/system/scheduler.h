@@ -9,8 +9,8 @@ void scheduler_bind(void);
 void scheduler_init(void);
 void scheduler_step(void);
 void scheduler_run(void);
-void set_startup_stage(uint8_t stage);
-void start_power_sequence(uint8_t stage, uint8_t sequence);
+void set_startup_stage(uint8_t next);
+void start_power_sequence(uint8_t next, uint8_t sequence);
 uint8_t startup_stage(void);
 
 #endif

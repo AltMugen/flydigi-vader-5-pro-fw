@@ -11,8 +11,8 @@ typedef struct {
 } Dock;
 
 void dock_serial_init(void);
-void dock_serial_stats(DockStats *stats);
-void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t size);
+void dock_serial_stats(DockStats *out);
+void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t length);
 void process_dock_frame(void);
 
 void dock_init(void);

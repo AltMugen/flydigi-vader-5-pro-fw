@@ -197,7 +197,7 @@ int convert_mapping(const uint8_t *source, unsigned length, uint8_t *out, unsign
 {
     if (!source || !written || length < 8)
         return -1;
-    if (memcmp(source, "XMUL", 4))
+    if (memcmp(source, "XMUL", 4) != 0)
         return -1;
     uint8_t version = source[4];
     if (source[5] || source[6] || source[7])

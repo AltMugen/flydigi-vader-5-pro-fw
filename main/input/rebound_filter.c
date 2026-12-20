@@ -127,39 +127,38 @@ static inline uint8_t begin_gate(ReboundStick *stick, char event, uint16_t radiu
             trace_output("RB%s NO%c%c r%u s%ld", label, event, 'B', trace_percent(radius),
                          (int32_t)stick->held_ms);
         return 0;
-    } else {
-        int32_t speed = (int32_t)(stick->last_speed + stick->speed);
-        stick->crossing_speed = speed;
-        if (!stick->last_speed) {
-            if (trace_flags & 1)
-                trace_output("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius),
-                             stick->speed);
-            return 0;
-        }
-        if (speed > MIN_CROSSING_SPEED) {
-            stick->active = 1;
-            stick->held_ms = 0;
-            stick->settled_ms = 0;
-            stick->edge_ms = 0;
-            stick->release_ms = 0;
-            stick->next_log_ms = TRACE_MS;
-            stick->outside = square > CENTER_SQ;
-            stick->peak = stick->outside ? radius : 0;
-            stick->last_peak = 0;
-            stick->quiet_ms = 0;
-            stick->last_radius = radius;
-            stick->valley = radius;
-            stick->crest = radius;
-            stick->growth = 0;
-            stick->direction = 0;
-            if (trace_flags & 1)
-                trace_output("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
-            return 1;
-        }
+    }
+    int32_t speed = (int32_t)(stick->last_speed + stick->speed);
+    stick->crossing_speed = speed;
+    if (!stick->last_speed) {
         if (trace_flags & 1)
-            trace_output("RB%s NO%c%c r%u s%ld", label, event, 'S', trace_percent(radius), speed);
+            trace_output("RB%s NO%c%c r%u s%ld", label, event, 'I', trace_percent(radius),
+                         stick->speed);
         return 0;
     }
+    if (speed > MIN_CROSSING_SPEED) {
+        stick->active = 1;
+        stick->held_ms = 0;
+        stick->settled_ms = 0;
+        stick->edge_ms = 0;
+        stick->release_ms = 0;
+        stick->next_log_ms = TRACE_MS;
+        stick->outside = square > CENTER_SQ;
+        stick->peak = stick->outside ? radius : 0;
+        stick->last_peak = 0;
+        stick->quiet_ms = 0;
+        stick->last_radius = radius;
+        stick->valley = radius;
+        stick->crest = radius;
+        stick->growth = 0;
+        stick->direction = 0;
+        if (trace_flags & 1)
+            trace_output("RB%s IN%c r%u s%ld", label, event, trace_percent(radius), speed);
+        return 1;
+    }
+    if (trace_flags & 1)
+        trace_output("RB%s NO%c%c r%u s%ld", label, event, 'S', trace_percent(radius), speed);
+    return 0;
 }
 
 static inline void end_gate(ReboundStick *stick)

@@ -453,6 +453,8 @@ static void apply_override(void)
             status.override = 0;
             status.requested = DISPLAY_PROFILE;
             break;
+        default:
+            break;
     }
     status.command = OVERRIDE_NONE;
 }
