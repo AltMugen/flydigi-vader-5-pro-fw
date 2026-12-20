@@ -1,5 +1,4 @@
 #include "protocol/injection.h"
-#include "base/bytes.h"
 #include "base/trace.h"
 #include "base/util.h"
 #include "display/board_pairing.h"
@@ -21,6 +20,7 @@
 #include "system/reboot.h"
 #include "system/settings.h"
 #include "system/status.h"
+#include <stddef.h>
 #include <string.h>
 
 /* One call of an injection: the arguments that follow the operation, and
@@ -116,17 +116,25 @@ enum {
     OP_SHOW_CALIBRATION
 };
 
+typedef struct __attribute__((packed)) {
+    uint8_t transport; /* Transport */
+    uint8_t link;      /* LinkStatus */
+} PairingArgs;
+
+_Static_assert(sizeof(PairingArgs) == 2, "pairing injection");
+
 static uint8_t inject_mode(uint8_t op, const DiagnosticCall *call)
 {
-    const uint8_t *data = call->data;
+    const PairingArgs *args = (const PairingArgs *)call->data;
     switch (op) {
         case OP_SHOW_PAIRING:
             request_pairing_display();
             return 0;
         case OP_REQUEST_PAIRING:
-            if (!data || call->size < 2 || data[0] > TRANSPORT_INJECTED || data[1] > LINK_LAST)
+            if (!args || call->size < sizeof *args || args->transport > TRANSPORT_INJECTED ||
+                args->link > LINK_LAST)
                 return DIAGNOSTIC_INVALID;
-            request_pairing(data[0], data[1]);
+            request_pairing(args->transport, args->link);
             return 0;
         default:
             return DIAGNOSTIC_UNKNOWN;
@@ -145,22 +153,27 @@ static uint8_t set_dry_run_mode(const DiagnosticCall *call)
     return 0;
 }
 
-/* Hands a command to the radio chip: the command, a length and that many
- * bytes. The two that change its mode are taken only in a dry run. */
+typedef struct __attribute__((packed)) {
+    uint8_t command; /* RadioCommand */
+    uint8_t length;
+    uint8_t payload[];
+} RadioCommandArgs;
+
+_Static_assert(sizeof(RadioCommandArgs) == 2, "radio command injection");
+
+/* Carries out a command of the radio chip. The two that change the mode and
+ * the records are taken only in a dry run. */
 static uint8_t radio_command(const DiagnosticCall *call)
 {
-    const uint8_t *data = call->data;
-    if (call->size < 2)
+    const RadioCommandArgs *args = (const RadioCommandArgs *)call->data;
+    if (call->size < sizeof *args || call->size - sizeof *args < args->length)
         return DIAGNOSTIC_INVALID;
-    uint8_t length = data[1];
-    if ((uint8_t)(call->size - 2) < length)
-        return DIAGNOSTIC_INVALID;
-    uint8_t cmd = data[0];
+    uint8_t cmd = args->command;
     if ((cmd == RADIO_CMD_MODE || cmd == RADIO_CMD_RESET) && !dry_run()) {
         trace_log("mbx L RxReject c%02X dry0", cmd);
         return DIAGNOSTIC_INVALID;
     }
-    output_command(cmd, data + 2, length);
+    output_command(cmd, args->payload, args->length);
     return 0;
 }
 
@@ -238,34 +251,60 @@ static uint8_t inject_pairing(uint8_t op, const DiagnosticCall *call)
     return 0;
 }
 
+static uint8_t refresh_haptics(const DiagnosticCall *call)
+{
+    if (!call->size)
+        return DIAGNOSTIC_INVALID;
+    uint8_t group = call->data[0];
+    if (group != RELOAD_TRIGGERS && group != RELOAD_GRIPS && group != EMPTY_HAPTIC_GROUP &&
+        group != RELOAD_ALL)
+        return DIAGNOSTIC_INVALID;
+    request_haptics_reload(group);
+    return 0;
+}
+
+/* The fields of Pulse. */
+typedef struct __attribute__((packed)) {
+    uint8_t type; /* PULSE_CUSTOM or PULSE_CANCEL */
+    uint8_t left, right;
+    uint16_t on_ms, off_ms;
+    uint8_t repeat;
+} PulseArgs;
+
+_Static_assert(sizeof(PulseArgs) == 8, "pulse injection");
+
+static uint8_t play_pulse(const DiagnosticCall *call)
+{
+    const PulseArgs *args = (const PulseArgs *)call->data;
+    if (call->size < sizeof *args || args->type > PULSE_CANCEL)
+        return DIAGNOSTIC_INVALID;
+    request_pulse((Pulse){.type = args->type,
+                          .left = args->left,
+                          .right = args->right,
+                          .on_ms = args->on_ms,
+                          .off_ms = args->off_ms,
+                          .repeat = args->repeat});
+    return 0;
+}
+
 static uint8_t inject_haptics(uint8_t op, const DiagnosticCall *call)
 {
-    const uint8_t *data = call->data;
     switch (op) {
         case OP_REFRESH_HAPTICS:
-            if (!call->size)
-                return DIAGNOSTIC_INVALID;
-            if (data[0] != RELOAD_TRIGGERS && data[0] != RELOAD_GRIPS &&
-                data[0] != EMPTY_HAPTIC_GROUP && data[0] != RELOAD_ALL)
-                return DIAGNOSTIC_INVALID;
-            request_haptics_reload(data[0]);
-            return 0;
+            return refresh_haptics(call);
         case OP_PLAY_PULSE:
-            if (call->size < 8)
-                return DIAGNOSTIC_INVALID;
-            if (data[0] > PULSE_CANCEL)
-                return DIAGNOSTIC_INVALID;
-            request_pulse((Pulse){.type = data[0],
-                                  .left = data[1],
-                                  .right = data[2],
-                                  .on_ms = get_le16(data + 3),
-                                  .off_ms = get_le16(data + 5),
-                                  .repeat = data[7]});
-            return 0;
+            return play_pulse(call);
         default:
             return DIAGNOSTIC_UNKNOWN;
     }
 }
+
+typedef struct __attribute__((packed)) {
+    uint8_t slot;
+    uint16_t size;
+} ReloadReply;
+
+_Static_assert(sizeof(ReloadReply) == 3, "mapping reload reply");
 
 /* Queues the active mapping to be loaded again, and answers with its slot
  * and size. */
@@ -279,56 +318,69 @@ static uint8_t reload_mapping(const DiagnosticCall *call)
     uint16_t length = cache_size();
     mapping_enqueue(slot, cache_data(), length);
     trace_log("mbx Mp RldPost sl%u n%u", slot, length);
-    if (call->capacity >= 3) {
-        call->out[0] = slot;
-        put_le16(call->out + 1, length);
-        *call->written = 3;
+    if (call->capacity >= sizeof(ReloadReply)) {
+        *(ReloadReply *)call->out = (ReloadReply){.slot = slot, .size = length};
+        *call->written = sizeof(ReloadReply);
     }
     return 0;
 }
 
-/* Answers with the two version bytes and as much of the build string as
- * fits, without its terminator. */
+typedef struct __attribute__((packed)) {
+    uint8_t major, minor;
+    char build[]; /* as much of the string as fits, without its terminator */
+} VersionReply;
+
+_Static_assert(sizeof(VersionReply) == 2, "mapping version reply");
+
 static uint8_t mapping_version(const DiagnosticCall *call)
 {
     MappingInfo info;
     mapping_info(&info);
-    if (call->capacity >= 2) {
-        call->out[0] = info.major;
-        call->out[1] = info.minor;
-        uint8_t n = 2;
-        while (n < call->capacity && info.build[n - 2]) {
-            call->out[n] = info.build[n - 2];
+    if (call->capacity >= sizeof(VersionReply)) {
+        VersionReply *reply = (VersionReply *)call->out;
+        reply->major = info.major;
+        reply->minor = info.minor;
+        uint8_t room = call->capacity - sizeof *reply;
+        uint8_t n = 0;
+        while (n < room && info.build[n]) {
+            reply->build[n] = info.build[n];
             ++n;
         }
-        *call->written = n;
+        *call->written = sizeof *reply + n;
     }
     trace_log("mbx Mp LibVer %u.%u", info.major, info.minor);
     return 0;
 }
 
-/* Replaces the keyboard and mouse state of one report. The wheel is a
- * twelfth byte that an older host leaves out. */
+typedef struct __attribute__((packed)) {
+    uint8_t groups; /* MOUSE to SYSTEM_CONTROL, see base/frame.h */
+    uint8_t modifiers, keys[3], mouse_buttons;
+    int8_t dx, dy;
+    uint8_t consumer_keys, system_keys[2];
+    int8_t wheel; /* an older host leaves this byte out */
+} KeyboardArgs;
+
+_Static_assert(sizeof(KeyboardArgs) == 12 && offsetof(KeyboardArgs, wheel) == 11,
+               "keyboard injection");
+
+/* Replaces the keyboard and mouse state of one report. */
 static uint8_t inject_keyboard_state(const DiagnosticCall *call)
 {
-    const uint8_t *data = call->data;
-    if (!data || call->size < 11)
+    const KeyboardArgs *args = (const KeyboardArgs *)call->data;
+    if (!args || call->size < offsetof(KeyboardArgs, wheel))
         return DIAGNOSTIC_INVALID;
     KeyboardMouse state;
     memset(&state, 0, sizeof state);
-    state.flags = data[0] & GROUP_DESKTOP;
-    state.modifiers = data[1];
-    state.keys[0] = data[2];
-    state.keys[1] = data[3];
-    state.keys[2] = data[4];
-    state.mouse_buttons = data[5];
-    state.dx = (int16_t)(int8_t)data[6];
-    state.dy = (int16_t)(int8_t)data[7];
-    if (call->size >= 12)
-        state.wheel = (int8_t)data[11];
-    state.consumer_keys = data[8];
-    state.system_bytes[0] = data[9];
-    state.system_bytes[1] = data[10];
+    state.flags = args->groups & GROUP_DESKTOP;
+    state.modifiers = args->modifiers;
+    memcpy(state.keys, args->keys, sizeof state.keys);
+    state.mouse_buttons = args->mouse_buttons;
+    state.dx = (int16_t)args->dx;
+    state.dy = (int16_t)args->dy;
+    if (call->size >= sizeof *args)
+        state.wheel = args->wheel;
+    state.consumer_keys = args->consumer_keys;
+    memcpy(state.system_bytes, args->system_keys, sizeof state.system_bytes);
     inject_keyboard(&state);
     if (call->capacity) {
         call->out[0] = state.flags;
@@ -367,20 +419,31 @@ static uint8_t inject_calibration(uint8_t op, const DiagnosticCall *call)
     return 0;
 }
 
+typedef struct __attribute__((packed)) {
+    uint16_t mv;
+    uint8_t enabled;
+} BatteryArgs;
+
+_Static_assert(sizeof(BatteryArgs) == 3, "battery injection");
+
 static uint8_t inject_stick(uint8_t op, const DiagnosticCall *call)
 {
-    const uint8_t *data = call->data;
     switch (op) {
-        case OP_OVERRIDE_BATTERY:
-            if (call->size < 3)
+        case OP_OVERRIDE_BATTERY: {
+            const BatteryArgs *args = (const BatteryArgs *)call->data;
+            if (call->size < sizeof *args)
                 return DIAGNOSTIC_INVALID;
-            override_battery(get_le16(data), data[2] != 0);
+            override_battery(args->mv, args->enabled != 0);
             break;
-        case OP_OVERRIDE_CONTROLS:
+        }
+        case OP_OVERRIDE_CONTROLS: {
+            /* The flags, then the values that input/overrides.c lays out. */
+            const uint8_t *data = call->data;
             if (!data || !call->size)
                 return DIAGNOSTIC_INVALID;
             override_controls(data[0], data + 1, call->size - 1);
             break;
+        }
         case OP_CLEAR_OVERRIDES:
             clear_overrides();
             break;
@@ -390,17 +453,25 @@ static uint8_t inject_stick(uint8_t op, const DiagnosticCall *call)
     return 0;
 }
 
-/* A local edit: the operation, a source and, for all but the grip, a target.
- * Five bytes are asked for and three are read. */
+typedef struct __attribute__((packed)) {
+    uint8_t operation; /* LocalEditOp */
+    uint8_t source;    /* the grip level for LOCAL_EDIT_GRIP */
+    uint8_t target;    /* for all but the grip */
+    uint8_t unused[2]; /* asked for and not read */
+} EditArgs;
+
+_Static_assert(sizeof(EditArgs) == 5, "local edit injection");
+
 static uint8_t local_edit(const DiagnosticCall *call)
 {
-    const uint8_t *data = call->data;
-    if (call->size < 5 || data[0] < LOCAL_EDIT_BUTTON || data[0] > LOCAL_EDIT_STICK ||
-        settings()->slot >= SLOT_COUNT)
+    const EditArgs *args = (const EditArgs *)call->data;
+    if (call->size < sizeof *args || args->operation < LOCAL_EDIT_BUTTON ||
+        args->operation > LOCAL_EDIT_STICK || settings()->slot >= SLOT_COUNT)
         return DIAGNOSTIC_INVALID;
-    LocalEdit edit = {.operation = data[0], .slot = settings()->slot, .source = data[1]};
+    LocalEdit edit = {
+        .operation = args->operation, .slot = settings()->slot, .source = args->source};
     if (edit.operation != LOCAL_EDIT_GRIP) {
-        edit.target = data[2];
+        edit.target = args->target;
         uint8_t last_target =
             edit.operation == LOCAL_EDIT_STICK ? LAST_STICK_TARGET : LAST_BUTTON_TARGET;
         if (edit.source > LAST_EDIT_SOURCE || edit.target > last_target)
@@ -410,15 +481,24 @@ static uint8_t local_edit(const DiagnosticCall *call)
     return 0;
 }
 
+typedef struct __attribute__((packed)) {
+    uint8_t source; /* who asks, see request_slot() */
+    uint8_t slot;
+} SlotArgs;
+
+_Static_assert(sizeof(SlotArgs) == 2, "slot injection");
+
 static uint8_t inject_patch(uint8_t op, const DiagnosticCall *call)
 {
     const uint8_t *data = call->data;
     switch (op) {
-        case OP_REQUEST_SLOT:
-            if (call->size < 2)
+        case OP_REQUEST_SLOT: {
+            const SlotArgs *args = (const SlotArgs *)data;
+            if (call->size < sizeof *args)
                 return DIAGNOSTIC_INVALID;
-            request_slot(data[0], data[1]);
+            request_slot(args->source, args->slot);
             return 0;
+        }
         case OP_REQUEST_RESET:
             if (!call->size)
                 return DIAGNOSTIC_INVALID;
