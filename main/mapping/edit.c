@@ -27,54 +27,11 @@ static bool skip_extras(Cursor *cursor, const LayerHeader *header, unsigned vers
     return !xmul_has_zones(version) || take_zones(cursor, version, NULL);
 }
 
-static inline int stick_direction(uint8_t direction, uint8_t *type, int8_t *x, int8_t *y)
-{
-    switch (direction) {
-        case 0:
-            *type = ACTION_LEFT_STICK;
-            *x = 0;
-            *y = 127;
-            break;
-        case 1:
-            *type = ACTION_LEFT_STICK;
-            *x = 0;
-            *y = -127;
-            break;
-        case 2:
-            *type = ACTION_LEFT_STICK;
-            *x = -127;
-            *y = 0;
-            break;
-        case 3:
-            *type = ACTION_LEFT_STICK;
-            *x = 127;
-            *y = 0;
-            break;
-        case 4:
-            *type = ACTION_RIGHT_STICK;
-            *x = 0;
-            *y = 127;
-            break;
-        case 5:
-            *type = ACTION_RIGHT_STICK;
-            *x = 0;
-            *y = -127;
-            break;
-        case 6:
-            *type = ACTION_RIGHT_STICK;
-            *x = -127;
-            *y = 0;
-            break;
-        case 7:
-            *type = ACTION_RIGHT_STICK;
-            *x = 127;
-            *y = 0;
-            break;
-        default:
-            return BAD_ARGUMENT;
-    }
-    return 0;
-}
+const StickDirection stick_directions[STICK_DIRECTIONS] = {
+    {ACTION_LEFT_STICK, 0, 127},   {ACTION_LEFT_STICK, 0, -127}, {ACTION_LEFT_STICK, -127, 0},
+    {ACTION_LEFT_STICK, 127, 0},   {ACTION_RIGHT_STICK, 0, 127}, {ACTION_RIGHT_STICK, 0, -127},
+    {ACTION_RIGHT_STICK, -127, 0}, {ACTION_RIGHT_STICK, 127, 0},
+};
 
 typedef enum { EXTRAS_FIRST = 1, TAIL_FIRST } MoveOrder;
 
@@ -92,9 +49,7 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
 {
     if (source >= KEY_COUNT)
         return BAD_ARGUMENT;
-    uint8_t type = 0;
-    int8_t x = 0, y = 0;
-    if (kind == EDIT_STICK && stick_direction(target, &type, &x, &y))
+    if (kind == EDIT_STICK && target >= STICK_DIRECTIONS)
         return BAD_ARGUMENT;
 
     unsigned length = *size;
@@ -153,9 +108,10 @@ int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, 
         if (stride == 4)
             entry.binding.action.extra = 0;
     } else if (kind == EDIT_STICK) {
-        entry.binding.action.type = type;
-        entry.binding.action.x = x;
-        entry.binding.action.y = y;
+        const StickDirection *direction = &stick_directions[target];
+        entry.binding.action.type = direction->type;
+        entry.binding.action.x = direction->x;
+        entry.binding.action.y = direction->y;
         if (stride == 4)
             entry.binding.action.extra = 0;
     } else {

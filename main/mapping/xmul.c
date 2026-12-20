@@ -7,39 +7,22 @@
 
 enum { BAD_HEADER = -1, UNSUPPORTED = -3, BAD_ARGUMENT = -5 };
 
-static bool read_up(int y, uint8_t first, uint8_t *out)
+static int sign_of(int value)
 {
-    if (y > 0)
-        *out = first;
-    else
-        return false;
-    return true;
-}
-
-static bool is_left(int x, int y)
-{
-    if (x < 0)
-        return y == 0;
-    return false;
+    return (value > 0) - (value < 0);
 }
 
 /* Axis actions store signed X and Y. Only a non-zero cardinal direction
- * counts as a stick binding. The two sticks occupy consecutive groups of four. */
-static bool read_direction(uint8_t first, int x, int y, uint8_t *direction)
+ * counts as a stick binding, whatever its size. */
+static bool read_direction(uint8_t type, int x, int y, uint8_t *direction)
 {
-    if (x == 0 && read_up(y, first, direction))
-        return true;
-    if (is_left(x, y)) {
-        *direction = first + 2;
-        return true;
-    }
-    if (x == 0 && y < 0) {
-        *direction = first + 1;
-        return true;
-    }
-    if (x > 0 && y == 0) {
-        *direction = first + 3;
-        return true;
+    for (uint8_t i = 0; i < STICK_DIRECTIONS; ++i) {
+        const StickDirection *known = &stick_directions[i];
+        if (known->type == type && sign_of(known->x) == sign_of(x) &&
+            sign_of(known->y) == sign_of(y)) {
+            *direction = i;
+            return true;
+        }
     }
     return false;
 }
@@ -91,17 +74,10 @@ int xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *bi
                         button_id = key;
                 } else if (type == ACTION_LEFT_STICK || type == ACTION_RIGHT_STICK) {
                     int8_t x = (int8_t)key, y = (int8_t)action[2];
-                    if (type == ACTION_LEFT_STICK) {
-                        if (read_direction(0, x, y, &direction))
-                            stick = 1;
-                        else
-                            other = 1;
-                    } else {
-                        if (read_direction(4, x, y, &direction))
-                            stick = 1;
-                        else
-                            other = 1;
-                    }
+                    if (read_direction(type, x, y, &direction))
+                        stick = 1;
+                    else
+                        other = 1;
                 } else {
                     other = 1;
                 }

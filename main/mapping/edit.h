@@ -4,6 +4,20 @@
 #include <stdint.h>
 
 enum { EDIT_BUTTON, EDIT_TURBO, EDIT_STICK };
+
+/* The directions a key can push a stick in, in the order a stick binding
+ * numbers them: up, down, left and right on the left stick, then the same on
+ * the right. An edit writes the full deflection given here; a reader takes
+ * any deflection of the same sign. */
+enum { STICK_DIRECTIONS = 8 };
+
+typedef struct {
+    uint8_t type; /* ACTION_LEFT_STICK or ACTION_RIGHT_STICK */
+    int8_t x, y;
+} StickDirection;
+
+extern const StickDirection stick_directions[STICK_DIRECTIONS];
+
 int edit_binding(uint8_t *data, unsigned *size, unsigned limit, uint8_t source, uint8_t kind,
                  uint8_t target, uint8_t flags);
 int edit_curves(uint8_t *data, unsigned *size, unsigned limit, uint8_t left_id, uint8_t right_id,
