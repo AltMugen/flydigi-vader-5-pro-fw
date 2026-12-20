@@ -9,7 +9,7 @@
 #include "driver/power_pins.h"
 #include "driver/reset.h"
 #include "display/board_output.h"
-#include "haptics/pulse.h"
+#include "haptics/notify.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
 #include "protocol/rumble.h"

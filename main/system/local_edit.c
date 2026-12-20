@@ -2,7 +2,7 @@
 #include "system/live_records.h"
 #include "system/settings.h"
 #include "base/trace.h"
-#include "haptics/pulse.h"
+#include "haptics/notify.h"
 #include "mapping/edit.h"
 #include "mapping/mapping.h"
 #include "mapping/xmul.h"

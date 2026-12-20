@@ -10,7 +10,7 @@
 #include "driver/pins.h"
 #include "driver/power_pins.h"
 #include "display/indication.h"
-#include "haptics/pulse.h"
+#include "haptics/notify.h"
 #include "protocol/rumble.h"
 #include "storage/sleep.h"
 

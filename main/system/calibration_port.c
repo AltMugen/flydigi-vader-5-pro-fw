@@ -1,4 +1,4 @@
-#include "haptics/pulse.h"
+#include "haptics/notify.h"
 #include "input/calibration.h"
 #include "display/indication.h"
 #include "protocol/signals.h"

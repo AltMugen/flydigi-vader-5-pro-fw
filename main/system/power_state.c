@@ -11,8 +11,8 @@
 #include "driver/power_pins.h"
 #include "driver/pwm.h"
 #include "driver/timebase.h"
-#include "haptics/motor.h"
-#include "haptics/pulse.h"
+#include "haptics/grips.h"
+#include "haptics/notify.h"
 #include "protocol/rumble.h"
 #include "storage/sleep.h"
 

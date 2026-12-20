@@ -3,10 +3,10 @@
  * The motor outputs are recorded once per millisecond. */
 #include "base/clock.h"
 #include "base/motors.h"
-#include "haptics/haptics.h"
 #include "haptics/grips.h"
+#include "haptics/haptics.h"
+#include "haptics/notify.h"
 #include "haptics/profile.h"
-#include "haptics/pulse.h"
 #include "haptics/required.h"
 #include "profile/defaults.h"
 #include <assert.h>

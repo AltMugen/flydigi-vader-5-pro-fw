@@ -7,7 +7,7 @@
 #include "system/sleep.h"
 #include "driver/pins.h"
 #include "driver/reset.h"
-#include "haptics/pulse.h"
+#include "haptics/notify.h"
 #include "protocol/rumble.h"
 #include "protocol/transport.h"
 

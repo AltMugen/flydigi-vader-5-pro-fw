@@ -1,6 +1,6 @@
 #include "system/shortcut_actions.h"
 #include "display/board_pairing.h"
-#include "haptics/pulse.h"
+#include "haptics/notify.h"
 #include "input/calibration_session.h"
 #include "input/shortcuts.h"
 #include "protocol/trace.h"

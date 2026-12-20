@@ -1,5 +1,5 @@
 #include "system/link_watch.h"
-#include "haptics/pulse.h"
+#include "haptics/notify.h"
 #include "protocol/signals.h"
 #include "system/modes.h"
 #include "system/sleep.h"
