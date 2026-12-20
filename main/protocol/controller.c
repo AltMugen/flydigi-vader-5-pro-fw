@@ -20,7 +20,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-enum { RUMBLE_COMMAND = 0xba, FEEDBACK_HOLD = 100, STARTUP_DELAY = 1500 };
+enum { FEEDBACK_HOLD = 100, STARTUP_DELAY = 1500 };
 
 static Inputs *current;
 static uint8_t left, right;
@@ -73,42 +73,28 @@ static void update_output(Inputs *inputs)
     }
 }
 
-static int has_header(const uint8_t *frame)
-{
-    return has_sync(frame);
-}
-
-static bool needs_reply(const uint8_t *frame)
-{
-    if (!has_header(frame))
-        return false;
-    uint8_t cmd = frame[2];
-    return cmd != CMD_INPUT && cmd != CMD_DINPUT && cmd != RUMBLE_COMMAND && cmd != 0xd0;
-}
-
 static void receive_command(void)
 {
     uint8_t request[REPORT_SIZE];
     if (!peek_frame(request))
         return;
+    FrameKind kind = classify_frame(request);
     /* Leave the command queued until its reply can be sent. */
-    if (needs_reply(request) && send_capacity(0) <= 0)
+    if (kind == FRAME_COMMAND && send_capacity(0) <= 0)
         return;
     reset_inactivity();
     if (!poll_frame(request))
         return;
 
-    uint8_t reply[REPORT_SIZE];
-    memset(reply, 0, sizeof(reply));
-    uint8_t command = request[2];
-    if (has_header(request) && command >= 0xd0) {
-        if (command == 0xd0)
-            return;
-    } else if (has_header(request) && command == RUMBLE_COMMAND) {
+    if (kind == FRAME_IGNORED)
+        return;
+    if (kind == FRAME_RUMBLE) {
         apply_rumble(request);
         return;
     }
 
+    uint8_t reply[REPORT_SIZE];
+    memset(reply, 0, sizeof(reply));
     if (dispatch_command(request, reply)) {
         reply[REPORT_SIZE - 1] = frame_checksum(reply);
         post_frame(0, reply, 1);

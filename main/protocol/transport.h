@@ -10,6 +10,17 @@ typedef struct {
     uint8_t rx_depth, tx_depth, priority_depth;
 } TransportStats;
 
+/* What a received frame is, by its sync bytes and command byte. */
+typedef enum {
+    FRAME_UNFRAMED,  /* no sync bytes; handed to the command table as it is */
+    FRAME_COMPANION, /* CMD_INPUT from the radio chip, answered in poll_frame() */
+    FRAME_DINPUT,    /* CMD_DINPUT, dropped in poll_frame() */
+    FRAME_RUMBLE,    /* CMD_XINPUT_RUMBLE, applied without a reply */
+    FRAME_IGNORED,   /* CMD_IGNORED, dropped without a reply */
+    FRAME_COMMAND    /* a request that gets a reply */
+} FrameKind;
+
+FrameKind classify_frame(const uint8_t *frame);
 uint8_t post_frame(uint8_t priority, const uint8_t *frame, uint8_t allow_pending);
 int peek_frame(uint8_t *frame);
 int poll_frame(uint8_t *out);

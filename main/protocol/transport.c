@@ -31,9 +31,27 @@ static TransportStats stats;
 static uint8_t replied;
 static uint8_t last_reply[REPORT_SIZE];
 
+FrameKind classify_frame(const uint8_t *frame)
+{
+    if (!has_sync(frame))
+        return FRAME_UNFRAMED;
+    switch (frame[2]) {
+        case CMD_INPUT:
+            return FRAME_COMPANION;
+        case CMD_DINPUT:
+            return FRAME_DINPUT;
+        case CMD_XINPUT_RUMBLE:
+            return FRAME_RUMBLE;
+        case CMD_IGNORED:
+            return FRAME_IGNORED;
+        default:
+            return FRAME_COMMAND;
+    }
+}
+
 static void update_link(const uint8_t *frame)
 {
-    if (!has_sync(frame) || frame[2] != CMD_INPUT || frame[3] != INPUT_LINK_STATUS)
+    if (classify_frame(frame) != FRAME_COMPANION || frame[3] != INPUT_LINK_STATUS)
         return;
     link_event[0] = frame[6];
     link_event[1] = frame[7];
@@ -161,21 +179,19 @@ int poll_frame(uint8_t *out)
     int received = peek_frame(frame);
     if (!received)
         return 0;
-    if (has_sync(frame)) {
-        if (frame[2] == CMD_DINPUT) {
-            discard_frame();
-            return 0;
+    FrameKind kind = classify_frame(frame);
+    if (kind == FRAME_DINPUT) {
+        discard_frame();
+        return 0;
+    }
+    if (kind == FRAME_COMPANION) {
+        if (handle_companion(frame) && (!replied || memcmp(frame, last_reply, sizeof frame) != 0)) {
+            queue_priority(frame);
+            memcpy(last_reply, frame, sizeof frame);
+            replied = 1;
         }
-        if (frame[2] == CMD_INPUT) {
-            if (handle_companion(frame) &&
-                (!replied || memcmp(frame, last_reply, sizeof frame) != 0)) {
-                queue_priority(frame);
-                memcpy(last_reply, frame, sizeof frame);
-                replied = 1;
-            }
-            discard_frame();
-            return 0;
-        }
+        discard_frame();
+        return 0;
     }
     if (out)
         memcpy(out, frame, sizeof frame);
