@@ -80,8 +80,8 @@ def check_input_frames(fw):
     fw.stub(sym("factory_raw_axes"), lambda: raw, 0)
     data = bytearray(field("Inputs"))
     sticks = (-32768, -1, 0, 32767)
-    data[span("Inputs.axes", 8)] = struct.pack("<4H", 0, 1, 2048, 4095)
-    data[span("Inputs.gyro", 12)] = struct.pack("<6h", -32768, 32767, 27, -23, -4, 0)
+    data[span("Inputs.raw.axes", 8)] = struct.pack("<4H", 0, 1, 2048, 4095)
+    data[span("Inputs.raw.gyro", 12)] = struct.pack("<6h", -32768, 32767, 27, -23, -4, 0)
     data[span("Inputs.controls.sticks", 8)] = struct.pack("<4h", *sticks)
     data[span("Inputs.controls.mapped.sticks", 10)] = struct.pack("<4hBB", *sticks[::-1], 0x55, 0xaa)
     data[field("Inputs.controls.mapped.valid")] = 1
@@ -101,11 +101,11 @@ def check_input_frames(fw):
             data[span("Inputs.controls.lt", 2)] = bytes([level, 255 - level])
             out = bytearray(32)
             out[:3] = b"\x5a\xa5\xef"
-            out[3:11] = data[span("Inputs.axes", 8)] if raw else data[span("Inputs.controls.sticks", 8)]
+            out[3:11] = data[span("Inputs.raw.axes", 8)] if raw else data[span("Inputs.controls.sticks", 8)]
             out[11:15] = data[span("Inputs.controls.buttons", 4)]
             out[12] |= (level > 64) << 4 | (255 - level > 64) << 5
             out[15:17] = data[span("Inputs.controls.lt", 2)]
-            out[17:29] = data[span("Inputs.gyro", 12)]
+            out[17:29] = data[span("Inputs.raw.gyro", 12)]
             analog = data[span("Inputs.left_analog", 2)]
             out[30] = bool(raw) | (not analog[1]) << 1 | (not analog[0]) << 2
             check(sym("build_dinput"), out)
@@ -157,7 +157,7 @@ def check_input_frames(fw):
 def check_snapshots(fw):
     data = bytearray(range(field("Inputs")))
     data[field("Inputs.controls.mapped.valid")] = 0  # Do not update the legacy report.
-    data[span("Inputs.gyro", 12)] = struct.pack("<6h", -2, -1, 0, 1, 2, -32768)
+    data[span("Inputs.raw.gyro", 12)] = struct.pack("<6h", -2, -1, 0, 1, 2, -32768)
     fw.cpu.mem_write(BUFFER, bytes(data))
     fw.call(sym("save_inputs"), BUFFER)
 
@@ -173,7 +173,7 @@ def check_snapshots(fw):
         return fw.cpu.mem_read(PACKET, length)
 
     for i in range(257):
-        assert read(0x13, 14) == struct.pack("<H", i) + data[span("Inputs.gyro", 12)]
+        assert read(0x13, 14) == struct.pack("<H", i) + data[span("Inputs.raw.gyro", 12)]
         controls = data[span("Inputs.controls.sticks", 10)] + data[span("Inputs.controls.gyro", 12)]
         assert read(0x11, 24) == controls + bytes([3, i & 255])
     assert read(0x17, 8) == bytes(8)
@@ -236,7 +236,7 @@ def check_companion_output(fw):
         fw.cpu.mem_write(link, status(mode=mode, percent=67, flags=flags))
         fw.cpu.mem_write(settings + field("Settings.global.xinput_home"), bytes([home]))
         state = bytearray(field("Inputs"))
-        struct.pack_into("<6h", state, field("Inputs.gyro"), -234, 123, -456, 1, 2, 3)
+        struct.pack_into("<6h", state, field("Inputs.raw.gyro"), -234, 123, -456, 1, 2, 3)
         struct.pack_into("<IBx4hBBB", state, field("Inputs.controls.buttons"), raw, valid, -32768, 0, 32767, -1, lt, rt, valid)
         struct.pack_into("<6hB", state, field("Inputs.controls.gyro"), 4, 5, 6, 7, 8, 9, 1)
         struct.pack_into("<H4hBB4xB", state, field("Inputs.controls.mapped"), keys, 0, -32768, -1, 32767, lt, rt, valid)

@@ -44,8 +44,8 @@ static void update_battery(Inputs *inputs)
 
 void process_inputs(Inputs *inputs)
 {
-    smooth_axes(&inputs->axes);
-    inputs->axes_valid = 1;
+    smooth_axes(&inputs->raw.axes);
+    inputs->raw.axes_valid = 1;
     update_companion(&inputs->companion);
     SwitchPosition position = inputs->switches.mode;
     if (debounce_switch(position))

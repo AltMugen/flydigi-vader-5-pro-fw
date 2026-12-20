@@ -47,24 +47,24 @@ static struct {
  * how the axes are treated, and activity looks at the axes' result. */
 static void update_controls(Inputs *inputs, uint16_t elapsed)
 {
+    const RawSample *raw = &inputs->raw;
     Controls *controls = &inputs->controls;
 
     calibration_handle_requests();
-    if (inputs->axes_valid) {
+    if (raw->axes_valid) {
         AxisOptions options = {
             .auto_center = settings()->global.auto_center,
             .clamp_left = mapping_clamps_stick(LEFT),
             .clamp_right = mapping_clamps_stick(RIGHT),
             .calibrating = calibration_active(),
         };
-        TriggerValues triggers = axes_update(elapsed, &inputs->axes, &options, controls);
+        TriggerValues triggers = axes_update(elapsed, &raw->axes, &options, controls);
         inputs->left_analog = triggers.left_analog;
         inputs->right_analog = triggers.right_analog;
     }
-    controls->imu_valid =
-        inputs->imu_valid && motion_update(elapsed, inputs->gyro, inputs->accel, controls);
+    controls->imu_valid = raw->imu_valid && motion_update(elapsed, raw->gyro, raw->accel, controls);
     inputs->changed = activity_detect(controls);
-    calibration_track(elapsed, inputs->axes_valid ? &inputs->axes : NULL);
+    calibration_track(elapsed, raw->axes_valid ? &raw->axes : NULL);
 }
 
 /* One function per state follows. Each lists every call of its pass in the
@@ -187,9 +187,9 @@ void scheduler_step(void)
         if (current_state() != STATE_BOOT && current_state() != STATE_READY) {
             link_watch_update();
             display_poll(inputs);
-            imu_sample(inputs->gyro, inputs->accel);
-            inputs->imu_valid = 1;
-            controls_sample(&inputs->axes, &inputs->switches, &inputs->companion,
+            imu_sample(inputs->raw.gyro, inputs->raw.accel);
+            inputs->raw.imu_valid = 1;
+            controls_sample(&inputs->raw.axes, &inputs->switches, &inputs->companion,
                             &inputs->controls);
         }
 

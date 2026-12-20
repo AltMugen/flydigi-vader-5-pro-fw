@@ -35,7 +35,7 @@ def check_scan(fw):
     remote_valid = INPUTS + field("Inputs.companion.valid")
     held = INPUTS + field("Inputs.controls.buttons")
     switches = INPUTS + field("Inputs.switches")
-    raw = INPUTS + field("Inputs.axes")
+    raw = INPUTS + field("Inputs.raw.axes")
 
     def scan():
         fw.call(sym("controls_sample"), raw, switches, INPUTS + field("Inputs.companion"),
@@ -156,7 +156,7 @@ def check_motion(fw):
         return 1
 
     fw.stub(sym("board_imu_sample"), sample, 2)
-    gyro = INPUTS + field("Inputs.gyro")
+    gyro = INPUTS + field("Inputs.raw.gyro")
     fw.call(sym("imu_sample"), gyro, gyro + 6)
     assert struct.unpack("<6h", fw.cpu.mem_read(gyro, 12)) == (-99, 7, 42, 12, -24, 3000)
     print("Gyroscope orientation and accelerometer order passed")

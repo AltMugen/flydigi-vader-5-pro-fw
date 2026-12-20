@@ -209,12 +209,13 @@ void companion_reports_update(Inputs *inputs)
         memcpy(out.buttons, buttons.bytes, sizeof out.buttons);
 
         if (controls->imu_valid) {
-            out.gyro[0] = inputs->gyro[2];
-            out.gyro[1] = inputs->gyro[1];
-            out.gyro[2] = (int16_t)(-inputs->gyro[0]);
-            out.accel[0] = inputs->accel[1];
-            out.accel[1] = inputs->accel[0];
-            out.accel[2] = inputs->accel[2];
+            const RawSample *sample = &inputs->raw;
+            out.gyro[0] = sample->gyro[2];
+            out.gyro[1] = sample->gyro[1];
+            out.gyro[2] = (int16_t)(-sample->gyro[0]);
+            out.accel[0] = sample->accel[1];
+            out.accel[1] = sample->accel[0];
+            out.accel[2] = sample->accel[2];
         }
     }
     queue_report(inputs, &out);

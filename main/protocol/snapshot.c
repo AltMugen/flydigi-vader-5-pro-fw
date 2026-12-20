@@ -168,8 +168,8 @@ static uint8_t read_raw_imu(uint8_t *out, uint8_t capacity)
     if (capacity < sizeof s || !in)
         return 0;
     s.sequence = state.imu_sequence++;
-    memcpy(s.gyro, in->gyro, sizeof s.gyro);
-    memcpy(s.accel, in->accel, sizeof s.accel);
+    memcpy(s.gyro, in->raw.gyro, sizeof s.gyro);
+    memcpy(s.accel, in->raw.accel, sizeof s.accel);
     memcpy(out, &s, sizeof s);
     return sizeof s;
 }
@@ -265,12 +265,12 @@ static uint8_t read_inputs(uint8_t *out, uint8_t capacity)
     if (capacity < sizeof s || !in)
         return 0;
     memcpy(s.buttons, in->controls.buttons.bytes, sizeof s.buttons);
-    s.lx = in->axes.lx;
-    s.ly = in->axes.ly;
-    s.rx = in->axes.rx;
-    s.ry = in->axes.ry;
-    s.lt = in->axes.lt;
-    s.rt = in->axes.rt;
+    s.lx = in->raw.axes.lx;
+    s.ly = in->raw.axes.ly;
+    s.rx = in->raw.axes.rx;
+    s.ry = in->raw.axes.ry;
+    s.lt = in->raw.axes.lt;
+    s.rt = in->raw.axes.rt;
     s.battery_mv = in->battery_mv;
     s.battery_step = in->battery_step;
     s.battery_level = in->battery_level;

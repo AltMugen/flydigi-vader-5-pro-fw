@@ -91,7 +91,7 @@ def check_dispatch(fw):
     # process_inputs() marks the axes as valid and is stubbed out here. The
     # scheduler marks the motion sample itself.
     inputs = sym("scheduler.c:scheduler")
-    fw.cpu.mem_write(inputs + field("Inputs.axes_valid"), b"\x01")
+    fw.cpu.mem_write(inputs + field("Inputs.raw.axes_valid"), b"\x01")
     fw.call(sym("scheduler_bind"))
     for stage in (1, 1, 2, 0):
         fw.call(sym("start_power_sequence"), stage, 4)
@@ -134,7 +134,7 @@ def check_dispatch(fw):
         assert events == expected, (state, elapsed, outputs, events)
         samples = state in (FACTORY, RUN, RUN_WIRELESS, COMPANION, RAW)
         assert steps == ([("calibration_handle_requests",), ("axes_update", ms), ("motion_update", ms),
-                          ("activity_detect",), ("calibration_track", ms, inputs + field("Inputs.axes"))]
+                          ("activity_detect",), ("calibration_track", ms, inputs + field("Inputs.raw.axes"))]
                          if samples else [])
     print("Scheduler stage changes and 576 dispatch cases passed")
 

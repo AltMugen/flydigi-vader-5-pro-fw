@@ -61,7 +61,6 @@ static inline void layout_system(void)
     OFFSET(Indication, test);
     OFFSET(Indication, transition.duration);
     SIZE(Inputs);
-    OFFSET(Inputs, axes);
     OFFSET(Inputs, battery_level);
     OFFSET(Inputs, controls.buttons);
     OFFSET(Inputs, controls.gyro);
@@ -81,9 +80,10 @@ static inline void layout_system(void)
     OFFSET(Inputs, controls.mapped.valid);
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, feedback_left);
-    OFFSET(Inputs, gyro);
     OFFSET(Inputs, left_analog);
     OFFSET(Inputs, output);
+    OFFSET(Inputs, raw.axes);
+    OFFSET(Inputs, raw.gyro);
     OFFSET(Inputs, switches);
     OFFSET(MonitorReport, channels[1]);
     OFFSET(MonitorReport, channels[2]);

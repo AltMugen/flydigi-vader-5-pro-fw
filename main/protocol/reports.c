@@ -158,11 +158,12 @@ bool build_dinput(uint8_t *frame, const Inputs *inputs)
     if (!frame || !inputs)
         return false;
     const Controls *controls = &inputs->controls;
+    const RawSample *sample = &inputs->raw;
     bool raw = factory_raw_axes();
-    int16_t lx = (int16_t)(raw ? inputs->axes.lx : controls->sticks[0]);
-    int16_t ly = (int16_t)(raw ? inputs->axes.ly : controls->sticks[1]);
-    int16_t rx = (int16_t)(raw ? inputs->axes.rx : controls->sticks[2]);
-    int16_t ry = (int16_t)(raw ? inputs->axes.ry : controls->sticks[3]);
+    int16_t lx = (int16_t)(raw ? sample->axes.lx : controls->sticks[0]);
+    int16_t ly = (int16_t)(raw ? sample->axes.ly : controls->sticks[1]);
+    int16_t rx = (int16_t)(raw ? sample->axes.rx : controls->sticks[2]);
+    int16_t ry = (int16_t)(raw ? sample->axes.ry : controls->sticks[3]);
     memset(frame, 0, REPORT_SIZE);
     start_frame(frame, CMD_DINPUT);
     put_le16(frame + 3, (uint16_t)lx);
@@ -179,12 +180,12 @@ bool build_dinput(uint8_t *frame, const Inputs *inputs)
         frame[12] |= 0x10;
     if (controls->rt > 64)
         frame[12] |= 0x20;
-    put_le16(frame + 17, (uint16_t)inputs->gyro[0]);
-    put_le16(frame + 19, (uint16_t)inputs->gyro[1]);
-    put_le16(frame + 21, (uint16_t)inputs->gyro[2]);
-    put_le16(frame + 23, (uint16_t)inputs->accel[0]);
-    put_le16(frame + 25, (uint16_t)inputs->accel[1]);
-    put_le16(frame + 27, (uint16_t)inputs->accel[2]);
+    put_le16(frame + 17, (uint16_t)sample->gyro[0]);
+    put_le16(frame + 19, (uint16_t)sample->gyro[1]);
+    put_le16(frame + 21, (uint16_t)sample->gyro[2]);
+    put_le16(frame + 23, (uint16_t)sample->accel[0]);
+    put_le16(frame + 25, (uint16_t)sample->accel[1]);
+    put_le16(frame + 27, (uint16_t)sample->accel[2]);
     uint8_t flags = raw ? 1 : 0;
     if (!inputs->right_analog)
         flags |= 2;

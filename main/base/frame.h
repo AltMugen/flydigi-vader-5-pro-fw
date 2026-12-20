@@ -97,17 +97,28 @@ typedef struct {
     KeyboardMouse keyboard;
 } Controls;
 
+/* What the board measured, before any calibration. scheduler_step() fills it
+ * anew at the start of every pass, except in STATE_BOOT and STATE_READY. A
+ * flag is clear until its first sample and stays set after it. The flags of
+ * the same names in Controls speak of the corrected values there. */
+typedef struct {
+    /* From controls_sample(). process_inputs(), in the states that call it,
+     * then smooths them in place and sets the flag. */
+    RawAxes axes;
+    uint8_t axes_valid;
+    /* From imu_sample(), turned to the controller's axes. The gyro's bias is
+     * still in them. */
+    int16_t gyro[3], accel[3];
+    uint8_t imu_valid;
+} RawSample;
+
 typedef struct {
     CompanionInput companion;
     CompanionOutput output;
     uint8_t output_ready;
     Switches switches;
     uint8_t left_analog, right_analog;
-    RawAxes axes;
-    uint8_t axes_valid;
-    int16_t gyro[3];
-    int16_t accel[3];
-    uint8_t imu_valid;
+    RawSample raw;
     uint8_t feedback_left, feedback_right, feedback_active;
     uint8_t battery_level, battery_valid;
     uint16_t battery_mv;
