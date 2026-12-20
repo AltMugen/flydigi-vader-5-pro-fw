@@ -3,6 +3,7 @@
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
 #include <stm32f10x_spi.h>
+#include <stdbool.h>
 
 /* MH2113 has two additional configuration registers after I2SPR. */
 #define SPI3_EXT1 (*(volatile uint32_t *)(SPI3_BASE + 0x24))
@@ -99,7 +100,28 @@ void spi_init(void)
 
 enum { MAX_TRANSFER = 32 };
 
-static inline void begin_transfer(int read, uint32_t delay, volatile uint32_t *wait)
+/* Waits between the steps of a transfer, in passes of spin()'s loop. The
+ * lengths are the factory image's. They are the timing that the other side
+ * sees, so they are not to be changed without a run on the controller. */
+enum {
+    /* How long the direction stays on MOSI under chip select. */
+    WRITE_SETUP_SPINS = 1900,
+    READ_SETUP_SPINS = 650,
+    READ_SETUP_SLOW_SPINS = 1900,
+    PIN_RETURN_SPINS = 100,  /* After MOSI goes back to the SPI block. */
+    TURNAROUND_SPINS = 5000, /* Last byte sent to first byte of the reply. */
+    TURNAROUND_SLOW_SPINS = 50000,
+};
+
+/* The counter is volatile so that the loop survives optimization. */
+static inline __attribute__((always_inline)) void spin(uint32_t passes)
+{
+    volatile uint32_t wait = passes;
+    while (wait--)
+        ;
+}
+
+static inline void begin_transfer(bool read, uint32_t setup_spins)
 {
     GPIO_InitTypeDef pin;
 
@@ -113,30 +135,23 @@ static inline void begin_transfer(int read, uint32_t delay, volatile uint32_t *w
     else
         GPIO_ResetBits(GPIOB, GPIO_Pin_5);
     GPIOA->ODR &= ~GPIO_Pin_15;
-    *wait = delay;
-    while ((*wait)--)
-        ;
+    spin(setup_spins);
 
     pin.GPIO_Pin = GPIO_Pin_5;
     pin.GPIO_Speed = GPIO_Speed_50MHz;
     pin.GPIO_Mode = GPIO_Mode_AF_PP;
     GPIO_Init(GPIOB, &pin);
-    *wait = 100;
-    while ((*wait)--)
-        ;
+    spin(PIN_RETURN_SPINS);
 }
 
 static inline void exchange(uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_t rx_size,
-                            uint32_t turnaround)
+                            uint32_t turnaround_spins)
 {
-    volatile uint32_t wait;
-    begin_transfer(0, 1900, &wait);
+    begin_transfer(false, WRITE_SETUP_SPINS);
     if (tx_size > MAX_TRANSFER)
         tx_size = MAX_TRANSFER;
     spi_exchange(tx, tx_size);
-    wait = turnaround;
-    while (wait--)
-        ;
+    spin(turnaround_spins);
     if (rx_size > MAX_TRANSFER)
         rx_size = MAX_TRANSFER;
     spi_read(rx, rx_size);
@@ -145,13 +160,12 @@ static inline void exchange(uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_t
 
 void spi_transfer(uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_t rx_size)
 {
-    exchange(tx, tx_size, rx, rx_size, 5000);
+    exchange(tx, tx_size, rx, rx_size, TURNAROUND_SPINS);
 }
 
 void spi_receive(uint8_t *rx, uint16_t size, uint8_t slow)
 {
-    volatile uint32_t wait;
-    begin_transfer(1, slow == 0 ? 650 : 1900, &wait);
+    begin_transfer(true, slow == 0 ? READ_SETUP_SPINS : READ_SETUP_SLOW_SPINS);
     if (size > MAX_TRANSFER)
         size = MAX_TRANSFER;
     spi_read(rx, size);
@@ -160,7 +174,7 @@ void spi_receive(uint8_t *rx, uint16_t size, uint8_t slow)
 
 void spi_transfer_slow(uint8_t *tx, uint16_t tx_size, uint8_t *rx, uint16_t rx_size)
 {
-    exchange(tx, tx_size, rx, rx_size, 50000);
+    exchange(tx, tx_size, rx, rx_size, TURNAROUND_SLOW_SPINS);
 }
 
 static void spi_complete(void) {}
