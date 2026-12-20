@@ -4,7 +4,7 @@
 #include "mapping/pad_keys.h"
 #include "protocol/command.h"
 #include "protocol/companion.h"
-#include "protocol/factory_commands.h"
+#include "system/factory.h"
 #include "system/settings.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -158,7 +158,7 @@ bool build_dinput(uint8_t *frame, const Inputs *inputs)
     if (!frame || !inputs)
         return false;
     const Controls *controls = &inputs->controls;
-    bool raw = raw_axes_enabled();
+    bool raw = factory_raw_axes();
     int16_t lx = (int16_t)(raw ? inputs->axes.lx : controls->sticks[0]);
     int16_t ly = (int16_t)(raw ? inputs->axes.ly : controls->sticks[1]);
     int16_t rx = (int16_t)(raw ? inputs->axes.rx : controls->sticks[2]);

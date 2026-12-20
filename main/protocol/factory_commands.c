@@ -12,7 +12,6 @@
 #include <stddef.h>
 
 static struct {
-    bool raw_axes; /* the reports carry the axes as they were measured */
     /* The command that started the model change under way and still waits
      * for its reply, CMD_MODEL or CMD_FACTORY; 0 when none does. */
     uint8_t model_command;
@@ -55,7 +54,7 @@ int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *rep
         case FACTORY_EXIT:
             if (factory_commands.model_command)
                 return test_error(reply, REPLY_UNAVAILABLE);
-            factory_commands.raw_axes = false;
+            factory_set_raw_axes(false);
             request_calibration_cancel();
             factory_mouse_reset();
             set_startup_stage(STAGE_NORMAL);
@@ -100,16 +99,6 @@ int factory_command(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *rep
         default:
             return test_error(reply, REPLY_UNKNOWN);
     }
-}
-
-bool raw_axes_enabled(void)
-{
-    return factory_commands.raw_axes;
-}
-
-void set_raw_axes(bool enabled)
-{
-    factory_commands.raw_axes = enabled;
 }
 
 void send_model_result(void)

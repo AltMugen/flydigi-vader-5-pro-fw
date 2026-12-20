@@ -40,4 +40,9 @@ bool factory_mouse_read(bool *active, int16_t *x, int16_t *y);
 bool factory_mouse_active(void);
 void factory_mouse_reset(void);
 
+/* Whether the reports carry the axes as measured. The command that leaves the
+ * stage clears it; another way out of the stage does not. */
+bool factory_raw_axes(void);
+void factory_set_raw_axes(bool enabled);
+
 #endif

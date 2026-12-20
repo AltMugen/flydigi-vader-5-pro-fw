@@ -3,7 +3,6 @@
 #include "haptics/motor_test.h"
 #include "base/buttons.h"
 #include "input/calibration_session.h"
-#include "protocol/factory_commands.h"
 #include "system/settings.h"
 #include "system/stage.h"
 
@@ -23,6 +22,7 @@ static struct {
     bool mouse; /* the gyro moves the pointer; Menu turns this on and off */
     bool menu;  /* Menu was held on the last pass */
     int16_t dx, dy;
+    bool raw_axes; /* the reports carry the axes as they were measured */
 } factory;
 
 void factory_queue_command(FactoryCommand command, uint8_t value)
@@ -63,6 +63,16 @@ void factory_mouse_reset(void)
     factory.menu = false;
     factory.dx = 0;
     factory.dy = 0;
+}
+
+bool factory_raw_axes(void)
+{
+    return factory.raw_axes;
+}
+
+void factory_set_raw_axes(bool enabled)
+{
+    factory.raw_axes = enabled;
 }
 
 void factory_init(void)
@@ -119,7 +129,7 @@ static void run_command(FactoryCommand command, uint8_t argument)
                 request_factory_end();
             break;
         case FACTORY_RAW_AXES:
-            set_raw_axes(argument != 0);
+            factory_set_raw_axes(argument != 0);
             break;
         case FACTORY_LED:
             test_color(argument);

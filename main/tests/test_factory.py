@@ -81,11 +81,11 @@ def check_factory(fw):
     assert command(4)[2] == 2
     assert command(8)[2] == 3
     assert command(4, 7)[2:4] == bytes([4, 7])
-    assert fw.call(sym("raw_axes_enabled")) == 0
+    assert fw.call(sym("factory_raw_axes")) == 0
     assert command(7, 1, 2, 3, 4) is None
     assert mouse(1, 32767, -32768) == (1, 409, 409)
     assert calls == [(1, 2, 3, 4)]
-    assert fw.call(sym("raw_axes_enabled")) == 1
+    assert fw.call(sym("factory_raw_axes")) == 1
     assert mouse(1, -159, 79) == (1, -1, 0)
     assert mouse(0, 200, 200, 0) == (1, 0, 0)
     assert mouse(1, 320, -160) == (0, 0, 0)

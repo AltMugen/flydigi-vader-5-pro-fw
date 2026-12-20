@@ -77,7 +77,7 @@ def check_key_events(fw):
 def check_input_frames(fw):
     config = BUFFER + 160
     fw.stub(sym("settings"), lambda: config, 0)
-    fw.stub(sym("raw_axes_enabled"), lambda: raw, 0)
+    fw.stub(sym("factory_raw_axes"), lambda: raw, 0)
     data = bytearray(field("Inputs"))
     sticks = (-32768, -1, 0, 32767)
     data[span("Inputs.axes", 8)] = struct.pack("<4H", 0, 1, 2048, 4095)
