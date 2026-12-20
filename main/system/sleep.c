@@ -53,10 +53,17 @@ void reset_sleep_timer(void)
     reload();
 }
 
+/* The idle timer counts only off the cable, in the normal stage and out of
+ * standby, and not at all when the sleep setting turns it off. */
+static bool idle_timer_runs(void)
+{
+    return power_level() != POWER_SLEEP && !startup_stage() && device_status()->transport &&
+           power_state() != DEVICE_STANDBY && timeout;
+}
+
 void activity_update(const Inputs *inputs)
 {
-    if (power_level() == POWER_SLEEP || startup_stage() || !device_status()->transport ||
-        power_state() == DEVICE_STANDBY || !timeout)
+    if (!idle_timer_runs())
         return;
     if (inputs && inputs->changed)
         reload();
@@ -86,8 +93,7 @@ void begin_sleep(uint8_t reason)
 
 void inactivity_tick(void)
 {
-    if (power_level() == POWER_SLEEP || startup_stage() || !device_status()->transport ||
-        power_state() == DEVICE_STANDBY || !timeout)
+    if (!idle_timer_runs())
         return;
 
     if (remaining)
