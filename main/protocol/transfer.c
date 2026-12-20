@@ -1,6 +1,7 @@
 #include "transfer.h"
 #include "command.h"
 #include "log.h"
+#include "base/bytes.h"
 #include <string.h>
 
 enum { CHUNK_SIZE = 24, RETRY_COUNT = 5, RETRY_TIMEOUT = 500, COMMIT_TIMEOUT = 200 };
@@ -25,8 +26,7 @@ static void build_chunk(uint8_t *frame, uint8_t id, uint16_t index, const uint8_
     start_frame(frame, 0x39);
     frame[3] = 3 + length;
     frame[4] = id;
-    frame[5] = index;
-    frame[6] = index >> 8;
+    put_le16(frame + 5, index);
     if (length && data)
         memcpy(frame + 7, data, length);
     frame[REPORT_SIZE - 1] = frame_checksum(frame);

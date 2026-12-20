@@ -2,6 +2,7 @@
 #include "command.h"
 #include "companion.h"
 #include "factory.h"
+#include "base/bytes.h"
 #include "input/buttons.h"
 #include "mapping/keys.h"
 #include "system/settings.h"
@@ -151,12 +152,6 @@ uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
     return 1;
 }
 
-static void put_sample(uint8_t *out, const int16_t *value)
-{
-    out[0] = *value;
-    out[1] = (uint16_t)*value >> 8;
-}
-
 uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
 {
     if (!frame || !inputs)
@@ -169,14 +164,10 @@ uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
     int16_t ry = (int16_t)(raw ? inputs->axes.ry : controls->sticks[3]);
     memset(frame, 0, REPORT_SIZE);
     start_frame(frame, CMD_DINPUT);
-    frame[3] = lx;
-    frame[4] = (uint16_t)lx >> 8;
-    frame[5] = ly;
-    frame[6] = (uint16_t)ly >> 8;
-    frame[7] = rx;
-    frame[8] = (uint16_t)rx >> 8;
-    frame[9] = ry;
-    frame[10] = (uint16_t)ry >> 8;
+    put_le16(frame + 3, (uint16_t)lx);
+    put_le16(frame + 5, (uint16_t)ly);
+    put_le16(frame + 7, (uint16_t)rx);
+    put_le16(frame + 9, (uint16_t)ry);
     frame[11] = controls->buttons.bytes[0];
     frame[12] = controls->buttons.bytes[1];
     frame[13] = controls->buttons.bytes[2];
@@ -187,12 +178,12 @@ uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
         frame[12] |= 0x10;
     if (controls->rt > 64)
         frame[12] |= 0x20;
-    put_sample(frame + 17, &inputs->gyro[0]);
-    put_sample(frame + 19, &inputs->gyro[1]);
-    put_sample(frame + 21, &inputs->gyro[2]);
-    put_sample(frame + 23, &inputs->accel[0]);
-    put_sample(frame + 25, &inputs->accel[1]);
-    put_sample(frame + 27, &inputs->accel[2]);
+    put_le16(frame + 17, (uint16_t)inputs->gyro[0]);
+    put_le16(frame + 19, (uint16_t)inputs->gyro[1]);
+    put_le16(frame + 21, (uint16_t)inputs->gyro[2]);
+    put_le16(frame + 23, (uint16_t)inputs->accel[0]);
+    put_le16(frame + 25, (uint16_t)inputs->accel[1]);
+    put_le16(frame + 27, (uint16_t)inputs->accel[2]);
     uint8_t flags = raw ? 1 : 0;
     if (!inputs->right_analog)
         flags |= 2;
