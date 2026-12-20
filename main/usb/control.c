@@ -43,53 +43,61 @@ static bool valid_address(void)
     return true;
 }
 
+static UsbResult device_request(void)
+{
+    /* The one feature of a device that a host can set or clear. */
+    bool remote_wakeup = usb_device->value.low == 1 && !usb_device->index.word;
+
+    switch (usb_device->request) {
+        case USB_SET_CONFIGURATION:
+            return usb_set_configuration();
+        case USB_SET_ADDRESS:
+            return valid_address() ? USB_OK : USB_ERROR_REQUEST;
+        case USB_SET_FEATURE:
+            if (!remote_wakeup)
+                return USB_UNSUPPORTED;
+            usb_device->features |= USB_REMOTE_WAKEUP;
+            hid_requests.set_device_feature();
+            return USB_OK;
+        case USB_CLEAR_FEATURE:
+            if (!remote_wakeup || !(usb_device->features & USB_REMOTE_WAKEUP))
+                return USB_UNSUPPORTED;
+            return usb_clear_feature();
+        default:
+            return USB_UNSUPPORTED;
+    }
+}
+
+/* Carries out a standard request without data. USB_UNSUPPORTED leaves the
+ * request to the class driver. */
+static UsbResult standard_request(void)
+{
+    uint8_t request = usb_device->request;
+    switch (recipient()) {
+        case USB_DEVICE:
+            return device_request();
+        case USB_INTERFACE:
+            return request == USB_SET_INTERFACE ? usb_set_interface() : USB_UNSUPPORTED;
+        case USB_ENDPOINT:
+            if (request == USB_CLEAR_FEATURE)
+                return usb_clear_feature();
+            if (request == USB_SET_FEATURE)
+                return usb_set_endpoint_feature();
+            return USB_UNSUPPORTED;
+        default:
+            return USB_UNSUPPORTED;
+    }
+}
+
 static ControlState no_data_request(void)
 {
-    UsbResult result = USB_UNSUPPORTED;
-    uint8_t request = usb_device->request;
-    uint8_t target = recipient();
-    if (target == USB_DEVICE) {
-        switch (request) {
-            case USB_SET_CONFIGURATION:
-                result = usb_set_configuration();
-                break;
-            case USB_SET_ADDRESS:
-                if (!valid_address())
-                    return CONTROL_STALLED;
-                result = USB_OK;
-                break;
-            case USB_SET_FEATURE:
-                if (usb_device->value.low == 1 && !usb_device->index.word) {
-                    usb_device->features |= USB_REMOTE_WAKEUP;
-                    hid_requests.set_device_feature();
-                    result = USB_OK;
-                }
-                break;
-            case USB_CLEAR_FEATURE:
-                if (usb_device->value.low == 1 && !usb_device->index.word &&
-                    (usb_device->features & USB_REMOTE_WAKEUP))
-                    result = usb_clear_feature();
-                break;
-            default:
-                break;
-        }
-    } else if (target == USB_INTERFACE) {
-        if (request == USB_SET_INTERFACE)
-            result = usb_set_interface();
-    } else if (target == USB_ENDPOINT) {
-        if (request == USB_CLEAR_FEATURE)
-            result = usb_clear_feature();
-        else if (request == USB_SET_FEATURE)
-            result = usb_set_endpoint_feature();
-    }
-
-    if (result != USB_OK) {
-        result = hid_properties.no_data_setup(request);
-        if (result == USB_NOT_READY)
-            return CONTROL_PAUSED;
-        if (result != USB_OK)
-            return CONTROL_STALLED;
-    }
+    UsbResult result = standard_request();
+    if (result == USB_UNSUPPORTED)
+        result = hid_properties.no_data_setup(usb_device->request);
+    if (result == USB_NOT_READY)
+        return CONTROL_PAUSED;
+    if (result != USB_OK)
+        return CONTROL_STALLED;
 
     send_zero_length();
     return CONTROL_STATUS_IN;
