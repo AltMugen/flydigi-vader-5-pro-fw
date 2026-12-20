@@ -1,4 +1,4 @@
-#include "usb/hardware.h"
+#include "usb/device.h"
 #include "usb/hid.h"
 #include "usb/io.h"
 #include "startup/interrupts.h"
