@@ -12,7 +12,7 @@ FACTORY, IMU = literal(b"fdg_stick_cal_factory"), literal(b"fdg_imu_cal")
 SLEEP_KEY = sym("sleep_key")
 LOAD_SLEEP, SAVE_SLEEP, WAKE, CLEAR = sym("load_sleep_state"), sym("save_sleep_state"), sym("consume_wake_flag"), sym("clear_sleep_state")
 QUEUE, WRITES = sym("change_queue"), sym("pending_writes")
-SCHEDULE, FLUSH, SAVE = sym("schedule_write"), sym("write_queue_flush"), sym("save_record")
+SCHEDULE, FLUSH, SAVE = sym("write_queue_schedule"), sym("write_queue_flush"), sym("save_record")
 
 SAVE_NOW, SAVE_LATER, SAVE_NEVER = range(3)  # SavePolicy
 
@@ -433,11 +433,10 @@ def check_changes(fw):
     saves = []
     fw.stub(SAVE, lambda key, data, size: saves.append((key, data, size)), 3)
     audio = fw.call(sym("haptic_profile"))
-    enqueue = sym("write_queue_schedule")
     for key in range(22, 30):
-        fw.call(enqueue, key, audio, 32, 100)
-    fw.call(enqueue, 31, BUFFER, 1, 0)
-    fw.call(enqueue, 24, audio, 32, 25)
+        fw.call(SCHEDULE, key, audio, 32, 100)
+    fw.call(SCHEDULE, 31, BUFFER, 1, 0)
+    fw.call(SCHEDULE, 24, audio, 32, 25)
     for i in range(8):
         record = fw.cpu.mem_read(WRITES + i * 16, 16)
         assert struct.unpack("<B3xIHHB3x", record) == (22 + i, audio, 32, 25 if i == 2 else 100, 1)
@@ -496,7 +495,7 @@ def check_updates(fw):
         assert events == expected
 
     events.clear()
-    fw.call(SCHEDULE, 21, 0, 1, 2)
+    fw.call(SCHEDULE, 21, config + field("Settings.slot"), 1, 2)
     fw.call(update, 0)
     assert not events
     fw.cpu.mem_write(config + field("Settings.slot"), b"\x02")

@@ -1,6 +1,7 @@
 #ifndef MAIN_CURRENT_H
 #define MAIN_CURRENT_H
 
+#include "profile/save_policy.h"
 #include <stdint.h>
 
 typedef enum {
@@ -15,7 +16,9 @@ typedef enum {
 } CurrentRecord;
 
 uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity);
-uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uint16_t delay);
+/* Puts a mapping or a lighting record into use for the selected slot and saves
+ * it. Not zero when the kind or the bytes are refused. */
+uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save);
 uint8_t mapping_active(void);
 uint8_t mapping_slot(void);
 const uint8_t *mapping_data(void);

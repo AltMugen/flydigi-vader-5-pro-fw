@@ -27,9 +27,6 @@ void update_gyro(const GyroRecord *record);
 /* Puts the settings every slot shares into use, for the modules that follow
  * them too, and saves them. */
 void update_global(const GlobalConfig *config, SavePolicy save);
-/* Queues the write of a record after `delay` passes of the device task. `key`
- * is a RecordId. */
-void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay);
 /* Hands the cached mapping to the mapping engine. */
 void enqueue_mapping(void);
 

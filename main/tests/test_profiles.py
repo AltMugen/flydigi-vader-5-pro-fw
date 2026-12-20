@@ -6,7 +6,7 @@ import sys
 
 from test_command import Firmware, exchange
 from test_lighting import preset, stored
-from test_settings import mock_storage
+from test_settings import SAVE_LATER, mock_storage
 from test_storage import STORAGE_KEY
 from elf import field, sym
 
@@ -76,8 +76,8 @@ def check_write(fw, records):
     writes = []
     reject = False
 
-    def save(kind, data, size, delay):
-        assert delay == 10000
+    def save(kind, data, size, policy):
+        assert policy == SAVE_LATER
         writes.append((kind, bytes(fw.cpu.mem_read(data, size))))
         return int(reject)
 

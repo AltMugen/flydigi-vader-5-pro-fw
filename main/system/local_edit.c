@@ -8,6 +8,7 @@
 #include "mapping/xmul.h"
 #include "protocol/profiles.h"
 #include "profile/cache.h"
+#include "profile/save_policy.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -192,7 +193,7 @@ void edit_mapping(const LocalEdit *edit)
         trace_log("mbx F MpPatErr commit");
         return;
     }
-    cache_schedule(slot, 10000);
+    cache_schedule(slot, SAVE_DELAY);
     notify_mapping();
     enqueue_mapping();
     if (edit->operation == LOCAL_EDIT_TURBO)

@@ -16,6 +16,8 @@ WRITE_BLOB = sym("write_blob")
 STORAGE_KEY, RESET_RECORD, LOAD_RECORD, SAVE_RECORD = sym("storage_key"), sym("reset_record"), sym("load_record"), sym("save_record")
 READ_ENV, WRITE_ENV = sym("ef_get_env_blob"), sym("ef_set_env_blob")
 
+SAVE_NOW, SAVE_LATER, SAVE_NEVER = range(3)  # SavePolicy
+
 
 def check_defaults(fw):
     model = fw.call(sym("device_info"))
@@ -257,13 +259,13 @@ def check_snapshots(fw):
     fw.cpu.mem_write(BUFFER, bytes(range(256)))
     for args in ((lighting, 0, 8), (lighting, BUFFER, 0), (lighting, BUFFER, 257),
                  (mapping, BUFFER, 16), (3, BUFFER, 32)):
-        assert fw.call(set_snapshot, *args, 0) == 1
+        assert fw.call(set_snapshot, *args, SAVE_NOW) == 1
     assert not events
 
-    for delay in (0, 123, 65535):
-        assert fw.call(set_snapshot, lighting, BUFFER, 256, delay) == 0
+    for policy, delay in ((SAVE_NOW, 0), (SAVE_LATER, 10000), (SAVE_NEVER, None)):
+        assert fw.call(set_snapshot, lighting, BUFFER, 256, policy) == 0
         assert events.pop(0) == "ready"
-        if delay != 65535:
+        if delay is not None:
             # The write is queued from the live copy, not from the caller's bytes.
             assert events.pop(0) == (14, fw.call(sym("lighting_data")), 256, delay)
         assert not events
@@ -273,12 +275,14 @@ def check_snapshots(fw):
 
     # No format upgrade is needed for the factory v8 mapping.
     default = fw.call(sym("default_mapping"), 0)
-    assert fw.call(set_snapshot, mapping, default, 182, 25, limit=30000) == 0
-    assert events == [(0, 25), "mapping"]
+    assert fw.call(set_snapshot, mapping, default, 182, SAVE_NOW, limit=30000) == 0
+    assert events == [(0, 0), "mapping"]
     events.clear()
     fw.cpu.mem_write(sym("cache"), struct.pack("<h", 2))
-    assert fw.call(set_snapshot, mapping, default, 182, 65535, limit=30000) == 0
-    assert events == [(2, fw.call(DATA), 182), (2, 65535), "mapping"]
+    for policy, writes in ((SAVE_LATER, [(2, 10000)]), (SAVE_NEVER, [])):
+        assert fw.call(set_snapshot, mapping, default, 182, policy, limit=30000) == 0
+        assert events == [(2, fw.call(DATA), 182), *writes, "mapping"]
+        events.clear()
     assert fw.call(get_snapshot, mapping, BUFFER, 182) == 182
     assert fw.cpu.mem_read(BUFFER, 182) == fw.cpu.mem_read(default, 182)
     print("Lighting and mapping snapshot round trips and save delays passed")

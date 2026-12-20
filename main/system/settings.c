@@ -244,6 +244,10 @@ static void load_initial_profile(void)
     }
 }
 
+/* How long a newly selected slot waits for its write, in passes of the device
+ * task. */
+enum { SLOT_SAVE_DELAY = 500 };
+
 /* Flush the outgoing slot before reusing the live buffers. */
 static void select_slot(uint8_t source, uint8_t slot)
 {
@@ -260,7 +264,7 @@ static void select_slot(uint8_t source, uint8_t slot)
     enqueue_mapping();
     state.config.slot = slot;
     notify_mapping();
-    schedule_write(KEY_SLOT, &state.config.slot, 1, 500);
+    write_queue_schedule(KEY_SLOT, &state.config.slot, sizeof(state.config.slot), SLOT_SAVE_DELAY);
     load_lighting(slot);
     post_link_ready();
     load_haptics(slot);

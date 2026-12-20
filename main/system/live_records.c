@@ -19,6 +19,7 @@
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
 #include "storage/records.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -89,25 +90,6 @@ void publish_gyro(const GyroRecord *record)
         memcpy(&live.published_gyro, record, sizeof(live.published_gyro));
 }
 
-/* Queues the write of a record. A record that has a live copy is written from
- * that copy as it is when the delay runs out, whatever the caller passed. */
-void schedule_write(uint8_t key, const void *data, uint16_t size, uint16_t delay)
-{
-    switch (key) {
-        case KEY_LIGHTING ... KEY_SLOT - 1:
-            data = lighting_data();
-            size = lighting_size();
-            break;
-        case KEY_SLOT:
-            data = &settings()->slot;
-            size = sizeof(settings()->slot);
-            break;
-        default:
-            break;
-    }
-    write_queue_schedule(key, data, size, delay);
-}
-
 void update_sticks(const StickRecord *record)
 {
     live.sticks = *record;
@@ -150,21 +132,11 @@ static void update_haptics(const HapticProfile *profile, SavePolicy save)
     save_live(key, &live.haptics, sizeof(live.haptics), save, HAPTICS_SAVE_DELAY);
 }
 
-enum { NO_SAVE = UINT16_MAX };
-
 void enqueue_mapping(void)
 {
     uint8_t slot = cache_slot();
     const uint8_t *data = cache_data();
     mapping_enqueue(slot, data, cache_size());
-}
-
-static int enqueue_active_mapping(void)
-{
-    if (!cache_active())
-        return -1;
-    enqueue_mapping();
-    return 0;
 }
 
 void save_haptic_profile(const HapticProfile *profile)
@@ -184,29 +156,43 @@ void set_trigger_type(uint8_t side, uint8_t type)
     refresh_haptics(1);
 }
 
-uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, uint16_t delay)
+/* Both answer false when the bytes are refused, and then nothing changed. The
+ * cache writes the mapping by itself, so its delay goes there. */
+static bool update_mapping(const uint8_t *data, uint16_t size, SavePolicy save)
+{
+    if (cache_replace(data, size))
+        return false;
+    if (cache_active())
+        enqueue_mapping();
+    if (save != SAVE_NEVER)
+        cache_schedule(cache_slot(), save == SAVE_LATER ? SAVE_DELAY : 0);
+    notify_mapping();
+    return true;
+}
+
+static bool update_lighting(const uint8_t *data, uint16_t size, SavePolicy save)
+{
+    if (size > LIGHTING_CAPACITY)
+        return false;
+    uint8_t key = KEY_LIGHTING + settings()->slot;
+    set_lighting(data, size, device_info()->model);
+    post_link_ready();
+    save_live(key, lighting_data(), lighting_size(), save, SAVE_DELAY);
+    return true;
+}
+
+uint8_t set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save)
 {
     if (!data || !size)
         return 1;
-    if (kind == CURRENT_MAPPING) {
-        if (cache_replace(data, size))
+    switch (kind) {
+        case CURRENT_MAPPING:
+            return !update_mapping(data, size, save);
+        case CURRENT_LIGHTING:
+            return !update_lighting(data, size, save);
+        default:
             return 1;
-        enqueue_active_mapping();
-        cache_schedule(cache_slot(), delay);
-        notify_mapping();
-        return 0;
     }
-    if (kind == CURRENT_LIGHTING) {
-        uint8_t slot = settings()->slot;
-        if (size > 256)
-            return 1;
-        set_lighting(data, size, device_info()->model);
-        post_link_ready();
-        if (delay != NO_SAVE)
-            schedule_write(KEY_LIGHTING + slot, data, size, delay);
-        return 0;
-    }
-    return 1;
 }
 
 uint8_t mapping_active(void)

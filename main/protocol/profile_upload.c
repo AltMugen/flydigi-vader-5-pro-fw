@@ -3,9 +3,6 @@
 #include "profile/current.h"
 #include <string.h>
 
-/* What set_snapshot() is told to wait before a committed block goes to flash. */
-enum { SAVE_DELAY = 10000 };
-
 static PROFILE_BUFFER Upload upload;
 
 const Upload *profile_upload(void)
@@ -96,7 +93,7 @@ bool profile_upload_commit(BlockDigest announced, BlockDigest *held)
     if (announced.size != upload.expected.size || announced.crc != upload.expected.crc ||
         announced.size != held->size || announced.crc != held->crc)
         return fail();
-    if (set_snapshot(upload.kind, upload.data, announced.size, SAVE_DELAY))
+    if (set_snapshot(upload.kind, upload.data, announced.size, SAVE_LATER))
         return fail();
     upload.mode = UPLOAD_IDLE;
     return true;
