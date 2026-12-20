@@ -7,6 +7,7 @@
 #include "status.h"
 #include "driver/timebase.h"
 #include "driver/delay.h"
+#include "haptics/motor.h"
 #include "display/display.h"
 #include "display/indication.h"
 #include "storage/sleep.h"
@@ -18,6 +19,8 @@ enum {
     MODE_SWITCH_REBOOT_MS = 600,
     /* Between parking the pins and leaving standby. */
     STANDBY_EXIT_DELAY_MS = 200,
+    /* What the display board is given to wake before it is talked to. */
+    DISPLAY_WAKE_DELAY_MS = 20,
 };
 
 /* device_power is the PowerState the rest of the firmware is told;
@@ -25,6 +28,13 @@ enum {
 static uint8_t device_power, previous_power, suspending, switching, waiting_display;
 static uint32_t deadline, display_sequence;
 static uint8_t was_connected;
+
+void stop_effects(void)
+{
+    silence_grips();
+    board_wake();
+    delay_ms(DISPLAY_WAKE_DELAY_MS);
+}
 
 uint8_t power_state(void)
 {
