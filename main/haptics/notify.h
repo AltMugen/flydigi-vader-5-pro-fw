@@ -45,12 +45,13 @@ typedef struct {
 } Repeat;
 
 typedef struct {
-    /* Requests. request_pulse() and request_haptics_reload() write them from wherever
-     * they are called, notify_take_requests() takes them on the next pass. */
-    volatile Pulse request;
-    volatile bool pending;
-    volatile HapticReload group;
-    volatile bool refresh;
+    /* Requests. request_pulse() and request_haptics_reload() write them,
+     * notify_take_requests() takes them on the next pass. All three run in
+     * the main loop, none in an interrupt. */
+    Pulse request;
+    bool pending;
+    HapticReload group;
+    bool refresh;
 
     OneShot shot;
     Repeat train;
