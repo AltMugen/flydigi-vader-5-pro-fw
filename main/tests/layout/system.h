@@ -96,9 +96,9 @@ static inline void layout_system(void)
     OFFSET(Settings, slot);
     OFFSET(ShortcutActions, reset_delay_ms);
     OFFSET(ShortcutActions, reset_pending);
-    SIZE(Timebase);
-    OFFSET(Timebase, ms5);
-    OFFSET(Timebase, second);
+    OFFSET(Timebase, due);
+    OFFSET(Timebase, due[TIMEBASE_SECOND]);
+    OFFSET(Timebase, elapsed);
     OFFSET(TransportStats, accepted);
     OFFSET(UsbDevice, features);
     OFFSET(UsbDevice, index.low);

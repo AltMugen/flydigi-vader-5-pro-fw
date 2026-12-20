@@ -6,25 +6,24 @@ enum {
     TICK_PERIOD_US = 1000,
 };
 
-Timebase timebase;
+static Timebase timebase;
 
 static void timebase_tick(void)
 {
-    static uint16_t phase;
     if (timebase.elapsed != UINT16_MAX)
         ++timebase.elapsed;
-    ++phase;
+    ++timebase.phase;
     tick_isr();
 
-    if (phase % 10 == 0)
-        timebase.ms10 = 1;
-    if (phase % 5 == 0)
-        timebase.ms5 = 1;
-    if (phase % 500 == 0)
-        timebase.ms500 = 1;
-    if (phase >= 1000) {
-        timebase.second = 1;
-        phase = 0;
+    if (timebase.phase % 10 == 0)
+        timebase.due[TIMEBASE_10MS] = true;
+    if (timebase.phase % 5 == 0)
+        timebase.due[TIMEBASE_5MS] = true;
+    if (timebase.phase % 500 == 0)
+        timebase.due[TIMEBASE_500MS] = true;
+    if (timebase.phase >= 1000) {
+        timebase.due[TIMEBASE_SECOND] = true;
+        timebase.phase = 0;
     }
 }
 
@@ -32,4 +31,22 @@ void timebase_init(void)
 {
     tick_timer_init(TICK_TIMER_6);
     tick_timer_start(TICK_TIMER_6, TICK_PERIOD_US, timebase_tick);
+}
+
+uint16_t timebase_take_elapsed(void)
+{
+    uint16_t elapsed = timebase.elapsed;
+    /* Writing 0 over 0 could only drop a millisecond that has just ended. */
+    if (elapsed)
+        timebase.elapsed = 0;
+    return elapsed;
+}
+
+bool timebase_take(TimebaseFlag flag)
+{
+    /* A flag that is down is left alone: the interrupt may be raising it. */
+    if (!timebase.due[flag])
+        return false;
+    timebase.due[flag] = false;
+    return true;
 }

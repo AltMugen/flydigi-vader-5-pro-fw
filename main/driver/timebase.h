@@ -1,17 +1,38 @@
 #ifndef MAIN_TIMEBASE_H
 #define MAIN_TIMEBASE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
+/* The flags that the 1 kHz interrupt raises at a fixed rate. */
+typedef enum {
+    TIMEBASE_5MS,
+    TIMEBASE_10MS,
+    TIMEBASE_500MS, /* kept from the factory image, nothing takes it */
+    TIMEBASE_SECOND,
+    TIMEBASE_FLAGS
+} TimebaseFlag;
+
+/* What timebase.c keeps. It is declared here for the tests; nothing else reads
+ * it. The main loop clears what the interrupt sets, so those fields are
+ * volatile. */
 typedef struct {
+    /* Milliseconds since timebase_take_elapsed() last took them. Stops at the
+     * largest value instead of wrapping. */
     volatile uint16_t elapsed;
-    uint8_t ms5;
-    uint8_t ms10;
-    uint8_t ms500;
-    uint8_t second;
+    /* By TimebaseFlag: its period has passed since timebase_take() last took
+     * it. */
+    volatile bool due[TIMEBASE_FLAGS];
+    /* Milliseconds into the current second. The interrupt's own. */
+    uint16_t phase;
 } Timebase;
 
-extern Timebase timebase;
+/* Starts the 1 kHz interrupt. */
 void timebase_init(void);
+/* The milliseconds since the last call, and starts counting again from 0. One
+ * that ends between the read and the clear is not counted. */
+uint16_t timebase_take_elapsed(void);
+/* Whether the flag was raised since the last call for it, and lowers it. */
+bool timebase_take(TimebaseFlag flag);
 
 #endif

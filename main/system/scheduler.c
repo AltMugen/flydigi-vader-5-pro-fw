@@ -161,11 +161,10 @@ void scheduler_step(void)
     inputs->changed = 0;
     stage_update();
 
-    if (timebase.elapsed) {
-        uint16_t elapsed = timebase.elapsed;
+    uint16_t elapsed = timebase_take_elapsed();
+    if (elapsed) {
         if (elapsed > LONGEST_PASS_MS)
             elapsed = LONGEST_PASS_MS;
-        timebase.elapsed = 0;
         scheduler.uptime_ms += elapsed;
         monitor_update(scheduler.uptime_ms);
         update_state();
@@ -207,10 +206,9 @@ void scheduler_step(void)
         }
     }
 
-    if (timebase.ms5)
-        timebase.ms5 = 0;
-    if (timebase.ms10)
-        timebase.ms10 = 0;
+    /* Nothing runs at these rates; the factory image lowers the flags too. */
+    timebase_take(TIMEBASE_5MS);
+    timebase_take(TIMEBASE_10MS);
 }
 
 void scheduler_run(void)

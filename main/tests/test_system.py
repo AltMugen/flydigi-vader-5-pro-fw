@@ -10,7 +10,8 @@ from elf import SRAM, field, status, sym
 from test_command import BUFFER, PACKET, Firmware
 
 BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW = range(1, 10)
-TIMEBASE = sym("timebase")
+TIMEBASE_ELAPSED = sym("timebase") + field("Timebase.elapsed")
+TIMEBASE_DUE = sym("timebase") + field("Timebase.due")  # one byte per TimebaseFlag
 SAVE_LATER = 1  # SavePolicy
 
 
@@ -69,14 +70,24 @@ def check_states(fw):
 
 
 def check_timer(fw):
-    fw.cpu.mem_write(TIMEBASE, struct.pack("<H", 65530))
+    fw.cpu.mem_write(TIMEBASE_ELAPSED, struct.pack("<H", 65530))
     for tick in range(1, 2002):
-        fw.cpu.mem_write(TIMEBASE + field("Timebase.ms5"), bytes(4))
+        fw.cpu.mem_write(TIMEBASE_DUE, bytes(4))
         fw.call(sym("timebase_tick"))
-        elapsed, *flags = struct.unpack("<H4B", fw.cpu.mem_read(TIMEBASE, field("Timebase")))
+        elapsed, = struct.unpack("<H", fw.cpu.mem_read(TIMEBASE_ELAPSED, 2))
+        flags = list(fw.cpu.mem_read(TIMEBASE_DUE, 4))
         assert elapsed == min(65535, 65530 + tick)
         assert flags == [tick % period == 0 for period in (5, 10, 500, 1000)]
-    print("Timer saturation and rollover passed")
+
+    # Taking empties what was taken and nothing else.
+    assert fw.call(sym("timebase_take_elapsed")) == 65535
+    assert fw.call(sym("timebase_take_elapsed")) == 0
+    for flag in range(4):
+        fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 4))
+        assert fw.call(sym("timebase_take"), flag) == 1
+        assert fw.call(sym("timebase_take"), flag) == 0
+        assert list(fw.cpu.mem_read(TIMEBASE_DUE, 4)) == [other != flag for other in range(4)]
+    print("Timer saturation, rollover and taking passed")
 
 
 def check_sleep_timers(fw):

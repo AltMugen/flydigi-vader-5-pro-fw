@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from test_command import Firmware, BUFFER
-from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW, TIMEBASE
+from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW, TIMEBASE_DUE, TIMEBASE_ELAPSED
 from elf import field, status, sym
 
 # BootReason in system/boot.h.
@@ -91,9 +91,11 @@ def check_dispatch(fw):
     uptime = 0
     for state, elapsed, outputs in itertools.product(range(BOOT, RAW + 1), (0, 1, 200, 65535), range(16)):
         events.clear()
-        fw.cpu.mem_write(TIMEBASE, struct.pack("<H4B", elapsed, 1, 1, 1, 1))
+        fw.cpu.mem_write(TIMEBASE_ELAPSED, struct.pack("<H", elapsed))
+        fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 4))
         fw.call(sym("scheduler_step"))
-        assert fw.cpu.mem_read(TIMEBASE, field("Timebase")) == bytes([0, 0, 0, 0, 1, 1])
+        assert fw.cpu.mem_read(TIMEBASE_ELAPSED, 2) == bytes(2)
+        assert fw.cpu.mem_read(TIMEBASE_DUE, 4) == bytes([0, 0, 1, 1])
         if not elapsed:
             assert not events
             continue

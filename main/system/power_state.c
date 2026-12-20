@@ -138,9 +138,8 @@ static bool standby_poll(const Inputs *inputs)
 /* Once a second: the idle countdown and the battery check. */
 static void second_tick(const Inputs *inputs)
 {
-    if (!timebase.second)
+    if (!timebase_take(TIMEBASE_SECOND))
         return;
-    timebase.second = 0;
     inactivity_tick();
     battery_state_update(inputs->battery_level);
 }
