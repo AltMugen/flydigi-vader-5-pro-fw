@@ -7,6 +7,7 @@
 #include "lighting/record.h"
 #include "system/settings.h"
 #include "system/status.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -396,58 +397,74 @@ static void read_dock_events(void)
     }
 }
 
-static void show_charging(int docked, uint8_t charging)
+/* What to indicate for this dock and power state, and whether it counts as
+ * charging on the dock. IND_UNSET leaves the indication as it is. */
+static IndicationMode choose_indication(const DockState *dock, const DeviceStatus *state,
+                                        bool *on_dock)
 {
-    const DockState *dock = &status.dock;
+    bool holds_device = dock->first || dock->second;
 
-    if (docked > 0) {
-        if (dock->connected)
-            set_indication(1, IND_DOCK_CONNECTED);
-        else if (dock->first || dock->second)
-            set_indication(1, IND_DOCK_CHARGING);
-        else
-            set_indication(1, IND_CHARGING);
-    } else if (charging && device_status()->transport) {
-        set_indication(0, IND_CHARGING_LOW);
-    } else {
-        set_indication(0, IND_CHARGING);
+    *on_dock = false;
+    if (state->active) {
+        if (dock->active) {
+            *on_dock = true;
+            if (dock->connected)
+                return IND_DOCK_CONNECTED;
+            return holds_device ? IND_DOCK_CHARGING : IND_CHARGING;
+        }
+        return state->charging && state->transport ? IND_CHARGING_LOW : IND_CHARGING;
     }
-}
-
-static uint8_t update_charging(uint8_t active, uint8_t charging)
-{
-    uint8_t result = UINT8_MAX;
-
-    if (active) {
-        show_charging(status.dock.active, charging);
-        result = 0;
-    }
-    return result;
+    if (dock->active && dock->connected)
+        return IND_DOCK_CONNECTED;
+    if (dock->active && holds_device)
+        return IND_DOCK_LIGHTS;
+    return state->charging ? IND_IDLE : IND_UNSET;
 }
 
 static void update_dock(void)
 {
-    const DockState *dock = &status.dock;
-    uint8_t active = device_status()->active;
-    uint8_t charging = device_status()->charging;
+    bool on_dock;
+    IndicationMode mode = choose_indication(&status.dock, device_status(), &on_dock);
 
-    if (update_charging(active, charging) == 0)
-        return;
+    if (mode != IND_UNSET)
+        set_indication(on_dock, mode);
+}
 
-    if (dock->active && dock->connected) {
-        set_indication(0, IND_DOCK_CONNECTED);
-    } else if (dock->active && (dock->first || dock->second)) {
-        set_indication(0, IND_DOCK_LIGHTS);
-    } else if (charging) {
-        set_indication(0, IND_IDLE);
+/* Count the transition down. True while the display has to show it. */
+static bool advance_transition(void)
+{
+    if (status.transition.pending) {
+        if (!display_ready(DISPLAY_TRANSITION, status.transition.sequence))
+            return true;
+        status.transition.active = 1;
+        status.transition.pending = 0;
+        status.transition.until = ticks() + status.transition.duration;
     }
+    if (status.transition.active) {
+        if ((int32_t)(ticks() - status.transition.until) < 0)
+            return true;
+        status.transition.active = 0;
+        status.transition.locked = 0;
+    }
+    return false;
+}
+
+/* What the display shows when nothing overrides it. */
+static uint8_t choose_display(uint8_t mode, const DeviceStatus *state)
+{
+    if (mode == IND_DOCK_CONNECTED)
+        return DISPLAY_OFF;
+    if (dock_lights(mode))
+        return DISPLAY_DOCK;
+    if (profile_active(state))
+        return DISPLAY_PROFILE;
+    if (mode == IND_UNSET)
+        mode = state->extra;
+    return mode < IND_UNSET ? display_for_mode[mode] : DISPLAY_PROFILE;
 }
 
 static void update_display(void)
 {
-    const DeviceStatus *state = device_status();
-    uint8_t mode = status.mode;
-
     if (status.muted) {
         force_display(DISPLAY_OFF);
         return;
@@ -460,41 +477,11 @@ static void update_display(void)
         set_display(DISPLAY_CALIBRATION);
         return;
     }
-
-    if (status.transition.pending) {
-        if (!display_ready(DISPLAY_TRANSITION, status.transition.sequence)) {
-            force_display(DISPLAY_TRANSITION);
-            return;
-        }
-        status.transition.active = 1;
-        status.transition.pending = 0;
-        status.transition.until = ticks() + status.transition.duration;
-    }
-    if (status.transition.active) {
-        if ((int32_t)(ticks() - status.transition.until) < 0) {
-            force_display(DISPLAY_TRANSITION);
-            return;
-        }
-        status.transition.active = 0;
-        status.transition.locked = 0;
-    }
-
-    if (mode == IND_DOCK_CONNECTED) {
-        set_display(DISPLAY_OFF);
+    if (advance_transition()) {
+        force_display(DISPLAY_TRANSITION);
         return;
     }
-    if (dock_lights(mode)) {
-        set_display(DISPLAY_DOCK);
-        return;
-    }
-    if (profile_active(state)) {
-        status.transition.active = 0;
-        set_display(DISPLAY_PROFILE);
-    } else {
-        if (mode == IND_UNSET)
-            mode = state->extra;
-        set_display(mode < IND_UNSET ? display_for_mode[mode] : DISPLAY_PROFILE);
-    }
+    set_display(choose_display(status.mode, device_status()));
 }
 
 static void send_test_colors(void)
