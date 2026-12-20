@@ -13,11 +13,9 @@ int start_run(const DeviceStatus *s);
 int start_io(const DeviceStatus *s);
 void leave_run(const DeviceStatus *s);
 void leave_io(const DeviceStatus *s);
-void finish_boot(const DeviceStatus *s);
-void finish_factory(const DeviceStatus *s);
-void finish_sequence(const DeviceStatus *s);
-void finish_sleep(const DeviceStatus *s);
-void finish_ready(const DeviceStatus *s);
+void finish_silent(const DeviceStatus *s);
 void finish_run(const DeviceStatus *s);
+
+void silence_outputs(void);
 
 #endif

@@ -1,4 +1,5 @@
 #include "status.h"
+#include "actions.h"
 #include "display/indication.h"
 #include "protocol/output.h"
 #include "system/sleep.h"
@@ -31,8 +32,7 @@ void check_link(void)
     link_changed(s->mode, transport, previous, link);
     last_transport = s->transport;
     if (previous == LINK_CONNECTED && link != LINK_CONNECTED && link != LINK_UNSYNCED) {
-        clear_output();
-        play_pulse((Pulse){.type = 1});
+        silence_outputs();
     }
     if (previous != LINK_CONNECTED && link == LINK_CONNECTED) {
         play_pulse((Pulse){.type = 2});

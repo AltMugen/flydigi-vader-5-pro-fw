@@ -98,10 +98,16 @@ int start_run(const DeviceStatus *s)
     return 1;
 }
 
-void finish_sleep(const DeviceStatus *s)
+/* Stops the rumble the host asked for and the pulse that is playing. */
+void silence_outputs(void)
 {
     clear_output();
     play_pulse((Pulse){.type = 1});
+}
+
+void finish_silent(const DeviceStatus *s)
+{
+    silence_outputs();
 }
 
 void leave_io(const DeviceStatus *s)
@@ -109,30 +115,6 @@ void leave_io(const DeviceStatus *s)
     if (s->power == DEVICE_STANDBY)
         return;
     select_output(0);
-}
-
-void finish_factory(const DeviceStatus *s)
-{
-    clear_output();
-    play_pulse((Pulse){.type = 1});
-}
-
-void finish_boot(const DeviceStatus *s)
-{
-    clear_output();
-    play_pulse((Pulse){.type = 1});
-}
-
-void finish_sequence(const DeviceStatus *s)
-{
-    clear_output();
-    play_pulse((Pulse){.type = 1});
-}
-
-void finish_ready(const DeviceStatus *s)
-{
-    clear_output();
-    play_pulse((Pulse){.type = 1});
 }
 
 int start_io(const DeviceStatus *s)

@@ -13,11 +13,11 @@ typedef struct {
 /* A step left out is one the state does not need: nothing is called, and a
  * missing check passes. */
 static const Transition transitions[STATE_COUNT] = {
-    [STATE_BOOT] = {.prepare = prepare_boot, .start = start_boot, .finish = finish_boot},
-    [STATE_FACTORY] = {.start = start_factory, .finish = finish_factory},
-    [STATE_SEQUENCE] = {.finish = finish_sequence},
-    [STATE_SLEEP] = {.finish = finish_sleep},
-    [STATE_READY] = {.finish = finish_ready},
+    [STATE_BOOT] = {.prepare = prepare_boot, .start = start_boot, .finish = finish_silent},
+    [STATE_FACTORY] = {.start = start_factory, .finish = finish_silent},
+    [STATE_SEQUENCE] = {.finish = finish_silent},
+    [STATE_SLEEP] = {.finish = finish_silent},
+    [STATE_READY] = {.finish = finish_silent},
     [STATE_RUN] = {.start = start_run, .leave = leave_run, .finish = finish_run},
     [STATE_RUN_ALT] = {.start = start_run, .leave = leave_run, .finish = finish_run},
     [STATE_COMPANION] = {.start = start_io, .leave = leave_io, .finish = finish_run},
