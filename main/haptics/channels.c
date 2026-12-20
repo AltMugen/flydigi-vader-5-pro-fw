@@ -125,9 +125,8 @@ static HapticStatus set_trigger(Side side, TriggerMode mode, const uint8_t *data
     return HAPTIC_OK;
 }
 
-/* Not inlined: the emulator tests put their own in its place. */
-__attribute__((noinline)) static HapticStatus set_channel(Side side, bool grip, uint8_t mode,
-                                                          const uint8_t *data, uint8_t size)
+static HapticStatus set_channel(Side side, bool grip, uint8_t mode, const uint8_t *data,
+                                uint8_t size)
 {
     if (side >= SIDES)
         return HAPTIC_BAD_CHANNEL;

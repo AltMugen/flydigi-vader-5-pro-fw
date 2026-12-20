@@ -411,55 +411,88 @@ def check_motor_test(fw):
     print("Motor test gain, stream timeout, trigger sweep and grip ramps passed")
 
 
+def record_channel_effects(fw, calls, selected=lambda: 0):
+    """Records what the channels ask of the players, the stream and the grips.
+    selected gives what player_select() answers."""
+    def select(side, *values):
+        calls.append(("select", side, *values))
+        return selected()
+
+    fw.stub(sym("player_select"), select, 5)
+    fw.stub(sym("player_reset"), lambda side: calls.append(("reset", side)), 1)
+    fw.stub(sym("player_load"), lambda side, p: calls.append(("load", side, bytes(fw.cpu.mem_read(p, 10)))), 2)
+    fw.stub(sym("motor_stream_enable"), lambda side, on: calls.append(("stream", side, on)), 2)
+    fw.stub(sym("motor_stream_set_thresholds"), lambda *args: calls.append("thresholds"), 2)
+    fw.stub(sym("motor_stream_set_gains"), lambda *args: calls.append("refresh"), 4)
+    fw.stub(sym("grips_enable_rumble"), lambda side, on: calls.append(("rumble", side, on)), 2)
+
+
+def trigger_effect(side, mode, data):
+    """What a trigger asks of the others when it takes a mode."""
+    return {
+        0: [("reset", side), ("stream", side, 0)],
+        2: [("reset", side), ("stream", side, 0)],
+        3: [("reset", side), "thresholds", "refresh", ("stream", side, 1)],
+        4: [("select", side, *data[:4]), ("stream", side, 0)],
+    }[mode]
+
+
 def check_profiles(fw):
     load_grip, load_trigger = sym("load_grip"), sym("load_trigger")
-    channels = sym("channels")
-    custom_grip = channels + field("ChannelState.custom_grip")
-    custom_trigger = channels + field("ChannelState.custom_trigger")
-    overrides = channels + field("ChannelState.overrides")
+    triggers, effect_size = field("HapticProfile.triggers"), field("TriggerEffect")
+    grips, grip_size = field("HapticProfile.grips"), field("GripEffect")
+    presets, preset_size = field("HapticProfile.presets"), field("TriggerPreset")
     calls = []
+    record_channel_effects(fw, calls)
+    fw.call(sym("channels_init"))
 
-    def channel(side, is_grip, mode, data, size):
-        if is_grip:
-            calls.append((side, mode, fw.cpu.mem_read(data, 1)[0]))
-            return status
-        calls.append((side, mode, bytes(fw.cpu.mem_read(data, size))))
-        return 0
-
-    fw.stub(sym("set_channel"), channel, 5)
-    fw.stub(sym("refresh_stream_gains"), lambda: calls.append("refresh"), 0)
-    profile = bytes(range(32))
-    custom = bytes(range(32, 64))
-    fw.cpu.mem_write(BUFFER, profile)
-    fw.cpu.mem_write(overrides, custom)
+    # The profile's own effects: TRIGGER_EFFECT on the left, TRIGGER_WAVE on
+    # the right.
+    effects = {0: (4, bytes((1, 2, 3, 4))), 1: (2, bytes((9, 64, 33)))}
+    profile = bytearray(32)
+    profile[0] = 2
+    for side, (mode, data) in effects.items():
+        start = triggers + side * effect_size
+        profile[start] = mode
+        profile[start + 1:start + 1 + len(data)] = data
+    fw.cpu.mem_write(BUFFER, bytes(profile))
     for entry in (load_grip, load_trigger):
         fw.call(entry, 0, 0)
         fw.call(entry, 2, BUFFER)
         assert not calls
-    presets = {
+
+    preset_effects = {
         1: (2, bytes([0, 64, 1])),
         2: (4, bytes([1, 180, 0, 50])),
         3: (2, bytes([0, 64, 1])),
         4: (4, bytes([0, 180, 20, 1])),
     }
     for side in (0, 1):
-        for enabled, record in enumerate((profile, custom)):
-            fw.cpu.mem_write(custom_grip + side, bytes([enabled]))
-            fw.cpu.mem_write(custom_trigger + side, bytes([enabled]))
-            index = field("HapticProfile.grips") + side * field("GripEffect")
-            for status in (0, -1):
-                fw.call(load_grip, side, BUFFER)
-                assert calls.pop(0) == (side, record[index], record[index + 1])
-                assert calls == (["refresh"] if status == 0 else [])
-                calls.clear()
-            index = field("HapticProfile.triggers") + side * field("TriggerEffect")
-            effect = record[index], record[index + 1:index + field("TriggerEffect")]
-            for preset in range(6):
-                fw.cpu.mem_write(BUFFER + field("HapticProfile.presets") + side * field("TriggerPreset"), bytes([preset]))
-                fw.call(load_trigger, side, BUFFER)
-                expected = effect if enabled else presets.get(preset, effect)
-                assert calls == [(side, *expected), "refresh"]
-                calls.clear()
+        # GRIP_STREAM is not in this build, and there is no mode 3.
+        for mode in range(4):
+            fw.cpu.mem_write(BUFFER + grips + side * grip_size, bytes((mode, 70)))
+            fw.call(load_grip, side, BUFFER)
+            assert calls == ([("rumble", side, int(mode == 1)), "refresh"] if mode < 2 else [])
+            assert fw.call(sym("grip_mode"), side) == min(mode, 1)
+            calls.clear()
+        for preset in range(6):
+            fw.cpu.mem_write(BUFFER + presets + side * preset_size, bytes([preset]))
+            fw.call(load_trigger, side, BUFFER)
+            mode, data = preset_effects.get(preset, effects[side])
+            assert calls == trigger_effect(side, mode, data) + ["refresh"]
+            assert fw.call(sym("trigger_mode"), side) == mode
+            if mode == 2:
+                assert fw.call(sym("trigger_threshold"), side) == data[2]
+            calls.clear()
+        # A host's override plays instead of the profile and its preset.
+        fw.cpu.mem_write(BUFFER + 64, bytes((5, 6, 7, 8)))
+        assert fw.call(sym("override_channel_mode"), side, 4, BUFFER + 64, 4) == 0
+        calls.clear()
+        for preset in range(6):
+            fw.cpu.mem_write(BUFFER + presets + side * preset_size, bytes([preset]))
+            fw.call(load_trigger, side, BUFFER)
+            assert calls == trigger_effect(side, 4, bytes((5, 6, 7, 8))) + ["refresh"]
+            calls.clear()
     print("Grip levels, trigger presets and per-side overrides passed")
 
 
@@ -516,28 +549,17 @@ def check_motor_commands(fw):
 
 
 def check_overrides(fw):
-    channels = sym("channels")
-    custom_grip = channels + field("ChannelState.custom_grip")
-    custom_trigger = channels + field("ChannelState.custom_trigger")
-    overrides = channels + field("ChannelState.overrides")
-
-    def flags():
-        return bytes(fw.cpu.mem_read(custom_grip, 2)) + bytes(fw.cpu.mem_read(custom_trigger, 2))
-
+    triggers, effect_size = field("HapticProfile.triggers"), field("TriggerEffect")
+    grips, grip_size = field("HapticProfile.grips"), field("GripEffect")
     calls = []
+    refusal = 0
+    record_channel_effects(fw, calls, lambda: refusal)
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
-
-    def channel_set(side, is_grip, mode):
-        calls.append((side, is_grip, mode))
-        return result
-
-    fw.stub(sym("set_channel"), channel_set, 3)
-    fw.stub(sym("refresh_stream_gains"), lambda: None, 0)
-    # The profile plays mode 2 on the triggers and mode 1 on the grips.
+    # The profile plays TRIGGER_WAVE on the triggers and GRIP_WAVE on the grips.
     profile = bytearray(32)
     for side in (0, 1):
-        profile[field("HapticProfile.triggers") + side * field("TriggerEffect")] = 2
-        profile[field("HapticProfile.grips") + side * field("GripEffect")] = 1
+        profile[triggers + side * effect_size] = 2
+        profile[grips + side * grip_size] = 1
     fw.cpu.mem_write(BUFFER, bytes(profile))
     data = bytes(range(1, 14))
     fw.cpu.mem_write(BUFFER + 32, data)
@@ -545,45 +567,71 @@ def check_overrides(fw):
     def apply(channel, mode, size, address=BUFFER + 32):
         return fw.call(sym("override_channel_mode"), channel, mode, address, size)
 
+    def kept():
+        return bytes(fw.cpu.mem_read(fw.call(sym("haptic_overrides")), 32))
+
+    def reloaded(side):
+        """What the side plays when the profile is loaded again."""
+        calls.clear()
+        fw.call(sym("load_trigger"), side, BUFFER)
+        played = calls[:]
+        calls.clear()
+        return played
+
+    fw.call(sym("channels_init"))
+    unset = kept()
+    assert unset == bytes([2]) + bytes(31)
     for channel in range(256):
         if channel not in (0, 1, 2, 16, 17, 18):
             assert apply(channel, 0, 0) == 0xffffffff
     for group, mode, minimum in ((0, 3, 2), (0, 4, 4), (16, 2, 2)):
         for which, sides in enumerate(((0,), (1,), (0, 1))):
             channel = group | which
-            original = b"\xcc" * 32
-            fw.cpu.mem_write(overrides, original)
-            fw.cpu.mem_write(custom_grip, bytes(2))
-            fw.cpu.mem_write(custom_trigger, bytes(2))
-            result = -4
+            fw.call(sym("channels_init"))
+            calls.clear()
             assert apply(channel, 1, minimum) == 0xfffffffe
             assert apply(channel, mode, minimum - 1) == 0xfffffffd
             assert apply(channel, mode, minimum, 0) == 0xfffffffd
             assert not calls
-            assert apply(channel, mode, minimum) == 0xfffffffc
-            assert fw.cpu.mem_read(overrides, 32) == original
-            assert flags() == bytes(4)
+            if group:
+                # GRIP_STREAM is not in this build, so a grip override is
+                # never taken. Mode 0 loads the profile's grips again.
+                assert apply(channel, mode, minimum) == 0xfffffffc
+                assert not calls and kept() == unset
+                assert apply(channel, 0, 0) == 0
+                assert calls == [x for side in sides for x in (("rumble", side, 1), "refresh")]
+                assert kept() == unset
+                continue
+            if mode == 4:
+                # A refusal of player_select() goes back to the host, and the
+                # first side to refuse ends the command.
+                refusal = -3
+                assert apply(channel, mode, minimum) == 0xfffffffd
+                assert calls == [("select", sides[0], *data[:4])]
+                assert kept() == unset
+                assert reloaded(0) == trigger_effect(0, 2, b"") + ["refresh"]
+                refusal = 0
             calls.clear()
 
-            result = 0
-            expected = bytearray(original)
+            expected = bytearray(unset)
             for size in (minimum, 13, 0):
                 assert apply(channel, mode if size else 0, size) == 0
-                enabled = bytearray(4)
+                record = bytes([mode]) + data[:size] if size else b""
                 for side in sides:
-                    enabled[side + (0 if group else 2)] = int(size != 0)
-                    if group:
-                        start = field("HapticProfile.grips") + side * field("GripEffect")
-                    else:
-                        start = field("HapticProfile.triggers") + side * field("TriggerEffect")
-                    length = field("GripEffect") if group else field("TriggerEffect")
-                    record = bytes([mode]) + data[:size] if size else b""
-                    expected[start:start + length] = record[:length].ljust(length, b"\0")
-                assert fw.cpu.mem_read(overrides, 32) == expected
-                assert flags() == enabled
-                is_grip = int(group != 0)
-                playing = mode if size else (1 if group else 2)
-                assert calls == [(side, is_grip, playing) for side in sides]
+                    start = triggers + side * effect_size
+                    expected[start:start + effect_size] = record[:effect_size].ljust(effect_size, b"\0")
+                assert kept() == expected
+                if size:
+                    # The command is carried out as one, for every side it names.
+                    effects = [x for side in sides for x in trigger_effect(side, mode, data)]
+                    assert calls == effects + ["refresh"]
+                else:
+                    # Each side goes back to the profile on its own.
+                    assert calls == [x for side in sides for x in trigger_effect(side, 2, b"") + ["refresh"]]
+                for side in (0, 1):
+                    expect = mode if size and side in sides else 2
+                    assert fw.call(sym("trigger_mode"), side) == expect
+                    assert reloaded(side) == trigger_effect(side, expect, data) + ["refresh"]
                 calls.clear()
     print("Override validation, truncation and restoring selected motor channels passed")
 
