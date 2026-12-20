@@ -13,7 +13,7 @@ void pins_idle(void);
 void wake_pin_init(void);
 void arm_wake_pin(void);
 void enter_standby(void);
-/* Takes a PinState. Any other value leaves the pins as they are. */
-void set_pin_mode(uint8_t mode);
+/* A value past the enumeration leaves the pins as they are. */
+void set_pin_mode(PinState mode);
 
 #endif

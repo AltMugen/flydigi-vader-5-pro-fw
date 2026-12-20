@@ -106,7 +106,7 @@ void enter_standby(void)
     PWR_EnterSTANDBYMode();
 }
 
-void set_pin_mode(uint8_t mode)
+void set_pin_mode(PinState mode)
 {
     void (*modes[PIN_STATE_COUNT])(void) = {
         [PIN_STATE_SLEEP] = pins_sleep,

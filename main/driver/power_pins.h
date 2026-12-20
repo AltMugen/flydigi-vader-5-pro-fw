@@ -16,8 +16,8 @@ typedef enum {
     RADIO_POWER_LOW_HIGH = 3     /* Bluetooth and Switch outputs, power off */
 } RadioPower;
 
-/* Takes a RadioPower. Any other value acts as RADIO_POWER_LOW_HIGH. */
-void set_power_mode(uint8_t mode);
+/* A value past the enumeration acts as RADIO_POWER_LOW_HIGH. */
+void set_power_mode(RadioPower mode);
 void set_board_power(uint8_t enabled);
 void set_usb_route(uint8_t enabled);
 void pins_power_down(void);

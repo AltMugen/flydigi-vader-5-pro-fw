@@ -2,7 +2,7 @@
 #include "driver/board_pins.h"
 #include <stm32f10x_gpio.h>
 
-void set_power_mode(uint8_t mode)
+void set_power_mode(RadioPower mode)
 {
     switch (mode) {
         case RADIO_POWER_LOW_LOW:

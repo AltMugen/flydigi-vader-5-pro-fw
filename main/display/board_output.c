@@ -108,21 +108,17 @@ static void probe_output(OutputMode mode, uint8_t group, uint16_t attempts)
     finish_output(mode, group);
 }
 
-/* set_pin_mode() values. */
-enum { PINS_SLEEP, PINS_IDLE };
-
-/* What the pins are set to before the board is switched on for an output.
- * The power mode goes to set_power_mode(); what its two values mean to the
- * board is not known. */
+/* What the pins are set to before the board is switched on for an output. */
 static const struct {
-    uint8_t power_mode, pin_mode;
+    RadioPower power_mode;
+    PinState pin_mode;
 } output_setup[] = {
-    [OUTPUT_BLUETOOTH] = {3, PINS_IDLE},
-    [OUTPUT_BLUETOOTH_ALIAS] = {3, PINS_IDLE},
-    [OUTPUT_SWITCH] = {3, PINS_IDLE},
-    [OUTPUT_FLASHPLAY] = {0, PINS_IDLE},
-    [OUTPUT_WIRED] = {0, PINS_SLEEP},
-    [OUTPUT_SHUTDOWN] = {3, PINS_IDLE}, /* leaves the pins as they are */
+    [OUTPUT_BLUETOOTH] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE},
+    [OUTPUT_BLUETOOTH_ALIAS] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE},
+    [OUTPUT_SWITCH] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE},
+    [OUTPUT_FLASHPLAY] = {RADIO_POWER_LOW_LOW, PIN_STATE_IDLE},
+    [OUTPUT_WIRED] = {RADIO_POWER_LOW_LOW, PIN_STATE_SLEEP},
+    [OUTPUT_SHUTDOWN] = {RADIO_POWER_LOW_HIGH, PIN_STATE_IDLE}, /* leaves the pins as they are */
 };
 
 /* The group the board is told to select for an output other than OUTPUT_OFF. */
