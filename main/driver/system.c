@@ -1,6 +1,9 @@
 /* Boot on the 8 MHz oscillator. The SRAM clock routine switches to 144 MHz later. */
 #include <stm32f10x.h>
 
+/* How many times the ready flag of the crystal oscillator is polled. */
+#define HSE_START_ATTEMPTS 0xf00
+
 static void start_pll(void)
 {
     volatile uint32_t attempts = 0;
@@ -10,28 +13,26 @@ static void start_pll(void)
     do {
         ready = RCC->CR & RCC_CR_HSERDY;
         attempts++;
-    } while (!ready && attempts != 0xf00);
-    if (RCC->CR & RCC_CR_HSERDY)
-        ready = 1;
-    else
-        ready = 0;
-    if (ready == 1) {
-        FLASH->ACR |= FLASH_ACR_PRFTBE;
-        FLASH->ACR &= ~FLASH_ACR_LATENCY;
-        FLASH->ACR |= FLASH_ACR_LATENCY_2;
-        RCC->CFGR |= RCC_CFGR_HPRE_DIV1;
-        RCC->CFGR |= RCC_CFGR_PPRE2_DIV1;
-        RCC->CFGR |= RCC_CFGR_PPRE1_DIV2;
-        RCC->CFGR &= ~(RCC_CFGR_PLLSRC | RCC_CFGR_PLLXTPRE | RCC_CFGR_PLLMULL);
-        RCC->CFGR |= RCC_CFGR_PLLSRC_HSE | RCC_CFGR_PLLMULL9;
-        RCC->CR |= RCC_CR_PLLON;
-        while (!(RCC->CR & RCC_CR_PLLRDY)) {
-        }
+    } while (!ready && attempts != HSE_START_ATTEMPTS);
+    /* Without the crystal the controller stays on the internal oscillator. */
+    if (!(RCC->CR & RCC_CR_HSERDY))
+        return;
 
-        RCC->CFGR &= ~RCC_CFGR_SW;
-        RCC->CFGR |= RCC_CFGR_SW_PLL;
-        while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {
-        }
+    FLASH->ACR |= FLASH_ACR_PRFTBE;
+    FLASH->ACR &= ~FLASH_ACR_LATENCY;
+    FLASH->ACR |= FLASH_ACR_LATENCY_2;
+    RCC->CFGR |= RCC_CFGR_HPRE_DIV1;
+    RCC->CFGR |= RCC_CFGR_PPRE2_DIV1;
+    RCC->CFGR |= RCC_CFGR_PPRE1_DIV2;
+    RCC->CFGR &= ~(RCC_CFGR_PLLSRC | RCC_CFGR_PLLXTPRE | RCC_CFGR_PLLMULL);
+    RCC->CFGR |= RCC_CFGR_PLLSRC_HSE | RCC_CFGR_PLLMULL9;
+    RCC->CR |= RCC_CR_PLLON;
+    while (!(RCC->CR & RCC_CR_PLLRDY)) {
+    }
+
+    RCC->CFGR &= ~RCC_CFGR_SW;
+    RCC->CFGR |= RCC_CFGR_SW_PLL;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {
     }
 }
 
