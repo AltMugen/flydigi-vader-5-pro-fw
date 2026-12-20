@@ -30,8 +30,6 @@ void haptics_init(void)
     device_info();
     grip_stream = 0;
     bands_init();
-    tone_init(&tone_config);
-    tone_status();
     effects_init();
     rumble_init();
     memset(&overrides, 0, sizeof overrides);

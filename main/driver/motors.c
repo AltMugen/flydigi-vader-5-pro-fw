@@ -72,14 +72,6 @@ void stop_grips(void)
     drive_grips(0, 0);
 }
 
-void motor1_half(void) {}
-
-void motor1_full(void) {}
-
-void motor2_half(void) {}
-
-void motor2_full(void) {}
-
 void motor_stats(MotorStats *stats)
 {
     if (!stats)

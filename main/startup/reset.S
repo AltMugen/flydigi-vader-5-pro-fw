@@ -69,9 +69,7 @@ vectors:
     .word TIM5_IRQHandler
     unused 3
     .word TIM6_IRQHandler, TIM7_IRQHandler
-    .word DMA2_Channel1_IRQHandler
-    unused 2
-    .word DMA2_Channel4_5_IRQHandler
+    unused 4
     .space 8 * 4
     unused 3
 

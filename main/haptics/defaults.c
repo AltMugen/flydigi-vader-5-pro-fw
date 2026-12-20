@@ -1,8 +1,6 @@
 #include "channels.h"
 #include "engine.h"
 
-const ToneConfig tone_config = {1000, 160};
-
 const uint8_t trigger_filter[4] = {
     0,
     64,

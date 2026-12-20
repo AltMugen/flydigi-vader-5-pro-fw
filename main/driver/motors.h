@@ -20,10 +20,6 @@ uint8_t motors_busy(void);
 void stop_motors(void);
 void stop_triggers(void);
 void stop_grips(void);
-void motor1_half(void);
-void motor1_full(void);
-void motor2_half(void);
-void motor2_full(void);
 void motor_stats(MotorStats *stats);
 
 #endif

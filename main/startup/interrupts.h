@@ -23,7 +23,5 @@ void TIM6_IRQHandler(void);
 void TIM7_IRQHandler(void);
 void USART1_IRQHandler(void);
 void USART3_IRQHandler(void);
-void DMA2_Channel1_IRQHandler(void);
-void DMA2_Channel4_5_IRQHandler(void);
 
 #endif

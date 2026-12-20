@@ -3,15 +3,6 @@
 
 #include <stdint.h>
 
-enum { PWM_BUFFER_LENGTH = 160 };
-
-typedef struct {
-    uint16_t right[PWM_BUFFER_LENGTH];
-    uint16_t left[PWM_BUFFER_LENGTH];
-} PwmBuffers;
-
-extern PwmBuffers pwm_buffers;
-
 void pwm_tim1_init(uint32_t frequency);
 void pwm_tim4_init(uint32_t frequency);
 void pwm_stop(uint8_t channel);

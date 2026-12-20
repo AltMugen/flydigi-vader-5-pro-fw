@@ -3,7 +3,6 @@
 #include <stm32f10x_gpio.h>
 
 static RCC_ClocksTypeDef clocks;
-PwmBuffers pwm_buffers;
 
 static inline void pwm_base(TIM_TypeDef *timer, TIM_TimeBaseInitTypeDef *config, uint32_t frequency)
 {

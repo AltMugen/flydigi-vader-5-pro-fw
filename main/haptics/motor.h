@@ -39,13 +39,5 @@ uint8_t trigger_engaged(uint8_t side, uint8_t value);
 void reset_effect(uint8_t side);
 uint8_t render_effect(uint8_t lt, uint8_t rt, uint8_t *lt_out, uint8_t *rt_out, uint8_t *left_out,
                       uint8_t *right_out);
-typedef struct {
-    uint32_t sample_rate;
-    uint16_t length;
-} ToneConfig;
-
-extern const ToneConfig tone_config;
-int tone_init(const ToneConfig *config);
-int tone_status(void);
 
 #endif

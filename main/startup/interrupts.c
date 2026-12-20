@@ -1,7 +1,5 @@
 #include "interrupts.h"
-#include "driver/motors.h"
 #include "usb/hardware.h"
-#include <stm32f10x_dma.h>
 #include <stm32f10x_exti.h>
 
 void NMI_Handler(void) {}
@@ -64,28 +62,4 @@ void USB_LP_CAN1_RX0_IRQHandler(void)
 void USBWakeUp_IRQHandler(void)
 {
     EXTI_ClearITPendingBit(EXTI_Line18);
-}
-
-void DMA2_Channel1_IRQHandler(void)
-{
-    if (DMA_GetITStatus(DMA2_IT_HT1)) {
-        DMA_ClearITPendingBit(DMA2_IT_HT1);
-        motor1_half();
-    }
-    if (DMA_GetITStatus(DMA2_IT_TC1)) {
-        DMA_ClearITPendingBit(DMA2_IT_TC1);
-        motor1_full();
-    }
-}
-
-void DMA2_Channel4_5_IRQHandler(void)
-{
-    if (DMA_GetITStatus(DMA2_IT_HT4)) {
-        DMA_ClearITPendingBit(DMA2_IT_HT4);
-        motor2_half();
-    }
-    if (DMA_GetITStatus(DMA2_IT_TC4)) {
-        DMA_ClearITPendingBit(DMA2_IT_TC4);
-        motor2_full();
-    }
 }
