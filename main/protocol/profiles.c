@@ -5,6 +5,7 @@
 #include "mapping/format.h"
 #include "profile/current.h"
 #include "protocol/command.h"
+#include "protocol/profile_upload.h"
 #include "protocol/transport.h"
 #include "system/change_queue.h"
 #include "system/modes.h"
@@ -39,12 +40,6 @@ typedef enum {
  * each slot's mapping and the CRC16 of the global settings. */
 enum { CHECKSUM_LIST_SIZE = 1 + 2 * SLOT_COUNT + 2 };
 
-/* What set_snapshot() is told to wait before a committed block goes to flash. */
-enum { SAVE_DELAY = 10000 };
-
-/* 7.2.2.8 keeps the zero-initialized transfer buffers above the stack. */
-#define PROFILE_BUFFER __attribute__((section(".profiles")))
-
 /* A3 caches one block by kind. The slot in each reply is read live, so a
  * slot change can label later pages of the old block with the new slot.
  * refresh() fills it; kind and size mean something only while valid is set. */
@@ -56,23 +51,6 @@ typedef struct {
 } ReadCache;
 
 static PROFILE_BUFFER ReadCache read_cache;
-
-typedef enum { UPLOAD_IDLE, UPLOAD_FULL, UPLOAD_DELTA } UploadMode;
-
-/* The A4 transfer in progress. Full uploads can arrive out of order. In delta
- * mode the buffer starts with the current mapping, then each splice edits it
- * in place. A begin sets every field; the others mean something only while
- * mode is not UPLOAD_IDLE. */
-typedef struct {
-    uint8_t data[MAPPING_CAPACITY];
-    UploadMode mode;
-    CurrentRecord kind;
-    uint16_t used; /* full: the highest byte written so far; delta: the current length */
-    uint16_t expected_size;
-    uint32_t expected_crc;
-} Upload;
-
-static PROFILE_BUFFER Upload upload;
 
 /* Set by notify_mapping(), cleared when send_mapping_notice() posts the list. */
 static PROFILE_BUFFER bool notice_pending;
@@ -120,20 +98,13 @@ static ProfileReply *start_reply(uint8_t *frame, uint8_t command, uint8_t op, Re
     return reply;
 }
 
-static void profile_ack(WriteOp op, ReplyStatus status, uint8_t kind, uint16_t size, uint32_t crc,
-                        uint8_t *reply)
-{
-    ProfileReply *ack = start_reply(reply, PROFILE_WRITE, op, status, kind, size);
-    ack->sum.crc = crc;
-    finish_frame(reply);
-}
-
-/* Drops the transfer in progress and tells the host why. */
-static int fail_upload(WriteOp op, ReplyStatus status, uint8_t kind, uint16_t size, uint32_t crc,
+/* Answers PROFILE_WRITE with what the upload holds. */
+static int write_reply(WriteOp op, ReplyStatus status, uint8_t kind, BlockDigest held,
                        uint8_t *reply)
 {
-    upload.mode = UPLOAD_IDLE;
-    profile_ack(op, status, kind, size, crc, reply);
+    ProfileReply *ack = start_reply(reply, PROFILE_WRITE, op, status, kind, held.size);
+    ack->sum.crc = held.crc;
+    finish_frame(reply);
     return REPORT_SIZE;
 }
 
@@ -216,12 +187,6 @@ static int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_
     return reply_data(PROFILE_SELECT, checksums, sizeof(checksums), reply);
 }
 
-static bool valid_transfer(uint8_t kind, unsigned length)
-{
-    return (kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING) && length &&
-           length <= sizeof(upload.data);
-}
-
 /* The PROFILE_WRITE payloads, one per operation. Each starts with the
  * operation byte. */
 typedef struct __attribute__((packed)) {
@@ -267,88 +232,39 @@ _Static_assert(sizeof(BeginRequest) == 8 && sizeof(ChunkRequest) == 4 &&
                    sizeof(CommitRequest) == 7,
                "profile write requests");
 
-/* Starts a transfer that sends the whole block in chunks. */
 static int begin_upload(const BeginRequest *request, uint8_t *reply)
 {
-    unsigned length = request->size;
-    uint32_t crc = request->crc;
     uint8_t kind = request->kind;
-    if (!valid_transfer(kind, length))
-        return fail_upload(BEGIN, REPLY_BAD_VALUE, kind, 0, 0, reply);
-    upload.mode = UPLOAD_FULL;
-    upload.kind = kind;
-    upload.used = 0;
-    upload.expected_size = length;
-    upload.expected_crc = crc;
-    memset(upload.data, 0, length);
-    trace_log("mbx U A4full r%u len=%u", kind, length);
-    profile_ack(BEGIN, REPLY_OK, kind, length, crc, reply);
-    return REPORT_SIZE;
+    BlockDigest expected = {request->size, request->crc};
+    if (!profile_upload_begin(kind, expected))
+        return write_reply(BEGIN, REPLY_BAD_VALUE, kind, (BlockDigest){0}, reply);
+    trace_log("mbx U A4full r%u len=%u", kind, expected.size);
+    return write_reply(BEGIN, REPLY_OK, kind, expected, reply);
 }
 
-/* Chunks may come in any order. A count larger than the payload is cut to
- * what arrived. */
+/* A count larger than the payload is cut to what arrived. */
 static int write_chunk(const ChunkRequest *request, uint8_t size, uint8_t *reply)
 {
-    uint16_t offset = request->offset;
     uint8_t available = size - sizeof(ChunkRequest);
     uint8_t count = request->count < available ? request->count : available;
-    if ((unsigned)offset + count > upload.expected_size ||
-        (unsigned)offset + count > sizeof(upload.data))
-        return fail_upload(WRITE, REPLY_BAD_LENGTH, upload.kind, upload.used, 0, reply);
-    if (count)
-        memcpy(upload.data + offset, request->bytes, count);
-    uint16_t end = offset + count;
-    if (end > upload.used)
-        upload.used = end;
-    profile_ack(WRITE, REPLY_OK, upload.kind, upload.used, 0, reply);
-    return REPORT_SIZE;
+    bool written = profile_upload_write(request->offset, request->bytes, count);
+    const Upload *upload = profile_upload();
+    return write_reply(WRITE, written ? REPLY_OK : REPLY_BAD_LENGTH, upload->kind,
+                       (BlockDigest){upload->used, 0}, reply);
 }
 
-/* Starts a transfer that edits the current mapping in place. The host names
- * the size and CRC of the block it started from, and the transfer is turned
- * down when the controller holds something else. */
+/* Answers with the size and CRC of the block the controller holds, also when
+ * it turns the transfer down because they are not the ones the host named. */
 static int begin_delta(const DeltaRequest *request, uint8_t *reply)
 {
     uint8_t kind = request->kind;
-    uint16_t base_size = request->base_size;
-    uint32_t base_crc = request->base_crc;
-    uint16_t length = request->size;
-    uint32_t crc = request->crc;
-    if (kind != CURRENT_MAPPING || !length || length > sizeof(upload.data))
-        return fail_upload(BEGIN_DELTA, REPLY_BAD_VALUE, kind, 0, 0, reply);
-    uint16_t current = get_snapshot(kind, upload.data, sizeof(upload.data));
-    uint32_t actual = crc32(upload.data, current);
-    if (!current || base_size != current || base_crc != actual)
-        return fail_upload(BEGIN_DELTA, REPLY_BAD_VALUE, kind, current, actual, reply);
-    upload.mode = UPLOAD_DELTA;
-    upload.kind = kind;
-    upload.used = base_size;
-    upload.expected_size = length;
-    upload.expected_crc = crc;
-    trace_log("mbx U A4delta r%u %u>%u", kind, base_size, length);
-    profile_ack(BEGIN_DELTA, REPLY_OK, kind, base_size, base_crc, reply);
-    return REPORT_SIZE;
-}
-
-/* Puts count new bytes in place of remove bytes at offset, in a buffer that
- * holds *used bytes, and moves the tail to fit. Returns false and changes
- * nothing when the cut reaches past the end or the result is over capacity. */
-static bool splice_bytes(uint8_t *buffer, uint16_t *used, uint16_t capacity, uint16_t offset,
-                         uint16_t remove, const uint8_t *insert, uint8_t count)
-{
-    if (offset > *used || remove > (uint16_t)(*used - offset))
-        return false;
-    uint16_t length = *used - remove + count;
-    if (length > capacity)
-        return false;
-    uint16_t from = offset + remove;
-    uint16_t to = offset + count;
-    memmove(buffer + to, buffer + from, *used - from);
-    if (count)
-        memcpy(buffer + offset, insert, count);
-    *used = length;
-    return true;
+    BlockDigest base = {request->base_size, request->base_crc};
+    BlockDigest expected = {request->size, request->crc};
+    BlockDigest held;
+    if (!profile_upload_begin_delta(kind, base, expected, &held))
+        return write_reply(BEGIN_DELTA, REPLY_BAD_VALUE, kind, held, reply);
+    trace_log("mbx U A4delta r%u %u>%u", kind, base.size, expected.size);
+    return write_reply(BEGIN_DELTA, REPLY_OK, kind, held, reply);
 }
 
 /* A count larger than the payload is cut to what arrived, as in a chunk. */
@@ -356,39 +272,33 @@ static int splice(const SpliceRequest *request, uint8_t size, uint8_t *reply)
 {
     uint8_t available = size - sizeof(SpliceRequest);
     uint8_t count = request->count < available ? request->count : available;
-    if (!splice_bytes(upload.data, &upload.used, sizeof(upload.data), request->offset,
-                      request->remove, request->bytes, count))
-        return fail_upload(SPLICE, REPLY_BAD_LENGTH, upload.kind, upload.used, 0, reply);
+    bool spliced = profile_upload_splice(request->offset, request->remove, request->bytes, count);
+    const Upload *upload = profile_upload();
+    if (!spliced)
+        return write_reply(SPLICE, REPLY_BAD_LENGTH, upload->kind, (BlockDigest){upload->used, 0},
+                           reply);
     ProfileReply *ack =
-        start_reply(reply, PROFILE_WRITE, SPLICE, REPLY_OK, upload.kind, upload.used);
+        start_reply(reply, PROFILE_WRITE, SPLICE, REPLY_OK, upload->kind, upload->used);
     ack->sum.offset = request->offset;
     finish_frame(reply);
     return REPORT_SIZE;
 }
 
-/* The host repeats the size and CRC it announced. The block is applied only
- * when they also match what the buffer holds now. */
+/* Answers with the size and CRC of what the buffer holds, also when they are
+ * not the ones the host announced and the commit is turned down. */
 static int commit_upload(const CommitRequest *request, uint8_t *reply)
 {
-    uint16_t length = request->size;
-    uint32_t crc = request->crc;
-    uint32_t actual = crc32(upload.data, upload.used);
-    uint8_t kind = upload.kind;
-    if (length != upload.expected_size || crc != upload.expected_crc || length != upload.used ||
-        crc != actual)
-        return fail_upload(COMMIT, REPLY_FAILED, kind, upload.used, actual, reply);
-    if (set_snapshot(kind, upload.data, length, SAVE_DELAY))
-        return fail_upload(COMMIT, REPLY_FAILED, kind, upload.used, actual, reply);
-    upload.mode = UPLOAD_IDLE;
-    profile_ack(COMMIT, REPLY_OK, kind, length, crc, reply);
-    return REPORT_SIZE;
+    BlockDigest announced = {request->size, request->crc};
+    BlockDigest held;
+    bool applied = profile_upload_commit(announced, &held);
+    return write_reply(COMMIT, applied ? REPLY_OK : REPLY_FAILED, profile_upload()->kind, held,
+                       reply);
 }
 
 static int abort_upload(uint8_t *reply)
 {
-    upload.mode = UPLOAD_IDLE;
-    profile_ack(ABORT, REPLY_OK, 0, 0, 0, reply);
-    return REPORT_SIZE;
+    profile_upload_abort();
+    return write_reply(ABORT, REPLY_OK, 0, (BlockDigest){0}, reply);
 }
 
 /* Every operation has one payload size or a smallest one, and a chunk, a
@@ -396,13 +306,14 @@ static int abort_upload(uint8_t *reply)
  * not fit is answered as a bad length and leaves the transfer as it was. */
 static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
+    UploadMode mode = profile_upload()->mode;
     switch (size ? data[0] : NO_OPERATION) {
         case BEGIN:
             if (size == sizeof(BeginRequest))
                 return begin_upload((const BeginRequest *)data, reply);
             break;
         case WRITE:
-            if (upload.mode == UPLOAD_FULL && size >= sizeof(ChunkRequest))
+            if (mode == UPLOAD_FULL && size >= sizeof(ChunkRequest))
                 return write_chunk((const ChunkRequest *)data, size, reply);
             break;
         case BEGIN_DELTA:
@@ -410,12 +321,11 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
                 return begin_delta((const DeltaRequest *)data, reply);
             break;
         case SPLICE:
-            if (upload.mode == UPLOAD_DELTA && size >= sizeof(SpliceRequest))
+            if (mode == UPLOAD_DELTA && size >= sizeof(SpliceRequest))
                 return splice((const SpliceRequest *)data, size, reply);
             break;
         case COMMIT:
-            if ((upload.mode == UPLOAD_FULL || upload.mode == UPLOAD_DELTA) &&
-                size == sizeof(CommitRequest))
+            if ((mode == UPLOAD_FULL || mode == UPLOAD_DELTA) && size == sizeof(CommitRequest))
                 return commit_upload((const CommitRequest *)data, reply);
             break;
         case ABORT:
