@@ -18,7 +18,7 @@ static volatile uint8_t started;
 
 static uint8_t scale(uint8_t level, uint8_t gain)
 {
-    int value = (uint32_t)level * gain;
+    uint32_t value = (uint32_t)level * gain;
     return value >= (256u << 6) ? 255 : (uint8_t)(value >> 6);
 }
 

@@ -73,9 +73,14 @@ $(OUT)/easyflash/ef_env.o: $(EF_DIR)/src/ef_env.c Makefile
 $(OUT)/driver/pll.o: CC := $(MH_CC)
 $(OUT)/driver/pll.o: OPT := -O1
 
+# Warnings are errors in this project's sources. The libraries build with
+# their own. Most unused parameters belong to handlers that share a table's
+# signature, so that warning stays off.
+WARNINGS := -Wextra -Wmissing-prototypes -Wno-unused-parameter -Werror
+
 $(OUT)/%.o: %.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
 
 $(OUT)/%.o: %.S Makefile
 	@mkdir -p $(@D)
@@ -86,3 +91,11 @@ $(OUT)/%.o: %.S Makefile
 .PHONY: check
 check: $(BIN)
 	@set -e; for test in tests/test_*.py; do $(PYTHON) -B "$$test" "$(ELF)"; done
+
+# GCC's static analyzer over this project's sources. The PLL helper builds
+# with another compiler and is left out.
+.PHONY: lint
+lint:
+	@set -e; for source in $(filter-out driver/pll.c,$(filter %.c,$(SOURCES))); do \
+		$(CC) $(CFLAGS) $(WARNINGS) -Istorage -I$(EF_DIR)/inc -fanalyzer -c $$source -o /dev/null; \
+	done
