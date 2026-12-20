@@ -224,7 +224,7 @@ def check_trace(fw):
 
 
 def check_transfer(fw):
-    buffer, start, retry, abort, commit = range(sym("blob_buffer"), sym("release_blob"), 4)
+    buffer, start, retry, abort, commit = (sym("transfer_" + name) for name in ("buffer", "start", "retry", "abort", "commit"))
     active, poll, tick = sym("transfer_active"), sym("transfer_poll"), sym("transfer_tick")
     payload = bytes(range(256)) * 4
     data = fw.call(buffer, BUFFER)

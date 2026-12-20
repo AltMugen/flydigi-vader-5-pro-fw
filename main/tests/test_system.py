@@ -172,8 +172,8 @@ def check_commands(fw):
     assert run(4, 5) == [(128, bytes(9) + b"\1\0", 0)]
     for i in range(50):
         assert not run(4, 5)
-    fw.call(sym("set_test_mode"), 1)
-    assert fw.call(sym("test_mode")) == 1
+    fw.call(sym("set_dry_run"), 1)
+    assert fw.call(sym("dry_run")) == 1
     for cmd in (0x31, 0x3f):
         # A dry run only traces the request, and traces a repeated one once.
         assert not run(cmd, 1) and traces

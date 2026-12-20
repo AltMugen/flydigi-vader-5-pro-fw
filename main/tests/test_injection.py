@@ -23,7 +23,7 @@ def inject(fw, group, operation, payload=b"", capacity=0):
 
 def check_commands(fw):
     events, commands, pulses = [], [], []
-    fw.stub(sym("test_command"), lambda cmd, ptr, n: commands.append((cmd, fw.cpu.mem_read(ptr, n))) or 0, 3)
+    fw.stub(sym("output_command"), lambda cmd, ptr, n: commands.append((cmd, fw.cpu.mem_read(ptr, n))), 3)
     fw.stub(sym("trace_log"), lambda: None, 0)
     fw.stub(sym("play_pulse"), lambda *words: pulses.append(struct.pack("<3I", *words)), 3)
     assert fw.call(sym("inject"), 8, 1, BUFFER, 2, PACKET, 0, 0) == INVALID

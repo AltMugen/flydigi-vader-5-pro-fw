@@ -417,8 +417,8 @@ def check_reserved(fw):
             assert fw.cpu.mem_read(BUFFER, 1) == bytes([size])
             assert fw.cpu.mem_read(PACKET, 9) == bytes(size) + b"!" * (9 - size)
     for enabled in (0, 1, 2, 255, 0):
-        fw.call(sym("set_test_mode"), enabled)
-        assert fw.call(sym("test_mode")) == bool(enabled)
+        fw.call(sym("set_dry_run"), enabled)
+        assert fw.call(sym("dry_run")) == bool(enabled)
     print("Optional diagnostic groups and dry-run mode flag passed")
 
 

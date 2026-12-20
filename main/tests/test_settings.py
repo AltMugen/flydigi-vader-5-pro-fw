@@ -133,12 +133,12 @@ def check_queries(fw):
             assert fw.cpu.mem_read(transfer, len(expected)) == expected
         assert not events
 
-    fw.stub(sym("blob_buffer"), buffer, 1)
-    fw.stub(sym("start_blob"), start, 3)
+    fw.stub(sym("transfer_buffer"), buffer, 1)
+    fw.stub(sym("transfer_start"), start, 3)
     fw.stub(sym("trace_log"), lambda fmt, *args: events.append(args), 4)
-    fw.stub(sym("commit_blob"), lambda key: 0 if key == 1 else 1, 1)
-    fw.stub(sym("abort_blob"), lambda key: 0 if key == 2 else 1, 1)
-    fw.stub(sym("retry_blob"), lambda key, index: 0 if (key, index) == (3, 0x1245) else 1, 2)
+    fw.stub(sym("transfer_commit"), lambda key: 0 if key == 1 else 1, 1)
+    fw.stub(sym("transfer_abort"), lambda key: 0 if key == 2 else 1, 1)
+    fw.stub(sym("transfer_retry"), lambda key, index: 0 if (key, index) == (3, 0x1245) else 1, 2)
 
     for op in range(256):
         if op in opcodes:
@@ -200,7 +200,7 @@ def check_record_updates(fw):
     fw.stub(sym("startup_stage"), lambda: stage, 0)
     fw.stub(sym("notify_mapping"), lambda: events.append("mapping"), 0)
     fw.stub(sym("signal_connected"), lambda: events.append("connected"), 0)
-    fw.stub(sym("release_blob"), lambda data: events.append(("release", data)), 1)
+    fw.stub(sym("release_buffer"), lambda data: events.append(("release", data)), 1)
     fw.stub(sym("set_lighting"), lambda data, size: events.append(("lights", data, size)), 2)
     fw.stub(sym("post_link_ready"), lambda: events.append("ready"), 0)
     fw.stub(sym("cache_replace"), lambda data, size: events.append(("cache", data, size)), 2)

@@ -50,9 +50,9 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
     if (op == 0x80) {
         if (!size)
             return INVALID;
-        set_test_mode(data[0]);
+        set_dry_run(data[0]);
         if (capacity) {
-            out[0] = test_mode();
+            out[0] = dry_run();
             *written = 1;
         }
         return 0;
@@ -64,11 +64,12 @@ static uint8_t inject_event(uint8_t op, const uint8_t *data, uint8_t size, uint8
         if ((uint8_t)(size - 2) < length)
             return INVALID;
         uint8_t cmd = data[0];
-        if ((cmd == 0x31 || cmd == 0x3f) && !test_mode()) {
+        if ((cmd == 0x31 || cmd == 0x3f) && !dry_run()) {
             trace_log("mbx L RxReject c%02X dry0", cmd);
             return INVALID;
         }
-        return test_command(cmd, data + 2, length);
+        output_command(cmd, data + 2, length);
+        return 0;
     }
     if (size < 2)
         return INVALID;

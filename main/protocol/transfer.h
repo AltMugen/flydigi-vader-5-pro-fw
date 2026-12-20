@@ -3,13 +3,6 @@
 
 #include <stdint.h>
 
-uint8_t *blob_buffer(uint16_t *capacity);
-uint8_t start_blob(uint16_t size, uint8_t *id, uint16_t *chunks);
-uint8_t retry_blob(uint8_t id, uint16_t chunk);
-uint8_t abort_blob(uint8_t id);
-uint8_t commit_blob(uint8_t id);
-void release_blob(const void *data);
-
 uint8_t *transfer_buffer(uint16_t *capacity);
 uint8_t transfer_start(uint16_t size, uint8_t *id, uint16_t *chunks);
 uint8_t transfer_retry(uint8_t id, uint16_t chunk);

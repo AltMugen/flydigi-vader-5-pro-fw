@@ -227,7 +227,7 @@ static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t c
 {
     uint8_t id = 0;
     uint16_t chunks = 0;
-    if (capacity < 5 || !size || start_blob(size, &id, &chunks))
+    if (capacity < 5 || !size || transfer_start(size, &id, &chunks))
         return 0xff;
     out[0] = id;
     out[1] = chunks;
@@ -554,7 +554,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
         case KEY_MAPPING ... KEY_LIGHTING - 1:
             if (data && size) {
                 cache_replace(data, size);
-                release_blob(data);
+                release_buffer(data);
             }
             enqueue_active_mapping();
             cache_schedule(cache_slot(), delay);
@@ -562,7 +562,7 @@ void update_record(uint8_t key, const void *data, uint16_t size, uint16_t delay)
         case KEY_LIGHTING ... KEY_SLOT - 1:
             set_lighting(data, size);
             post_link_ready();
-            release_blob(data);
+            release_buffer(data);
             if (delay != NO_SAVE)
                 schedule_write(key, data, size, delay);
             break;
@@ -1265,7 +1265,7 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size, uint8_t 
             uint16_t limit = 0;
             if (request[3] < 3)
                 return 0xfd;
-            uint8_t *data = blob_buffer(&limit);
+            uint8_t *data = transfer_buffer(&limit);
             if (!data)
                 return 0xff;
             uint8_t key = request[6];
@@ -1275,19 +1275,19 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size, uint8_t 
         case 0x42:
             if (!has_record_key(request))
                 return 0xfd;
-            return commit_blob(request[6]) ? 0xff : 0;
+            return transfer_commit(request[6]) ? 0xff : 0;
         case 0x43:
             if (!has_record_key(request))
                 return 0xfd;
-            return abort_blob(request[6]) ? 0xff : 0;
+            return transfer_abort(request[6]) ? 0xff : 0;
         case 0x44:
             if (request[3] < 5)
                 return 0xfd;
-            return retry_blob(request[6], request[7] | request[8] << 8) ? 0xff : 0;
+            return transfer_retry(request[6], request[7] | request[8] << 8) ? 0xff : 0;
         case 0x46: {
             uint16_t limit = 0;
             if (has_record_key(request)) {
-                uint8_t *data = blob_buffer(&limit);
+                uint8_t *data = transfer_buffer(&limit);
                 if (!data)
                     return 0xff;
                 uint8_t key = request[6];
@@ -1300,7 +1300,7 @@ uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size, uint8_t 
             uint16_t limit = 0;
             if (!has_record_key(request))
                 return 0xfd;
-            uint8_t *data = blob_buffer(&limit);
+            uint8_t *data = transfer_buffer(&limit);
             if (!data)
                 return 0xff;
             uint8_t key = request[6];
