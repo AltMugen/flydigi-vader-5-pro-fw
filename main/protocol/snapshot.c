@@ -39,8 +39,8 @@ enum {
     SNAPSHOT_KEYBOARD = 0x20
 };
 
-/* The sizes of the snapshots that are put together from other reports. */
-enum { LONG_SNAPSHOT = 24, SHORT_SNAPSHOT = 8 };
+/* The sizes of the snapshots that have no struct here. */
+enum { HAPTICS_SNAPSHOT = 24, RESERVED_SNAPSHOT = 8 };
 
 /* The snapshots as the host reads them. Multi-byte fields are little-endian,
  * and a counter wider than its field is cut to the field. */
@@ -82,6 +82,13 @@ typedef struct __attribute__((packed)) {
     uint8_t reserved[2];
 } PowerSnapshot;
 _Static_assert(sizeof(PowerSnapshot) == 8, "PowerSnapshot size");
+
+typedef struct {
+    uint8_t reserved[2];
+    LegacyFeedback feedback;
+    uint8_t reserved2[2];
+} FeedbackSnapshot;
+_Static_assert(sizeof(FeedbackSnapshot) == 8, "FeedbackSnapshot size");
 
 typedef struct __attribute__((packed)) {
     uint8_t cable, cable_transport, active;
@@ -156,7 +163,7 @@ static CompanionSnapshot companion_snapshot(const Inputs *inputs)
 
 static uint8_t read_haptics(uint8_t *out, uint8_t capacity)
 {
-    if (capacity < LONG_SNAPSHOT)
+    if (capacity < HAPTICS_SNAPSHOT)
         return 0;
     return haptics_report(out);
 }
@@ -284,10 +291,10 @@ static uint8_t read_inputs(uint8_t *out, uint8_t capacity)
 
 static uint8_t read_reserved(uint8_t *out, uint8_t capacity)
 {
-    if (capacity < SHORT_SNAPSHOT)
+    if (capacity < RESERVED_SNAPSHOT)
         return 0;
-    memset(out, 0, SHORT_SNAPSHOT);
-    return SHORT_SNAPSHOT;
+    memset(out, 0, RESERVED_SNAPSHOT);
+    return RESERVED_SNAPSHOT;
 }
 
 static uint8_t read_dock_stats(uint8_t *out, uint8_t capacity)
@@ -364,23 +371,19 @@ static uint8_t read_transport(uint8_t *out, uint8_t capacity)
 /* The motor feedback of the legacy reports, between two reserved pairs. */
 static uint8_t read_feedback(uint8_t *out, uint8_t capacity)
 {
-    if (capacity < SHORT_SNAPSHOT)
+    FeedbackSnapshot s = {.feedback = legacy_reports()->feedback};
+    if (capacity < sizeof s)
         return 0;
-    memset(out, 0, SHORT_SNAPSHOT);
-    read_legacy_feedback(out + 2, 4);
-    return SHORT_SNAPSHOT;
+    memcpy(out, &s, sizeof s);
+    return sizeof s;
 }
 
-/* The three legacy reports one after another: 12, 4 and 8 bytes. */
 static uint8_t read_legacy(uint8_t *out, uint8_t capacity)
 {
-    if (capacity < LONG_SNAPSHOT)
+    if (capacity < sizeof(LegacyReports))
         return 0;
-    memset(out, 0, LONG_SNAPSHOT);
-    read_legacy_controls(out, 12);
-    read_legacy_feedback(out + 12, 4);
-    read_legacy_keyboard(out + 16, 8);
-    return LONG_SNAPSHOT;
+    memcpy(out, legacy_reports(), sizeof(LegacyReports));
+    return sizeof(LegacyReports);
 }
 
 typedef uint8_t Snapshot(uint8_t *out, uint8_t capacity);
