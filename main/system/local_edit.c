@@ -2,6 +2,7 @@
 #include "settings.h"
 #include "base/trace.h"
 #include "haptics/pulse.h"
+#include "mapping/edit.h"
 #include "mapping/mapping.h"
 #include "mapping/xmul.h"
 #include "protocol/profiles.h"
@@ -21,6 +22,13 @@ void local_edit_init(void)
     memset(saved_targets, 0xff, sizeof(saved_targets));
 }
 
+/* The part of the mapping record an edit works on: what follows the header,
+ * how many bytes of it are used and how many it may grow to. */
+typedef struct {
+    uint8_t *data;
+    unsigned size, limit;
+} MappingPatch;
+
 static bool patch_ok(int rc)
 {
     if (rc) {
@@ -30,25 +38,113 @@ static bool patch_ok(int rc)
     return true;
 }
 
-static int edit_button(uint8_t *data, unsigned *size, unsigned limit, uint8_t source,
-                       uint8_t target)
+static bool edit_button(MappingPatch *patch, uint8_t source, uint8_t target)
 {
     trace_log("mbx F MpSimpleReq %u>%u", source, target);
-    int rc = xmul_set_button(data, size, limit, source, target, 0);
+    int rc = xmul_set_button(patch->data, &patch->size, patch->limit, source, target, 0);
     if (rc)
-        return rc;
+        return patch_ok(rc);
     trace_log("mbx F MpSimple %u>%u", source, target);
     if (source >= STANDARD_KEYS && source < LOCAL_KEYS)
         saved_targets[source - STANDARD_KEYS] = target;
-    return 0;
+    return true;
 }
 
-static int check_turbo_binding(Binding binding, uint8_t source)
+/* Binds the source to the button as a turbo, or as a plain button again. */
+static bool set_turbo(MappingPatch *patch, uint8_t source, uint8_t button, bool on)
 {
-    if (binding == BINDING_TURBO)
-        return 0;
-    trace_log("mbx F MpTurboSkip s%u k%d", source, binding);
-    return -1;
+    int rc;
+    if (on)
+        rc = xmul_set_turbo(patch->data, &patch->size, patch->limit, source, button);
+    else
+        rc = xmul_set_button(patch->data, &patch->size, patch->limit, source, button, 0);
+    if (!rc)
+        trace_log("mbx F MpTurbo %u>%u %s", source, button, on ? "on" : "off");
+    return patch_ok(rc);
+}
+
+/* A standard button turns its own turbo on unless it has one already. */
+static bool toggle_turbo_standard(MappingPatch *patch, uint8_t source, uint8_t button, bool *on)
+{
+    Binding binding = BINDING_NONE;
+    if (button >= STANDARD_KEYS) {
+        trace_log("mbx F MpPatErr turbo tgt%u", button);
+        return false;
+    }
+    trace_log("mbx F MpTurboReq %u>%u", source, button);
+    xmul_binding(patch->data, patch->size, source, &binding, NULL);
+    *on = binding != BINDING_TURBO;
+    return set_turbo(patch, source, button, *on);
+}
+
+/* An extra button toggles turbo on the standard button it is bound to. When
+ * its binding does not name one, the last one it was bound to is used. */
+static bool toggle_turbo_extra(MappingPatch *patch, uint8_t source, uint8_t button, bool *on)
+{
+    Binding binding = BINDING_NONE;
+    unsigned index = source - STANDARD_KEYS;
+    if (!xmul_binding(patch->data, patch->size, source, &binding, &button) &&
+        (binding == BINDING_BUTTON || binding == BINDING_TURBO) && button < STANDARD_KEYS) {
+        saved_targets[index] = button;
+    } else {
+        button = saved_targets[index];
+        if (button >= STANDARD_KEYS) {
+            trace_log("mbx F MpTurboMiss s%u", source);
+            return false;
+        }
+    }
+    trace_log("mbx F MpTurboReq %u>%u", source, button);
+    if (binding != BINDING_BUTTON && binding != BINDING_TURBO) {
+        trace_log("mbx F MpTurboSkip s%u k%d", source, binding);
+        return false;
+    }
+    *on = binding == BINDING_BUTTON;
+    return set_turbo(patch, source, button, *on);
+}
+
+static bool edit_turbo(MappingPatch *patch, uint8_t source, uint8_t target, bool *on)
+{
+    if (source >= LOCAL_KEYS) {
+        trace_log("mbx F MpPatErr turbo src%u", source);
+        return false;
+    }
+    if (source >= STANDARD_KEYS)
+        return toggle_turbo_extra(patch, source, target, on);
+    return toggle_turbo_standard(patch, source, target, on);
+}
+
+static bool edit_stick(MappingPatch *patch, uint8_t source, uint8_t direction)
+{
+    if (source >= LOCAL_KEYS || direction >= STICK_DIRECTIONS) {
+        trace_log("mbx F MpPatErr joy s%u t%u", source, direction);
+        return false;
+    }
+    trace_log("mbx F MpJoyReq %u>d%u", source, direction);
+    int rc = xmul_set_stick(patch->data, &patch->size, patch->limit, source, direction);
+    if (!rc) {
+        if (source >= STANDARD_KEYS)
+            saved_targets[source - STANDARD_KEYS] = 0xff;
+        trace_log("mbx F MpJoy %u>d%u", source, direction);
+    }
+    return patch_ok(rc);
+}
+
+static bool edit_grip(MappingPatch *patch, uint8_t level)
+{
+    trace_log("mbx F MpGripReq %u", level);
+    return patch_ok(xmul_set_grip(patch->data, &patch->size, patch->limit, level));
+}
+
+/* One long pulse says turbo is on, two short ones that it is off. */
+static void confirm_turbo(bool on)
+{
+    if (on) {
+        Pulse feedback = {0, 128, 128, 200, 0, 1};
+        play_pulse(feedback);
+    } else {
+        Pulse feedback = {0, 128, 128, 200, 250, 2};
+        play_pulse(feedback);
+    }
 }
 
 void edit_mapping(const LocalEdit *edit)
@@ -62,115 +158,42 @@ void edit_mapping(const LocalEdit *edit)
     uint8_t *record = cache_data();
     unsigned limit = cache_capacity();
     uint16_t total = cache_size();
-    bool header_fits = true;
-    if (total < MAPPING_HEADER)
-        header_fits = false;
-    if (limit < MAPPING_HEADER)
-        header_fits = false;
-    if (!header_fits) {
+    if (total < MAPPING_HEADER || limit < MAPPING_HEADER) {
         trace_log("mbx F MpPatErr hdr sz%u", total);
         return;
     }
 
-    uint8_t *data = record + MAPPING_HEADER;
-    unsigned size = total - MAPPING_HEADER;
-    limit -= MAPPING_HEADER;
-    uint8_t source = edit->source;
-    uint8_t target = edit->target;
-    bool pulse = false, turbo = false;
-    int rc;
-
+    MappingPatch patch = {record + MAPPING_HEADER, total - MAPPING_HEADER, limit - MAPPING_HEADER};
+    bool turbo_on = false;
+    bool patched;
     switch (edit->operation) {
         case LOCAL_EDIT_BUTTON:
-            rc = edit_button(data, &size, limit, source, target);
+            patched = edit_button(&patch, edit->source, edit->target);
             break;
-        case LOCAL_EDIT_TURBO: {
-            Binding binding = BINDING_NONE;
-            uint8_t button = target;
-            if (source >= LOCAL_KEYS) {
-                trace_log("mbx F MpPatErr turbo src%u", source);
-                return;
-            }
-            bool extra = source >= STANDARD_KEYS;
-            if (extra) {
-                /* An extra button needs its last usable target when toggling turbo. */
-                unsigned index = source - STANDARD_KEYS;
-                if (!xmul_binding(data, size, source, &binding, &button) &&
-                    (binding == BINDING_BUTTON || binding == BINDING_TURBO) &&
-                    button < STANDARD_KEYS) {
-                    saved_targets[index] = button;
-                } else {
-                    button = saved_targets[index];
-                    if (button >= STANDARD_KEYS) {
-                        trace_log("mbx F MpTurboMiss s%u", source);
-                        return;
-                    }
-                }
-            } else if (button >= STANDARD_KEYS) {
-                trace_log("mbx F MpPatErr turbo tgt%u", button);
-                return;
-            }
-            if (extra) {
-                trace_log("mbx F MpTurboReq %u>%u", source, button);
-                if (binding == BINDING_BUTTON)
-                    turbo = true;
-                else if (check_turbo_binding(binding, source) != 0)
-                    return;
-            } else {
-                trace_log("mbx F MpTurboReq %u>%u", source, button);
-                xmul_binding(data, size, source, &binding, NULL);
-                if (binding != BINDING_TURBO)
-                    turbo = true;
-            }
-            if (turbo)
-                rc = xmul_set_turbo(data, &size, limit, source, button);
-            else
-                rc = xmul_set_button(data, &size, limit, source, button, 0);
-            if (!rc) {
-                trace_log("mbx F MpTurbo %u>%u %s", source, button, turbo ? "on" : "off");
-                pulse = true;
-            }
+        case LOCAL_EDIT_TURBO:
+            patched = edit_turbo(&patch, edit->source, edit->target, &turbo_on);
             break;
-        }
         case LOCAL_EDIT_STICK:
-            if (source >= LOCAL_KEYS || target >= 8) {
-                trace_log("mbx F MpPatErr joy s%u t%u", source, target);
-                return;
-            }
-            trace_log("mbx F MpJoyReq %u>d%u", source, target);
-            rc = xmul_set_stick(data, &size, limit, source, target);
-            if (!rc) {
-                if (source >= STANDARD_KEYS)
-                    saved_targets[source - STANDARD_KEYS] = 0xff;
-                trace_log("mbx F MpJoy %u>d%u", source, target);
-            }
+            patched = edit_stick(&patch, edit->source, edit->target);
             break;
         case LOCAL_EDIT_GRIP:
-            trace_log("mbx F MpGripReq %u", source);
-            rc = xmul_set_grip(data, &size, limit, source);
+            patched = edit_grip(&patch, edit->source);
             break;
         default:
             trace_log("mbx F MpPatErr op");
             return;
     }
-
-    if (!patch_ok(rc))
+    if (!patched)
         return;
-    seal_mapping(record, size);
-    if (cache_resize(slot, size + MAPPING_HEADER)) {
+
+    seal_mapping(record, patch.size);
+    if (cache_resize(slot, patch.size + MAPPING_HEADER)) {
         trace_log("mbx F MpPatErr commit");
         return;
     }
     cache_schedule(slot, 10000);
     notify_mapping();
     enqueue_mapping();
-    if (pulse) {
-        if (turbo) {
-            Pulse feedback = {0, 128, 128, 200, 0, 1};
-            play_pulse(feedback);
-        } else {
-            Pulse feedback = {0, 128, 128, 200, 250, 2};
-            play_pulse(feedback);
-        }
-    }
+    if (edit->operation == LOCAL_EDIT_TURBO)
+        confirm_turbo(turbo_on);
 }
