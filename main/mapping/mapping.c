@@ -12,6 +12,24 @@
 
 enum { REQUEST_SLOTS = 4 };
 
+/* The rumble asked for over this link and by the radio module. remote says
+ * that the module's counts. */
+typedef struct {
+    uint8_t left, right;
+    uint8_t remote_left, remote_right;
+    uint8_t remote;
+} FeedbackSources;
+
+typedef struct {
+    uint8_t left, right, local_left, local_right, active;
+} Feedback;
+
+typedef struct {
+    uint8_t slot; /* the profile the record belongs to; nothing reads it */
+    const uint8_t *record;
+    uint16_t size;
+} MappingRequest;
+
 typedef struct {
     MappingRequest items[REQUEST_SLOTS];
     uint8_t read, write, count;
@@ -36,7 +54,7 @@ void mapping_info(MappingInfo *info)
     info->build = version->build;
 }
 
-void mapping_reload(const MappingRequest *request)
+static void mapping_reload(const MappingRequest *request)
 {
     if (!request->record || request->size <= MAPPING_HEADER) {
         trace_log("mbx Mp RlFail null");
@@ -55,7 +73,6 @@ static inline bool enqueue(RequestQueue *q, const MappingRequest *request)
     if (q->count >= REQUEST_SLOTS)
         return false;
     MappingRequest *entry = q->items + q->write;
-    entry->action = request->action;
     entry->slot = request->slot;
     entry->record = request->record;
     entry->size = request->size;
@@ -66,7 +83,7 @@ static inline bool enqueue(RequestQueue *q, const MappingRequest *request)
 
 void mapping_enqueue(uint8_t slot, const uint8_t *record, uint16_t size)
 {
-    MappingRequest request = {0, slot, record, size};
+    MappingRequest request = {slot, record, size};
     enqueue(&mapping.queue, &request);
 }
 
@@ -83,10 +100,8 @@ static inline bool dequeue(RequestQueue *q, MappingRequest *request)
 void mapping_drain(void)
 {
     MappingRequest request;
-    while (dequeue(&mapping.queue, &request)) {
-        if (!request.action)
-            mapping_reload(&request);
-    }
+    while (dequeue(&mapping.queue, &request))
+        mapping_reload(&request);
 }
 
 bool mapping_clamps_stick(Side side)

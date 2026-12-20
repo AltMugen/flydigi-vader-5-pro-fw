@@ -11,32 +11,28 @@ typedef struct {
     const char *build;
 } MappingInfo;
 
-typedef struct {
-    uint8_t left, right;
-    uint8_t remote_left, remote_right;
-    uint8_t remote;
-} FeedbackSources;
-
-typedef struct {
-    uint8_t left, right, local_left, local_right, active;
-} Feedback;
-
-typedef struct {
-    uint8_t action, slot;
-    const uint8_t *record;
-    uint16_t size;
-} MappingRequest;
-
 void mapping_init(void);
-void mapping_update(uint16_t elapsed, Inputs *inputs);
-void mapping_info(MappingInfo *info);
-void mapping_reload(const MappingRequest *request);
+
+/* Asks for this record to be loaded before the next sample. The record is not
+ * copied, so it has to stay in place until then. When too many wait already,
+ * the request is dropped. */
 void mapping_enqueue(uint8_t slot, const uint8_t *record, uint16_t size);
+
+/* Loads what was asked for since the last call, the newest last. */
 void mapping_drain(void);
+
+/* One sample: loads the records that wait, chooses the rumble the curves see
+ * and maps inputs->controls. Does nothing more than load until a first record
+ * has been accepted. */
+void mapping_update(uint16_t elapsed, Inputs *inputs);
+
+void mapping_info(MappingInfo *info);
+
 /* Whether the curve of this stick in the loaded profile holds its output at
  * the end point. The stick is then corrected to a circle before the mapping
  * sees it. */
 bool mapping_clamps_stick(Side side);
+
 /* Runs one sample through the engine: the controls become controls->mapped and
  * controls->keyboard. Both are left alone when the engine refuses. */
 MappingStatus mapping_apply(Controls *controls, uint16_t elapsed);
