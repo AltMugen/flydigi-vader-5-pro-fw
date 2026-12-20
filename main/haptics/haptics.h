@@ -1,6 +1,7 @@
 #ifndef MAIN_HAPTICS_HAPTICS_H
 #define MAIN_HAPTICS_HAPTICS_H
 
+#include "haptics/profile.h"
 #include "base/frame.h"
 #include <stdbool.h>
 
@@ -8,9 +9,6 @@
  * loop. The rest of what the app calls is in notify.h for the grip pulses,
  * commands.h for the host's motor commands, stats.h for the counters and
  * motor_test.h for the factory test. profile.h is the stored record. */
-
-/* The channels that reload_effects() and refresh_haptics() load again. */
-enum { UPDATE_TRIGGERS = 1, UPDATE_GRIPS = 2, UPDATE_ALL = 0xff };
 
 /* haptics_update()'s own state. */
 typedef struct {
@@ -26,6 +24,9 @@ void haptics_init(void);
  * pulse that was running or requested is dropped. */
 void haptics_update(Inputs *inputs, uint32_t elapsed, bool active);
 
-void reload_effects(uint8_t group);
+/* Loads the channels from the profile. A reload of the grips alone also plays
+ * their new levels for a moment; a group that is none of the three does
+ * nothing. Only notify.c calls it, for request_haptics_reload(). */
+void haptics_reload(HapticReload group);
 
 #endif

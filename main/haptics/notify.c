@@ -4,7 +4,7 @@
 
 static NotifyState notify;
 
-void refresh_haptics(uint8_t group)
+void request_haptics_reload(HapticReload group)
 {
     notify.group = group;
     notify.refresh = true;
@@ -101,9 +101,9 @@ bool pulse_locked(void)
 void process_pulses(void)
 {
     if (notify.refresh) {
-        uint8_t group = notify.group;
+        HapticReload group = notify.group;
         notify.refresh = false;
-        reload_effects(group);
+        haptics_reload(group);
     }
     if (notify.pending) {
         Pulse pulse = notify.request;

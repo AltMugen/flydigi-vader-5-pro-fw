@@ -33,12 +33,11 @@ HapticStatus motor_control(const uint8_t *data, uint8_t size)
     if (area != AREA_PROFILE)
         return HAPTIC_UNAVAILABLE;
 
-    uint8_t group = target.grip ? UPDATE_GRIPS : UPDATE_TRIGGERS;
     HapticProfile profile = *haptic_profile();
     const Side *sides = target.sides;
     uint8_t count = target.count;
 
-    if (group == UPDATE_TRIGGERS) {
+    if (!target.grip) {
         uint8_t limit = sizeof profile.triggers[0].parameters;
         uint8_t bytes = length > limit ? limit : length;
         for (uint8_t i = 0; i < count; ++i) {
@@ -63,7 +62,7 @@ HapticStatus motor_control(const uint8_t *data, uint8_t size)
     profile.version = HAPTIC_PROFILE_VERSION;
     profile.reserved = 0;
     save_haptic_profile(&profile);
-    refresh_haptics(group);
+    request_haptics_reload(target.grip ? RELOAD_GRIPS : RELOAD_TRIGGERS);
     return HAPTIC_OK;
 }
 

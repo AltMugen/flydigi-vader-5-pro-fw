@@ -29,4 +29,7 @@ typedef struct {
 
 _Static_assert(sizeof(HapticProfile) == 32, "haptic profile size");
 
+/* The channels to load from the profile again. */
+typedef enum { RELOAD_TRIGGERS = 1, RELOAD_GRIPS = 2, RELOAD_ALL = 0xff } HapticReload;
+
 #endif

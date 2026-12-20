@@ -221,7 +221,7 @@ int main(void)
     memcpy(&profile, factory, sizeof profile);
     grip_motor_init();
     haptics_init();
-    refresh_haptics(UPDATE_ALL);
+    request_haptics_reload(RELOAD_ALL);
     run(10, true);
 
     check_rumble();

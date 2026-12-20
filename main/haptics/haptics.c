@@ -116,22 +116,22 @@ void haptics_update(Inputs *inputs, uint32_t elapsed, bool active)
         mapped->rt = player_latch(RIGHT, controls->rt);
 }
 
-void reload_effects(uint8_t group)
+void haptics_reload(HapticReload group)
 {
     const HapticProfile *profile = haptic_profile();
-    if (group != UPDATE_TRIGGERS && group != UPDATE_ALL && group != UPDATE_GRIPS)
+    if (group != RELOAD_TRIGGERS && group != RELOAD_ALL && group != RELOAD_GRIPS)
         return;
 
-    if (group == UPDATE_ALL || group == UPDATE_TRIGGERS) {
+    if (group == RELOAD_ALL || group == RELOAD_TRIGGERS) {
         load_trigger(LEFT, profile);
         load_trigger(RIGHT, profile);
     }
-    if (group == UPDATE_GRIPS || group == UPDATE_ALL) {
+    if (group == RELOAD_GRIPS || group == RELOAD_ALL) {
         load_grip(LEFT, profile);
         load_grip(RIGHT, profile);
     }
 
     /* A grip edit is played back briefly. A full profile reload is silent. */
-    if (group == UPDATE_GRIPS)
+    if (group == RELOAD_GRIPS)
         notify_play(profile->grips[0].level, profile->grips[1].level, GRIP_PREVIEW_MS);
 }

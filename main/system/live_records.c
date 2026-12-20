@@ -150,7 +150,7 @@ void set_trigger_type(Side side, uint8_t type)
     HapticProfile profile = live.haptics;
     profile.presets[side].type = type;
     update_haptics(&profile, SAVE_NOW);
-    refresh_haptics(1);
+    request_haptics_reload(RELOAD_TRIGGERS);
 }
 
 /* Both answer false when the bytes are refused, and then nothing changed. The

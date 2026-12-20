@@ -231,7 +231,7 @@ def check_record_updates(fw):
                               ([] if delay is None else [(31, shared, 80, delay)]))
 
     fw.cpu.mem_write(config + field("Settings.slot"), b"\3")
-    fw.stub(sym("refresh_haptics"), lambda group: events.append(("refresh", group)), 1)
+    fw.stub(sym("request_haptics_reload"), lambda group: events.append(("refresh", group)), 1)
     events.clear()
     fw.cpu.mem_write(audio, b"!" * 32)
     fw.call(sym("save_haptic_profile"), BUFFER)
@@ -269,7 +269,7 @@ def check_resets(fw):
     # The slot's lighting record is read from flash into the live buffer.
     fw.stub(sym("read_blob"), lambda key, out, size: events.append(("lights", key - 12)) or 0, 3)
     fw.stub(sym("lighting_loaded"), lambda length, model: None, 2)
-    fw.stub(sym("refresh_haptics"), lambda group: events.append(("refresh", group)), 1)
+    fw.stub(sym("request_haptics_reload"), lambda group: events.append(("refresh", group)), 1)
 
     for mask in range(256):
         events.clear()

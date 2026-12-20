@@ -30,7 +30,7 @@ def check_counters(fw):
 
 def check_pulses(fw):
     events = []
-    fw.stub(sym("reload_effects"), lambda group: events.append(group), 1)
+    fw.stub(sym("haptics_reload"), lambda group: events.append(group), 1)
     fw.stub(sym("grips_set_levels"), lambda left, right: events.append((left, right)), 2)
     fw.stub(sym("silence_grips"), lambda: events.append("stop"), 0)
 
@@ -38,8 +38,8 @@ def check_pulses(fw):
         words = struct.unpack("<III", struct.pack("<BBBxHHB3x", kind, left, right, 40, 60, 3))
         fw.call(sym("play_pulse"), *words)
 
-    fw.call(sym("refresh_haptics"), 1)
-    fw.call(sym("refresh_haptics"), 2)
+    fw.call(sym("request_haptics_reload"), 1)
+    fw.call(sym("request_haptics_reload"), 2)
     pulse(0, 44, 55)
     pulse(0, 77, 88)
     fw.call(sym("process_pulses"))
@@ -443,7 +443,7 @@ def check_motor_commands(fw):
     fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.slot"), b"\x03")
     fw.stub(sym("haptic_profile"), lambda: BUFFER, 0)
     fw.stub(sym("override_channel_mode"), lambda *args: calls.append(args), 4)
-    fw.stub(sym("refresh_haptics"), lambda group: calls.append(group), 1)
+    fw.stub(sym("request_haptics_reload"), lambda group: calls.append(group), 1)
 
     def save(key, address, size, delay):
         calls.append((key, bytes(fw.cpu.mem_read(address, size)), delay))
@@ -572,7 +572,7 @@ def check_reload(fw):
     expected = {1: triggers, 2: grips + [("preview", 24, 26)], 255: triggers + grips}
     for group in range(256):
         fw.cpu.mem_write(sym("notify") + field("NotifyState.shot"), bytes(4))
-        fw.call(sym("reload_effects"), group)
+        fw.call(sym("haptics_reload"), group)
         assert calls == expected.get(group, [])
         calls.clear()
         preview = fw.cpu.mem_read(sym("notify") + field("NotifyState.shot"), 4)

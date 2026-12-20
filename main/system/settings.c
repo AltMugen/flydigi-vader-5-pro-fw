@@ -216,7 +216,7 @@ void reset_records(ResetMask mask)
     cache_select(slot);
     load_lighting(slot);
     load_haptics(slot);
-    refresh_haptics(0xff);
+    request_haptics_reload(RELOAD_ALL);
 }
 
 static void flush_changes(void)
@@ -265,7 +265,7 @@ static void select_slot(uint8_t source, uint8_t slot)
     load_lighting(slot);
     post_link_ready();
     load_haptics(slot);
-    refresh_haptics(0xff);
+    request_haptics_reload(RELOAD_ALL);
     queue_event(1, 0x10, source, slot, NULL, 0);
     trace_log("mbx F EvtSL p%u s%u", source, slot);
 }

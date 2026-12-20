@@ -66,8 +66,9 @@ enum { OP_SIGNAL_PAIRING = 1, OP_SIGNAL_CONNECTED = 2, OP_SIGNAL_CHECKED = 3 };
 /* INJECT_HAPTICS */
 enum { OP_REFRESH_HAPTICS = 1, OP_PLAY_PULSE = 2 };
 
-/* What refresh_haptics() takes: one of three groups, or all of them. */
-enum { FIRST_HAPTIC_GROUP = 1, LAST_HAPTIC_GROUP = 3, ALL_HAPTIC_GROUPS = 0xff };
+/* OP_REFRESH_HAPTICS takes a HapticReload. It also takes 3, which the factory
+ * image accepts and which reloads nothing. */
+enum { EMPTY_HAPTIC_GROUP = 3 };
 
 /* INJECT_MAPPING */
 enum { OP_RELOAD_MAPPING = 1, OP_MAPPING_VERSION = 2, OP_INJECT_KEYBOARD = 3 };
@@ -242,10 +243,10 @@ static uint8_t inject_haptics(uint8_t op, const DiagnosticCall *call)
         case OP_REFRESH_HAPTICS:
             if (!call->size)
                 return DIAGNOSTIC_INVALID;
-            if ((data[0] < FIRST_HAPTIC_GROUP || data[0] > LAST_HAPTIC_GROUP) &&
-                data[0] != ALL_HAPTIC_GROUPS)
+            if (data[0] != RELOAD_TRIGGERS && data[0] != RELOAD_GRIPS &&
+                data[0] != EMPTY_HAPTIC_GROUP && data[0] != RELOAD_ALL)
                 return DIAGNOSTIC_INVALID;
-            refresh_haptics(data[0]);
+            request_haptics_reload(data[0]);
             return 0;
         case OP_PLAY_PULSE:
             if (call->size < 8)

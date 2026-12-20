@@ -1,6 +1,7 @@
 #ifndef MAIN_HAPTICS_NOTIFY_H
 #define MAIN_HAPTICS_NOTIFY_H
 
+#include "haptics/profile.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -41,11 +42,11 @@ typedef struct {
 } Repeat;
 
 typedef struct {
-    /* Requests. play_pulse() and refresh_haptics() write them from wherever
+    /* Requests. play_pulse() and request_haptics_reload() write them from wherever
      * they are called, process_pulses() takes them on the next pass. */
     volatile Pulse request;
     volatile bool pending;
-    volatile uint8_t group; /* UPDATE_TRIGGERS, UPDATE_GRIPS or UPDATE_ALL */
+    volatile HapticReload group;
     volatile bool refresh;
 
     OneShot shot;
@@ -63,7 +64,7 @@ typedef struct {
 /* Asks for a pulse. The latest request before a pass wins. */
 void play_pulse(Pulse pulse);
 /* Asks for the channels of a group to be loaded from the profile again. */
-void refresh_haptics(uint8_t group);
+void request_haptics_reload(HapticReload group);
 /* Carries out what was asked for since the last pass. */
 void process_pulses(void);
 
