@@ -1,5 +1,5 @@
-#ifndef MAIN_LIGHTING_LIVE_H
-#define MAIN_LIGHTING_LIVE_H
+#ifndef MAIN_LIVE_LIGHTING_H
+#define MAIN_LIVE_LIGHTING_H
 
 #include <stdint.h>
 

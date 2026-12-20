@@ -1,4 +1,4 @@
-#include "lighting/live.h"
+#include "profile/live_lighting.h"
 #include "lighting/presets.h"
 #include <stdbool.h>
 #include <string.h>

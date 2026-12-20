@@ -8,7 +8,7 @@
 #include "lighting/animation.h"
 #include "lighting/decode.h"
 #include "lighting/record.h"
-#include "lighting/live.h"
+#include "profile/live_lighting.h"
 #include "protocol/wake.h"
 #include "system/settings.h"
 #include "system/status.h"
