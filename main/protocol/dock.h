@@ -13,8 +13,8 @@ typedef struct {
 enum { DOCK_STATUS = 1, DOCK_COLORS = 2 };
 enum { DOCK_LIGHTS = 1, DOCK_CONNECTION = 2 };
 
-void feedback_init(void);
-void feedback_update(uint32_t elapsed);
+void dock_init(void);
+void dock_update(uint32_t elapsed);
 uint8_t dock_active(void);
 int next_dock_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t *length);
 void dock_stats(DockStats *out);
@@ -25,5 +25,17 @@ void send_dock_frame(uint8_t command, const uint8_t *data, uint8_t length);
 void process_dock_frame(void);
 void handle_dock_status(const uint8_t *data, uint8_t size);
 void handle_dock_colors(const uint8_t *data, uint8_t size);
+
+/* The names boot.c and the scheduler still call dock_init() and dock_update()
+ * by. */
+static inline void feedback_init(void)
+{
+    dock_init();
+}
+
+static inline void feedback_update(uint32_t elapsed)
+{
+    dock_update(elapsed);
+}
 
 #endif

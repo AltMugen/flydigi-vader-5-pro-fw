@@ -25,7 +25,7 @@ def check_dock(fw):
 
     fw.stub(sym("uart1_set_callback"), callbacks.append, 1)
     fw.stub(sym("serial_write_half_duplex"), transmit, 3)
-    fw.call(sym("feedback_init"))
+    fw.call(sym("dock_init"))
     assert callbacks == [sym("receive_dock_frame") | 1]
 
     def receive(data):
@@ -52,7 +52,7 @@ def check_dock(fw):
     receive(packet)
     receive(packet)
     assert stats() == (0, 6, 1, 1, 3, 1, 0, 0, 0, 0, 1, 8, 1, 0)
-    fw.call(sym("feedback_update"), 0)
+    fw.call(sym("dock_update"), 0)
     assert sent == [frame(1, b"\7\1\4")]
     assert stats() == (1, 6, 1, 1, 3, 1, 1, 1, 0, 0, 0, 8, 1, 1)
     assert cpu.mem_read(live, len(status())) == status(charging=1, percent=7, extra=4, cable=1,
@@ -62,22 +62,22 @@ def check_dock(fw):
 
     colors = bytes(range(36))
     receive(frame(2, b"\xff" + colors))
-    fw.call(sym("feedback_update"), 0)
+    fw.call(sym("dock_update"), 0)
     assert event() == (1, colors)
     receive(frame(2, b"\x04\x11\x22\x33\x44"))
-    fw.call(sym("feedback_update"), 0)
+    fw.call(sym("dock_update"), 0)
     assert event(6) == (1, b"\x11\x22\x33" + colors[3:6])
     assert stats()[6:10] == (3, 1, 2, 0)
 
-    fw.call(sym("feedback_update"), 1499)
+    fw.call(sym("dock_update"), 1499)
     assert event() is None
-    fw.call(sym("feedback_update"), 1)
+    fw.call(sym("dock_update"), 1)
     assert event() == (2, bytes(4))
     assert cpu.mem_read(live, len(status())) == status(charging=1, percent=7, extra=4)
 
     for i in range(3):
         receive(frame(1, bytes([i, 0, 1])))
-        fw.call(sym("feedback_update"), 0)
+        fw.call(sym("dock_update"), 0)
     assert event() == (2, b"\1\0\0\1")
     assert event() == (2, b"\1\1\0\1")
     assert event() is None

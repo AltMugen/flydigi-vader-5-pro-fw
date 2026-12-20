@@ -108,7 +108,7 @@ void handle_dock_colors(const uint8_t *data, uint8_t size)
         colors_pending = 1;
 }
 
-void feedback_init(void)
+void dock_init(void)
 {
     head = 0;
     tail = 0;
@@ -117,7 +117,7 @@ void feedback_init(void)
     memset(&dock, 0, sizeof dock);
 }
 
-void feedback_update(uint32_t elapsed)
+void dock_update(uint32_t elapsed)
 {
     process_dock_frame();
     check_timeout(elapsed);
