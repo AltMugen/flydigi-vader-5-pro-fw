@@ -59,17 +59,6 @@ static PROFILE_BUFFER Upload upload;
 /* Set by notify_mapping(), cleared when send_mapping_notice() posts the list. */
 static PROFILE_BUFFER bool notice_pending;
 
-static uint16_t read16(const uint8_t *data)
-{
-    return data[0] | data[1] << 8;
-}
-
-static uint32_t read32(const uint8_t *data)
-{
-    return (uint32_t)data[0] | (uint32_t)data[1] << 8 | (uint32_t)data[2] << 16 |
-           (uint32_t)data[3] << 24;
-}
-
 /* A3 and A4 answer in a layout of their own, not build_reply()'s: the
  * operation comes back first and the live slot rides along. */
 typedef struct __attribute__((packed)) {
@@ -248,12 +237,58 @@ static int valid_transfer(uint8_t kind, unsigned length)
            length <= sizeof(upload.data);
 }
 
+/* The PROFILE_WRITE payloads, one per operation. Each starts with the
+ * operation byte. */
+typedef struct __attribute__((packed)) {
+    uint8_t op;
+    uint8_t kind; /* CurrentRecord */
+    uint16_t size;
+    uint32_t crc;
+} BeginRequest;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;
+    uint16_t offset;
+    uint8_t count;
+    uint8_t bytes[];
+} ChunkRequest;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;
+    uint8_t kind;       /* CurrentRecord */
+    uint16_t base_size; /* what the host believes the block is now */
+    uint32_t base_crc;
+    uint16_t size; /* what it will be after the splices */
+    uint32_t crc;
+    uint8_t unused[2];
+} DeltaRequest;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;
+    uint16_t offset;
+    uint16_t remove;
+    uint8_t count; /* of the bytes to put in place of the removed ones */
+    uint8_t bytes[];
+} SpliceRequest;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;
+    uint16_t size;
+    uint32_t crc;
+} CommitRequest;
+
+_Static_assert(sizeof(BeginRequest) == 8 && sizeof(ChunkRequest) == 4 &&
+                   sizeof(DeltaRequest) == 16 && sizeof(SpliceRequest) == 6 &&
+                   sizeof(CommitRequest) == 7,
+               "profile write requests");
+
 static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (size == 8 && data[0] == BEGIN) {
-        unsigned length = read16(data + 2);
-        uint32_t crc = read32(data + 4);
-        uint8_t kind = data[1];
+    if (size == sizeof(BeginRequest) && data[0] == BEGIN) {
+        const BeginRequest *request = (const BeginRequest *)data;
+        unsigned length = request->size;
+        uint32_t crc = request->crc;
+        uint8_t kind = request->kind;
         if (!valid_transfer(kind, length))
             return fail_upload(BEGIN, 1, kind, 0, 0, reply);
         upload.mode = UPLOAD_FULL;
@@ -267,15 +302,16 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         return REPORT_SIZE;
     }
 
-    if (upload.mode == UPLOAD_FULL && size >= 4 && data[0] == WRITE) {
-        uint16_t offset = read16(data + 1);
-        uint8_t available = size - 4;
-        uint8_t count = data[3] < available ? data[3] : available;
+    if (upload.mode == UPLOAD_FULL && size >= sizeof(ChunkRequest) && data[0] == WRITE) {
+        const ChunkRequest *request = (const ChunkRequest *)data;
+        uint16_t offset = request->offset;
+        uint8_t available = size - sizeof(ChunkRequest);
+        uint8_t count = request->count < available ? request->count : available;
         if ((unsigned)offset + count > upload.expected_size ||
             (unsigned)offset + count > sizeof(upload.data))
             return fail_upload(WRITE, 2, upload.kind, upload.used, 0, reply);
         if (count)
-            memcpy(upload.data + offset, data + 4, count);
+            memcpy(upload.data + offset, request->bytes, count);
         uint16_t end = offset + count;
         uint16_t previous = upload.used;
         if (end > previous)
@@ -284,12 +320,13 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         return REPORT_SIZE;
     }
 
-    if (size == 16 && data[0] == BEGIN_DELTA) {
-        uint8_t kind = data[1];
-        uint16_t base_size = read16(data + 2);
-        uint32_t base_crc = read32(data + 4);
-        uint16_t length = read16(data + 8);
-        uint32_t crc = read32(data + 10);
+    if (size == sizeof(DeltaRequest) && data[0] == BEGIN_DELTA) {
+        const DeltaRequest *request = (const DeltaRequest *)data;
+        uint8_t kind = request->kind;
+        uint16_t base_size = request->base_size;
+        uint32_t base_crc = request->base_crc;
+        uint16_t length = request->size;
+        uint32_t crc = request->crc;
         if (kind != CURRENT_MAPPING || !length || length > sizeof(upload.data))
             return fail_upload(BEGIN_DELTA, 1, kind, 0, 0, reply);
         uint16_t n = get_snapshot(kind, upload.data, sizeof(upload.data));
@@ -306,12 +343,12 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         return REPORT_SIZE;
     }
 
-    if (upload.mode == UPLOAD_DELTA && size >= 6 && data[0] == SPLICE) {
-        uint16_t offset = read16(data + 1);
-        uint16_t remove = read16(data + 3);
-        uint8_t insert = data[5];
-        if (insert > (uint8_t)(size - 6))
-            insert = size - 6;
+    if (upload.mode == UPLOAD_DELTA && size >= sizeof(SpliceRequest) && data[0] == SPLICE) {
+        const SpliceRequest *request = (const SpliceRequest *)data;
+        uint16_t offset = request->offset;
+        uint16_t remove = request->remove;
+        uint8_t available = size - sizeof(SpliceRequest);
+        uint8_t insert = request->count < available ? request->count : available;
         uint8_t kind = upload.kind;
         if (offset > upload.used || remove > (uint16_t)(upload.used - offset))
             return fail_upload(SPLICE, 2, kind, upload.used, 0, reply);
@@ -323,7 +360,7 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         uint16_t tail = upload.used - from;
         memmove(upload.data + to, upload.data + from, tail);
         if (insert)
-            memcpy(upload.data + offset, data + 6, insert);
+            memcpy(upload.data + offset, request->bytes, insert);
         upload.used = length;
         profile_ack(SPLICE, 0, kind, upload.used, 0, reply);
         ((ProfileReply *)reply)->sum.offset = offset;
@@ -331,10 +368,11 @@ static int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t
         return REPORT_SIZE;
     }
 
-    if ((upload.mode == UPLOAD_FULL || upload.mode == UPLOAD_DELTA) && size == 7 &&
-        data[0] == COMMIT) {
-        uint16_t length = read16(data + 1);
-        uint32_t crc = read32(data + 3);
+    if ((upload.mode == UPLOAD_FULL || upload.mode == UPLOAD_DELTA) &&
+        size == sizeof(CommitRequest) && data[0] == COMMIT) {
+        const CommitRequest *request = (const CommitRequest *)data;
+        uint16_t length = request->size;
+        uint32_t crc = request->crc;
         uint32_t actual = crc32(upload.data, upload.used);
         uint8_t kind = upload.kind;
         if (length != upload.expected_size || crc != upload.expected_crc || length != upload.used ||
