@@ -19,7 +19,7 @@ void input_filters_init(void)
     axis_filter_init(&filters.axes);
     battery_gauge_init(&filters.gauge);
     filters.last_level = UINT8_MAX;
-    mode_switch_init();
+    switch_debounce_init();
     filters.override_pending = 0;
     filters.override_enabled = 0;
     filters.override_mv = 0;

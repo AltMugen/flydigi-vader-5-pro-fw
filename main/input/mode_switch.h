@@ -4,12 +4,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-void mode_switch_init(void);
+void switch_debounce_init(void);
 /* True when the mode switch has settled in a new position. */
 bool debounce_switch(uint8_t position);
 /* The settled position, UINT8_MAX until the first one. */
 uint8_t stable_mode(void);
-/* How many times the settled position has moved since mode_switch_init(). */
+/* How many times the settled position has moved since switch_debounce_init(). */
 uint8_t mode_changes(void);
 
 #endif

@@ -8,7 +8,7 @@ static struct {
     uint8_t candidate, repeats, mode, changes;
 } switch_state;
 
-void mode_switch_init(void)
+void switch_debounce_init(void)
 {
     switch_state.candidate = 0;
     switch_state.repeats = 0;
