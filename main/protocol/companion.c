@@ -1,14 +1,14 @@
-#include "companion.h"
-#include "command.h"
-#include "transport.h"
+#include "protocol/companion.h"
+#include "display/display.h"
+#include "input/buttons.h"
+#include "mapping/keys.h"
+#include "protocol/command.h"
+#include "protocol/transport.h"
 #include "system/device.h"
 #include "system/settings.h"
 #include "system/status.h"
-#include "input/buttons.h"
-#include "mapping/keys.h"
-#include "display/display.h"
-#include <string.h>
 #include <stdbool.h>
+#include <string.h>
 
 const char product_name[] = "F5";
 
@@ -57,37 +57,25 @@ void send_resolution(void)
     send_priority(frame);
 }
 
-static int radio_connected(const uint8_t *frame)
-{
-    if (frame[5] != 1)
-        return 0;
-    return 1;
-}
-
-static int is_resolution_request(const uint8_t *frame)
-{
-    if (frame[3] == INPUT_STICK_BITS)
-        return 1;
-    return 0;
-}
-
-uint8_t handle_companion(uint8_t *frame)
+/* Acts on a frame the radio chip sent on its own account and turns it into
+ * the answer. The result is false when the frame gets none. */
+bool handle_companion(uint8_t *frame)
 {
     if (frame[3] == INPUT_LINK_STATUS) {
         uint8_t state;
         if (frame[4] == 1) {
             state = 1;
         } else if (frame[4] == 2) {
-            if (radio_connected(frame))
+            if (frame[5] == 1)
                 state = 1;
             else if (frame[5] == 2)
                 state = 2;
             else if (frame[5] == 0)
                 state = 0;
             else
-                return 0;
+                return false;
         } else {
-            return 0;
+            return false;
         }
 
         set_radio_version(frame + 6);
@@ -96,23 +84,23 @@ uint8_t handle_companion(uint8_t *frame)
             radio = 0;
         } else {
             if (frame[4] == 2 && companion_mode() == 2)
-                return 0;
+                return false;
             if (!on_dongle(device_status()->mode))
-                return 0;
+                return false;
             radio = 1;
         }
         request_pairing(radio, state);
     } else if (frame[3] == INPUT_FORGET_PEER) {
         if (frame[4] == 1)
             memset(frame + 4, 0, REPORT_SIZE - 4);
-    } else if (is_resolution_request(frame)) {
+    } else if (frame[3] == INPUT_STICK_BITS) {
         if (frame[4] == 1)
             frame[4] = resolution();
     } else {
-        return 0;
+        return false;
     }
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
-    return 1;
+    return true;
 }
 
 void show_pairing(void)
@@ -139,17 +127,16 @@ static void map_buttons(Buttons *buttons, uint32_t keys)
     buttons->rs = keys >> PAD_RS;
 }
 
-static bool swap_faces(Buttons *buttons, uint8_t mode)
+/* A Switch has A and B, and X and Y, the other way round. */
+static void swap_faces(Buttons *buttons, uint8_t mode)
 {
-    if (mode == CONNECTION_SWITCH) {
-        const uint32_t faces = (1u << GP_A) | (1u << GP_B) | (1u << GP_X) | (1u << GP_Y);
-        uint32_t swap = buttons->mask & faces;
-        buttons->mask &= ~faces;
-        buttons->mask |= ((swap << 1) & (1u << GP_B)) | ((swap >> 1) & (1u << GP_A)) |
-                         ((swap << 1) & (1u << GP_Y)) | ((swap >> 1) & (1u << GP_X));
-        return true;
-    }
-    return false;
+    if (mode != CONNECTION_SWITCH)
+        return;
+    const uint32_t faces = (1u << GP_A) | (1u << GP_B) | (1u << GP_X) | (1u << GP_Y);
+    uint32_t swap = buttons->mask & faces;
+    buttons->mask &= ~faces;
+    buttons->mask |= ((swap << 1) & (1u << GP_B)) | ((swap >> 1) & (1u << GP_A)) |
+                     ((swap << 1) & (1u << GP_Y)) | ((swap >> 1) & (1u << GP_X));
 }
 
 static void store_sticks(CompanionOutput *out, const int16_t *axes)

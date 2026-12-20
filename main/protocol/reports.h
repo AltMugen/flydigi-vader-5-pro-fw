@@ -2,6 +2,8 @@
 #define MAIN_REPORTS_H
 
 #include "input/inputs.h"
+#include <stdbool.h>
+#include <stdint.h>
 
 typedef union {
     struct {
@@ -16,7 +18,9 @@ typedef union {
 } XButtons;
 
 void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4], uint16_t triggers[4]);
-uint8_t build_xinput(uint8_t *frame, const Inputs *inputs);
-uint8_t build_dinput(uint8_t *frame, const Inputs *inputs);
+/* Each fills frame with the report for inputs; false means there is none to
+ * send. */
+bool build_xinput(uint8_t *frame, const Inputs *inputs);
+bool build_dinput(uint8_t *frame, const Inputs *inputs);
 
 #endif

@@ -1,11 +1,12 @@
-#include "reports.h"
-#include "command.h"
-#include "companion.h"
-#include "protocol/factory_commands.h"
+#include "protocol/reports.h"
 #include "base/bytes.h"
 #include "input/buttons.h"
 #include "mapping/keys.h"
+#include "protocol/command.h"
+#include "protocol/companion.h"
+#include "protocol/factory_commands.h"
 #include "system/settings.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -56,9 +57,9 @@ void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4], uin
     triggers[1] = mapped->rt;
 }
 
-static int pressed(const Buttons *buttons, enum Button key)
+static bool pressed(const Buttons *buttons, enum Button key)
 {
-    return (int)(buttons->bytes[key / 8] & (1u << (key % 8)));
+    return (buttons->bytes[key / 8] & (1u << (key % 8))) != 0;
 }
 
 /* The radio forwards this EE 10 payload to the receiver. Mouse movement
@@ -80,12 +81,12 @@ _Static_assert(offsetof(FullInput, modifiers) == 21, "keyboard");
 _Static_assert(offsetof(FullInput, consumer_keys) == 25, "consumer control");
 _Static_assert(offsetof(FullInput, system_keys) == 26, "system control");
 
-uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
+bool build_xinput(uint8_t *frame, const Inputs *inputs)
 {
     if (!frame || !inputs)
-        return 0;
+        return false;
     if (!inputs->controls.mapped.valid)
-        return 0;
+        return false;
     XButtons buttons;
     uint16_t sticks[4], triggers[4];
     convert_xinput(inputs, &buttons, sticks, triggers);
@@ -149,15 +150,15 @@ uint8_t build_xinput(uint8_t *frame, const Inputs *inputs)
     start_frame(frame, CMD_INPUT);
     memcpy(frame + 3, &report, sizeof(report));
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
-    return 1;
+    return true;
 }
 
-uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
+bool build_dinput(uint8_t *frame, const Inputs *inputs)
 {
     if (!frame || !inputs)
-        return 0;
+        return false;
     const Controls *controls = &inputs->controls;
-    uint8_t raw = raw_axes_enabled();
+    bool raw = raw_axes_enabled();
     int16_t lx = (int16_t)(raw ? inputs->axes.lx : controls->sticks[0]);
     int16_t ly = (int16_t)(raw ? inputs->axes.ly : controls->sticks[1]);
     int16_t rx = (int16_t)(raw ? inputs->axes.rx : controls->sticks[2]);
@@ -191,5 +192,5 @@ uint8_t build_dinput(uint8_t *frame, const Inputs *inputs)
         flags |= 4;
     frame[30] = flags;
     frame[REPORT_SIZE - 1] = frame_checksum(frame);
-    return 1;
+    return true;
 }
