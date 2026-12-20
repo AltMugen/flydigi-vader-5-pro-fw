@@ -454,13 +454,17 @@ static unsigned first_layer_offset(MappingConfig *config, const uint8_t *data, u
     return read_header(config, data, size, layers) ? XMUL_LAYERS : 0;
 }
 
-int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
+/* The caller's configuration is usually the live one, so it changes only
+ * after the whole blob has been checked. */
+int load_mapping(MappingConfig *live, const uint8_t *data, uint32_t size)
 {
-    if (!config || !data)
+    if (!live || !data)
         return 0;
     if (!check_config(data, size))
         return 0;
 
+    MappingConfig parsed;
+    MappingConfig *config = &parsed;
     memset(config, 0, sizeof *config);
     memcpy(config->magic, "XMUL", sizeof config->magic);
     config->version = 3;
@@ -498,11 +502,16 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
                 uint16_t activators = data[offset + 2] | (data[offset + 3] << 8);
                 uint16_t macros = data[offset + 4] | (data[offset + 5] << 8);
                 offset += XMUL_LAYER;
+                /* The expanded layer has room for this many and no more. */
+                if (activators > XMUL_MAX_ACTIVATORS || macros > XMUL_MAX_MACROS)
+                    return 0;
 
                 for (uint16_t j = 0; j < activators; ++j) {
                     if (offset + XMUL_ACTIVATOR > size)
                         return 0;
                     uint8_t count = data[offset + 1];
+                    if (data[offset] >= KEY_COUNT || count > XMUL_MAX_BINDINGS)
+                        return 0;
                     unsigned bytes = count * (width + 1);
                     if (offset + XMUL_ACTIVATOR + bytes > size)
                         return 0;
@@ -513,6 +522,8 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
                     if (offset + XMUL_MACRO > size)
                         return 0;
                     uint8_t count = data[offset + 4];
+                    if (count > XMUL_MAX_STEPS)
+                        return 0;
                     if (offset + XMUL_MACRO + count * step_size > size)
                         return 0;
                     offset += XMUL_MACRO + count * step_size;
@@ -574,7 +585,8 @@ int load_mapping(MappingConfig *config, const uint8_t *data, uint32_t size)
         if (!load_curves(data, offset, size) && config->version >= 10)
             return 0;
     }
-    return apply_config(config);
+    *live = parsed;
+    return apply_config(live);
 }
 
 int select_layer(uint8_t id)

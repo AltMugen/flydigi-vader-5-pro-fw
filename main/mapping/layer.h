@@ -23,7 +23,7 @@ typedef struct {
 
 typedef struct {
     uint8_t source, count;
-    BindingAction bindings[5];
+    BindingAction bindings[XMUL_MAX_BINDINGS];
 } Activator;
 
 typedef union {
@@ -49,7 +49,7 @@ typedef struct __attribute__((packed)) {
     uint8_t id, mode;
     uint16_t interval;
     uint8_t count, flags;
-    MacroStep steps[32];
+    MacroStep steps[XMUL_MAX_STEPS];
 } Macro;
 
 typedef struct {
@@ -81,8 +81,8 @@ typedef struct {
         } enabled;
     };
     Activator activators[XMUL_MAX_ACTIVATORS];
-    Macro macros[16];
-    const Macro *macro_index[16];
+    Macro macros[XMUL_MAX_MACROS];
+    const Macro *macro_index[XMUL_MAX_MACROS];
     KeyFeatures keys[KEY_COUNT];
     uint8_t lt_enabled;
     const TriggerZone *lt;

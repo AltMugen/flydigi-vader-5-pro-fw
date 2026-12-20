@@ -1003,6 +1003,25 @@ def check_load_mapping(fw):
         for n in range(len(data)):
             assert not load(data[:n])
         assert not load(header + bytes([5, 0, 0, 0]))
+        # A count beyond what the expanded layer holds is refused, like in version 10.
+        counts = lambda keys, macros: struct.pack("<BBHHxx", 0, 0, keys, macros)
+        step = b"\x01" + action + b"\x03\x02"
+        one = header + bytes([1, 0, 0, 0])
+        tail = bytes(4 if version >= 7 else 0) + bytes(2)
+        for layer_data in (
+            counts(1, 0) + bytes([24, 1, 0, 0]) + b"\x02" + action,
+            counts(1, 0) + bytes([5, 6, 0, 0]) + (b"\x02" + action) * 6,
+            counts(33, 0) + (bytes([5, 1, 0, 0]) + b"\x02" + action) * 33,
+            counts(0, 17) + bytes([3, 0, 4, 1, 0, 0]) * 17,
+            counts(0, 1) + bytes([3, 0, 4, 1, 33, 0]) + step * 33,
+        ):
+            assert not load(one + layer_data + tail)
+        assert load(one + counts(1, 1) + bytes([23, 5, 0, 0]) + (b"\x02" + action) * 5
+                    + bytes([3, 0, 4, 1, 32, 0]) + step * 32 + tail)
+        # A refused blob leaves the configuration it was given alone.
+        assert not load(data[:-1]) and read(config, 48) == b"?" * 48
+        curves.clear()
+        reset.clear()
         assert not curves and not reset
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
