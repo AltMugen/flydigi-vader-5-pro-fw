@@ -1,4 +1,5 @@
-#include "record.h"
+#include "lighting/live.h"
+#include "lighting/presets.h"
 #include <string.h>
 
 static uint8_t data[LIGHTING_CAPACITY];

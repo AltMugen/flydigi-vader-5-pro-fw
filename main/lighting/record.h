@@ -3,8 +3,7 @@
 
 #include <stdint.h>
 
-/* The lighting record as flash and the host carry it, its defaults, and the
- * copy of the selected slot's record that the animation is decoded from. */
+/* The lighting record as flash and the host carry it. */
 
 typedef struct __attribute__((packed)) {
     char magic[4];
@@ -36,23 +35,8 @@ typedef struct {
         .checksum = 135,                                                                           \
     }
 
-/* The one copy of the common default, in presets.c. */
-extern const DefaultLighting common_lighting;
-
-/* The record a model starts with: its own preset, or the common default. */
-const void *default_lighting(uint8_t model, uint16_t *size);
-const void *model_lighting(uint8_t model, uint16_t *size);
-
-enum { LIGHTING_CAPACITY = 256 };
-const uint8_t *lighting_data(void);
-uint16_t lighting_size(void);
-/* Takes a record from the host. The common default stands for "whatever
- * this model starts with". */
-void set_lighting(const void *record, uint16_t length, uint8_t model);
-/* Loading from flash: the caller reads the stored record into the buffer
- * and says how long it was. An empty or default record becomes the model's
- * own. */
-uint8_t *lighting_buffer(void);
-void lighting_loaded(uint16_t length, uint8_t model);
+/* The app includes this header for the presets and the live copy too. */
+#include "lighting/live.h"
+#include "lighting/presets.h"
 
 #endif

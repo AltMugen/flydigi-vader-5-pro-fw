@@ -1,4 +1,5 @@
-#include "record.h"
+#include "lighting/presets.h"
+#include "lighting/record.h"
 #include <stddef.h>
 
 /* The two models that start in a solid colour of their own. Which editions of
@@ -36,7 +37,7 @@ enum {
 static const SolidLighting orange = SOLID_LIGHTING(255, 30, 0);
 static const SolidLighting coral = SOLID_LIGHTING(255, 54, 60);
 
-const void *model_lighting(uint8_t model, uint16_t *size)
+static const void *model_lighting(uint8_t model, uint16_t *size)
 {
     if (model == ORANGE_MODEL) {
         if (size)

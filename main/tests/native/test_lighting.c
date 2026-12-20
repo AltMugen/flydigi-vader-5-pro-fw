@@ -4,6 +4,8 @@
 #include "base/crc.h"
 #include "lighting/animation.h"
 #include "lighting/decode.h"
+#include "lighting/live.h"
+#include "lighting/presets.h"
 #include "lighting/record.h"
 #include <assert.h>
 #include <stdio.h>
