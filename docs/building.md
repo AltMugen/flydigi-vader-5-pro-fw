@@ -138,6 +138,25 @@ make compile-commands TARGET=dongle
 CLion opens the checkout as a Makefile project and picks up `local.mk` like
 any other run of make.
 
+## Releases
+
+GitHub Actions builds and tests all three images for every pull request and
+every push to `master`. [ci.yml](../.github/workflows/ci.yml) runs the tests and
+the linters as well and keeps `out/dist` as an artifact of the run.
+
+Pushing a tag that starts with `v` runs the same checks and then publishes
+`out/dist` as a release, see [release.yml](../.github/workflows/release.yml):
+
+```sh
+git tag -s v1.0.0 -m "v1.0.0"
+git push origin v1.0.0
+```
+
+A tag with a hyphen, such as `v1.1.0-rc.1`, becomes a pre-release. The download
+links in the README follow the latest release that is not one. Try the images of
+a commit on the hardware before tagging it, and bring the
+[status](../README.md#status) up to date: CI only runs the emulator.
+
 ## Moving to another SDK or compiler
 
 Change the version, revision, addresses and hashes in

@@ -22,7 +22,10 @@ MCU's are in `main/tests/`, and [its README](../main/README.md) describes them.
 
 `make venv` installs the test packages, see
 [building](building.md#python-for-the-tests). Run `make -j4 check-all`,
-`make lint-both lint-main` and `make format-check` before a commit.
+`make lint-both lint-main` and `make format-check` before a commit. GitHub
+Actions runs the tests and the linters for every pull request, but not
+`format-check`: clang-format 18, which its runner has, lays out some of the
+sources differently from the newer version they are formatted with.
 
 ## How the tests work
 

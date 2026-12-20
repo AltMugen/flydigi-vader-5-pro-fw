@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # The release builds these images too, so the distribution is pinned.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CLANG_TIDY: clang-tidy-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The setup scripts download pinned versions and keep what is there.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: work/toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('tools/toolchain.env', 'tools/setup.sh', 'main/tools/setup.sh') }}
+      - run: tools/setup.sh
+      - run: make venv
+      - run: make doctor
+
+      - name: Build the images
+        run: make -j4 dist
+      - name: Test the images
+        run: make -j4 verify check-all
+      # No format-check: the runner's clang-format 18 lays out some of the sources
+      # differently from the newer version they are formatted with.
+      - run: make lint-both
+      - run: make lint-main
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware
+          path: out/dist
+          if-no-files-found: error
