@@ -4,12 +4,18 @@
 volatile UsbState usb_state;
 
 bool usb_allow_suspend = true;
-volatile uint32_t saved_endpoints[8];
+/* What suspend and resume remember. The interrupt is the only writer. */
 static volatile struct {
+    /* The step of leaving suspend, and the start-of-frame ticks left in it. */
     ResumeState state;
     uint8_t ticks;
-} resume;
-static volatile uint32_t remote_wakeup;
+    /* The device asked for the resume in progress, so the resume signal has
+     * to be driven and then taken off the bus. */
+    bool remote_wakeup;
+    /* The endpoint registers, held across the reset that usb_suspend()
+     * forces. */
+    uint32_t endpoints[8];
+} power;
 
 UsbResult usb_power_on(void)
 {
@@ -27,7 +33,7 @@ void usb_suspend(void)
 {
     uint16_t control = USB_CONTROL;
     for (unsigned i = 0; i < 8; ++i)
-        saved_endpoints[i] = (uint16_t)USB_EP(i);
+        power.endpoints[i] = (uint16_t)USB_EP(i);
 
     control |= USB_RESET;
     USB_CONTROL = control;
@@ -39,7 +45,7 @@ void usb_suspend(void)
     USB_STATUS = (uint16_t)~USB_RESET;
 
     for (unsigned i = 0; i < 8; ++i)
-        USB_EP(i) = (uint16_t)saved_endpoints[i];
+        USB_EP(i) = (uint16_t)power.endpoints[i];
     USB_CONTROL = control | USB_FORCE_SUSPEND;
     control = USB_CONTROL;
     control |= USB_LOW_POWER;
@@ -58,49 +64,49 @@ void usb_resume(ResumeState event)
 {
     uint16_t control;
     if (event != RESUME_TICK)
-        resume.state = event;
-    switch (resume.state) {
+        power.state = event;
+    switch (power.state) {
         case RESUME_EXTERNAL:
-            if (!remote_wakeup) {
+            if (!power.remote_wakeup) {
                 leave_suspend();
-                resume.state = RESUME_OFF;
+                power.state = RESUME_OFF;
             } else {
-                resume.state = RESUME_SIGNAL;
+                power.state = RESUME_SIGNAL;
             }
             break;
         case RESUME_INTERNAL:
             leave_suspend();
-            resume.state = RESUME_START;
-            remote_wakeup = 1;
+            power.state = RESUME_START;
+            power.remote_wakeup = true;
             break;
         case RESUME_DELAYED:
-            resume.ticks = 2;
-            resume.state = RESUME_WAIT;
+            power.ticks = 2;
+            power.state = RESUME_WAIT;
             break;
         case RESUME_WAIT:
-            --resume.ticks;
-            if (!resume.ticks)
-                resume.state = RESUME_START;
+            --power.ticks;
+            if (!power.ticks)
+                power.state = RESUME_START;
             break;
         case RESUME_START:
             control = USB_CONTROL;
             control |= USB_RESUME;
             USB_CONTROL = control;
-            resume.state = RESUME_SIGNAL;
-            resume.ticks = 10;
+            power.state = RESUME_SIGNAL;
+            power.ticks = 10;
             break;
         case RESUME_SIGNAL:
-            --resume.ticks;
-            if (!resume.ticks) {
+            --power.ticks;
+            if (!power.ticks) {
                 control = USB_CONTROL;
                 control &= ~USB_RESUME;
                 USB_CONTROL = control;
-                resume.state = RESUME_OFF;
-                remote_wakeup = 0;
+                power.state = RESUME_OFF;
+                power.remote_wakeup = false;
             }
             break;
         default:
-            resume.state = RESUME_OFF;
+            power.state = RESUME_OFF;
             break;
     }
 }
