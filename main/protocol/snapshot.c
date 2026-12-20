@@ -155,11 +155,6 @@ static CompanionSnapshot companion_snapshot(const Inputs *inputs)
     return s;
 }
 
-static uint8_t read_keyboard(uint8_t *out, uint8_t capacity)
-{
-    return keyboard_report(out, capacity);
-}
-
 static uint8_t read_haptics(uint8_t *out, uint8_t capacity)
 {
     if (capacity < LONG_SNAPSHOT)
@@ -403,7 +398,7 @@ static const SnapshotGroup snapshots[] = {
     {SNAPSHOT_RESERVED, read_reserved},   {SNAPSHOT_DOCK, read_dock},
     {SNAPSHOT_RADIO, read_radio},         {SNAPSHOT_RUNTIME, read_runtime},
     {SNAPSHOT_TRANSPORT, read_transport}, {SNAPSHOT_DOCK_STATS, read_dock_stats},
-    {SNAPSHOT_HAPTICS, read_haptics},     {SNAPSHOT_KEYBOARD, read_keyboard},
+    {SNAPSHOT_HAPTICS, read_haptics},     {SNAPSHOT_KEYBOARD, keyboard_report},
 };
 
 static Snapshot *find_snapshot(uint8_t group)
