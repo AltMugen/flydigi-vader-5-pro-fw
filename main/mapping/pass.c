@@ -116,7 +116,7 @@ void process_actions(MappingRuntime *rt, const MappingConfig *config, MappingLay
 
         /* Timers. Version 10 also ticks a macro or turbo started by this sample. */
         if (work.timers || (config->version >= 10 && timers_running(rt))) {
-            run_macros(rt, config, layer, out, elapsed);
+            run_macros(rt, layer, elapsed);
             run_turbo(rt, elapsed);
         }
     }

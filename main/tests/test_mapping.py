@@ -354,7 +354,7 @@ def check_macros(fw):
         assert read(player, 2) == bytes([7, 1])
 
     def tick(elapsed, state, held, keys=0):
-        fw.call(sym("run_macros"), runtime, config, layer, out, elapsed)
+        fw.call(sym("run_macros"), runtime, layer, elapsed)
         assert read(player + field("MacroPlayer.active"), 1)[0] == state
         assert struct.unpack("<I", read(player + field("MacroPlayer.held"), 4))[0] == held
         assert read(out + field("HeldOutputs.keyboard.count"), 1)[0] == keys
@@ -381,14 +381,14 @@ def check_macros(fw):
 
     start(2, steps)
     tick(1, 2, 4)
-    fw.call(sym("stop_macro"), runtime, config, layer, 7)
+    fw.call(sym("stop_macro"), runtime, layer, 7)
     tick(5, 2, 4, 1)
     tick(5, 0, 0)
 
     start(3, [(0, 0, 1, 9)])
     tick(1, 2, 0, 1)
     tick(100, 2, 0, 1)
-    fw.call(sym("stop_macro"), runtime, config, layer, 7)
+    fw.call(sym("stop_macro"), runtime, layer, 7)
     tick(1, 0, 0)
     print("Macro ownership, timed steps, repeat delay, hold and cancellation passed")
 
@@ -1043,7 +1043,7 @@ def check_load_mapping(fw):
     curves, reset = [], []
     curves_ok = False
     fw.stub(sym("load_curves"), lambda *args: curves.append(args) or curves_ok, 3)
-    fw.stub(sym("reset_actions"), lambda *args: reset.append(args), 4)
+    fw.stub(sym("reset_actions"), lambda *args: reset.append(args), 3)
     fw.stub(sym("reset_curves"), lambda: None, 0)
 
     def load(payload):
@@ -1097,7 +1097,7 @@ def check_load_mapping(fw):
         assert not curves and not reset
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
-        assert reset == [(runtime, config, 0, 0)]
+        assert reset == [(runtime, 0, 0)]
         # What the engine keeps of the header: slot_count, which must be 1,
         # options, hold_ms (310) and policy are not kept.
         kept = [("version", "<I", version), ("double_ms", "<H", 420),
@@ -1139,7 +1139,7 @@ def check_load_mapping(fw):
     assert not reset
     curves_ok = True
     assert load(packet + b"\xff\0")
-    assert reset == [(runtime, config, 0, 0)]
+    assert reset == [(runtime, 0, 0)]
     print("XMUL layer switching, action widths, macros, zones and truncated records passed")
 
 

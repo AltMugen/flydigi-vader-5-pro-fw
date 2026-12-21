@@ -29,16 +29,15 @@ static bool change_layer(MappingRuntime *rt, const MappingConfig *config, Mappin
     layer->mode = held ? LAYER_HELD : LAYER_TOGGLE;
     if (source < KEY_COUNT)
         layer->mapped |= 1u << source;
-    reset_buttons(rt, config);
+    reset_buttons(rt);
     return true;
 }
 
-void reset_actions(MappingRuntime *rt, const MappingConfig *config, FrameResult *out,
-                   bool keep_down)
+void reset_actions(MappingRuntime *rt, FrameResult *out, bool keep_down)
 {
     tilt_reset();
     reset_zones(&rt->zones);
-    reset_macros(rt, config);
+    reset_macros(rt);
     clear_turbo(rt);
     clear_buttons(rt);
     /* NULL from the loader, which runs between frames. */
@@ -61,7 +60,7 @@ void reset_actions(MappingRuntime *rt, const MappingConfig *config, FrameResult 
             reset_button(key);
         }
     }
-    reset_buttons(rt, config);
+    reset_buttons(rt);
     clear_events(&rt->events);
 }
 
@@ -99,6 +98,6 @@ bool switch_layer(MappingRuntime *rt, const MappingConfig *config, MappingLayer 
     else if (!layer->id)
         changed = apply_layer_events(rt, config, layer);
     if (changed)
-        reset_actions(rt, config, out, true);
+        reset_actions(rt, out, true);
     return changed;
 }

@@ -69,7 +69,7 @@ static void release_macro(MappingRuntime *rt, MacroPlayer *player, const Mapping
     }
 }
 
-void reset_macros(MappingRuntime *rt, const MappingConfig *config)
+void reset_macros(MappingRuntime *rt)
 {
     for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
@@ -135,8 +135,7 @@ static void cancel_player(MappingRuntime *rt, MacroPlayer *player, const Mapping
     release_macro(rt, player, layer);
 }
 
-void stop_macro(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
-                uint8_t id)
+void stop_macro(MappingRuntime *rt, const MappingLayer *layer, uint8_t id)
 {
     for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
@@ -225,8 +224,7 @@ static void wait_macro(MappingRuntime *rt, MacroPlayer *player, const Macro *mac
     }
 }
 
-void run_macros(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
-                FrameResult *out, uint32_t elapsed)
+void run_macros(MappingRuntime *rt, const MappingLayer *layer, uint32_t elapsed)
 {
     for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
@@ -258,5 +256,5 @@ void remove_macro_owner(MappingRuntime *rt, const MappingConfig *config, const M
             }
         }
     }
-    stop_macro(rt, config, layer, id);
+    stop_macro(rt, layer, id);
 }

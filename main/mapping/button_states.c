@@ -12,7 +12,7 @@ bool button_edge(const ButtonState *button, Edge edge)
     return button->edge == edge;
 }
 
-void reset_buttons(MappingRuntime *rt, const MappingConfig *config)
+void reset_buttons(MappingRuntime *rt)
 {
     for (unsigned i = 0; i < KEY_COUNT; ++i) {
         rt->keys[i].since = 0;

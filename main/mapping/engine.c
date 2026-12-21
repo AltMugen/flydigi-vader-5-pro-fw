@@ -35,7 +35,7 @@ void engine_reset(void)
     mapping_engine.config.layer_count = 1;
     clear_layer(&mapping_engine.layer);
     mapping_engine.ready = true;
-    reset_buttons(&mapping_engine.runtime, &mapping_engine.config);
+    reset_buttons(&mapping_engine.runtime);
     curves_init();
 }
 

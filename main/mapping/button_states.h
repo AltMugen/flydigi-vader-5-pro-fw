@@ -15,7 +15,7 @@ static inline void update_pending(MappingRuntime *rt, uint8_t source, const Butt
 
 void reset_button(ButtonState *button);
 bool button_edge(const ButtonState *button, Edge edge);
-void reset_buttons(MappingRuntime *rt, const MappingConfig *config);
+void reset_buttons(MappingRuntime *rt);
 bool update_edge(ButtonState *button, uint32_t time);
 bool update_buttons(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                     uint32_t time);

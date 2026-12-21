@@ -272,7 +272,7 @@ static bool apply_config(MappingRuntime *rt, const MappingConfig *config, Mappin
     if (!layer->shift_key)
         layer->shift_key = KEY_COUNT;
     index_modifiers(layer);
-    reset_actions(rt, config, NULL, false);
+    reset_actions(rt, NULL, false);
     reset_curves();
     return true;
 }
