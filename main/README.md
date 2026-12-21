@@ -39,12 +39,18 @@ the app:
 - `system/`: the choice of state and connection mode, and the sleep policy;
 - `display/`: the icons and what the indication shows.
 
+The USB loader in `usb/` is tested there as well. Its registers and its flash
+are plain memory at their own addresses, which needs Linux on x86-64.
+
 Pass `HOSTCC=` to name the compiler and `HOSTFLAGS=` to build without the
 sanitizers.
 
 The emulator tests run the built image's functions in unicorn and need Python
 3.10+ and `unicorn==2.1.4`. They find code and data by ELF symbol, and struct
 fields by the offsets that `tests/layout.c` lists from the headers.
+[test_preemption.py](tests/test_preemption.py) interrupts the main loop's side
+of every exchange with an interrupt at each instruction; `PREEMPT_FULL=1` tries
+every pair of points for two interrupts and takes about two minutes.
 `make lint-main`, or `make lint` in `main/`, runs GCC's static analyzer and
 clang-tidy with the project's checks; pass `CLANG_TIDY=` to name another binary.
 The project's sources build with `-Wall -Wextra -Werror`. Override `PYTHON`,
@@ -107,8 +113,10 @@ for a neighbour. A service includes itself and the board, not the other
 service. The app layer includes everything and is the only place where modules
 meet. Its four directories use each other both ways in their `.c` files, but
 their headers do not: those of `profile` and `system` include nothing of
-`display` or `protocol`, which include those of `system`. Nothing checks the
-board, service and app layers; keeping them is up to review.
+`display` or `protocol`, which include those of `system`. `make lint`
+checks all of this by the `#include` lines, with
+[check-layers.py](tools/check-layers.py). It also lists the pairs of a `.c`
+file and another app directory that exist today; that list only gets shorter.
 
 ## Conventions
 

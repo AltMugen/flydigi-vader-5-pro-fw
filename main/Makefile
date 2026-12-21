@@ -175,6 +175,8 @@ TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextr
              --sysroot=$(shell $(CC) -print-sysroot)
 .PHONY: lint
 lint:
+	$(PYTHON) -B tools/check-layers.py
+	$(PYTHON) -B tools/test_check_layers.py
 	@set -e; for source in $(LINTED); do \
 		$(CC) $(CFLAGS) $(WARNINGS) -Istorage -I$(EF_DIR)/inc -fanalyzer -c $$source -o /dev/null; \
 	done
