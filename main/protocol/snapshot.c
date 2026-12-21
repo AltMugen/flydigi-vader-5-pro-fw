@@ -413,8 +413,8 @@ static Snapshot *find_snapshot(uint8_t group)
     return NULL;
 }
 
-uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out, uint8_t capacity,
-                 uint8_t *written)
+DiagnosticStatus snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out,
+                          uint8_t capacity, uint8_t *written)
 {
     if (!out || !written)
         return DIAGNOSTIC_INVALID;
@@ -429,7 +429,7 @@ uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out,
     return DIAGNOSTIC_OK;
 }
 
-uint8_t subscribe(uint8_t group, uint8_t period, bool enabled)
+DiagnosticStatus subscribe(uint8_t group, uint8_t period, bool enabled)
 {
     if (!find_snapshot(group))
         return DIAGNOSTIC_UNKNOWN;
