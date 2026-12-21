@@ -31,7 +31,7 @@ def curve_state(fw):
     """Where curves.c keeps its profile and the state of its passes: what
     process_curves() hands to transform_axes(). An empty pass leaves both alone."""
     calls = spy(fw, "transform_axes", 2)
-    fw.call(sym("process_curves"), BUFFER + 64, BUFFER, 0, 0)
+    fw.call(sym("process_curves"), BUFFER + 64, BUFFER, 0)
     profile, state = calls[0]
     assert profile == fw.call(sym("curves_profile"))
     return profile, state

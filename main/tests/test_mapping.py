@@ -506,7 +506,7 @@ def check_engine_step(fw):
     calls = []
     mapped = 0
     fw.stub(sym("tilt_mapped"), lambda: mapped, 0)
-    for name, count in [("sample_keys", 2), ("process_curves", 4), ("process_actions", 6), ("tilt_apply", 4)]:
+    for name, count in [("sample_keys", 2), ("process_curves", 3), ("process_actions", 6), ("tilt_apply", 4)]:
         fw.stub(sym(name), lambda *args, name=name: calls.append((name, *args)), count)
 
     def tick(address, active):
@@ -517,7 +517,7 @@ def check_engine_step(fw):
         fw.cpu.mem_write(address, b"\0")
         if active:
             assert calls == [("sample_keys", runtime, frame),
-                             ("process_curves", runtime, frame, result, 17),
+                             ("process_curves", runtime, frame, result),
                              ("process_actions", runtime, config, layer, frame, result, 17),
                              ("tilt_apply", runtime, frame, result, 17)]
         else:

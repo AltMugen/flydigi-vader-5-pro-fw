@@ -17,7 +17,6 @@ static struct {
      * one pass to the next. process_curves() writes the inputs,
      * transform_axes() the outputs; reset_curves() clears the gyro. */
     CurveState state;
-    uint32_t time; /* milliseconds of the passes so far; process_curves() adds to it */
 } curves;
 
 /* Start over from the default curves, with nothing carried from a pass.
@@ -67,7 +66,7 @@ static int16_t read_axis(const MappingInput *input, uint8_t axis)
 
 /* Copy what the curves shape from this sample into their state. The gyro's
  * rates are zero unless its curve is in use. */
-static void update_curve_state(const MappingInput *input, AxisPair gyro, uint32_t time)
+static void update_curve_state(const MappingInput *input, AxisPair gyro)
 {
     CurveState *state = &curves.state;
     state->left_stick.input = (AxisPair){input->sticks[AXIS_LX], input->sticks[AXIS_LY]};
@@ -79,19 +78,16 @@ static void update_curve_state(const MappingInput *input, AxisPair gyro, uint32_
     state->right = input->right;
     state->local_left = input->local_left;
     state->local_right = input->local_right;
-    state->time = time;
 }
 
-void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out,
-                    uint32_t elapsed)
+void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out)
 {
-    curves.time += elapsed;
     AxisPair rates = {0, 0};
     if (curves.index.gyro) {
         rates.x = read_axis(input, curves.profile.gyro.options.axis_x);
         rates.y = read_axis(input, curves.profile.gyro.options.axis_y);
     }
-    update_curve_state(input, rates, curves.time);
+    update_curve_state(input, rates);
     if (curves.index.gyro)
         select_curve_input(button_down, rt, input);
     transform_axes(&curves.profile, &curves.state, out);

@@ -136,7 +136,7 @@ MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t 
      * run the action stages (sources, bindings, events, layer switch, timers,
      * suppression, merge; see process_actions()), then map the tilt. */
     sample_keys(&mapping_engine.runtime, input);
-    process_curves(&mapping_engine.runtime, input, out, elapsed);
+    process_curves(&mapping_engine.runtime, input, out);
     process_actions(&mapping_engine.runtime, &mapping_engine.config, &mapping_engine.layer, input,
                     out, elapsed);
     tilt_apply(&mapping_engine.runtime, input, out, elapsed);

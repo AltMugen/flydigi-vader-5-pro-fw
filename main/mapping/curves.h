@@ -101,7 +101,6 @@ typedef struct {
     GyroState gyro;
     uint8_t left, right, local_left, local_right;
     uint8_t local_left_out, local_right_out, left_out, right_out;
-    uint32_t time;
 } CurveState;
 
 /* The gyro's mouse speed and the remainder kept between reports are in
@@ -128,8 +127,7 @@ void init_local_right(FeedbackCurves *feedback);
 void init_grip_left(FeedbackCurves *feedback);
 void init_grip_right(FeedbackCurves *feedback);
 void init_feedback_curves(FeedbackCurves *feedback);
-void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out,
-                    uint32_t elapsed);
+void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out);
 void select_curve_input(KeyReader read, MappingRuntime *rt, const MappingInput *input);
 int8_t filter_mouse(int32_t delta, int32_t *fraction, int32_t *position, int32_t *center,
                     uint32_t margin);
