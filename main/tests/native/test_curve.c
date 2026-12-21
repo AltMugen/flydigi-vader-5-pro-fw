@@ -100,6 +100,14 @@ static void check_expansion(void)
     for (unsigned i = 0; i < CURVE_POINTS_MAX; ++i)
         assert(curve.points[i].x == 1023 && curve.points[i].y == 1023);
 
+    /* On a stick it holds for the x of every node and the y of the end; the
+     * y of the start and of the points is 255 shifted. */
+    expand_stick_curve(&full, &curve);
+    assert(curve.start.x == 32767 && curve.start.y == 32640);
+    for (unsigned i = 0; i < CURVE_POINTS_MAX; ++i)
+        assert(curve.points[i].x == 32767 && curve.points[i].y == 32640);
+    assert(curve.end.x == 32767 && curve.end.y == 32767);
+
     /* The gyro's rate takes 4 bits and its output 7, with no rounding up. */
     expand_gyro_curve(&raw, &curve);
     assert(curve.count == 2);

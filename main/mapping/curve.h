@@ -13,8 +13,10 @@ enum {
 };
 
 /* A profile stores curve coordinates as bytes. Each kind of axis widens them
- * to its own range with a shift, and on a stick or a trigger a byte of 255
- * means the top of that range and not 255 shifted. */
+ * to its own range with a shift. On a trigger a byte of 255 means the top of
+ * the range, 1023, in every coordinate. On a stick it does so in the x of
+ * every node and in the y of the end; the y of the start and of the interior
+ * points is only shifted, so 255 there gives 32640 and not 32767. */
 enum {
     STICK_LEVEL_SHIFT = 7,
     STICK_LEVEL_FULL = INT16_MAX,
