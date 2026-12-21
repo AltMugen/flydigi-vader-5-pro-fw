@@ -1,6 +1,7 @@
 #include "protocol/dock_serial.h"
 #include "base/wire.h"
 #include "driver/dock_uart.h"
+#include "driver/irq.h"
 #include "protocol/board_port.h"
 #include "protocol/checksum.h"
 #include "protocol/dock.h"
@@ -30,13 +31,19 @@ static uint8_t frame_sum(const uint8_t *frame, uint8_t length)
     return sum_bytes(frame + offsetof(DockFrame, command), length);
 }
 
+/* The dock line runs at 115200 bit/s, so even the shortest frame takes about
+ * half a millisecond, and the loop handles a frame on its next pass. A frame
+ * that arrives before that is dropped and counted as busy, as the factory
+ * image does. */
 static struct {
     /* The last frame that passed the checks, and its length. */
     uint8_t frame[64];
     uint8_t size;
-    /* Set by the receive callback when frame holds one to handle, cleared by
-     * process_dock_frame(). Frames that arrive in between are dropped. */
+    /* Set by the receive callback, in the UART interrupt, once frame holds one
+     * to handle; cleared by process_dock_frame() once it has handled it. The
+     * callback leaves frame alone while this is set. */
     volatile bool pending;
+    /* The callback counts what arrives, the loop what it sends and handles. */
     DockStats stats;
 } serial;
 
@@ -66,6 +73,7 @@ static void receive_dock_frame(const uint8_t *data, uint32_t length)
     serial.size = length;
     ++serial.stats.accepted;
     serial.stats.last_received = frame->command;
+    irq_barrier();
     serial.pending = true;
 }
 
@@ -94,6 +102,7 @@ void process_dock_frame(void)
 {
     if (!serial.pending)
         return;
+    irq_barrier();
     const DockFrame *frame = (const DockFrame *)serial.frame;
     uint8_t length = frame->length < COUNTED_HEADER ? 0 : frame->length - COUNTED_HEADER;
     ++serial.stats.handled;
@@ -110,6 +119,7 @@ void process_dock_frame(void)
             ++serial.stats.unknown;
             break;
     }
+    irq_barrier();
     serial.pending = false;
 }
 
@@ -117,7 +127,10 @@ void dock_stats(DockStats *out)
 {
     if (!out)
         return;
+    /* With interrupts masked, the counters of the frames received add up. */
+    uint32_t mask = irq_mask();
     *out = serial.stats;
     out->pending = serial.pending;
     out->size = serial.size;
+    irq_unmask(mask);
 }

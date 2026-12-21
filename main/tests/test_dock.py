@@ -4,6 +4,7 @@ import struct
 import sys
 
 from test_command import BUFFER, PACKET, Firmware
+from test_transport import interrupted
 from elf import field, status, sym
 
 
@@ -84,7 +85,37 @@ def check_dock(fw):
     print("Dock frame validation, status, RGB updates, timeouts and queue overflow passed")
 
 
+def check_interrupted(fw):
+    # A frame that the interrupt delivers while the loop handles the previous
+    # one is dropped as busy, or handled whole on the next pass if the loop is
+    # done; the frame in hand stays as it was.
+    cpu = fw.cpu
+    callbacks, handled = [], []
+    fw.stub(sym("uart1_set_callback"), callbacks.append, 1)
+    fw.stub(sym("handle_dock_status"),
+            lambda data, length: handled.append(bytes(cpu.mem_read(data, length))), 2)
+    first, second = frame(1, b"\1\2\3"), frame(1, b"\4\5\6")
+    process = sym("process_dock_frame")
+    at, steps = 0, 1
+    while at <= steps:
+        callbacks.clear()
+        fw.call(sym("dock_serial_init"))
+        cpu.mem_write(BUFFER, first)
+        fw.call(callbacks[0], BUFFER, len(first))
+        cpu.mem_write(BUFFER + 64, second)
+        handled.clear()
+        steps = interrupted(fw, (process,), at, (callbacks[0], BUFFER + 64, len(second)))
+        fw.call(process)
+        assert handled in ([b"\1\2\3"], [b"\1\2\3", b"\4\5\6"]), (at, handled)
+        fw.call(sym("dock_stats"), BUFFER)
+        received, accepted, busy = struct.unpack("<3I", cpu.mem_read(BUFFER + 4, 12))
+        assert (received, accepted + busy) == (2, 2) and busy == (len(handled) == 1)
+        at += 1
+    print(f"Dock frame from an interrupt at each of {steps} instructions of the loop's side passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     check_dock(Firmware(Path(sys.argv[1]).read_bytes()))
+    check_interrupted(Firmware(Path(sys.argv[1]).read_bytes()))

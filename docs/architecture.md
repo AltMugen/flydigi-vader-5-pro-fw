@@ -242,7 +242,9 @@ short stretch with interrupts masked, with the helpers in
 [irq.h](../main/driver/irq.h). The radio chip's frames go through a queue whose
 slots the interrupt fills and the loop frees. The latest link status from the
 radio chip is read and cleared with interrupts masked, since a newer one
-replaces it.
+replaces it. A frame from the dock is handed over with a flag: the interrupt
+fills the frame before it sets the flag and drops what arrives while the flag
+is set, and the loop clears the flag only once it has handled the frame.
 
 ### Code in RAM
 
