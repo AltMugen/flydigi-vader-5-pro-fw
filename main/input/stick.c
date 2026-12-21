@@ -66,7 +66,6 @@ void stick_init(StickCalibration *cal)
     cal->trigger[RIGHT].minimum = DEFAULT_RT_MIN;
     cal->trigger[RIGHT].maximum = DEFAULT_RT_MAX;
     rebound_init(&cal->rebound);
-    cal->previous_state = UINT32_MAX;
 }
 
 void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *maximum,

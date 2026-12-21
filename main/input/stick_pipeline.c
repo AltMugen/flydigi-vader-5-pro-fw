@@ -191,9 +191,6 @@ RAM_CODE void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t 
     if (!cal || !raw || !axes)
         return;
     int32_t range = cal->default_range;
-    if (cal->previous_state != cal->run.active)
-        cal->previous_state = cal->run.active;
-
     if (cal->run.active)
         calibrate_sticks(cal, raw, axes, range);
     else

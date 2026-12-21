@@ -61,8 +61,6 @@ typedef struct {
     Rebound rebound;
     /* The last output of each axis, for the jitter band. */
     int16_t previous[STICK_AXES];
-    /* Kept from the factory image, unused: follows run.active and is never read. */
-    uint32_t previous_state;
 } StickCalibration;
 
 static inline void reset_axis(CenterWindow *axis, uint16_t window)
