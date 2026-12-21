@@ -520,9 +520,36 @@ static void move(int x, int y, unsigned elapsed, int dx, int dy)
     assert(frame.extra.has_mouse == (dx || dy));
 }
 
+/* A curve that ends before full travel holds its last value from there on,
+ * instead of going on along its slope. */
+static void check_curve_ends(void)
+{
+    TiltMapping mapping = {
+        .tilt_enabled = true,
+        .axis_y = 1,
+        .tilt = {.end = {16384, 32640}, .slope = {(32640 << 16) / 16384}},
+    };
+    tilt_configure(&mapping);
+    input = (MappingInput){.accel = {-4096, -4096, 0}};
+    frame = (FrameResult){0};
+    tilt_apply(&runtime, &input, &frame, 1);
+    assert(frame.sticks[0] == 32767 / 2 && frame.sticks[1] == -(32767 / 2));
+
+    /* 25 pixels a second at the end of the curve, reached at half the
+     * deflection. */
+    mapping = (TiltMapping){
+        .mouse_enabled = true,
+        .mouse_stick = 1,
+        .mouse = {.end = {128, 1 << 8}, .slope = {(1 << 24) / 128}},
+    };
+    tilt_configure(&mapping);
+    move(256, 0, 40, 1, 0);
+}
+
 static void check_motion_output(void)
 {
     check_tilt_gates();
+    check_curve_ends();
 
     configure_mouse(1);
     move(100, 0, 20, 0, 0);
