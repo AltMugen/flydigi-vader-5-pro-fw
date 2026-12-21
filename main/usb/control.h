@@ -89,6 +89,10 @@ typedef struct {
      * was finished or not. */
     UsbCallback setup;
     UsbCallback status_in, status_out;
+    /* The last data packet of a request from the host has arrived. Returns
+     * whether the data are ones that the request can carry; if not, the
+     * status stage stalls and status_in() does not run. */
+    bool (*data_received)(void);
     UsbResult (*data_setup)(uint8_t request);
     UsbResult (*no_data_setup)(uint8_t request);
     UsbResult (*check_interface)(uint8_t interface, uint8_t alternate);

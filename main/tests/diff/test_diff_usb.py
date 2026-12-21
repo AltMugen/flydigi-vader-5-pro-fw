@@ -742,7 +742,7 @@ def check_get_lengths(update):
 def check_identities(update):
     """Reports the loader does not have, by the ID of the SETUP packet, and
     a report whose first byte names another one than the SETUP packet did:
-    the first byte decides what is done."""
+    the first byte decides what the reference does."""
     fill = generator("usb identities").randbytes(PACKET - 9)
     bodies = {POSITION: word(0x20000) + bytes(4), CHUNK: b"\4\0abcd", RECORD: b"A record....",
               ERASE: word(0x1000), RESTART: b"", 0: b"", 6: b"\1", 255: b"\1"}

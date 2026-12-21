@@ -228,7 +228,8 @@ A report takes effect at the end of its own transfer, after the status packet.
 One that the host breaks off before that is forgotten at the next request or
 bus reset. A host may pad a report, up to 128 bytes with the ID; one that is
 shorter than the table says or longer than that is stalled. The flasher sends
-every report as 63 bytes.
+every report as 63 bytes. The first byte of the data has to be the ID that the
+request names, or the status stage stalls and nothing is carried out.
 
 The activation record is a magic word, the CRC and the length of the image, 32
 bits each. The boot code evaluates it, and the boot code is not part of this

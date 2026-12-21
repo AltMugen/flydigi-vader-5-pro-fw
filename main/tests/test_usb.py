@@ -183,6 +183,8 @@ def check_control(fw):
     payload = bytes(range(64))
     fw.cpu.mem_write(BUFFER, payload)
     fw.call(sym("usb_pma_write"), BUFFER, 96, 64)
+    # The report buffer has to begin with the ID of the request.
+    write(fw, DEVICE + field("UsbDevice.value.low"), 0xcc, 1)
     for length in (0, 1, 2, 62, 63, 64, 65, 127, 128):
         fw.cpu.mem_write(REPORT, b"\xcc" * 72)
         write(fw, state, 3 if length >= 64 else 5, 1)

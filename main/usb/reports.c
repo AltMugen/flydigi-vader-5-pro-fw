@@ -47,6 +47,14 @@ void hid_drop_report(void)
     hid_pending_request = 0;
 }
 
+/* The length was checked for the report that wValue names, and the first byte
+ * of the data picks the handler. SET_REPORT is the only request that brings
+ * data. */
+bool hid_check_report(void)
+{
+    return hid_report_buffer[0] == usb_device()->value.low;
+}
+
 void hid_status_in(void)
 {
     if (hid_pending_request == SET_REPORT) {

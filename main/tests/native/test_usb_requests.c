@@ -669,6 +669,39 @@ static void check_chunk_sizes(void)
     puts("Chunk sizes, repeats and timeouts passed");
 }
 
+/* A report whose first byte is not the ID that the SETUP named is refused
+ * before its status stage, whatever the buffer holds from the report before. */
+static void check_identity(void)
+{
+    static const uint16_t lengths[] = {PACKET - 1, PACKET, 100, 2 * PACKET};
+    uint8_t chunk[CHUNK], report[2 * PACKET] = {0};
+    fill(chunk, 2);
+    send_position(0x300);
+    send_chunk(CHUNK, chunk);
+    memcpy(flash_expected(SLOT + 0x300), chunk, CHUNK);
+    flash_check(" unlock ready program:30 lock");
+
+    for (unsigned id = 1; id <= 5; ++id) {
+        for (unsigned sent = 0; sent < 256; ++sent) {
+            uint16_t length = lengths[sent % ARRAY_SIZE(lengths)];
+            if (sent == id)
+                continue;
+            report[0] = sent;
+            assert(!send_as(id, report, length) && stalled());
+            /* The host may poll again. Nothing is left to carry out. */
+            complete(EP_TX_DONE);
+            flash_check("");
+        }
+    }
+    /* Long enough for the restart that the SETUP names, too short for the chunk
+     * that the data are. */
+    static const uint8_t crossed[] = {2, 4, 0, 0, 0};
+    assert(!send_as(5, crossed, sizeof crossed));
+    flash_check("");
+    assert(position() == 0x300 + CHUNK);
+    puts("Reports under another ID passed");
+}
+
 /* Reports carry each step out by itself. The order is up to the flasher. */
 static void check_order(void)
 {
@@ -752,18 +785,6 @@ static void data_before_any_response(void)
     assert(send_as(1, report, sizeof report));
 }
 
-/* The length is checked for the report that wValue names, and the handler is
- * the one of the ID in the data. */
-static void report_under_another_id(void)
-{
-    uint8_t chunk[CHUNK], report[5] = {2, 4};
-    fill(chunk, 2);
-    send_position(0);
-    send_chunk(CHUNK, chunk);
-    send_as(5, report, sizeof report);
-    assert(position() == CHUNK);
-}
-
 /* The bytes that did not come are the ones a packet before left in the packet
  * memory. */
 static void short_data_packet(void)
@@ -831,9 +852,8 @@ int main(void)
     check_positions();
     check_chunk_sizes();
     check_order();
+    check_identity();
     check_cut_off();
-    expected_failure("a report runs under an ID that its length was not checked for",
-                     report_under_another_id);
     expected_failure("a short data packet is taken as a whole one", short_data_packet);
     expected_failure("a response carries the ID of another report", id_of_response);
     expected_failure("an unknown string continues a response cut off",

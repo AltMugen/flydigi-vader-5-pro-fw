@@ -75,6 +75,7 @@ const UsbProperties hid_properties = {
     .setup = hid_drop_report,
     .status_in = hid_status_in,
     .status_out = hid_status_out,
+    .data_received = hid_check_report,
     .data_setup = hid_data_setup,
     .no_data_setup = hid_no_data_setup,
     .check_interface = hid_check_interface,

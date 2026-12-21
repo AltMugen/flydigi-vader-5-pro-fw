@@ -422,3 +422,51 @@ None yet.
 - Image: `\(\(ok\) \(stall\) \(010001000000000000\)\)`
 - Commit: `the one that adds this entry`
 - Why: As DV-47. The factory loader answers with its report buffer, and has noted that a report is on its way.
+
+### DV-49: a report under the ID of another does not set the offset
+
+- Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!1 )\d length \d+: offset (?P<acts>[0-9a-f]{16}); position [0-9a-f]{8}; stored record`
+- Reference: `\(\(ok\) \(ok\) \(01{acts}\) \(01[0-9a-f]{24}\)\)`
+- Image: `\(\(ok\) \(stall\) \(01{offset}00000000\) \(01[0-9a-f]{24}\)\)`
+- Commit: `the one that adds this entry`
+- Why: The factory loader takes the handler from the first byte of the data and does not compare it with the ID in the SETUP packet, and this image checked the length for that ID alone. A report could so pass the check as a short one and run as a long one, on bytes that the report before it left behind. This image stalls the status stage of a report whose first byte is not its ID and carries nothing out.
+
+### DV-50: a report under the ID of another does not write a chunk
+
+- Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!2 )\d length \d+: write [1-9]\d* at (?P<to>[0-9a-f]{8}) (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8}); stored record`
+- Reference: `\(\(ok\) \(ok \(write {to} {data}\)\) \(02{next}00000000\) \(02[0-9a-f]{24}\)\)`
+- Image: `\(\(ok\) \(stall\) \(02{offset}00000000\) \(02[0-9a-f]{24}\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-49.
+
+### DV-51: a report under the ID of another does not write the activation record
+
+- Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!3 )\d length \d+: record (?P<data>[0-9a-f]{24}); position (?P=offset); stored record`
+- Reference: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 {data}\)\) \(03{offset}00000000\) \(03{data}\)\)`
+- Image: `\(\(ok\) \(stall\) \(03{offset}00000000\) \(03[0-9a-f]{24}\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-49.
+
+### DV-52: a report under the ID of another does not erase
+
+- Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!4 )\d length \d+: erase [0-9a-f]{8} pages (?P<first>[0-9a-f]{8})-(?P<last>[0-9a-f]{8}); position (?P=offset); stored record`
+- Reference: `\(\(ok\) \(ok \(erase {first} {last}\)\) \(04{offset}00000000\) \(04[0-9a-f]{24}\)\)`
+- Image: `\(\(ok\) \(stall\) \(04{offset}00000000\) \(04[0-9a-f]{24}\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-49.
+
+### DV-53: a report under the ID of another does not restart the controller
+
+- Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!5 )\d length \d+: restart; position 00000000; stored record`
+- Reference: `\(\(ok\) \(restart\) \(0{18}\) \(00[0-9a-f]{24}\)\)`
+- Image: `\(\(ok\) \(stall\) \(05{offset}00000000\) \(05[0-9a-f]{24}\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-49.
+
+### DV-54: a report the loader does not have is stalled under the ID of another
+
+- Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!x )\d length \d+: nothing, report (?P<sent>[0-9a-f]{2}); position (?P=offset); stored record`
+- Reference: `\(\(ok\) \(ok\) \({sent}{offset}00000000\) \({sent}[0-9a-f]{24}\)\)`
+- Image: `\(\(ok\) \(stall\) \({sent}{offset}00000000\) \({sent}[0-9a-f]{24}\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-49, for a first byte that names no report. Neither loader acts on it; the factory one tells the host that all went well.

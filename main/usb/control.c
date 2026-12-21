@@ -311,6 +311,8 @@ static void receive_control(void)
         control.device.state = CONTROL_OUT;
     } else if (transfer->remaining) {
         control.device.state = CONTROL_LAST_OUT;
+    } else if (!hid_properties.data_received()) {
+        control.device.state = CONTROL_STALLED;
     } else {
         control.device.state = CONTROL_STATUS_IN;
         send_zero_length();
