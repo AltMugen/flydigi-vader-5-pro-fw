@@ -42,7 +42,7 @@ static void check_requests(void)
     request_reset(RESET_WITH_CALIBRATION);
     request_mode(CONNECTION_FLASHPLAY);
     request_mode_switch(CONNECTION_BLUETOOTH_ALIAS);
-    request_pairing(TRANSPORT_INJECTED, LINK_UNSYNCED);
+    request_pairing(TRANSPORT_INJECTED, LINK_UNPAIRED);
     LocalEdit edit = {.operation = LOCAL_EDIT_STICK, .slot = 2, .source = 21, .target = 7};
     request_edit(&edit);
     /* The edit is copied: changing it afterwards changes nothing queued. */
@@ -52,7 +52,7 @@ static void check_requests(void)
     expect(RESET_SETTINGS, 0, RESET_WITH_CALIBRATION);
     expect(SET_MODE, 0, CONNECTION_FLASHPLAY);
     expect(SWITCH_MODE, 0, CONNECTION_BLUETOOTH_ALIAS);
-    expect(PAIR_RADIO, TRANSPORT_INJECTED, LINK_UNSYNCED);
+    expect(PAIR_RADIO, TRANSPORT_INJECTED, LINK_UNPAIRED);
     Change change = take();
     assert(change.operation == EDIT_MAPPING && change.source == 0 && change.value == 0);
     assert(change.edit.operation == LOCAL_EDIT_STICK && change.edit.slot == 2 &&

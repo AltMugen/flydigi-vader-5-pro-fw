@@ -30,21 +30,21 @@ typedef enum {
  * selects OUTPUT_OFF. */
 typedef enum { TRANSPORT_CABLE, TRANSPORT_WIRELESS, TRANSPORT_INJECTED } Transport;
 
-/* The state of the link. The names do not say what the sources mean:
- * - LINK_SEARCHING: not connected. Set by init_pairing(), when the display
- *   board stops reporting a host on its cable, and when the radio chip
- *   reports a receiver that is paired but out of step (PEER_UNSYNCED) or the
- *   display board PAIR_STATE_SEARCHING.
+/* The state of the link:
+ * - LINK_SEARCHING: not connected, looking for the peer. Set by
+ *   init_pairing(), when the display board stops reporting a host on its
+ *   cable, and when the radio chip reports a receiver that is paired but out
+ *   of step (PEER_UNSYNCED) or the display board PAIR_STATE_SEARCHING.
  * - LINK_CONNECTED: connected.
- * - LINK_UNSYNCED: in spite of the name, no peer at all: the radio chip has
- *   no paired receiver and is pairing (PEER_UNAVAILABLE), or the display
- *   board dropped its peer (PAIR_STATE_RESET).
+ * - LINK_UNPAIRED: no peer at all: the radio chip has no paired receiver and
+ *   is pairing (PEER_UNAVAILABLE), or the display board dropped its peer
+ *   (PAIR_STATE_RESET).
  * Leaving LINK_CONNECTED for LINK_SEARCHING silences the outputs, for
- * LINK_UNSYNCED it does not, see link_watch_update(). The values are those
+ * LINK_UNPAIRED it does not, see link_watch_update(). The values are those
  * of the radio chip's and the board's frames and of the host's commands.
  * The display board and the host may also ask for LINK_LAST. What it means is
  * not known; it is stored like the others and counts as not connected. */
-typedef enum { LINK_SEARCHING, LINK_CONNECTED, LINK_UNSYNCED, LINK_LAST } LinkStatus;
+typedef enum { LINK_SEARCHING, LINK_CONNECTED, LINK_UNPAIRED, LINK_LAST } LinkStatus;
 
 static inline bool on_dongle(ConnectionMode mode)
 {

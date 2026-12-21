@@ -96,8 +96,10 @@ typedef struct __attribute__((packed)) {
 } DockSnapshot;
 _Static_assert(sizeof(DockSnapshot) == 8, "DockSnapshot size");
 
+/* unpaired is 1 while the link is LINK_UNPAIRED; it is the same fact as link
+ * == 2, in the byte the factory image gave it. */
 typedef struct __attribute__((packed)) {
-    uint8_t unsynced, link, mode, transport;
+    uint8_t unpaired, link, mode, transport;
     CompanionSnapshot companion;
     uint8_t pairing_code, pairing_enabled, pairing_changes, pairing_repeats;
 } RadioSnapshot;
@@ -218,7 +220,7 @@ static uint8_t read_radio(uint8_t *out, uint8_t capacity)
     RadioSnapshot s = {0};
     if (capacity < sizeof s)
         return 0;
-    s.unsynced = device_status()->link == LINK_UNSYNCED;
+    s.unpaired = device_status()->link == LINK_UNPAIRED;
     s.link = device_status()->link;
     s.mode = device_status()->mode;
     s.transport = device_status()->transport;

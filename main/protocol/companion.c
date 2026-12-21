@@ -68,14 +68,13 @@ void send_resolution(void)
 
 /* The state of the link that the frame reports. False when it names none.
  *
- * The peer state keeps its number, and the names do not match: a receiver
- * that is paired but out of step (PEER_UNSYNCED, 0) becomes LINK_SEARCHING,
- * and no paired receiver (PEER_UNAVAILABLE, 2) becomes LINK_UNSYNCED. The
- * factory image does the same. Further on, a link that goes from
- * LINK_CONNECTED to LINK_SEARCHING silences the outputs and, where the
- * countdown applies, starts the countdown of a lost link; one that goes to
- * LINK_UNSYNCED does neither. See link_watch_update() and
- * disconnect_update(). */
+ * The peer state keeps its number: a receiver that is paired but out of
+ * step (PEER_UNSYNCED, 0) becomes LINK_SEARCHING, and no paired receiver
+ * (PEER_UNAVAILABLE, 2) becomes LINK_UNPAIRED. The factory image does the
+ * same. Further on, a link that goes from LINK_CONNECTED to LINK_SEARCHING
+ * silences the outputs and, where the countdown applies, starts the
+ * countdown of a lost link; one that goes to LINK_UNPAIRED does neither. See link_watch_update()
+ * and disconnect_update(). */
 static bool reported_link(const InputFrame *frame, LinkStatus *link)
 {
     if (frame->link.transport == LINK_OVER_USB) {
@@ -89,7 +88,7 @@ static bool reported_link(const InputFrame *frame, LinkStatus *link)
             *link = LINK_CONNECTED;
             return true;
         case PEER_UNAVAILABLE:
-            *link = LINK_UNSYNCED;
+            *link = LINK_UNPAIRED;
             return true;
         case PEER_UNSYNCED:
             *link = LINK_SEARCHING;

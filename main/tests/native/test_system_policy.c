@@ -197,11 +197,12 @@ static void check_disconnect(void)
 {
     static const uint8_t transports[] = {TRANSPORT_CABLE, TRANSPORT_WIRELESS, TRANSPORT_INJECTED,
                                          NOT_SEEN};
-    static const uint8_t links[] = {LINK_SEARCHING, LINK_CONNECTED, LINK_UNSYNCED, LINK_LAST,
+    static const uint8_t links[] = {LINK_SEARCHING, LINK_CONNECTED, LINK_UNPAIRED, LINK_LAST,
                                     NOT_SEEN};
     DisconnectTimer timer;
-    /* Only a link that was up and has no peer any more starts the countdown,
-     * in the NS position or in Bluetooth off the cable. */
+    /* Only a link that was up and goes to LINK_SEARCHING or LINK_LAST starts
+     * the countdown, in the NS position or in Bluetooth off the cable;
+     * LINK_UNPAIRED does not. */
     for (unsigned mode = 0; mode < MODES; ++mode)
         for (unsigned t = 0; t < sizeof transports; ++t)
             for (unsigned before = 0; before < sizeof links; ++before)
