@@ -25,6 +25,9 @@ typedef enum {
     HAPTIC_NOT_STORED = -5   /* a mode a profile cannot keep */
 } HapticStatus;
 
+/* A host can name GRIP_STREAM, and a profile can hold it, but this build has
+ * no grip stream: a grip never takes it, and setting it is refused with
+ * HAPTIC_UNAVAILABLE. */
 typedef enum { GRIP_OFF, GRIP_WAVE, GRIP_STREAM } GripMode;
 
 typedef enum {
@@ -61,9 +64,6 @@ typedef struct {
      * the sides that play it instead of the profile. */
     HapticProfile overrides;
     bool custom_trigger[SIDES], custom_grip[SIDES];
-    /* Kept from the factory image, unused: always false, so the grips never
-     * take GRIP_STREAM and the branches that read it do not run. */
-    bool grip_stream;
 } ChannelState;
 
 /* A command's channel byte taken apart. */
@@ -100,7 +100,6 @@ HapticStatus override_channel_mode(uint8_t channel, uint8_t mode, const uint8_t 
 TriggerMode trigger_mode(Side side);
 GripMode grip_mode(Side side);
 uint32_t trigger_threshold(Side side);
-bool has_grip_stream(void);
 /* The overrides a host has set, in the shape of a profile. */
 const HapticProfile *haptic_overrides(void);
 

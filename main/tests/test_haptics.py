@@ -335,15 +335,13 @@ def check_motor_test(fw):
     effects, gains, grips = [], [], []
     fw.stub(sym("set_channel_mode"), lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
     fw.stub(sym("motor_stream_set_gains"), lambda *args: gains.append(args), 4)
-    grip_stream = 0
-    fw.stub(sym("has_grip_stream"), lambda: grip_stream, 0)
     fw.stub(sym("drive_grips"), lambda l, r: grips.append((l, r)), 2)
     fw.stub(sym("stop_motors"), lambda: None, 0)
     fw.call(sym("motor_test_init"))
     assert not fw.call(sym("motor_test_active"))
     assert command(1) == 1 and command(16) == 1 and command(20) == 255
     assert command(0) == 0 and fw.call(sym("motor_test_active"))
-    assert effects == [(2, 3, bytes([0, 5, 64, 0])), (18, 2, bytes([64, 0]))]
+    assert effects == [(2, 3, bytes([0, 5, 64, 0]))]
     for channel in range(16, 20):
         assert command(channel, 170) == 0
         assert gains[-1] == (64, 64, 64, 64)
@@ -364,17 +362,14 @@ def check_motor_test(fw):
     tick(3)
     assert not frames
     tick(5)
-    grip_stream = 1
     tick(4)
     assert len(frames) == 3
-    for index, frame in enumerate(frames):
-        assert frame[0] == (6 if index < 2 else 30)
+    for frame in frames:
+        assert frame[0] == 6
         for offset in range(1, 25, 3):
             sample = 128 + int(wave[phase >> 26] * 38 / 127)
-            grip = 128 if index < 2 else sample
-            assert frame[offset:offset + 3] == bytes([sample, grip, grip])
+            assert frame[offset:offset + 3] == bytes([sample, 128, 128])
             phase = (phase + 150 * phase_step) & 0xffffffff
-    grip_stream = 0
     tick(137)
     assert len(frames) == 37
     tick(1)
@@ -656,7 +651,7 @@ def check_reload(fw):
 
 def check_update(fw):
     frames, levels, reports = [], [], []
-    channels = {"trigger": [0, 0], "grip": [1, 2]}
+    channels = {"trigger": [0, 0], "grip": [1, 0]}
     link = fw.call(sym("device_status"))
     fw.stub(sym("trigger_mode"), lambda side: channels["trigger"][side], 1)
     fw.stub(sym("grip_mode"), lambda side: channels["grip"][side], 1)
@@ -689,7 +684,7 @@ def check_update(fw):
             for dt in (0, 1, 7, 8, 9):
                 fw.cpu.mem_write(BUFFER + field("Inputs.controls.mapped.lt"), b"\xff\xff")
                 update(dt)
-                modes = (left if left in enabled else 0, right if right in enabled else 0, 1, 2)
+                modes = (left if left in enabled else 0, right if right in enabled else 0, 1, 0)
                 assert frames == [modes] * min(dt, 8)
                 assert fw.cpu.mem_read(BUFFER + field("Inputs.controls.mapped.lt"), 2) == bytes([
                     32 if left in (1, 4) else 255, 65 if right in (1, 4) else 255,

@@ -13,8 +13,7 @@ static void refresh_stream_gains(void)
     motor_stream_set_gains(
         channels.trigger[0].mode == TRIGGER_STREAM ? channels.trigger[0].gain : GAIN_UNITY,
         channels.trigger[1].mode == TRIGGER_STREAM ? channels.trigger[1].gain : GAIN_UNITY,
-        channels.grip[0].mode == GRIP_STREAM ? channels.grip[0].gain : GAIN_UNITY,
-        channels.grip[1].mode == GRIP_STREAM ? channels.grip[1].gain : GAIN_UNITY);
+        GAIN_UNITY, GAIN_UNITY);
 }
 
 /* The fewest parameter bytes each mode reads, for the triggers and then for
@@ -53,12 +52,6 @@ static HapticStatus set_grip(Side side, GripMode mode, const uint8_t *data)
         case GRIP_WAVE:
             channel->mode = GRIP_WAVE;
             channel->gain = data[0];
-            break;
-        case GRIP_STREAM:
-            channel->mode = GRIP_STREAM;
-            channel->gain = GAIN_UNITY;
-            channel->flags = data[1];
-            refresh_stream_gains();
             break;
         default:
             return HAPTIC_BAD_MODE;
@@ -130,7 +123,7 @@ static HapticStatus set_channel(Side side, bool grip, uint8_t mode, const uint8_
 {
     if (side >= SIDES)
         return HAPTIC_BAD_CHANNEL;
-    if (grip && mode == GRIP_STREAM && !channels.grip_stream)
+    if (grip && mode == GRIP_STREAM)
         return HAPTIC_UNAVAILABLE;
     HapticStatus status = check_parameters(grip, mode, size);
     if (status)
@@ -327,14 +320,8 @@ uint32_t trigger_threshold(Side side)
     return channels.trigger[side].threshold;
 }
 
-bool has_grip_stream(void)
-{
-    return channels.grip_stream;
-}
-
 void channels_init(void)
 {
-    channels.grip_stream = false;
     memset(&channels.overrides, 0, sizeof channels.overrides);
     channels.overrides.version = HAPTIC_PROFILE_VERSION;
     memset(channels.custom_trigger, 0, sizeof channels.custom_trigger);

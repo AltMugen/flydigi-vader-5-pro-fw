@@ -52,8 +52,6 @@ static GripMode active_grip(GripMode mode)
 {
     if (mode == GRIP_WAVE)
         return GRIP_WAVE;
-    if (mode == GRIP_STREAM)
-        return GRIP_STREAM;
     return GRIP_OFF;
 }
 

@@ -41,17 +41,7 @@ static struct {
 static void test_channels(void)
 {
     uint8_t triggers[4] = {0, 5, 64, 0};
-    uint8_t grips[2] = {64, 0};
     set_channel_mode(HAPTIC_BOTH, TRIGGER_STREAM, triggers, sizeof triggers);
-    set_channel_mode(HAPTIC_GRIP | HAPTIC_BOTH, GRIP_STREAM, grips, sizeof grips);
-}
-
-/* Drives the grips straight, past grips.c, unless they take their samples from
- * the stream like the triggers. */
-static void test_grips(uint8_t left, uint8_t right)
-{
-    if (!has_grip_stream())
-        drive_grips(left, right);
 }
 
 /* A trigger at rest is not to silence the test's samples. */
@@ -74,7 +64,7 @@ static void reset_sweep(void)
 static void stop_sweep(void)
 {
     test_channels();
-    test_grips(0, 0);
+    drive_grips(0, 0);
     stop_motors();
     test.streaming = false;
     test.stream_ms = 0;
@@ -85,7 +75,7 @@ static void stop_sweep(void)
 
 static void stop_stream(void)
 {
-    test_grips(0, 0);
+    drive_grips(0, 0);
     stop_motors();
     test.streaming = false;
     test.stream_ms = 0;
@@ -106,7 +96,7 @@ void motor_test_drive(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt)
         stop_stream();
         return;
     }
-    test_grips(left, right);
+    drive_grips(left, right);
     test.streaming = true;
 }
 
@@ -126,18 +116,18 @@ void motor_test_init(void)
     test.stream_phase = 0;
 }
 
-/* Each frame interleaves the trigger signal with the two grip signals.
- * One turn of the phase accumulator covers all 64 samples. */
+/* A frame of the trigger signal for both triggers. The grips are driven
+ * straight, so their samples stay at the centre. One turn of the phase
+ * accumulator covers all 64 samples. */
 static void stream_frame(void)
 {
-    bool grips = has_grip_stream();
     StreamPacket packet;
-    packet.flags = STREAM_TRIGGERS | STREAM_BOTH | (grips ? STREAM_GRIPS : 0);
+    packet.flags = STREAM_TRIGGERS | STREAM_BOTH;
     for (unsigned i = 0; i < STREAM_GROUPS; ++i) {
         uint8_t sample = SAMPLE_CENTER + pulse_samples[test.stream_phase >> 26] * 38 / 127;
         test.stream_phase += PHASE_STEP * 150;
-        uint8_t grip = grips ? sample : SAMPLE_CENTER;
-        packet.groups[i] = (StreamGroup){.trigger = sample, .grips = {grip, grip}};
+        packet.groups[i] =
+            (StreamGroup){.trigger = sample, .grips = {SAMPLE_CENTER, SAMPLE_CENTER}};
     }
     timed_motor((const uint8_t *)&packet);
 }
@@ -150,8 +140,8 @@ static void sweep_grips(void)
         level = test.strength * test.sweep_time / 2000;
     else if (test.sweep_time >= 3000)
         level = test.strength - test.strength * (test.sweep_time - 3000) / 2000;
-    test_grips(test.sweep_channel == MOTOR_TEST_LEFT ? level : 0,
-               test.sweep_channel == MOTOR_TEST_RIGHT ? level : 0);
+    drive_grips(test.sweep_channel == MOTOR_TEST_LEFT ? level : 0,
+                test.sweep_channel == MOTOR_TEST_RIGHT ? level : 0);
 }
 
 /* Sweep the trigger from 60 to 150 Hz over the same five seconds. */
