@@ -107,6 +107,36 @@ int main(void)
     step(gesture, 1500);
     assert(remap_count == 1 && remaps[0].kind == REMAP_IGNORED && remaps[0].from == 14);
 
+    /* shortcuts_init() forgets a gesture: neither the time it was held nor the
+     * extra button picked for it is left. */
+    reset();
+    local_mapping = true;
+    step(gesture, 1499);
+    shortcuts_init();
+    step(gesture, 1499);
+    assert(remap_count == 2 && remaps[1].kind == REMAP_HOLD);
+    step(gesture, 1);
+    assert(remap_count == 3 && remaps[2].kind == REMAP_BUTTON);
+    for (unsigned init = 0; init < 2; ++init) {
+        reset();
+        step(0, 1); /* only released buttons end a gesture */
+        step(BIT(GP_MODE) | BIT(GP_C), 100);
+        assert(remap_count == 1 && remaps[0].kind == REMAP_CANDIDATE);
+        if (init)
+            shortcuts_init();
+        step(BIT(GP_MODE) | BIT(GP_A), 1500);
+        assert(remap_count == (init ? 1 : 3));
+    }
+    /* So is a hold of the extra button alone, with the direction it had. */
+    reset();
+    step(0, 1);
+    step(BIT(GP_MODE) | BIT(GP_C), 1499);
+    shortcuts_init();
+    step(BIT(GP_MODE) | BIT(GP_C), 1499);
+    assert(remap_count == 2 && remaps[1].kind == REMAP_CANDIDATE);
+    step(BIT(GP_MODE) | BIT(GP_C), 1);
+    assert(remap_count == 3 && remaps[2].kind == REMAP_BUTTON && remaps[2].to == 14);
+
     puts("Chord taps, holds, overlaps and local remapping passed");
     return 0;
 }

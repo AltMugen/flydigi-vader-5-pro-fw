@@ -124,6 +124,10 @@ NATIVE_TESTS := $(patsubst tests/native/test_%.c,$(NATIVE)/test_%,$(wildcard tes
 INPUT_ALONE := $(wildcard input/*.c) tests/native/trace.c tests/native/board.c
 $(NATIVE)/test_shortcuts: input/shortcuts.c input/remap.c
 $(NATIVE)/test_calibration: $(INPUT_ALONE)
+$(NATIVE)/test_scan: input/sample.c input/overrides.c input/debounce.c input/battery.c input/gyro.c \
+                     input/activity.c
+$(NATIVE)/test_sticks: input/stick.c input/stick_pipeline.c input/rebound.c input/triggers.c \
+                       tests/native/trace.c
 $(NATIVE)/test_lighting: $(wildcard lighting/*.c) profile/live_lighting.c
 $(NATIVE)/test_haptics: $(wildcard haptics/*.c) profile/defaults.c tests/native/trace.c
 $(NATIVE)/test_system_policy: system/state_select.c system/sleep_policy.c

@@ -305,7 +305,12 @@ static void check_limits(void)
         }
         assert(ms == cases[i].end);
     }
-    puts("The longest gate passed");
+
+    /* The square of the largest radius does not fit; it stays at the top. */
+    rebound_init(&filter);
+    feed_ms(INT16_MIN, INT16_MIN, 0);
+    assert(filter.stick[0].radius_sq == INT32_MAX);
+    puts("The longest gate and the largest radius passed");
 }
 
 /* A swing to one side, back into the center at 11 ms, then to the other side

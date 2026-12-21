@@ -21,9 +21,6 @@ def check_masks(fw):
         masks.append(sum(1 << key for key in row[:row[3]]))
     fw.call(sym("shortcuts_init"), limit=10000)
     assert list(struct.unpack("<41I", fw.cpu.mem_read((sym("combos") + 328), 164))) == masks
-    for name in ("gesture.source", "gesture.target", "gesture.candidate", "gesture.direction",
-                 "ignored"):
-        assert fw.cpu.mem_read(sym("remap") + field("RemapState." + name), 1) == b"\xff"
     # With local mapping off, Mode and exactly one extra button are reported
     # as ignored, under the key of that button; the standard buttons held
     # with them do not count. A RemapEvent is kind, from, to in a byte each
@@ -34,7 +31,7 @@ def check_masks(fw):
 
     def step(mask):
         fw.cpu.mem_write(BUFFER, struct.pack("<I", mask))
-        return fw.call(sym("remap_update"), BUFFER, 0, 0, 1, 0, sym("on_remap") | 1, limit=5000)
+        return fw.call(sym("remap_update"), BUFFER, BUFFER + 4, 0, 1, 0, sym("on_remap") | 1, limit=5000)
 
     for mask in range(256):
         assert step(0) == 0
@@ -52,7 +49,6 @@ def check_shortcuts(fw):
     events = []
     masks = []
     fw.stub(sym("trace_log"), lambda fmt, index: None, 2)
-    fw.stub(sym("settings"), lambda: BUFFER + 256, 0)
     for i in range(41):
         row = fw.cpu.mem_read(TABLE + ROW * i, ROW)
         masks.append(sum(1 << key for key in row[:row[3]]))
@@ -67,13 +63,12 @@ def check_shortcuts(fw):
     fw.stub(sink, record, 1)
     handlers = BUFFER + 600
     fw.cpu.mem_write(handlers, struct.pack("<2I", sink | 1, sym("on_remap") | 1))
-    local = BUFFER + 256 + field("Settings.global.local_mapping")
     fw.call(sym("shortcuts_init"), limit=10000)
 
-    def step(mask, elapsed, valid=1):
+    def step(mask, elapsed, valid=1, local_mapping=0):
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons"), struct.pack("<I", mask))
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), bytes((valid,)))
-        fw.call(sym("shortcuts_update"), elapsed, BUFFER + field("Inputs.controls"), fw.cpu.mem_read(local, 1)[0], handlers,
+        fw.call(sym("shortcuts_update"), elapsed, BUFFER + field("Inputs.controls"), local_mapping, handlers,
                 limit=20000)
 
     def sequence(steps, expected):
@@ -103,9 +98,8 @@ def check_shortcuts(fw):
     events.clear()
     step(HOME, 10)
     # Starting a real local binding cancels the pending Home tap.
-    fw.cpu.mem_write(BUFFER + 256 + field("Settings.global.local_mapping"), b"\x01")
-    step((1 << 25) | (1 << 16) | (1 << 4), 10)
-    step(0, 1)
+    step((1 << 25) | (1 << 16) | (1 << 4), 10, local_mapping=1)
+    step(0, 1, local_mapping=1)
     assert not events
     print("41 shortcuts, tap and hold thresholds and overlapping buttons passed")
 
