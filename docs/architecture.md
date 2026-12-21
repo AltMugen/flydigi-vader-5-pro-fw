@@ -237,14 +237,54 @@ grouping of the priority bits that `irq_init()` sets before anything else:
 the radio chip's UART, the timers and the USB wake-up pre-empt USB and the
 dock's UART, and those two do not pre-empt each other.
 
-What a UART interrupt hands to Main's loop goes through a queue, a flag or a
-short stretch with interrupts masked, with the helpers in
-[irq.h](../main/driver/irq.h). The radio chip's frames go through a queue whose
-slots the interrupt fills and the loop frees. The latest link status from the
-radio chip is read and cleared with interrupts masked, since a newer one
-replaces it. A frame from the dock is handed over with a flag: the interrupt
-fills the frame before it sets the flag and drops what arrives while the flag
-is set, and the loop clears the flag only once it has handled the frame.
+The table lists everything in Main that an interrupt and the loop share, or
+that DMA moves on its own. "Masked" is a short stretch between `irq_mask()` and
+`irq_unmask()`, and a barrier is `irq_barrier()`, both in
+[irq.h](../main/driver/irq.h).
+
+| State | Writes | Reads | What keeps it whole |
+| --- | --- | --- | --- |
+| **1 kHz tick, `TIM6_IRQHandler`** | | | [timebase.c](../main/driver/timebase.c) |
+| `timebase.ticks` | interrupt | loop | One word, read in one access |
+| `timebase.elapsed` | interrupt counts, loop clears | loop | The loop reads and clears it masked |
+| `timebase.due[]` | interrupt raises, loop lowers | loop | The loop writes a flag only when it is up, and a tick that raises it again asks for nothing new |
+| `timebase.phase` | interrupt | interrupt | Not shared |
+| `callbacks[]` in [tick_timer.c](../main/driver/tick_timer.c) | loop, at startup | interrupt | Set before the timer runs, never changed |
+| **Radio chip's UART, `USART3_IRQHandler`** | | | [link_uart.c](../main/driver/link_uart.c), [transport.c](../main/protocol/transport.c) |
+| `link.rx` | DMA, interrupt clears | interrupt | Read when the line has gone idle |
+| `link.tx` | loop | DMA | `uart3_write()` writes it while its channel is off |
+| `link.on_receive` | loop, at startup | interrupt | One word, set once |
+| `rx_queue`, `rx_buffer` | interrupt fills a slot and moves `write`, loop moves `read` | both | Each side has its own index. The interrupt fills only a free slot, and the loop frees a slot after it has copied the frame. `transport_init()` empties the queue masked |
+| `transport.link_event`, `event_ready` | interrupt, loop clears the flag | loop | Read and cleared masked, since a newer report replaces one that was not taken |
+| `transport.stats` | interrupt what arrives, loop what it sends and takes | loop | Each counter has one writer. Copied and cleared masked, so that they add up |
+| `tx_queue`, `priority_queue`, `replied`, `last_reply` | loop | loop | Not shared. The frame that goes out is in `link.tx` |
+| **Dock's UART, `USART1_IRQHandler`** | | | [dock_uart.c](../main/driver/dock_uart.c), [dock_serial.c](../main/protocol/dock_serial.c) |
+| `dock_uart.rx` | DMA | interrupt | Read when the line has gone idle, before the channel starts again |
+| `dock_uart.frame` | interrupt | interrupt | Not shared |
+| `dock_uart.on_receive` | loop, at startup | interrupt | One word, set once `serial` is ready |
+| `serial.frame`, `size`, `pending` | interrupt sets `pending`, loop clears it | loop | The interrupt fills the frame, then sets the flag, and drops what arrives while it is set. The loop clears it once it has handled the frame. Barriers keep the accesses to the frame on their side of the flag |
+| `serial.stats` | interrupt what arrives, loop what it sends and handles | loop | Each counter has one writer. Copied masked |
+| **USB, `USB_LP_CAN1_RX0_IRQHandler`** | | | [usb/](../main/usb) |
+| All state of `control.c`, `device.c`, `features.c`, `power.c`, `reports.c`, `standard.c` and `transfer.c`, and the serial number in `descriptors.c` | interrupt; `usb_hardware_init()` before it connects the bus | interrupt | Not shared: the loop calls nothing in `usb/` after startup |
+| The flash controller | interrupt for an update, loop for the settings | both | Nothing, see below |
+| **No interrupt** | | | |
+| `samples` in [adc.c](../main/driver/adc.c) | DMA, without end | loop | One halfword per sample. A sum may mix two scans |
+
+The other handlers share nothing. `USBWakeUp_IRQHandler` only clears its line,
+the timers other than TIM6 are never started, and the fault handlers do not
+return. No interrupt touches the motors: the loop alone plays the trigger
+samples and counts them, in [motors.c](../main/driver/motors.c).
+
+The flash controller is the one place without protection. An update report
+that arrives while the loop erases or writes the settings runs inside that
+write, and locks the controller when it is done. The loop goes on with a
+locked controller, so the rest of what it erases or writes has no effect. This
+follows from the code and has not been seen on hardware. The factory image has
+the same gap.
+
+The flash controller and USB aside, [test_preemption.py](../main/tests/test_preemption.py)
+interrupts the loop's side of these exchanges at every instruction. A new
+exchange gets a row here and a case there.
 
 ### Code in RAM
 
