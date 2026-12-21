@@ -50,7 +50,6 @@ static inline void layout_system(void)
     OFFSET(DeviceStatus, battery_level);
     OFFSET(DeviceStatus, flags);
     OFFSET(DeviceStatus, extra);
-    OFFSET(DisplayState, forced);
     OFFSET(DisplayState, mode);
     OFFSET(DisplayState, sequence);
     OFFSET(DisplayState, set);

@@ -22,10 +22,6 @@ typedef struct {
      * them is called, set is clear and the board shows DISPLAY_PROFILE. */
     DisplayMode mode;
     bool set;
-    /* The request came from force_display(). Nothing reads it: the board
-     * is told the same either way, and the indicator does not depend on it
-     * (icons_indicator()). */
-    bool forced;
     /* Counts the displays the board accepted. */
     uint32_t sequence;
     /* The last display the board accepted. valid says that the board still

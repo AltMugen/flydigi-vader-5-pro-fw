@@ -141,7 +141,7 @@ def check_icons(fw):
     assert displays[0][3] == 2
     assert fw.cpu.mem_read(DISPLAY + field("DisplayState.sequence"), 4) == (49).to_bytes(4, "little")
 
-    for name in ("mode", "set", "forced"):
+    for name in ("mode", "set"):
         fw.cpu.mem_write(DISPLAY + field("DisplayState." + name), b"\x01")
     remote_power = 2
     for startup, active, charging, cable, transport, enabled, battery in (

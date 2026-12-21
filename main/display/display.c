@@ -37,23 +37,22 @@ void update_display(bool force)
     }
 }
 
-static void request_display(DisplayMode mode, bool force)
+static void request_display(DisplayMode mode)
 {
     if (mode > DISPLAY_CALIBRATION)
         return;
     display.mode = mode;
     display.set = true;
-    display.forced = force;
 }
 
 void set_display(DisplayMode mode)
 {
-    request_display(mode, false);
+    request_display(mode);
 }
 
 void force_display(DisplayMode mode)
 {
-    request_display(mode, true);
+    request_display(mode);
 }
 
 void display_invalidate(void)
