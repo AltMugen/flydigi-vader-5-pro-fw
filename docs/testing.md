@@ -12,6 +12,7 @@ MCU's are in `main/tests/`, and [its README](../main/README.md) describes them.
 | --- | --- | --- |
 | `make -j4 check-all` | What `check-both` and `check-main` do | Python with the test packages |
 | `make check-main` | The main MCU's image, and its code that touches no hardware built for the host | The same |
+| `make -C main diff REF_ELF=...` | The main MCU's image against the factory one, [see below](#the-main-mcu-against-the-factory-image) | The same, and the factory image's ELF |
 | `make verify` | Headers, CRCs, memory layout and DMA buffers of both Telink images | Python |
 | `make -j4 check-both` | Every test on both Telink images, then the two images against each other | Python with the test packages |
 | `make check-controller`, `make check-dongle` | Every test on one image | The same |
@@ -90,6 +91,37 @@ its own and prints one line per group of cases.
 Test the behaviour a caller can see. Addresses come from symbols, never from
 constants in the test, so that a rebuild cannot make a test point at the wrong
 place.
+
+## The main MCU against the factory image
+
+The main MCU's tests compare its image with expectations written in Python,
+which have changed along with the code. `make diff` in `main/` compares it
+with the factory image 7.2.2.8 instead:
+
+```sh
+make -C main diff REF_ELF=/path/to/reference.elf
+```
+
+`REF_ELF` is the ELF that the tag `main-reconstruction-v1` builds, which is
+the factory image byte for byte with the symbols of that tag.
+[main/tests/diff/README.md](../main/tests/diff/README.md#the-reference-image)
+says how to build it with `git archive`, without a second checkout.
+`check-main` and `check-all` do not run these tests, since they need that ELF.
+
+Each suite in `main/tests/diff/` loads both images into unicorn, sends the same
+inputs to both and compares what crosses a boundary whose format has not
+changed: request and reply frames, the radio chip's commands and frames,
+flash records, profile blobs, and a few functions that take and give the same
+thing in both, such as the stick pipeline. The inputs are edge values and
+random ones from a fixed seed; `DIFF_RUNS` sets how many random ones. A case
+where this image answers differently on purpose is listed in
+[divergences.md](../main/tests/diff/divergences.md) with the commit and the
+reason, and any other difference fails.
+
+They do not compare RAM structs, whose layout differs between the two images,
+nor functions whose arguments changed form, except through their callers. What
+a suite leaves out and why is in its docstring. Timing, interrupts and the
+hardware are outside them, as they are for every test here.
 
 ## What the tests do not cover
 

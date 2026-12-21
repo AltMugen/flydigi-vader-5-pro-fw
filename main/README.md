@@ -53,6 +53,32 @@ The project's sources build with `-Wall -Wextra -Werror`. Override `PYTHON`,
 [Architecture](../docs/architecture.md#main) describes the modules, the path of
 a sample and the states.
 
+## Differential tests
+
+The emulator tests compare the image with expectations written in Python,
+which changed along with the code. The differential tests in
+[tests/diff](tests/diff) compare it with the factory image instead: they run
+the same inputs through both in unicorn and compare what crosses a boundary
+whose format has not changed, such as request and reply frames, the radio
+chip's commands, flash records and profile blobs. They are meant for what is
+hard to try by hand: broken and edge-case frames, rare commands, the limits of
+profiles and calibration.
+
+They need the ELF of the factory image, built from the tag
+`main-reconstruction-v1`; [tests/diff/README.md](tests/diff/README.md) says
+how to build it. Then, in this directory:
+
+```sh
+make diff REF_ELF=/path/to/reference.elf
+```
+
+`make check` does not run them. A case where this image answers differently on
+purpose, because the factory image was wrong there, is recorded in
+[divergences.md](tests/diff/divergences.md) with the commit that changed it and
+the reason. Any other difference fails the test, and is fixed in the code, not
+in the test. [tests/diff/README.md](tests/diff/README.md) lists the suites,
+explains the output and the entries, and says how to add a suite.
+
 ## Layers
 
 A directory includes its own layer and those below it, with the limits given
