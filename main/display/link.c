@@ -77,8 +77,7 @@ static bool poll_board(WakeReport *wake)
     wake->active = board_indicator();
     wake->power = report.power;
     wake->link = report.link;
-    for (unsigned i = 0; i < 4; ++i)
-        wake->buttons[i] = report.buttons[i];
+    memcpy(wake->buttons, report.buttons, sizeof wake->buttons);
     return true;
 }
 
