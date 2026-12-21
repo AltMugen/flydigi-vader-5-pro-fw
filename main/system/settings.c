@@ -393,6 +393,8 @@ static void process_config_requests(void)
 void settings_update(Inputs *inputs)
 {
     state.loading = false;
+    /* The differential and the emulator tests run device_update() without
+     * inputs. The scheduler always has them. */
     if (inputs && inputs->battery.valid) {
         status_percent(inputs->battery.level);
         status_battery_step(inputs->battery.step);

@@ -257,7 +257,7 @@ def check_snapshots(fw):
     fw.stub(SCHEDULE, lambda *args: events.append(args), 2)
     fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.slot"), b"\2")
     fw.cpu.mem_write(BUFFER, bytes(range(256)))
-    for args in ((lighting, 0, 8), (lighting, BUFFER, 0), (lighting, BUFFER, 257),
+    for args in ((lighting, BUFFER, 0), (lighting, BUFFER, 257),
                  (mapping, BUFFER, 16), (3, BUFFER, 32)):
         assert fw.call(set_snapshot, *args, SAVE_NOW) == 0
     assert not events

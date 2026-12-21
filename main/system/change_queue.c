@@ -50,8 +50,6 @@ void request_reset(ResetMask mask)
 
 void request_edit(const LocalEdit *edit)
 {
-    if (!edit)
-        return;
     Change change;
     memset(&change, 0, sizeof(change));
     change.operation = EDIT_MAPPING;

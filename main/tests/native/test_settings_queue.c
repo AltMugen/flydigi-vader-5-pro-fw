@@ -59,9 +59,6 @@ static void check_requests(void)
            change.edit.source == 21 && change.edit.target == 7);
     expect_empty();
 
-    /* An edit that is not there is not queued. */
-    request_edit(NULL);
-    expect_empty();
     puts("Change requests passed");
 }
 

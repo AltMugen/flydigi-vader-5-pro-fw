@@ -15,11 +15,11 @@
 #include <stddef.h>
 #include <string.h>
 
-/* Copies a record out whole. Returns its size, or 0 when there is no record
- * or it does not fit. */
+/* Copies a record out whole. Returns its size, or 0 when it is empty or
+ * does not fit. */
 static uint16_t copy_out(uint8_t *out, uint16_t capacity, const void *record, uint16_t size)
 {
-    if (!record || !size || size > capacity)
+    if (!size || size > capacity)
         return 0;
     memcpy(out, record, size);
     return size;
@@ -39,7 +39,7 @@ static uint16_t read_link(uint8_t *out, uint16_t capacity)
  * records and include a slot number for mapping, lighting and motors. */
 uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
 {
-    if (!out || !capacity)
+    if (!capacity)
         return 0;
 
     switch (kind) {
@@ -73,7 +73,7 @@ static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
 {
     uint16_t size = 0;
     const void *record;
-    if (!out || !capacity)
+    if (!capacity)
         return 0;
     switch (key) {
         case KEY_MAPPING ... KEY_LIGHTING - 1:
@@ -96,7 +96,7 @@ static uint16_t read_default(uint8_t key, uint8_t *out, uint16_t capacity)
 
 uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
 {
-    if (!out || !capacity)
+    if (!capacity)
         return 0;
 
     size_t size;
@@ -137,7 +137,7 @@ uint16_t read_stored(uint8_t key, uint8_t *out, uint16_t capacity)
 uint16_t read_live(uint8_t key, uint8_t *out, uint16_t capacity)
 {
     uint8_t slot = settings()->slot;
-    if (!out || !capacity)
+    if (!capacity)
         return 0;
 
     switch (key) {

@@ -102,7 +102,7 @@ static void update_standby(void)
  * whether it did. */
 static bool standby_poll(const Inputs *inputs)
 {
-    bool home = inputs ? inputs->controls.buttons.home : false;
+    bool home = inputs->controls.buttons.home;
     bool cable = device_status()->cable;
     bool charging = device_status()->charging;
     if (cable)

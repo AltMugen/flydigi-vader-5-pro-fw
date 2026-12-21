@@ -65,15 +65,12 @@ HoldEvent hold_poll(HoldTimer *timer, bool held, uint32_t now)
 
 void disconnect_init(DisconnectTimer *timer)
 {
-    if (timer)
-        timer->ticks = 0;
+    timer->ticks = 0;
 }
 
 void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, uint8_t transport,
                        uint8_t before, LinkStatus after)
 {
-    if (!timer)
-        return;
     if (mode == CONNECTION_SWITCH ||
         (mode == CONNECTION_BLUETOOTH && transport == TRANSPORT_WIRELESS)) {
         if (before == LINK_CONNECTED && after != LINK_CONNECTED && after != LINK_UNPAIRED)
@@ -83,13 +80,12 @@ void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, uint8_t tran
 
 void disconnect_cancel(DisconnectTimer *timer)
 {
-    if (timer)
-        timer->ticks = 0;
+    timer->ticks = 0;
 }
 
 bool disconnect_tick(DisconnectTimer *timer)
 {
-    if (!timer || !timer->ticks)
+    if (!timer->ticks)
         return false;
     return --timer->ticks == 0;
 }

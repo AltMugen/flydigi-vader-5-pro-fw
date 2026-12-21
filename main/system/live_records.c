@@ -83,8 +83,7 @@ const GyroRecord *published_gyro(void)
 
 void publish_gyro(const GyroRecord *record)
 {
-    if (record)
-        memcpy(&live.published_gyro, record, sizeof(live.published_gyro));
+    memcpy(&live.published_gyro, record, sizeof(live.published_gyro));
 }
 
 void update_sticks(const StickRecord *record)
@@ -180,7 +179,7 @@ static bool update_lighting(const uint8_t *data, uint16_t size, SavePolicy save)
 
 bool set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save)
 {
-    if (!data || !size)
+    if (!size)
         return false;
     switch (kind) {
         case CURRENT_MAPPING:

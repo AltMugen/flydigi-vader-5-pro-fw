@@ -104,8 +104,6 @@ void factory_exit(void)
 
 static void update_mouse(const Inputs *inputs)
 {
-    if (!inputs)
-        return;
     const Controls *controls = &inputs->controls;
     bool held = (controls->buttons.mask >> GP_MENU) & 1;
     if (held && !factory.menu)

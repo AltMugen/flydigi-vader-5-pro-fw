@@ -74,7 +74,7 @@ void activity_update(const Inputs *inputs)
 {
     if (!idle_timer_runs())
         return;
-    if (inputs && inputs->changed)
+    if (inputs->changed)
         reload();
 }
 
