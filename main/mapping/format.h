@@ -218,7 +218,7 @@ typedef struct {
 /* An activator as the blob stores it. `count` bindings follow, each the
  * event it fires on (ON_HOLD to ON_TOGGLE) and an action. */
 typedef struct __attribute__((packed)) {
-    uint8_t source; /* the key, below KEY_COUNT */
+    uint8_t source; /* the key; one past the last is refused in version 10, skipped before */
     uint8_t count;
     uint8_t reserved[2];
 } XmulActivator;

@@ -1075,7 +1075,6 @@ def check_load_mapping(fw):
         one = header + bytes([1, 0, 0, 0])
         tail = bytes(4 if version >= 7 else 0) + bytes(2)
         for layer_data in (
-            counts(1, 0) + bytes([24, 1, 0, 0]) + b"\x02" + action,
             counts(1, 0) + bytes([5, 6, 0, 0]) + (b"\x02" + action) * 6,
             counts(33, 0) + (bytes([5, 1, 0, 0]) + b"\x02" + action) * 33,
             counts(0, 17) + bytes([3, 0, 4, 1, 0, 0]) * 17,
@@ -1084,6 +1083,15 @@ def check_load_mapping(fw):
             assert not load(one + layer_data + tail)
         assert load(one + counts(1, 1) + bytes([23, 5, 0, 0]) + (b"\x02" + action) * 5
                     + bytes([3, 0, 4, 1, 32, 0]) + step * 32 + tail)
+        # An activator for a source past the last key is stepped over, as the
+        # factory loader does, and the others load in their order.
+        for source in (24, 25, 31, 32, 0xff):
+            skipped = bytes([source, 2, 0, 0]) + (b"\x02" + action) * 2
+            kept = bytes([5, 1, 0, 0]) + b"\x02" + action
+            assert load(one + counts(3, 0) + skipped + kept + skipped + tail)
+            assert read(layer + field("MappingLayer.activator_count"), 2) == struct.pack("<H", 1)
+            assert read(layer + field("MappingLayer.mapped"), 4) == struct.pack("<I", 1 << 5)
+            assert read(layer + field("MappingLayer.activators"), 7) == bytes([5, 1, 2]) + action.ljust(4, b"\0")
         # A refused blob leaves the configuration it was given alone.
         assert not load(data[:-1]) and read(config, 48) == b"?" * 48
         curves.clear()

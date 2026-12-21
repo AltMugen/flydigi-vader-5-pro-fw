@@ -165,8 +165,6 @@ static bool has_special_action(const Action *action)
 static void index_key(MappingLayer *layer, const Activator *key)
 {
     unsigned source = key->source;
-    if (source >= KEY_COUNT)
-        return;
     uint32_t bit = 1u << source;
     layer->mapped |= bit;
     for (uint8_t i = 0; i < key->count; ++i) {
@@ -196,16 +194,24 @@ static bool read_trigger(TriggerZones *trigger, const TriggerSection *section, u
     return true;
 }
 
+/* An activator for a source past the last key is stepped over: there is no
+ * key for it to watch. The layer keeps the others, in their order. */
 static bool expand_activators(MappingLayer *layer, Cursor *cursor, unsigned version)
 {
     memset(layer->activators, 0, sizeof layer->activators);
-    for (uint16_t i = 0; i < layer->activator_count; ++i) {
+    uint16_t records = layer->activator_count;
+    layer->activator_count = 0;
+    for (uint16_t i = 0; i < records; ++i) {
         Cursor bindings;
         const XmulActivator *record = open_activator(cursor, version, &bindings);
-        if (!record || record->count > XMUL_MAX_BINDINGS ||
-            !read_bindings(&layer->activators[i], record, &bindings, action_size(version)))
+        if (!record || record->count > XMUL_MAX_BINDINGS)
             return false;
-        index_key(layer, &layer->activators[i]);
+        if (record->source >= KEY_COUNT)
+            continue;
+        Activator *key = &layer->activators[layer->activator_count++];
+        if (!read_bindings(key, record, &bindings, action_size(version)))
+            return false;
+        index_key(layer, key);
     }
     return true;
 }

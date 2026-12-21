@@ -213,7 +213,8 @@ bool check_config(const uint8_t *data, uint32_t size)
     return true;
 }
 
-/* Walk one layer and refuse counts beyond what the expanded layer holds. */
+/* Walk one layer and refuse counts beyond what the expanded layer holds. An
+ * activator for a source past the last key fits: the loader steps over it. */
 static bool layer_fits(Cursor *cursor, unsigned version)
 {
     LayerHeader header;
@@ -225,7 +226,7 @@ static bool layer_fits(Cursor *cursor, unsigned version)
     for (uint16_t i = 0; i < header.activators; ++i) {
         Cursor bindings;
         const XmulActivator *key = open_activator(cursor, version, &bindings);
-        if (!key || key->source >= KEY_COUNT || key->count > XMUL_MAX_BINDINGS)
+        if (!key || key->count > XMUL_MAX_BINDINGS)
             return false;
     }
     for (uint16_t i = 0; i < header.macros; ++i) {
