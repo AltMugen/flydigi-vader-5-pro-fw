@@ -34,7 +34,16 @@ static struct {
 static DeviceStatus status;
 static Settings current;
 
-volatile uint16_t trace_flags;
+bool trace_wanted(TraceFlag flag)
+{
+    (void)flag;
+    return false;
+}
+
+uint16_t trace_flags(void)
+{
+    return 0;
+}
 
 void trace_log(const char *format, ...)
 {

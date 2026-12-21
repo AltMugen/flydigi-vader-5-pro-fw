@@ -204,7 +204,7 @@ static void on_shortcut(const ShortcutEvent *event)
  * notice to the host and a pulse; the rest is traced on request. */
 static void on_remap(const RemapEvent *event)
 {
-    bool traced = (trace_flags >> 3) & 1;
+    bool traced = trace_wanted(TRACE_REMAP);
     uint8_t slot = settings()->slot;
     uint8_t from = event->from, to = event->to;
     switch (event->kind) {

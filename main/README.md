@@ -110,7 +110,6 @@ board, service and app layers; keeping them is up to review.
 New and reworked code follows these. Every module has been brought to them
 once. What is known to remain:
 
-- One variable is still shared through `extern`: `trace_flags` in `base/` (6).
 - Some modules keep their state in two or three statics instead of one struct,
   such as [engine.c](mapping/engine.c) and [control.c](usb/control.c) (6).
 - The loader, the checks and the upgrade of a mapping read the activators,

@@ -65,7 +65,16 @@ static bool cache_ready;
 static uint8_t cache_record[] = {1, 2, 3};
 static const char *build = "abc";
 
-volatile uint16_t trace_flags;
+bool trace_wanted(TraceFlag flag)
+{
+    (void)flag;
+    return false;
+}
+
+uint16_t trace_flags(void)
+{
+    return 0;
+}
 
 void trace_log(const char *format, ...)
 {

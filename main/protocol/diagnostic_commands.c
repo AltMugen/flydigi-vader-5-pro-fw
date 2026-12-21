@@ -193,7 +193,7 @@ static uint8_t read_system(const uint8_t *request, unsigned size, uint8_t *reply
             length += sizeof result.firmware;
             break;
         case SYSTEM_TRACE_FLAGS:
-            result.trace_flags = trace_flags;
+            result.trace_flags = trace_flags();
             length += sizeof result.trace_flags;
             break;
         case SYSTEM_TRACE_SUPPRESSED:

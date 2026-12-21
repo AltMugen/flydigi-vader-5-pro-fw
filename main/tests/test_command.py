@@ -137,7 +137,8 @@ def check_diagnostics(fw):
         send(0x30, b"\1" + data, b"\1\0" + data.ljust(2, b"\0"))
         send(0x37, data, data.ljust(2, b"\0") + b"\xfe")
     send(0x30, b"\2", b"\2\0\x28\x72\x0eV7228 17:29:39")
-    cpu.mem_write(sym("trace_flags"), b"\x34\x12")
+    cpu.mem_write(BUFFER + 64 + field("Settings.global.trace_flags"), b"\x34\x12")
+    fw.call(sym("trace_init"))
     send(0x30, b"\6", b"\6\0\x34\x12")
     for flag in (0, 1, 255):
         cpu.mem_write(BUFFER + 64 + field("Settings.global.suppress_trace"), bytes([flag]))

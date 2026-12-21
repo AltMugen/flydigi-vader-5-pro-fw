@@ -10,16 +10,14 @@
 
 enum { TRACE_COUNT = 32, TRACE_LENGTH = 28 };
 
-/* The ring: count lines, the oldest at read_index. */
+/* The ring: count lines, the oldest at read_index. flags are the TraceFlag
+ * bits that trace_init() loads from the settings. */
 static struct {
     char messages[TRACE_COUNT][TRACE_LENGTH];
     uint8_t lengths[TRACE_COUNT];
     uint8_t read_index, write_index, count;
+    uint16_t flags;
 } ring;
-
-/* Bit 0 lets trace_log() write; the other bits ask single modules for more
- * lines. trace_init() loads it from the settings and any module reads it. */
-volatile uint16_t trace_flags;
 
 /* A full trace queue drops its oldest message, even if the host has
  * not yet requested it. */
@@ -44,12 +42,22 @@ void trace_init(void)
 {
     uint16_t flags;
     memcpy(&flags, &settings()->global.trace_flags, sizeof flags);
-    trace_flags = flags;
+    ring.flags = flags;
+}
+
+bool trace_wanted(TraceFlag flag)
+{
+    return ring.flags & flag;
+}
+
+uint16_t trace_flags(void)
+{
+    return ring.flags;
 }
 
 void trace_log(const char *format, ...)
 {
-    if (!format || !(trace_flags & 1))
+    if (!format || !trace_wanted(TRACE_LOG))
         return;
     va_list args;
     va_start(args, format);

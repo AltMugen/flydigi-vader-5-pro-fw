@@ -68,10 +68,10 @@ static void report_motors(uint32_t elapsed)
 
     MotorStats stats;
     motor_stats(&stats);
-    if (trace_flags & 2)
+    if (trace_wanted(TRACE_MOTORS))
         trace_output(log_trigger, stats.triggers.produced, stats.triggers.consumed,
                      stats.triggers.underruns);
-    if (trace_flags & 2)
+    if (trace_wanted(TRACE_MOTORS))
         trace_output(log_grip, stats.grips.produced, stats.grips.consumed, stats.grips.underruns);
 }
 

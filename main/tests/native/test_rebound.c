@@ -13,8 +13,10 @@ enum {
     RAMP_MS = 24,   /* six steps of 4 ms back to full scale */
     CENTER = 6553,  /* 20 % of travel */
     SETTLED = 327,  /* 1 % of travel */
-    TRACE_REBOUND = 1
 };
+
+/* Set in tests/native/trace.c, read by its trace_wanted(). */
+extern uint16_t native_trace_flags;
 
 static Rebound filter;
 static int16_t axes[4];
@@ -428,9 +430,9 @@ static void check_any_motion(void)
         memcpy(axes, copy, sizeof axes);
         bool before = held_back();
         rebound_apply(&filter, axes, ms);
-        trace_flags = TRACE_REBOUND;
+        native_trace_flags = TRACE_REBOUND;
         rebound_apply(&traced, copy, ms);
-        trace_flags = 0;
+        native_trace_flags = 0;
 
         unsigned shift = 0;
         while (shift < GATE_SHIFT && (axes[0] != scaled(x, shift) || axes[1] != scaled(y, shift)))

@@ -48,13 +48,10 @@ enum {
     TRACE_MS = 10
 };
 
-/* The bit of trace_flags that asks for a line at each decision of this filter. */
-enum { TRACE_REBOUND = 1 };
-
 /* A macro, so that the arguments are worked out only when the line is wanted. */
 #define rb_trace(...)                                                                              \
     do {                                                                                           \
-        if (trace_flags & TRACE_REBOUND)                                                           \
+        if (trace_wanted(TRACE_REBOUND))                                                           \
             trace_output(__VA_ARGS__);                                                             \
     } while (0)
 
