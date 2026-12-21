@@ -68,7 +68,7 @@ include $(TARGET)/target.mk
 
 # Say what is missing before make reports a rule it cannot find.
 # The main MCU's firmware uses none of these tools.
-NO_TOOLS_GOALS := help doctor venv format format-check clean main check-main lint-main
+NO_TOOLS_GOALS := help doctor venv format format-check clean main check-main lint-main diff-main
 ifneq ($(filter-out $(NO_TOOLS_GOALS),$(or $(MAKECMDGOALS),all)),)
 ifeq ($(wildcard $(SDK_LIB)),)
 $(error No Telink SDK $(F5_SDK_VERSION) in "$(F5_SDK)". Run tools/setup.sh or tools/setup.ps1, or set F5_SDK; "make doctor" lists what is missing)
@@ -91,7 +91,7 @@ vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
 .PHONY: all help doctor both controller dongle inspect verify clean
 .PHONY: check check-both check-controller check-dongle compile-commands lint lint-both
-.PHONY: venv test format format-check pinned-format images check-all main check-main lint-main dist
+.PHONY: venv test format format-check pinned-format images check-all main check-main lint-main diff-main dist
 all: $(IMAGE).bin
 
 help:
@@ -110,6 +110,7 @@ help:
 	@echo "  make verify            Check the headers, CRCs and memory layout of the Telink images"
 	@echo "  make -j4 check-all     Run every test on all three images"
 	@echo "  make check-main        Check and test the main MCU's image"
+	@echo "  make diff-main         Compare the main MCU's image with the factory one"
 	@echo "  make -j4 check-both    Test both Telink images, then the link between them"
 	@echo "  make check-controller  Run every test on one image; check-dongle is the other"
 	@echo "  make test T=update     Run tests/test_update.py alone on TARGET"
@@ -148,6 +149,15 @@ check-main:
 
 lint-main:
 	+$(MAIN_MAKE) lint
+
+# The factory image to compare with is built once, from its tag, and kept. It
+# depends on nothing, because the tag does not move.
+REFERENCE := work/main-reconstruction-v1.elf
+$(REFERENCE):
+	F5_TOOLS="$(F5_TOOLS)" sh tools/reference.sh $@
+
+diff-main: $(REFERENCE)
+	+$(MAIN_MAKE) diff REF_ELF="$(abspath $(REFERENCE))"
 
 # The files of a GitHub release. The names carry no version, so that a link to
 # the latest release keeps working.

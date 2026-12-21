@@ -33,6 +33,22 @@ jobs:
         run: make -j4 dist
       - name: Test the images
         run: make -j4 verify check-all
+
+      # The checkout has no tags. The factory image to compare with is built
+      # from this one, and it stays the same for as long as the tag does.
+      - name: Fetch the tag of the factory image
+        id: reference
+        run: |
+          tag=refs/tags/main-reconstruction-v1
+          git fetch --no-tags --depth=1 origin "+$tag:$tag"
+          echo "tag=$(git rev-parse "$tag")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: work/main-reconstruction-v1.elf
+          key: reference-${{ runner.os }}-${{ steps.reference.outputs.tag }}
+      - name: Compare the main MCU's image with the factory one
+        run: make -j4 diff-main
+
       # make venv installed the clang-format that the sources are formatted with.
       - run: make format-check
       - run: make lint-both
