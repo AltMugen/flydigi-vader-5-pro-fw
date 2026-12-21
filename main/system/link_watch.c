@@ -29,6 +29,11 @@ void link_watch_update(void)
     seen.link = link;
     link_changed(s->mode, transport, previous, link);
     seen.transport = s->transport;
+    /* A lost link silences the outputs when it goes to LINK_SEARCHING or
+     * LINK_LAST, not when it goes to LINK_UNSYNCED, which the radio chip
+     * reports when it has no paired receiver and is pairing (see
+     * system/modes.h). The factory image does the same; whether rumble then
+     * goes on while the chip pairs is not known. */
     if (previous == LINK_CONNECTED && link != LINK_CONNECTED && link != LINK_UNSYNCED) {
         silence_outputs();
     }

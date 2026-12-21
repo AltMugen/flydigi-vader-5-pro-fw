@@ -34,9 +34,15 @@ _Static_assert(offsetof(InputFrame, value) == 4 && offsetof(InputFrame, link.ver
 /* InputFrame.value in a frame that asks for an answer. */
 enum { INPUT_ASK = 1 };
 
-/* InputFrame.link.transport and .peer, by the radio chip's names. */
+/* InputFrame.link.transport and .peer, by the radio chip's names. What the
+ * peer states mean is the radio chip's send_link_status() in
+ * controller/cycle.c. */
 enum { LINK_OVER_USB = 1, LINK_OVER_RADIO = 2 };
-typedef enum { PEER_UNSYNCED, PEER_SYNCED, PEER_UNAVAILABLE } RadioPeer;
+typedef enum {
+    PEER_UNSYNCED,   /* paired with a receiver, but not in step with it */
+    PEER_SYNCED,     /* paired and in step: the link is up */
+    PEER_UNAVAILABLE /* no receiver paired, so pairing; also in the USB mode */
+} RadioPeer;
 
 void companion_reports_update(Inputs *inputs);
 void send_pairing_request(void);
