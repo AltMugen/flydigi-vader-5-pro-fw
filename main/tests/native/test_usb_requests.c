@@ -818,10 +818,12 @@ static void check_cut_off(void)
     puts("Reports cut off passed");
 }
 
-/* The defects below are known and not fixed. */
+/* The defects below are known and left alone. Each comment says why. */
 
 /* The bytes that did not come are the ones a packet before left in the packet
- * memory. */
+ * memory. No host sends less than it announced. Refusing such a packet would
+ * make every report depend on the packet count that the controller writes,
+ * which the loader has never read and which has not been seen on hardware. */
 static void short_data_packet(void)
 {
     uint8_t report[REPORT] = {1, 0x40};
@@ -832,7 +834,8 @@ static void short_data_packet(void)
     assert(position() == 0x20);
 }
 
-/* Nothing puts the ID in front of a response, so it is the last sent one. */
+/* Nothing puts the ID in front of a response, so it is the last sent one. The
+ * factory loader answers that way, and docs/protocol.md tells the host. */
 static void id_of_response(void)
 {
     uint8_t report[REPORT];

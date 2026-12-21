@@ -231,6 +231,10 @@ shorter than the table says or longer than that is stalled. The flasher sends
 every report as 63 bytes. The first byte of the data has to be the ID that the
 request names, or the status stage stalls and nothing is carried out.
 
+The first byte of an answer is not the ID that the host asked for but the first
+byte of the last report that it sent. The factory loader does the same, and the
+flasher does not look at that byte.
+
 The activation record is a magic word, the CRC and the length of the image, 32
 bits each. The boot code evaluates it, and the boot code is not part of this
 project. The flasher writes `A5 A5 A5 A5` and a CRC-32/MPEG-2: polynomial
