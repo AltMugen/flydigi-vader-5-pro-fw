@@ -42,8 +42,8 @@ bool indication_profile_lighting_active(void)
     const DeviceStatus *state = device_status();
     bool active = policy_profile_active(state) && !policy_dock_lights(indication.mode) &&
                   !indication.override.active && !indication.transition.active;
-    return active && !indication.transition.pending && !indication.muted && !indication.calibration &&
-           !indication.test.pending && !indication.refresh.pending;
+    return active && !indication.transition.pending && !indication.muted &&
+           !indication.calibration && !indication.test.pending && !indication.refresh.pending;
 }
 
 static RAM_CODE void update_animation(void)

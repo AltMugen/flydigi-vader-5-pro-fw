@@ -6,7 +6,7 @@
 #define CHECK(condition)                                                                           \
     do {                                                                                           \
         if (!(condition)) {                                                                        \
-            fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #condition);         \
+            fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #condition);          \
             return false;                                                                          \
         }                                                                                          \
     } while (0)
@@ -256,28 +256,20 @@ static bool test_width_and_tail(void)
     CHECK(same_rgb(frame.leds[6], 25, 25, 25));
     CHECK(same_rgb(frame.leds[7], 0, 0, 0));
 
-    /* Tail extends behind the dot in the configured direction. */
     config.dot_color = rgb(255, 255, 255);
     config.width_q8 = LIGHTING_ONE_Q8;
     config.tail_q8 = 3 * LIGHTING_ONE_Q8;
-    config.direction = 1;
-    CHECK(lighting_update(&state, &config, &input, 0, &frame) == LIGHTING_OK);
-    CHECK(same_rgb(frame.leds[1], 0, 0, 0));
-    CHECK(same_rgb(frame.leds[2], 42, 42, 42));
-    CHECK(same_rgb(frame.leds[3], 127, 127, 127));
-    CHECK(same_rgb(frame.leds[4], 255, 255, 255));
-    CHECK(same_rgb(frame.leds[5], 127, 127, 127));
-    CHECK(same_rgb(frame.leds[6], 0, 0, 0));
-
-    config.direction = -1;
-    CHECK(lighting_update(&state, &config, &input, 0, &frame) == LIGHTING_OK);
-    CHECK(same_rgb(frame.leds[3], 0, 0, 0));
-    CHECK(same_rgb(frame.leds[4], 127, 127, 127));
-    CHECK(same_rgb(frame.leds[5], 255, 255, 255));
-    CHECK(same_rgb(frame.leds[6], 127, 127, 127));
-    CHECK(same_rgb(frame.leds[7], 42, 42, 42));
-    CHECK(same_rgb(frame.leds[8], 0, 0, 0));
-    printf("width falloff and directional tail: passed\n");
+    for (int direction = -1; direction <= 1; direction += 2) {
+        config.direction = direction;
+        CHECK(lighting_update(&state, &config, &input, 0, &frame) == LIGHTING_OK);
+        const uint8_t expected[] = {0, 0, 42, 127, 212};
+        for (unsigned i = 0; i < 5; ++i) {
+            uint8_t v = expected[i];
+            CHECK(same_rgb(frame.leds[i], v, v, v));
+            CHECK(same_rgb(frame.leds[9 - i], v, v, v));
+        }
+    }
+    printf("width falloff and symmetric halo passed\n");
     return true;
 }
 
@@ -307,17 +299,17 @@ static bool test_color_brightness_mask_and_compositing(void)
     config.background[9] = rgb(60, 70, 80);
     config.dot_brightness = 100;
     CHECK(lighting_update(&state, &config, &input, 0, &frame) == LIGHTING_OK);
-    CHECK(same_rgb(frame.leds[9], 255, 170, 130));
+    CHECK(same_rgb(frame.leds[9], 200, 100, 50));
     CHECK(same_rgb(frame.leds[0], 10, 20, 30));
 
     config.mask[9] = 128;
     config.mask[0] = 0;
     config.mask[1] = 128;
     CHECK(lighting_update(&state, &config, &input, 0, &frame) == LIGHTING_OK);
-    CHECK(same_rgb(frame.leds[9], 128, 85, 65));
+    CHECK(same_rgb(frame.leds[9], 100, 50, 25));
     CHECK(same_rgb(frame.leds[0], 0, 0, 0));
     CHECK(same_rgb(frame.leds[1], 5, 10, 15));
-    printf("colour, brightness, additive compositing and channel mask: passed\n");
+    printf("colour, brightness, alpha compositing and channel mask: passed\n");
     return true;
 }
 
@@ -390,8 +382,8 @@ static bool test_charging_modes_layouts_thresholds(void)
     input.charging = false;
     CHECK(lighting_update(&state, &config, &input, 0, &frame) == LIGHTING_OK);
     CHECK(same_rgb(frame.leds[0], 1, 2, 3));
-    CHECK(same_rgb(frame.leds[4], 26, 32, 38));
-    CHECK(same_rgb(frame.leds[5], 26, 32, 38));
+    CHECK(same_rgb(frame.leds[4], 25, 31, 36));
+    CHECK(same_rgb(frame.leds[5], 25, 31, 36));
 
     /* All-channel layout colours every channel and still honours the mask
      * and brightness. */
@@ -429,7 +421,7 @@ static bool test_charging_modes_layouts_thresholds(void)
     config.charge.layout = LIGHTING_CHARGE_STRIP;
     CHECK(lighting_update(&state, &config, &input, 0, &frame) == LIGHTING_OK);
     CHECK(same_rgb(frame.leds[0], 1, 2, 3));
-    CHECK(same_rgb(frame.leds[4], 26, 32, 38));
+    CHECK(same_rgb(frame.leds[4], 25, 31, 36));
     printf("charging modes, strip/all layouts, colours and thresholds: passed\n");
     return true;
 }
@@ -519,10 +511,10 @@ static bool test_validation(void)
     bad.width_q8 = 0;
     CHECK(lighting_update(&state, &bad, &input, 1, &frame) == LIGHTING_ERR_CONFIG);
     bad = config;
-    bad.charge.mode = (LightingChargeMode)(LIGHTING_CHARGE_COMBO + 1);
+    bad.charge.mode = (LightingChargeMode)(LIGHTING_CHARGE_BACKGROUND + 1);
     CHECK(lighting_update(&state, &bad, &input, 1, &frame) == LIGHTING_ERR_CONFIG);
     bad = config;
-    bad.charge.layout = (LightingChargeLayout)2;
+    bad.charge.layout = (LightingChargeLayout)(LIGHTING_CHARGE_CENTER + 1);
     CHECK(lighting_update(&state, &bad, &input, 1, &frame) == LIGHTING_ERR_CONFIG);
     bad = config;
     bad.charge.mode = LIGHTING_CHARGE_EVENT;
@@ -697,15 +689,14 @@ static bool test_versioned_config(void)
               lighting_config_decode(damaged, size, &untouched) == LIGHTING_ERR_CONFIG ||
               lighting_config_decode(damaged, size, &untouched) == LIGHTING_ERR_VERSION);
         CHECK(memcmp(&untouched, &decoded, sizeof untouched) != 0 ||
-              (damaged[4] == LIGHTING_CONFIG_VERSION && i != 4 && i != 5 && i != 6 &&
-               i != 7 && i != 8));
+              (damaged[4] == LIGHTING_CONFIG_VERSION && i != 4 && i != 5 && i != 6 && i != 7 &&
+               i != 8));
         /* A CRC failure is checked before any nested decode error can happen. */
     }
     for (size_t cut = 0; cut < size; ++cut) {
         LightingConfig untouched;
         memset(&untouched, 0x55, sizeof untouched);
-        CHECK(lighting_config_decode(blob, cut, &untouched) == LIGHTING_ERR_FORMAT ||
-              cut < 4);
+        CHECK(lighting_config_decode(blob, cut, &untouched) == LIGHTING_ERR_FORMAT || cut < 4);
         CHECK(untouched.mask[0] == 0x55);
     }
     uint8_t small[136];
@@ -726,21 +717,47 @@ static bool test_versioned_config(void)
     }
     *p++ = 1;
     *p++ = (uint8_t)-1;
-    p[0] = 0x78; p[1] = 0x56; p[2] = 0x34; p[3] = 0x12; p += 4; /* center 0x12345678 */
-    p[0] = 0x00; p[1] = 0x20; p[2] = 0; p[3] = 0; p += 4; /* range 8192 */
-    p[0] = 200; p[1] = 0; p[2] = 0; p[3] = 0; p += 4; /* smoothing 200 */
-    p[0] = 0; p[1] = 1; p += 2; /* width 256 */
-    p[0] = 0; p[1] = 2; p += 2; /* tail 512 */
-    *p++ = 10; *p++ = 20; *p++ = 30;
+    p[0] = 0x78;
+    p[1] = 0x56;
+    p[2] = 0x34;
+    p[3] = 0x12;
+    p += 4; /* center 0x12345678 */
+    p[0] = 0x00;
+    p[1] = 0x20;
+    p[2] = 0;
+    p[3] = 0;
+    p += 4; /* range 8192 */
+    p[0] = 200;
+    p[1] = 0;
+    p[2] = 0;
+    p[3] = 0;
+    p += 4; /* smoothing 200 */
+    p[0] = 0;
+    p[1] = 1;
+    p += 2; /* width 256 */
+    p[0] = 0;
+    p[1] = 2;
+    p += 2; /* tail 512 */
+    *p++ = 10;
+    *p++ = 20;
+    *p++ = 30;
     *p++ = 80;
     for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i)
         *p++ = 255;
     *p++ = LIGHTING_CHARGE_ALWAYS;
     *p++ = LIGHTING_CHARGE_STRIP;
-    p[0] = 0xd0; p[1] = 0x07; p[2] = 0; p[3] = 0; p += 4; /* duration 2000 */
+    p[0] = 0xd0;
+    p[1] = 0x07;
+    p[2] = 0;
+    p[3] = 0;
+    p += 4; /* duration 2000 */
     *p++ = 90;
-    p[0] = 0x80; p[1] = 0x0c; p += 2; /* empty 3200 */
-    p[0] = 0xd0; p[1] = 0x0e; p += 2; /* full 3800 */
+    p[0] = 0x80;
+    p[1] = 0x0c;
+    p += 2; /* empty 3200 */
+    p[0] = 0xd0;
+    p[1] = 0x0e;
+    p += 2; /* full 3800 */
     *p++ = 3;
     const uint16_t band_mv[4] = {0, 3375, 3723, 0};
     for (unsigned i = 0; i < LIGHTING_CHARGE_BANDS; ++i) {
@@ -811,14 +828,12 @@ static bool test_reaction_config(void)
         LightingStatus status = lighting_reactions_decode(damaged, size, &untouched);
         CHECK(status == LIGHTING_ERR_FORMAT || status == LIGHTING_ERR_CONFIG ||
               status == LIGHTING_ERR_VERSION);
-        CHECK(memcmp(&untouched, &decoded, sizeof untouched) != 0 ||
-              (i >= 4 && i <= 8));
+        CHECK(memcmp(&untouched, &decoded, sizeof untouched) != 0 || (i >= 4 && i <= 8));
     }
     for (size_t cut = 0; cut < size; ++cut) {
         LightingReactions untouched;
         memset(&untouched, 0x55, sizeof untouched);
-        CHECK(lighting_reactions_decode(blob, cut, &untouched) == LIGHTING_ERR_FORMAT ||
-              cut < 4);
+        CHECK(lighting_reactions_decode(blob, cut, &untouched) == LIGHTING_ERR_FORMAT || cut < 4);
         CHECK(untouched.slots[0].kind == 0x55);
     }
     uint8_t small[96];
@@ -826,7 +841,7 @@ static bool test_reaction_config(void)
           LIGHTING_ERR_ARGUMENT);
 
     LightingReactions bad = reactions;
-    bad.slots[0].kind = LIGHTING_REACTION_WAVE_CENTER + 1;
+    bad.slots[0].kind = LIGHTING_SHOW_BATTERY + 1;
     CHECK(lighting_reactions_validate(&bad) == LIGHTING_ERR_CONFIG);
     bad = reactions;
     bad.slots[0].brightness = 101;
@@ -839,10 +854,8 @@ static bool test_reaction_config(void)
     CHECK(lighting_reactions_validate(&bad) == LIGHTING_ERR_CONFIG);
     CHECK(lighting_reactions_validate(NULL) == LIGHTING_ERR_ARGUMENT);
     CHECK(lighting_reactions_encode(NULL, blob, sizeof blob, &size) == LIGHTING_ERR_ARGUMENT);
-    CHECK(lighting_reactions_encode(&reactions, NULL, sizeof blob, &size) ==
-          LIGHTING_ERR_ARGUMENT);
-    CHECK(lighting_reactions_encode(&reactions, blob, sizeof blob, NULL) ==
-          LIGHTING_ERR_ARGUMENT);
+    CHECK(lighting_reactions_encode(&reactions, NULL, sizeof blob, &size) == LIGHTING_ERR_ARGUMENT);
+    CHECK(lighting_reactions_encode(&reactions, blob, sizeof blob, NULL) == LIGHTING_ERR_ARGUMENT);
     CHECK(lighting_reactions_decode(NULL, size, &decoded) == LIGHTING_ERR_ARGUMENT);
     CHECK(lighting_reactions_decode(blob, size, NULL) == LIGHTING_ERR_ARGUMENT);
     printf("button reaction config roundtrip and validation: passed\n");
@@ -871,13 +884,12 @@ static bool test_layered_mixing_and_button_reactions(void)
 
     /* Charge strip replaces lit channels and keeps the composed tilt/background
      * base on the unlit ones. NULL reactions means no button layers. */
-    CHECK(lighting_update_with_reactions(&state, &config, NULL, &input, 0, &frame) ==
-          LIGHTING_OK);
+    CHECK(lighting_update_with_reactions(&state, &config, NULL, &input, 0, &frame) == LIGHTING_OK);
     CHECK(same_rgb(frame.leds[0], 255, 0, 0));
     CHECK(same_rgb(frame.leds[1], 255, 0, 0));
     CHECK(same_rgb(frame.leds[2], 10, 0, 0));
-    CHECK(same_rgb(frame.leds[4], 10, 5, 0));
-    CHECK(same_rgb(frame.leds[5], 10, 5, 0));
+    CHECK(same_rgb(frame.leds[4], 5, 5, 0));
+    CHECK(same_rgb(frame.leds[5], 5, 5, 0));
 
     /* Reactions are additive layers over the base, all slots can mix together
      * with saturation, and triggers use button rising edges. */
@@ -912,8 +924,7 @@ static bool test_layered_mixing_and_button_reactions(void)
           LIGHTING_OK);
     for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i) {
         CHECK(same_rgb(frame.leds[i], 100, 100, 0));
-        CHECK(same_rgb(frame.leds[i], frame.leds[0].red, frame.leds[0].green,
-                       frame.leds[0].blue));
+        CHECK(same_rgb(frame.leds[i], frame.leds[0].red, frame.leds[0].green, frame.leds[0].blue));
     }
     /* Holding does not retrigger; both expire after their duration. */
     CHECK(lighting_update_with_reactions(&state, &plain, &reactions, &input, 10, &frame) ==
@@ -1082,9 +1093,74 @@ static bool test_scheduler_and_extremes(void)
     return true;
 }
 
+static bool test_layers(void)
+{
+    LightingConfig c = base_config();
+    LightingInput in = base_input();
+    LightingFrame f;
+    LightingState state;
+    LightingReactions r = {0};
+    lighting_init(&state);
+    for (unsigned i = 0; i < 10; ++i)
+        c.background[i] = rgb(0, 255, 255);
+    c.dot_color = rgb(0, 0, 255);
+    in.accel[0] = 4096;
+    CHECK(lighting_update(&state, &c, &in, 16, &f) == LIGHTING_OK);
+    CHECK(same_rgb(f.leds[9], 0, 0, 255) && same_rgb(f.leds[0], 0, 255, 255));
+    in.accel[0] = -4096;
+    CHECK(lighting_update(&state, &c, &in, 16, &f) == LIGHTING_OK);
+    CHECK(same_rgb(f.leds[0], 0, 0, 255) && same_rgb(f.leds[9], 0, 255, 255));
+    c = base_config();
+    c.dot_brightness = 0;
+    c.charge = charge_config(LIGHTING_CHARGE_CENTER);
+    c.charge.mode = LIGHTING_CHARGE_BACKGROUND;
+    in.battery_valid = true;
+    in.battery_mv = 3500;
+    for (int d = -1; d <= 1; d += 2) {
+        c.charge.direction = d;
+        CHECK(lighting_update(&state, &c, &in, 16, &f) == LIGHTING_OK);
+        for (unsigned i = 0; i < 5; ++i)
+            CHECK(f.leds[i].red == f.leds[9 - i].red);
+        CHECK(f.leds[2].red == 127 && f.leds[4].red == (d > 0 ? 255 : 0));
+    }
+    c.charge.mode = LIGHTING_CHARGE_OFF;
+    r.slots[0] = (LightingReaction){.kind = LIGHTING_TRIGGER_BAR,
+                                    .button_mask = 1u << 12,
+                                    .duration_ms = 1,
+                                    .brightness = 100,
+                                    .color = {255, 0, 0}};
+    r.slots[1] = (LightingReaction){.kind = LIGHTING_TRIGGER_TINT,
+                                    .button_mask = 1u << 13,
+                                    .duration_ms = 1,
+                                    .brightness = 100,
+                                    .color = {0, 255, 0}};
+    r.slots[2] = (LightingReaction){
+        .kind = LIGHTING_SHOW_BATTERY, .button_mask = 1u << 25, .duration_ms = 2000};
+    for (unsigned v = 0; v <= 255; ++v) {
+        in.lt = v;
+        in.rt = 255 - v;
+        CHECK(lighting_update_with_reactions(&state, &c, &r, &in, 16, &f) == LIGHTING_OK);
+        for (unsigned j = 0; j < 5; ++j) {
+            unsigned level = 5 * v > 255 * j ? 5 * v - 255 * j : 0;
+            if (level > 255)
+                level = 255;
+            CHECK(f.leds[j].red <= level && f.leds[j].red + 1u >= level);
+            CHECK(f.leds[9 - j].green <= in.rt && f.leds[9 - j].green + 1u >= in.rt);
+        }
+    }
+    c.charge.direction = -1;
+    in.buttons = 1u << 25;
+    CHECK(lighting_update_with_reactions(&state, &c, &r, &in, 16, &f) == LIGHTING_OK);
+    CHECK(f.leds[9].red == 255);
+    CHECK(lighting_update_with_reactions(&state, &c, &r, &in, 2000, &f) == LIGHTING_OK);
+    CHECK(f.leds[9].red == 0);
+    puts("Battery background, temporary overlay, tilt contrast and 256 trigger levels passed");
+    return true;
+}
+
 int main(void)
 {
-    bool ok = test_defaults_and_arbitrary_background() &&
+    bool ok = test_layers() && test_defaults_and_arbitrary_background() &&
               test_fractional_position_and_blending() && test_axis_direction_center_range() &&
               test_smoothing() && test_width_and_tail() &&
               test_color_brightness_mask_and_compositing() &&

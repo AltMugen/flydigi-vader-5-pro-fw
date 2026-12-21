@@ -38,11 +38,13 @@ typedef enum {
     LIGHTING_CHARGE_EVENT,
     /* Temporary event that starts only when charging is also true. */
     LIGHTING_CHARGE_COMBO,
+    LIGHTING_CHARGE_BACKGROUND,
 } LightingChargeMode;
 
 typedef enum {
     LIGHTING_CHARGE_STRIP = 0,
     LIGHTING_CHARGE_ALL,
+    LIGHTING_CHARGE_CENTER,
 } LightingChargeLayout;
 
 typedef struct {
@@ -86,7 +88,7 @@ typedef struct {
 
     /* Q8 LED units. width_q8 is the falloff radius from the dot centre;
      * 256 gives linear blending between neighbouring channels. tail_q8 is
-     * the length of the tail behind the dot in the configured direction. */
+     * the radius of the symmetric halo. */
     uint16_t width_q8;
     uint16_t tail_q8;
 
@@ -110,6 +112,9 @@ typedef enum {
     LIGHTING_REACTION_SMOOTH,      /* smooth attack, then linear fade out */
     LIGHTING_REACTION_WAVE_EDGE,   /* wave travelling from channel 0 to 9 */
     LIGHTING_REACTION_WAVE_CENTER, /* wave travelling from the middle out */
+    LIGHTING_TRIGGER_BAR,
+    LIGHTING_TRIGGER_TINT,
+    LIGHTING_SHOW_BATTERY,
 } LightingReactionKind;
 
 typedef struct {
@@ -150,6 +155,7 @@ typedef struct {
     /* Controller buttons bitfield (Buttons.mask); rising edges trigger the
      * configured reaction slots. */
     uint32_t buttons;
+    uint8_t lt, rt;
 } LightingInput;
 
 typedef struct {
@@ -164,7 +170,7 @@ typedef struct {
     uint32_t elapsed_ms;
     bool valid;
     uint16_t minimum_ms; /* optional transport floor, independent of stored refresh_ms */
-    bool dirty; /* retry a failed or superseded frame after cooldown */
+    bool dirty;          /* retry a failed or superseded frame after cooldown */
 } LightingScheduler;
 
 void lighting_config_default(LightingConfig *config);
@@ -173,10 +179,9 @@ LightingStatus lighting_config_validate(const LightingConfig *config);
 /* Versioned configuration blob. Version 1 blobs from the first prototype are
  * accepted and get defaults for the fields added in version 2. */
 size_t lighting_config_encoded_size(void);
-LightingStatus lighting_config_encode(const LightingConfig *config, uint8_t *out,
-                                      size_t capacity, size_t *length);
-LightingStatus lighting_config_decode(const uint8_t *data, size_t length,
-                                      LightingConfig *config);
+LightingStatus lighting_config_encode(const LightingConfig *config, uint8_t *out, size_t capacity,
+                                      size_t *length);
+LightingStatus lighting_config_decode(const uint8_t *data, size_t length, LightingConfig *config);
 
 /* Resets the moving dot to the centre of the strip and clears charge events. */
 void lighting_init(LightingState *state);
@@ -188,8 +193,7 @@ void lighting_charge_event(LightingState *state, const LightingConfig *config);
  * writes no persistent storage. Keeps the original replacement behaviour of
  * the charge overlay. */
 LightingStatus lighting_update(LightingState *state, const LightingConfig *config,
-                               const LightingInput *input, uint32_t elapsed_ms,
-                               LightingFrame *out);
+                               const LightingInput *input, uint32_t elapsed_ms, LightingFrame *out);
 
 /* Full compositing update: background + tilt, charge strip keeps the composed
  * base on unlit channels, and button reactions are added with saturation.

@@ -117,12 +117,11 @@ bool dynamic_lighting_configure_reactions(const uint8_t *data, size_t size)
         return false;
     uint8_t old_blob[CONFIG_BLOB_CAPACITY], new_blob[CONFIG_BLOB_CAPACITY];
     size_t old_size = 0, new_size = 0;
-    bool changed =
-        lighting_reactions_encode(&dynamic.reactions, old_blob, sizeof old_blob, &old_size) !=
-            LIGHTING_OK ||
-        lighting_reactions_encode(&reactions, new_blob, sizeof new_blob, &new_size) !=
-            LIGHTING_OK ||
-        old_size != new_size || memcmp(old_blob, new_blob, old_size) != 0;
+    bool changed = lighting_reactions_encode(&dynamic.reactions, old_blob, sizeof old_blob,
+                                             &old_size) != LIGHTING_OK ||
+                   lighting_reactions_encode(&reactions, new_blob, sizeof new_blob, &new_size) !=
+                       LIGHTING_OK ||
+                   old_size != new_size || memcmp(old_blob, new_blob, old_size) != 0;
     dynamic.reactions = reactions;
     for (unsigned i = 0; i < LIGHTING_REACTION_SLOTS; ++i) {
         dynamic.state.reaction_active[i] = 0;
@@ -144,10 +143,9 @@ static bool valid_animation(const uint8_t *data, size_t size)
         (data[5] | (data[6] << 8)) != sizeof(Animation))
         return false;
     const uint8_t *body = data + HEADER_SIZE;
-    return (data[7] | (data[8] << 8)) == crc16(body, sizeof(Animation)) &&
-           body[0] == 0 && body[1] == 3 && body[2] == 0 && body[3] == 0 &&
-           body[4] < FRAME_COUNT && body[5] != 0 && body[6] == 100 &&
-           body[7] == LED_COUNT && body[8] == 0 && body[9] == 0;
+    return (data[7] | (data[8] << 8)) == crc16(body, sizeof(Animation)) && body[0] == 0 &&
+           body[1] == 3 && body[2] == 0 && body[3] == 0 && body[4] < FRAME_COUNT && body[5] != 0 &&
+           body[6] == 100 && body[7] == LED_COUNT && body[8] == 0 && body[9] == 0;
 }
 
 bool dynamic_animation_configure(const uint8_t *data, size_t size)
@@ -201,7 +199,7 @@ uint16_t dynamic_status_export(uint8_t *out, uint16_t capacity)
     out[4] = 1;
     out[5] = dynamic.owner;
     out[6] = dynamic_lighting_dirty();
-    out[7] = dynamic.save_failed;
+    out[7] = 2u | dynamic.save_failed; /* bit 1: extended layers */
     return LIGHT_STATUS_SIZE;
 }
 
@@ -237,8 +235,9 @@ bool dynamic_lighting_load(void)
                           valid_animation(saved, sizeof saved);
     if (have_animation)
         memcpy(dynamic.animation, saved, sizeof saved);
-    dynamic.owner = active == PLAYBACK && have_animation ? PLAYBACK :
-                    active == DYNAMIC ? DYNAMIC : STOCK;
+    dynamic.owner = active == PLAYBACK && have_animation ? PLAYBACK
+                    : active == DYNAMIC                  ? DYNAMIC
+                                                         : STOCK;
     dynamic.playback_pending = dynamic.owner == PLAYBACK;
     dynamic.retry_ms = 0;
     dynamic.animation_dirty = false;
@@ -381,6 +380,8 @@ static void stream_rgb(const Inputs *inputs, uint32_t elapsed)
         .battery_mv = inputs->battery.mv,
         .battery_valid = inputs->battery.valid != 0,
         .buttons = buttons | s->pressed,
+        .lt = inputs->controls.lt,
+        .rt = inputs->controls.rt,
     };
     for (unsigned i = 0; i < 3; ++i)
         input.accel[i] = inputs->controls.accel[i];
@@ -390,12 +391,19 @@ static void stream_rgb(const Inputs *inputs, uint32_t elapsed)
     uint32_t dt = s->elapsed;
     s->elapsed = 0;
     s->pressed = 0;
-    if (lighting_update_with_reactions(&dynamic.state, &dynamic.config, &dynamic.reactions,
-                                       &input, dt, &frame) != LIGHTING_OK)
+    if (lighting_update_with_reactions(&dynamic.state, &dynamic.config, &dynamic.reactions, &input,
+                                       dt, &frame) != LIGHTING_OK)
         return;
     if (s->valid && !s->dirty && !memcmp(&frame, &s->last, sizeof frame))
         return;
-    if (send_colors(&frame, sizeof frame)) {
+    /* SI command 0x33 consumes GRB. The 0x31 animation path uses RGB. */
+    uint8_t grb[sizeof frame];
+    for (unsigned i = 0; i < LIGHTING_LED_COUNT; ++i) {
+        grb[3 * i] = frame.leds[i].green;
+        grb[3 * i + 1] = frame.leds[i].red;
+        grb[3 * i + 2] = frame.leds[i].blue;
+    }
+    if (send_colors(grb, sizeof grb)) {
         s->valid = true;
         s->dirty = false;
         s->last = frame;

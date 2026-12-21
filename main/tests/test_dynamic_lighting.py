@@ -191,13 +191,13 @@ def check_dynamic(fw, table):
     assert export_config(fw, "dynamic_lighting_export_reactions") == reactions
     _, animation, _ = read_block(fw, 10)
     assert len(animation) == 329 and animation[:5] == b"LANT\x01"
-    assert read_block(fw, 11)[1] == b"LSTA\x01\x01\0\0"
+    assert read_block(fw, 11)[1] == b"LSTA\x01\x01\0\x02"
     body = bytearray(animation[9:])
     body[4] = 9
     body[20:] = bytes(i % 256 for i in range(300))
     record = animation[:7] + struct.pack("<H", crc16_ccitt(body)) + body
     assert upload(fw, 10, record)[:2] == b"\2\0"
-    assert read_block(fw, 11)[1][5:8] == bytes([2, 1, 0])
+    assert read_block(fw, 11)[1][5:8] == bytes([2, 1, 2])
     assert read_block(fw, 10)[1] == record
     assert upload(fw, 10, record[:-1] + b"\0")[1] != 0
     assert read_block(fw, 10)[1] == record
@@ -206,7 +206,7 @@ def check_dynamic(fw, table):
     assert stored["f5.dyn_anim"] == record and stored["f5.dyn_on"] == b"\2"
     fw.call(table["dynamic_lighting_init"], limit=100000)
     assert fw.call(table["dynamic_lighting_load"], limit=300000) == 1
-    assert read_block(fw, 11)[1][5:8] == bytes([2, 0, 0])
+    assert read_block(fw, 11)[1][5:8] == bytes([2, 0, 2])
     assert read_block(fw, 10)[1] == record
     assert upload(fw, LIGHTING, blob)[:2] == b"\2\0"
     assert read_block(fw, 11)[1][5] == 1

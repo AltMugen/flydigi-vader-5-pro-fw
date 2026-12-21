@@ -161,8 +161,8 @@ bool send_animation(const void *data, uint16_t length)
 static void frame_into(const LightingFrame *frame, uint8_t out[30])
 {
     for (unsigned i = 0; i < LIGHTING_LED_COUNT; ++i) {
-        out[3 * i + 0] = frame->leds[i].red;
-        out[3 * i + 1] = frame->leds[i].green;
+        out[3 * i + 0] = frame->leds[i].green;
+        out[3 * i + 1] = frame->leds[i].red;
         out[3 * i + 2] = frame->leds[i].blue;
     }
 }
@@ -210,8 +210,8 @@ int main(void)
     dynamic_lighting_update(&inputs, 0);
     assert(sends == 1);
     LightingState state;
-    LightingInput input = {.imu_valid = true, .charging = true, .battery_valid = true,
-                           .battery_mv = 3600};
+    LightingInput input = {
+        .imu_valid = true, .charging = true, .battery_valid = true, .battery_mv = 3600};
     input.accel[0] = 2048;
     LightingFrame expected;
     lighting_init(&state);
@@ -402,7 +402,7 @@ int main(void)
     size_t reactions_length = 0;
     assert(dynamic_lighting_reactions_encoded_size() == lighting_reactions_encoded_size());
     assert(lighting_reactions_encode(&reactions, reactions_bytes, sizeof reactions_bytes,
-                                    &reactions_length) == LIGHTING_OK);
+                                     &reactions_length) == LIGHTING_OK);
     assert(dynamic_lighting_configure_reactions(reactions_bytes, reactions_length));
     assert(dynamic_lighting_dirty());
     unsigned before_reactions_writes = reactions_writes;
@@ -452,8 +452,11 @@ int main(void)
 
     /* Real ABXY mask and 1 ms tap, with the original 500 ms blue wave. */
     reactions.slots[0] = (LightingReaction){
-        .kind = LIGHTING_REACTION_WAVE_CENTER, .button_mask = 432,
-        .color = {0, 0, 255}, .brightness = 20, .duration_ms = 500,
+        .kind = LIGHTING_REACTION_WAVE_CENTER,
+        .button_mask = 432,
+        .color = {0, 0, 255},
+        .brightness = 20,
+        .duration_ms = 500,
     };
     assert(lighting_reactions_encode(&reactions, reactions_bytes, sizeof reactions_bytes,
                                      &reactions_length) == LIGHTING_OK);

@@ -55,7 +55,7 @@ LightingStatus lighting_config_validate(const LightingConfig *config)
     if (!config->range_counts || !config->width_q8 || !config->refresh_ms)
         return LIGHTING_ERR_CONFIG;
     const LightingChargeConfig *charge = &config->charge;
-    if (charge->mode > LIGHTING_CHARGE_COMBO || charge->layout > LIGHTING_CHARGE_ALL)
+    if (charge->mode > LIGHTING_CHARGE_BACKGROUND || charge->layout > LIGHTING_CHARGE_CENTER)
         return LIGHTING_ERR_CONFIG;
     if ((charge->mode == LIGHTING_CHARGE_EVENT || charge->mode == LIGHTING_CHARGE_COMBO) &&
         !charge->event_duration_ms)
@@ -270,8 +270,8 @@ static LightingStatus decode_common(const uint8_t *p, uint8_t version, LightingC
     return LIGHTING_OK;
 }
 
-LightingStatus lighting_config_encode(const LightingConfig *config, uint8_t *out,
-                                      size_t capacity, size_t *length)
+LightingStatus lighting_config_encode(const LightingConfig *config, uint8_t *out, size_t capacity,
+                                      size_t *length)
 {
     if (!config || !out || !length)
         return LIGHTING_ERR_ARGUMENT;
@@ -292,8 +292,7 @@ LightingStatus lighting_config_encode(const LightingConfig *config, uint8_t *out
     return LIGHTING_OK;
 }
 
-LightingStatus lighting_config_decode(const uint8_t *data, size_t length,
-                                      LightingConfig *config)
+LightingStatus lighting_config_decode(const uint8_t *data, size_t length, LightingConfig *config)
 {
     if (!data || !config)
         return LIGHTING_ERR_ARGUMENT;
@@ -328,10 +327,12 @@ LightingStatus lighting_reactions_validate(const LightingReactions *reactions)
         return LIGHTING_ERR_ARGUMENT;
     for (uint8_t i = 0; i < LIGHTING_REACTION_SLOTS; ++i) {
         const LightingReaction *slot = &reactions->slots[i];
-        if (slot->kind > LIGHTING_REACTION_WAVE_CENTER || slot->brightness > PERCENT_SCALE)
+        if (slot->kind > LIGHTING_SHOW_BATTERY || slot->brightness > PERCENT_SCALE)
             return LIGHTING_ERR_CONFIG;
-        if (slot->kind != LIGHTING_REACTION_OFF &&
-            (!slot->button_mask || !slot->duration_ms))
+        if ((slot->kind == LIGHTING_TRIGGER_BAR || slot->kind == LIGHTING_TRIGGER_TINT) &&
+            (slot->button_mask & ~((1u << 12) | (1u << 13))))
+            return LIGHTING_ERR_CONFIG;
+        if (slot->kind != LIGHTING_REACTION_OFF && (!slot->button_mask || !slot->duration_ms))
             return LIGHTING_ERR_CONFIG;
     }
     return LIGHTING_OK;
@@ -465,8 +466,7 @@ static void smooth_position(LightingState *state, int32_t target, uint32_t elaps
     state->position_q16 += (int32_t)step;
 }
 
-static uint32_t channel_weight_q16(int32_t position_q16, uint8_t led,
-                                   const LightingConfig *config)
+static uint32_t channel_weight_q16(int32_t position_q16, uint8_t led, const LightingConfig *config)
 {
     int64_t position = position_q16;
     int64_t center = (int64_t)led * Q16_ONE;
@@ -479,13 +479,10 @@ static uint32_t channel_weight_q16(int32_t position_q16, uint8_t led,
 
     uint32_t tail = 0;
     int64_t tail_length = (int64_t)config->tail_q8 << 8;
-    int64_t direction = config->direction < 0 ? -1 : 1;
-    int64_t behind = (position - center) * direction;
-    if (tail_length > 0 && behind > 0 && behind < tail_length)
-        tail = (uint32_t)(((tail_length - behind) * Q16_ONE) / tail_length);
-
-    uint32_t total = core + tail;
-    return total > Q16_ONE ? Q16_ONE : total;
+    /* A fixed one-sided tail made opposite tilts look unequal. */
+    if (distance < tail_length)
+        tail = (uint32_t)(((tail_length - distance) * Q16_ONE) / tail_length);
+    return core > tail ? core : tail;
 }
 
 static uint8_t dot_component(uint8_t component, uint8_t brightness, uint32_t weight_q16)
@@ -550,70 +547,65 @@ static bool charge_active(LightingState *state, const LightingConfig *config,
     }
 }
 
+static uint8_t blend_channel(uint8_t base, uint8_t color, uint32_t alpha)
+{
+    return (uint8_t)((base * (Q16_ONE - alpha) + color * alpha) / Q16_ONE);
+}
+
+static LightingColor blend(LightingColor base, LightingColor color, uint32_t weight,
+                           uint8_t brightness)
+{
+    uint32_t alpha = weight * clamp_brightness(brightness) / PERCENT_SCALE;
+    return (LightingColor){blend_channel(base.red, color.red, alpha),
+                           blend_channel(base.green, color.green, alpha),
+                           blend_channel(base.blue, color.blue, alpha)};
+}
+
 static void render_charge(const LightingConfig *config, const LightingInput *input,
                           LightingFrame *frame)
 {
     const LightingChargeConfig *charge = &config->charge;
     LightingColor color = chosen_charge_color(charge, input);
-    if (charge->layout == LIGHTING_CHARGE_ALL) {
-        for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i)
-            frame->leds[i] = color;
-        return;
-    }
-
     uint8_t lit = charge_lit_count(charge, input);
-    for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i) {
-        uint8_t position = charge->direction > 0 ? i : LIGHTING_LED_COUNT - 1 - i;
-        if (position < lit)
-            frame->leds[i] = color;
-        else if (charge->has_background)
-            frame->leds[i] = charge->background[i];
-        else
-            frame->leds[i] = config->background[i];
+    for (unsigned i = 0; i < LIGHTING_LED_COUNT; ++i) {
+        LightingColor base = charge->has_background ? charge->background[i] : frame->leds[i];
+        unsigned position = charge->direction > 0 ? i : LIGHTING_LED_COUNT - 1 - i;
+        if (charge->layout == LIGHTING_CHARGE_CENTER) {
+            unsigned half = LIGHTING_LED_COUNT / 2;
+            unsigned pair = i < half ? half - 1 - i : i - half;
+            if (charge->direction < 0)
+                pair = half - 1 - pair;
+            unsigned start = 2 * pair;
+            frame->leds[i] = lit <= start       ? base
+                             : lit == start + 1 ? blend(base, color, Q16_ONE / 2, 100)
+                                                : color;
+        } else {
+            frame->leds[i] = charge->layout == LIGHTING_CHARGE_ALL || position < lit ? color : base;
+        }
     }
 }
 
-static void render_normal(const LightingConfig *config, const LightingState *state,
-                          LightingFrame *frame)
+static void render_triggers(const LightingReaction *slot, const LightingInput *input,
+                            LightingFrame *frame)
 {
-    for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i) {
-        uint32_t weight = channel_weight_q16(state->position_q16, i, config);
-        LightingColor background = config->background[i];
-        LightingColor result = {
-            .red = add_saturated(background.red,
-                                 dot_component(config->dot_color.red,
-                                               config->dot_brightness, weight)),
-            .green = add_saturated(background.green,
-                                   dot_component(config->dot_color.green,
-                                                 config->dot_brightness, weight)),
-            .blue = add_saturated(background.blue,
-                                  dot_component(config->dot_color.blue,
-                                                config->dot_brightness, weight)),
-        };
-        frame->leds[i] = result;
-    }
-}
-
-/* Mixing charge display: lit strip channels show the charge colour, unlit
- * channels keep the composed base (background and tilt) unless the config
- * supplied its own charge background. */
-static void render_charge_composite(const LightingConfig *config, const LightingInput *input,
-                                    LightingFrame *frame)
-{
-    const LightingChargeConfig *charge = &config->charge;
-    LightingColor color = chosen_charge_color(charge, input);
-    if (charge->layout == LIGHTING_CHARGE_ALL) {
-        for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i)
-            frame->leds[i] = color;
-        return;
-    }
-    uint8_t lit = charge_lit_count(charge, input);
-    for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i) {
-        uint8_t position = charge->direction > 0 ? i : LIGHTING_LED_COUNT - 1 - i;
-        if (position < lit)
-            frame->leds[i] = color;
-        else if (charge->has_background)
-            frame->leds[i] = charge->background[i];
+    const unsigned half = LIGHTING_LED_COUNT / 2;
+    for (unsigned side = 0; side < 2; ++side) {
+        if (!(slot->button_mask & (1u << (12 + side))))
+            continue;
+        unsigned level = side ? input->rt : input->lt;
+        for (unsigned j = 0; j < half; ++j) {
+            unsigned i = side ? LIGHTING_LED_COUNT - 1 - j : j;
+            unsigned alpha = level;
+            if (slot->kind == LIGHTING_TRIGGER_BAR) {
+                unsigned start = 255 * j;
+                unsigned fill = level * half;
+                alpha = fill <= start ? 0 : fill - start;
+                if (alpha > 255)
+                    alpha = 255;
+            }
+            frame->leds[i] =
+                blend(frame->leds[i], slot->color, alpha * Q16_ONE / 255, slot->brightness);
+        }
     }
 }
 
@@ -657,9 +649,11 @@ static uint32_t wave_intensity_q16(uint8_t led, LightingReactionKind kind, uint3
     return (uint32_t)((uint64_t)weight * Q16_ONE / half);
 }
 
-static void apply_reactions(LightingState *state, const LightingReactions *reactions,
-                            const LightingInput *input, uint32_t elapsed_ms, LightingFrame *frame)
+static void apply_reactions(const LightingConfig *config, LightingState *state,
+                            const LightingReactions *reactions, const LightingInput *input,
+                            uint32_t elapsed_ms, LightingFrame *frame)
 {
+    bool show_battery = false;
     uint32_t pressed = 0;
     if (!state->buttons_seen) {
         state->buttons_seen = true;
@@ -674,6 +668,10 @@ static void apply_reactions(LightingState *state, const LightingReactions *react
             state->reaction_active[i] = 0;
             continue;
         }
+        if (slot->kind == LIGHTING_TRIGGER_BAR || slot->kind == LIGHTING_TRIGGER_TINT) {
+            render_triggers(slot, input, frame);
+            continue;
+        }
         if (pressed & slot->button_mask) {
             state->reaction_active[i] = 1;
             state->reaction_elapsed_ms[i] = 0;
@@ -686,6 +684,10 @@ static void apply_reactions(LightingState *state, const LightingReactions *react
             continue;
         }
         state->reaction_elapsed_ms[i] = next;
+        if (slot->kind == LIGHTING_SHOW_BATTERY) {
+            show_battery = true;
+            continue;
+        }
         for (uint8_t led = 0; led < LIGHTING_LED_COUNT; ++led) {
             uint32_t weight;
             switch (slot->kind) {
@@ -707,13 +709,17 @@ static void apply_reactions(LightingState *state, const LightingReactions *react
             if (!weight)
                 continue;
             LightingColor *target = &frame->leds[led];
-            target->red = add_saturated(
-                target->red, dot_component(slot->color.red, slot->brightness, weight));
+            target->red = add_saturated(target->red,
+                                        dot_component(slot->color.red, slot->brightness, weight));
             target->green = add_saturated(
                 target->green, dot_component(slot->color.green, slot->brightness, weight));
-            target->blue = add_saturated(
-                target->blue, dot_component(slot->color.blue, slot->brightness, weight));
+            target->blue = add_saturated(target->blue,
+                                         dot_component(slot->color.blue, slot->brightness, weight));
         }
+    }
+    if (show_battery && input->battery_valid) {
+        memset(frame, 0, sizeof *frame);
+        render_charge(config, input, frame);
     }
 }
 
@@ -739,15 +745,19 @@ static LightingStatus update_frame(LightingState *state, const LightingConfig *c
         state->position_q16 = last;
 
     LightingFrame frame;
-    if (charging_now && !composite) {
+    memcpy(frame.leds, config->background, sizeof frame.leds);
+    if (config->charge.mode == LIGHTING_CHARGE_BACKGROUND && input->battery_valid)
         render_charge(config, input, &frame);
-    } else {
-        render_normal(config, state, &frame);
-        if (charging_now)
-            render_charge_composite(config, input, &frame);
+    if (!charging_now || composite) {
+        for (unsigned i = 0; i < LIGHTING_LED_COUNT; ++i) {
+            uint32_t weight = channel_weight_q16(state->position_q16, i, config);
+            frame.leds[i] = blend(frame.leds[i], config->dot_color, weight, config->dot_brightness);
+        }
     }
+    if (charging_now)
+        render_charge(config, input, &frame);
     if (composite && reactions)
-        apply_reactions(state, reactions, input, elapsed_ms, &frame);
+        apply_reactions(config, state, reactions, input, elapsed_ms, &frame);
 
     for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i) {
         frame.leds[i].red = scale_mask(frame.leds[i].red, config->mask[i]);
@@ -757,7 +767,8 @@ static LightingStatus update_frame(LightingState *state, const LightingConfig *c
     *out = frame;
 
     if ((config->charge.mode == LIGHTING_CHARGE_EVENT ||
-         config->charge.mode == LIGHTING_CHARGE_COMBO) && state->charge_remaining_ms) {
+         config->charge.mode == LIGHTING_CHARGE_COMBO) &&
+        state->charge_remaining_ms) {
         if (elapsed_ms >= state->charge_remaining_ms)
             state->charge_remaining_ms = 0;
         else
@@ -767,8 +778,7 @@ static LightingStatus update_frame(LightingState *state, const LightingConfig *c
 }
 
 LightingStatus lighting_update(LightingState *state, const LightingConfig *config,
-                               const LightingInput *input, uint32_t elapsed_ms,
-                               LightingFrame *out)
+                               const LightingInput *input, uint32_t elapsed_ms, LightingFrame *out)
 {
     return update_frame(state, config, NULL, input, elapsed_ms, out, false);
 }
