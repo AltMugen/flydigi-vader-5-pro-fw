@@ -3,7 +3,9 @@ import struct
 import sys
 from pathlib import Path
 
-from test_command import BUFFER, PACKET, Firmware
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_PRIMASK, UC_ARM_REG_R0, UC_ARM_REG_SP
+
+from test_command import BUFFER, END, PACKET, STACK, Firmware
 from elf import field, sym
 
 RX_QUEUE = sym("rx_queue")
@@ -81,6 +83,86 @@ def check_receive(fw):
     fw.call(sym("transport_stats"), BUFFER)
     assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (8, 4, 1, 2, 1, 4)
     print("Receive errors, counters and link events with a full queue passed")
+
+
+def interrupted(fw, call, at, isr, limit=20000):
+    """Calls call = (function, *arguments), and has an interrupt call isr, of
+    the same form, once: before the instruction numbered at, or after it as
+    soon as interrupts are unmasked, or else after the function returns.
+    Returns the number of instructions the function ran. The interrupt gets
+    its own stack below the function's, as the processor would give it."""
+    cpu = fw.cpu
+    cpu.reg_write(UC_ARM_REG_SP, STACK)
+    cpu.reg_write(UC_ARM_REG_LR, END | 1)
+    for i, value in enumerate(call[1:]):
+        cpu.reg_write(UC_ARM_REG_R0 + i, value)
+    pc, steps, pending = call[0], 0, True
+
+    def take():
+        state = cpu.context_save()
+        cpu.reg_write(UC_ARM_REG_SP, (cpu.reg_read(UC_ARM_REG_SP) - 0x100) & ~7)
+        cpu.reg_write(UC_ARM_REG_LR, END | 1)
+        for i, value in enumerate(isr[1:]):
+            cpu.reg_write(UC_ARM_REG_R0 + i, value)
+        cpu.emu_start(isr[0] | 1, END, count=limit)
+        assert cpu.reg_read(UC_ARM_REG_PC) == END
+        cpu.context_restore(state)
+
+    while pc != END:
+        if pending and steps >= at and not cpu.reg_read(UC_ARM_REG_PRIMASK) & 1:
+            take()
+            pending = False
+        cpu.emu_start(pc | 1, END, count=1)
+        pc = cpu.reg_read(UC_ARM_REG_PC)
+        steps += 1
+        assert steps < limit
+    assert cpu.reg_read(UC_ARM_REG_SP) == STACK
+    if pending:
+        take()
+    return steps
+
+
+def check_link_event_race(fw):
+    # A link status that the interrupt delivers while transport_update() takes
+    # the previous one is stored after it, whole, wherever it lands.
+    receive, update = sym("receive_frame"), sym("transport_update")
+    versions = []
+    fw.stub(sym("set_radio_version"), lambda version: versions.append(bytes(fw.cpu.mem_read(version, 2))), 1)
+
+    def event(version):
+        frame = (b"\x5a\xa5\xee\xf0\x00\x00" + version).ljust(31, b"\xff")
+        return frame + bytes([sum(frame[2:]) & 255])
+
+    first, second = event(b"\x12\x34"), event(b"\x56\x78")
+    at, steps = 0, 1
+    while at <= steps:
+        fw.call(sym("transport_init"))
+        fw.cpu.mem_write(PACKET, first)
+        fw.call(receive, PACKET, 32)
+        fw.cpu.mem_write(PACKET, second)
+        versions.clear()
+        steps = interrupted(fw, (update,), at, (receive, PACKET, 32))
+        fw.call(update)
+        assert versions in ([b"\x12\x34", b"\x56\x78"], [b"\x56\x78"]), (at, versions)
+        at += 1
+
+    # A frame that arrives while the loop takes the previous one off the
+    # queue leaves both whole.
+    frames = [bytes([0x5a, 0xa5, 0x30, i]).ljust(31, bytes([i])) for i in (1, 2)]
+    frames = [frame + bytes([sum(frame[2:]) & 255]) for frame in frames]
+    at, polled = 0, 1
+    while at <= polled:
+        fw.call(sym("transport_init"))
+        fw.cpu.mem_write(PACKET, frames[0])
+        fw.call(receive, PACKET, 32)
+        fw.cpu.mem_write(PACKET, frames[1])
+        fw.cpu.mem_write(BUFFER, bytes(32))
+        polled = interrupted(fw, (sym("poll_frame"), BUFFER), at, (receive, PACKET, 32))
+        assert fw.cpu.mem_read(BUFFER, 32) == frames[0], at
+        assert fw.call(sym("poll_frame"), BUFFER) == 1
+        assert fw.cpu.mem_read(BUFFER, 32) == frames[1], at
+        at += 1
+    print("Link status and frames from an interrupt at each instruction of the loop's side passed")
 
 
 def check_transmit(fw):
@@ -335,6 +417,7 @@ if __name__ == "__main__":
     firmware = Firmware(elf)
     check_queue(firmware)
     check_receive(Firmware(elf))
+    check_link_event_race(Firmware(elf))
     check_transmit(firmware)
     check_uart(firmware)
     check_spi(firmware)

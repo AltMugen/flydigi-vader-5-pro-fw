@@ -40,4 +40,30 @@ void irq_init(void);
 /* Sets the priority of one interrupt and enables it. */
 void irq_enable(IRQn_Type irq, IrqPriority priority);
 
+/* What an interrupt handler hands to the main loop needs no more than these.
+ * The processor has one core and no data cache, so memory sees the accesses
+ * in the order the compiler leaves them, and the barriers here keep the
+ * compiler from moving any across. */
+
+/* Keeps the order of the memory accesses before and after it. */
+static inline void irq_barrier(void)
+{
+    __asm volatile("" : : : "memory");
+}
+
+/* Masks every interrupt and returns what irq_unmask() restores, so that the
+ * two nest and work where interrupts are masked already. Interrupts that
+ * arrive in between are taken after irq_unmask(). */
+static inline uint32_t irq_mask(void)
+{
+    uint32_t primask;
+    __asm volatile("mrs %0, primask\n\tcpsid i" : "=r"(primask) : : "memory");
+    return primask;
+}
+
+static inline void irq_unmask(uint32_t primask)
+{
+    __asm volatile("msr primask, %0" : : "r"(primask) : "memory");
+}
+
 #endif

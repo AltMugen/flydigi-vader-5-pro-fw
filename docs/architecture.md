@@ -237,6 +237,13 @@ grouping of the priority bits that `irq_init()` sets before anything else:
 the radio chip's UART, the timers and the USB wake-up pre-empt USB and the
 dock's UART, and those two do not pre-empt each other.
 
+What a UART interrupt hands to Main's loop goes through a queue, a flag or a
+short stretch with interrupts masked, with the helpers in
+[irq.h](../main/driver/irq.h). The radio chip's frames go through a queue whose
+slots the interrupt fills and the loop frees. The latest link status from the
+radio chip is read and cleared with interrupts masked, since a newer one
+replaces it.
+
 ### Code in RAM
 
 Flash code is slower than RAM code and cannot run at all while the flash is

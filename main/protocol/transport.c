@@ -1,5 +1,6 @@
 #include "protocol/transport.h"
 #include "base/wire.h"
+#include "driver/irq.h"
 #include "driver/power_pins.h"
 #include "protocol/board_port.h"
 #include "protocol/checksum.h"
@@ -15,18 +16,23 @@ static Packet priority_buffer[QUEUE_SIZE];
 static Packet rx_buffer[QUEUE_SIZE];
 
 /* Frames from the radio chip, pushed by receive_frame(), and the two queues
- * of frames for it, of which transport_update() sends one frame per call. */
+ * of frames for it, of which transport_update() sends one frame per call.
+ * receive_frame() runs in the serial interrupt and the loop pops rx_queue:
+ * the interrupt fills only a free slot, and the loop frees a slot only after
+ * it has copied the frame out. */
 static PacketQueue tx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)tx_buffer};
 static PacketQueue priority_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)priority_buffer};
 static PacketQueue rx_queue = {sizeof(Packet), QUEUE_SIZE, 0, 0, (uint8_t *)rx_buffer};
 
 static struct {
-    /* The radio version of a link status report that receive_frame() saw and
-     * transport_update() has not stored yet. receive_frame() is the serial
-     * driver's callback. */
+    /* The radio version of the last link status report that receive_frame()
+     * saw and transport_update() has not stored yet. receive_frame() runs in
+     * the serial interrupt and replaces the version whether it was taken or
+     * not; take_link_event() reads and clears it with interrupts masked. */
     volatile bool event_ready;
-    volatile uint8_t link_event[2];
-    /* Counted here and read through transport_stats(). */
+    uint8_t link_event[2];
+    /* Counted here and read through transport_stats(). receive_frame() counts
+     * what arrives, the loop what it sends and consumes. */
     TransportStats stats;
     /* The last frame answered through the priority queue, to answer a repeat
      * once. */
@@ -66,6 +72,7 @@ static void update_link(const uint8_t *frame)
         return;
     transport.link_event[0] = status->link.version[0];
     transport.link_event[1] = status->link.version[1];
+    irq_barrier();
     transport.event_ready = true;
 }
 
@@ -103,12 +110,19 @@ bool peek_frame(uint8_t *frame)
 
 static bool take_link_event(uint8_t *event)
 {
-    if (!event || !transport.event_ready)
+    if (!event)
         return false;
-    event[0] = transport.link_event[0];
-    event[1] = transport.link_event[1];
-    transport.event_ready = false;
-    return true;
+    /* A report that arrived between the two bytes would leave half of each
+     * version, and one that arrived before the flag is cleared would be lost. */
+    uint32_t mask = irq_mask();
+    bool ready = transport.event_ready;
+    if (ready) {
+        event[0] = transport.link_event[0];
+        event[1] = transport.link_event[1];
+        transport.event_ready = false;
+    }
+    irq_unmask(mask);
+    return ready;
 }
 
 static void discard_frame(void)
@@ -164,16 +178,22 @@ static void send_next_frame(void)
 
 void transport_init(void)
 {
+    /* The serial interrupt may already be pushing frames. */
+    uint32_t mask = irq_mask();
     reset_queues();
     memset(&transport.stats, 0, sizeof(transport.stats));
+    irq_unmask(mask);
 }
 
 void transport_stats(TransportStats *out)
 {
     if (!out)
         return;
+    /* With interrupts masked, the counters of the frames received add up. */
+    uint32_t mask = irq_mask();
     *out = transport.stats;
     out->rx_depth = queue_count(&rx_queue);
+    irq_unmask(mask);
     out->tx_depth = queue_count(&tx_queue);
     out->priority_depth = queue_count(&priority_queue);
 }
