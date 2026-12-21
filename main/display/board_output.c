@@ -34,8 +34,7 @@ bool take_display_event(uint8_t *type, uint8_t *data, uint8_t capacity, uint8_t 
     const DisplayEvent *event = &output.events.queue[output.events.head];
     *type = event->type;
     *length = event->length;
-    if (data && capacity)
-        memcpy(data, event->data, capacity < event->length ? capacity : event->length);
+    memcpy(data, event->data, capacity < event->length ? capacity : event->length);
     output.events.head = (output.events.head + 1) % EVENT_CAPACITY;
     --output.events.count;
     return true;

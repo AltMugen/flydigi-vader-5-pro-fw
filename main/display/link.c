@@ -143,7 +143,7 @@ bool startup_indicator(void)
 
 bool send_animation(const void *data, uint16_t length)
 {
-    if (!data || !length || length > sizeof upload.animation)
+    if (!length || length > sizeof upload.animation)
         return false;
     memcpy(upload.animation, data, length);
     upload.animation_size = length;
@@ -153,7 +153,7 @@ bool send_animation(const void *data, uint16_t length)
 
 bool send_colors(const void *data, uint16_t length)
 {
-    if (!data || !length || length > sizeof upload.colors)
+    if (!length || length > sizeof upload.colors)
         return false;
     memcpy(upload.colors, data, length);
     upload.colors_size = length;
@@ -234,6 +234,7 @@ static bool process_uploads(void)
 
 void display_poll(Inputs *inputs)
 {
+    /* The boot code passes no inputs: it polls once before the first pass. */
     CompanionInput *input = inputs ? &inputs->companion : NULL;
     update_feedback(input, (CompanionFeedback){0});
 
