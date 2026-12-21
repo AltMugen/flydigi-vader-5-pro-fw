@@ -767,6 +767,20 @@ def check_identities(update):
                        .step(f"get {kind << 8 | CHUNK:04x} from {index:04x}", get).ask(POSITION, 9))
 
 
+def check_directions(update):
+    """GET_REPORT with a data stage from the host and SET_REPORT with one to
+    it, then the offset."""
+    for identity in BODY:
+        for kind, request, name in ((CLASS_OUT, GET, "get"), (CLASS_IN, SET, "set")):
+            def wrong(host, kind=kind, request=request, identity=identity):
+                host.setup(kind, request, 0x300 | identity, 0, REPORT)
+                if kind == CLASS_OUT:
+                    return host.data_out(bytes([identity]).ljust(REPORT, b"\0"))
+                return host.data_in(REPORT)
+            update.run(Script("usb-direction").at(0x100)
+                       .step(f"{name} {identity} the wrong way round", wrong).ask(POSITION, 9))
+
+
 def suspend(host):
     host.bus(BUS_SUSPEND)
     host.bus(BUS_WAKEUP)
@@ -910,6 +924,7 @@ if __name__ == "__main__":
     check_set_lengths(update)
     check_get_lengths(update)
     check_identities(update)
+    check_directions(update)
     check_broken_off(update)
     check_order(update)
     comparison.finish()

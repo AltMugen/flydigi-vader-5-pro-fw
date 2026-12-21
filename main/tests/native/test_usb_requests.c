@@ -507,6 +507,9 @@ static void check_report_lengths(void)
             assert(setup(CLASS_OUT, SET_REPORT, 0x300 | id, 0, length) == fits);
             bool answered = read && length && length <= 128;
             assert(setup(CLASS_IN, GET_REPORT, 0x300 | id, 0, length) == answered);
+            /* The same requests with a data stage of the other direction. */
+            assert(!setup(CLASS_IN, SET_REPORT, 0x300 | id, 0, length));
+            assert(!setup(CLASS_OUT, GET_REPORT, 0x300 | id, 0, length));
         }
     }
     /* The other requests of the class. */
@@ -761,13 +764,6 @@ static void report_under_another_id(void)
     assert(position() == CHUNK);
 }
 
-/* The direction that bmRequestType gives is not compared with the request. */
-static void report_in_wrong_direction(void)
-{
-    assert(!setup(CLASS_OUT, GET_REPORT, 0x301, 0, REPORT));
-    assert(!setup(CLASS_IN, SET_REPORT, 0x301, 0, REPORT));
-}
-
 /* The bytes that did not come are the ones a packet before left in the packet
  * memory. */
 static void short_data_packet(void)
@@ -838,7 +834,6 @@ int main(void)
     check_cut_off();
     expected_failure("a report runs under an ID that its length was not checked for",
                      report_under_another_id);
-    expected_failure("a report request is taken in the wrong direction", report_in_wrong_direction);
     expected_failure("a short data packet is taken as a whole one", short_data_packet);
     expected_failure("a response carries the ID of another report", id_of_response);
     expected_failure("an unknown string continues a response cut off",

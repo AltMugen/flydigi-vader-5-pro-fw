@@ -406,3 +406,19 @@ None yet.
 - Image: `\(\(ok\) \(\((?P<packet>[0-9a-f]{72})[0-9a-f]{56} (?!(?P=packet))[0-9a-f]{72}\)\)(?: \((?:ok|awake|restart|\(ok [0-9a-fok ]+\)|[0-9a-f]+)\)){3,4}\)`
 - Commit: `the one that adds this entry`
 - Why: As DV-45.
+
+### DV-47: a GET_REPORT with data from the host is stalled
+
+- Cases: `usb-direction:at 00010000=08040100; get (?P<id>[123]) the wrong way round; get 1 length 9`
+- Reference: `\(\(ok\) \(ok\) \(0{id}(?:00|3c)01000000000000\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(010001000000000000\)\)`
+- Commit: `the one that adds this entry`
+- Why: The factory loader does not compare the direction that the host gives with the request. It runs the handler, which for report 2 moves the offset on, and then takes data that nothing uses. This image stalls the request.
+
+### DV-48: a SET_REPORT with data to the host is stalled
+
+- Cases: `usb-direction:at 00010000=08040100; set [1-5] the wrong way round; get 1 length 9`
+- Reference: `\(\(ok\) \(010001[0-9a-f]{120}\) \(010001000000000000\)\)`
+- Image: `\(\(ok\) \(stall\) \(010001000000000000\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-47. The factory loader answers with its report buffer, and has noted that a report is on its way.

@@ -3,6 +3,7 @@
 #include "usb/features.h"
 #include "usb/hid.h"
 #include "usb/standard.h"
+#include <stdbool.h>
 #include <stddef.h>
 
 /* A feature report in either direction: its ID, then its bytes. */
@@ -75,6 +76,11 @@ UsbCopy hid_report_request(uint8_t request)
     const UsbDevice *device = usb_device();
     const FeatureReport *report = feature_report(device->value.low);
     if (!report || device->length > sizeof hid_report_buffer)
+        return NULL;
+    /* The direction of the data stage is the host's to say, and it has to be
+     * the one that the request needs. */
+    bool in = device->request_type & USB_IN;
+    if (in != (request == GET_REPORT))
         return NULL;
 
     switch (request) {
