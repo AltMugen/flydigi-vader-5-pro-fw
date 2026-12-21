@@ -68,7 +68,7 @@ RECORDED = r"""
 - Case: `latch:load(0,b'\x00d2\x00\x00@@@\x01\x06');latch(0,[200]);load(0,b'\x00\xc8\x96\x00\x00@@@\x01\x06');latch(0,[150,120,0,199,200,160,100])`
 - Reference: `(ff ff000000ffff00)`
 - Image: `(ff 00000000ffff00)`
-- Commit: `pending`
+- Commit: `dd18cef`
 - Why: The factory image keeps a trigger held across a new program, so a trigger pressed under the old one reads 255 under the new one until it goes below the new release point, even above it and below the new press point (Д3). This image lets go when a program is loaded: the trigger reads 0 until it reaches the new press point.
 
 ### DV-input-2: imu_init() is true when the motion sensor configures
@@ -76,7 +76,7 @@ RECORDED = r"""
 - Cases: `imu_init:6a:(None|0):[0-9a-f=,]*`
 - Reference: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Image: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Commit: `pending`
+- Commit: `3da47d3`
 - Why: The factory image answers imu_configure() == 0, the opposite of whether the sensor configured (Д1); start-up ignores the answer. This image answers whether it configured, and with a sensor that did not, motion_update() is never true, so the motion data are not valid. The register traffic is the same. The rule takes the sensor that identifies and powers down, the only one that configures.
 
 ### DV-input-3: imu_init() is false when the motion sensor does not configure
@@ -84,7 +84,7 @@ RECORDED = r"""
 - Cases: `imu_init:(?!6a:(None|0):)[0-9a-f]{2}:\w+:[0-9a-f=,]*`
 - Reference: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Image: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Commit: `pending`
+- Commit: `3da47d3`
 - Why: As DV-input-2, for a sensor that is missing, has another identity or does not power down.
 """
 RECORDED_CASES, RECORDED_FAMILIES = parse_divergences(RECORDED)
