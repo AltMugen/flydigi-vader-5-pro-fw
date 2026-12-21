@@ -360,10 +360,8 @@ def ticks(fw):
         prepare(count)
         sweeps.append(fw.sweep(sym("timebase_take_elapsed"), (), [tick] * burst,
                                lambda result: (count + burst, result, take_elapsed())))
-    # Ticks are neither counted twice nor lost but in the window.
-    report("timebase_take_elapsed() and the tick", sweeps,
-           known=("a tick between the read and the clear is not counted",
-                  lambda outcome: outcome[0] - 2 <= outcome[1] + outcome[2] < outcome[0]))
+    # Ticks are neither counted twice nor lost.
+    report("timebase_take_elapsed() and the tick", sweeps)
 
     # The flags of 5 ms, 10 ms and a second: down or up before the tick, which
     # raises them or does not.

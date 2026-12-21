@@ -1,5 +1,6 @@
 #include "driver/timebase.h"
 #include "base/clock.h"
+#include "driver/irq.h"
 #include "driver/tick_timer.h"
 
 enum {
@@ -38,10 +39,11 @@ uint32_t ticks(void)
 
 uint16_t timebase_take_elapsed(void)
 {
+    /* A millisecond that ended between the two would be cleared uncounted. */
+    uint32_t mask = irq_mask();
     uint16_t elapsed = timebase.elapsed;
-    /* Writing 0 over 0 could only drop a millisecond that has just ended. */
-    if (elapsed)
-        timebase.elapsed = 0;
+    timebase.elapsed = 0;
+    irq_unmask(mask);
     return elapsed;
 }
 

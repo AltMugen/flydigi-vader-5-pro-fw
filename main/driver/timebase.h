@@ -25,8 +25,8 @@ typedef struct {
 
 /* Starts the 1 kHz interrupt, which ticks() of base/clock.h needs as well. */
 void timebase_init(void);
-/* The milliseconds since the last call, and starts counting again from 0. One
- * that ends between the read and the clear is not counted. */
+/* The milliseconds since the last call, and starts counting again from 0. Each
+ * one is counted once, whenever its interrupt comes. */
 uint16_t timebase_take_elapsed(void);
 /* Whether the flag was raised since the last call for it, and lowers it. */
 bool timebase_take(TimebaseFlag flag);
