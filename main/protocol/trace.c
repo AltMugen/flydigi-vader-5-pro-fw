@@ -57,7 +57,7 @@ uint16_t trace_flags(void)
 
 void trace_log(const char *format, ...)
 {
-    if (!format || !trace_wanted(TRACE_LOG))
+    if (!trace_wanted(TRACE_LOG))
         return;
     va_list args;
     va_start(args, format);
@@ -67,8 +67,6 @@ void trace_log(const char *format, ...)
 
 void trace_output(const char *format, ...)
 {
-    if (!format)
-        return;
     va_list args;
     va_start(args, format);
     append_trace(format, args);

@@ -122,7 +122,7 @@ static void set_key(KeyboardMouse *out, uint8_t modifiers, uint8_t usage)
 
 bool website_shortcut(KeyboardMouse *out)
 {
-    if (!out || !shortcut.active)
+    if (!shortcut.active)
         return false;
     uint32_t now = ticks();
     if (now - shortcut.last > 500) {
@@ -183,14 +183,11 @@ enum { INJECTION_PENDING = 0x80 };
 
 void save_keyboard(const KeyboardMouse *state)
 {
-    if (state)
-        keyboard.current = *state;
+    keyboard.current = *state;
 }
 
 void inject_keyboard(const KeyboardMouse *state)
 {
-    if (!state)
-        return;
     keyboard.injected = *state;
     keyboard.injected.flags &= GROUP_DESKTOP;
     keyboard.pending = true;
@@ -227,7 +224,7 @@ uint8_t keyboard_report(uint8_t *out, uint8_t capacity)
         .sent = keyboard_state(&keyboard.sent),
         .status = keyboard.status | (keyboard.pending ? INJECTION_PENDING : 0),
     };
-    if (!out || capacity < sizeof s)
+    if (capacity < sizeof s)
         return 0;
     memcpy(out, &s, sizeof s);
     return sizeof s;

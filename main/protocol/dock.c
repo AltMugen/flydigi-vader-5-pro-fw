@@ -59,8 +59,7 @@ static bool enqueue(DockEventType type, const void *data, uint8_t size)
     DockEvent *event = &dock.events[dock.tail];
     event->type = type;
     event->size = size;
-    if (data && size)
-        memcpy(event->data, data, size);
+    memcpy(event->data, data, size);
     dock.tail = (dock.tail + 1) % 2;
     ++dock.count;
     return true;
@@ -104,7 +103,7 @@ static void check_timeout(uint32_t elapsed)
 void handle_dock_status(const uint8_t *data, uint8_t size)
 {
     const DockStatusRequest *request = (const DockStatusRequest *)data;
-    if (!request || size < sizeof *request)
+    if (size < sizeof *request)
         return;
     uint32_t battery = battery_status();
     DockStatusReply reply = {.battery = battery & 15,
@@ -121,7 +120,7 @@ void handle_dock_status(const uint8_t *data, uint8_t size)
 void handle_dock_colors(const uint8_t *data, uint8_t size)
 {
     const DockColors *request = (const DockColors *)data;
-    if (!request || size < sizeof *request)
+    if (size < sizeof *request)
         return;
     uint8_t count = request->count > DOCK_LIGHT_COUNT ? DOCK_LIGHT_COUNT : request->count;
     uint8_t available = (size - sizeof *request) / sizeof(Color);
@@ -163,12 +162,9 @@ bool next_dock_event(DockEventType *type, uint8_t *data, uint8_t capacity, uint8
         return false;
     DockEvent *event = &dock.events[dock.head];
     uint8_t size = event->size < capacity ? event->size : capacity;
-    if (type)
-        *type = event->type;
-    if (length)
-        *length = size;
-    if (data && size)
-        memcpy(data, event->data, size);
+    *type = event->type;
+    *length = size;
+    memcpy(data, event->data, size);
     dock.head = (dock.head + 1) % 2;
     --dock.count;
     return true;

@@ -84,8 +84,7 @@ void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t 
     /* The fields of a request, with a length that counts the payload alone. */
     RequestFrame *fields = (RequestFrame *)frame;
     fields->length = size;
-    if (payload && size)
-        memcpy(fields->payload, payload, size > MAX_REQUEST ? MAX_REQUEST : size);
+    memcpy(fields->payload, payload, size > MAX_REQUEST ? MAX_REQUEST : size);
     finish_frame(frame);
 }
 

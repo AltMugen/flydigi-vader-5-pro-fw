@@ -21,7 +21,7 @@ int reboot(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 
 int service_sequence(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    if (!data || size != 1)
+    if (size != 1)
         return reply_status(CMD_SERVICE, REPLY_BAD_LENGTH, reply);
     if (!request_service(data[0]))
         return reply_status(CMD_SERVICE, REPLY_BAD_VALUE, reply);

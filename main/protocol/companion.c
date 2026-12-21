@@ -250,8 +250,6 @@ static void drop_display_events(void)
 void companion_reports_update(Inputs *inputs)
 {
     ConnectionMode mode = device_status()->mode;
-    if (!inputs)
-        return;
     const Controls *controls = &inputs->controls;
     bool raw = mode == CONNECTION_FLASHPLAY;
     bool ready = raw ? controls->axes_valid || controls->buttons_valid : controls->mapped.valid;

@@ -158,7 +158,7 @@ void control_tick(void)
 
 bool control_notice(uint8_t *reply)
 {
-    if (!reply || !claim.changed)
+    if (!claim.changed)
         return false;
     claim.changed = false;
     ControlState state = control_state();

@@ -145,7 +145,7 @@ bool transfer_active(void)
 
 uint8_t transfer_poll(uint8_t *frame, uint8_t capacity)
 {
-    if (!frame || capacity < REPORT_SIZE)
+    if (capacity < REPORT_SIZE)
         return 0;
     if (!transfer.active)
         return 0;

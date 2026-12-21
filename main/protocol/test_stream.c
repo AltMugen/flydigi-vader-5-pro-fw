@@ -152,7 +152,7 @@ uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
 uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
 {
     TestStream *s = &test_stream;
-    if (!frame || capacity < REPORT_SIZE || !s->active)
+    if (capacity < REPORT_SIZE || !s->active)
         return 0;
     uint32_t now = ticks();
     if (s->deadline && (int32_t)(now - s->deadline) >= 0) {

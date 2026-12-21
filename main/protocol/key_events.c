@@ -84,8 +84,6 @@ static uint32_t event_mask(const Controls *controls)
 
 void report_key_events(const Inputs *inputs)
 {
-    if (!inputs)
-        return;
     const Controls *controls = &inputs->controls;
     uint32_t buttons = event_mask(controls);
     uint8_t current[sizeof(buttons)];

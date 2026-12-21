@@ -88,8 +88,6 @@ static void update_legacy_reports(const Inputs *inputs)
 
 void save_inputs(const Inputs *inputs)
 {
-    if (!inputs)
-        return;
     saved.latest = *inputs;
     saved.reported = *inputs;
     if (inputs->controls.mapped.valid)

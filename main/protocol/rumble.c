@@ -90,10 +90,8 @@ void rumble_update(Inputs *inputs)
         rumble.left = 0;
         rumble.right = 0;
     }
-    if (inputs) {
-        inputs->feedback.left = rumble.left;
-        inputs->feedback.right = rumble.right;
-    }
+    inputs->feedback.left = rumble.left;
+    inputs->feedback.right = rumble.right;
 }
 
 static void request_levels(uint8_t left, uint8_t right)
@@ -108,8 +106,6 @@ static void request_levels(uint8_t left, uint8_t right)
 void apply_rumble(const uint8_t *frame)
 {
     const RumbleFrame *rumble_frame = (const RumbleFrame *)frame;
-    if (!rumble_frame)
-        return;
     request_levels(rumble_frame->low_frequency, rumble_frame->high_frequency);
 }
 

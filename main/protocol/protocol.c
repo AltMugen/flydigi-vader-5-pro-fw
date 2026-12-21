@@ -122,11 +122,11 @@ static void send_input(Inputs *inputs, uint8_t *frame, bool claimed, bool dinput
         send_mouse(frame);
         return;
     }
-    if (dinput && inputs && build_dinput(frame, inputs)) {
+    if (dinput && build_dinput(frame, inputs)) {
         send_report(frame);
         return;
     }
-    if (claimed || !inputs)
+    if (claimed)
         return;
 
     KeyboardMouse kb;
