@@ -10,8 +10,8 @@ compares the replies, the frames the transfers send and what goes to flash.
 """
 from binascii import crc32, crc_hqx
 
-from harness import (PACKET, Comparison, Fault, Pair, exchange, generator, payloads, request,
-                     runs)
+from harness import (PACKET, Comparison, Fault, Pair, exchange, generator, parse_divergences,
+                     payloads, request, runs)
 
 # symbols.py: every function this file calls has the same name in both
 # images, so it adds no pairs.
@@ -429,7 +429,95 @@ def check_sequences(pair, comparison, start, name):
               start)
 
 
+# Entries as divergences.md holds them, for check_families(): one for a
+# single case, one for a family whose rule ties both answers to the command
+# in the case, one whose rule uses a group that matches any character, and
+# a family in the template, which is not an entry.
+FAMILIES = r"""
+```
+### DV-<n>: <what differs>
+
+- Cases: `.*`
+- Reference: `.*`
+- Image: `.*`
+```
+
+### DV-1: one case of the family below, with answers of its own
+
+- Case: `radio:00:`
+- Reference: `(1 )`
+- Image: `(2 )`
+
+### DV-2: a short frame is dropped
+
+- Cases: `radio:(?P<command>0[04]):(?P<data>(..){0,3})`
+- Reference: `\(1 {command}[0-9a-f]*\)`
+- Image: `\(0 {command}\)`
+
+### DV-3: a group taken literally
+
+- Cases: `literal:(?P<any>.)`
+- Reference: `\({any}\)`
+- Image: `\(\)`
+"""
+
+
+def check_families():
+    """A family entry accepts the cases its rule describes and nothing
+    else: a case outside its pattern, an answer that does not follow the
+    rule, an answer for another input, or a case that has an entry of its
+    own."""
+    comparison = Comparison("Families")
+    comparison.divergences, comparison.families = parse_divergences(FAMILIES)
+    assert [family.title for family in comparison.families] == [
+        "DV-2: a short frame is dropped", "DV-3: a group taken literally"]
+
+    def frame(command, data=b""):
+        return 1, bytes([command]) + data
+
+    def dropped(command):
+        return 0, bytes([command])
+
+    accepted = [
+        ("radio:00:ab", frame(0, b"\xab"), dropped(0)),
+        ("radio:04:", frame(4), dropped(4)),
+        ("radio:04:abcdef", frame(4, b"\xff"), dropped(4)),
+        ("radio:00:", (1, b""), (2, b"")),
+        ("literal:.", (".",), ()),
+    ]
+    refused = [
+        ("radio:01:ab", frame(1), dropped(1)),
+        ("radio:00:abcdefab", frame(0), dropped(0)),
+        ("xradio:00:", frame(0), dropped(0)),
+        ("radio:00: ", frame(0), dropped(0)),
+        ("radio:00:ab", frame(4), dropped(0)),
+        ("radio:00:ab", frame(0), dropped(4)),
+        ("radio:00:ab", (2, b"\0"), dropped(0)),
+        ("radio:00:ab", frame(0), (0, b"\0\0")),
+        ("radio:00:ab", frame(0), ((0, b"\0"),)),
+        ("radio:00:", frame(0), dropped(0)),
+        ("literal:.", ("x",), ()),
+        ("literal:..", ("..",), ()),
+    ]
+    for case in accepted:
+        assert not comparison.check(*case) and not comparison.failures, case
+    for case in refused:
+        comparison.check(*case)
+    assert comparison.accepted == len(accepted)
+    assert [failure[0] for failure in comparison.failures] == [case for case, *_ in refused]
+
+    for broken in ("- Cases: `x(?P<a>.)`\n- Reference: `{b}`\n- Image: ``",
+                   "- Cases: `x`\n- Reference: ``", "- Cases: `(`\n- Reference: ``\n- Image: ``"):
+        try:
+            parse_divergences("### DV-0: broken\n" + broken)
+        except ValueError:
+            continue
+        raise AssertionError(broken)
+    print(f"Families: {len(accepted)} cases accepted, {len(refused)} refused")
+
+
 if __name__ == "__main__":
+    check_families()
     pair = Pair(now=lambda: clock[0])
     pair.stub("read_mode_switch", lambda image: 0, 0)
     pair.stub("reset_reason", lambda image: 0, 0)

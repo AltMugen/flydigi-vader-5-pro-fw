@@ -219,11 +219,49 @@ def render(outcome):
     return str(outcome)
 
 
-def known_divergences():
-    """The entries of divergences.md, by case. Text inside code fences is
-    the template and is skipped."""
-    entries, entry, fenced = {}, None, False
-    for line in DIVERGENCES.read_text(encoding="utf-8").splitlines():
+class Family:
+    """An entry of divergences.md for a family of cases. Cases is a regular
+    expression that a whole case must match, and Reference and Image are
+    regular expressions that the whole of each answer must match. In the two
+    answers, {name} stands for the text that the group (?P<name>...) of Cases
+    matched, taken literally, so that the rule can tie an answer to the
+    input."""
+
+    PLACEHOLDER = re.compile(r"\{([A-Za-z_]\w*)\}")
+
+    def __init__(self, entry):
+        self.entry = entry
+        self.title = entry["title"]
+        try:
+            self.cases = re.compile(entry["Cases"])
+            self.answers = (entry["Reference"], entry["Image"])
+        except (KeyError, re.error) as error:
+            raise ValueError(f"divergences.md: {self.title}: {error}") from None
+        for answer in self.answers:
+            for name in self.PLACEHOLDER.findall(answer):
+                if name not in self.cases.groupindex:
+                    raise ValueError(f"divergences.md: {self.title}: no group {name} in Cases")
+
+    def accepts(self, case, reference, image):
+        """Whether case is of this family and both answers follow the rule."""
+        match = self.cases.fullmatch(case)
+        if not match:
+            return False
+        groups = match.groupdict()
+
+        def pattern(answer):
+            return self.PLACEHOLDER.sub(lambda name: re.escape(groups[name[1]] or ""), answer)
+
+        return all(re.fullmatch(pattern(answer), actual)
+                   for answer, actual in zip(self.answers, (reference, image)))
+
+
+def parse_divergences(text):
+    """The entries of divergences.md: those for one case, by case, and those
+    for a family of cases. Text inside code fences is the template and is
+    skipped."""
+    found, entry, fenced = [], None, False
+    for line in text.splitlines():
         if line.startswith("```"):
             fenced = not fenced
             continue
@@ -231,26 +269,33 @@ def known_divergences():
             continue
         if line.startswith("### "):
             entry = {"title": line[4:]}
+            found.append(entry)
             continue
-        match = re.match(r"- (Case|Reference|Image|Commit|Why): `?(.*?)`?$", line)
+        match = re.match(r"- (Case|Cases|Reference|Image|Commit|Why): `?(.*?)`?$", line)
         if entry is not None and match:
             entry[match.group(1)] = match.group(2)
-            if match.group(1) == "Case":
-                entries[match.group(2)] = entry
-    return entries
+    entries = {entry["Case"]: entry for entry in found if "Case" in entry}
+    families = [Family(entry) for entry in found if "Cases" in entry]
+    return entries, families
+
+
+def known_divergences():
+    return parse_divergences(DIVERGENCES.read_text(encoding="utf-8"))
 
 
 class Comparison:
     """Collects the cases of one test file and fails it at the end if any
     case differs without an entry in divergences.md, or if an entry no
-    longer describes what the images answer."""
+    longer describes what the images answer. An entry for the case itself
+    decides alone; otherwise a family entry whose rule the answers follow
+    accepts the case."""
 
     def __init__(self, name):
         self.name = name
         self.cases = 0
         self.failures = []
         self.accepted = 0
-        self.divergences = known_divergences()
+        self.divergences, self.families = known_divergences()
 
     def check(self, case, reference, image):
         self.cases += 1
@@ -258,7 +303,11 @@ class Comparison:
             return True
         expected = self.divergences.get(case)
         actual = (render(reference), render(image))
-        if expected and (expected.get("Reference"), expected.get("Image")) == actual:
+        if expected:
+            if (expected.get("Reference"), expected.get("Image")) == actual:
+                self.accepted += 1
+                return False
+        elif any(family.accepts(case, *actual) for family in self.families):
             self.accepted += 1
             return False
         self.failures.append((case, *actual, expected))

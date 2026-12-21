@@ -82,6 +82,33 @@ that makes it. The test is not changed to fit the new image. An entry copies
 the three lines above; the test then accepts that case as long as both answers
 stay exactly as recorded.
 
+One change can make a whole family of cases differ, such as every short frame
+of a command. Its entry has `Cases` in place of `Case`, and each of the three
+lines is a Python regular expression that the whole of its text must match:
+
+```
+### DV-<n>: <what differs, in a few words>
+
+- Cases: `radio:(?P<command>0[04]):(?P<data>(..){0,3})`
+- Reference: `\(1 {command}[0-9a-f]*\)`
+- Image: `\(0 {command}\)`
+- Commit: `<short hash of the commit that changes the behaviour>`
+- Why: <what was wrong in the factory image, and why the new answer is right>
+```
+
+In `Reference` and `Image`, `{name}` stands for what the group `(?P<name>...)`
+of `Cases` matched, taken literally, so that the rule ties each answer to the
+input. A case of the family passes when both answers follow the rule and fails
+when either does not. Write the rule as narrow as the change: it accepts every
+case it matches, including ones no test sends yet. A case with an entry of its
+own is judged by that entry alone.
+
+A test that finds a divergence before it is decided keeps it in a `PENDING`
+dictionary of its own, in the same form, and adds it with
+`comparison.divergences.update(PENDING)`; a family goes in with
+`comparison.families.append(Family(entry))`, where `entry` holds the lines by
+name and the heading as `title`.
+
 ## Writing a test
 
 [harness.py](harness.py) has what the tests share:
