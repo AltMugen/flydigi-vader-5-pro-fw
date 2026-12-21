@@ -44,7 +44,7 @@ None yet.
 - Cases: `command:dry=(True|False),slot=\d:00/(?P<size>[012])/[0-9a-f]*`
 - Reference: `\(None \(\) None \(\) \(\)\)`
 - Image: `\(None \(\(trace 0x00 ERR plen%u {size}\)\) None \(\) \(\)\)`
-- Commit: `ff9b4f6`
+- Commit: `8899314`
 - Why: The factory image reads the three bytes of the report whatever the size, so a short one takes its kind and version from the bytes after the payload (Д2). This image turns a report shorter than three bytes down and traces its size, as RADIO_CMD_TRIGGER_TYPE does. Nothing reads the version, so the trace line is all that differs.
 
 ### DV-2: an empty RADIO_CMD_LINK_FLAGS is traced and turned down
@@ -52,7 +52,7 @@ None yet.
 - Cases: `command:dry=(True|False),slot=\d:04/0/[0-9a-f]*`
 - Reference: `\(None \(\) None \(\) \(\)\)`
 - Image: `\(None \(\(trace 0x04 ERR plen%u 0\)\) None \(\) \(\)\)`
-- Commit: `ff9b4f6`
+- Commit: `8899314`
 - Why: The factory image counts an empty payload and, on the 50th, takes the byte after it as the flags (Д2). This image traces it and neither counts nor reads it.
 
 ### DV-3: runs of RADIO_CMD_LINK_FLAGS with empty payloads
@@ -60,7 +60,7 @@ None yet.
 - Cases: `flags:(?=.*/0).*`
 - Reference: `\((\(\d+ None \(\(status_flags [01]\)\)\) ?)*\)`
 - Image: `\((\(\d+ None \(\((trace 0x04 ERR plen%u 0|status_flags [01])\)\)\) ?)*\)`
-- Commit: `ff9b4f6`
+- Commit: `8899314`
 - Why: As DV-2, over a run: in this image an empty payload is traced and does not count towards the 50th, so the flags are looked at later in the run and never taken from the byte after an empty payload. The rule takes runs with at least one empty payload, and answers made only of these traces and status flags.
 
 ### DV-4: a new trigger program starts with the trigger let go
@@ -68,7 +68,7 @@ None yet.
 - Case: `latch:load(0,b'\x00d2\x00\x00@@@\x01\x06');latch(0,[200]);load(0,b'\x00\xc8\x96\x00\x00@@@\x01\x06');latch(0,[150,120,0,199,200,160,100])`
 - Reference: `(ff ff000000ffff00)`
 - Image: `(ff 00000000ffff00)`
-- Commit: `dd18cef`
+- Commit: `fbc588a`
 - Why: The factory image keeps a trigger held across a new program, so a trigger pressed under the old one reads 255 under the new one until it goes below the new release point, even above it and below the new press point (Д3). This image lets go when a program is loaded: the trigger reads 0 until it reaches the new press point.
 
 ### DV-5: imu_init() is true when the motion sensor configures
@@ -76,7 +76,7 @@ None yet.
 - Cases: `imu_init:6a:(None|0):[0-9a-f=,]*`
 - Reference: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Image: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Commit: `3da47d3`
+- Commit: `2264a76`
 - Why: The factory image answers imu_configure() == 0, the opposite of whether the sensor configured (Д1); start-up ignores the answer. This image answers whether it configured, and with a sensor that did not, motion_update() is never true, so the motion data are not valid. The register traffic is the same. The rule takes the sensor that identifies and powers down, the only one that configures.
 
 ### DV-6: imu_init() is false when the motion sensor does not configure
@@ -84,7 +84,7 @@ None yet.
 - Cases: `imu_init:(?!6a:(None|0):)[0-9a-f]{2}:\w+:[0-9a-f=,]*`
 - Reference: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Image: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Commit: `3da47d3`
+- Commit: `2264a76`
 - Why: As DV-5, for a sensor that is missing, has another identity or does not power down.
 
 ### DV-7: a version 5 to 9 layer past the limits of an expanded layer is refused
