@@ -73,8 +73,6 @@ void handle_gesture(MappingRuntime *rt, const MappingConfig *config, const Activ
 void handle_toggle(MappingRuntime *rt, const MappingConfig *config, const Activator *key,
                    ButtonState *state, uint16_t elapsed)
 {
-    if (!config || !rt || !key || !state)
-        return;
     if (!button_edge(state, EDGE_PRESS))
         return;
     for (int i = 0; i < key->count; ++i) {
@@ -94,8 +92,6 @@ void handle_toggle(MappingRuntime *rt, const MappingConfig *config, const Activa
 void handle_hold(MappingRuntime *rt, const MappingConfig *config, const Activator *key,
                  ButtonState *state, uint16_t elapsed)
 {
-    if (!config || !rt || !key || !state)
-        return;
     if (button_edge(state, EDGE_PRESS)) {
         for (int i = 0; i < key->count; ++i) {
             const BindingAction *binding = &key->bindings[i];
@@ -114,8 +110,6 @@ void handle_hold(MappingRuntime *rt, const MappingConfig *config, const Activato
 void execute_mappings(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                       const MappingInput *input, uint16_t elapsed)
 {
-    if (!config || !rt || !input || !layer)
-        return;
     for (int i = 0; i < layer->activator_count; ++i) {
         const Activator *key = &layer->activators[i];
         uint8_t source = key->source;

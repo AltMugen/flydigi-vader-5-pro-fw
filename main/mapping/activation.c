@@ -7,15 +7,11 @@ enum { PULSE_MS = 20 };
 
 bool press_macro_action(MappingRuntime *rt, const Action *action)
 {
-    if (!rt || !action)
-        return false;
     return press_action(rt, action);
 }
 
 bool release_macro_action(MappingRuntime *rt, const Action *action)
 {
-    if (!rt || !action)
-        return false;
     return release_action(rt, action);
 }
 
@@ -61,8 +57,6 @@ static void schedule_release(ActionQueue *queue, const Action *action, uint8_t s
 void activate_action(MappingRuntime *rt, const MappingConfig *config, const Action *action,
                      uint8_t source, bool pulse, uint16_t elapsed)
 {
-    if (!config || !rt || !action)
-        return;
     ActionQueue *queue = &rt->events;
     if (press_action(rt, action)) {
         if (pulse)
@@ -94,8 +88,6 @@ void activate_action(MappingRuntime *rt, const MappingConfig *config, const Acti
 void deactivate_action(MappingRuntime *rt, const MappingConfig *config, const Action *action,
                        uint8_t source)
 {
-    if (!config || !rt || !action)
-        return;
     if (release_action(rt, action))
         return;
     switch (action->type) {

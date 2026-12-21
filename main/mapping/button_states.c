@@ -4,19 +4,16 @@ enum { LONG_PRESS_MS = 300 };
 
 void reset_button(ButtonState *button)
 {
-    if (button)
-        memset(button, 0, sizeof *button);
+    memset(button, 0, sizeof *button);
 }
 
 bool button_edge(const ButtonState *button, Edge edge)
 {
-    return button && button->edge == edge;
+    return button->edge == edge;
 }
 
 void reset_buttons(MappingRuntime *rt, const MappingConfig *config)
 {
-    if (!config || !rt)
-        return;
     for (unsigned i = 0; i < KEY_COUNT; ++i) {
         rt->keys[i].since = 0;
         rt->keys[i].gesture = GESTURE_IDLE;
@@ -27,8 +24,6 @@ void reset_buttons(MappingRuntime *rt, const MappingConfig *config)
 
 bool update_edge(ButtonState *button, uint32_t time)
 {
-    if (!button)
-        return false;
     bool down = button->down;
     bool changed = false;
     switch (button->edge) {
@@ -78,8 +73,6 @@ static void first_release(ButtonState *button, const KeyFeatures *features)
 static bool update_gesture(const MappingConfig *config, const KeyFeatures *features,
                            ButtonState *button, uint32_t time)
 {
-    if (!config || !button)
-        return false;
     bool down = button->down;
     switch (button->gesture) {
         case GESTURE_IDLE:
@@ -153,8 +146,6 @@ static bool update_gesture(const MappingConfig *config, const KeyFeatures *featu
 bool update_buttons(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                     uint32_t time)
 {
-    if (!config || !rt)
-        return false;
     uint32_t mapped = layer->mapped;
     uint32_t mask = rt->buttons | rt->pending;
     bool changed = false;
