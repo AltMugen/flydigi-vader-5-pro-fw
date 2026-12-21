@@ -13,8 +13,10 @@
 enum {
     DWT_CYCCNTENA = 1u << 0,
     DWT_NOCYCCNT = 1u << 25, /* set where the unit has no cycle counter */
-    /* Cycles to wait before looking whether the counter moved. */
+    /* Rounds of a wait in which the counter has to move, by at least one
+     * cycle and at most MAX_LOOP_CYCLES cycles a round. */
     SETTLE_LOOPS = 64,
+    MAX_LOOP_CYCLES = 64,
 };
 
 static CountUnit unit;
@@ -26,14 +28,37 @@ static int cycles_run(void)
         return 0;
     DWT_CYCCNT = 0;
     DWT_CTRL |= DWT_CYCCNTENA;
+    uint32_t first = DWT_CYCCNT;
     for (volatile int i = 0; i < SETTLE_LOOPS; ++i)
         ;
-    return DWT_CYCCNT != 0;
+    uint32_t moved = DWT_CYCCNT - first;
+    /* An access whose fault was ignored reads as anything, so only a count
+     * that starts near zero and moves by about the wait is the counter. */
+    return (DWT_CTRL & DWT_CYCCNTENA) && first < SETTLE_LOOPS && moved >= SETTLE_LOOPS &&
+           moved <= SETTLE_LOOPS * MAX_LOOP_CYCLES;
+}
+
+/* A chip without the unit may answer its addresses with a bus fault, which
+ * at start-up would leave nothing but a debug probe to bring it back. The
+ * probe runs with faults masked and told to ignore bus faults, so that such
+ * an access goes by instead. */
+static int cycles_run_safely(void)
+{
+    __disable_fault_irq();
+    SCB->CCR |= SCB_CCR_BFHFNMIGN_Msk;
+    __DSB();
+    __ISB();
+    int run = cycles_run();
+    SCB->CCR &= ~SCB_CCR_BFHFNMIGN_Msk;
+    __DSB();
+    __ISB();
+    __enable_fault_irq();
+    return run;
 }
 
 CountUnit cycle_counter_init(void)
 {
-    unit = cycles_run() ? COUNT_CYCLES : COUNT_MICROSECONDS;
+    unit = cycles_run_safely() ? COUNT_CYCLES : COUNT_MICROSECONDS;
     return unit;
 }
 
