@@ -14,8 +14,6 @@ uint8_t *flash_at(uint32_t address);
 uint8_t *flash_expected(uint32_t address);
 void flash_check(const char *calls);
 void flash_fail_after(int operations);
-void expected_failure(const char *defect, void (*test)(void));
-bool sanitized(void);
 
 enum { PAGE = 0x1000 };
 
@@ -212,12 +210,14 @@ static void check_timeouts(void)
     puts("Flash timeouts passed");
 }
 
-/* The bytes of a report start at an odd address. The Cortex-M3 reads a
- * halfword from there, but C does not promise it. */
-static void odd_source(void)
+/* The bytes of a report start at an odd address. */
+static void check_odd_source(void)
 {
     static const _Alignas(2) uint8_t data[5] = {0, 1, 2, 3, 4};
     assert(image_write(IMAGE_SPARE, 0, data + 1, 4));
+    memcpy(flash_expected(start_of(IMAGE_SPARE)), data + 1, 4);
+    flash_check(" unlock ready program:2 lock");
+    puts("Bytes from an odd address passed");
 }
 
 /* The flash cannot program a halfword at an odd address. At the last byte of
@@ -245,10 +245,8 @@ int main(void)
     check_metadata();
     check_write();
     check_odd_offset();
+    check_odd_source();
     check_erase();
     check_timeouts();
-    /* Without the sanitizers the host reads the halfword as the chip does. */
-    if (sanitized())
-        expected_failure("image_write() reads halfwords from an odd address", odd_source);
     return 0;
 }

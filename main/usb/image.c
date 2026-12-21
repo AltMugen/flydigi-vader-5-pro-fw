@@ -1,4 +1,5 @@
 #include "usb/image.h"
+#include "base/bytes.h"
 #include "usb/regions.h"
 #include <stm32f10x_flash.h>
 #include <stdbool.h>
@@ -53,11 +54,11 @@ static inline bool program(uint32_t address, const uint8_t *source, uint32_t siz
     uint32_t end = address + size;
     bool done = true;
 
-    /* Flash takes whole halfwords, even for an odd byte count. The HID
-       payload may start on an odd SRAM address (Cortex-M3 LDRH). */
+    /* Flash takes whole halfwords, even for an odd byte count. The bytes of a
+     * report follow its ID, so they start at an odd address. */
     FLASH->CR |= FLASH_CR_PG;
     while ((uint32_t)dest < end) {
-        *dest = *(const uint16_t *)source;
+        *dest = get_le16(source);
         source += 2;
         FLASH_Status status = FLASH_WaitForLastOperation(WRITE_TIMEOUT);
         if (status != FLASH_COMPLETE) {
