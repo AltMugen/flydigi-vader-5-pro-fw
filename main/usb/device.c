@@ -15,8 +15,6 @@ const UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
 const UsbCallback usb_out_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
                                          usb_noop, usb_noop, usb_noop};
 
-/* Counts start-of-frame interrupts. Kept from the factory image, unused. */
-static volatile uint8_t usb_frames;
 /* The interrupt sources that are enabled in the controller. */
 static uint16_t enabled_sources;
 
@@ -81,7 +79,6 @@ void usb_interrupt(void)
     }
     if (pending(irq, USB_SOF)) {
         USB_STATUS = (uint16_t)~USB_SOF;
-        ++usb_frames;
     }
     if (pending(irq, USB_ESOF)) {
         USB_STATUS = (uint16_t)~USB_ESOF;
