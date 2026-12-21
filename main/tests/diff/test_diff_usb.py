@@ -794,6 +794,37 @@ def check_strings(update):
             update.run(script.step(f"string {index}", string).ask(POSITION, 9))
 
 
+def check_endpoints(update):
+    """GET_STATUS, SET_FEATURE and CLEAR_FEATURE for each direction of an
+    endpoint, before and after the device is configured. They read and turn
+    the STAT bits of the endpoint register while the request that asks for it
+    is on that endpoint, then the host reads the offset."""
+    def status(index):
+        def ask(host):
+            host.setup(0x82, 0, 0, index, 2)
+            return host.data_in(2), host.send(b"")
+        return f"status of {index:04x}", ask
+
+    def feature(request, value, index):
+        def ask(host):
+            host.setup(0x02, request, value, index, 0)
+            return host.status_in()
+        return f"{'set' if request == 3 else 'clear'} {value} of {index:04x}", ask
+
+    for configuration in (0, 1):
+        for index in (0, 0x80, 1, 0x81, 7, 0x10, 0x100):
+            for steps in ([status(index)], [feature(3, 0, index), status(index)],
+                          [feature(1, 0, index), status(index)],
+                          [feature(3, 0, index), feature(1, 0, index), status(index)],
+                          [feature(3, 1, index)], [feature(1, 1, index)]):
+                script = Script("usb-endpoint")
+                script.step(f"configuration {configuration}",
+                            lambda host, value=configuration: host.control_out(0, 9, value))
+                for step in steps:
+                    script.step(*step)
+                update.run(script.at(0x40).position())
+
+
 def suspend(host):
     host.bus(BUS_SUSPEND)
     host.bus(BUS_WAKEUP)
@@ -946,6 +977,7 @@ if __name__ == "__main__":
     check_identities(update)
     check_directions(update)
     check_strings(update)
+    check_endpoints(update)
     check_broken_off(update)
     check_order(update)
     comparison.finish()
