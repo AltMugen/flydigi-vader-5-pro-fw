@@ -37,6 +37,14 @@ STATIC_ASSERT(host_frame_size, sizeof(HostFrame) == 36);
 enum { MIN_HOST_FRAME = offsetof(Report, command) + 1 };
 static HostFrame host_frame;
 
+void reset_output(void)
+{
+    output_frame_length = 0;
+    vibration_ready = 0;
+    vibration_length = 0;
+    reconnect_state = RECONNECT_IDLE;
+}
+
 static void reconnect(void)
 {
     usb_dp_pullup_en(0);
@@ -113,6 +121,7 @@ void handle_output(const u8 *src, u32 len)
                     receiver_config.packet_counts = PACKET_COUNTS_OFF;
             }
             memcpy(output_data.bytes, host_frame.bytes, n);
+            memset(output_data.bytes + n, 0, RF_TRAILER_SIZE);
             output_frame_length = n + RF_TRAILER_SIZE;
             if (cmd == CMD_VIBRATION) {
                 if (output_frame_length <= MAX_OUTPUT_LENGTH) {

@@ -1,5 +1,6 @@
 /* Motor commands from the host and their periodic repeats. */
 #include <string.h>
+#include "driver.h"
 #include "repeat_tick.h"
 #include "status.h"
 #include "output.h"
@@ -26,12 +27,16 @@ void service_repeat(void)
         return;
     if (!remaining_repeats || ++rumble_counter < REPEAT_TICKS)
         return;
+    /* Keep the tick at the threshold while the queue is busy. A finite
+     * stop repeat is consumed only when it was actually queued. */
+    if (queue_size(&radio_tx_queue)) {
+        rumble_counter = REPEAT_TICKS;
+        return;
+    }
     rumble_counter = 0;
-    /* Finite repeats are consumed even when the queue is busy. */
     if (remaining_repeats != REPEAT_CONTINUOUS)
         --remaining_repeats;
-    if (!queue_size(&radio_tx_queue))
-        queue_command(&radio_tx_queue, repeat_data.bytes, repeat_length);
+    queue_command(&radio_tx_queue, repeat_data.bytes, repeat_length);
 }
 
 void queue_output(u8 enabled)
@@ -48,6 +53,42 @@ static inline Command *front_output(void)
     return cmd->data[offsetof(Report, command)] == CMD_XINPUT_RUMBLE ? cmd : NULL;
 }
 
+static Command *item_output(u8 index)
+{
+    u8 slot = (radio_tx_queue.out + index) & (radio_tx_queue.slots - 1);
+    Command *cmd = (Command *)(radio_tx_queue.base + slot * radio_tx_queue.stride);
+    return cmd->data[offsetof(Report, command)] == CMD_XINPUT_RUMBLE ? cmd : NULL;
+}
+
+/* Replace the oldest queued motor command and drop any later stale stop or
+ * motor repeats, so a new effect cancels an old pending stop. */
+static int replace_queued_rumble(void)
+{
+    int replaced = 0;
+    u8 i = 0;
+    while (i < queue_size(&radio_tx_queue)) {
+        Command *cmd = item_output(i);
+        if (!cmd) {
+            ++i;
+            continue;
+        }
+        if (!replaced) {
+            if (cmd->length != output_frame_length ||
+                memcmp(cmd->data, output_data.bytes, output_frame_length)) {
+                if (!i)
+                    invalidate_queued_reply();
+                cmd->repeats = COMMAND_REPEATS;
+            }
+            cmd->length = output_frame_length;
+            memcpy(cmd->data, output_data.bytes, output_frame_length);
+            replaced = 1;
+            ++i;
+        } else
+            queue_remove_at(&radio_tx_queue, i);
+    }
+    return replaced;
+}
+
 static inline u8 cache_rumble(void)
 {
     const RumbleCommand *cmd = &output_data.rumble;
@@ -58,13 +99,11 @@ static inline u8 cache_rumble(void)
     repeat_length = RUMBLE_BYTES;
     memcpy(repeat_data.bytes, output_data.bytes, RUMBLE_BYTES);
 
-    if (!queue_size(&radio_tx_queue))
-        return 1;
-    Command *first = front_output();
-    if (!first)
-        return 1;
-    memcpy(first->data, output_data.bytes, output_frame_length);
-    return 0;
+    /* ACK processing can advance the queue while USB replaces its entries. */
+    u8 irq = irq_disable();
+    int replaced = replace_queued_rumble();
+    irq_restore(irq);
+    return !replaced;
 }
 
 /* Return one when the caller must enqueue a separate command. */
@@ -91,6 +130,10 @@ u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
 
 void usb_changed(UsbStatus status)
 {
+    /* A suspended or detached host cannot send its final zero report. */
+    if (status != USB_ACTIVE && remaining_repeats &&
+        (repeat_data.rumble.low_frequency || repeat_data.rumble.high_frequency))
+        queue_output(rumble(0, 0, 0, 0, 0));
     if (last_host_status == USB_INITIAL && status == USB_ACTIVE) {
         RumbleCommand *initial = &repeat_data.rumble;
         repeat_length = RUMBLE_BYTES;
@@ -113,4 +156,12 @@ void usb_changed(UsbStatus status)
         }
     }
     last_host_status = status;
+}
+
+void reset_feedback(void)
+{
+    repeat_length = 0;
+    rumble_counter = 0;
+    remaining_repeats = 0;
+    repeat_tick = 0;
 }

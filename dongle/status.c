@@ -9,6 +9,7 @@
 #include "status.h"
 #include "input.h"
 #include "feedback.h"
+#include "output.h"
 #include "scheduler.h"
 #include "update.h"
 #include "usb_device.h"
@@ -71,7 +72,8 @@ void check_usb(void)
 static void reset_link(void)
 {
     init_queues();
-    remaining_repeats = 0;
+    reset_feedback();
+    reset_output();
     reset_channels();
 }
 

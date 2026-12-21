@@ -329,6 +329,33 @@ def rumble():
     repeat.finish("repeat_output")
 
 
+
+def rumble_busy():
+    """The wired repeat counter keeps a pending stop until UART accepts it."""
+    repeat = Boundary(symbols["repeat_output"], {UART_REPLY})
+    ram = bytearray(0x4000)
+    ram[offset("app_config") + 3] = 2  # STOP_REPEATS
+    ram[offset("repeat_counter")] = 4
+    ram[offset("output_copy")] = 0x5a
+    ram[offset("output_copy") + 1] = 0xa5
+    # Mark the UART transmit queue busy.
+    q = offset("uart_tx_queue")
+    ram[q + 6] = 1
+    trace, out, *_ = repeat.check(ram, io={0x740: U32(160001)})
+    assert trace == []
+    assert out[offset("repeat_counter")] == 5
+    assert out[offset("app_config") + 3] == 2
+
+    # Once the queue drains, the same repeat is sent and counted once.
+    ram = bytearray(out)
+    ram[q + 6] = 0
+    trace, out, *_ = repeat.check(ram, io={0x740: U32(320002)})
+    assert len(trace) == 1 and trace[0][0] == UART_REPLY
+    assert out[offset("repeat_counter")] == 0
+    assert out[offset("app_config") + 3] == 1
+    print("wired repeat_output preserves a pending stop while UART is busy")
+
+
 def output_flags():
     track = Boundary(symbols["track_output"], set())
     expire = Boundary(symbols["expire_output"], set())
@@ -377,4 +404,5 @@ if __name__ == "__main__":
     radio_reports()
     output()
     rumble()
+    rumble_busy()
     output_flags()

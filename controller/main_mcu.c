@@ -59,6 +59,11 @@ static int uart_line_free(void)
     return !uart_tx_busy;
 }
 
+int uart_reply_ready(void)
+{
+    return !queue_size(&uart_tx_queue) && uart_line_free();
+}
+
 static void uart_start(const u8 *report)
 {
     uart_tx_frame.n = REPORT_SIZE;

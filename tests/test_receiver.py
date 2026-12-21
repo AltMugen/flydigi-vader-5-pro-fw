@@ -539,6 +539,17 @@ def short_host_reports(trace):
 
 
 def usb_feedback(trace):
+    for status in (2, 3, 4):
+        ram = initial()
+        ram[SCRATCH:SCRATCH + 8] = bytes([0, 8, 0, 99, 50, 0, 0, 0])
+        trace.run("handle_output", ram, RAM + SCRATCH, 8)
+        trace.run("usb_changed", ram, status)
+        first = offset("radio_tx_pool")
+        assert ram[first + 5:first + 7] == bytes(2)
+        assert ram[offset("remaining_repeats")] == 2
+        trace.run("usb_changed", ram, 1)
+        assert ram[offset("remaining_repeats")] == 2
+
     # Only a BA command at the front can be replaced during initial attachment.
     for command in (None, 0x53, 0xBA):
         ram = initial()
@@ -558,7 +569,8 @@ def usb_feedback(trace):
 
 
 def repeat_feedback(trace):
-    # The 10 ms tick is strict. Finite repeats are consumed even when the queue is busy.
+    # The 10 ms tick is strict. A stop repeat is consumed only when it was
+    # actually queued; a busy queue leaves it pending for the next tick.
     src = SCRATCH
     for busy, moving in product((False, True), repeat=2):
         ram = initial()
@@ -579,12 +591,73 @@ def repeat_feedback(trace):
                 tick = (step - 1) * 160001 + delta
                 trace.run("service_repeat", ram, tick=tick)
                 elapsed = step - (delta == 160000)
-                assert ram[offset("rumble_counter")] == elapsed % 5
+                if busy and elapsed >= 5:
+                    assert ram[offset("rumble_counter")] == 5
+                else:
+                    assert ram[offset("rumble_counter")] == elapsed % 5
                 assert struct.unpack_from("<H", ram, offset("remaining_repeats"))[0] == (
-                    count - int(not moving and elapsed == 5)
+                    count - int(not moving and not busy and elapsed == 5)
                 )
-                assert ram[queue - RAM + 6] == int(busy or elapsed == 5)
+                assert ram[queue - RAM + 6] == int(busy or (not busy and elapsed == 5))
+        if busy:
+            # Freeing the queue lets the pending stop repeat go out without
+            # having lost one of its two copies.
+            trace.run("queue_reset", ram, queue)
+            ram[first:first + 12] = bytes(12)
+            trace.run("service_repeat", ram, tick=6 * 160001)
+            assert struct.unpack_from("<H", ram, offset("remaining_repeats"))[0] == (
+                255 if moving else 1
+            )
+            assert ram[queue - RAM + 6] == 1
         assert ram[first:first + 12] == bytes([10, 2]) + expected
+
+
+def stop_cancellation(trace):
+    # A new motor effect replaces the oldest queued motor command and removes
+    # later stale motor commands, including a stop and a one-shot queued
+    # behind another host command.
+    src = SCRATCH
+    other = (b"\x5a\xa5\x53" + bytes(range(1, 29))).ljust(32, b"\0")
+    for queued in (False, True):
+        ram = initial()
+        if queued:
+            ram[src:src + 32] = other
+            trace.run("handle_output", ram, RAM + src, 32)
+        # Queue a stop, a one-shot pair, then a new effect.
+        for motors in ((0, 0), (0xAA, 0xAA), (0x33, 0x44)):
+            ram[src:src + 8] = bytes([0, 8, 0, *motors, 0, 0, 0])
+            trace.run("handle_output", ram, RAM + src, 8)
+        q = offset("radio_tx_queue")
+        pool = offset("radio_tx_pool")
+        stride = 39
+        assert ram[q + 6] == (2 if queued else 1)
+        slot = pool + (stride if queued else 0)
+        assert ram[slot:slot + 7] == bytes([10, 2, 0x5A, 0xA5, 0xBA, 0x33, 0x44])
+        if queued:
+            assert ram[pool:pool + 3] == bytes([34, 2, 0x5A])
+
+
+def link_reset_feedback(trace):
+    # Losing the radio link drops pending vibration and queued replies, so a
+    # stale stop or effect is not delivered to the next controller.
+    ram = initial()
+    q = offset("radio_tx_queue")
+    first = offset("radio_tx_pool")
+    ram[q + 6] = 1
+    ram[first:first + 7] = bytes([10, 2, 0x5A, 0xA5, 0xBA, 0x11, 0x22])
+    ram[offset("pending") + 41] = 1
+    ram[offset("vibration_ready")] = 1
+    ram[offset("vibration_length")] = 10
+    ram[offset("remaining_repeats")] = 2
+    ram[offset("link_phase")] = 1  # LINK_MONITOR
+    ram[offset("disconnect_delay")] = 0
+    ram[offset("usb_enabled")] = 2
+    trace.run("tick_link", ram)
+    assert ram[q + 6] == 0
+    assert ram[offset("pending") + 41] == 0
+    assert ram[offset("vibration_ready")] == 0
+    assert ram[offset("remaining_repeats")] == 0
+    assert ram[offset("sequence")] == 0
 
 
 def reconnect(trace):
@@ -670,6 +743,18 @@ def acknowledge(trace):
         ram[SCRATCH:SCRATCH + 3] = bytes([0xAA, seq, 0])
         trace.run("route_input", ram, RAM + SCRATCH, 3)
 
+    # A late ACK for the previous effect cannot consume the stop.
+    ram = initial()
+    for level in (70, 0):
+        ram[SCRATCH:SCRATCH + 8] = bytes([0, 8, 0, level, level, 0, 0, 0])
+        trace.run("handle_output", ram, RAM + SCRATCH, 8)
+        if level:
+            ram[offset("radio_tx_pool") + 1] = 1
+            ram[offset("sent_reply") + KIND] = 1
+    sync(ram, 0)
+    assert ram[offset("radio_tx_queue") + 7] == 0
+    assert ram[offset("radio_tx_pool") + 1] == 2
+
     errors = offset("seq_error_streak")
     queue = offset("radio_tx_queue")
     repeats = offset("radio_tx_pool") + 1
@@ -691,7 +776,7 @@ def acknowledge(trace):
 
     # At the threshold the receiver adopts the peer sequence. Only a
     # queued reply consumes a queue entry, even if more repeats were due.
-    for kind, occupied in product((1, 2, 4), (0, 1)):
+    for kind, occupied in product((1, 2, 3, 4), (0, 1)):
         ram = initial()
         ram[offset("sequence")] = 19
         ram[offset("sent_reply") + KIND] = kind
@@ -886,6 +971,8 @@ if __name__ == "__main__":
     short_host_reports(trace)
     usb_feedback(trace)
     repeat_feedback(trace)
+    stop_cancellation(trace)
+    link_reset_feedback(trace)
     reconnect(trace)
     pairing(trace)
     pairing_levels(trace)

@@ -120,6 +120,10 @@ void repeat_output(void)
     } else if (repeat_tick_elapsed(&repeat_time)) {
         if (app_config.output_repeats) {
             if (++repeat_counter >= REPEAT_TICKS) {
+                if (!uart_reply_ready()) {
+                    repeat_counter = REPEAT_TICKS;
+                    return;
+                }
                 repeat_counter = 0;
                 if (app_config.output_repeats != REPEAT_CONTINUOUS)
                     --app_config.output_repeats;

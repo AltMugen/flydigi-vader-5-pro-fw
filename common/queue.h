@@ -32,6 +32,9 @@ int queue_push(Queue *q, const void *src, int n);
 u8 queue_size(const Queue *q);
 void *queue_front(const Queue *q);
 void queue_pop(Queue *q);
+/* Removes one queued slot by its position from the front and keeps the rest
+ * in order. Ignored when position is past the occupied entries. */
+void queue_remove_at(Queue *q, u8 position);
 /* A nonzero result means the command differed from the front, even if
  * queue_push rejected it. Callers use this result to advance their state. */
 int queue_command(Queue *q, const u8 *p, int n);

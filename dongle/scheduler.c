@@ -37,6 +37,24 @@ void init_queues(void)
 {
     queue_reset(&radio_tx_queue);
     queue_reset(&usb_reply_queue);
+    memset(pending, 0, sizeof pending);
+    next_reply = (Reply){.slot = NO_SLOT};
+    staged_reply = (Reply){.slot = NO_SLOT};
+    sent_reply = (Reply){.slot = NO_SLOT};
+    seq_error_streak = 0;
+    sequence = 0;
+}
+
+/* Called with interrupts disabled. An ACK for the previous payload must
+ * never retire the command which just took its place at the queue head. */
+void invalidate_queued_reply(void)
+{
+    if (next_reply.kind == REPLY_QUEUED)
+        next_reply.kind = REPLY_NONE;
+    if (staged_reply.kind == REPLY_QUEUED)
+        staged_reply.kind = REPLY_NONE;
+    if (sent_reply.kind == REPLY_QUEUED)
+        sent_reply.kind = REPLY_NONE;
 }
 
 static void expire_pending(void)

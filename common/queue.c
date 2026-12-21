@@ -37,6 +37,17 @@ void queue_pop(Queue *q)
     ++q->out;
 }
 
+void queue_remove_at(Queue *q, u8 position)
+{
+    u8 count = queue_size(q);
+    if (position >= count)
+        return;
+    for (u8 i = position; i + 1 < count; ++i) {
+        memcpy(queue_slot(q, q->out + i), queue_slot(q, q->out + i + 1), q->stride);
+    }
+    --q->in;
+}
+
 void *queue_front(const Queue *q)
 {
     if (q->in == q->out)

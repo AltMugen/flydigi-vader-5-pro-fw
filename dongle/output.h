@@ -16,4 +16,6 @@ typedef union {
 extern OutputBuffer output_data, vibration_packet;
 extern u8 output_frame_length, vibration_ready, vibration_length;
 
+void reset_output(void);
+
 #endif

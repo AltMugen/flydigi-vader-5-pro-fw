@@ -8,6 +8,7 @@ extern u8 sequence;
 
 void init_queues(void);
 void save_pending(const u8 *data, u8 length);
+void invalidate_queued_reply(void);
 void schedule_response(void);
 void stage_response(void);
 void commit_response(void);
