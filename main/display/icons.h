@@ -11,7 +11,6 @@
 /* What the icons are drawn from besides the device status. */
 typedef struct {
     DisplayMode mode;             /* what the display is asked to show */
-    bool forced_transition;       /* a forced DISPLAY_TRANSITION is being asked for */
     CompanionLink companion_mode; /* companion_mode() */
     uint8_t companion_power;      /* companion_power() */
 } IconContext;
@@ -19,8 +18,9 @@ typedef struct {
 /* The transport the display stands for: the cable in a dongle mode while the
  * display board reports a host on it, the controller's own otherwise. */
 Transport icons_transport(const DeviceStatus *s, CompanionLink companion_mode);
-/* Whether the board's indicator is lit. */
-bool icons_indicator(const DeviceStatus *s, const IconContext *context);
+/* Whether the board's indicator is lit: not while resuming, nor while the
+ * controller is off and charging or on the cable. */
+bool icons_indicator(const DeviceStatus *s);
 /* What the board is told to show. Nothing but the arguments is read. */
 BoardDisplay compose_display(const DeviceStatus *s, const IconContext *context);
 

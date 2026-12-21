@@ -37,23 +37,11 @@ static LinkStatus link_icon(const DeviceStatus *s, const IconContext *context)
     return s->link;
 }
 
-bool icons_indicator(const DeviceStatus *s, const IconContext *context)
+bool icons_indicator(const DeviceStatus *s)
 {
     if (s->resume)
         return false;
-    if (!s->active && (s->charging || s->cable))
-        return false;
-    if (context->forced_transition)
-        return true;
-    if (link_icon(s, context) == LINK_CONNECTED ||
-        (direct_mode(s) && context->companion_mode == COMPANION_LINK_HOST))
-        return true;
-    if (s->transport == TRANSPORT_CABLE)
-        return true;
-    /* The remote path samples the power flags again after querying the board. */
-    if (!s->active && (s->charging || s->cable))
-        return false;
-    return true;
+    return s->active || !(s->charging || s->cable);
 }
 
 static uint8_t battery_icon(const DeviceStatus *s, const IconContext *context)
@@ -76,7 +64,7 @@ BoardDisplay compose_display(const DeviceStatus *s, const IconContext *context)
     BoardDisplay state;
     state.transport = transport_icon(s, context);
     state.link = link_icon(s, context);
-    state.enabled = icons_indicator(s, context);
+    state.enabled = icons_indicator(s);
     state.battery = battery_icon(s, context);
     state.mode = context->mode;
     return state;

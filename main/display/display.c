@@ -14,7 +14,6 @@ static IconContext icon_context(void)
 {
     return (IconContext){
         .mode = display.set ? display.mode : DISPLAY_PROFILE,
-        .forced_transition = display.set && display.forced && display.mode == DISPLAY_TRANSITION,
         .companion_mode = companion_mode(),
         .companion_power = companion_power(),
     };
@@ -22,8 +21,7 @@ static IconContext icon_context(void)
 
 bool board_indicator(void)
 {
-    IconContext context = icon_context();
-    return icons_indicator(device_status(), &context);
+    return icons_indicator(device_status());
 }
 
 void update_display(bool force)
@@ -39,8 +37,6 @@ void update_display(bool force)
     }
 }
 
-/* A forced DISPLAY_TRANSITION also keeps the board's indicator on, see
- * icons_indicator(). */
 static void request_display(DisplayMode mode, bool force)
 {
     if (mode > DISPLAY_CALIBRATION)

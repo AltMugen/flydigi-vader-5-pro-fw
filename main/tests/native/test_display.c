@@ -67,27 +67,23 @@ static void check_mode(void)
 }
 
 /* The indicator is dark until a wake-up is confirmed, and while a controller
- * that is off has power. A forced transition in that second case is left out:
- * display.h says that it keeps the indicator on, and icons.c keeps it dark. */
+ * that is off has power, whatever the mode, the link and the companion. */
 static void check_indicator(void)
 {
     for (unsigned mode = 0; mode < MODES; ++mode)
         for (unsigned transport = 0; transport < TRANSPORTS; ++transport)
             for (unsigned link = 0; link < LINKS; ++link)
                 for (unsigned board = 0; board < BOARD_LINKS; ++board)
-                    for (unsigned flags = 0; flags < 32; ++flags) {
+                    for (unsigned flags = 0; flags < 16; ++flags) {
                         DeviceStatus s = searching(mode, transport);
                         s.link = link;
                         s.resume = flags & 1;
                         s.active = flags & 2;
                         s.charging = flags & 4;
                         s.cable = flags & 8;
-                        IconContext context = {.forced_transition = flags & 16,
-                                               .companion_mode = board};
+                        IconContext context = {.companion_mode = board};
                         bool powered_off = !s.active && (s.charging || s.cable);
-                        if (context.forced_transition && powered_off && !s.resume)
-                            continue;
-                        bool lit = icons_indicator(&s, &context);
+                        bool lit = icons_indicator(&s);
                         assert(lit == (!s.resume && !powered_off));
                         assert(compose_display(&s, &context).enabled == lit);
                     }

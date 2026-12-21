@@ -22,10 +22,9 @@ typedef struct {
      * them is called, set is clear and the board shows DISPLAY_PROFILE. */
     DisplayMode mode;
     bool set;
-    /* The request came from force_display(). icons_indicator() is told of a
-     * forced DISPLAY_TRANSITION, but lights the indicator in the same cases
-     * without one: it is dark only while resuming, or while off and charging
-     * or on the cable. */
+    /* The request came from force_display(). Nothing reads it: the board
+     * is told the same either way, and the indicator does not depend on it
+     * (icons_indicator()). */
     bool forced;
     /* Counts the displays the board accepted. */
     uint32_t sequence;
