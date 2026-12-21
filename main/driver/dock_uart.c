@@ -13,12 +13,13 @@
 /* rx is what the DMA channel fills until the line goes idle. The interrupt
  * copies the frame it finds there into frame, so that the callback's data
  * outlives the next reception. on_receive is set once, when the app starts.
- * The transport test writes to rx as the first field. */
+ * The transport test writes a reception into rx, the first field, and finds
+ * it by this name, which no other static has. */
 static struct {
     uint8_t rx[200];
     uint8_t frame[100];
     DockReceiveCallback on_receive;
-} dock;
+} dock_uart;
 
 static inline void receive_mode(void)
 {
@@ -30,8 +31,8 @@ static inline void restart_rx(void)
 {
     DMA_Cmd(DMA1_Channel5, DISABLE);
     DMA_ClearFlag(DMA1_FLAG_GL5);
-    DMA1_Channel5->CMAR = (uint32_t)dock.rx;
-    DMA1_Channel5->CNDTR = sizeof dock.rx;
+    DMA1_Channel5->CMAR = (uint32_t)dock_uart.rx;
+    DMA1_Channel5->CNDTR = sizeof dock_uart.rx;
     DMA_Cmd(DMA1_Channel5, ENABLE);
     USART_DMACmd(USART1, USART_DMAReq_Rx, ENABLE);
 }
@@ -51,7 +52,7 @@ void uart1_init(uint32_t baud)
     irq_enable(USART1_IRQn, IRQ_PRIORITY_DOCK_UART);
 
     DMA_DeInit(DMA1_Channel5);
-    uart_dma_init(DMA1_Channel5, USART1, DMA_DIR_PeripheralSRC, dock.rx, sizeof dock.rx);
+    uart_dma_init(DMA1_Channel5, USART1, DMA_DIR_PeripheralSRC, dock_uart.rx, sizeof dock_uart.rx);
 
     USART_InitTypeDef config;
     config.USART_BaudRate = baud;
@@ -88,25 +89,25 @@ void uart1_write(const uint8_t *bytes, uint16_t size)
 
 void uart1_set_callback(DockReceiveCallback callback)
 {
-    dock.on_receive = callback;
+    dock_uart.on_receive = callback;
 }
 
 /* A dock frame starts with the sync bytes and the command. Its fourth byte
  * counts itself and everything after it. */
 enum { LENGTH_AT = 3, DOCK_HEADER = LENGTH_AT + 1 };
 
-/* Copies the first frame among the count bytes received into dock.frame and
+/* Copies the first frame among the count bytes received into dock_uart.frame and
  * returns its length, or 0 when there is no complete frame. Only the first
  * pair of sync bytes is tried. */
 static inline uint16_t find_dock_frame(uint16_t count)
 {
     for (uint16_t i = 0; (uint16_t)(i + DOCK_HEADER) <= count; ++i) {
-        if (!has_sync(dock.rx + i))
+        if (!has_sync(dock_uart.rx + i))
             continue;
-        uint16_t length = dock.rx[i + LENGTH_AT] + LENGTH_AT;
-        if (length > sizeof dock.frame || (uint16_t)(i + length) > count)
+        uint16_t length = dock_uart.rx[i + LENGTH_AT] + LENGTH_AT;
+        if (length > sizeof dock_uart.frame || (uint16_t)(i + length) > count)
             return 0;
-        memcpy(dock.frame, dock.rx + i, length);
+        memcpy(dock_uart.frame, dock_uart.rx + i, length);
         return length;
     }
     return 0;
@@ -117,9 +118,9 @@ void USART1_IRQHandler(void)
     if (USART_GetITStatus(USART1, USART_IT_IDLE) == SET) {
         (void)USART1->SR;
         (void)USART1->DR;
-        uint16_t length = find_dock_frame(sizeof dock.rx - DMA1_Channel5->CNDTR);
-        if (length && dock.on_receive)
-            dock.on_receive(dock.frame, length);
+        uint16_t length = find_dock_frame(sizeof dock_uart.rx - DMA1_Channel5->CNDTR);
+        if (length && dock_uart.on_receive)
+            dock_uart.on_receive(dock_uart.frame, length);
         restart_rx();
     } else if (USART1->SR & (USART_SR_ORE | USART_SR_NE | USART_SR_FE)) {
         (void)USART1->DR;

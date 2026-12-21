@@ -124,12 +124,13 @@ def check_uart(fw):
     fw.call(sym("uart1_set_callback"), callback | 1)
     fw.call(sym("uart3_set_callback"), callback | 1)
 
-    # Each driver's receive buffer is the first field of its state.
+    # Each driver's receive buffer is the first field of its state, which has no
+    # getter: the test plays the DMA channel and writes into it.
     cpu.mem_write(0x40013800, struct.pack("<4I", 16, 0, 0, 16))
     for length, available in ((6, 6), (6, 5), (100, 100), (101, 101), (6, 3)):
         frame = bytes([0x5a, 0xa5, 0x24, length - 3]) + bytes(range(length - 4))
         data = b"noise" + frame[:available]
-        cpu.mem_write(sym("dock_uart.c:dock"), data)
+        cpu.mem_write(sym("dock_uart"), data)
         cpu.mem_write(0x4002005c, struct.pack("<I", 200 - len(data)))
         fw.call(sym("USART1_IRQHandler"))
         assert received == ([frame] if length <= 100 and available >= length else [])
