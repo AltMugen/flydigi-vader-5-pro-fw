@@ -434,8 +434,6 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
     } else if (stick->release_ms) {
         release_sample(stick, x, y, out_x, out_y, ms);
     } else {
-        stick->free_x = x;
-        stick->free_y = y;
         stick->gate.held_ms = 0;
         stick->gate.settled_ms = 0;
         stick->gate.edge_ms = 0;

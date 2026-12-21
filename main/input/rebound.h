@@ -36,9 +36,6 @@ typedef struct {
     Gate gate;
     /* What is left of the ramp back to full scale after a gate. */
     uint16_t release_ms;
-    /* Kept from the factory image, unused: written while no gate is open and
-     * never read. */
-    int32_t free_x, free_y;
     /* Axis units per millisecond for this sample and for the one before. */
     int32_t speed;
     uint32_t last_speed;
