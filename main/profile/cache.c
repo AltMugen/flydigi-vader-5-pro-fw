@@ -32,7 +32,7 @@ static MappingCache cache = {.slot = -1};
 
 MapStatus check_mapping(const uint8_t *data, uint16_t size)
 {
-    if (!data || size < MAPPING_MIN || size > MAPPING_CAPACITY)
+    if (size < MAPPING_MIN || size > MAPPING_CAPACITY)
         return MAP_SIZE;
     const MappingRecord *record = (const void *)data;
     if (record->size != size)
@@ -146,8 +146,6 @@ void cache_tick(uint32_t elapsed)
 
 void seal_mapping(uint8_t *data, uint16_t length)
 {
-    if (!data)
-        return;
     MappingRecord *record = (void *)data;
     record->size = length + MAPPING_HEADER;
     record->crc = crc16(record->payload, length);
@@ -190,7 +188,7 @@ MapStatus cache_load(uint8_t slot)
     uint16_t size = read_blob(KEY_MAPPING + slot, cache.data, sizeof(cache.data));
     if (!size || check_mapping(cache.data, size)) {
         const uint8_t *fallback = default_mapping(&size);
-        if (!fallback || !size || size > sizeof(cache.data) || check_mapping(fallback, size))
+        if (!size || size > sizeof(cache.data) || check_mapping(fallback, size))
             return cache_drop(MAP_MISSING);
         memcpy(cache.data, fallback, size);
         if (upgrade(&size))

@@ -35,8 +35,6 @@ static bool backup_state(SavedSleep *state)
 bool load_sleep_state(SavedSleep *state)
 {
     uint32_t value = 0;
-    if (!state)
-        return false;
     if (backup_state(state))
         return true;
     if (ef_get_env_blob(sleep_key, &value, sizeof(value), NULL) != sizeof(value)) {

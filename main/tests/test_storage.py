@@ -8,7 +8,7 @@ from pathlib import Path
 from test_command import BUFFER, Firmware
 from elf import field, sym
 
-CHECK, SEAL = sym("check_mapping"), sym("seal_mapping")
+SEAL = sym("seal_mapping")
 ACTIVE, DIRTY, SLOT, SIZE = sym("cache_active"), sym("cache_dirty"), sym("cache_slot"), sym("cache_size")
 DATA, CAPACITY, INVALIDATE, RESIZE = sym("cache_data"), sym("cache_capacity"), sym("cache_invalidate"), sym("cache_resize")
 SCHEDULE, CANCEL, TICK = sym("cache_schedule"), sym("cache_cancel"), sym("cache_tick")
@@ -26,7 +26,6 @@ def check_defaults(fw):
     for index, getter in ((1, 0), (3, sym("default_mapping")), (12, sym("default_lighting")),
                           (21, sym("default_slot")), (22, sym("default_audio")),
                           (30, sym("default_mode")), (31, sym("default_global")), (255, 0)):
-        assert fw.call(RESET_RECORD, index, 0, 32) == 0xffffffff
         for variant in ((0, 0x90, 0x91) if index == 12 else (0,)):
             fw.cpu.mem_write(model, bytes([variant]))
             expected = b""
@@ -37,7 +36,7 @@ def check_defaults(fw):
                 expected = bytes(fw.cpu.mem_read(start, size))
             for capacity in (0, max(0, len(expected) - 1), len(expected), len(expected) + 13):
                 fw.cpu.mem_write(BUFFER, b"?" * (capacity + 1))
-                assert fw.call(RESET_RECORD, index, BUFFER, capacity, limit=10000) == 0
+                fw.call(RESET_RECORD, index, BUFFER, capacity, limit=10000)
                 data = expected if len(expected) <= capacity else b""
                 assert fw.cpu.mem_read(BUFFER, capacity + 1) == data.ljust(capacity, b"\0") + b"?"
     fw.cpu.mem_write(model, before)
@@ -70,7 +69,6 @@ def check_records(fw):
             for count in (0, 1, size, size + 1):
                 calls.clear()
                 fw.cpu.mem_write(BUFFER, b"?" * (size + 1))
-                assert fw.call(LOAD_RECORD, index, 0, size) == 0xffffffff
                 result = fw.call(LOAD_RECORD, index, BUFFER, size)
                 if not key or invalid:
                     assert result == (0xfffffffd if key else 0xffffffff) and not calls
@@ -89,21 +87,20 @@ def check_records(fw):
                     fw.call(RESET_RECORD, index, BUFFER, size)
                     expected = bytes(fw.cpu.mem_read(BUFFER, size))
                 assert loaded == expected + b"?"
-            for data in (0, BUFFER):
-                for error in (0, 1):
-                    calls.clear()
-                    if not key:
-                        status = -1
-                    elif calibration and not (data and size):
-                        status = -3
-                    elif mapping or (lights and not (data and size)):
-                        status = -4
-                    elif not data or invalid:
-                        status = -6
-                    else:
-                        status = (-5 if lights else -2) if error else 0
-                    assert fw.call(SAVE_RECORD, index, data, size) == status & 0xffffffff
-                    assert calls == ([(name, size)] if status in (0, -2, -5) else [])
+            for error in (0, 1):
+                calls.clear()
+                if not key:
+                    status = -1
+                elif calibration and not size:
+                    status = -3
+                elif mapping or (lights and not size):
+                    status = -4
+                elif invalid:
+                    status = -6
+                else:
+                    status = (-5 if lights else -2) if error else 0
+                assert fw.call(SAVE_RECORD, index, BUFFER, size) == status & 0xffffffff
+                assert calls == ([(name, size)] if status in (0, -2, -5) else [])
     for hook in hooks:
         fw.cpu.hook_del(hook)
     print("Storage key dispatch, partial reads and write errors passed")
@@ -111,22 +108,13 @@ def check_records(fw):
 
 def check_envelope(fw):
     rng = random.Random(7228)
-    assert fw.call(CHECK, 0, 16) == 2
     for length in (0, 1, 3, 4, 13, 178, 255, 256, 4092, 4093):
         payload = (b"XMUL" + rng.randbytes(length))[:length]
         record = struct.pack("<HH", length + 4, crc_hqx(payload, 0xffff)) + payload
         fw.cpu.mem_write(BUFFER, bytes(4) + payload + b"!")
         fw.call(SEAL, BUFFER, length, limit=400000)
         assert fw.cpu.mem_read(BUFFER, length + 5) == record + b"!"
-        valid = 4 <= length <= 4092
-        assert fw.call(CHECK, BUFFER, length + 4, limit=400000) == (0 if valid else 2)
-        if valid:
-            for index in (0, 2, 4, length + 3):
-                bad = bytearray(record)
-                bad[index] ^= 1
-                fw.cpu.mem_write(BUFFER, bytes(bad))
-                assert fw.call(CHECK, BUFFER, len(record), limit=400000) == (2 if index == 0 else 1)
-    print("Mapping signature, length and CRC-16 checks passed")
+    print("Mapping envelope length and CRC-16 passed")
 
 
 def check_cache(fw):

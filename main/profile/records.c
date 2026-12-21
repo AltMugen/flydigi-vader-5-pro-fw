@@ -21,8 +21,8 @@ typedef enum {
 /* What save_record() needs before it writes. */
 typedef enum {
     SAVE_REFUSED,  /* not saved through save_record() */
-    SAVE_DATA,     /* a buffer */
-    SAVE_NONEMPTY, /* a buffer and a size above zero */
+    SAVE_ANY,      /* nothing but the size of the rule, if it has one */
+    SAVE_NONEMPTY, /* a size above zero */
 } SaveRule;
 
 /* The records by what they hold: each kind has its own default, its own rule
@@ -56,16 +56,16 @@ static const RecordRule rules[] = {
      .save = SAVE_NONEMPTY, .refused = RECORD_EMPTY_LIGHTING, .failed = RECORD_LIGHTING_FAILED},
     {.first = KEY_SLOT, .last = KEY_SLOT, .fallback = default_slot,
      .stored = STORED_WHOLE, .size = sizeof(uint8_t),
-     .save = SAVE_DATA, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
+     .save = SAVE_ANY, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
     {.first = KEY_AUDIO, .last = KEY_MODE - 1, .fallback = default_audio,
      .stored = STORED_WHOLE,
-     .save = SAVE_DATA, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
+     .save = SAVE_ANY, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
     {.first = KEY_MODE, .last = KEY_MODE, .fallback = default_mode,
      .stored = STORED_WHOLE,
-     .save = SAVE_DATA, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
+     .save = SAVE_ANY, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
     {.first = KEY_GLOBAL, .last = KEY_GLOBAL, .fallback = default_global,
      .stored = STORED_AT_LEAST,
-     .save = SAVE_DATA, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
+     .save = SAVE_ANY, .refused = RECORD_INVALID, .failed = RECORD_WRITE_FAILED},
     {.first = KEY_FACTORY_STICKS, .last = KEY_FACTORY_STICKS,
      .stored = STORED_WHOLE,
      .save = SAVE_NONEMPTY, .refused = RECORD_EMPTY_CALIBRATION, .failed = RECORD_WRITE_FAILED},
@@ -101,12 +101,9 @@ static void copy_default(void *out, uint16_t capacity, DefaultGetter get)
     memset((uint8_t *)out + size, 0, capacity - size);
 }
 
-RecordStatus reset_record(uint8_t index, void *out, uint16_t size)
+void reset_record(uint8_t index, void *out, uint16_t size)
 {
-    if (!out)
-        return RECORD_UNKNOWN;
     copy_default(out, size, rule_for(index)->fallback);
-    return RECORD_OK;
 }
 
 static bool stored_enough(StoredRule rule, uint16_t stored, uint16_t size)
@@ -126,7 +123,7 @@ static bool stored_enough(StoredRule rule, uint16_t stored, uint16_t size)
 RecordStatus load_record(uint8_t index, void *out, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
-    if (!key || !out)
+    if (!key)
         return RECORD_UNKNOWN;
     const RecordRule *rule = rule_for(index);
     if (rule->stored == STORED_NEVER || (rule->size && size != rule->size))
@@ -137,9 +134,9 @@ RecordStatus load_record(uint8_t index, void *out, uint16_t size)
     return RECORD_DEFAULT;
 }
 
-static bool accepts(const RecordRule *rule, const void *data, uint16_t size)
+static bool accepts(const RecordRule *rule, uint16_t size)
 {
-    if (rule->save == SAVE_REFUSED || !data)
+    if (rule->save == SAVE_REFUSED)
         return false;
     if (rule->save == SAVE_NONEMPTY && !size)
         return false;
@@ -152,7 +149,7 @@ RecordStatus save_record(uint8_t index, const void *data, uint16_t size)
     if (!key)
         return RECORD_UNKNOWN;
     const RecordRule *rule = rule_for(index);
-    if (!accepts(rule, data, size))
+    if (!accepts(rule, size))
         return rule->refused;
     return write_named(key->name, data, size) ? RECORD_OK : rule->failed;
 }

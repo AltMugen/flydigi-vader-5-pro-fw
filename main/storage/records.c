@@ -22,7 +22,7 @@ bool write_named(const char *name, const void *data, uint16_t size)
 uint16_t read_blob(uint8_t index, void *out, uint16_t capacity)
 {
     const StorageKey *key = storage_key(index);
-    if (!key || !out)
+    if (!key)
         return 0;
     return ef_get_env_blob(key->name, out, capacity, NULL);
 }
@@ -30,7 +30,7 @@ uint16_t read_blob(uint8_t index, void *out, uint16_t capacity)
 bool write_blob(uint8_t index, const void *data, uint16_t size)
 {
     const StorageKey *key = storage_key(index);
-    if (!key || !data)
+    if (!key)
         return false;
     return ef_set_env_blob(key->name, data, size) == EF_NO_ERR;
 }

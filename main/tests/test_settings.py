@@ -1,4 +1,5 @@
 """Exercise settings, calibration and backup-register handling without flash hardware."""
+from binascii import crc_hqx
 from pathlib import Path
 import struct
 import sys
@@ -402,7 +403,6 @@ def check_sleep(fw, values):
     fw.cpu.mem_map(0x40006000, 4096)
     fw.stub(sym("RCC_APB1PeriphClockCmd"), lambda clock, enabled: None, 2)
     fw.stub(sym("PWR_BackupAccessCmd"), lambda enabled: None, 1)
-    assert not fw.call(LOAD_SLEEP, 0)
     assert not fw.call(LOAD_SLEEP, BUFFER)
     for state in range(6):
         assert fw.call(SAVE_SLEEP, state) == 1
@@ -550,7 +550,8 @@ def check_local_edits(fw):
     error = 0
     edit(1, 14, 7)
     assert events == [(14, 7), "notify", (2, mapping, 8)]
-    assert fw.cpu.mem_read(targets, 1) == b"\x07" and fw.call(sym("check_mapping"), mapping, 8) == 0
+    assert fw.cpu.mem_read(targets, 1) == b"\x07"
+    assert fw.cpu.mem_read(mapping, 8) == struct.pack("<HH", 8, crc_hqx(b"XMUL", 0xffff)) + b"XMUL"
     events.clear()
     edit(2, 14, 0)
     assert events == [("turbo", 14, 7), "notify", (2, mapping, 8), ("pulse", 200, 1)]

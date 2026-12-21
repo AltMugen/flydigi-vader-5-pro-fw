@@ -14,7 +14,7 @@ static uint16_t load_default(uint8_t model)
 {
     uint16_t len = 0;
     const void *preset = default_lighting(model, &len);
-    if (!preset || !len || len > sizeof(live.data))
+    if (!len || len > sizeof(live.data))
         return 0;
     memcpy(live.data, preset, len);
     return len;
@@ -32,8 +32,7 @@ uint16_t lighting_size(void)
 
 static bool is_fallback(const void *record, uint16_t length)
 {
-    return record && length == sizeof(common_lighting) &&
-           memcmp(record, &common_lighting, length) == 0;
+    return length == sizeof(common_lighting) && memcmp(record, &common_lighting, length) == 0;
 }
 
 void set_lighting(const void *record, uint16_t length, uint8_t model)

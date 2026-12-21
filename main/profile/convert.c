@@ -285,7 +285,7 @@ ConvertResult convert_mapping(const uint8_t *source, unsigned length, uint8_t *o
 {
     /* Only the magic and the version are needed to tell whether there is
      * anything to upgrade. walk_layers() asks for the rest of the header. */
-    if (!source || !written || length < offsetof(XmulHeader, slot_count))
+    if (length < offsetof(XmulHeader, slot_count))
         return CONVERT_MALFORMED;
     if (memcmp(source, XMUL_MAGIC, sizeof(XMUL_MAGIC) - 1) != 0)
         return CONVERT_MALFORMED;

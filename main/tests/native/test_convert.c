@@ -1,20 +1,23 @@
 /* The upgrade of an XMUL 6 to 9 profile that maps tilt to a stick. One
  * description of a profile is written out twice, once in its own version and
  * once as XMUL 10, and the second has to be what the upgrade of the first
- * gives. Every profile sits in a heap block of its exact size, so the
- * sanitizers stop the test on any access outside it. */
+ * gives. The check of the envelope around a profile is tried here too. Every
+ * profile sits in a heap block of its exact size, so the sanitizers stop the
+ * test on any access outside it. */
 #include "base/util.h"
 #include "mapping/action.h"
 #include "mapping/format.h"
 #include "mapping/pad_keys.h"
 #include "mapping/xmul.h"
+#include "profile/cache.h"
 #include "profile/convert.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* The profile cache is linked but not used. */
+/* Nothing here goes to flash: of the profile cache only the check of a record
+ * is used. */
 uint16_t read_blob(uint8_t index, void *out, uint16_t capacity)
 {
     (void)index, (void)out, (void)capacity;
@@ -533,11 +536,6 @@ static void check_malformed(void)
 {
     static Blob blob;
     Places places = {0};
-    unsigned written = UNTOUCHED;
-    gyro_profile(&blob, 7, &plain_gyro, 24);
-    assert(convert_mapping(NULL, blob.size, NULL, 4096, &written) == CONVERT_MALFORMED);
-    assert(convert_mapping(blob.bytes, blob.size, NULL, 4096, NULL) == CONVERT_MALFORMED);
-    assert(written == UNTOUCHED);
 
     for (unsigned version = 6; version <= 9; ++version) {
         begin(&blob, version, 2);
@@ -665,8 +663,38 @@ static void check_damage(void)
     puts("Profiles with any one byte replaced passed");
 }
 
+/* The length, the CRC and the magic of a record, for payloads of any bytes
+ * around the shortest and the longest one that is accepted. */
+static void check_envelope(void)
+{
+    static const uint16_t lengths[] = {0, 1, 3, 4, 13, 178, 255, 256, 4092, 4093};
+    srand(7228);
+    for (unsigned i = 0; i < ARRAY_SIZE(lengths); ++i) {
+        uint16_t length = lengths[i], size = length + MAPPING_HEADER;
+        uint8_t *record = malloc(size), *payload = record + MAPPING_HEADER;
+        assert(record);
+        for (unsigned at = 0; at < length; ++at)
+            payload[at] = at < 4 ? XMUL_MAGIC[at] : rand();
+        seal_mapping(record, length);
+        bool valid = length >= 4 && length <= MAPPING_PAYLOAD;
+        assert(check_mapping(record, size) == (valid ? MAP_OK : MAP_SIZE));
+        if (valid) {
+            /* A byte of the length, the CRC, the magic and the payload's end. */
+            const unsigned damaged[] = {0, 2, 4, size - 1};
+            for (unsigned j = 0; j < ARRAY_SIZE(damaged); ++j) {
+                record[damaged[j]] ^= 1;
+                assert(check_mapping(record, size) == (damaged[j] == 0 ? MAP_SIZE : MAP_INVALID));
+                record[damaged[j]] ^= 1;
+            }
+        }
+        free(record);
+    }
+    puts("Mapping signature, length and CRC-16 checks passed");
+}
+
 int main(void)
 {
+    check_envelope();
     check_layers();
     check_axes();
     check_keys();
