@@ -59,6 +59,10 @@ typedef struct {
     bool latched; /* a toggle binding is on */
 } ButtonState;
 
+/* How many macros play at once. One started while every player is busy is
+ * dropped. */
+enum { MACRO_PLAYERS = 4 };
+
 /* MacroPlayer.active. START is the sample on which the macro was started. */
 typedef enum { PLAYER_IDLE, PLAYER_START, PLAYER_RUNNING, PLAYER_DELAY } PlayerState;
 
@@ -105,7 +109,7 @@ typedef struct {
     ButtonState keys[KEY_COUNT];
     uint8_t holds[KEY_COUNT];
     uint32_t held, buttons, changed, pending;
-    MacroPlayer players[4];
+    MacroPlayer players[MACRO_PLAYERS];
     Turbo turbo[2];
     ActionQueue events;
     HeldOutputs outputs; /* what the bindings hold; merge_actions() copies it into the frame */

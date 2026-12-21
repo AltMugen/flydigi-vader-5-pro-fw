@@ -78,7 +78,7 @@ void reset_macros(MappingRuntime *rt, const MappingConfig *config)
 {
     if (!config || !rt)
         return;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
         player->owners = 0;
         player->id = 0;
@@ -94,11 +94,11 @@ static inline MacroPlayer *get_player(MappingRuntime *rt, uint8_t id)
 {
     if (!rt)
         return NULL;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < MACRO_PLAYERS; ++i) {
         if (rt->players[i].id == id && rt->players[i].active)
             return &rt->players[i];
     }
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < MACRO_PLAYERS; ++i) {
         if (!rt->players[i].active) {
             rt->players[i].id = id;
             return &rt->players[i];
@@ -151,7 +151,7 @@ void stop_macro(MappingRuntime *rt, const MappingConfig *config, const MappingLa
 {
     if (!config || !rt || !layer)
         return;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
         if (!player->active || player->id != id)
             continue;
@@ -244,7 +244,7 @@ void run_macros(MappingRuntime *rt, const MappingConfig *config, const MappingLa
     if (!config || !rt || !out || !layer)
         return;
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
         if (!player->active)
             continue;
@@ -265,7 +265,7 @@ void remove_macro_owner(MappingRuntime *rt, const MappingConfig *config, const M
                         uint8_t id, uint8_t source)
 {
     if (config->version >= 10 && source < OWNER_LIMIT) {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < MACRO_PLAYERS; ++i) {
             MacroPlayer *player = &rt->players[i];
             if (player->active && player->id == id) {
                 player->owners &= ~(UINT64_C(1) << source);

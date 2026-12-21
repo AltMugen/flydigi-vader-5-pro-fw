@@ -36,7 +36,7 @@ typedef struct {
 
 static bool macros_active(const MappingRuntime *rt)
 {
-    for (uint8_t i = 0; i < 4; ++i) {
+    for (uint8_t i = 0; i < MACRO_PLAYERS; ++i) {
         const MacroPlayer *player = &rt->players[i];
         if (player->active || player->stopping)
             return true;
