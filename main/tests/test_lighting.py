@@ -82,7 +82,6 @@ def check_indication(fw):
     link = fw.call(sym("device_status"))
     fw.stub(sym("send_indication"), notices.append, 1)
     fw.stub(sym("set_display"), lambda mode: displays.append(("set", mode)), 1)
-    fw.stub(sym("force_display"), lambda mode: displays.append(("force", mode)), 1)
     fw.stub(sym("start_display"), lambda mode: 42, 1)
     fw.stub(sym("display_ready"), lambda mode, seq: ready and (mode, seq) == (1, 42), 2)
     fw.stub(sym("send_colors"), lambda addr, size: colors.append(fw.cpu.mem_read(addr, size)), 2)
@@ -151,25 +150,25 @@ def check_indication(fw):
     assert step() == ("set", 2)
     fw.call(sym("test_color"), 2)
     fw.call(sym("override_indication"), 4)
-    assert step() == ("force", 4)
+    assert step() == ("set", 4)
     assert colors[-1] == frame[6:] and colors[-2] == bytes.fromhex("ff0000") * 10
     fw.call(sym("clear_indication"))
     fw.call(sym("indicate_calibration"), 1)
     assert step() == ("set", 5)
     fw.call(sym("mute_output"), 1)
-    assert step() == ("force", 0)
+    assert step() == ("set", 0)
     fw.call(sym("mute_output"), 0)
     fw.call(sym("indicate_calibration"), 0)
 
     # Start the timer only after the transition is visible, across tick wrap.
     fw.call(sym("indicate_now"))
     assert fw.call(sym("transition_busy"))
-    assert step() == ("force", 1)
+    assert step() == ("set", 1)
     now += 10
     ready = True
-    assert step() == ("force", 1)
+    assert step() == ("set", 1)
     now += 1599
-    assert step() == ("force", 1)
+    assert step() == ("set", 1)
     now += 1
     assert step() == ("set", 2)
     assert not fw.call(sym("transition_busy"))

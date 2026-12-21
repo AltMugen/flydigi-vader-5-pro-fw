@@ -212,9 +212,9 @@ def check_requests(fw):
 
 def check_lighting(fw):
     now = 0xffffff00
-    forced = []
+    displays = []
     fw.stub(sym("ticks"), lambda: now, 0)
-    fw.stub(sym("force_display"), forced.append, 1)
+    fw.stub(sym("set_display"), displays.append, 1)
     fw.stub(sym("start_display"), lambda mode: 42, 1)
     fw.call(sym("indication_init"))
     assert fw.call(sym("transition_busy")) == 0
@@ -230,7 +230,7 @@ def check_lighting(fw):
     assert fw.call(sym("transition_busy")) == 0
     fw.call(sym("mute_output"), 1)
     fw.call(sym("mute_output"), 0)
-    assert forced == [0]
+    assert displays == [0]
     for i, rgb in enumerate((0, 0x00ff00, 0xff0000, 0x0000ff, 0xffffff, 0)):
         fw.call(sym("test_color"), i)
         colors = sym("indication") + field("Indication.test")

@@ -18,8 +18,8 @@ typedef enum {
 /* What display.c keeps. It is declared here for the tests, which set it up
  * and read it; nothing else does. */
 typedef struct {
-    /* What set_display() or force_display() last asked for. Until one of
-     * them is called, set is clear and the board shows DISPLAY_PROFILE. */
+    /* What set_display() last asked for. Until it is called, set is clear
+     * and the board shows DISPLAY_PROFILE. */
     DisplayMode mode;
     bool set;
     /* Counts the displays the board accepted. */
@@ -33,8 +33,7 @@ typedef struct {
 
 /* Asks for a display mode; update_display() sends it on a later pass. */
 void set_display(DisplayMode mode);
-void force_display(DisplayMode mode);
-/* Forces a mode and has it sent again. Returns what display_ready() takes. */
+/* Sets a mode and has it sent again. Returns what display_ready() takes. */
 uint32_t start_display(DisplayMode mode);
 /* True once the board accepted this mode after start_display() returned
  * before. */

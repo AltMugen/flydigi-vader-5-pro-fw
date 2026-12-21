@@ -37,22 +37,12 @@ void update_display(bool force)
     }
 }
 
-static void request_display(DisplayMode mode)
+void set_display(DisplayMode mode)
 {
     if (mode > DISPLAY_CALIBRATION)
         return;
     display.mode = mode;
     display.set = true;
-}
-
-void set_display(DisplayMode mode)
-{
-    request_display(mode);
-}
-
-void force_display(DisplayMode mode)
-{
-    request_display(mode);
 }
 
 void display_invalidate(void)
@@ -62,7 +52,7 @@ void display_invalidate(void)
 
 uint32_t start_display(DisplayMode mode)
 {
-    force_display(mode);
+    set_display(mode);
     display.valid = false;
     return display.sequence;
 }

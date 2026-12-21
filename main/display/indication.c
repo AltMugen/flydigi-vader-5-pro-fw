@@ -192,7 +192,7 @@ void mute_output(bool muted)
 {
     indication.muted = muted;
     if (muted)
-        force_display(DISPLAY_OFF);
+        set_display(DISPLAY_OFF);
 }
 
 void override_indication(DisplayMode mode)
@@ -273,11 +273,11 @@ static bool advance_transition(void)
 static void apply_display_choice(void)
 {
     if (indication.muted) {
-        force_display(DISPLAY_OFF);
+        set_display(DISPLAY_OFF);
         return;
     }
     if (indication.override.active) {
-        force_display(indication.override.requested);
+        set_display(indication.override.requested);
         return;
     }
     if (indication.calibration) {
@@ -285,7 +285,7 @@ static void apply_display_choice(void)
         return;
     }
     if (advance_transition()) {
-        force_display(DISPLAY_TRANSITION);
+        set_display(DISPLAY_TRANSITION);
         return;
     }
     set_display(choose_display(indication.mode, device_status()));

@@ -104,11 +104,6 @@ bool display_ready(DisplayMode mode, uint32_t before)
     return board_ready;
 }
 
-void force_display(DisplayMode mode)
-{
-    note("force %u", mode);
-}
-
 void set_display(DisplayMode mode)
 {
     note("set %u", mode);
@@ -341,8 +336,8 @@ static void check_animation(void)
     /* An override takes the animation away; it is sent when the override
      * ends. */
     override_indication(DISPLAY_DOCK);
-    update(1, "force 4;");
-    update(1, "force 4;");
+    update(1, "set 4;");
+    update(1, "set 4;");
     clear_indication();
     update(1, "decode;animation 320;set 2;");
 
@@ -376,7 +371,7 @@ static void check_override(void)
             continue;
         override_indication(mode);
         char expected[32];
-        snprintf(expected, sizeof expected, "force %u;", mode);
+        snprintf(expected, sizeof expected, "set %u;", mode);
         update(1, expected);
         update(1, expected);
     }
@@ -387,7 +382,7 @@ static void check_override(void)
     update(1, "set 2;");
     clear_indication();
     override_indication(DISPLAY_DOCK);
-    update(1, "force 4;");
+    update(1, "set 4;");
     clear_indication();
     update(1, "set 2;");
     puts("Display overrides passed");
@@ -402,20 +397,20 @@ static void check_precedence(void)
     indicate_calibration(true);
     update(1, "set 5;");
     override_indication(DISPLAY_PROFILE);
-    update(1, "force 2;");
+    update(1, "set 2;");
     mute_output(true);
-    expect_calls("force 0;");
-    update(1, "force 0;");
+    expect_calls("set 0;");
+    update(1, "set 0;");
     mute_output(false);
     expect_calls("");
-    update(1, "force 2;");
+    update(1, "set 2;");
     clear_indication();
     update(1, "set 5;");
     indicate_after(10);
     expect_calls("start 1;");
     update(1, "set 5;");
     indicate_calibration(false);
-    update(1, "force 1;");
+    update(1, "set 1;");
     puts("Precedence of the displays passed");
 }
 
@@ -428,13 +423,13 @@ static void check_transition(void)
     indicate_after(100);
     expect_calls("start 1;");
     assert(!transition_busy());
-    update(1, "force 1;");
+    update(1, "set 1;");
     now += 500;
-    update(1, "force 1;");
+    update(1, "set 1;");
     board_ready = true;
-    update(1, "force 1;");
+    update(1, "set 1;");
     now += 99;
-    update(1, "force 1;");
+    update(1, "set 1;");
     now += 1;
     update(1, "set 2;");
     update(1, "set 2;");
@@ -444,7 +439,7 @@ static void check_transition(void)
     indicate_after(0);
     expect_calls("start 1;");
     board_ready = true;
-    update(1, "force 1;");
+    update(1, "set 1;");
     now += 1;
     update(1, "set 2;");
 
@@ -454,12 +449,12 @@ static void check_transition(void)
     expect_calls("start 1;");
     assert(transition_busy());
     now += 1000;
-    update(1, "force 1;");
+    update(1, "set 1;");
     assert(transition_busy());
     board_ready = true;
-    update(1, "force 1;");
+    update(1, "set 1;");
     now += 1599;
-    update(1, "force 1;");
+    update(1, "set 1;");
     assert(transition_busy());
     now += 1;
     update(1, "set 2;");
@@ -473,7 +468,7 @@ static void check_transition(void)
     assert(transition_busy());
     now += 1;
     assert(!transition_busy());
-    update(1, "force 1;");
+    update(1, "set 1;");
 
     /* indicate_after() takes the lock away. */
     indicate_now();
