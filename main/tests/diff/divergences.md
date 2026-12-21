@@ -324,7 +324,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; set 1 length (?!100 [0-9a-f]+ up to data)(?:63|100) (?P<body>[0-9a-f]+) up to (?:data|packet); (?:configure|bus reset); get 1 length 9; offset (?P=body); get 1 length 9; stored record`
 - Reference: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(01{body}\) \(ok\) \(01{body}\) \(01[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(010001000000000000\) \(ok\) \(01{body}\) \(01[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `2a33a41`
 - Why: The factory loader notes at the SETUP packet that a report is on its way, and carries it out at the end of the next request without data, whichever that is. When a host gives up in the middle of a report and goes on, or resets the bus, the loader acts on whatever its buffer holds by then. This image forgets the report at the next SETUP packet and at a bus reset, so a report takes effect only at the end of its own transfer.
 
 ### DV-37: a report that broke off does not write its chunk later
@@ -332,7 +332,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; set 2 length (?!100 [0-9a-f]+ up to data)(?:63|100) 3c00(?P<body>[0-9a-f]{120}) up to (?:data|packet); (?:configure|bus reset); get 1 length 9; write 60 at 08040100 (?P=body); get 1 length 9; stored record`
 - Reference: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\)) \(write 08040100 {body}\)\) \(023c01000000000000\) \(ok \(write 0804013c {body}\)\) \(027801000000000000\) \(02[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(020001000000000000\) \(ok \(write 08040100 {body}\)\) \(023c01000000000000\) \(02[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `2a33a41`
 - Why: As DV-36. A host that starts over and sends the chunk again finds it written twice in the factory loader, and everything after it 60 bytes further on.
 
 ### DV-38: a report that broke off does not write the activation record later
@@ -340,7 +340,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; set 3 length (?!100 [0-9a-f]+ up to data)(?:63|100) (?P<body>[0-9a-f]+) up to (?:data|packet); (?:configure|bus reset); get 1 length 9; record (?P=body); get 1 length 9; stored record`
 - Reference: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\)) \(erase 08004000 08004000\) \(write 08004000 {body}\)\) \(030001000000000000\) \(ok \(erase 08004000 08004000\) \(write 08004000 {body}\)\) \(030001000000000000\) \(03{body}\)\)`
 - Image: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(030001000000000000\) \(ok \(erase 08004000 08004000\) \(write 08004000 {body}\)\) \(030001000000000000\) \(03{body}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `2a33a41`
 - Why: As DV-36.
 
 ### DV-39: a report that broke off does not erase later
@@ -348,7 +348,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; set 4 length (?!100 [0-9a-f]+ up to data)(?:63|100) (?P<body>[0-9a-f]+) up to (?:data|packet); (?:configure|bus reset); get 1 length 9; erase [0-9a-f]{8} pages (?P<first>[0-9a-f]{8})-(?P<last>[0-9a-f]{8}); get 1 length 9; stored record`
 - Reference: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\)) \(erase {first} {last}\)\) \(040001000000000000\) \(ok \(erase {first} {last}\)\) \(040001000000000000\) \(04[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(040001000000000000\) \(ok \(erase {first} {last}\)\) \(040001000000000000\) \(04[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `2a33a41`
 - Why: As DV-36.
 
 ### DV-40: a report that broke off does not restart the controller later
@@ -356,7 +356,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; set 5 length (?!100 [0-9a-f]+ up to data)(?:63|100) (?P<body>[0-9a-f]+) up to (?:data|packet); (?:configure|bus reset); get 1 length 9; restart; get 1 length 9; stored record`
 - Reference: `\(\(ok\) \(ok\) \(restart\) \(0{18}\) \(restart\) \(0{18}\) \(00[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(050001000000000000\) \(restart\) \(0{18}\) \(00[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `2a33a41`
 - Why: As DV-36.
 
 ### DV-41: a report that broke off does not run on bytes read from the slot
@@ -364,7 +364,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; read 08040100; set 4 length 63 00100000 up to setup; (?:configure|bus reset); get 1 length 9`
 - Reference: `\(\(ok\) \(01(?P<read>[0-9a-f]{16})[0-9a-f]+\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(01(?P=read)\)\)`
 - Image: `\(\(ok\) \(01[0-9a-f]+\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(013c01000000000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `2a33a41`
 - Why: As DV-36, after a read. The buffer holds the report last sent under its ID and the bytes read since, so the factory loader takes the first bytes of the slot for an offset, and the next chunk goes wherever they point.
 
 ### DV-42: a chunk whose padding reaches a second packet is written
@@ -372,7 +372,7 @@ None yet.
 - Cases: `usb-set:at (?P<low>[0-9a-f]{2})(?P<high>[0-9a-f]{6})=(?P<to>[0-9a-f]{8}) and fill; set 2 length 65: write 0 at (?P=to) ; position (?P=low)(?P=high)`
 - Reference: `\(\(ok\) \(ok\) \(02{low}{high}00000000\)\)`
 - Image: `\(\(ok\) \(ok \(write {to} [0-9a-f]{120}\)\) \(023c{high}00000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `4bbd782`
 - Why: The factory loader puts every packet of a report at the start of its buffer. With the 65th byte the second packet covers the ID and the byte after it, here the size of the chunk, and the host is told that all went well. This image puts each packet after the one before. The flasher's reports of 63 bytes fit in one packet.
 
 ### DV-43: an activation record whose padding reaches a second packet keeps its first byte
@@ -380,7 +380,7 @@ None yet.
 - Cases: `usb-set:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set 3 length 65: record 00(?P<rest>[0-9a-f]{22}); position (?P=offset)`
 - Reference: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 00{rest}\)\) \(03{offset}00000000\)\)`
 - Image: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 [0-9a-f]{2}{rest}\)\) \(03{offset}00000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `4bbd782`
 - Why: As DV-42; the last packet holds the 65th byte and its padding, and the padding became the first byte of the record.
 
 ### DV-44: a report longer than a packet keeps its ID
@@ -388,7 +388,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; set (?P<id>[1-5]) length 100 [0-9a-f]+ up to data; (?:(?:configure|bus reset|suspend|read 08040100); )?get 1 length 9; .*`
 - Reference: `\(\(ok\) \(ok\) (?:\((?:ok|awake|\(ok [0-9a-fok ]+\)|003c00[0-9a-f]{120})\) )?\(00[0-9a-f]{16}\) \((?:ok|restart)(?: \((?:erase|write) [0-9a-f ]+\))*\) \((?:00|0{id})[0-9a-f]{16}\) \((?:00|0{id})[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(ok\) (?:\((?:ok|awake|\(ok [0-9a-fok ]+\)|0{id}3c00[0-9a-f]{120})\) )?\(0{id}[0-9a-f]{16}\) \((?:ok|restart)(?: \((?:erase|write) [0-9a-f ]+\))*\) \((?:00|0{id})[0-9a-f]{16}\) \((?:00|0{id})[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `4bbd782`
 - Why: As DV-42, for a report that broke off after its last packet. Nothing carries it out in either image; the ID in the answers after it shows what the buffer holds.
 
 ### DV-45: a request for more than a packet reads on
@@ -396,7 +396,7 @@ None yet.
 - Cases: `usb-get:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; get [123] length (?P<length>65|12[678]); position (?P<next>[0-9a-f]{8})`
 - Reference: `\(\(ok\) \(\(the same packet up to {length} 01[0-9a-f]{126}\)\) \(01{next}00000000\)\)`
 - Image: `\(\(ok\) \(01[0-9a-f]{128,254}\) \(01{next}00000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `4bbd782`
 - Why: The factory loader answers with the first 64 bytes of its buffer over and over. This image goes on with the bytes after them. The report itself is in the first 63 bytes of either answer.
 
 ### DV-46: a request for more than a packet reads on until it breaks off
@@ -404,7 +404,7 @@ None yet.
 - Cases: `usb-broken:at 00010000=08040100; get [123] length 100 for 2 packets; (?:(?:configure|bus reset|suspend|read 08040[0-9a-f]{3}|restart); )?get 1 length 9; get [123] length 63; get 1 length 9`
 - Reference: `\(\(ok\) \(\((?P<packet>[0-9a-f]{72})[0-9a-f]{56} (?P=packet)\)\)(?: \((?:ok|awake|restart|\(ok [0-9a-fok ]+\)|[0-9a-f]+)\)){3,4}\)`
 - Image: `\(\(ok\) \(\((?P<packet>[0-9a-f]{72})[0-9a-f]{56} (?!(?P=packet))[0-9a-f]{72}\)\)(?: \((?:ok|awake|restart|\(ok [0-9a-fok ]+\)|[0-9a-f]+)\)){3,4}\)`
-- Commit: `the one that adds this entry`
+- Commit: `4bbd782`
 - Why: As DV-45.
 
 ### DV-47: a GET_REPORT with data from the host is stalled
@@ -412,7 +412,7 @@ None yet.
 - Cases: `usb-direction:at 00010000=08040100; get (?P<id>[123]) the wrong way round; get 1 length 9`
 - Reference: `\(\(ok\) \(ok\) \(0{id}(?:00|3c)01000000000000\)\)`
 - Image: `\(\(ok\) \(stall after 0\) \(010001000000000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `77fb7ac`
 - Why: The factory loader does not compare the direction that the host gives with the request. It runs the handler, which for report 2 moves the offset on, and then takes data that nothing uses. This image stalls the request.
 
 ### DV-48: a SET_REPORT with data to the host is stalled
@@ -420,7 +420,7 @@ None yet.
 - Cases: `usb-direction:at 00010000=08040100; set [1-5] the wrong way round; get 1 length 9`
 - Reference: `\(\(ok\) \(010001[0-9a-f]{120}\) \(010001000000000000\)\)`
 - Image: `\(\(ok\) \(stall\) \(010001000000000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `77fb7ac`
 - Why: As DV-47. The factory loader answers with its report buffer, and has noted that a report is on its way.
 
 ### DV-49: a report under the ID of another does not set the offset
@@ -428,7 +428,7 @@ None yet.
 - Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!1 )\d length \d+: offset (?P<acts>[0-9a-f]{16}); position [0-9a-f]{8}; stored record`
 - Reference: `\(\(ok\) \(ok\) \(01{acts}\) \(01[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(stall\) \(01{offset}00000000\) \(01[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5b381c0`
 - Why: The factory loader takes the handler from the first byte of the data and does not compare it with the ID in the SETUP packet, and this image checked the length for that ID alone. A report could so pass the check as a short one and run as a long one, on bytes that the report before it left behind. This image stalls the status stage of a report whose first byte is not its ID and carries nothing out.
 
 ### DV-50: a report under the ID of another does not write a chunk
@@ -436,7 +436,7 @@ None yet.
 - Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!2 )\d length \d+: write [1-9]\d* at (?P<to>[0-9a-f]{8}) (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8}); stored record`
 - Reference: `\(\(ok\) \(ok \(write {to} {data}\)\) \(02{next}00000000\) \(02[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(stall\) \(02{offset}00000000\) \(02[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5b381c0`
 - Why: As DV-49.
 
 ### DV-51: a report under the ID of another does not write the activation record
@@ -444,7 +444,7 @@ None yet.
 - Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!3 )\d length \d+: record (?P<data>[0-9a-f]{24}); position (?P=offset); stored record`
 - Reference: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 {data}\)\) \(03{offset}00000000\) \(03{data}\)\)`
 - Image: `\(\(ok\) \(stall\) \(03{offset}00000000\) \(03[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5b381c0`
 - Why: As DV-49.
 
 ### DV-52: a report under the ID of another does not erase
@@ -452,7 +452,7 @@ None yet.
 - Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!4 )\d length \d+: erase [0-9a-f]{8} pages (?P<first>[0-9a-f]{8})-(?P<last>[0-9a-f]{8}); position (?P=offset); stored record`
 - Reference: `\(\(ok\) \(ok \(erase {first} {last}\)\) \(04{offset}00000000\) \(04[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(stall\) \(04{offset}00000000\) \(04[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5b381c0`
 - Why: As DV-49.
 
 ### DV-53: a report under the ID of another does not restart the controller
@@ -460,7 +460,7 @@ None yet.
 - Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!5 )\d length \d+: restart; position 00000000; stored record`
 - Reference: `\(\(ok\) \(restart\) \(0{18}\) \(00[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(stall\) \(05{offset}00000000\) \(05[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5b381c0`
 - Why: As DV-49.
 
 ### DV-54: a report the loader does not have is stalled under the ID of another
@@ -468,7 +468,7 @@ None yet.
 - Cases: `usb-identity:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set (?!x )\d length \d+: nothing, report (?P<sent>[0-9a-f]{2}); position (?P=offset); stored record`
 - Reference: `\(\(ok\) \(ok\) \({sent}{offset}00000000\) \({sent}[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(stall\) \({sent}{offset}00000000\) \({sent}[0-9a-f]{24}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5b381c0`
 - Why: As DV-49, for a first byte that names no report. Neither loader acts on it; the factory one tells the host that all went well.
 
 ### DV-55: an unknown string stalls after a response that broke off
@@ -476,7 +476,7 @@ None yet.
 - Cases: `usb-string:left response; string (?:[5-9]|\d{2,}); get 1 length 9`
 - Reference: `\(\(left\) \(stopped, Invalid memory read \(UC_ERR_READ_UNMAPPED\)\)\)`
 - Image: `\(\(left\) \(stall\) \(0{18}\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `4da18f0`
 - Why: The lookup of a string that does not exist gives no length, and the factory loader goes on with what the response before had left to send, from the address 0. The emulator has nothing there; the chip has the boot code. This image starts every request with nothing to send, so the request stalls, as it does in both images when no response broke off.
 
 ### DV-56: a report before any response is received
@@ -484,7 +484,7 @@ None yet.
 - Cases: `usb-first:power on, set 1 length 63 0001; position 00000000`
 - Reference: `\(\(ok\) \(0{18}\)\)`
 - Image: `\(\(ok\) \(010001000000000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `d1cdc04`
 - Why: The factory loader learns the packet size from its first response, so until then it takes a data packet for one of no bytes: the report is lost and the host is told that all went well. This image sets the size for every request. Any host reads the descriptors first.
 
 ### DV-57: a chunk at an odd offset is refused
@@ -492,7 +492,7 @@ None yet.
 - Cases: `usb-write:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; write [1-9]\d* at (?P<to>[0-9a-f]{7}[13579bdf]) [0-9a-f]+; position [0-9a-f]{8}`
 - Reference: `\(\(ok\) \(stopped, bus error \(bus error {to}\)\)\)`
 - Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5e47d43`
 - Why: The flash takes halfwords at even addresses. The factory loader tries an odd one, which is a bus error on an STM32F1 and ends in the fault handler; what this controller does was not tried. At the last byte of the slot the halfword would reach past the slot as well. This image programs nothing and keeps the offset. The flasher sends chunks of 60 bytes from offset 0, and only the last one can have an odd size.
 
 ### DV-58: a chunk after one of an odd size is refused
@@ -500,5 +500,5 @@ None yet.
 - Cases: `usb-write:at [0-9a-f]{8}=(?P<first>[0-9a-f]{8}); write \d*[13579] at (?P=first) (?P<data>[0-9a-f]+); write \d+ at (?P<to>[0-9a-f]{7}[13579bdf]) [0-9a-f]+; position [0-9a-f]{8}; at [0-9a-f]{8}=(?P=first); read (?P=first)`
 - Reference: `\(\(ok\) \(ok \(write {first} {data}\)\) \(stopped, bus error \(bus error {to}\)\)\)`
 - Image: `\(\(ok\) \(ok \(write {first} {data}\)\) \(ok\) \(02[0-9a-f]{8}00000000\) \(ok\) \(013c00{data}(?:ff)*\)\)`
-- Commit: `the one that adds this entry`
+- Commit: `5e47d43`
 - Why: As DV-57: a chunk of an odd size leaves the offset odd, and the host has to set it before it writes on.
