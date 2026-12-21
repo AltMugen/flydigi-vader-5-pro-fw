@@ -1,4 +1,5 @@
 #include "profile/convert.h"
+#include "base/side.h"
 #include "mapping/curves.h"
 #include "mapping/format.h"
 #include "mapping/pad_keys.h"
@@ -52,10 +53,13 @@ static bool walk_actions(Converter *c, unsigned count, unsigned prefix, unsigned
     return true;
 }
 
-/* The sections of the two triggers, then of the two sticks. */
+/* The analog zones of a layer: a section for each trigger, then one for each
+ * stick. */
+enum { ZONE_SECTIONS = 2 * SIDES };
+
 static bool walk_zones(Converter *c)
 {
-    for (uint8_t axis = 0; axis < 4; ++axis) {
+    for (uint8_t section = 0; section < ZONE_SECTIONS; ++section) {
         if (c->size == c->pos)
             return false;
         uint8_t enabled = c->data[c->pos++];
@@ -63,7 +67,7 @@ static bool walk_zones(Converter *c)
             return false;
         if (!enabled)
             continue;
-        if (axis < 2) {
+        if (section < SIDES) {
             if (c->pos == c->size)
                 return false;
             uint8_t count = c->data[c->pos++];
@@ -113,7 +117,7 @@ static bool walk_layer(Converter *c, uint8_t id)
 
     if (xmul_has_zones(c->version))
         return walk_zones(c);
-    insert(c, 4); /* four sections that are not enabled */
+    insert(c, ZONE_SECTIONS); /* none of them enabled */
     return true;
 }
 
