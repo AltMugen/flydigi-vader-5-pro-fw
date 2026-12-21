@@ -1,10 +1,10 @@
-#include "system/link_watch.h"
+#include "control/link_watch.h"
 #include "haptics/notify.h"
 #include "protocol/signals.h"
+#include "control/sleep.h"
+#include "control/transitions.h"
 #include "system/modes.h"
-#include "system/sleep.h"
 #include "system/status.h"
-#include "system/transitions.h"
 #include <stdint.h>
 
 enum { NOT_SEEN = 0xff };

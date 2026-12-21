@@ -17,7 +17,7 @@ LAYERS = {
     "board": ["startup", "driver"],
     "core": ["input", "mapping", "haptics", "lighting"],
     "services": ["storage", "usb"],
-    "app": ["profile", "display", "system", "protocol"],
+    "app": ["profile", "display", "system", "protocol", "control"],
 }
 
 # The layers a file may include from. Its own directory is always allowed, so
@@ -39,52 +39,30 @@ RULES = {
     "app": "the app layer includes every layer",
 }
 
-# system/ holds two halves of the app layer: the state everyone reads, and the
-# control that calls everyone. These are the modules of the control, by base
-# name. Any other file of system/ is state, a new one too.
-CONTROL = [
-    "battery_state",
-    "boot",
-    "calibration_port",
-    "factory_test",
-    "input_step",
-    "link_watch",
-    "main",
-    "mode_switch",
-    "power_requests",
-    "power_state",
-    "protocol_port",
-    "scheduler",
-    "service_sequence",
-    "settings_port",
-    "shortcut_actions",
-    "sleep",
-    "sleep_policy",
-    "stage_change",
-    "state",
-    "state_select",
-    "transitions",
-]
-
-# What the state includes nothing of, besides the control.
-STATE_AVOIDS = ["display", "protocol"]
-
-CONTROL_RULE = "only the control half of system includes the control"
-STATE_RULE = "the state half of system includes nothing of display or protocol"
+# Includes that no list below lets through, as directory -> what it reaches for.
+# system/ is the state everyone reads, and control/ calls everyone.
+CONTROL_RULE = "only control includes control"
+STATE_RULE = "system includes nothing of display or protocol"
+NEVER = {
+    "profile": {"control": CONTROL_RULE},
+    "display": {"control": CONTROL_RULE},
+    "system": {"control": CONTROL_RULE, "display": STATE_RULE, "protocol": STATE_RULE},
+    "protocol": {"control": CONTROL_RULE},
+}
 
 # The app directories a .c file may include from without an entry in APP_EDGES.
-# A control file may include from all of them.
 APP_MAY_INCLUDE = {
     "profile": [],
     "display": ["system"],
     "system": [],
     "protocol": ["system"],
+    "control": ["profile", "display", "system", "protocol"],
 }
 
 # App directories whose headers include nothing of the directories listed.
 HEADERS_AVOID = {
     "profile": ["display", "protocol"],
-    "system": ["display", "protocol"],
+    "control": ["display", "protocol"],
 }
 
 # Headers that break HEADERS_AVOID today, as "file -> directory". Sorted. The
@@ -92,7 +70,7 @@ HEADERS_AVOID = {
 HEADER_EXCEPTIONS = [
 ]
 
-# The app's other .c files that include another app directory today, as
+# The .c files that include another app directory beyond that today, as
 # "file -> directory". Sorted. The list only gets shorter: an edge that is not
 # here fails the check, and so does an entry whose edge is gone, until it is
 # struck out.
@@ -134,12 +112,6 @@ def includes(text):
         yield text.count("\n", 0, found.start(1)) + 1, found.group(1)
 
 
-def is_control(name, control):
-    """Whether a path below main/ belongs to the control half of system/."""
-    directory, _, rest = name.partition("/")
-    return directory == "system" and rest.rsplit(".", 1)[0] in control
-
-
 def sources(root, layers):
     for directories in layers.values():
         for directory in directories:
@@ -148,33 +120,25 @@ def sources(root, layers):
 
 
 def check(root, layers=None, may_include=None, headers_avoid=None,
-          header_exceptions=None, app_edges=None, control=None):
+          header_exceptions=None, app_edges=None):
     """Return the findings for the tree at root, one line each."""
     layers = LAYERS if layers is None else layers
     may_include = MAY_INCLUDE if may_include is None else may_include
     headers_avoid = HEADERS_AVOID if headers_avoid is None else headers_avoid
     header_exceptions = HEADER_EXCEPTIONS if header_exceptions is None else header_exceptions
     app_edges = APP_EDGES if app_edges is None else app_edges
-    control = CONTROL if control is None else control
 
     findings = []
-    seen_exceptions, seen_edges, seen_control = set(), set(), set()
-    for name, entries in (("CONTROL", control), ("HEADER_EXCEPTIONS", header_exceptions),
-                          ("APP_EDGES", app_edges)):
+    seen_exceptions, seen_edges = set(), set()
+    for name, entries in (("HEADER_EXCEPTIONS", header_exceptions), ("APP_EDGES", app_edges)):
         if list(entries) != sorted(set(entries)):
             findings.append(f"{name}: keep the entries sorted and without repeats")
 
     for directory, name, path in sources(Path(root), layers):
         layer = layer_of(directory, layers)
-        controls = is_control(name, control)
-        if controls:
-            seen_control.add(path.stem)
         for line, included in includes(path.read_text(encoding="utf-8", errors="replace")):
             target = included.split("/")[0]
             where = f"{name}:{line}: includes {included}:"
-            if layer == "app" and is_control(included, control) and not controls:
-                findings.append(f"{where} {CONTROL_RULE}")
-                continue
             if "/" not in included or target == directory:
                 # Whether an include carries its directory is convention 2,
                 # not a layer rule; one without a directory names no layer.
@@ -188,6 +152,9 @@ def check(root, layers=None, may_include=None, headers_avoid=None,
                 continue
             if layer != "app" or target_layer != "app":
                 continue
+            if target in NEVER.get(directory, {}):
+                findings.append(f"{where} {NEVER[directory][target]}")
+                continue
             edge = f"{name} -> {target}"
             if name.endswith(".h"):
                 if target in headers_avoid.get(directory, []):
@@ -196,18 +163,14 @@ def check(root, layers=None, may_include=None, headers_avoid=None,
                     else:
                         findings.append(f"{where} the headers of {directory} include nothing "
                                         f"of {' or '.join(headers_avoid[directory])}")
-            elif controls or target in APP_MAY_INCLUDE[directory]:
+            elif target in APP_MAY_INCLUDE[directory]:
                 continue
-            elif directory == "system" and target in STATE_AVOIDS:
-                findings.append(f"{where} {STATE_RULE}")
             elif edge in app_edges:
                 seen_edges.add(edge)
             else:
                 findings.append(f"{where} a new edge between app directories; "
                                 f"APP_EDGES only gets shorter")
 
-    for module in sorted(set(control) - seen_control):
-        findings.append(f"CONTROL: \"{module}\" is gone from the sources; strike it out")
     for edge in sorted(set(header_exceptions) - seen_exceptions):
         findings.append(f"HEADER_EXCEPTIONS: \"{edge}\" is gone from the sources; strike it out")
     for edge in sorted(set(app_edges) - seen_edges):

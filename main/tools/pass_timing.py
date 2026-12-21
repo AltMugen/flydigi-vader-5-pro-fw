@@ -19,7 +19,7 @@ VID, PID, USAGE_PAGE = 0x37D7, 0x2401, 0xFFA0
 LEGACY_DIAGNOSTIC, LEGACY_DIAGNOSTIC_REPLY = 0x34, 0x35
 DIAG_CORE, CORE_SNAPSHOT, PASS_TIMING_GROUP = 0x00, 0x80, 0x21
 CLEAR = 1
-# RunState in system/state.h.
+# RunState in control/state.h.
 STATES = ["none", "boot", "factory", "sequence", "sleep", "ready",
           "run (cable)", "run wireless (dongle)", "companion (Bluetooth, NS)", "raw (Flashplay)"]
 UNITS = {0: "not started", 1: "core cycles", 2: "microseconds"}

@@ -1,10 +1,10 @@
-#include "system/input_step.h"
+#include "control/input_step.h"
 #include "base/clock.h"
 #include "input/mode_switch.h"
 #include "input/process.h"
+#include "control/mode_switch.h"
 #include "system/companion_power.h"
 #include "system/connection_mode.h"
-#include "system/mode_switch.h"
 #include "system/status.h"
 
 /* Runs the input filters over a fresh sample and carries what they find to

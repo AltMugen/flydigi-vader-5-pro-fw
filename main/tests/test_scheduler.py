@@ -21,7 +21,7 @@ def timing_build():
     return True
 
 
-# BootReason in system/boot.h.
+# BootReason in control/boot.h.
 BOOT_COLD, BOOT_WAKE, BOOT_RESUME, BOOT_QUICK = range(4)
 
 

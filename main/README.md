@@ -36,7 +36,8 @@ the app:
 - `profile/`: the defaults, the upgrade of old profiles and the live copies of
   the mapping and the lighting;
 - `protocol/`: the upload of a profile, the packet queue and the input reports;
-- `system/`: the choice of state and connection mode, and the sleep policy;
+- `system/`: the choice of connection mode and the queue of changes;
+- `control/`: the choice of state and the sleep policy;
 - `display/`: the icons and what the indication shows.
 
 The USB loader in `usb/` is tested there as well. Its registers and its flash
@@ -102,7 +103,7 @@ under the table.
 | board | `startup` `driver` | registers, pins, clocks |
 | core | `input` `mapping` `haptics` `lighting` | arithmetic over plain data |
 | services | `storage` `usb` | flash records by key, the update loader |
-| app | `profile` `display` `system` `protocol` | what the records hold and their live copies, the display board and what it shows, state machines, commands, the scheduler |
+| app | `profile` `display` `system` `protocol` `control` | what the records hold and their live copies, the display board and what it shows, the settings and the status, commands, the scheduler and the state machines |
 
 Anything may include base, and base includes none of the others. A board file
 may include board files. A core directory includes nothing but itself and base,
@@ -114,21 +115,20 @@ for a neighbour. A service includes itself and the board, not the other
 service. The app layer includes every layer below and is the only place where
 modules meet.
 
-Within the app layer, `system` holds two halves. The state is what everyone
-reads and asks: the settings and the records in use, the device status, the
-queues, the selected stage and the requests for a restart. The control carries
-that out: the start, the scheduler, the change of states, power and sleep. Only
-the control includes the control, and it includes everything. `display` and
-`protocol` include the state, which includes nothing of them. What the state
-or the protocol has to tell, it calls through a function that its header
-declares as provided by the app, and a file of the control defines it, such as
-[settings_port.c](system/settings_port.c). The headers of `profile` and
-`system`, the control's too, include nothing of `display` or `protocol`.
+Within the app layer, `system` is the state that everyone reads and asks: the
+settings and the records in use, the device status, the queues, the selected
+stage and the requests for a restart. `control` carries that out: the start,
+the scheduler, the change of states, power and sleep. Only `control` includes
+`control`, and it includes everything. `display` and `protocol` include
+`system`, which includes nothing of them. What `system` or `protocol` has to
+tell, it calls through a function that its header declares as provided by the
+app, and a file of `control` defines it, such as
+[settings_port.c](control/settings_port.c). The headers of `profile`, `system`
+and `control` include nothing of `display` or `protocol`.
 
 `make lint` checks all of this by the `#include` lines, with
-[check-layers.py](tools/check-layers.py). It names the files of the control;
-any other file of `system` counts as state. It also lists the pairs of a `.c`
-file and an app directory that the rules leave open, between `display` and
+[check-layers.py](tools/check-layers.py). It also
+lists the pairs of a `.c` file and an app directory that the rules leave open, between `display` and
 `protocol`, between `profile` and `system`, and from `display` and `protocol`
 to `profile`; that list only gets shorter.
 
@@ -150,7 +150,7 @@ once. What is known to remain:
   and `usb/` (3).
 - Three things the factory image has and this firmware does not need are still
   there, under a comment that says "kept from the factory image" (9): the wake
-  sequence of [service_sequence.c](system/service_sequence.c), until it is
+  sequence of [service_sequence.c](control/service_sequence.c), until it is
   known what the factory image had it for; the `port` and `flags` arguments of
   `serial_write()`, which the differential tests take the radio chip's frames
   by; and the event operations of [injection.c](protocol/injection.c), which
@@ -162,7 +162,7 @@ once. What is known to remain:
 
 1. **One `.c`, one `.h` of the same name.** A header declares only what its
    `.c` defines. The exception is a port: a header declares functions that
-   a layer above provides, or in the app layer the control, under a comment
+   a layer above provides, or in the app layer `control`, under a comment
    that says "provided by the app".
 2. **Includes carry the directory**, `#include "driver/adc.h"`, inside the
    file's own directory too. The order is the file's own header, the project,

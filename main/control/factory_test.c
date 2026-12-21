@@ -1,4 +1,4 @@
-#include "system/factory_test.h"
+#include "control/factory_test.h"
 #include "display/indication.h"
 #include "haptics/motor_test.h"
 #include "input/calibration_session.h"

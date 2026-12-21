@@ -1,12 +1,12 @@
-#include "system/power_requests.h"
+#include "control/power_requests.h"
 #include "driver/reset.h"
 #include "protocol/transport.h"
-#include "system/mode_switch.h"
-#include "system/power_state.h"
+#include "control/mode_switch.h"
+#include "control/power_state.h"
+#include "control/sleep.h"
+#include "control/transitions.h"
 #include "system/reboot.h"
 #include "system/settings.h"
-#include "system/sleep.h"
-#include "system/transitions.h"
 
 void process_power_requests(void)
 {

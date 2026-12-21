@@ -1,4 +1,4 @@
-#include "system/state_select.h"
+#include "control/state_select.h"
 
 RunState select_state(StartupStage stage, PowerState power, ConnectionMode mode,
                       Transport transport)

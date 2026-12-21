@@ -1,7 +1,7 @@
 #ifndef MAIN_TRANSITIONS_H
 #define MAIN_TRANSITIONS_H
 
-#include "system/state.h"
+#include "control/state.h"
 #include <stdbool.h>
 
 /* Takes the controller from one state to another: routes the link, selects

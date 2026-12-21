@@ -105,12 +105,13 @@ higher one. [Its README](../main/README.md#layers) has the exact rules.
 | `profile/` | What the stored records hold, their defaults and their live copies |
 | `display/` | The display board, its icons and lights, pairing |
 | `protocol/` | Host commands, reports, subscriptions, the radio chip and the dock |
-| `system/` | Startup, the scheduler, the state machine, power, the factory test |
+| `system/` | The state everyone reads: settings, live records, status, queues, requests |
+| `control/` | What acts on it: startup, the scheduler, the state machine, power, sleep, the factory test |
 
 ### One pass
 
-[main()](../main/system/main.c) brings up the board and the modules and then
-runs [scheduler_step](../main/system/scheduler.c) forever. There is no operating
+[main()](../main/control/main.c) brings up the board and the modules and then
+runs [scheduler_step](../main/control/scheduler.c) forever. There is no operating
 system: interrupts count time and move data, and the loop does everything else.
 A pass does its work only when at least a millisecond has gone by since the
 last one.
@@ -127,14 +128,14 @@ flowchart LR
     save --> out[protocol_update or<br>companion_reports_update<br>protocol/]
 ```
 
-Each state has a function in [scheduler.c](../main/system/scheduler.c) that
+Each state has a function in [scheduler.c](../main/control/scheduler.c) that
 lists every call of its pass in order.
 
 ### States
 
-[select_state](../main/system/state_select.c) works out the state from the
+[select_state](../main/control/state_select.c) works out the state from the
 startup stage, the power state, the connection mode and the transport.
-[transitions.c](../main/system/transitions.c) does what belongs to leaving one
+[transitions.c](../main/control/transitions.c) does what belongs to leaving one
 state and entering the next.
 
 | State | When |
@@ -146,7 +147,7 @@ state and entering the next.
 | `STATE_RAW` | Flashplay. As `STATE_COMPANION`, without mapping and haptics |
 | `STATE_SLEEP` | Standby: the controller is off and only charges |
 | `STATE_READY` | Between waking up and running |
-| `STATE_SEQUENCE` | A [service sequence](../main/system/service_sequence.h): switching off, or an update of Main or the radio chip |
+| `STATE_SEQUENCE` | A [service sequence](../main/control/service_sequence.h): switching off, or an update of Main or the radio chip |
 | `STATE_FACTORY` | The factory test |
 
 ### Code in SRAM

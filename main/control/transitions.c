@@ -1,4 +1,4 @@
-#include "system/transitions.h"
+#include "control/transitions.h"
 #include "display/board_output.h"
 #include "display/indication.h"
 #include "driver/pins.h"

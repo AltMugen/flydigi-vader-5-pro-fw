@@ -1,4 +1,4 @@
-#include "system/sleep_policy.h"
+#include "control/sleep_policy.h"
 
 enum {
     /* The controller sleeps when the sleep button is let go, or after it

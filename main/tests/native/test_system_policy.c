@@ -1,7 +1,7 @@
 /* Which state the scheduler runs, and when the controller sleeps or leaves
  * standby. Built for and run on the build machine. */
-#include "system/sleep_policy.h"
-#include "system/state_select.h"
+#include "control/sleep_policy.h"
+#include "control/state_select.h"
 #include <assert.h>
 #include <stdio.h>
 

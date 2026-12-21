@@ -4,7 +4,7 @@
 #include "protocol/link_monitor.h"
 #include "protocol/radio_commands.h"
 #include "protocol/transport.h"
-#include "system/boot.h"
+#include "control/boot.h"
 #include "system/device.h"
 #include "system/settings.h"
 #include "system/status.h"

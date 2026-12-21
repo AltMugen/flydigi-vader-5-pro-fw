@@ -20,4 +20,4 @@ Checks: >
 # main/ as ./driver/adc.h and an IDE in full. A new directory has to be added.
 # STM32F10x and EasyFlash stay out even where an IDE does not treat them as
 # system headers.
-HeaderFilterRegex: '(^|main/)(\./)?(base|startup|driver|system|usb|storage|profile|display|input|haptics|lighting|mapping|protocol)/(spl/)?[^/]+\.h$'
+HeaderFilterRegex: '(^|main/)(\./)?(base|startup|driver|system|control|usb|storage|profile|display|input|haptics|lighting|mapping|protocol)/(spl/)?[^/]+\.h$'

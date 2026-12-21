@@ -1,8 +1,8 @@
 #ifndef MAIN_STATE_SELECT_H
 #define MAIN_STATE_SELECT_H
 
+#include "control/state.h"
 #include "system/modes.h"
-#include "system/state.h"
 #include <stdbool.h>
 
 /* Which state the scheduler should be in, from the four fields of

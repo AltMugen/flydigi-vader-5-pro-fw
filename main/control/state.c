@@ -1,9 +1,9 @@
-#include "system/state.h"
+#include "control/state.h"
 #include "display/indication.h"
-#include "system/mode_switch.h"
-#include "system/state_select.h"
+#include "control/mode_switch.h"
+#include "control/state_select.h"
+#include "control/transitions.h"
 #include "system/status.h"
-#include "system/transitions.h"
 
 /* The state the scheduler runs. boot.c sets the first one with set_state();
  * after that only update_state() changes it. */

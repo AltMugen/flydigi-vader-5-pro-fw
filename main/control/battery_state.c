@@ -1,7 +1,7 @@
-#include "system/battery_state.h"
-#include "system/modes.h"
+#include "control/battery_state.h"
+#include "control/sleep.h"
 #include "system/companion_power.h"
-#include "system/sleep.h"
+#include "system/modes.h"
 
 enum {
     /* Seconds an empty battery is given before the controller sleeps. */

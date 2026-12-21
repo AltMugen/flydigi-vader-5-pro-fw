@@ -33,7 +33,7 @@ LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 
 # Every source under these directories is part of the firmware. The libraries
 # contribute only the files named here.
-DIRS := base startup driver system usb storage profile display input haptics lighting mapping protocol
+DIRS := base startup driver system control usb storage profile display input haptics lighting mapping protocol
 SOURCES := $(sort $(wildcard $(addsuffix /*.c,$(DIRS)) $(addsuffix /*.S,$(DIRS))))
 SPL_MODULES := stm32f10x_adc stm32f10x_dma stm32f10x_exti stm32f10x_flash stm32f10x_gpio \
                stm32f10x_iwdg stm32f10x_pwr stm32f10x_spi stm32f10x_tim stm32f10x_usart misc
@@ -130,7 +130,7 @@ $(NATIVE)/test_sticks: input/stick.c input/stick_pipeline.c input/rebound.c inpu
                        tests/native/trace.c
 $(NATIVE)/test_lighting: $(wildcard lighting/*.c) profile/live_lighting.c
 $(NATIVE)/test_haptics: $(wildcard haptics/*.c) profile/defaults.c tests/native/trace.c
-$(NATIVE)/test_system_policy: system/state_select.c system/sleep_policy.c
+$(NATIVE)/test_system_policy: control/state_select.c control/sleep_policy.c
 $(NATIVE)/test_connection_mode: system/connection_mode.c
 $(NATIVE)/test_display: display/icons.c display/policy.c
 $(NATIVE)/test_profile_upload: protocol/profile_upload.c

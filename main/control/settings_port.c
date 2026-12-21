@@ -2,7 +2,7 @@
 #include "protocol/events.h"
 #include "protocol/profiles.h"
 #include "protocol/signals.h"
-#include "system/input_step.h"
+#include "control/input_step.h"
 #include "system/settings.h"
 #include <stddef.h>
 
