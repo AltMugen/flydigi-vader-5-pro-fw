@@ -4,19 +4,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Runs the motors for the factory test: at four steady strengths, or one
- * motor through a sweep of five seconds. */
+/* Runs the motors for the factory test at four steady strengths. */
 
-/* The factory image's numbers. The firmware sends only the first two. */
+/* The factory image's numbers. Its sweeps of one motor, 2 and 16 to 19,
+ * were never asked for by anything and are not in this build. */
 typedef enum {
-    MOTOR_TEST_BEGIN = 0, /* puts every channel in its stream mode */
-    MOTOR_TEST_END = 1,
-    MOTOR_TEST_STOP_SWEEP = 2, /* the test goes on */
-    /* Start a sweep of one motor. */
-    MOTOR_TEST_LT = 16,
-    MOTOR_TEST_RT,
-    MOTOR_TEST_LEFT,
-    MOTOR_TEST_RIGHT
+    MOTOR_TEST_BEGIN = 0, /* puts the triggers in their stream mode */
+    MOTOR_TEST_END = 1
 } MotorTestOp;
 
 typedef enum {
@@ -26,7 +20,7 @@ typedef enum {
 } MotorTestStatus;
 
 void motor_test_init(void);
-/* value is the peak strength of a sweep, out of 255. Nothing else reads it. */
+/* value was the peak strength of a sweep and is ignored. */
 MotorTestStatus motor_test_command(MotorTestOp op, uint8_t value);
 /* True between MOTOR_TEST_BEGIN and MOTOR_TEST_END. */
 bool motor_test_active(void);

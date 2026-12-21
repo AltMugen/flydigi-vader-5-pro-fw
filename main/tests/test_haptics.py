@@ -339,14 +339,9 @@ def check_motor_test(fw):
     fw.stub(sym("stop_motors"), lambda: None, 0)
     fw.call(sym("motor_test_init"))
     assert not fw.call(sym("motor_test_active"))
-    assert command(1) == 1 and command(16) == 1 and command(20) == 255
+    assert command(1) == 1 and command(2) == 255 and command(16) == 255
     assert command(0) == 0 and fw.call(sym("motor_test_active"))
     assert effects == [(2, 3, bytes([0, 5, 64, 0]))]
-    for channel in range(16, 20):
-        assert command(channel, 170) == 0
-        assert gains[-1] == (64, 64, 64, 64)
-        assert command(2) == 0
-        assert fw.call(sym("motor_test_active")) and grips[-1] == (0, 0)
     fw.call(sym("motor_test_drive"), 127, 255, 1, 128)
     assert gains[-1] == (0, 32, 31, 64) and grips[-1] == (127, 255)
 
@@ -376,34 +371,8 @@ def check_motor_test(fw):
     tick(4)
     assert len(frames) == 37 and grips[-1] == (0, 0)
 
-    for channel in (16, 17):
-        frames.clear()
-        assert command(channel, 170) == 0
-        for _ in range(25):
-            tick(200)
-        tick(4)
-        assert len(frames) == 1250
-        phase = 0
-        for i, frame in enumerate(frames):
-            assert frame[0] == channel - 12
-            for j in range(8):
-                sample = 128 + int(wave[phase >> 26] * (170 * 38 // 255) / 127)
-                assert frame[1 + 3*j:4 + 3*j] == bytes([sample, 128, 128])
-                freq = 60 + 90 * (8*i + j) // 10000
-                phase = (phase + freq * phase_step) & 0xffffffff
-
-    for channel in (18, 19):
-        assert command(channel, 200) == 0
-        grips.clear()
-        for ms in range(200, 5001, 200):
-            tick(200)
-            level = min(ms, 5000 - ms, 2000) // 10
-            expected = (level, 0) if channel == 18 else (0, level)
-            assert grips[-1] == expected
-        assert len(grips) == 1251
-
     assert command(1) == 0 and not fw.call(sym("motor_test_active"))
-    print("Motor test gain, stream timeout, trigger sweep and grip ramps passed")
+    print("Motor test gain, stream frames and stream timeout passed")
 
 
 def record_channel_effects(fw, calls, selected=lambda: 0):
