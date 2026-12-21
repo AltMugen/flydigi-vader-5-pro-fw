@@ -1,5 +1,4 @@
 #include "system/live_records.h"
-#include "display/indication.h"
 #include "haptics/notify.h"
 #include "haptics/profile.h"
 #include "haptics/required.h"
@@ -8,8 +7,6 @@
 #include "profile/cache.h"
 #include "profile/live_lighting.h"
 #include "profile/records.h"
-#include "protocol/profiles.h"
-#include "protocol/signals.h"
 #include "storage/keys.h"
 #include "storage/records.h"
 #include "system/device.h"
@@ -111,9 +108,9 @@ void update_global(const GlobalConfig *config, SavePolicy save)
 {
     uint8_t stick_bits = settings()->global.stick_bits;
     settings_set_global(config);
-    notify_mapping();
+    settings_mapping_changed();
     if (config->stick_bits != stick_bits)
-        signal_connected();
+        settings_resolution_changed();
     save_live(KEY_GLOBAL, &settings()->global, sizeof(settings()->global), save, SAVE_DELAY);
 }
 
@@ -162,7 +159,7 @@ static bool update_mapping(const uint8_t *data, uint16_t size, SavePolicy save)
         enqueue_mapping();
     if (save != SAVE_NEVER)
         cache_schedule(cache_slot(), save == SAVE_LATER ? SAVE_DELAY : 0);
-    notify_mapping();
+    settings_mapping_changed();
     return true;
 }
 
@@ -172,7 +169,7 @@ static bool update_lighting(const uint8_t *data, uint16_t size, SavePolicy save)
         return false;
     uint8_t key = KEY_LIGHTING + settings()->slot;
     set_lighting(data, size, device_info()->model);
-    post_link_ready();
+    settings_lighting_changed();
     save_live(key, lighting_data(), lighting_size(), save, SAVE_DELAY);
     return true;
 }

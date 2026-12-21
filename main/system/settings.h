@@ -3,6 +3,7 @@
 
 #include "base/frame.h"
 #include "profile/global_config.h"
+#include "system/change_queue.h"
 #include "system/modes.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -30,5 +31,21 @@ void request_save(uint8_t type, uint8_t key);
 void request_record_reset(ResetMask mask);
 bool settings_busy(void);
 void reset_records(ResetMask mask);
+
+/* What happens to the settings and the profile in use, for the parts of the
+ * firmware that follow them. Provided by the app, and called at the point
+ * where it happens. */
+
+/* load_settings() runs: what follows the samples starts over. */
+void settings_loading(void);
+/* The mapping in use, or the global settings, are new ones. */
+void settings_mapping_changed(void);
+/* The lighting in use is a new one. */
+void settings_lighting_changed(void);
+/* The stick resolution is a new one. */
+void settings_resolution_changed(void);
+/* A SELECT_SLOT or a RESET_SETTINGS has been carried out; the arguments are
+ * those of the Change. */
+void settings_change_done(ChangeOp operation, uint8_t source, uint8_t value);
 
 #endif

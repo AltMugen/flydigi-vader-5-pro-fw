@@ -1,11 +1,11 @@
 #include "system/local_edit.h"
 #include "input/remap.h"
 #include "system/live_records.h"
+#include "system/settings.h"
 #include "base/trace.h"
 #include "haptics/notify.h"
 #include "mapping/edit.h"
 #include "mapping/xmul.h"
-#include "protocol/profiles.h"
 #include "profile/cache.h"
 #include "profile/save_policy.h"
 #include <stdbool.h>
@@ -187,7 +187,7 @@ void edit_mapping(const LocalEdit *edit)
         return;
     }
     cache_schedule(slot, SAVE_DELAY);
-    notify_mapping();
+    settings_mapping_changed();
     enqueue_mapping();
     if (edit->operation == LOCAL_EDIT_TURBO)
         request_pulse(turbo_on ? turbo_on_pulse : turbo_off_pulse);

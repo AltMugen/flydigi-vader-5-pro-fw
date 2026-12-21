@@ -3,7 +3,6 @@
 #include "system/change_queue.h"
 #include "system/companion_power.h"
 #include "system/connection_mode.h"
-#include "system/input_step.h"
 #include "system/live_records.h"
 #include "system/local_edit.h"
 #include "system/modes.h"
@@ -13,15 +12,11 @@
 #include "system/write_queue.h"
 #include "base/sampling.h"
 #include "base/trace.h"
-#include "display/indication.h"
 #include "haptics/notify.h"
 #include "profile/cache.h"
 #include "profile/records.h"
-#include "protocol/events.h"
-#include "protocol/profiles.h"
 #include "storage/records.h"
 #include <stdbool.h>
-#include <stddef.h>
 #include <string.h>
 
 static struct {
@@ -97,7 +92,7 @@ void load_settings(void)
     /* This runs before anything reads a sample or hears the display board,
      * so the modules that follow those start over here. */
     local_edit_init();
-    input_step_init();
+    settings_loading();
     companion_power_init();
     status_battery_step(5);
 
@@ -234,7 +229,7 @@ static void load_initial_profile(void)
     if (!result) {
         enqueue_mapping();
         load_lighting(slot);
-        post_link_ready();
+        settings_lighting_changed();
         state.mapping_pending = false;
     } else if (!state.mapping_failed) {
         state.mapping_failed = true;
@@ -261,13 +256,13 @@ static void select_slot(uint8_t source, uint8_t slot)
     }
     enqueue_mapping();
     state.config.slot = slot;
-    notify_mapping();
+    settings_mapping_changed();
     write_queue_schedule(KEY_SLOT, &state.config.slot, sizeof(state.config.slot), SLOT_SAVE_DELAY);
     load_lighting(slot);
-    post_link_ready();
+    settings_lighting_changed();
     load_haptics(slot);
     request_haptics_reload(RELOAD_ALL);
-    queue_event(1, 0x10, source, slot, NULL, 0);
+    settings_change_done(SELECT_SLOT, source, slot);
     trace_log("mbx F EvtSL p%u s%u", source, slot);
 }
 
@@ -299,7 +294,7 @@ static void reset_settings(ResetMask mask)
         reset_mode_pairing(CONNECTION_FLASHPLAY);
     }
     request_reboot();
-    queue_event(1, 0x30, mask, 0, NULL, 0);
+    settings_change_done(RESET_SETTINGS, 0, mask);
 }
 
 static void change_mode(ChangeOp operation, uint8_t requested)
