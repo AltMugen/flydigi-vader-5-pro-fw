@@ -109,6 +109,25 @@ static void check_expansion(void)
     assert(curve.end.x == 4080 && curve.end.y == 32640);
     assert(curve.slope[0] == 16 * 65536); /* 1792/112 */
 
+    /* A count past two widens the two points there are and keeps the count,
+     * which the slopes and the values read as two. */
+    static void (*const expand[])(const Curve8 *, Curve *) = {
+        expand_stick_curve, expand_trigger_curve, expand_gyro_curve};
+    for (unsigned kind = 0; kind < 3; ++kind) {
+        Curve two;
+        memset(&two, 0x5a, sizeof two);
+        expand[kind](&raw, &two);
+        for (unsigned count = 3; count <= UINT8_MAX; ++count) {
+            Curve8 many = raw;
+            many.count = count;
+            memset(&curve, 0x5a, sizeof curve);
+            expand[kind](&many, &curve);
+            assert(curve.count == count);
+            curve.count = 2;
+            assert(!memcmp(&curve, &two, sizeof curve));
+        }
+    }
+
     /* Only the targets 1 to 3 have a gyro curve. */
     for (unsigned target = 0; target < 260; ++target) {
         Curve set, before;

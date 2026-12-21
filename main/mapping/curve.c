@@ -78,6 +78,12 @@ void calc_slopes(Curve *curve)
     segment_slopes(x, y, count, curve->slope);
 }
 
+/* The interior points a profile curve holds: two, whatever its count says. */
+static inline uint8_t stored_points(const Curve8 *raw)
+{
+    return raw->count > CURVE_POINTS_MAX ? CURVE_POINTS_MAX : raw->count;
+}
+
 static inline uint16_t stick_level(uint8_t value)
 {
     return value == UINT8_MAX ? STICK_LEVEL_FULL : value << STICK_LEVEL_SHIFT;
@@ -94,7 +100,7 @@ void expand_stick_curve(const Curve8 *raw, Curve *curve)
     curve->start.y = raw->start.y << STICK_LEVEL_SHIFT;
     curve->end.y = stick_level(raw->end.y);
     curve->count = raw->count;
-    for (uint8_t i = 0; i < raw->count; ++i) {
+    for (uint8_t i = 0; i < stored_points(raw); ++i) {
         curve->points[i].x = stick_level(raw->points[i].x);
         curve->points[i].y = raw->points[i].y << STICK_LEVEL_SHIFT;
     }
@@ -108,7 +114,7 @@ void expand_trigger_curve(const Curve8 *raw, Curve *curve)
     curve->start.y = trigger_level(raw->start.y);
     curve->end.y = trigger_level(raw->end.y);
     curve->count = raw->count;
-    for (uint8_t i = 0; i < raw->count; ++i) {
+    for (uint8_t i = 0; i < stored_points(raw); ++i) {
         curve->points[i].x = trigger_level(raw->points[i].x);
         curve->points[i].y = trigger_level(raw->points[i].y);
     }
@@ -121,7 +127,7 @@ void expand_gyro_curve(const Curve8 *raw, Curve *curve)
     curve->start.x = raw->start.x << GYRO_RATE_SHIFT;
     curve->count = raw->count;
 
-    unsigned count = raw->count > 2 ? 2 : raw->count;
+    unsigned count = stored_points(raw);
     for (uint8_t i = 0; i < count; ++i)
         curve->points[i].x = raw->points[i].x << GYRO_RATE_SHIFT;
     curve->end.x = raw->end.x << GYRO_RATE_SHIFT;
