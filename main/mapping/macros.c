@@ -12,9 +12,8 @@ typedef enum { STEP_PRESS, STEP_RELEASE } StepEvent;
 
 static inline const Macro *find_macro(const MappingLayer *layer, uint8_t id)
 {
-    if (!layer)
-        return NULL;
     for (int i = 0; i < layer->macro_count; ++i) {
+        /* A layer that failed to load half way has NULL past its last macro. */
         const Macro *macro = layer->macro_index[i];
         if (macro && macro->id == id)
             return macro;
@@ -24,7 +23,7 @@ static inline const Macro *find_macro(const MappingLayer *layer, uint8_t id)
 
 static bool advance_macro(MappingRuntime *rt, MacroPlayer *player, const MappingLayer *layer)
 {
-    if (!rt || !layer || !player->active)
+    if (!player->active)
         return false;
     const Macro *macro = find_macro(layer, player->id);
     if (!macro)
@@ -59,11 +58,7 @@ static bool advance_macro(MappingRuntime *rt, MacroPlayer *player, const Mapping
 
 static void release_macro(MappingRuntime *rt, MacroPlayer *player, const MappingLayer *layer)
 {
-    if (!player)
-        return;
     player->held = 0;
-    if (!rt || !layer)
-        return;
     const Macro *macro = find_macro(layer, player->id);
     if (!macro)
         return;
@@ -76,8 +71,6 @@ static void release_macro(MappingRuntime *rt, MacroPlayer *player, const Mapping
 
 void reset_macros(MappingRuntime *rt, const MappingConfig *config)
 {
-    if (!config || !rt)
-        return;
     for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
         player->owners = 0;
@@ -92,8 +85,6 @@ void reset_macros(MappingRuntime *rt, const MappingConfig *config)
 
 static inline MacroPlayer *get_player(MappingRuntime *rt, uint8_t id)
 {
-    if (!rt)
-        return NULL;
     for (int i = 0; i < MACRO_PLAYERS; ++i) {
         if (rt->players[i].id == id && rt->players[i].active)
             return &rt->players[i];
@@ -110,9 +101,7 @@ static inline MacroPlayer *get_player(MappingRuntime *rt, uint8_t id)
 void start_macro(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                  uint8_t id, uint8_t source)
 {
-    if (!config || !rt)
-        return;
-    if (!layer || !find_macro(layer, id))
+    if (!find_macro(layer, id))
         return;
 
     MacroPlayer *player = get_player(rt, id);
@@ -149,8 +138,6 @@ static void cancel_player(MappingRuntime *rt, MacroPlayer *player, const Mapping
 void stop_macro(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                 uint8_t id)
 {
-    if (!config || !rt || !layer)
-        return;
     for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
         if (!player->active || player->id != id)
@@ -241,9 +228,6 @@ static void wait_macro(MappingRuntime *rt, MacroPlayer *player, const Macro *mac
 void run_macros(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                 FrameResult *out, uint32_t elapsed)
 {
-    if (!config || !rt || !out || !layer)
-        return;
-
     for (int i = 0; i < MACRO_PLAYERS; ++i) {
         MacroPlayer *player = &rt->players[i];
         if (!player->active)

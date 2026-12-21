@@ -8,8 +8,6 @@ enum { TURBO_INTERVAL_MS = 10 };
 
 static void start_turbo(MappingRuntime *rt, uint8_t key, uint16_t interval)
 {
-    if (!rt)
-        return;
     for (int i = 0; i < 2; ++i) {
         Turbo *turbo = &rt->turbo[i];
         if (!turbo->phase) {
@@ -25,8 +23,6 @@ static void start_turbo(MappingRuntime *rt, uint8_t key, uint16_t interval)
 
 void run_turbo(MappingRuntime *rt, uint32_t elapsed)
 {
-    if (!rt)
-        return;
     for (int i = 0; i < 2; ++i) {
         Turbo *turbo = &rt->turbo[i];
         if (!turbo->phase)
@@ -50,8 +46,6 @@ void run_turbo(MappingRuntime *rt, uint32_t elapsed)
 
 void clear_turbo(MappingRuntime *rt)
 {
-    if (!rt)
-        return;
     for (int i = 0; i < 2; ++i) {
         Turbo *turbo = &rt->turbo[i];
         if (turbo->phase) {
@@ -97,8 +91,6 @@ static bool release_last_owner(Turbo *turbo, uint8_t source)
 
 static void stop_turbo(MappingRuntime *rt, uint8_t key)
 {
-    if (!rt)
-        return;
     for (int i = 0; i < 2; ++i) {
         Turbo *turbo = &rt->turbo[i];
         if (turbo->button == key && turbo->phase) {
