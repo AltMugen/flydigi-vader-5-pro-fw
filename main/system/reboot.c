@@ -1,15 +1,8 @@
 #include "system/reboot.h"
 #include "base/clock.h"
-#include "system/modes.h"
-#include "system/mode_switch.h"
-#include "system/power_state.h"
-#include "system/settings.h"
-#include "system/sleep.h"
-#include "system/transitions.h"
 #include "driver/pins.h"
-#include "driver/reset.h"
-#include "protocol/transport.h"
 
+/* No init clears these: a restart does. */
 static struct {
     /* A restart is asked for. With delayed set it waits for the deadline;
      * after that it waits until no setting is left to write. */
@@ -45,9 +38,26 @@ bool reboot_pending(void)
     return requests.reboot;
 }
 
+bool reboot_delayed(void)
+{
+    if (requests.delayed && (int32_t)(ticks() - requests.deadline) >= 0)
+        requests.delayed = false;
+    return requests.delayed;
+}
+
 void request_power_off(void)
 {
     requests.power_off = true;
+}
+
+bool power_off_pending(void)
+{
+    return requests.power_off;
+}
+
+void clear_power_off(void)
+{
+    requests.power_off = false;
 }
 
 void request_sleep_update(void)
@@ -55,28 +65,9 @@ void request_sleep_update(void)
     requests.sleep_changed = true;
 }
 
-void process_power_requests(void)
+bool take_sleep_update(void)
 {
-    if (requests.sleep_changed) {
-        requests.sleep_changed = false;
-        reset_inactivity();
-    }
-    if (requests.reboot) {
-        if (requests.delayed) {
-            if ((int32_t)(ticks() - requests.deadline) < 0)
-                return;
-            requests.delayed = false;
-        }
-        if (!settings_busy()) {
-            if (resume_pending())
-                remember_resume();
-            silence_outputs();
-            stop_effects();
-            board_reset();
-        }
-    }
-    if (requests.power_off && !send_depth(false)) {
-        requests.power_off = false;
-        begin_sleep(SLEEP_USER);
-    }
+    bool changed = requests.sleep_changed;
+    requests.sleep_changed = false;
+    return changed;
 }

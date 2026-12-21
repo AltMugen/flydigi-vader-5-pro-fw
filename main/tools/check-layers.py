@@ -104,7 +104,7 @@ APP_EDGES = [
     "system/local_edit.c -> profile",
     "system/local_edit.c -> protocol",
     "system/mode_switch.c -> display",
-    "system/reboot.c -> protocol",
+    "system/power_requests.c -> protocol",
     "system/record_reads.c -> profile",
     "system/scheduler.c -> display",
     "system/scheduler.c -> protocol",

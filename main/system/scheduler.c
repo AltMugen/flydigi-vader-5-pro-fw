@@ -22,7 +22,7 @@
 #include "system/link_watch.h"
 #include "system/pass_timing.h"
 #include "system/power_state.h"
-#include "system/reboot.h"
+#include "system/power_requests.h"
 #include "system/service_sequence.h"
 #include "system/settings.h"
 #include "system/shortcut_actions.h"
