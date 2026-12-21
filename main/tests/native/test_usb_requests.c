@@ -488,7 +488,14 @@ static void check_descriptors(void)
         assert(control_read(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x300 | i, 0x409, 8, data) >= 4);
         assert(!memcmp(data, hid_strings[i].data, 4));
     }
-    assert(!setup(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x305, 0x409, 255));
+    /* An unknown string stalls, also after a response that the host left with
+     * some of it still to come. */
+    static const uint8_t unknown[] = {5, 6, 0xee, 0xff};
+    for (unsigned i = 0; i < ARRAY_SIZE(unknown); ++i) {
+        assert(!setup(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x300 | unknown[i], 0x409, 255));
+        assert(setup(FROM_INTERFACE, USB_GET_DESCRIPTOR, 0x2200, 0, 102));
+        assert(!setup(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x300 | unknown[i], 0x409, 255));
+    }
     puts("Descriptors in parts passed");
 }
 
@@ -806,14 +813,6 @@ static void id_of_response(void)
     assert(report[0] == 3);
 }
 
-/* hid_get_string() sets no length for an unknown index, so what a response
- * cut off had left is sent, from the null pointer. */
-static void unknown_string_after_cut_off(void)
-{
-    assert(setup(FROM_INTERFACE, USB_GET_DESCRIPTOR, 0x2200, 0, 102));
-    assert(!setup(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x305, 0x409, 255));
-}
-
 /* need_zero is left as it was by a response longer than a packet that ends
  * inside one. No response of the loader sets it. */
 static void empty_packet_after_cut_off(void)
@@ -856,8 +855,6 @@ int main(void)
     check_cut_off();
     expected_failure("a short data packet is taken as a whole one", short_data_packet);
     expected_failure("a response carries the ID of another report", id_of_response);
-    expected_failure("an unknown string continues a response cut off",
-                     unknown_string_after_cut_off);
     expected_failure("an empty packet follows a response that needs none",
                      empty_packet_after_cut_off);
     if (sanitized())

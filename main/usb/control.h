@@ -139,7 +139,8 @@ static inline uint8_t recipient(void)
 /* Changes to the device that the standard requests and the class driver make.
  * usb_start_copy() makes copy the routine that supplies or takes the data of
  * the request, from offset 0, and calls copy(0), which gives the length
- * through usb_set_length(). */
+ * through usb_set_length(). A routine that gives none has nothing to send, and
+ * the request stalls. */
 void usb_start_copy(UsbCopy copy);
 void usb_set_length(uint16_t length);
 void usb_configure(uint8_t configuration);

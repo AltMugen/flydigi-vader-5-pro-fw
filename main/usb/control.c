@@ -393,6 +393,7 @@ void usb_start_copy(UsbCopy copy)
 {
     control.device.transfer.copy = copy;
     control.device.transfer.offset = 0;
+    control.device.transfer.remaining = 0;
     copy(0);
 }
 

@@ -470,3 +470,11 @@ None yet.
 - Image: `\(\(ok\) \(stall\) \({sent}{offset}00000000\) \({sent}[0-9a-f]{24}\)\)`
 - Commit: `the one that adds this entry`
 - Why: As DV-49, for a first byte that names no report. Neither loader acts on it; the factory one tells the host that all went well.
+
+### DV-55: an unknown string stalls after a response that broke off
+
+- Cases: `usb-string:left response; string (?:[5-9]|\d{2,}); get 1 length 9`
+- Reference: `\(\(left\) \(stopped, Invalid memory read \(UC_ERR_READ_UNMAPPED\)\)\)`
+- Image: `\(\(left\) \(stall\) \(0{18}\)\)`
+- Commit: `the one that adds this entry`
+- Why: The lookup of a string that does not exist gives no length, and the factory loader goes on with what the response before had left to send, from the address 0. The emulator has nothing there; the chip has the boot code. This image starts every request with nothing to send, so the request stalls, as it does in both images when no response broke off.

@@ -781,6 +781,19 @@ def check_directions(update):
                        .step(f"{name} {identity} the wrong way round", wrong).ask(POSITION, 9))
 
 
+def check_strings(update):
+    """String descriptors by index, right away and after a response of two
+    packets that the host left before the first."""
+    def left(host):
+        host.setup(0x81, 6, 0x2200, 0, 102)
+        return "left"
+    for index in (*range(8), 0xee, 0xff):
+        def string(host, index=index):
+            return host.control_in(0x80, 6, 0x300 | index, 255)
+        for script in (Script("usb-string"), Script("usb-string").step("left response", left)):
+            update.run(script.step(f"string {index}", string).ask(POSITION, 9))
+
+
 def suspend(host):
     host.bus(BUS_SUSPEND)
     host.bus(BUS_WAKEUP)
@@ -925,6 +938,7 @@ if __name__ == "__main__":
     check_get_lengths(update)
     check_identities(update)
     check_directions(update)
+    check_strings(update)
     check_broken_off(update)
     check_order(update)
     comparison.finish()
