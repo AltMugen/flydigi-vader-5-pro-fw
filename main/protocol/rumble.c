@@ -138,7 +138,8 @@ int timed_feedback(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *repl
     timed_motor(data);
     if (++rumble.timed_requests >= TRACED_TIMED) {
         rumble.timed_requests = 0;
-        trace_log("M57 d=%u", motor_playing());
+        /* d was whether a motor output was busy; none can be. */
+        trace_log("M57 d=%u", 0u);
     }
     return 0;
 }

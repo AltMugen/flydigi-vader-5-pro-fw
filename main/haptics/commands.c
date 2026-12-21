@@ -5,6 +5,7 @@
 #include "haptics/stats.h"
 #include "haptics/motor_stream.h"
 #include "haptics/units.h"
+#include <stdbool.h>
 #include <string.h>
 
 /* Command 0x53 as the host sends it. What parameters holds depends on the mode,
@@ -91,11 +92,4 @@ void timed_motor(const uint8_t *data)
     } else {
         count_motor_packet(false);
     }
-}
-
-/* The trace of command 0x57 prints it. No motor output can be busy, so it is
- * always false. */
-bool motor_playing(void)
-{
-    return false;
 }
