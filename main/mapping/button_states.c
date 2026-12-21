@@ -98,7 +98,7 @@ static bool update_gesture(const MappingConfig *config, const KeyFeatures *featu
             break;
         case FIRST_DOWN:
             if (down) {
-                /* This test uses a fixed threshold even if hold_ms differs. */
+                /* A fixed threshold: the hold_ms of the XMUL header is not read. */
                 if (features->long_press && time - button->since >= LONG_PRESS_MS) {
                     button->gesture = LONG_PRESS;
                     break;

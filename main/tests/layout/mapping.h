@@ -30,8 +30,12 @@ static inline void layout_mapping(void)
     OFFSET(MacroPlayer, active);
     OFFSET(MacroPlayer, held);
     OFFSET(MacroPlayer, owners);
-    OFFSET(MappingConfig, hold_ms);
+    OFFSET(MappingConfig, address);
+    OFFSET(MappingConfig, double_ms);
     OFFSET(MappingConfig, layer_count);
+    OFFSET(MappingConfig, layers);
+    OFFSET(MappingConfig, size);
+    OFFSET(MappingConfig, slot_count);
     OFFSET(MappingConfig, version);
     OFFSET(MappingLayer, actions);
     OFFSET(MappingLayer, activator_count);

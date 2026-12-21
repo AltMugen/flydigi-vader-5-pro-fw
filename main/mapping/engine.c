@@ -10,7 +10,7 @@
 #include <stdbool.h>
 
 /* What the engine runs with until a mapping is loaded. */
-enum { DEFAULT_VERSION = 5, DEFAULT_HOLD_MS = 300, DEFAULT_DOUBLE_MS = 200 };
+enum { DEFAULT_VERSION = 5, DEFAULT_DOUBLE_MS = 200 };
 
 /* What the engine works on. Only this file names it; every stage gets the
  * parts it needs as arguments. */
@@ -31,7 +31,6 @@ void engine_reset(void)
     runtime_init(&mapping_engine.runtime);
     memset(&mapping_engine.config, 0, sizeof mapping_engine.config);
     mapping_engine.config.version = DEFAULT_VERSION;
-    mapping_engine.config.hold_ms = DEFAULT_HOLD_MS;
     mapping_engine.config.double_ms = DEFAULT_DOUBLE_MS;
     mapping_engine.config.layer_count = 1;
     mapping_engine.config.slot_count = 1;

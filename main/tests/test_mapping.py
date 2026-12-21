@@ -146,7 +146,7 @@ def check_gestures(fw):
     key = 17
     state = runtime + key * field("ButtonState")
     bit = 1 << key
-    fw.cpu.mem_write(config + field("MappingConfig.hold_ms"), struct.pack("<HH", 600, 150))
+    fw.cpu.mem_write(config + field("MappingConfig.double_ms"), struct.pack("<H", 150))
     fw.cpu.mem_write(layer + field("MappingLayer.mapped"), struct.pack("<I", bit))
     fw.cpu.mem_write(layer + field("MappingLayer.keys") + key, b"\x34")  # Gestures, long and double press
 
@@ -413,7 +413,10 @@ def check_engine(fw):
     fw.call(sym("engine_reset"), limit=8000)
     assert calls == [("clear", layer), "curves"] * 2
     assert fw.cpu.mem_read(runtime + field("MappingRuntime.time"), 4) == bytes(4)
-    assert struct.unpack_from("<IB3xHH4xB", fw.cpu.mem_read(config, 48), 4) == (5, 1, 300, 200, 1)
+    def config_field(name, size):
+        return int.from_bytes(fw.cpu.mem_read(config + field(f"MappingConfig.{name}"), size), "little")
+    assert (config_field("version", 4), config_field("slot_count", 1), config_field("double_ms", 2),
+            config_field("layer_count", 1)) == (5, 1, 200, 1)
     for data, size, expected in [(0, 20, 2), (BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
         assert fw.call(sym("engine_load"), data, size) == expected
     assert set(parts) == {(runtime, config, layer)}
@@ -1100,9 +1103,14 @@ def check_load_mapping(fw):
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
         assert reset == [(runtime, config, 0, 0)]
-        expected = header[:20] + struct.pack("<B3x6I", 2, BUFFER, len(data),
-                                             BUFFER + 28, BUFFER + 28 + len(first), 0, 0)
-        assert read(config, 48) == expected
+        # What the engine keeps of the header: options, hold_ms (310) and
+        # policy are not kept.
+        kept = [("version", "<I", version), ("slot_count", "<B", 1), ("double_ms", "<H", 420),
+                ("layer_count", "<B", 2), ("address", "<I", BUFFER), ("size", "<I", len(data)),
+                ("layers", "<4I", (BUFFER + 28, BUFFER + 28 + len(first), 0, 0))]
+        for name, layout, value in kept:
+            got = struct.unpack(layout, read(config + field(f"MappingConfig.{name}"), struct.calcsize(layout)))
+            assert got == (value if isinstance(value, tuple) else (value,))
         # Reloading a different layer must discard the expanded keys and macros.
         padded = action.ljust(4, b"\0")
         assert read(layer, 6) == struct.pack("<BBHH", 0, 0, 1, 1)

@@ -291,13 +291,9 @@ bool select_layer(const MappingConfig *config, MappingLayer *layer, uint8_t id)
 static void read_header(MappingConfig *config, const CheckedMapping *mapping)
 {
     const XmulHeader *header = (const XmulHeader *)mapping->data;
-    memcpy(config->magic, header->magic, sizeof config->magic);
     config->version = mapping->version;
     config->slot_count = header->slot_count;
-    memcpy(config->options, header->options, sizeof config->options);
-    config->hold_ms = header->hold_ms;
     config->double_ms = header->double_ms;
-    memcpy(config->policy, header->policy, sizeof config->policy);
     config->layer_count = mapping->layer_count ? mapping->layer_count : 1;
     config->address = (uintptr_t)mapping->data;
     config->size = mapping->end;

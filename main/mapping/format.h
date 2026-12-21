@@ -45,7 +45,7 @@ typedef enum {
 } XmulError;
 
 /* The global header and the header of the first slot, as the blob stores
- * them. */
+ * them. The firmware does not act on options, hold_ms or policy. */
 typedef struct __attribute__((packed)) {
     uint8_t magic[4];
     uint8_t version;         /* XMUL_FIRST_VERSION to XMUL_LAST_VERSION */
