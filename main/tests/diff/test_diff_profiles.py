@@ -79,6 +79,9 @@ def activator(version, source, bindings):
     return bytes([source, len(bindings), 0, 0]) + body
 
 
+PRESS, RELEASE = 0, 1  # the events of a macro's step
+
+
 def macro(version, ident, steps, mode=0, interval=0):
     """A macro and its steps, each (event, action bytes, time)."""
     body = b"".join(bytes([event]) + act + struct.pack("<H", time) for event, act, time in steps)
@@ -427,6 +430,32 @@ def check_macros(pair, comparison):
             check_load(pair, comparison, f"v{v} macro id {ident}", one_layer(v, keys, macros))
 
 
+def check_macro_stop(pair, comparison):
+    """A macro that presses a button and a key, in each of its four modes,
+    let go before its last step and after it, then a rest.
+
+    The curve of the right trigger starts above zero, so the rest shows
+    whether the engine still looks at it: a frame it skips is all zeros, any
+    other gives the trigger the start of its curve. In both images a macro of
+    mode 0 that is let go before its end keeps the frames from being skipped
+    until the next macro starts."""
+    idle = frame_input()
+    curve = record(CURVE_RT, [0, 50, 255, 255, 0, 0, 0, 0, 0, 0, 0])
+    for v in VERSIONS:
+        steps = [(PRESS, action(v, BUTTON, 2), 0), (PRESS, action(v, KEY, 5), 10),
+                 (RELEASE, action(v, BUTTON, 2), 30), (RELEASE, action(v, KEY, 5), 50)]
+        for mode in range(4):
+            for when in (ON_HOLD, ON_PRESS, ON_TOGGLE):
+                keys = [activator(v, 0, [(when, action(v, MACRO, 1))])]
+                body = layer(v, 0, keys, [macro(v, 1, steps, mode, interval=20)])
+                blob = header(v, 1) + body + curve + record(END_MAPPING, [])
+                for held in (1, 3, 6, 9):
+                    once = [frame_input(1)] * held + [idle] * 12
+                    run = [idle, frame_input(rt=1023), idle] + once + once
+                    check_load(pair, comparison, f"v{v} macro mode {mode} on {when} held {held}",
+                               blob, run)
+
+
 def check_zones(pair, comparison):
     """Trigger and stick zones, from version 7, with every count and flag at
     and past its limits."""
@@ -656,7 +685,7 @@ def check_records(pair, comparison):
 if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("Profiles")
-    for check in (check_versions, check_keys, check_macros, check_zones, check_layers,
-                  check_high_version, check_truncated, check_damaged, check_records):
+    for check in (check_versions, check_keys, check_macros, check_macro_stop, check_zones,
+                  check_layers, check_high_version, check_truncated, check_damaged, check_records):
         check(pair, comparison)
     comparison.finish()
