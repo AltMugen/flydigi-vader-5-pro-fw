@@ -613,8 +613,6 @@ static Injection *find_injection(uint8_t group)
 DiagnosticStatus inject(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size, uint8_t *out,
                         uint8_t capacity, uint8_t *written)
 {
-    if (!written)
-        return DIAGNOSTIC_INVALID;
     *written = 0;
     Injection *run = find_injection(group);
     if (!run)

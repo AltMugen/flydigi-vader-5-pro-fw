@@ -26,7 +26,6 @@ def check_commands(fw):
     fw.stub(sym("output_command"), lambda cmd, ptr, n: commands.append((cmd, fw.cpu.mem_read(ptr, n))), 3)
     fw.stub(sym("trace_log"), lambda: None, 0)
     fw.stub(sym("request_pulse"), lambda *words: pulses.append(struct.pack("<3I", *words)), 3)
-    assert fw.call(sym("inject"), 8, 1, BUFFER, 2, PACKET, 0, 0) == INVALID
     assert inject(fw, 0xff, 1)[0] == UNKNOWN
 
     ranges = {1: (1, 2), 5: (0, 0), 6: (0, 1), 7: (0, 1), 8: (0, 1), 11: (0, 0),

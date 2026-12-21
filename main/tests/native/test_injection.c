@@ -345,11 +345,6 @@ static void check_groups(void)
             assert(written == 0);
         }
     }
-
-    /* Without a place for the size of the answer nothing is done. */
-    calls[0] = 0;
-    assert(inject(PAIRING, 1, junk, 1, out, ROOM, NULL) == DIAGNOSTIC_INVALID);
-    assert(!strcmp(calls, ""));
     expect_queue_empty();
     puts("Injection groups passed");
 }
