@@ -37,7 +37,6 @@ typedef struct {
      * none, or UINT8_MAX before the first look at the sticks. */
     uint8_t direction;
     uint32_t held_ms; /* how long the pair or the direction has been held */
-    uint16_t gap_ms;  /* how long the target has been let go */
     bool applied;     /* the hold was reported; wait for the release */
 } RemapGesture;
 

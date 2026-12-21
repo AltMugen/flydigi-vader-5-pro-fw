@@ -6,7 +6,6 @@
 
 enum {
     HOLD_MS = 1500,
-    GAP_MS = 80,
     NO_KEY = UINT8_MAX, /* in place of a key of a local mapping */
 };
 
@@ -108,18 +107,6 @@ void remap_init(void)
     remap.gesture = idle_gesture;
 }
 
-static bool in_grace_period(const Buttons *buttons, uint8_t *from, uint32_t elapsed)
-{
-    if (remap.gesture.target != NO_KEY && extra_button(buttons, from) &&
-        *from == remap.gesture.source) {
-        if ((uint32_t)remap.gesture.gap_ms + elapsed <= UINT16_MAX) {
-            remap.gesture.gap_ms += elapsed;
-            return remap.gesture.gap_ms <= GAP_MS;
-        }
-    }
-    return false;
-}
-
 static Direction stick_direction(int16_t x, int16_t y)
 {
     uint16_t ax = abs16(x);
@@ -162,14 +149,12 @@ static inline void begin_hold(uint8_t from, uint8_t to, RemapSink sink)
     remap.gesture.source = from;
     remap.gesture.target = to;
     remap.gesture.held_ms = 0;
-    remap.gesture.gap_ms = 0;
     remap.gesture.applied = false;
     report(sink, REMAP_HOLD, from, to);
 }
 
 static void continue_hold(uint8_t from, uint8_t to, int elapsed, RemapSink sink)
 {
-    remap.gesture.gap_ms = 0;
     if (!remap.gesture.applied) {
         remap.gesture.held_ms += elapsed;
         if (remap.gesture.held_ms >= HOLD_MS)
@@ -261,10 +246,6 @@ static bool remap_single(const Buttons *buttons, const int16_t sticks[4], bool v
         hold_buttons(from, to, elapsed, sink);
         return true;
     }
-    /* Never true: it needs the lone extra button that was just ruled out.
-     * Kept from the factory image, unused. */
-    if (in_grace_period(buttons, &from, elapsed))
-        return true;
     remap_init();
     return false;
 }

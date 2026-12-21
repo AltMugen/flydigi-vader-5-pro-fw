@@ -24,13 +24,27 @@ def check_masks(fw):
     for name in ("gesture.source", "gesture.target", "gesture.candidate", "gesture.direction",
                  "ignored"):
         assert fw.cpu.mem_read(sym("remap") + field("RemapState." + name), 1) == b"\xff"
+    # With local mapping off, Mode and exactly one extra button are reported
+    # as ignored, under the key of that button; the standard buttons held
+    # with them do not count. A RemapEvent is kind, from, to in a byte each
+    # (short enums).
+    mode = 1 << 25
+    ignored = []
+    fw.stub(sym("on_remap"), lambda event: ignored.append(bytes(fw.cpu.mem_read(event, 3))), 1)
+
+    def step(mask):
+        fw.cpu.mem_write(BUFFER, struct.pack("<I", mask))
+        return fw.call(sym("remap_update"), BUFFER, 0, 0, 1, 0, sym("on_remap") | 1, limit=5000)
+
     for mask in range(256):
-        fw.cpu.mem_write(BUFFER, struct.pack("<I", (mask << 16) | 0xffff))
-        result = fw.call(sym("extra_button"), BUFFER, BUFFER + 4)
+        assert step(0) == 0
+        ignored.clear()
+        assert step(mode | (mask << 16) | 0xffff) == 0
         if mask.bit_count() == 1:
-            assert result == 1 and fw.cpu.mem_read(BUFFER + 4, 1)[0] == mask.bit_length() + 13
+            key = mask.bit_length() + 13
+            assert ignored == [bytes((0, key, key))]
         else:
-            assert result == 0
+            assert ignored == []
     print("41 shortcut masks and 256 combinations of extra buttons passed")
 
 
