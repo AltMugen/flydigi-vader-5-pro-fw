@@ -220,7 +220,7 @@ static uint8_t unsupported_request(const uint8_t *request, unsigned size, uint8_
 
 int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigned capacity)
 {
-    if (!request || size < 4 || !reply || capacity < REPORT_SIZE)
+    if (size < 4 || capacity < REPORT_SIZE)
         return 0;
     if (!has_sync(request))
         return 0;

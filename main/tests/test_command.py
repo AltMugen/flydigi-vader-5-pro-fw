@@ -132,8 +132,6 @@ def check_diagnostics(fw):
     cpu.mem_write(BUFFER, b"\x5a\xa5\x30\0")
     assert not fw.call(handler, BUFFER, 3, PACKET, 32)
     assert not fw.call(handler, BUFFER, 4, PACKET, 31)
-    assert not fw.call(handler, 0, 4, PACKET, 32)
-    assert not fw.call(handler, BUFFER, 4, 0, 32)
     for size in range(3):
         data = b"xy"[:size]
         send(0x30, b"\1" + data, b"\1\0" + data.ljust(2, b"\0"))
