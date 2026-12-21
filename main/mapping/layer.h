@@ -101,9 +101,6 @@ typedef struct {
     uint16_t activator_count, macro_count;
     uint8_t shift_key;
     uint32_t mapped, consumed;
-    /* Kept from the factory image, unused: the loader fills these key masks
-     * and nothing reads them. KeyFeatures carries the same per key. */
-    uint32_t hold, edge, gesture, toggle, special;
     uint32_t actions;
     union {
         uint8_t features;

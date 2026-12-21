@@ -65,24 +65,21 @@ static bool read_stick(StickZones *stick, const StickSection *section, unsigned 
     return true;
 }
 
-static void mark_event(MappingLayer *layer, uint8_t when, uint8_t source, uint32_t bit)
+static void mark_event(MappingLayer *layer, uint8_t when, uint8_t source)
 {
     switch (when) {
         case ON_HOLD:
-            layer->hold |= bit;
             layer->features |= FEATURE_KEYS;
             layer->keys[source].hold = 1;
             break;
         case ON_PRESS:
         case ON_RELEASE:
-            layer->edge |= bit;
             layer->features |= FEATURE_KEYS;
             layer->keys[source].edge = 1;
             break;
         case ON_TAP:
         case ON_LONG_PRESS:
         case ON_DOUBLE_PRESS:
-            layer->gesture |= bit;
             layer->features |= FEATURE_KEYS | FEATURE_GESTURES;
             layer->keys[source].gesture = 1;
             if (when == ON_LONG_PRESS)
@@ -91,7 +88,6 @@ static void mark_event(MappingLayer *layer, uint8_t when, uint8_t source, uint32
                 layer->keys[source].double_press = 1;
             break;
         case ON_TOGGLE:
-            layer->toggle |= bit;
             layer->features |= FEATURE_KEYS;
             layer->keys[source].toggle = 1;
             break;
@@ -127,37 +123,8 @@ static void reset_index(MappingLayer *layer)
     memset(layer->keys, 0, sizeof layer->keys);
     memset(layer->triggers, 0, sizeof layer->triggers);
     memset(layer->sticks, 0, sizeof layer->sticks);
-
-    layer->hold = 0;
-    layer->edge = 0;
-    layer->gesture = 0;
-    layer->toggle = 0;
-    layer->special = 0;
     layer->actions = 0;
     layer->features = 0;
-}
-
-static bool has_special_action(const Action *action)
-{
-    switch (action->type) {
-        case ACTION_KEY:
-        case ACTION_MOUSE:
-        case ACTION_MEDIA:
-        case ACTION_TURBO:
-        case ACTION_SHIFT:
-        case ACTION_LAYER:
-        case ACTION_MACRO:
-        case ACTION_MOVE:
-        case ACTION_SCROLL:
-        case ACTION_LEFT_STICK:
-        case ACTION_RIGHT_STICK:
-        case ACTION_LEFT_TRIGGER:
-        case ACTION_RIGHT_TRIGGER:
-        case ACTION_MOTION:
-            return true;
-        default:
-            return false;
-    }
 }
 
 static void index_key(MappingLayer *layer, const Activator *key)
@@ -168,9 +135,7 @@ static void index_key(MappingLayer *layer, const Activator *key)
     for (uint8_t i = 0; i < key->count; ++i) {
         const BindingAction *binding = &key->bindings[i];
         index_layer(layer, &binding->action);
-        if (has_special_action(&binding->action))
-            layer->special |= bit;
-        mark_event(layer, binding->when, source, bit);
+        mark_event(layer, binding->when, source);
     }
 }
 
