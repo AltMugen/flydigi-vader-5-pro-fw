@@ -486,3 +486,19 @@ None yet.
 - Image: `\(\(ok\) \(010001000000000000\)\)`
 - Commit: `the one that adds this entry`
 - Why: The factory loader learns the packet size from its first response, so until then it takes a data packet for one of no bytes: the report is lost and the host is told that all went well. This image sets the size for every request. Any host reads the descriptors first.
+
+### DV-57: a chunk at an odd offset is refused
+
+- Cases: `usb-write:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; write [1-9]\d* at (?P<to>[0-9a-f]{7}[13579bdf]) [0-9a-f]+; position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(stopped, bus error \(bus error {to}\)\)\)`
+- Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
+- Commit: `the one that adds this entry`
+- Why: The flash takes halfwords at even addresses. The factory loader tries an odd one, which is a bus error on an STM32F1 and ends in the fault handler; what this controller does was not tried. At the last byte of the slot the halfword would reach past the slot as well. This image programs nothing and keeps the offset. The flasher sends chunks of 60 bytes from offset 0, and only the last one can have an odd size.
+
+### DV-58: a chunk after one of an odd size is refused
+
+- Cases: `usb-write:at [0-9a-f]{8}=(?P<first>[0-9a-f]{8}); write \d*[13579] at (?P=first) (?P<data>[0-9a-f]+); write \d+ at (?P<to>[0-9a-f]{7}[13579bdf]) [0-9a-f]+; position [0-9a-f]{8}; at [0-9a-f]{8}=(?P=first); read (?P=first)`
+- Reference: `\(\(ok\) \(ok \(write {first} {data}\)\) \(stopped, bus error \(bus error {to}\)\)\)`
+- Image: `\(\(ok\) \(ok \(write {first} {data}\)\) \(ok\) \(02[0-9a-f]{8}00000000\) \(ok\) \(013c00{data}(?:ff)*\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-57: a chunk of an odd size leaves the offset odd, and the host has to set it before it writes on.

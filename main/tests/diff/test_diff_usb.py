@@ -600,7 +600,7 @@ def check_erase(update):
 def check_write(update):
     """Every offset with every kind of chunk size a report can carry, over
     erased flash, then the offset the loader is left at. An odd size takes a
-    whole last halfword, and an odd offset is a bus error in both images.
+    whole last halfword, and an odd offset is a bus error in the reference.
     Then a write over flash that is not erased."""
     rng = generator("usb write")
     offsets = INSIDE + OUTSIDE + (SLOT - 62, SLOT - 60, SLOT - 58, SLOT - 4)
@@ -872,8 +872,9 @@ def check_order(update):
     differently, so that every one of them has to agree to the end. Those
     inputs are among the fixed cases of the other checks, where divergences.md
     has both answers: a report that came whole but for its status packet,
-    followed by a request without data, is in check_broken_off(), and a read
-    of more than one packet in check_get_lengths()."""
+    followed by a request without data, is in check_broken_off(), a read of
+    more than one packet in check_get_lengths(), and a chunk after one of an
+    odd size in check_write()."""
     rng = generator("usb order")
     data = rng.randbytes(60)
     update.run(Script("usb-order").write(data).position().stored())
@@ -906,7 +907,10 @@ def check_order(update):
             elif choice < 0.35:
                 script.erase(rng.choice((0, 1, 60, 0x1000, rng.randrange(0x4000))))
             elif choice < 0.6:
-                script.write(rng.randbytes(rng.choice((60, 60, 60, 2, 1, rng.randrange(61)))))
+                size = rng.choice((60, 60, 60, 2, 1, rng.randrange(61)))
+                script.write(rng.randbytes(size))
+                if size % 2:
+                    script.at(2 * rng.randrange(0x18000))
             elif choice < 0.75:
                 script.read(length=rng.choice((REPORT, PACKET, 61)))
             elif choice < 0.8:

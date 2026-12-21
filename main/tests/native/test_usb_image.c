@@ -221,12 +221,20 @@ static void odd_source(void)
 }
 
 /* The flash cannot program a halfword at an odd address. At the last byte of
- * the slot that halfword also reaches past the slot. */
-static void odd_offset(void)
+ * the slot that halfword would also reach past the slot. */
+static void check_odd_offset(void)
 {
-    static const uint16_t data = 0x5a5a;
-    assert(!image_write(IMAGE_SPARE, length_of(IMAGE_SPARE) - 1, (const uint8_t *)&data, 1));
+    static const uint8_t data[64];
+    for (ImageSlot slot = 0; slot < ARRAY_SIZE(image_regions); ++slot) {
+        uint32_t length = length_of(slot);
+        const uint32_t odd[] = {1, 3, PAGE - 1, PAGE + 1, length - 61, length - 3, length - 1};
+        for (unsigned i = 0; i < ARRAY_SIZE(odd); ++i) {
+            for (uint32_t size = 0; size <= 60; ++size)
+                assert(!image_write(slot, odd[i], data, size));
+        }
+    }
     flash_check("");
+    puts("Writes to odd offsets passed");
 }
 
 int main(void)
@@ -236,11 +244,11 @@ int main(void)
     check_refused();
     check_metadata();
     check_write();
+    check_odd_offset();
     check_erase();
     check_timeouts();
     /* Without the sanitizers the host reads the halfword as the chip does. */
     if (sanitized())
         expected_failure("image_write() reads halfwords from an odd address", odd_source);
-    expected_failure("image_write() takes an odd offset", odd_offset);
     return 0;
 }

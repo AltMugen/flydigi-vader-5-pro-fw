@@ -674,6 +674,18 @@ static void check_chunk_sizes(void)
     flash_check(" unlock ready program:1 lock");
     assert(position() == 0x102);
 
+    /* An odd size is for the end of an image. The offset after it is odd, and
+     * nothing is written there until the host sets another. */
+    send_chunk(CHUNK - 1, chunk);
+    memcpy(flash_expected(SLOT + 0x102), chunk, CHUNK);
+    flash_check(" unlock ready program:30 lock");
+    assert(position() == 0x102 + CHUNK - 1);
+    send_chunk(CHUNK, chunk);
+    send_chunk(1, chunk);
+    flash_check("");
+    assert(position() == 0x102 + CHUNK - 1);
+    send_position(0x102);
+
     /* Sent again without a new position, a chunk goes after the first one. */
     for (unsigned i = 0; i < 2; ++i) {
         send_chunk(CHUNK, chunk);

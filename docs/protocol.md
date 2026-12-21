@@ -216,7 +216,7 @@ are little-endian. The code is in
 | Report | Bytes after the ID | Set | Get |
 | --- | --- | --- | --- |
 | 1 | 8 | Offset into the spare slot, 32 bits | The offset, and a byte that is 1 while flash is written |
-| 2 | 62 | A 16-bit size of at most 60, then the bytes to write at the offset | 60, then the next 60 bytes of the slot |
+| 2 | 62 | A 16-bit size of at most 60, then the bytes to write at the offset, which must be even | 60, then the next 60 bytes of the slot |
 | 3 | 12 | The activation record | The stored record |
 | 4 | 4 | Erase this many bytes from the offset on | |
 | 5 | 4 | Restart the controller | |

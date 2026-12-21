@@ -82,7 +82,9 @@ static bool begin_write(void)
 
 bool image_write(ImageSlot slot, uint32_t offset, const uint8_t *source, uint32_t size)
 {
-    if (!image_contains(slot, offset, size))
+    /* The flash takes halfwords at even addresses and nothing else. An odd size
+     * is fine: the last halfword then brings the byte after the data along. */
+    if (offset % 2 || !image_contains(slot, offset, size))
         return false;
     uint32_t address = image_regions[slot]->start + offset;
     bool done = false;
