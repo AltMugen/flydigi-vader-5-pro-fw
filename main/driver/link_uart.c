@@ -10,11 +10,13 @@
 #include <string.h>
 
 /* rx is what the DMA channel fills between two idle lines; the interrupt
- * reads it and clears it. on_receive is set once, when the app starts. The
- * transport test writes to rx as the first field. */
+ * reads it and clears it. on_receive is set once, when the app starts. tx is
+ * the frame that the other channel sends; uart3_write() writes it while that
+ * channel is off. The transport test writes to rx as the first field. */
 static struct {
     uint8_t rx[100];
     LinkReceiveCallback on_receive;
+    uint8_t tx[REPORT_SIZE];
 } link;
 
 static inline void restart_rx(void)
@@ -68,13 +70,15 @@ void uart3_init(uint32_t baud)
     restart_rx();
 }
 
-/* USART3 always transmits one complete report, independent of size. */
+/* USART3 always transmits one complete report, independent of size. The DMA
+ * channel reads the copy in link.tx, and only while it is enabled. */
 void uart3_write(const uint8_t *bytes, uint16_t size, void (*callback)(void))
 {
     DMA_Cmd(DMA1_Channel2, DISABLE);
+    memcpy(link.tx, bytes, sizeof link.tx);
     DMA_ClearFlag(DMA1_FLAG_TC2);
     DMA1_Channel2->CNDTR = REPORT_SIZE;
-    DMA1_Channel2->CMAR = (uint32_t)bytes;
+    DMA1_Channel2->CMAR = (uint32_t)link.tx;
     DMA_Cmd(DMA1_Channel2, ENABLE);
     if (callback)
         callback();

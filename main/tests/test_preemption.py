@@ -31,10 +31,8 @@ DOCK_LIGHTS, DOCK_CONNECTION = 1, 2
 totals = dict(sweeps=0, instructions=0, runs=0, masked=0, skipped=0)
 
 
-def report(name, sweeps, known=None):
-    """Prints a line for a group of sweeps. known = (reason, expected) marks a
-    group that fails, only with outcomes that expected() accepts: when it no
-    longer fails, the mark has to go."""
+def report(name, sweeps):
+    """Prints a line for a group of sweeps."""
     violations = []
     for sweep in sweeps:
         totals["sweeps"] += 1
@@ -42,16 +40,6 @@ def report(name, sweeps, known=None):
             totals[key] += getattr(sweep, key)
         violations += sweep.violations
     runs = sum(sweep.runs for sweep in sweeps)
-    if known:
-        reason, expected = known
-        assert violations, f"{name}: passes now, so drop its mark: {reason}"
-        strange = [violation for violation in violations if not expected(violation[1])]
-        assert not strange, (name, strange[0])
-        places = list(dict.fromkeys(place for place, _ in violations))
-        more = f" and {len(places) - 3} more places" if len(places) > 3 else ""
-        print(f"{name}: {len(violations)} of {runs} runs fail as known, before "
-              f"{', '.join(places[:3])}{more}: {reason}")
-        return
     if violations:
         place, value = violations[0]
         raise AssertionError(f"{name}: {len(violations)} of {runs} runs fail, first before "
@@ -190,30 +178,37 @@ def transport(fw):
 
 
 def outgoing(fw):
-    # The DMA channel reads a frame from its queue slot for the 213 us that 32
-    # bytes take at 1.5 Mbit/s, while the loop has freed the slot already.
-    # Here the "interrupt" is the channel getting to the bytes. The firmware
-    # relies on time alone: transport_update() starts a transfer late in a
-    # pass and the next replies are queued in the pass after it.
+    # The DMA channel reads a frame for the 213 us that 32 bytes take at
+    # 1.5 Mbit/s, while the loop goes on. Here the "interrupt" is the channel
+    # getting to the bytes, at any time while it is enabled.
     start_serial(fw)
     replies = [link_frame(0x31, i) for i in range(1, QUEUE_SIZE + 2)]
-    channel = Interrupt(raise_=lambda: fw.log.append(dma_source(fw)))
 
-    def sweep(queued):
+    def read():
+        enabled = fw.cpu.mem_read(LINK_TX, 1)[0] & 1
+        fw.log.append(dma_source(fw) if enabled else None)
+
+    def sweep(function, queued, allowed):
         fw.call(sym("transport_init"))
         for frame in replies[:queued]:
             fw.cpu.mem_write(PACKET, frame)
             fw.call(sym("send_reply"), PACKET)
         fw.call(sym("transport_update"))
+        assert dma_source(fw) == replies[0]
         fw.log.clear()
         fw.cpu.mem_write(PACKET, replies[-1])
-        return fw.sweep(sym("send_reply"), (PACKET,), [channel],
-                        lambda result: fw.log[0], allowed=[replies[0]])
+        return fw.sweep(sym(function), (PACKET,), [Interrupt(raise_=read)],
+                        lambda result: fw.log[0], allowed=allowed)
 
-    report("send_reply() while a frame goes out",
-           [sweep(queued) for queued in range(1, QUEUE_SIZE)])
-    report("send_reply() while a frame goes out of a queue that was full", [sweep(QUEUE_SIZE)],
-           known=("the slot of a frame is free as soon as its transfer starts", lambda out: True))
+    # The queue may be full, and then the new reply takes the slot of the
+    # frame that goes out.
+    for function in ("send_reply", "send_report", "send_priority"):
+        report(f"{function}() while a frame goes out",
+               [sweep(function, queued, [replies[0]]) for queued in range(1, QUEUE_SIZE + 1)])
+    # The next transfer stops the channel before it changes what that reads.
+    report("transport_update() while a frame goes out",
+           [sweep("transport_update", queued, [replies[0], None, replies[1]])
+            for queued in range(2, QUEUE_SIZE + 1)])
 
 
 def queue(fw):

@@ -230,10 +230,15 @@ def check_uart(fw):
         assert cpu.mem_read(0x40020034, 4) == struct.pack("<I", 100)
         received.clear()
 
+    # The DMA channel sends a copy, which the caller's next frame leaves alone.
     for size in (1, 32, 100):
+        frame = bytes([size]) + bytes(range(31))
+        cpu.mem_write(PACKET, frame)
         fw.call(sym("uart3_write"), PACKET, size, 0)
+        cpu.mem_write(PACKET, bytes(32))
         assert cpu.mem_read(0x40020020, 4) == struct.pack("<I", 32)
-        assert cpu.mem_read(0x40020028, 4) == struct.pack("<I", PACKET)
+        source, = struct.unpack("<I", cpu.mem_read(0x40020028, 4))
+        assert cpu.mem_read(source, 32) == frame
     print("USART1 length checks and USART3 fixed-size DMA transfers passed")
 
 

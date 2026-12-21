@@ -16,7 +16,8 @@ static Packet priority_buffer[QUEUE_SIZE];
 static Packet rx_buffer[QUEUE_SIZE];
 
 /* Frames from the radio chip, pushed by receive_frame(), and the two queues
- * of frames for it, of which transport_update() sends one frame per call.
+ * of frames for it, of which transport_update() sends one frame per call. The
+ * driver copies that frame, so its slot is free again at once.
  * receive_frame() runs in the serial interrupt and the loop pops rx_queue:
  * the interrupt fills only a free slot, and the loop frees a slot only after
  * it has copied the frame out. */
