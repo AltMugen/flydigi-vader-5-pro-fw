@@ -161,8 +161,10 @@ typedef struct __attribute__((packed)) {
 
 _Static_assert(sizeof(RadioCommandArgs) == 2, "radio command injection");
 
-/* Carries out a command of the radio chip. The two that change the mode and
- * the records are taken only in a dry run. */
+/* Carries out a command of the radio chip as if the chip had sent it.
+ * RADIO_CMD_MODE and RADIO_CMD_RESET are refused unless a dry run is on,
+ * which then only traces them. The others pass in either case; what a dry
+ * run holds back of them is listed at RadioCommands.dry. */
 static DiagnosticStatus radio_command(const DiagnosticCall *call)
 {
     const RadioCommandArgs *args = (const RadioCommandArgs *)call->data;
