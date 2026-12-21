@@ -39,9 +39,6 @@ static inline int shift_axis(uint8_t travel, int scale, int offset)
 
 RAM_CODE inline void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
 {
-    if (!x || !y)
-        return;
-
     int dx = shift_axis(travel, 128, -2);
     int dy = shift_axis(travel, -294, 16);
     /* The horizontal correction is never negative, so only the lower end can
@@ -53,9 +50,6 @@ RAM_CODE inline void compensate_left(uint8_t travel, int16_t *x, int16_t *y)
 
 RAM_CODE inline void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
 {
-    if (!x || !y)
-        return;
-
     int dx = shift_axis(travel, -28, 1);
     int dy = shift_axis(travel, -27, -1);
     *x = clamp_axis(*x - dx);
@@ -64,8 +58,6 @@ RAM_CODE inline void compensate_right(uint8_t travel, int16_t *x, int16_t *y)
 
 RAM_CODE void compensate_sticks(uint8_t left, uint8_t right, int16_t *axes)
 {
-    if (!axes)
-        return;
     compensate_left(left, &axes[AXIS_LX], &axes[AXIS_LY]);
     compensate_right(right, &axes[AXIS_RX], &axes[AXIS_RY]);
 }

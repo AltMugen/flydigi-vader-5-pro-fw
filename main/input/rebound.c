@@ -400,8 +400,7 @@ static inline int32_t measure_speed(const ReboundStick *stick, const Sample *sam
 
 void rebound_init(Rebound *rebound)
 {
-    if (rebound)
-        memset(rebound, 0, sizeof *rebound);
+    memset(rebound, 0, sizeof *rebound);
 }
 
 RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y, const char *label,
@@ -443,8 +442,6 @@ RAM_CODE void rebound_filter(ReboundStick *stick, int16_t *out_x, int16_t *out_y
 
 RAM_CODE void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms)
 {
-    if (!rebound || !axes)
-        return;
     rebound_filter(&rebound->stick[LEFT], &axes[AXIS_LX], &axes[AXIS_LY], left_label, ms);
     rebound_filter(&rebound->stick[RIGHT], &axes[AXIS_RX], &axes[AXIS_RY], right_label, ms);
 }

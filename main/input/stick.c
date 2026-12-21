@@ -31,7 +31,7 @@ static inline int32_t magnitude_between(int32_t a, int32_t b)
 
 bool stick_near_center(const StickCalibration *cal, unsigned axis, int32_t value)
 {
-    if (cal && axis != STICK_AXES) {
+    if (axis != STICK_AXES) {
         int32_t range = magnitude_between(cal->limits.maximum[axis], cal->limits.minimum[axis]);
         int32_t radius = range * 5 >> 5;
         if (radius <= 0)
@@ -44,8 +44,6 @@ bool stick_near_center(const StickCalibration *cal, unsigned axis, int32_t value
 
 void stick_init(StickCalibration *cal)
 {
-    if (!cal)
-        return;
     memset(cal, 0, sizeof *cal);
     cal->tracker.window = 2500;
     cal->tracker.tolerance = 80;
@@ -71,8 +69,6 @@ void stick_init(StickCalibration *cal)
 void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *maximum,
                 const int32_t *center, uint8_t mask)
 {
-    if (!cal || !minimum || !maximum || !center)
-        return;
     for (int i = 0; i < STICK_AXES; ++i) {
         if (mask & (uint8_t)(1 << i)) {
             cal->limits.minimum[i] = minimum[i];
@@ -87,8 +83,6 @@ void stick_load(StickCalibration *cal, const int32_t *minimum, const int32_t *ma
 
 void stick_begin(StickCalibration *cal)
 {
-    if (!cal)
-        return;
     cal->run.active = true;
     for (unsigned i = 0; i < STICK_AXES; ++i) {
         cal->run.low[i] = INT32_MAX;
@@ -101,8 +95,6 @@ void stick_begin(StickCalibration *cal)
 
 void stick_finish(StickCalibration *cal)
 {
-    if (!cal)
-        return;
     for (unsigned i = 0; i < STICK_AXES; ++i) {
         int32_t low = cal->run.low[i], high = cal->run.high[i];
         if (low <= high) {
@@ -123,7 +115,7 @@ void stick_finish(StickCalibration *cal)
 
 void stick_cancel(StickCalibration *cal)
 {
-    if (!cal || !cal->run.active)
+    if (!cal->run.active)
         return;
     memcpy(cal->limits.center, cal->run.saved, sizeof cal->limits.center);
     cal->run.active = false;
@@ -137,8 +129,6 @@ const StickRun *stick_run(const StickCalibration *cal)
 
 void stick_auto_center(StickCalibration *cal, bool enabled)
 {
-    if (!cal)
-        return;
     if (cal->tracker.auto_center != enabled) {
         reset_windows(&cal->tracker);
         cal->tracker.auto_center = enabled;
@@ -147,8 +137,6 @@ void stick_auto_center(StickCalibration *cal, bool enabled)
 
 void stick_center_mask(StickCalibration *cal, uint8_t mask)
 {
-    if (!cal)
-        return;
     enum { AXES_PER_STICK = STICK_AXES / SIDES };
     mask &= 3;
     uint8_t changed = cal->tracker.disabled ^ mask;
@@ -163,8 +151,6 @@ void stick_center_mask(StickCalibration *cal, uint8_t mask)
 
 void trigger_load(StickCalibration *cal, TriggerRange left, TriggerRange right)
 {
-    if (!cal)
-        return;
     cal->trigger[LEFT] = left;
     cal->trigger[RIGHT] = right;
 }

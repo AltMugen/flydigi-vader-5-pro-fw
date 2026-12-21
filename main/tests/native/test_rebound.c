@@ -380,16 +380,6 @@ static void check_reset(void)
     rebound_init(&filter);
     feed(5000, 0);
     expect_shift(5000, 0, 0, "after a reset on the way", 0);
-
-    /* A call without a filter or without axes does nothing. */
-    rebound_init(NULL);
-    Rebound before = filter;
-    rebound_apply(&filter, NULL, 1);
-    assert(!memcmp(&before, &filter, sizeof before));
-    static const int16_t given[4] = {1, 2, 3, 4};
-    memcpy(axes, given, sizeof axes);
-    rebound_apply(NULL, axes, 1);
-    assert(!memcmp(axes, given, sizeof axes));
     puts("A reset passed");
 }
 

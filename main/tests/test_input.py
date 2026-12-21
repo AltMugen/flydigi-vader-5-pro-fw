@@ -490,9 +490,6 @@ def check_stick_radius(fw):
         ((32767, 32767, -32768, -32768), (23170, 23170, -23170, -23170)),
         ((-32768, 32767, 32767, -32768), (-23170, 23169, 23169, -23170)),
     )
-    fw.call(sym("correct_sticks"), 0)
-    fw.call(sym("correct_radius"), 0, 0, BUFFER)
-    fw.call(sym("correct_radius"), 1, BUFFER, 0)
     for axes, expected in cases:
         fw.cpu.mem_write(BUFFER, struct.pack("<4h", *axes))
         fw.call(sym("correct_sticks"), BUFFER)
@@ -510,7 +507,6 @@ def check_trigger_compensation(fw):
         distance = (abs(slope) * travel + 127) // 255
         return offset + (distance if slope > 0 else -distance)
 
-    fw.call(sym("compensate_sticks"), 255, 255, 0)
     for left in range(256):
         right = 255 - left
         offsets = (correction(left, 128, -2), correction(left, -294, 16),

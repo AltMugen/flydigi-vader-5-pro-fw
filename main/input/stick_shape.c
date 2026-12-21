@@ -108,12 +108,9 @@ static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int1
     return INT16_MAX;
 }
 
-/* Keep a single SRAM entry point for both sticks, including the null checks. */
+/* Keep a single SRAM entry point for both sticks. */
 __attribute__((noinline)) RAM_CODE void correct_radius(Side stick, int16_t *x, int16_t *y)
 {
-    if (!x || !y)
-        return;
-
     const uint16_t (*table)[RADIUS_SECTORS] = radius_tables[stick == RIGHT ? RIGHT : LEFT];
     uint16_t original = magnitude(*x, *y);
     if (at_center(original))
@@ -131,16 +128,12 @@ __attribute__((noinline)) RAM_CODE void correct_radius(Side stick, int16_t *x, i
 
 RAM_CODE void correct_sticks(int16_t *axes)
 {
-    if (!axes)
-        return;
     correct_radius(LEFT, &axes[AXIS_LX], &axes[AXIS_LY]);
     correct_radius(RIGHT, &axes[AXIS_RX], &axes[AXIS_RY]);
 }
 
 void stick_apply_radius(bool left, bool right, int16_t *axes)
 {
-    if (!axes)
-        return;
     if (left)
         correct_radius(LEFT, &axes[AXIS_LX], &axes[AXIS_LY]);
     if (right)

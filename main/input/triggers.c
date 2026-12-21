@@ -3,8 +3,7 @@
 
 void trigger_guard_init(TriggerGuard *guard)
 {
-    if (guard)
-        memset(guard, 0, sizeof *guard);
+    memset(guard, 0, sizeof *guard);
 }
 
 /* Whether a trigger lets the centers follow the sticks: it does not while it
@@ -43,8 +42,6 @@ static bool trigger_idle(TriggerGuard *guard, Side side, uint8_t value, bool ana
 void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
                           bool lt_analog, bool rt_analog, uint16_t ms, bool *idle)
 {
-    if (!guard || !idle)
-        return;
     if (!ms)
         ms = 1;
     idle[LEFT] = trigger_idle(guard, LEFT, lt, lt_analog, ms);

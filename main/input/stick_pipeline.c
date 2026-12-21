@@ -186,6 +186,8 @@ static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *ax
 
 RAM_CODE void process_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes, uint16_t ms)
 {
+    /* The boundary of the differential tests, which bring their own buffers.
+     * axes_update(), the only caller in the firmware, never passes NULL. */
     if (!cal || !raw || !axes)
         return;
     int32_t range = cal->default_range;
