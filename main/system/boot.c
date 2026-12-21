@@ -63,10 +63,11 @@ static BootReason boot_reason(bool wake, bool resume, bool quick)
 }
 
 /* Brings the processor and the board up from reset. The order is the factory
- * image's, and some of it matters: the clocks come before everything that
- * derives a rate from them, the two serial lines get their interrupt
- * priorities before USB changes the priority grouping (see driver/irq.h), and
- * pins_init() powers the display board before anything talks to it. */
+ * image's, and some of it matters: irq_init() sets the priority grouping
+ * once, before any interrupt gets a priority, and nothing changes it later
+ * (see driver/irq.h); the clocks come before everything that derives a rate
+ * from them; and pins_init() powers the display board before anything talks
+ * to it. */
 static void init_hardware(void)
 {
     irq_init();
