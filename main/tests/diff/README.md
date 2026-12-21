@@ -95,6 +95,11 @@ stay exactly as recorded.
   fills flash with `records`, calls `case(image, storage)` on the reference and
   then on this image, and returns both results. Return only what crosses the
   boundary; `storage.log` lists the writes and deletes in order.
+- `pair.boot(setup, records)` runs `setup(image, storage)` the same way and
+  keeps the RAM and the flash it leaves. `pair.run(case, start=start)` then
+  starts each image from its own copy, with `records` added to that flash.
+  Init code that both images run, such as `device_init()` and
+  `load_settings()`, gives a state that no test has to fake.
 - `pair.stub(name, function, nargs)` puts the same Python function on both
   images; it gets the image as its first argument. Stub hardware and the other
   side of a boundary, never a function whose RAM state you would then have to

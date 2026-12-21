@@ -56,10 +56,14 @@ class Image:
             name = renames.RENAMED.get(name, name)
         return name in self.symbols
 
-    def reset(self):
+    def reset(self, ram=None):
         """Put RAM back as the ELF loads it, after REFERENCE_SETUP in the
-        reference and before any other init code. Stubs stay in place."""
-        self.cpu.mem_write(SRAM, self.pristine)
+        reference and before any other init code, or as ram, a copy that
+        save() took. Stubs stay in place."""
+        self.cpu.mem_write(SRAM, self.pristine if ram is None else ram)
+
+    def save(self):
+        return self.read(SRAM, SRAM_SIZE)
 
     def stub(self, name, function, nargs):
         return self.firmware.stub(self.sym(name), function, nargs)
@@ -173,17 +177,35 @@ class Pair:
         for image in self.both:
             image.stub(name, lambda *args, image=image: function(image, *args), nargs)
 
-    def run(self, case, records=None):
+    def run(self, case, records=None, start=None):
         """Run case(image, storage) on each image from a fresh RAM, with
         flash holding records, and return the two outcomes, reference
-        first."""
+        first. With a start from boot(), each image begins where its setup
+        left RAM and flash instead, with records added to that flash."""
+        outcomes = []
+        for index, (image, storage) in enumerate(zip(self.both, self.storage)):
+            ram, flash = start[index] if start else (None, {})
+            image.reset(ram)
+            storage.records = {**flash, **(records or {})}
+            storage.log = []
+            outcomes.append(case(image, storage))
+        return outcomes
+
+    def boot(self, setup, records=None):
+        """Run setup(image, storage) on each image as run() does and keep
+        the RAM and the flash it leaves, for run() to start from. The same
+        init code in both images gives a state that neither test has to
+        fake: settings loaded, the device identified, queues empty. Returns
+        the start and the two outcomes of setup."""
+        start = []
         outcomes = []
         for image, storage in zip(self.both, self.storage):
             image.reset()
             storage.records = dict(records or {})
             storage.log = []
-            outcomes.append(case(image, storage))
-        return outcomes
+            outcomes.append(setup(image, storage))
+            start.append((image.save(), dict(storage.records)))
+        return start, outcomes
 
 
 def render(outcome):
