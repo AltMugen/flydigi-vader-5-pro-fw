@@ -32,12 +32,12 @@ one millisecond of the trigger players is render_effect(lt, rt, lt_out,
 rt_out, left_out, right_out) in the reference and player_render(travel, out)
 here. Both return 0 or 1 and fill the same samples.
 
-Not compared, because no boundary with the same form exists in both images:
-the tilt and mouse mappings of the gyro (mapping/tilt.c takes RAM structs,
-they are reached through profiles in test_diff_profiles.py), the triggers'
-travel in a calibration session (the reference reads it from Inputs inside
-calibration_update()), and local remapping (remap_update() takes a sink here
-and edits the mapping itself in the reference).
+The tilt and mouse mappings of the gyro take RAM structs; test_diff_tilt.py
+compares them through a profile. Not compared, because no boundary with the
+same form exists in both images: the triggers' travel in a calibration
+session (the reference reads it from Inputs inside calibration_update()), and
+local remapping (remap_update() takes a sink here and edits the mapping
+itself in the reference).
 """
 import struct
 import zlib

@@ -25,6 +25,7 @@ what it compares.
 | [test_diff_commands.py](test_diff_commands.py) | `Families`, `Commands` | request frame to reply frame through `dispatch_command()`, the frames the transfers send, what goes to flash | every command byte, length and payload length, broken checksums and sync bytes, every diagnostic group and operation, the multi-frame transfers completed, repeated and broken off, runs of commands, from RAM as loaded and from the state `boot()` leaves with each kind of flash |
 | [test_diff_radio.py](test_diff_radio.py) | `Radio` | `output_command(command, data, size)`; the companion's frames through `receive_frame()` and `poll_frame()` | every `RADIO_CMD_*` with short and empty payloads, unknown codes, mode IDs, dry runs, runs of link flags; the link frames of the radio chip; what goes out is the trace, the requests to other modules, the serial frames and flash |
 | [test_diff_profiles.py](test_diff_profiles.py) | `Profiles` | XMUL blob through `engine_load()` and `engine_step()`; a mapping record from flash (`cache_load()`) and from the host (`PROFILE_WRITE`) | each format version, the limits of layers, keys, macros and zones, macros let go before their end, truncated and damaged blobs, old profiles that the cache upgrades |
+| [test_diff_tilt.py](test_diff_tilt.py) | `Tilt` | XMUL blob through `engine_load()` and `engine_step()` | the motion mappings: tilt to a stick, a stick to the mouse, the axes a layer keeps from the host, the gyro's curve; every field at and past its limits, malformed records, frames of any length |
 | [test_diff_usb.py](test_diff_usb.py) | `USB` | USB packets through `usb_interrupt()`; what goes out is the answer to the host and the erases and writes of flash | whole updates, offsets and sizes at the edges of the slot and past them, report lengths and IDs, reports broken off, flash failures, commands out of order |
 | [test_diff_input.py](test_diff_input.py) | `Input` | `process_sticks()` with an opaque calibration, a calibration session, `Curve8` curves, the motion sensor on SPI, `TriggerProgram` | edge values of the axes, jitter, limits and centering, sessions with and without a stored record, curves at their edges, sensor traffic and frames, trigger programs and travel |
 
@@ -33,8 +34,7 @@ first checks on made-up entries that a family entry accepts the cases its rule
 describes and nothing else.
 
 What no suite compares, and why, is in the docstring of the suite nearest to
-it: the tilt and mouse mappings of the gyro, the triggers' travel during a
-calibration session and local remapping in
+it: the triggers' travel during a calibration session and local remapping in
 [test_diff_input.py](test_diff_input.py), and the functions whose signature
 changed in [test_diff_profiles.py](test_diff_profiles.py).
 
