@@ -153,7 +153,7 @@ $(NATIVE)/test_usb_image: usb/image.c usb/regions.c tests/native/usb_board.c
 # has as an expected failure, so this test goes without that one check. It
 # answers some requests in place of hid_data_setup().
 $(NATIVE)/test_usb_requests: override HOSTFLAGS += -fno-sanitize=alignment -Wl,--wrap=hid_data_setup
-$(NATIVE)/test_usb_requests: usb/control.c usb/standard.c usb/io.c usb/hid.c usb/reports.c \
+$(NATIVE)/test_usb_requests: usb/control.c usb/standard.c usb/io.c usb/hid.c usb/reports.c usb/features.c \
                              usb/descriptors.c usb/image.c usb/regions.c tests/native/usb_board.c
 $(NATIVE)/test_%: tests/native/test_%.c FORCE
 	@mkdir -p $(@D)

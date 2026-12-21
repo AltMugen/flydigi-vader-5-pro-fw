@@ -4,9 +4,11 @@
  * or out of place. The test is the host. usb_board.c holds the registers, the
  * packet memory and the flash. */
 #include "base/util.h"
+#include "driver/reset.h"
 #include "usb/control.h"
 #include "usb/descriptors.h"
 #include "usb/device.h"
+#include "usb/features.h"
 #include "usb/hid.h"
 #include "usb/io.h"
 #include "usb/power.h"
@@ -16,20 +18,13 @@
 #include <stdio.h>
 #include <string.h>
 
-/* features.c is linked by including it, because its restart is made of two
- * instructions of the Arm core that this machine cannot assemble. */
+/* The restart in driver/reset.c. The controller does not come back from it. */
 static unsigned restarts;
 
-static void count_restart(void)
+void board_reset(void)
 {
     ++restarts;
 }
-
-#define __DSB()          ((void)0)
-#define NVIC_SystemReset count_restart
-#include "usb/features.c"
-#undef NVIC_SystemReset
-#undef __DSB
 
 /* usb_board.c */
 void board_start(void);
@@ -46,6 +41,8 @@ enum {
     SLOT = 0x08040000,
     SLOT_SIZE = 0x40000,
     RECORD = 0x08004000,
+    /* Image bytes in one report. */
+    CHUNK = 60,
     /* What the flasher sends and asks for, whatever the report. */
     REPORT = 63,
     TO_DEVICE = 0,

@@ -1,8 +1,8 @@
 #include "usb/features.h"
 #include "base/util.h"
+#include "driver/reset.h"
 #include "usb/image.h"
 #include "usb/regions.h"
-#include <stm32f10x.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -20,8 +20,7 @@ static struct {
 
 static bool reset_device(uint8_t *data)
 {
-    __DSB();
-    NVIC_SystemReset();
+    board_reset();
     return true;
 }
 
