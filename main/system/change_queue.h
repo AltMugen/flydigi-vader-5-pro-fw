@@ -17,8 +17,7 @@ typedef enum {
     EDIT_MAPPING,
     PAIR_RADIO,
     SET_MODE,
-    SWITCH_MODE,
-    SET_TRIGGER_PROFILE
+    SWITCH_MODE
 } ChangeOp;
 
 typedef struct {

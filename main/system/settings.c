@@ -329,20 +329,6 @@ static void change_mode(ChangeOp operation, uint8_t requested)
     }
 }
 
-/* kept from the factory image, unused: nothing queues SET_TRIGGER_PROFILE */
-static void trigger_profile(uint8_t requested)
-{
-    ConnectionMode mode = normalize_mode(requested);
-    if ((mode == CONNECTION_DONGLE || mode == CONNECTION_BLUETOOTH) &&
-        device_status()->mode != mode) {
-        trace_log("mbx F TpProf p%u", mode);
-        state.config.mode = mode;
-        status_mode(mode);
-        save_record(KEY_MODE, &state.config.mode, sizeof(state.config.mode));
-        request_pairing_reboot(320);
-    }
-}
-
 static void apply_changes(void)
 {
     Change change;
@@ -363,9 +349,6 @@ static void apply_changes(void)
             case SET_MODE:
             case SWITCH_MODE:
                 change_mode(change.operation, change.value);
-                break;
-            case SET_TRIGGER_PROFILE:
-                trigger_profile(change.value);
                 break;
         }
     }

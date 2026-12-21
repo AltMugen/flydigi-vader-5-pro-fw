@@ -10,8 +10,6 @@
 
 void request_reboot(void);
 void request_reboot_after(uint32_t ms);
-/* A restart that sets the pins for pairing just before it happens. */
-void request_pairing_reboot(uint32_t ms);
 /* Sets the pins for pairing at once and restarts on the next pass. */
 void restart_pairing(void);
 bool reboot_pending(void);

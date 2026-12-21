@@ -96,7 +96,7 @@ def check_requests(fw):
     fw.call(sym("process_power_requests"))
     assert events == [("sleep", 1)]
 
-    fw.call(sym("request_pairing_reboot"), 600)
+    fw.call(sym("request_reboot_after"), 600)
     assert fw.call(sym("reboot_pending")) == 1
     now = (now + 599) & 0xffffffff
     fw.call(sym("process_power_requests"))
@@ -104,10 +104,10 @@ def check_requests(fw):
     now += 1
     fw.call(sym("process_power_requests"))
     fw.call(sym("process_power_requests"))
-    assert events[1:] == [("pin", 2)]
+    assert len(events) == 1
     busy = 0
     fw.call(sym("process_power_requests"))
-    assert events[2:] == [("store", 2), "clear", "pulse", "stop", "reset"]
+    assert events[1:] == [("store", 2), "clear", "pulse", "stop", "reset"]
     print("Response drain and deferred reset across clock rollover passed")
 
 

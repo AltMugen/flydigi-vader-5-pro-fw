@@ -14,8 +14,6 @@ static struct {
     /* A restart is asked for. With delayed set it waits for the deadline;
      * after that it waits until no setting is left to write. */
     bool reboot, delayed;
-    /* The restart sets the pins for pairing first. */
-    bool pairing;
     uint32_t deadline;
     /* Command 0x1e: sleep once the replies have gone out. */
     bool power_off;
@@ -27,22 +25,12 @@ void request_reboot(void)
 {
     requests.reboot = true;
     requests.delayed = false;
-    requests.pairing = false;
 }
 
 void request_reboot_after(uint32_t ms)
 {
     requests.reboot = true;
     requests.delayed = ms != 0;
-    requests.pairing = false;
-    requests.deadline = ticks() + ms;
-}
-
-void request_pairing_reboot(uint32_t ms)
-{
-    requests.reboot = true;
-    requests.delayed = ms != 0;
-    requests.pairing = true;
     requests.deadline = ticks() + ms;
 }
 
@@ -78,10 +66,6 @@ void process_power_requests(void)
             if ((int32_t)(ticks() - requests.deadline) < 0)
                 return;
             requests.delayed = false;
-        }
-        if (requests.pairing) {
-            requests.pairing = false;
-            set_pin_mode(PIN_STATE_ACTIVE);
         }
         if (!settings_busy()) {
             if (resume_pending())
