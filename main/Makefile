@@ -142,6 +142,19 @@ $(NATIVE)/test_indication: display/indication.c display/policy.c display/dock_st
 MAPPING_ALONE := $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
                  tests/native/trace.c
 $(NATIVE)/test_mapping $(NATIVE)/test_xmul $(NATIVE)/test_convert: $(MAPPING_ALONE)
+# usb/ takes register and flash addresses as 32-bit integers, which are
+# pointers of another size here, and its headers are the peripheral library's.
+$(NATIVE)/test_usb_image $(NATIVE)/test_usb_requests: override HOSTFLAGS += \
+    -Wno-int-to-pointer-cast -Wno-pointer-to-int-cast -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER \
+    -Idriver/spl -isystem $(SPL)/inc -isystem $(CMSIS)/CoreSupport \
+    -isystem $(CMSIS)/DeviceSupport/ST/STM32F10x
+$(NATIVE)/test_usb_image: usb/image.c usb/regions.c tests/native/usb_board.c
+# Every chunk of an update is read from an odd address, which test_usb_image
+# has as an expected failure, so this test goes without that one check. It
+# answers some requests in place of hid_data_setup().
+$(NATIVE)/test_usb_requests: override HOSTFLAGS += -fno-sanitize=alignment -Wl,--wrap=hid_data_setup
+$(NATIVE)/test_usb_requests: usb/control.c usb/standard.c usb/io.c usb/hid.c usb/reports.c \
+                             usb/descriptors.c usb/image.c usb/regions.c tests/native/usb_board.c
 $(NATIVE)/test_%: tests/native/test_%.c FORCE
 	@mkdir -p $(@D)
 	@$(HOSTCC) $(HOSTFLAGS) -I. $(filter %.c,$^) -lm -o $@
