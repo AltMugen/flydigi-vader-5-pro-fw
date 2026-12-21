@@ -58,7 +58,6 @@ def check_receive(fw):
         return versions
 
     event = report(b"\x5a\xa5\xee\xf0\x00\x00\x12\x34")
-    fw.call(receive, 0, 32)
     send(event[:-1])
     send(event[:-1] + bytes([event[-1] ^ 1]))
     assert not fw.call(peek, BUFFER)
@@ -81,7 +80,7 @@ def check_receive(fw):
     for hook in hooks:
         fw.cpu.hook_del(hook)
     fw.call(sym("transport_stats"), BUFFER)
-    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (8, 4, 1, 2, 1, 4)
+    assert struct.unpack("<6I", fw.cpu.mem_read(BUFFER, 24)) == (7, 4, 1, 1, 1, 4)
     print("Receive errors, counters and link events with a full queue passed")
 
 

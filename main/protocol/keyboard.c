@@ -195,7 +195,7 @@ void inject_keyboard(const KeyboardMouse *state)
 
 bool take_keyboard(KeyboardMouse *state)
 {
-    if (!state || !keyboard.pending)
+    if (!keyboard.pending)
         return false;
     *state = keyboard.injected;
     keyboard.pending = false;

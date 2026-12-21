@@ -110,8 +110,6 @@ static void add_desktop_groups(FullInput *report, const KeyboardMouse *kb)
 
 bool build_xinput(uint8_t *frame, const Inputs *inputs)
 {
-    if (!frame || !inputs)
-        return false;
     const Controls *controls = &inputs->controls;
     if (!controls->mapped.valid)
         return false;
@@ -160,8 +158,6 @@ enum { DINPUT_TRIGGER_TRAVEL = 64 };
 
 bool build_dinput(uint8_t *frame, const Inputs *inputs)
 {
-    if (!frame || !inputs)
-        return false;
     const Controls *controls = &inputs->controls;
     const RawSample *sample = &inputs->raw;
     memset(frame, 0, REPORT_SIZE);

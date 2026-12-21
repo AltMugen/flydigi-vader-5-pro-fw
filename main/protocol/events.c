@@ -51,7 +51,7 @@ void queue_event(uint8_t group, uint8_t code, uint8_t arg0, uint8_t arg1, const 
 
 uint8_t event_poll(uint8_t *frame, uint8_t capacity)
 {
-    if (!frame || capacity < REPORT_SIZE || !queue.count)
+    if (capacity < REPORT_SIZE || !queue.count)
         return 0;
     const Event *event = &queue.events[queue.read_index];
     queue.read_index = (queue.read_index + 1) % EVENT_COUNT;

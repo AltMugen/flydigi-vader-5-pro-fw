@@ -502,7 +502,7 @@ static bool take_change(Subscription *s, const uint8_t *data, uint8_t size)
  * does not starve the others. */
 uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
 {
-    if (!frame || capacity < REPORT_SIZE)
+    if (capacity < REPORT_SIZE)
         return 0;
     age_subscriptions();
 

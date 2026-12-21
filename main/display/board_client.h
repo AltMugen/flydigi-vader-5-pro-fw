@@ -24,9 +24,8 @@ typedef struct {
 /* The action byte of board_select() and board_pair(). */
 typedef enum { BOARD_OFF, BOARD_CONNECT, BOARD_PAIR } BoardAction;
 
-/* Asks the board for its version and puts its two bytes in out. With a
- * version of this firmware, the board is also told it, the model and the
- * serial; without one, the request is empty. */
+/* Asks the board for its version and puts its two bytes in out. The board is
+ * told the version of this firmware, the model and the serial. */
 bool board_version(const uint8_t *version, uint8_t *out, uint8_t model);
 bool board_select(uint8_t group, BoardAction action, const void *serial, uint8_t length);
 bool board_pair(BoardAction action);

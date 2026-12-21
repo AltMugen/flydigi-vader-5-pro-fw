@@ -72,8 +72,7 @@ uint8_t *transfer_buffer(uint16_t *capacity)
 {
     if (transfer.active)
         return NULL;
-    if (capacity)
-        *capacity = sizeof(transfer.data);
+    *capacity = sizeof(transfer.data);
     return transfer.data;
 }
 
@@ -94,10 +93,8 @@ TransferStatus transfer_start(uint16_t size, uint8_t *id, uint16_t *chunks)
     transfer.repeats = 0;
     transfer.timeout = 0;
     transfer.pause = 0;
-    if (id)
-        *id = transfer.id;
-    if (chunks)
-        *chunks = transfer.chunks;
+    *id = transfer.id;
+    *chunks = transfer.chunks;
     return TRANSFER_OK;
 }
 

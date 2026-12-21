@@ -81,7 +81,7 @@ bool trace_read(bool discard, uint8_t *frame, uint8_t capacity)
         ring.read_index = (ring.read_index + 1) % TRACE_COUNT;
         --ring.count;
     } else {
-        if (!frame || capacity < REPORT_SIZE)
+        if (capacity < REPORT_SIZE)
             return false;
         uint8_t index = ring.read_index;
         ring.read_index = (ring.read_index + 1) % TRACE_COUNT;

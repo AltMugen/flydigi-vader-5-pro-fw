@@ -86,17 +86,15 @@ static bool transfer(BoardFrame *tx, BoardFrame *rx)
     return valid(rx) && rx->command == command;
 }
 
-static uint8_t chunk_count(const uint8_t *data, uint16_t length)
+/* Both the total and the index are one byte on the wire. */
+static uint8_t chunk_count(uint16_t length)
 {
-    if (!data || !length)
-        return 0;
-    /* Both the total and the index are one byte on the wire. */
     return (length + CHUNK_SIZE - 1) / CHUNK_SIZE;
 }
 
 static bool upload_chunks(const uint8_t *data, uint16_t length, BoardCommand command)
 {
-    uint8_t count = chunk_count(data, length);
+    uint8_t count = chunk_count(length);
     if (!count)
         return false;
 
@@ -126,14 +124,10 @@ static bool upload_chunks(const uint8_t *data, uint16_t length, BoardCommand com
 
 bool board_version(const uint8_t *version, uint8_t *out, uint8_t model)
 {
-    if (!out)
-        return false;
     BoardFrame tx = request(IDENTIFY), rx;
-    if (version) {
-        memcpy(tx.identify.version, version, sizeof tx.identify.version);
-        tx.identify.model = model;
-        memcpy(tx.identify.serial, &device_info()->serial, sizeof tx.identify.serial);
-    }
+    memcpy(tx.identify.version, version, sizeof tx.identify.version);
+    tx.identify.model = model;
+    memcpy(tx.identify.serial, &device_info()->serial, sizeof tx.identify.serial);
     if (!transfer(&tx, &rx))
         return false;
     memcpy(out, rx.identity.version, sizeof rx.identity.version);
@@ -160,7 +154,7 @@ bool board_pair(BoardAction action)
 
 bool board_display(const BoardDisplay *display)
 {
-    if (!display || display->enabled > 1)
+    if (display->enabled > 1)
         return false;
     BoardFrame tx = request(DISPLAY), rx;
     tx.display = *display;
@@ -169,8 +163,6 @@ bool board_display(const BoardDisplay *display)
 
 bool board_exchange(const CompanionOutput *output, BoardReport *report, bool slow)
 {
-    if (!report)
-        return false;
     BoardFrame rx;
     if (output) {
         BoardFrame tx = request(EXCHANGE);

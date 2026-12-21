@@ -80,7 +80,7 @@ static void update_link(const uint8_t *frame)
 void receive_frame(const uint8_t *bytes, uint32_t size)
 {
     ++transport.stats.received;
-    if (!bytes || size != REPORT_SIZE) {
+    if (size != REPORT_SIZE) {
         ++transport.stats.bad_size;
         return;
     }
@@ -111,8 +111,6 @@ bool peek_frame(uint8_t *frame)
 
 static bool take_link_event(uint8_t *event)
 {
-    if (!event)
-        return false;
     /* A report that arrived between the two bytes would leave half of each
      * version, and one that arrived before the flag is cleared would be lost. */
     uint32_t mask = irq_mask();
@@ -188,8 +186,6 @@ void transport_init(void)
 
 void transport_stats(TransportStats *out)
 {
-    if (!out)
-        return;
     /* With interrupts masked, the counters of the frames received add up. */
     uint32_t mask = irq_mask();
     *out = transport.stats;

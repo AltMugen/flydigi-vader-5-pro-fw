@@ -75,9 +75,6 @@ void stop_triggers(void)
 
 void motor_stats(MotorStats *stats)
 {
-    if (!stats)
-        return;
-
     stats->triggers.produced = counters.produced;
     stats->triggers.consumed = counters.consumed;
     stats->triggers.underruns = 0;

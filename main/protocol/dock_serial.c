@@ -56,7 +56,7 @@ static void receive_dock_frame(const uint8_t *data, uint32_t length)
         ++serial.stats.busy;
         return;
     }
-    if (!data || length < SHORTEST_FRAME || length > sizeof serial.frame) {
+    if (length < SHORTEST_FRAME || length > sizeof serial.frame) {
         ++serial.stats.bad_length;
         return;
     }
@@ -125,8 +125,6 @@ void process_dock_frame(void)
 
 void dock_stats(DockStats *out)
 {
-    if (!out)
-        return;
     /* With interrupts masked, the counters of the frames received add up. */
     uint32_t mask = irq_mask();
     *out = serial.stats;
