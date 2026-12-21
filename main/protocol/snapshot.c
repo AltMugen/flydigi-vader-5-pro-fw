@@ -424,7 +424,7 @@ uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out,
     if (!n)
         return DIAGNOSTIC_NOT_READY;
     *written = n;
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 uint8_t subscribe(uint8_t group, uint8_t period, bool enabled)
@@ -445,13 +445,13 @@ uint8_t subscribe(uint8_t group, uint8_t period, bool enabled)
             } else {
                 s->period = period;
             }
-            return 0;
+            return DIAGNOSTIC_OK;
         }
         if (!s->active && free_slot < 0)
             free_slot = i;
     }
     if (!enabled)
-        return 0;
+        return DIAGNOSTIC_OK;
     if (free_slot < 0)
         return DIAGNOSTIC_NOT_READY;
 
@@ -463,7 +463,7 @@ uint8_t subscribe(uint8_t group, uint8_t period, bool enabled)
     s->valid = false;
     s->size = 0;
     memset(s->previous, 0, sizeof s->previous);
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 static void age_subscriptions(void)

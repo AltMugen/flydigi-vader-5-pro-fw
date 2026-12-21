@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* snapshot() and subscribe() return a DiagnosticStatus (protocol/command.h). */
 uint8_t snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint8_t *out, uint8_t capacity,
                  uint8_t *written);
 uint8_t subscribe(uint8_t group, uint8_t period, bool enabled);
