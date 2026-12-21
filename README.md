@@ -33,8 +33,10 @@ USB update can only be replaced with a debug probe or a Telink programmer. Read
 
 All three images have run on one controller and one receiver.
 
-- **Main**: everyday use, not every code path. The last commit tried on the
-  controller is `9684f60`; the refactoring after it has only passed the tests.
+- **Main**: everyday use, not every code path. The last image tried on the
+  controller is the one that `604f397` builds. Nothing after it has been tried,
+  the [timing of the main loop](main/README.md) of a `PASS_TIMING=1` build
+  included.
 - **Controller radio and receiver**: input, rumble, the radio link, power from
   battery and repeated updates over USB.
 
