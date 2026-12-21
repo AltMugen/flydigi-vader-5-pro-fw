@@ -60,12 +60,6 @@ void trigger_sample(uint8_t left, uint8_t right)
     ++counters.consumed;
 }
 
-/* Kept from the factory image. Always false: no output here can be busy. */
-bool motors_busy(void)
-{
-    return false;
-}
-
 void stop_motors(void)
 {
     pwm_stop(PWM_TRIGGER_LEFT);
