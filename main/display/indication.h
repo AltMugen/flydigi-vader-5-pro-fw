@@ -10,8 +10,8 @@
 /* What the host asked to be done with its display override on the next pass. */
 typedef enum { OVERRIDE_NONE, OVERRIDE_SET, OVERRIDE_CLEAR } OverrideCommand;
 
-/* What indication.c keeps. It is declared here for the tests, which read
- * it; nothing else does. */
+/* What indication.c keeps, under the name indication, which no other static
+ * has. It is declared here for the tests, which read it; nothing else does. */
 typedef struct {
     IndicationMode mode; /* last given to set_indication() */
     bool charging;       /* its other argument; tracks the dock only */

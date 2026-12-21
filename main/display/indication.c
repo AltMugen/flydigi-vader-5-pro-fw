@@ -30,7 +30,7 @@ enum {
     REFRESH_DELAY = 2          /* passes of indication_update() before the colours go out */
 };
 
-static Indication status;
+static Indication indication;
 
 /* Return true when the caller still has to issue the pairing indication. */
 static bool scan_unless_pairing(bool started)
@@ -50,8 +50,8 @@ static void indicate_charging(bool started)
 
 static void remember_mode(bool charging, IndicationMode mode)
 {
-    status.mode = mode;
-    status.charging = charging;
+    indication.mode = mode;
+    indication.charging = charging;
 }
 
 /* Tell the peripheral about the new mode. True when the caller still has to
@@ -77,10 +77,10 @@ static bool notify_mode(IndicationMode mode, bool started)
 
 static void set_indication(bool charging, IndicationMode mode)
 {
-    if (status.mode == mode && status.charging == charging)
+    if (indication.mode == mode && indication.charging == charging)
         return;
 
-    bool started = status.charging != charging && charging;
+    bool started = indication.charging != charging && charging;
     status_extra(mode);
 
     if (notify_mode(mode, started)) {
@@ -94,16 +94,16 @@ static void set_indication(bool charging, IndicationMode mode)
 static void update_animation(void)
 {
     const DeviceStatus *state = device_status();
-    IndicationMode mode = status.mode;
-    if (!policy_profile_active(state) || policy_dock_lights(mode) || status.override.active ||
-        status.transition.active) {
-        status.animation.loaded = false;
+    IndicationMode mode = indication.mode;
+    if (!policy_profile_active(state) || policy_dock_lights(mode) || indication.override.active ||
+        indication.transition.active) {
+        indication.animation.loaded = false;
         return;
     }
-    if (!status.animation.reload && status.animation.loaded)
+    if (!indication.animation.reload && indication.animation.loaded)
         return;
-    status.animation.reload = false;
-    status.animation.loaded = true;
+    indication.animation.reload = false;
+    indication.animation.loaded = true;
     const uint8_t *data = lighting_data();
     uint16_t size = lighting_size();
     Animation animation;
@@ -113,8 +113,8 @@ static void update_animation(void)
 
 void indication_init(void)
 {
-    memset(&status, 0, sizeof status);
-    status.mode = IND_UNSET;
+    memset(&indication, 0, sizeof indication);
+    indication.mode = IND_UNSET;
     dock_state_init();
 }
 
@@ -125,8 +125,8 @@ void indicate_scan(void)
 
 void indicate_pairing(void)
 {
-    status.refresh.pending = REFRESH_PASSES;
-    status.refresh.defer = REFRESH_DELAY;
+    indication.refresh.pending = REFRESH_PASSES;
+    indication.refresh.defer = REFRESH_DELAY;
     send_indication(CODE_PAIRING);
 }
 
@@ -142,7 +142,7 @@ void indicate_connected(void)
 
 void post_link_ready(void)
 {
-    status.animation.reload = true;
+    indication.animation.reload = true;
     send_indication(CODE_LINK_READY);
 }
 
@@ -153,44 +153,44 @@ void indicate_link(void)
 
 void refresh_indication(void)
 {
-    status.refresh.pending = REFRESH_PASSES;
-    status.refresh.defer = REFRESH_DELAY;
+    indication.refresh.pending = REFRESH_PASSES;
+    indication.refresh.defer = REFRESH_DELAY;
     indication_available(dock_state()->frame);
 }
 
 void indicate_after(uint16_t delay)
 {
-    status.transition.locked = false;
-    status.transition.active = false;
-    status.transition.pending = true;
-    status.transition.duration = delay ? delay : 1;
-    status.transition.sequence = start_display(DISPLAY_TRANSITION);
+    indication.transition.locked = false;
+    indication.transition.active = false;
+    indication.transition.pending = true;
+    indication.transition.duration = delay ? delay : 1;
+    indication.transition.sequence = start_display(DISPLAY_TRANSITION);
 }
 
 void indicate_now(void)
 {
     uint32_t now = ticks();
-    status.transition.locked = true;
-    status.transition.deadline = now + TRANSITION_LOCK_MS;
-    status.transition.active = false;
-    status.transition.pending = true;
-    status.transition.duration = TRANSITION_MS;
-    status.transition.sequence = start_display(DISPLAY_TRANSITION);
+    indication.transition.locked = true;
+    indication.transition.deadline = now + TRANSITION_LOCK_MS;
+    indication.transition.active = false;
+    indication.transition.pending = true;
+    indication.transition.duration = TRANSITION_MS;
+    indication.transition.sequence = start_display(DISPLAY_TRANSITION);
 }
 
 bool transition_busy(void)
 {
-    return status.transition.locked && (int32_t)(ticks() - status.transition.deadline) < 0;
+    return indication.transition.locked && (int32_t)(ticks() - indication.transition.deadline) < 0;
 }
 
 void indicate_calibration(bool active)
 {
-    status.calibration = active;
+    indication.calibration = active;
 }
 
 void mute_output(bool muted)
 {
-    status.muted = muted;
+    indication.muted = muted;
     if (muted)
         force_display(DISPLAY_OFF);
 }
@@ -199,13 +199,13 @@ void override_indication(DisplayMode mode)
 {
     if (mode > DISPLAY_CALIBRATION || mode == DISPLAY_IDLE)
         return;
-    status.override.requested = mode;
-    status.override.command = OVERRIDE_SET;
+    indication.override.requested = mode;
+    indication.override.command = OVERRIDE_SET;
 }
 
 void clear_indication(void)
 {
-    status.override.command = OVERRIDE_CLEAR;
+    indication.override.command = OVERRIDE_CLEAR;
 }
 
 /* The colours the factory test can ask for, by its colour number. Any other
@@ -222,8 +222,8 @@ void test_color(uint8_t color)
 {
     Color shown = test_colors[color < ARRAY_SIZE(test_colors) ? color : 0];
     for (unsigned i = 0; i < LED_COUNT; ++i)
-        status.test.colors[i] = shown;
-    status.test.pending = true;
+        indication.test.colors[i] = shown;
+    indication.test.pending = true;
 }
 
 /* Take what the dock sent. Colours that arrive while its lights are shown
@@ -234,9 +234,9 @@ static void read_dock_events(void)
     while (dock_state_take_event(&lights)) {
         if (!lights)
             continue;
-        if (policy_dock_lights(status.mode)) {
-            status.refresh.pending = REFRESH_PASSES;
-            status.refresh.defer = REFRESH_DELAY;
+        if (policy_dock_lights(indication.mode)) {
+            indication.refresh.pending = REFRESH_PASSES;
+            indication.refresh.defer = REFRESH_DELAY;
         }
         indication_available(dock_state()->frame);
     }
@@ -254,33 +254,33 @@ static void update_dock(void)
 /* Count the transition down. True while the display has to show it. */
 static bool advance_transition(void)
 {
-    if (status.transition.pending) {
-        if (!display_ready(DISPLAY_TRANSITION, status.transition.sequence))
+    if (indication.transition.pending) {
+        if (!display_ready(DISPLAY_TRANSITION, indication.transition.sequence))
             return true;
-        status.transition.active = true;
-        status.transition.pending = false;
-        status.transition.until = ticks() + status.transition.duration;
+        indication.transition.active = true;
+        indication.transition.pending = false;
+        indication.transition.until = ticks() + indication.transition.duration;
     }
-    if (status.transition.active) {
-        if ((int32_t)(ticks() - status.transition.until) < 0)
+    if (indication.transition.active) {
+        if ((int32_t)(ticks() - indication.transition.until) < 0)
             return true;
-        status.transition.active = false;
-        status.transition.locked = false;
+        indication.transition.active = false;
+        indication.transition.locked = false;
     }
     return false;
 }
 
 static void apply_display_choice(void)
 {
-    if (status.muted) {
+    if (indication.muted) {
         force_display(DISPLAY_OFF);
         return;
     }
-    if (status.override.active) {
-        force_display(status.override.requested);
+    if (indication.override.active) {
+        force_display(indication.override.requested);
         return;
     }
-    if (status.calibration || status.reserved) {
+    if (indication.calibration || indication.reserved) {
         set_display(DISPLAY_CALIBRATION);
         return;
     }
@@ -288,36 +288,36 @@ static void apply_display_choice(void)
         force_display(DISPLAY_TRANSITION);
         return;
     }
-    set_display(choose_display(status.mode, device_status()));
+    set_display(choose_display(indication.mode, device_status()));
 }
 
 static void send_test_colors(void)
 {
-    if (!status.test.pending)
+    if (!indication.test.pending)
         return;
-    status.test.pending = false;
-    send_colors(status.test.colors, sizeof status.test.colors);
+    indication.test.pending = false;
+    send_colors(indication.test.colors, sizeof indication.test.colors);
 }
 
 static void apply_override(void)
 {
-    switch (status.override.command) {
+    switch (indication.override.command) {
         case OVERRIDE_SET:
-            status.override.active = true;
+            indication.override.active = true;
             break;
         case OVERRIDE_CLEAR:
-            status.override.active = false;
-            status.override.requested = DISPLAY_PROFILE;
+            indication.override.active = false;
+            indication.override.requested = DISPLAY_PROFILE;
             break;
         default:
             break;
     }
-    status.override.command = OVERRIDE_NONE;
+    indication.override.command = OVERRIDE_NONE;
 }
 
 static int frame_delay(void)
 {
-    return status.refresh.pending ? status.refresh.defer : -1;
+    return indication.refresh.pending ? indication.refresh.defer : -1;
 }
 
 static void refresh_dock_colors(void)
@@ -327,12 +327,12 @@ static void refresh_dock_colors(void)
     if (delay < 0)
         return;
     if (delay) {
-        status.refresh.defer = delay - 1;
+        indication.refresh.defer = delay - 1;
     } else {
         /* The controller takes the last ten colors of the 12-LED frame. */
         send_colors(dock_state()->frame + 2 * sizeof(Color), LED_COUNT * sizeof(Color));
-        status.refresh.pending = 0;
-        status.refresh.defer = 0;
+        indication.refresh.pending = 0;
+        indication.refresh.defer = 0;
     }
 }
 

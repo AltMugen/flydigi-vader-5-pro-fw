@@ -220,7 +220,8 @@ def check_lighting(fw):
     fw.call(sym("indication_init"))
     assert fw.call(sym("transition_busy")) == 0
     fw.call(sym("indicate_after"), 0)
-    duration = sym("indication.c:status") + field("Indication.transition.duration")
+    # indication.c has no getter for its state, so the test reads it in memory.
+    duration = sym("indication") + field("Indication.transition.duration")
     assert fw.cpu.mem_read(duration, 2) == b"\1\0"
     fw.call(sym("indicate_now"))
     assert fw.call(sym("transition_busy")) == 1
@@ -233,7 +234,7 @@ def check_lighting(fw):
     assert forced == [0]
     for i, rgb in enumerate((0, 0x00ff00, 0xff0000, 0x0000ff, 0xffffff, 0)):
         fw.call(sym("test_color"), i)
-        colors = sym("indication.c:status") + field("Indication.test")
+        colors = sym("indication") + field("Indication.test")
         assert fw.cpu.mem_read(colors, 31) == b"\1" + rgb.to_bytes(3, "big") * 10
     print("Lighting deadlines across tick rollover, mute and ten-LED factory colors passed")
 
