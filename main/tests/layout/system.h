@@ -13,7 +13,6 @@
 #include "system/shortcut_actions.h"
 #include "system/status.h"
 #include "driver/timebase.h"
-#include "usb/control.h"
 
 static inline void layout_system(void)
 {
@@ -99,15 +98,4 @@ static inline void layout_system(void)
     OFFSET(Timebase, due[TIMEBASE_SECOND]);
     OFFSET(Timebase, elapsed);
     OFFSET(TransportStats, accepted);
-    OFFSET(UsbDevice, features);
-    OFFSET(UsbDevice, index.low);
-    OFFSET(UsbDevice, length);
-    OFFSET(UsbDevice, request_type);
-    OFFSET(UsbDevice, state);
-    OFFSET(UsbDevice, transfer);
-    OFFSET(UsbDevice, transfer.offset);
-    OFFSET(UsbDevice, transfer.remaining);
-    OFFSET(UsbDevice, value.high);
-    OFFSET(UsbDevice, value.low);
-    OFFSET(UsbTransfer, offset);
 }
