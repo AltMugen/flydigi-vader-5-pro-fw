@@ -48,8 +48,8 @@ void hid_drop_report(void)
 }
 
 /* The length was checked for the report that wValue names, and the first byte
- * of the data picks the handler. SET_REPORT is the only request that brings
- * data. */
+ * of the data picks the handler. SET_REPORT is the only request with data
+ * that a host sends. */
 bool hid_check_report(void)
 {
     return hid_report_buffer[0] == usb_device()->value.low;

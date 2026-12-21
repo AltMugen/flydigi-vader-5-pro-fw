@@ -74,7 +74,8 @@ builds the two Telink images natively, see [Building](docs/building.md#windows).
 Main:
 
 - The USB loader checks the offsets and sizes the host sends, so an update
-  cannot write outside its flash slot.
+  cannot write outside its flash slot. It refuses a report under the ID of
+  another and a chunk at an odd offset, and forgets a report that broke off.
 - The code is split into [layers](main/README.md#layers), and its input,
   mapping, haptics and lighting arithmetic is tested without the hardware.
 - It answers a few cases differently on purpose, such as a profile past the

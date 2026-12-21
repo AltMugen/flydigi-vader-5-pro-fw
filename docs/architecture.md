@@ -246,7 +246,7 @@ that DMA moves on its own. "Masked" is a short stretch between `irq_mask()` and
 | --- | --- | --- | --- |
 | **1 kHz tick, `TIM6_IRQHandler`** | | | [timebase.c](../main/driver/timebase.c) |
 | `timebase.ticks` | interrupt | loop | One word, read in one access |
-| `timebase.elapsed` | interrupt counts, loop clears | loop | The loop reads and clears it masked |
+| `timebase.elapsed` | interrupt counts, loop clears | both | The loop reads and clears it masked |
 | `timebase.due[]` | interrupt raises, loop lowers | loop | The loop writes a flag only when it is up, and a tick that raises it again asks for nothing new |
 | `timebase.phase` | interrupt | interrupt | Not shared |
 | `callbacks[]` in [tick_timer.c](../main/driver/tick_timer.c) | loop, at startup | interrupt | Set before the timer runs, never changed |
@@ -282,7 +282,8 @@ locked controller, so the rest of what it erases or writes has no effect. This
 follows from the code and has not been seen on hardware. The factory image has
 the same gap.
 
-The flash controller and USB aside, [test_preemption.py](../main/tests/test_preemption.py)
+The flash controller, USB and the ADC samples aside,
+[test_preemption.py](../main/tests/test_preemption.py)
 interrupts the loop's side of these exchanges at every instruction. A new
 exchange gets a row here and a case there.
 

@@ -205,7 +205,7 @@ None yet.
 - Reference: `\(\(ok\) \(stopped, bus error \(bus error {to}\)\)\)`
 - Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
 - Commit: `28f9ed5`
-- Why: As DV-19; the factory loader stops at the first halfword, as both do at an odd offset inside the slot.
+- Why: As DV-19; the factory loader stops at the first halfword, as it does at an odd offset inside the slot. This image refuses that too, see DV-57.
 
 ### DV-22: a chunk of more than 60 bytes is refused
 

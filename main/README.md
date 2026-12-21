@@ -35,12 +35,13 @@ the app:
 
 - `profile/`: the defaults, the upgrade of old profiles and the live copies of
   the mapping and the lighting;
-- `protocol/`: the upload of a profile and the packet queue;
+- `protocol/`: the upload of a profile, the packet queue and the input reports;
 - `system/`: the choice of state and connection mode, and the sleep policy;
 - `display/`: the icons and what the indication shows.
 
 The USB loader in `usb/` is tested there as well. Its registers and its flash
-are plain memory at their own addresses, which needs Linux on x86-64.
+are plain memory at their own addresses, which needs Linux on x86-64. Two
+defects that remain are tests marked `expected_failure`.
 
 Pass `HOSTCC=` to name the compiler and `HOSTFLAGS=` to build without the
 sanitizers.
@@ -50,7 +51,7 @@ The emulator tests run the built image's functions in unicorn and need Python
 fields by the offsets that `tests/layout.c` lists from the headers.
 [test_preemption.py](tests/test_preemption.py) interrupts the main loop's side
 of every exchange with an interrupt at each instruction; `PREEMPT_FULL=1` tries
-every pair of points for two interrupts and takes about two minutes.
+every pair of points for two interrupts and takes two to three minutes.
 `make lint-main`, or `make lint` in `main/`, runs GCC's static analyzer and
 clang-tidy with the project's checks; pass `CLANG_TIDY=` to name another binary.
 The project's sources build with `-Wall -Wextra -Werror`. Override `PYTHON`,
@@ -160,9 +161,9 @@ once. What is known to remain:
   [divergences.md](tests/diff/divergences.md) says what and why.
 
 1. **One `.c`, one `.h` of the same name.** A header declares only what its
-   `.c` defines. The exception is a port: a core or `base` header declares
-   functions that a layer above provides, under a comment that says "provided
-   by the app".
+   `.c` defines. The exception is a port: a header declares functions that
+   a layer above provides, or in the app layer the control, under a comment
+   that says "provided by the app".
 2. **Includes carry the directory**, `#include "driver/adc.h"`, inside the
    file's own directory too. The order is the file's own header, the project,
    libraries, libc.
