@@ -19,8 +19,6 @@ static void timebase_tick(void)
         timebase.due[TIMEBASE_10MS] = true;
     if (timebase.phase % 5 == 0)
         timebase.due[TIMEBASE_5MS] = true;
-    if (timebase.phase % 500 == 0)
-        timebase.due[TIMEBASE_500MS] = true;
     if (timebase.phase >= 1000) {
         timebase.due[TIMEBASE_SECOND] = true;
         timebase.phase = 0;

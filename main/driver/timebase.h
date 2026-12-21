@@ -5,13 +5,7 @@
 #include <stdint.h>
 
 /* The flags that the 1 kHz interrupt raises at a fixed rate. */
-typedef enum {
-    TIMEBASE_5MS,
-    TIMEBASE_10MS,
-    TIMEBASE_500MS, /* kept from the factory image, nothing takes it */
-    TIMEBASE_SECOND,
-    TIMEBASE_FLAGS
-} TimebaseFlag;
+typedef enum { TIMEBASE_5MS, TIMEBASE_10MS, TIMEBASE_SECOND, TIMEBASE_FLAGS } TimebaseFlag;
 
 /* What timebase.c keeps. It is declared here for the tests; nothing else reads
  * it. The main loop clears what the interrupt sets, so those fields are

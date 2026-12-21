@@ -72,21 +72,21 @@ def check_states(fw):
 def check_timer(fw):
     fw.cpu.mem_write(TIMEBASE_ELAPSED, struct.pack("<H", 65530))
     for tick in range(1, 2002):
-        fw.cpu.mem_write(TIMEBASE_DUE, bytes(4))
+        fw.cpu.mem_write(TIMEBASE_DUE, bytes(3))
         fw.call(sym("timebase_tick"))
         elapsed, = struct.unpack("<H", fw.cpu.mem_read(TIMEBASE_ELAPSED, 2))
-        flags = list(fw.cpu.mem_read(TIMEBASE_DUE, 4))
+        flags = list(fw.cpu.mem_read(TIMEBASE_DUE, 3))
         assert elapsed == min(65535, 65530 + tick)
-        assert flags == [tick % period == 0 for period in (5, 10, 500, 1000)]
+        assert flags == [tick % period == 0 for period in (5, 10, 1000)]
 
     # Taking empties what was taken and nothing else.
     assert fw.call(sym("timebase_take_elapsed")) == 65535
     assert fw.call(sym("timebase_take_elapsed")) == 0
-    for flag in range(4):
-        fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 4))
+    for flag in range(3):
+        fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 3))
         assert fw.call(sym("timebase_take"), flag) == 1
         assert fw.call(sym("timebase_take"), flag) == 0
-        assert list(fw.cpu.mem_read(TIMEBASE_DUE, 4)) == [other != flag for other in range(4)]
+        assert list(fw.cpu.mem_read(TIMEBASE_DUE, 3)) == [other != flag for other in range(3)]
     print("Timer saturation, rollover and taking passed")
 
 

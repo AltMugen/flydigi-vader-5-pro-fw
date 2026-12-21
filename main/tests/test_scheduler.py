@@ -105,10 +105,10 @@ def check_dispatch(fw):
         events.clear()
         steps.clear()
         fw.cpu.mem_write(TIMEBASE_ELAPSED, struct.pack("<H", elapsed))
-        fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 4))
+        fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 3))
         fw.call(sym("scheduler_step"))
         assert fw.cpu.mem_read(TIMEBASE_ELAPSED, 2) == bytes(2)
-        assert fw.cpu.mem_read(TIMEBASE_DUE, 4) == bytes([0, 0, 1, 1])
+        assert fw.cpu.mem_read(TIMEBASE_DUE, 3) == bytes([0, 0, 1])
         if not elapsed:
             assert not events and not steps
             continue
