@@ -20,8 +20,9 @@ typedef enum {
 
 /* The functions here read nothing but their arguments. */
 
-/* Whether the profile's own lights are due: the controller is linked, or on
- * the dongle without a transport, and not merely charging while off. */
+/* Whether the profile's own lights are due: the link is LINK_CONNECTED, or a
+ * dongle mode is on the cable, and the controller is not charging while
+ * off. */
 bool policy_profile_active(const DeviceStatus *state);
 /* Whether this indication shows the colours the dock asked for. */
 bool policy_dock_lights(IndicationMode mode);

@@ -24,7 +24,10 @@ typedef enum {
 } ConnectionMode;
 
 /* TRANSPORT_INJECTED comes only from the test command that sets the link
- * state by hand; the scheduler stays in its boot state while it is set. */
+ * state by hand. While it is set, select_state() picks the boot state unless
+ * the controller is in standby, where the sleep, factory and sequence states
+ * are picked as with any transport. A link configured while it is set
+ * selects OUTPUT_OFF. */
 typedef enum { TRANSPORT_CABLE, TRANSPORT_WIRELESS, TRANSPORT_INJECTED } Transport;
 
 /* The state of the link. The names do not say what the sources mean:
