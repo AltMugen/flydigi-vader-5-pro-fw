@@ -13,9 +13,6 @@ from binascii import crc32, crc_hqx
 from harness import (PACKET, Comparison, Fault, Pair, exchange, generator, parse_divergences,
                      payloads, request, runs)
 
-# symbols.py: every function this file calls has the same name in both
-# images, so it adds no pairs.
-
 # The longest payload a request frame carries.
 MAX_PAYLOAD = 27
 

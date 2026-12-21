@@ -42,24 +42,7 @@ and edits the mapping itself in the reference).
 import struct
 import zlib
 
-import symbols
 from harness import SRAM, Comparison, Pair, generator, runs
-
-# test_diff_input.py: the same functions under the names of the reference.
-symbols.RENAMED.update({
-    "expand_gyro_curve": "expand_motion_curve",
-    "set_gyro_curve": "setup_motion_curve",
-    "spi_exchange": "spi_command",
-    "player_init": "effects_init",
-    "player_load": "load_effect",
-    "player_latch": "trigger_engaged",
-    "player_reset": "reset_effect",
-    "player_select": "select_effect",
-})
-
-# Case found to differ, by case, in the format of divergences.md. None yet.
-PENDING = {}
-
 
 # Scratch space above both images' RAM and below the stack.
 CAL = SRAM + 0x11000  # an opaque StickCalibration: 384 bytes in the reference
@@ -548,7 +531,6 @@ def check_curves(pair, comparison):
 
 # --- Motion sensor ------------------------------------------------------------------
 
-PERIPHERALS = 0x40000000  # GPIOC selects the sensor
 REG_STATUS, REG_ID, REG_POWER, REG_BANK, READ = 0x0b, 0x01, 0x7d, 0x7f, 0x80
 
 
@@ -559,8 +541,8 @@ class Sensor:
 
     def __init__(self, pair):
         self.state = {}
+        pair.map_peripherals()  # GPIOC selects the sensor
         for image in pair.both:
-            image.cpu.mem_map(PERIPHERALS, 0x30000)
             image.stub("spi_exchange",
                        lambda data, size, image=image: self.exchange(image, data, size), 2)
             image.stub("spi_read_register", lambda tx, n, rx, size, image=image:
@@ -799,7 +781,6 @@ def check_triggers(pair, comparison):
 if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("Input")
-    comparison.divergences.update(PENDING)
     check_edges(pair, comparison)
     check_jitter(pair, comparison)
     check_limits(pair, comparison)

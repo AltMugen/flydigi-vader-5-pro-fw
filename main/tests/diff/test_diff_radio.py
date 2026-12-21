@@ -17,17 +17,6 @@ from unicorn.arm_const import UC_ARM_REG_SP
 
 from harness import (BUFFER, Comparison, Fault, Pair, exchange, generator, payloads, request,
                      runs)
-import symbols
-
-# test_diff_radio.py
-symbols.RENAMED.update({
-    # Takes the radio version that receive_frame() saw and sends one queued
-    # frame. The reference's elapsed argument is not read.
-    "transport_update": "reports_update",
-    # Writes every pending record to flash now. The reference's also hands a
-    # changed mapping cache to its writer, which no case here changes.
-    "write_queue_flush": "flush_changes",
-})
 
 
 VERSION, LINK_FLAGS, MODE, SLOT, SLEEP_MINUTES, GRIP_LEVEL, TRIGGER_TYPE, RESET = (
@@ -68,15 +57,14 @@ class Watch:
 
     def __init__(self, pair):
         self.events = {image: [] for image in pair.both}
-        pair.stub("trace_log", self.trace, 4)
+        pair.trace(self.trace)
         for name, nargs in REQUESTS.items():
             pair.stub(name, lambda image, *args, name=name: self.request(image, name, args), nargs)
         pair.stub("serial_write", self.serial, 4)
         # The mode switch, which load_settings() reads; settle() sets the mode.
         pair.stub("read_mode_switch", lambda image: 0, 0)
 
-    def trace(self, image, format, *args):
-        text = image.string(format, 128)
+    def trace(self, image, text, *args):
         values = list(args)
         kinds = [kind for kind in specifiers(text) if kind != "%"]
         if len(kinds) > len(values):
@@ -105,18 +93,15 @@ class Watch:
 def settle(image, mode=1, transport=1, dry=False, board_link=0):
     """Loads the settings from flash, puts the device in mode over transport,
     tells it what the display board sees on the cable, sets the dry run and
-    writes what all that left pending. The mode and transport are set by each
-    image's own setter: the reference keeps them in its link state as well as
-    in the status, this image only in the status."""
-    calls = [("load_settings",)]
-    if image.reference:
-        calls += [("set_link_mode", mode), ("set_transport", transport)]
-    else:
-        calls += [("status_mode", mode), ("status_transport", transport)]
-    calls += [("companion_status", 0, 0, board_link), ("set_dry_run", int(dry)),
-              ("write_queue_flush",)]
-    for name, *args in calls:
+    writes what all that left pending."""
+    def call(name, *args):
         assert not isinstance(image.call(name, *args), Fault), (image.path, name)
+
+    call("load_settings")
+    image.set_mode(mode, transport)
+    call("companion_status", 0, 0, board_link)
+    call("set_dry_run", int(dry))
+    call("write_queue_flush")
 
 
 def records_for(slot=0, sleep=10):

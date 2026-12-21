@@ -588,7 +588,7 @@ def record_checker(pair, comparison):
     """A function that takes a record by name and sends it both from flash
     and from the host."""
     traces = {}
-    pair.stub("trace_log", lambda image, text, *args: traces[image.reference].append(image.string(text)), 4)
+    pair.trace(lambda image, text, *args: traces[image.reference].append(text))
 
     def check(name, record):
         comparison.check(f"flash:{name}", *pair.run(from_flash(traces), {MAPPING_KEY: record}))

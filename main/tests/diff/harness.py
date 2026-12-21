@@ -29,6 +29,16 @@ DIVERGENCES = Path(__file__).with_name("divergences.md")
 # protocol_init(). Named as in the reference image, called in its order.
 REFERENCE_SETUP = ("register_key_events", "init_commands")
 
+# The setters of the connection mode and the transport. The reference keeps
+# both in its link state as well as in the status, this image only in the
+# status, so each is set by the image's own setter.
+MODE_SETTERS = {True: ("set_link_mode", "set_transport"),
+                False: ("status_mode", "status_transport")}
+
+# The peripheral registers that map_peripherals() makes plain memory: APB1,
+# APB2 and the AHB block after them (DMA, RCC, the flash interface, CRC).
+PERIPHERALS, PERIPHERALS_SIZE = 0x40000000, 0x30000
+
 
 class Image:
     """One image in the emulator, with its own symbol table. The reference
@@ -41,6 +51,8 @@ class Image:
         self.symbols = symbols(elf)
         self.firmware = Firmware(elf)
         self.cpu = self.firmware.cpu
+        self.hooks = {}
+        self.peripherals = False
         if reference:
             for name in REFERENCE_SETUP:
                 assert not isinstance(self.run(self.symbols[name]), Fault), name
@@ -66,7 +78,28 @@ class Image:
         return self.read(SRAM, SRAM_SIZE)
 
     def stub(self, name, function, nargs):
-        return self.firmware.stub(self.sym(name), function, nargs)
+        """Puts function in place of the function name. A later stub of the
+        same function replaces this one."""
+        entry = self.sym(name)
+        if entry in self.hooks:
+            self.cpu.hook_del(self.hooks[entry])
+        self.hooks[entry] = self.firmware.stub(entry, function, nargs)
+        return self.hooks[entry]
+
+    def set_mode(self, mode, transport):
+        """Puts the device in mode over transport with this image's own
+        setters, see MODE_SETTERS."""
+        for name, value in zip(MODE_SETTERS[self.reference], (mode, transport)):
+            assert not isinstance(self.call(name, value), Fault), (self.path, name)
+
+    def map_peripherals(self):
+        """Maps the peripheral registers as plain memory, for a test whose
+        code touches one on its way, such as the pin that selects a chip on
+        a bus. Without it such an access is a fault. Once mapped they stay,
+        and keep what was written to them."""
+        if not self.peripherals:
+            self.cpu.mem_map(PERIPHERALS, PERIPHERALS_SIZE)
+            self.peripherals = True
 
     def call(self, name, *args, limit=500000):
         """Run a function and return R0, or a Fault if the emulator stopped
@@ -177,6 +210,20 @@ class Pair:
         first argument."""
         for image in self.both:
             image.stub(name, lambda *args, image=image: function(image, *args), nargs)
+
+    def trace(self, function):
+        """Hands every trace line to function(image, text, *args) in place of
+        the stub that drops them: text is the format string, and args are
+        the three arguments that follow it in registers. The host reads these
+        lines, so they are an outcome."""
+        def trace(image, text, *args):
+            return function(image, image.string(text, 128), *args)
+        self.stub("trace_log", trace, 4)
+
+    def map_peripherals(self):
+        """Image.map_peripherals() on both images."""
+        for image in self.both:
+            image.map_peripherals()
 
     def run(self, case, records=None, start=None):
         """Run case(image, storage) on each image from a fresh RAM, with
