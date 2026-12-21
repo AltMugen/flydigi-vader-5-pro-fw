@@ -81,8 +81,10 @@ typedef enum {
     REPLY_UNAVAILABLE /* not in this state, or another request is still running */
 } ReplyStatus;
 
-/* What the diagnostic commands answer in place of a result. */
+/* The status a diagnostic reply carries. Zero comes with the result; the
+ * others go out in its place. */
 typedef enum {
+    DIAGNOSTIC_OK = 0,
     DIAGNOSTIC_INVALID = 0xfd,  /* malformed arguments */
     DIAGNOSTIC_UNKNOWN = 0xfe,  /* no such group or operation */
     DIAGNOSTIC_NOT_READY = 0xff /* nothing to answer with yet */

@@ -129,13 +129,13 @@ static DiagnosticStatus inject_mode(uint8_t op, const DiagnosticCall *call)
     switch (op) {
         case OP_SHOW_PAIRING:
             request_pairing_display();
-            return 0;
+            return DIAGNOSTIC_OK;
         case OP_REQUEST_PAIRING:
             if (call->size < sizeof *args || args->transport > TRANSPORT_INJECTED ||
                 args->link > LINK_LAST)
                 return DIAGNOSTIC_INVALID;
             request_pairing(args->transport, args->link);
-            return 0;
+            return DIAGNOSTIC_OK;
         default:
             return DIAGNOSTIC_UNKNOWN;
     }
@@ -150,7 +150,7 @@ static DiagnosticStatus set_dry_run_mode(const DiagnosticCall *call)
         call->out[0] = dry_run();
         *call->written = 1;
     }
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 typedef struct __attribute__((packed)) {
@@ -174,7 +174,7 @@ static DiagnosticStatus radio_command(const DiagnosticCall *call)
         return DIAGNOSTIC_INVALID;
     }
     output_command(cmd, args->payload, args->length);
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 /* Operations 1 to 17 of the event group: a value and a detail byte, checked
@@ -206,7 +206,7 @@ static DiagnosticStatus check_event(uint8_t op, const DiagnosticCall *call)
         if (args->value < event_ranges[i].first || args->value > event_ranges[i].last ||
             args->detail)
             return DIAGNOSTIC_INVALID;
-        return 0;
+        return DIAGNOSTIC_OK;
     }
     return DIAGNOSTIC_UNKNOWN;
 }
@@ -239,7 +239,7 @@ static DiagnosticStatus inject_pairing(uint8_t op, const DiagnosticCall *call)
         default:
             return DIAGNOSTIC_UNKNOWN;
     }
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 static DiagnosticStatus refresh_haptics(const DiagnosticCall *call)
@@ -251,7 +251,7 @@ static DiagnosticStatus refresh_haptics(const DiagnosticCall *call)
         group != RELOAD_ALL)
         return DIAGNOSTIC_INVALID;
     request_haptics_reload(group);
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 /* The fields of Pulse. */
@@ -275,7 +275,7 @@ static DiagnosticStatus play_pulse(const DiagnosticCall *call)
                           .on_ms = args->on_ms,
                           .off_ms = args->off_ms,
                           .repeat = args->repeat});
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 static DiagnosticStatus inject_haptics(uint8_t op, const DiagnosticCall *call)
@@ -313,7 +313,7 @@ static DiagnosticStatus reload_mapping(const DiagnosticCall *call)
         *(ReloadReply *)call->out = (ReloadReply){.slot = slot, .size = length};
         *call->written = sizeof(ReloadReply);
     }
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 typedef struct __attribute__((packed)) {
@@ -340,7 +340,7 @@ static DiagnosticStatus mapping_version(const DiagnosticCall *call)
         *call->written = sizeof *reply + n;
     }
     trace_log("mbx Mp LibVer %u.%u", info.major, info.minor);
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 typedef struct __attribute__((packed)) {
@@ -378,7 +378,7 @@ static DiagnosticStatus inject_keyboard_state(const DiagnosticCall *call)
         *call->written = 1;
     }
     trace_log("mbx Mp ExtInj flags=%02X", state.flags);
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 static DiagnosticStatus inject_mapping(uint8_t op, const DiagnosticCall *call)
@@ -407,7 +407,7 @@ static DiagnosticStatus inject_calibration(uint8_t op, const DiagnosticCall *cal
         default:
             return DIAGNOSTIC_UNKNOWN;
     }
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 typedef struct __attribute__((packed)) {
@@ -447,7 +447,7 @@ static DiagnosticStatus inject_stick(uint8_t op, const DiagnosticCall *call)
         default:
             return DIAGNOSTIC_UNKNOWN;
     }
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 typedef struct __attribute__((packed)) {
@@ -475,7 +475,7 @@ static DiagnosticStatus local_edit(const DiagnosticCall *call)
             return DIAGNOSTIC_INVALID;
     }
     request_edit(&edit);
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 typedef struct __attribute__((packed)) {
@@ -494,16 +494,16 @@ static DiagnosticStatus inject_patch(uint8_t op, const DiagnosticCall *call)
             if (call->size < sizeof *args)
                 return DIAGNOSTIC_INVALID;
             request_slot(args->source, args->slot);
-            return 0;
+            return DIAGNOSTIC_OK;
         }
         case OP_REQUEST_RESET:
             if (!call->size)
                 return DIAGNOSTIC_INVALID;
             request_reset(data[0]);
-            return 0;
+            return DIAGNOSTIC_OK;
         case OP_SAVE_CALIBRATION:
             save_stick_calibration();
-            return 0;
+            return DIAGNOSTIC_OK;
         case OP_REQUEST_MODE: {
             if (!call->size)
                 return DIAGNOSTIC_INVALID;
@@ -511,7 +511,7 @@ static DiagnosticStatus inject_patch(uint8_t op, const DiagnosticCall *call)
             if (mode < CONNECTION_DONGLE || mode > CONNECTION_LAST)
                 return DIAGNOSTIC_INVALID;
             request_mode(mode);
-            return 0;
+            return DIAGNOSTIC_OK;
         }
         case OP_LOCAL_EDIT:
             return local_edit(call);
@@ -526,13 +526,13 @@ static DiagnosticStatus inject_power(uint8_t op, const DiagnosticCall *call)
         case OP_REBOOT:
             trace_log("PWR reset inject");
             request_reboot();
-            return 0;
+            return DIAGNOSTIC_OK;
         case OP_SET_PERCENT: {
             if (!call->size)
                 return DIAGNOSTIC_INVALID;
             uint8_t level = call->data[0];
             status_percent(level > LAST_BATTERY_LEVEL ? LAST_BATTERY_LEVEL : level);
-            return 0;
+            return DIAGNOSTIC_OK;
         }
         default:
             return DIAGNOSTIC_UNKNOWN;
@@ -577,13 +577,13 @@ static DiagnosticStatus inject_status(uint8_t op, const DiagnosticCall *call)
             if (indications[i].extra != IND_UNSET)
                 status_extra(indications[i].extra);
             indications[i].indicate();
-            return 0;
+            return DIAGNOSTIC_OK;
         }
     }
     for (unsigned i = 0; i < ARRAY_SIZE(display_overrides); ++i) {
         if (display_overrides[i].op == op) {
             override_indication(display_overrides[i].mode);
-            return 0;
+            return DIAGNOSTIC_OK;
         }
     }
     return DIAGNOSTIC_UNKNOWN;

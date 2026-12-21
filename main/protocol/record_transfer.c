@@ -31,9 +31,6 @@ typedef struct __attribute__((packed)) {
 
 _Static_assert(sizeof(TransferReply) == 5, "transfer reply");
 
-/* What an operation answers when it is done; otherwise a DiagnosticStatus. */
-enum { DIAGNOSTIC_DONE = 0 };
-
 static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t capacity,
                              uint8_t *written, uint8_t source)
 {
@@ -44,12 +41,12 @@ static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t c
     *(TransferReply *)out = (TransferReply){.id = id, .chunks = chunks, .bytes = size};
     *written = sizeof(TransferReply);
     trace_log("mbx U BlbDS %c r%u id%u", source, key, id);
-    return DIAGNOSTIC_DONE;
+    return DIAGNOSTIC_OK;
 }
 
 static uint8_t transfer_result(uint8_t failed)
 {
-    return failed ? DIAGNOSTIC_NOT_READY : DIAGNOSTIC_DONE;
+    return failed ? DIAGNOSTIC_NOT_READY : DIAGNOSTIC_OK;
 }
 
 /* F, R and B identify flash records, live records and whole snapshots

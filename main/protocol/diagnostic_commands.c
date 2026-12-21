@@ -55,7 +55,7 @@ enum { SYSTEM_ECHO = 1, SYSTEM_VERSION = 2, SYSTEM_TRACE_FLAGS = 6, SYSTEM_TRACE
  * answers with. */
 typedef struct __attribute__((packed)) {
     uint8_t op;
-    uint8_t status; /* zero, or DIAGNOSTIC_UNKNOWN */
+    uint8_t status; /* DIAGNOSTIC_OK, or DIAGNOSTIC_UNKNOWN */
     union {
         uint8_t echo[2];
         struct __attribute__((packed)) {
@@ -134,7 +134,7 @@ static uint8_t read_empty_group(uint8_t op, const uint8_t *request, uint8_t size
         return DIAGNOSTIC_NOT_READY;
     memset(out, 0, EMPTY_STATUS_SIZE);
     *written = EMPTY_STATUS_SIZE;
-    return 0;
+    return DIAGNOSTIC_OK;
 }
 
 /* The groups other than DIAG_CORE are each read by one function. */
