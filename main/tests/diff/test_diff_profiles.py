@@ -17,13 +17,14 @@ callers:
   replies, the trace, the digest PROFILE_READ (0xa3) gives, what goes to
   flash and the frames the loaded mapping makes are compared.
 
-What differs from the factory image waits in PENDING for wave 3.
+What differs from the factory image on purpose is in RECORDED.
 """
 import struct
 import zlib
 from binascii import crc_hqx
 
-from harness import SRAM, Comparison, Fault, Pair, exchange, generator, request, runs
+from harness import (SRAM, Comparison, Fault, Pair, exchange, generator, parse_divergences, request,
+                     runs)
 
 # Where a blob lies while the engine uses it: above both images' RAM and the
 # request buffers, below the stack. The engine keeps pointers into it.
@@ -41,6 +42,7 @@ INPUT_FORMAT = "<4hIHH3h3h4B"
 RESULT_SIZE = 66
 RESULT_PADDING = (14 + 24 + 7, 65)
 
+LAYERS = 28  # where the first layer starts, after the header and the slot
 KEY_COUNT = 24
 DIGITAL_KEYS = 22
 GAMEPAD_KEYS = 14
@@ -199,358 +201,138 @@ def simple_blob(version, layers=1, high=0):
 VERSIONS = range(5, 11)
 
 
-# --- Divergences waiting for wave 3 -----------------------------------------
+# --- Divergences ------------------------------------------------------------
 #
-# What this file finds that differs from the factory image, by kind. Each
-# case passes only while both images give exactly the answers below. Wave 3
-# fixes the code, which removes the cases, or moves them to divergences.md.
+# What this image answers differently from the factory one on purpose, in the
+# form of divergences.md, for the coordinator to move there. A damaged blob
+# that this image refuses for a limit of the expanded layer carries the limit
+# in its name, from limit_refused(), so that one rule takes all of them.
 
-PENDING_KINDS = {
-    "B": ("More than five bindings refuse an old blob",
-          "Pending a decision in wave 3. A version 5 to 9 activator has more than five bindings. "
-          "The factory loader keeps five, then marks the events of all of them, reading the bindings "
-          "past the five it holds from the activators after it. This image refuses the blob "
-          "(layer_fits(), since 72b9150). The refusal looks right: the factory answer depends on "
-          "memory the blob did not fill."),
-    "C": ("More than 32 activators refuse an old blob",
-          "Pending a decision in wave 3. A version 5 to 9 layer has more than 32 activators. The "
-          "factory loader measures all of them, expands 32, and then reads the macros and the zones "
-          "from where the 33rd activator starts. This image refuses the blob (since eb934dc). The "
-          "refusal looks right: the factory reads activators as macros."),
-    "D": ("More than 16 macros refuse an old blob",
-          "Pending a decision in wave 3. A version 5 to 9 layer has more than 16 macros. The factory "
-          "loader expands 16 and reads the zones from inside the 17th. This image refuses the blob "
-          "(since eb934dc). The refusal looks right."),
-    "E": ("A refused blob leaves the factory engine half loaded",
-          "Pending a decision in wave 3. A version 5 to 9 macro has more than 32 steps. Both images "
-          "refuse the blob, but the factory loader has already replaced the configuration and "
-          "expanded the activators of the layer when it finds the macro, and runs with that "
-          "afterwards. This image refuses it before anything changes and keeps the mapping it had, "
-          "which looks right."),
-    "F": ("High version bytes make the factory drop the zones",
-          "Pending a decision in wave 3. A blob whose version byte is 5 or 6 with a byte above it "
-          "set, laid out as version 10. check_config() reads the low byte and accepts it, and both "
-          "loaders measure the layers by all four bytes, as version 10. The factory then expands the "
-          "layer with has_zones(uint8_t), which sees 5 or 6, and leaves the zones out; this image "
-          "reads them. Only engine_load() sees such a blob: convert_mapping() refuses a record with "
-          "these bytes set in both images, so neither flash nor the host can load one."),
-}
+RECORDED = r"""
+### DV-profiles-1: a version 5 to 9 layer past the limits of an expanded layer is refused
 
-PENDING_CASES = {
-    "B": (
-        ('load:v8 rich 2, 327=00',
-         '(0 9af379f8)',
-         '(5 2954067c)'),
-        ('load:v8 rich 2, 368=03',
-         '(0 3c0e2907)',
-         '(5 2954067c)'),
-        ('flash:v5 6 bindings',
-         '(0 (32 5aa5a30100050046002a29b4bb000000000000000000000000000000000000b121) () 569ec3de ())',
-         '(0 (32 5aa5a30100050046002a29b4bb000000000000000000000000000000000000b121) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v6 6 bindings',
-         '(0 (32 5aa5a30100050064004d81db23000000000000000000000000000000000000d921) () 38a6814d ())',
-         '(0 (32 5aa5a30100050064004d81db23000000000000000000000000000000000000d921) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v7 6 bindings',
-         '(0 (32 5aa5a3010005006800109d67260000000000000000000000000000000000004b21) () 38a6814d ())',
-         '(0 (32 5aa5a3010005006800109d67260000000000000000000000000000000000004b21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v8 6 bindings',
-         '(0 (32 5aa5a3010005006e008bc22ed30000000000000000000000000000000000006521) () 38a6814d ())',
-         '(0 (32 5aa5a3010005006e008bc22ed30000000000000000000000000000000000006521) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v9 6 bindings',
-         '(0 (32 5aa5a3010005006e00c5324e44000000000000000000000000000000000000a021) () 38a6814d ())',
-         '(0 (32 5aa5a3010005006e00c5324e44000000000000000000000000000000000000a021) (mbx Mp RlFail load) 2954067c ())'),
-        ('load:v5 6 bindings',
-         '(0 30b434be)',
-         '(5 49827b0d)'),
-        ('load:v5 7 bindings',
-         '(0 30b434be)',
-         '(5 49827b0d)'),
-        ('load:v6 6 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('load:v6 7 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('load:v6 rich 3, 445=09',
-         '(0 86dee08b)',
-         '(5 2954067c)'),
-        ('load:v7 6 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('load:v7 7 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('load:v7 rich 2, 356=02',
-         '(0 86dee08b)',
-         '(5 2954067c)'),
-        ('load:v8 6 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('load:v8 7 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('load:v8 rich 2, 318=00',
-         '(0 3c0e2907)',
-         '(5 2954067c)'),
-        ('load:v9 6 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('load:v9 7 bindings',
-         '(0 f40d2c31)',
-         '(5 49827b0d)'),
-        ('upload:v5 6 bindings',
-         '(((32 5aa5a40000050046002a29b4bb000000000000000000000000000000000000b121) e6f8fa68 (32 5aa5a40200050046002a29b4bb000000000000000000000000000000000000b321)) (32 5aa5a30100050046002a29b4bb000000000000000000000000000000000000b121) (mbx U A4full r%u len=%u) 569ec3de (set dev_map_0 70 bbb4292a))',
-         '(((32 5aa5a40000050046002a29b4bb000000000000000000000000000000000000b121) e6f8fa68 (32 5aa5a40200050046002a29b4bb000000000000000000000000000000000000b321)) (32 5aa5a30100050046002a29b4bb000000000000000000000000000000000000b121) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 70 bbb4292a))'),
-        ('upload:v6 6 bindings',
-         '(((32 5aa5a40000050064004d81db23000000000000000000000000000000000000d921) 170ae599 (32 5aa5a40200050064004d81db23000000000000000000000000000000000000db21)) (32 5aa5a30100050064004d81db23000000000000000000000000000000000000d921) (mbx U A4full r%u len=%u) 38a6814d (set dev_map_0 100 23db814d))',
-         '(((32 5aa5a40000050064004d81db23000000000000000000000000000000000000d921) 170ae599 (32 5aa5a40200050064004d81db23000000000000000000000000000000000000db21)) (32 5aa5a30100050064004d81db23000000000000000000000000000000000000d921) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 100 23db814d))'),
-        ('upload:v7 6 bindings',
-         '(((32 5aa5a4000005006800109d67260000000000000000000000000000000000004b21) 8ec003a6 (32 5aa5a4020005006800109d67260000000000000000000000000000000000004d21)) (32 5aa5a3010005006800109d67260000000000000000000000000000000000004b21) (mbx U A4full r%u len=%u) 38a6814d (set dev_map_0 104 26679d10))',
-         '(((32 5aa5a4000005006800109d67260000000000000000000000000000000000004b21) 8ec003a6 (32 5aa5a4020005006800109d67260000000000000000000000000000000000004d21)) (32 5aa5a3010005006800109d67260000000000000000000000000000000000004b21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 104 26679d10))'),
-        ('upload:v8 6 bindings',
-         '(((32 5aa5a4000005006e008bc22ed30000000000000000000000000000000000006521) 4bf1369d (32 5aa5a4020005006e008bc22ed30000000000000000000000000000000000006721)) (32 5aa5a3010005006e008bc22ed30000000000000000000000000000000000006521) (mbx U A4full r%u len=%u) 38a6814d (set dev_map_0 110 d32ec28b))',
-         '(((32 5aa5a4000005006e008bc22ed30000000000000000000000000000000000006521) 4bf1369d (32 5aa5a4020005006e008bc22ed30000000000000000000000000000000000006721)) (32 5aa5a3010005006e008bc22ed30000000000000000000000000000000000006521) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 110 d32ec28b))'),
-        ('upload:v9 6 bindings',
-         '(((32 5aa5a4000005006e00c5324e44000000000000000000000000000000000000a021) 4bf1369d (32 5aa5a4020005006e00c5324e44000000000000000000000000000000000000a221)) (32 5aa5a3010005006e00c5324e44000000000000000000000000000000000000a021) (mbx U A4full r%u len=%u) 38a6814d (set dev_map_0 110 444e32c5))',
-         '(((32 5aa5a4000005006e00c5324e44000000000000000000000000000000000000a021) 4bf1369d (32 5aa5a4020005006e00c5324e44000000000000000000000000000000000000a221)) (32 5aa5a3010005006e00c5324e44000000000000000000000000000000000000a021) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 110 444e32c5))'),
-    ),
-    "C": (
-        ('flash:v5 33 activators',
-         '(0 (32 5aa5a3010005003201f5dbd6830000000000000000000000000000000000000521) () 2fbbdafa ())',
-         '(0 (32 5aa5a3010005003201f5dbd6830000000000000000000000000000000000000521) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v6 33 activators',
-         '(0 (32 5aa5a30100050050018fce0bac0000000000000000000000000000000000000e21) () 41839869 ())',
-         '(0 (32 5aa5a30100050050018fce0bac0000000000000000000000000000000000000e21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v7 33 activators',
-         '(0 (32 5aa5a3010005005401ebe823410000000000000000000000000000000000003521) () 41839869 ())',
-         '(0 (32 5aa5a3010005005401ebe823410000000000000000000000000000000000003521) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v8 33 activators',
-         '(0 (32 5aa5a3010005007501097f5f560000000000000000000000000000000000005c21) () 41839869 ())',
-         '(0 (32 5aa5a3010005007501097f5f560000000000000000000000000000000000005c21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v9 33 activators',
-         '(0 (32 5aa5a301000500750181548dcf0000000000000000000000000000000000005021) () 41839869 ())',
-         '(0 (32 5aa5a301000500750181548dcf0000000000000000000000000000000000005021) (mbx Mp RlFail load) 2954067c ())'),
-        ('load:v5 33 activators',
-         '(0 b72085be)',
-         '(5 49827b0d)'),
-        ('load:v5 40 activators',
-         '(0 b72085be)',
-         '(5 49827b0d)'),
-        ('load:v6 33 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('load:v6 40 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('load:v7 33 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('load:v7 40 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('load:v8 33 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('load:v8 40 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('load:v9 33 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('load:v9 40 activators',
-         '(0 73999d31)',
-         '(5 49827b0d)'),
-        ('upload:v5 33 activators',
-         '(((32 5aa5a4000005003201f5dbd6830000000000000000000000000000000000000521) d9ffaf9f (32 5aa5a4020005003201f5dbd6830000000000000000000000000000000000000721)) (32 5aa5a3010005003201f5dbd6830000000000000000000000000000000000000521) (mbx U A4full r%u len=%u) 2fbbdafa (set dev_map_0 306 83d6dbf5))',
-         '(((32 5aa5a4000005003201f5dbd6830000000000000000000000000000000000000521) d9ffaf9f (32 5aa5a4020005003201f5dbd6830000000000000000000000000000000000000721)) (32 5aa5a3010005003201f5dbd6830000000000000000000000000000000000000521) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 306 83d6dbf5))'),
-        ('upload:v6 33 activators',
-         '(((32 5aa5a40000050050018fce0bac0000000000000000000000000000000000000e21) 491ba2ff (32 5aa5a40200050050018fce0bac0000000000000000000000000000000000001021)) (32 5aa5a30100050050018fce0bac0000000000000000000000000000000000000e21) (mbx U A4full r%u len=%u) 41839869 (set dev_map_0 336 ac0bce8f))',
-         '(((32 5aa5a40000050050018fce0bac0000000000000000000000000000000000000e21) 491ba2ff (32 5aa5a40200050050018fce0bac0000000000000000000000000000000000001021)) (32 5aa5a30100050050018fce0bac0000000000000000000000000000000000000e21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 336 ac0bce8f))'),
-        ('upload:v7 33 activators',
-         '(((32 5aa5a4000005005401ebe823410000000000000000000000000000000000003521) 07e3f125 (32 5aa5a4020005005401ebe823410000000000000000000000000000000000003721)) (32 5aa5a3010005005401ebe823410000000000000000000000000000000000003521) (mbx U A4full r%u len=%u) 41839869 (set dev_map_0 340 4123e8eb))',
-         '(((32 5aa5a4000005005401ebe823410000000000000000000000000000000000003521) 07e3f125 (32 5aa5a4020005005401ebe823410000000000000000000000000000000000003721)) (32 5aa5a3010005005401ebe823410000000000000000000000000000000000003521) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 340 4123e8eb))'),
-        ('upload:v8 33 activators',
-         '(((32 5aa5a4000005007501097f5f560000000000000000000000000000000000005c21) 80c04599 (32 5aa5a4020005007501097f5f560000000000000000000000000000000000005e21)) (32 5aa5a3010005007501097f5f560000000000000000000000000000000000005c21) (mbx U A4full r%u len=%u) 41839869 (set dev_map_0 373 565f7f09))',
-         '(((32 5aa5a4000005007501097f5f560000000000000000000000000000000000005c21) 80c04599 (32 5aa5a4020005007501097f5f560000000000000000000000000000000000005e21)) (32 5aa5a3010005007501097f5f560000000000000000000000000000000000005c21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 373 565f7f09))'),
-        ('upload:v9 33 activators',
-         '(((32 5aa5a400000500750181548dcf0000000000000000000000000000000000005021) 80c04599 (32 5aa5a402000500750181548dcf0000000000000000000000000000000000005221)) (32 5aa5a301000500750181548dcf0000000000000000000000000000000000005021) (mbx U A4full r%u len=%u) 41839869 (set dev_map_0 373 cf8d5481))',
-         '(((32 5aa5a400000500750181548dcf0000000000000000000000000000000000005021) 80c04599 (32 5aa5a402000500750181548dcf0000000000000000000000000000000000005221)) (32 5aa5a301000500750181548dcf0000000000000000000000000000000000005021) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 373 cf8d5481))'),
-    ),
-    "D": (
-        ('flash:v5 17 macros',
-         '(0 (32 5aa5a301000500fe00eea06c3d000000000000000000000000000000000000de21) () 50711f58 ())',
-         '(0 (32 5aa5a301000500fe00eea06c3d000000000000000000000000000000000000de21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v6 17 macros',
-         '(0 (32 5aa5a3010005001c0129efe7b40000000000000000000000000000000000007921) () 3e495dcb ())',
-         '(0 (32 5aa5a3010005001c0129efe7b40000000000000000000000000000000000007921) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v7 17 macros',
-         '(0 (32 5aa5a301000500200134801824000000000000000000000000000000000000ba21) () 3e495dcb ())',
-         '(0 (32 5aa5a301000500200134801824000000000000000000000000000000000000ba21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v8 17 macros',
-         '(0 (32 5aa5a3010005003201a507d0d70000000000000000000000000000000000002f21) () 3e495dcb ())',
-         '(0 (32 5aa5a3010005003201a507d0d70000000000000000000000000000000000002f21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v9 17 macros',
-         '(0 (32 5aa5a30100050032018b42ad53000000000000000000000000000000000000a921) () 3e495dcb ())',
-         '(0 (32 5aa5a30100050032018b42ad53000000000000000000000000000000000000a921) (mbx Mp RlFail load) 2954067c ())'),
-        ('load:v5 17 macros',
-         '(0 895b95b1)',
-         '(5 49827b0d)'),
-        ('load:v5 20 macros',
-         '(0 895b95b1)',
-         '(5 49827b0d)'),
-        ('load:v6 17 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('load:v6 20 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('load:v7 17 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('load:v7 20 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('load:v8 17 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('load:v8 20 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('load:v9 17 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('load:v9 20 macros',
-         '(0 4de28d3e)',
-         '(5 49827b0d)'),
-        ('upload:v5 17 macros',
-         '(((32 5aa5a400000500fe00eea06c3d000000000000000000000000000000000000de21) 0e6b98bb (32 5aa5a402000500fe00eea06c3d000000000000000000000000000000000000e021)) (32 5aa5a301000500fe00eea06c3d000000000000000000000000000000000000de21) (mbx U A4full r%u len=%u) 50711f58 (set dev_map_0 254 3d6ca0ee))',
-         '(((32 5aa5a400000500fe00eea06c3d000000000000000000000000000000000000de21) 0e6b98bb (32 5aa5a402000500fe00eea06c3d000000000000000000000000000000000000e021)) (32 5aa5a301000500fe00eea06c3d000000000000000000000000000000000000de21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 254 3d6ca0ee))'),
-        ('upload:v6 17 macros',
-         '(((32 5aa5a4000005001c0129efe7b40000000000000000000000000000000000007921) 984fb2dd (32 5aa5a4020005001c0129efe7b40000000000000000000000000000000000007b21)) (32 5aa5a3010005001c0129efe7b40000000000000000000000000000000000007921) (mbx U A4full r%u len=%u) 3e495dcb (set dev_map_0 284 b4e7ef29))',
-         '(((32 5aa5a4000005001c0129efe7b40000000000000000000000000000000000007921) 984fb2dd (32 5aa5a4020005001c0129efe7b40000000000000000000000000000000000007b21)) (32 5aa5a3010005001c0129efe7b40000000000000000000000000000000000007921) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 284 b4e7ef29))'),
-        ('upload:v7 17 macros',
-         '(((32 5aa5a400000500200134801824000000000000000000000000000000000000ba21) 6ec0ad7a (32 5aa5a402000500200134801824000000000000000000000000000000000000bc21)) (32 5aa5a301000500200134801824000000000000000000000000000000000000ba21) (mbx U A4full r%u len=%u) 3e495dcb (set dev_map_0 288 24188034))',
-         '(((32 5aa5a400000500200134801824000000000000000000000000000000000000ba21) 6ec0ad7a (32 5aa5a402000500200134801824000000000000000000000000000000000000bc21)) (32 5aa5a301000500200134801824000000000000000000000000000000000000ba21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 288 24188034))'),
-        ('upload:v8 17 macros',
-         '(((32 5aa5a4000005003201a507d0d70000000000000000000000000000000000002f21) d9ffaf9f (32 5aa5a4020005003201a507d0d70000000000000000000000000000000000003121)) (32 5aa5a3010005003201a507d0d70000000000000000000000000000000000002f21) (mbx U A4full r%u len=%u) 3e495dcb (set dev_map_0 306 d7d007a5))',
-         '(((32 5aa5a4000005003201a507d0d70000000000000000000000000000000000002f21) d9ffaf9f (32 5aa5a4020005003201a507d0d70000000000000000000000000000000000003121)) (32 5aa5a3010005003201a507d0d70000000000000000000000000000000000002f21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 306 d7d007a5))'),
-        ('upload:v9 17 macros',
-         '(((32 5aa5a40000050032018b42ad53000000000000000000000000000000000000a921) d9ffaf9f (32 5aa5a40200050032018b42ad53000000000000000000000000000000000000ab21)) (32 5aa5a30100050032018b42ad53000000000000000000000000000000000000a921) (mbx U A4full r%u len=%u) 3e495dcb (set dev_map_0 306 53ad428b))',
-         '(((32 5aa5a40000050032018b42ad53000000000000000000000000000000000000a921) d9ffaf9f (32 5aa5a40200050032018b42ad53000000000000000000000000000000000000ab21)) (32 5aa5a30100050032018b42ad53000000000000000000000000000000000000a921) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 306 53ad428b))'),
-    ),
-    "E": (
-        ('flash:v6 33 steps',
-         '(0 (32 5aa5a3010005001c019710060a0000000000000000000000000000000000007d21) (mbx Mp RlFail load) 476c44ef ())',
-         '(0 (32 5aa5a3010005001c019710060a0000000000000000000000000000000000007d21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v7 33 steps',
-         '(0 (32 5aa5a3010005002001be5f15d0000000000000000000000000000000000000cc21) (mbx Mp RlFail load) 476c44ef ())',
-         '(0 (32 5aa5a3010005002001be5f15d0000000000000000000000000000000000000cc21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v8 33 steps',
-         '(0 (32 5aa5a30100050042013148099c0000000000000000000000000000000000000a21) (mbx Mp RlFail load) 476c44ef ())',
-         '(0 (32 5aa5a30100050042013148099c0000000000000000000000000000000000000a21) (mbx Mp RlFail load) 2954067c ())'),
-        ('flash:v9 33 steps',
-         '(0 (32 5aa5a3010005004201b018620d0000000000000000000000000000000000002321) (mbx Mp RlFail load) 476c44ef ())',
-         '(0 (32 5aa5a3010005004201b018620d0000000000000000000000000000000000002321) (mbx Mp RlFail load) 2954067c ())'),
-        ('load:v5 33 steps',
-         '(5 d26dd756)',
-         '(5 49827b0d)'),
-        ('load:v5 40 steps',
-         '(5 d26dd756)',
-         '(5 49827b0d)'),
-        ('load:v6 33 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('load:v6 40 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('load:v7 33 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('load:v7 40 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('load:v8 33 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('load:v8 40 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('load:v9 33 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('load:v9 40 steps',
-         '(5 16d4cfd9)',
-         '(5 49827b0d)'),
-        ('upload:v6 33 steps',
-         '(((32 5aa5a4000005001c019710060a0000000000000000000000000000000000007d21) 984fb2dd (32 5aa5a4020005001c019710060a0000000000000000000000000000000000007f21)) (32 5aa5a3010005001c019710060a0000000000000000000000000000000000007d21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 476c44ef (set dev_map_0 284 0a061097))',
-         '(((32 5aa5a4000005001c019710060a0000000000000000000000000000000000007d21) 984fb2dd (32 5aa5a4020005001c019710060a0000000000000000000000000000000000007f21)) (32 5aa5a3010005001c019710060a0000000000000000000000000000000000007d21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 284 0a061097))'),
-        ('upload:v7 33 steps',
-         '(((32 5aa5a4000005002001be5f15d0000000000000000000000000000000000000cc21) 6ec0ad7a (32 5aa5a4020005002001be5f15d0000000000000000000000000000000000000ce21)) (32 5aa5a3010005002001be5f15d0000000000000000000000000000000000000cc21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 476c44ef (set dev_map_0 288 d0155fbe))',
-         '(((32 5aa5a4000005002001be5f15d0000000000000000000000000000000000000cc21) 6ec0ad7a (32 5aa5a4020005002001be5f15d0000000000000000000000000000000000000ce21)) (32 5aa5a3010005002001be5f15d0000000000000000000000000000000000000cc21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 288 d0155fbe))'),
-        ('upload:v8 33 steps',
-         '(((32 5aa5a40000050042013148099c0000000000000000000000000000000000000a21) e7e41586 (32 5aa5a40200050042013148099c0000000000000000000000000000000000000c21)) (32 5aa5a30100050042013148099c0000000000000000000000000000000000000a21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 476c44ef (set dev_map_0 322 9c094831))',
-         '(((32 5aa5a40000050042013148099c0000000000000000000000000000000000000a21) e7e41586 (32 5aa5a40200050042013148099c0000000000000000000000000000000000000c21)) (32 5aa5a30100050042013148099c0000000000000000000000000000000000000a21) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 322 9c094831))'),
-        ('upload:v9 33 steps',
-         '(((32 5aa5a4000005004201b018620d0000000000000000000000000000000000002321) e7e41586 (32 5aa5a4020005004201b018620d0000000000000000000000000000000000002521)) (32 5aa5a3010005004201b018620d0000000000000000000000000000000000002321) (mbx U A4full r%u len=%u mbx Mp RlFail load) 476c44ef (set dev_map_0 322 0d6218b0))',
-         '(((32 5aa5a4000005004201b018620d0000000000000000000000000000000000002321) e7e41586 (32 5aa5a4020005004201b018620d0000000000000000000000000000000000002521)) (32 5aa5a3010005004201b018620d0000000000000000000000000000000000002321) (mbx U A4full r%u len=%u mbx Mp RlFail load) 2954067c (set dev_map_0 322 0d6218b0))'),
-    ),
-    "F": (
-        ('load:v0x1000005 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0x1000005 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-        ('load:v0x1000006 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0x1000006 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-        ('load:v0x10005 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0x10005 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-        ('load:v0x10006 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0x10006 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-        ('load:v0x105 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0x105 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-        ('load:v0x106 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0x106 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-        ('load:v0xffffff05 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0xffffff05 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-        ('load:v0xffffff06 rich 1 as v10',
-         '(0 2c8f74da)',
-         '(0 318753d4)'),
-        ('load:v0xffffff06 rich 2 as v10',
-         '(0 0e5be79c)',
-         '(0 1353c092)'),
-    ),
-}
+- Cases: `load:v[5-9] (?:[67] bindings|(?:33|40) activators|(?:17|20) macros|rich [1-4], .* \((?:bindings|activators|macros)\))`
+- Reference: `\(0 [0-9a-f]{8}\)`
+- Image: `\(5 (?:49827b0d|2954067c)\)`
+- Commit: `4930728`
+- Why: An activator with more than five bindings, a layer with more than 32 activators or more than 16 macros: the factory loader loads the blob anyway and reads past what it expanded. It keeps five bindings and then marks the events of all of them, taking the ones past the five from the activators after it; it expands 32 activators and reads the macros and the zones from where the 33rd starts; it expands 16 macros and reads the zones from inside the 17th. What it then runs depends on bytes read as something they are not, and with more bindings than the five it holds the engine walks into the next activator. This image refuses such a blob whole, as version 10 does in both images, and keeps the mapping it had.
 
-PENDING = {
-    case: {"title": f"DIF-3 {kind}: {PENDING_KINDS[kind][0]}", "Case": case, "Reference": reference,
-           "Image": image, "Why": PENDING_KINDS[kind][1]}
-    for kind, cases in PENDING_CASES.items() for case, reference, image in cases
-}
+### DV-profiles-2: from flash, a version 5 to 9 layer past the limits of an expanded layer is refused
+
+- Cases: `flash:v[5-9] (?:6 bindings|33 activators|17 macros)`
+- Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(\) [0-9a-f]{8} \(\)\)`
+- Image: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) 2954067c \(\)\)`
+- Commit: `4930728`
+- Why: As DV-profiles-1, for a record the cache finds in flash at boot: the cache accepts it in both images, and this image's engine refuses it, traces the failed load and runs no mapping.
+
+### DV-profiles-3: from the host, a version 5 to 9 layer past the limits of an expanded layer is refused
+
+- Cases: `upload:v[5-9] (?:6 bindings|33 activators|17 macros)`
+- Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u\) [0-9a-f]{8} \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
+- Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) 2954067c \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
+- Commit: `4930728`
+- Why: As DV-profiles-1, for a record the host sends with PROFILE_WRITE. The cache accepts it, answers OK and writes it to flash in both images; this image's engine then refuses it, traces the failed load and keeps the mapping it had.
+
+### DV-profiles-4: a version 5 to 9 macro of more than 32 steps leaves the mapping as it was
+
+- Cases: `load:v[5-9] (?:(?:33|40) steps|rich [1-4], .* \(steps\))`
+- Reference: `\(5 [0-9a-f]{8}\)`
+- Image: `\(5 (?:49827b0d|2954067c)\)`
+- Commit: `4930728`
+- Why: Both images refuse the blob. The factory loader has by then replaced the live configuration and expanded the activators of the layer, and the engine runs with that half-loaded mapping afterwards. This image checks the whole blob before it changes anything and keeps the mapping it had.
+
+### DV-profiles-5: from flash, a version 5 to 9 macro of more than 32 steps leaves no mapping
+
+- Cases: `flash:v[5-9] 33 steps`
+- Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) [0-9a-f]{8} \(\)\)`
+- Image: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) 2954067c \(\)\)`
+- Commit: `4930728`
+- Why: As DV-profiles-4, for a record the cache finds in flash at boot: the factory engine runs the half-loaded mapping, this one none.
+
+### DV-profiles-6: from the host, a version 5 to 9 macro of more than 32 steps leaves the mapping as it was
+
+- Cases: `upload:v[5-9] 33 steps`
+- Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) [0-9a-f]{8} \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
+- Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) 2954067c \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
+- Commit: `4930728`
+- Why: As DV-profiles-4, for a record the host sends with PROFILE_WRITE: the factory engine runs the half-loaded mapping after the failed load, this one keeps the mapping it had.
+
+### DV-profiles-7: high version bytes do not drop the zones of one layer
+
+- Cases: `load:v0x[0-9a-f]*0[56] rich 1 as v10`
+- Reference: `\(0 2c8f74da\)`
+- Image: `\(0 318753d4\)`
+- Commit: `eb934dc`
+- Why: A blob whose version byte is 5 or 6 with a byte above it set, laid out as version 10. check_config() reads the low byte and accepts it, and both loaders measure the layers by all four bytes, as version 10. The factory loader then expands the layer with has_zones(uint8_t), which sees only the low byte, and leaves out the zones it has just measured. This image asks the same four bytes both times and reads them. Only engine_load() sees such a blob: convert_mapping() refuses a record with these bytes set in both images, so neither flash nor the host can load one.
+
+### DV-profiles-8: high version bytes do not drop the zones of two layers
+
+- Cases: `load:v0x[0-9a-f]*0[56] rich 2 as v10`
+- Reference: `\(0 0e5be79c\)`
+- Image: `\(0 1353c092\)`
+- Commit: `eb934dc`
+- Why: As DV-profiles-7, with two layers.
+"""
+RECORDED_CASES, RECORDED_FAMILIES = parse_divergences(RECORDED)
+
+
+def limit_refused(blob):
+    """The limit of an expanded layer for which this image refuses a blob
+    that check_config() takes as version 5 to 9: "bindings", "activators",
+    "macros" or "steps", the first that the walk of check_blob() meets.
+    None if it refuses the blob for anything else, or accepts it."""
+    if len(blob) < LAYERS or blob[:4] != b"XMUL" or not 5 <= blob[4] <= 9:
+        return None
+    version = struct.unpack_from("<I", blob, 4)[0]
+    if not blob[8] or blob[24] > 4:
+        return None
+    width = 4 if version >= 8 else 3
+    at = LAYERS
+    for _ in range(blob[24]):
+        if at + 8 > len(blob):
+            return None
+        activators, macros = struct.unpack_from("<HH", blob, at + 2)
+        at += 8
+        if activators > 32:
+            return "activators"
+        if macros > 16:
+            return "macros"
+        for _ in range(activators):
+            if at + 4 > len(blob):
+                return None
+            count = blob[at + 1]
+            at += 4 + count * (1 + width)
+            if at > len(blob):
+                return None
+            if count > 5:
+                return "bindings"
+        for _ in range(macros):
+            if at + 6 > len(blob):
+                return None
+            steps = blob[at + 4]
+            at += 6 + steps * (3 + width)
+            if at > len(blob):
+                return None
+            if steps > 32:
+                return "steps"
+        if version >= 7:
+            for section in range(4):
+                if at >= len(blob):
+                    return None
+                enabled = blob[at]
+                at += 1
+                if not enabled:
+                    continue
+                if section < 2:
+                    if at >= len(blob):
+                        return None
+                    count = blob[at]
+                    at += 1 + (count * (2 + width) if 1 <= count <= 4 else 0)
+                else:
+                    at += 2 + 8 * (3 + width)
+                if at > len(blob):
+                    return None
+    return None
 
 
 # --- Inputs -----------------------------------------------------------------
@@ -779,6 +561,12 @@ def check_truncated(pair, comparison):
             check_load(pair, comparison, f"v{v} rich 2 + {extra.hex()}", blob + extra, SHORT_INPUTS)
 
 
+def damaged_name(name, blob):
+    """The name of a damaged blob, with the limit it breaks, if any."""
+    limit = limit_refused(blob)
+    return f"{name} ({limit})" if limit else name
+
+
 def check_damaged(pair, comparison):
     """A blob of each layout but that of version 6, which only adds the
     curves to version 5, with one byte replaced: each byte by 0, 0xff or its
@@ -791,8 +579,9 @@ def check_damaged(pair, comparison):
         for at in range(len(blob)):
             value = (0, 0xff, blob[at] + 1)[at % 3] & 255
             if value != blob[at]:
-                check_load(pair, comparison, f"v{v} rich 2, {at}={value:02x}",
-                           with_byte(blob, at, value), SHORT_INPUTS)
+                damaged = with_byte(blob, at, value)
+                check_load(pair, comparison, damaged_name(f"v{v} rich 2, {at}={value:02x}", damaged),
+                           damaged, SHORT_INPUTS)
     rng = generator("damaged blobs")
     for _ in range(runs()):
         v, layers = rng.choice(VERSIONS), rng.randrange(1, 5)
@@ -801,7 +590,7 @@ def check_damaged(pair, comparison):
         for at, value in edits:
             blob = with_byte(blob, at, value)
         name = ", ".join(f"{at}={value:02x}" for at, value in edits)
-        check_load(pair, comparison, f"v{v} rich {layers}, {name}", blob, SHORT_INPUTS)
+        check_load(pair, comparison, damaged_name(f"v{v} rich {layers}, {name}", blob), blob, SHORT_INPUTS)
 
 
 # --- Flash and the host -----------------------------------------------------
@@ -930,7 +719,8 @@ def check_records(pair, comparison):
 if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("Profiles")
-    comparison.divergences.update(PENDING)
+    comparison.divergences.update(RECORDED_CASES)
+    comparison.families.extend(RECORDED_FAMILIES)
     for check in (check_versions, check_keys, check_macros, check_zones, check_layers,
                   check_high_version, check_truncated, check_damaged, check_records):
         check(pair, comparison)
