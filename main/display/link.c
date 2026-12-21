@@ -8,7 +8,6 @@
 #include "protocol/link_monitor.h"
 #include "system/companion_power.h"
 #include "system/device.h"
-#include "system/power_state.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>

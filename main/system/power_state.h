@@ -6,11 +6,10 @@
 
 /* Whether the controller is on or in standby, and the once-a-pass work that
  * decides it: the deferred requests, the change of connection mode, the
- * sleep button, the idle and battery countdowns. */
+ * sleep button, the idle and battery countdowns. status.h holds the answer,
+ * power_state(). */
 
 void power_init(void);
-/* What the rest of the firmware is told. */
-PowerState power_state(void);
 void power_update(const Inputs *inputs);
 /* Makes the next power_update() act on the power state again, as if it had
  * just changed. */

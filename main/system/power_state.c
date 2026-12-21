@@ -26,8 +26,6 @@ enum {
 };
 
 static struct {
-    /* What the rest of the firmware is told. */
-    PowerState told;
     /* The PowerState stop_controller() was last called for, or
      * NO_POWER_STATE after power_normal(). */
     uint8_t acted_on;
@@ -55,11 +53,6 @@ static void stop_controller(PowerState next)
     pins_power_down();
 }
 
-PowerState power_state(void)
-{
-    return power.told;
-}
-
 void power_normal(void)
 {
     power.acted_on = NO_POWER_STATE;
@@ -70,7 +63,7 @@ void power_init(void)
     battery_state_init();
     init_sleep();
     if (battery_state() == POWER_SLEEP) {
-        power.told = DEVICE_RESUMING;
+        set_power_state(DEVICE_RESUMING);
         power.acted_on = DEVICE_RESUMING;
         status_power(DEVICE_RESUMING);
     } else {
@@ -95,7 +88,7 @@ static void update_standby(void)
         stop_controller(next);
         power.acted_on = next;
     }
-    power.told = next;
+    set_power_state(next);
     status_power(next);
 }
 
@@ -113,7 +106,7 @@ static bool standby_poll(const Inputs *inputs)
         power.was_connected = false;
         return false;
     }
-    StandbyExit action = wake_action(power.told == DEVICE_STANDBY, cable, charging, home);
+    StandbyExit action = wake_action(power_state() == DEVICE_STANDBY, cable, charging, home);
     if (action == STANDBY_STAY)
         return false;
     power.suspending = true;

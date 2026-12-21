@@ -50,4 +50,10 @@ void status_extra(uint8_t extra);
 void status_refresh(void);
 uint32_t battery_status(void);
 
+/* What the last power update decided. DeviceStatus.power is what the state
+ * machine is asked for, which the boot code may set first. */
+PowerState power_state(void);
+/* For power_state.c, which calls status_power() as well. */
+void set_power_state(PowerState power);
+
 #endif
