@@ -441,7 +441,18 @@ static void check_response_sizes(void)
     vendor.length = 130;
     assert(setup(VENDOR_IN, 1, 0, 0, 130) && in(data) == PACKET);
     assert(control_read(VENDOR_IN, 1, 0, 0, 130, data) == 130 && !memcmp(data, vendor.data, 130));
-    /* It cannot send in the middle of one. */
+    /* The empty packet that the one before would have ended with is not owed by
+     * the next, which ends inside a packet or at the length asked for. */
+    static const uint16_t after[][2] = {{PACKET + 2, 255}, {PACKET, PACKET}, {130, 2 * PACKET}};
+    for (unsigned i = 0; i < ARRAY_SIZE(after); ++i) {
+        vendor.length = PACKET;
+        assert(setup(VENDOR_IN, 1, 0, 0, 255));
+        vendor.length = after[i][0];
+        assert(control_read(VENDOR_IN, 1, 0, 0, after[i][1], data) ==
+               (after[i][0] < after[i][1] ? after[i][0] : after[i][1]));
+    }
+    vendor.length = 130;
+    /* The host cannot send in the middle of one. */
     assert(setup(VENDOR_IN, 1, 0, 0, 130) && in(data) == PACKET);
     assert(out(NULL, 0) && stalled());
     puts("Response sizes and the empty last packet passed");
@@ -813,19 +824,6 @@ static void id_of_response(void)
     assert(report[0] == 3);
 }
 
-/* need_zero is left as it was by a response longer than a packet that ends
- * inside one. No response of the loader sets it. */
-static void empty_packet_after_cut_off(void)
-{
-    uint8_t data[PACKET];
-    vendor.result = USB_OK;
-    vendor.length = PACKET;
-    assert(setup(VENDOR_IN, 1, 0, 0, 255));
-    vendor.length = PACKET + 2;
-    assert(setup(VENDOR_IN, 1, 0, 0, 255) && in(data) == PACKET && in(data) == 2);
-    assert(tx_status() != EP_TX_VALID);
-}
-
 /* The packet memory takes halfwords, and the one that holds the last byte of
  * an odd descriptor brings the byte after it. */
 static void odd_descriptor(void)
@@ -855,8 +853,6 @@ int main(void)
     check_cut_off();
     expected_failure("a short data packet is taken as a whole one", short_data_packet);
     expected_failure("a response carries the ID of another report", id_of_response);
-    expected_failure("an empty packet follows a response that needs none",
-                     empty_packet_after_cut_off);
     if (sanitized())
         expected_failure("usb_pma_write() reads past an odd descriptor", odd_descriptor);
     return 0;

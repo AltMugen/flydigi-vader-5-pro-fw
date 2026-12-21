@@ -203,14 +203,10 @@ static void start_data_stage(void)
     UsbTransfer *transfer = &control.device.transfer;
     if (control.device.request_type & USB_IN) {
         uint16_t requested = control.device.length;
-        if (transfer->remaining > requested) {
+        control.need_zero = transfer->remaining < requested &&
+                            transfer->remaining % hid_properties.packet_size == 0;
+        if (transfer->remaining > requested)
             transfer->remaining = requested;
-        } else if (transfer->remaining < requested) {
-            if (transfer->remaining < hid_properties.packet_size)
-                control.need_zero = false;
-            else if (transfer->remaining % hid_properties.packet_size == 0)
-                control.need_zero = true;
-        }
         transfer->packet_size = hid_properties.packet_size;
         usb_send_control();
     } else {
