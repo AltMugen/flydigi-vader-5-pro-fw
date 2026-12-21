@@ -121,7 +121,7 @@ static Direction stick_direction(int16_t x, int16_t y)
 /* The direction of a stick binding when exactly one stick is pushed clearly. */
 static uint8_t single_direction(const int16_t *sticks, bool valid)
 {
-    if (!sticks || !valid)
+    if (!valid)
         return NO_DIRECTION;
     Direction left = stick_direction(sticks[AXIS_LX], sticks[AXIS_LY]);
     Direction right = stick_direction(sticks[AXIS_RX], sticks[AXIS_RY]);
@@ -267,11 +267,6 @@ static bool remap_pair(const Buttons *buttons, int elapsed, RemapSink sink)
 bool remap_update(const Buttons *buttons, const int16_t sticks[STICK_AXES], bool valid, int elapsed,
                   bool enabled, RemapSink on_remap)
 {
-    if (!buttons) {
-        remap_init();
-        return false;
-    }
-
     if (!enabled) {
         remap_when_disabled(buttons, on_remap);
         return false;

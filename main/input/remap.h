@@ -49,8 +49,7 @@ typedef struct {
 } RemapState;
 
 void remap_init(void);
-/* buttons is NULL when there is no valid sample; valid says whether sticks
- * holds one. */
+/* valid says whether sticks holds a sample. */
 bool remap_update(const Buttons *buttons, const int16_t sticks[STICK_AXES], bool valid, int elapsed,
                   bool enabled, RemapSink on_remap);
 

@@ -70,15 +70,15 @@ def check_shortcuts(fw):
     local = BUFFER + 256 + field("Settings.global.local_mapping")
     fw.call(sym("shortcuts_init"), limit=10000)
 
-    def step(mask, elapsed):
+    def step(mask, elapsed, valid=1):
         fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons"), struct.pack("<I", mask))
-        fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), b"\x01")
+        fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), bytes((valid,)))
         fw.call(sym("shortcuts_update"), elapsed, BUFFER + field("Inputs.controls"), fw.cpu.mem_read(local, 1)[0], handlers,
                 limit=20000)
 
     def sequence(steps, expected):
         events.clear()
-        fw.call(sym("shortcuts_update"), 1, 0, 0, handlers, limit=10000)
+        step(0, 1, valid=0)
         for mask, elapsed in steps:
             step(mask, elapsed)
         step(0, 1)
@@ -123,14 +123,17 @@ def check_factory_reset(fw):
     fw.stub(sym("request_reset"), resets.append, 1)
     fw.stub(sym("request_pulse"), pulses.append, 1)
     fw.cpu.mem_write(EVENT, bytes((0, SHORT_PRESS, FACTORY_RESET, 0)))
+    # The delay runs without a sample of the buttons too.
+    controls = BUFFER + field("Inputs.controls")
+    fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons_valid"), bytes(1))
     for count in (1, 2):
         fw.call(sym("on_shortcut"), EVENT)
         fw.call(sym("on_shortcut"), EVENT)
         assert len(pulses) == count
-        fw.call(sym("shortcuts_step"), 219, 0, 0)
+        fw.call(sym("shortcuts_step"), 219, controls, 0)
         assert len(resets) == count - 1
-        fw.call(sym("shortcuts_step"), 1, 0, 0)
-        fw.call(sym("shortcuts_step"), 220, 0, 0)
+        fw.call(sym("shortcuts_step"), 1, controls, 0)
+        fw.call(sym("shortcuts_step"), 220, controls, 0)
         assert resets == [0xfd] * count
     print("Factory reset after its pulse, ignored repeat and a second reset passed")
 

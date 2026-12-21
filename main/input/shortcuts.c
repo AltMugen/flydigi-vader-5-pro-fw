@@ -164,7 +164,7 @@ static void update_press(int i, bool pressed, uint8_t count, uint32_t elapsed, S
 void shortcuts_update(uint32_t elapsed, const Controls *controls, bool local_mapping,
                       const ShortcutHandlers *handlers)
 {
-    if (!controls || !controls->buttons_valid) {
+    if (!controls->buttons_valid) {
         memset(combos.press, 0, sizeof combos.press);
         combos.previous_count = 0;
         return;

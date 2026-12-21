@@ -48,7 +48,7 @@ typedef struct {
     RemapSink remap;
 } ShortcutHandlers;
 
-/* controls is NULL when there is no sample; that lets go of every chord. */
+/* Controls without a sample of the buttons let go of every chord. */
 void shortcuts_update(uint32_t elapsed, const Controls *controls, bool local_mapping,
                       const ShortcutHandlers *handlers);
 

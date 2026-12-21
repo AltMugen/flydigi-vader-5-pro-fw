@@ -36,7 +36,9 @@ static void step(uint32_t buttons, uint32_t ms)
 
 static void reset(void)
 {
-    shortcuts_update(1, NULL, false, &handlers);
+    /* A pass without a sample of the buttons lets go of everything. */
+    static const Controls no_sample;
+    shortcuts_update(1, &no_sample, false, &handlers);
     chord_count = remap_count = 0;
 }
 
