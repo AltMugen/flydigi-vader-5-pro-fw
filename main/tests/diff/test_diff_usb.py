@@ -21,7 +21,7 @@ the settings are reached, in the factory image, by an offset outside the slot,
 which is how the cases here ask for them.
 
 A case is a list of steps. Its text gives each step with what the host asked
-for in flash addresses, so that a rule in PENDING can tie the answers to it:
+for in flash addresses, so that a rule in divergences.md can tie the answers to it:
 "at" has the offset as report 1 carries it and the address it stands for,
 "erase" the pages from the first byte to the one after the last, "write" the
 halfwords to program, "position" the offset to expect when every whole report
@@ -34,7 +34,7 @@ from binascii import crc32
 import unicorn as uc
 
 from elf import sections
-from harness import Comparison, Fault, Pair, generator, parse_divergences, render, runs
+from harness import Comparison, Fault, Pair, generator, render, runs
 
 # The settings are the last thing in the flash, which ends with them.
 FLASH, FLASH_END, PAGE = 0x08000000, 0x08100000, 0x1000
@@ -883,186 +883,9 @@ def check_order(update):
         update.run(script.position().stored())
 
 
-# What the two loaders answer differently, in the form of divergences.md and
-# to be moved there. All of it is on purpose: 28f9ed5 keeps the loader inside
-# its slot, and 20859a4 checks the length of a report before accepting it.
-PENDING = r"""
-### DV-USB-1: an erase that ends with the slot leaves the page after it
-
-- Cases: `usb-erase:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; erase [0-9a-f]{8} pages (?P<first>080[4-7][0-9a-f]000)-08080000; position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(ok \(erase {first} 08080000\)\) \(04{offset}00000000\)\)`
-- Image: `\(\(ok\) \(ok \(erase {first} 0807f000\)\) \(04{offset}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: The erase takes the page after the last byte along, and the factory loader does so at the end of the slot too, where that page is not part of the slot. This image stops at the last page of the slot.
-
-### DV-USB-2: an erase of nothing at the end of the slot erases nothing
-
-- Cases: `usb-erase:at 00000400=08080000; erase 00000000 pages 08080000-08080000; position 00000400`
-- Reference: `\(\(ok\) \(ok \(erase 08080000 08080000\)\) \(040000040000000000\)\)`
-- Image: `\(\(ok\) \(ok\) \(040000040000000000\)\)`
-- Commit: `28f9ed5`
-- Why: As DV-USB-1, with no page of the slot left to erase.
-
-### DV-USB-3: an erase that leaves the slot is refused
-
-- Cases: `usb-erase:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; erase [0-9a-f]{8} outside pages (?P<first>[0-9a-f]{8})-(?P<last>080[0-9a-f]{2}000); position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(ok \(erase {first} {last}\)\) \(04{offset}00000000\)\)`
-- Image: `\(\(ok\) \(ok\) \(04{offset}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: The factory loader adds the offset and the size to the start of the slot as they come and erases what that gives: the settings above the slot, or, with an offset that wraps around, the running application, the boot code or the activation records. This image erases nothing unless the whole range is in the slot.
-
-### DV-USB-4: an erase past the end of the flash is refused
-
-- Cases: `usb-erase:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; erase [0-9a-f]{8} outside pages (?P<first>[0-9a-f]{8})-(?!080)[0-9a-f]{5}000; position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(ok \(erase {first} 080ff000\) \(erase failed 08100000\)\) \(04{offset}00000000\)\)`
-- Image: `\(\(ok\) \(ok\) \(04{offset}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: As DV-USB-3, up to the first page that is not flash, where the emulated erase fails.
-
-### DV-USB-5: a chunk that leaves the slot is refused
-
-- Cases: `usb-write:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; write \d+ outside at (?P<to>[0-9a-f]{7}[02468ace]) (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8})`
-- Reference: `\(\(ok\) \(ok \(write {to} {data}\)\) \(02{next}00000000\)\)`
-- Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: The factory loader programs a chunk wherever the offset points. This image programs nothing unless the whole chunk is in the slot, and keeps the offset.
-
-### DV-USB-6: a chunk over the running application is refused
-
-- Cases: `usb-write:at (?P<offset>0050fcff)=08005000; write \d+ outside at 08005000 (?P<first>[0-9a-f]{4})[0-9a-f]*; position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(ok \(write failed 08005000 {first}\)\) \(02{offset}00000000\)\)`
-- Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: As DV-USB-5, where the flash is not erased: the factory loader tries, and the first halfword fails.
-
-### DV-USB-7: a chunk that leaves the slot at an odd address is refused
-
-- Cases: `usb-write:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; write \d+ outside at (?P<to>[0-9a-f]{7}[13579bdf]) [0-9a-f]+; position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(stopped, bus error \(bus error {to}\)\)\)`
-- Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: As DV-USB-5; the factory loader stops at the first halfword, as both do at an odd offset inside the slot.
-
-### DV-USB-8: a chunk of more than 60 bytes is refused
-
-- Cases: `usb-chunk:at 00000000=08040000 and fill; write \d+ at 08040000 (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8})`
-- Reference: `\(\(ok\) \(ok \(write 08040000 {data}\)\) \(02{next}00000000\)\)`
-- Image: `\(\(ok\) \(ok\) \(020000000000000000\)\)`
-- Commit: `28f9ed5`
-- Why: A report carries 60 bytes of the image. The factory loader programs as many as the size says and takes the rest from what its report buffer holds after them. This image refuses such a size and keeps the offset.
-
-### DV-USB-9: a chunk longer than the report buffer is refused
-
-- Cases: `usb-chunk:at 00000000=08040000 and fill; write \d+ at 08040000 past the buffer; position (?P<next>[0-9a-f]{8})`
-- Reference: `\(\(ok\) \(ok \(write 08040000 (?:[0-9a-f]{252}|[0-9a-f]{64} \d+ [0-9a-f]{8})\)\) \(02{next}00000000\)\)`
-- Image: `\(\(ok\) \(ok\) \(020000000000000000\)\)`
-- Commit: `28f9ed5`
-- Why: As DV-USB-8, up to 64 KiB: the factory loader goes on into the SRAM after the buffer. What it finds there belongs to that image, so the rule leaves the data open.
-
-### DV-USB-10: a read that leaves the slot answers with a count of zero
-
-- Cases: `usb-read:at (?P<low>[0-9a-f]{4})(?P<high>[0-9a-f]{4})=[0-9a-f]{8}; read outside [0-9a-f]{8} (?P<holds>[0-9a-f]{120}); position (?P<next>[0-9a-f]{8})`
-- Reference: `\(\(ok\) \(013c00{holds}\) \(01{next}00000000\)\)`
-- Image: `\(\(ok\) \(010000{high}0{116}\) \(01{low}{high}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: The factory loader reads out 60 bytes of any address, SRAM included. This image answers with a count of zero, leaves the rest of the report buffer as the host filled it, and keeps the offset.
-
-### DV-USB-11: a read where nothing is mapped answers with a count of zero
-
-- Cases: `usb-read:at (?P<low>[0-9a-f]{4})(?P<high>[0-9a-f]{4})=[0-9a-f]{8}; read outside [0-9a-f]{8}; position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(stopped, Invalid memory read \(UC_ERR_READ_UNMAPPED\)\)\)`
-- Image: `\(\(ok\) \(010000{high}0{116}\) \(01{low}{high}00000000\)\)`
-- Commit: `28f9ed5`
-- Why: As DV-USB-10; the factory loader runs into a bus error.
-
-### DV-USB-12: a refused report does not set the offset
-
-- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: offset (?P<acts>[0-9a-f]{16}); position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(ok\) \(01{acts}\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: The factory loader takes a SET_REPORT of any length but 0xffff, for any ID, and acts on what its buffer holds then: bytes of the report before in place of those that a short one lacks, the last packet of a long one, and whatever report the first byte names. This image stalls a report that it does not have, one that is shorter than its descriptor says and one longer than the buffer.
-
-### DV-USB-13: a refused report does not write a chunk
-
-- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: write [1-9]\d* at (?P<to>[0-9a-f]{8}) (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8})`
-- Reference: `\(\(ok\) \(ok \(write {to} {data}\)\) \(02{next}00000000\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: As DV-USB-12.
-
-### DV-USB-14: a refused report does not write an empty chunk
-
-- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: write 0 at [0-9a-f]{8} ; position (?P=offset)`
-- Reference: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: As DV-USB-12.
-
-### DV-USB-15: a refused report does not write the activation record
-
-- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: record (?P<data>[0-9a-f]{24}); position (?P=offset)`
-- Reference: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 {data}\)\) \(03{offset}00000000\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: As DV-USB-12.
-
-### DV-USB-16: a refused report does not erase
-
-- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: erase [0-9a-f]{8} pages (?P<first>[0-9a-f]{8})-(?P<last>[0-9a-f]{8}); position (?P=offset)`
-- Reference: `\(\(ok\) \(ok \(erase {first} {last}\)\) \(04{offset}00000000\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: As DV-USB-12.
-
-### DV-USB-17: a refused report does not restart the controller
-
-- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: restart; position 00000000`
-- Reference: `\(\(ok\) \(restart\) \(0{18}\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: As DV-USB-12.
-
-### DV-USB-18: a report the loader does not have is stalled
-
-- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: nothing, report (?P<sent>[0-9a-f]{2}); position (?P=offset)`
-- Reference: `\(\(ok\) \(ok\) \({sent}{offset}00000000\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: As DV-USB-12, for a report that neither loader acts on: the factory one takes it and says nothing, so that the host believes it was carried out.
-
-### DV-USB-19: a request for more than the report buffer is stalled
-
-- Cases: `usb-get-long:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; get \d (?:length (?P<length>\d+)) (?P<holds>[0-9a-f]{126}); position (?P<next>[0-9a-f]{8})`
-- Reference: `\(\(ok\) \(\(the same packet up to {length} 01{holds}\)\) \(01{next}00000000\)\)`
-- Image: `\(\(ok\) \(stall\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: The factory loader answers with the first 64 bytes of its buffer over and over. This image stalls the request, and a read does not move the offset.
-
-### DV-USB-20: a request for 0xffff bytes does not lock endpoint 0
-
-- Cases: `usb-get-long:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; get \d length 65535 [0-9a-f]{126}; position [0-9a-f]{8}`
-- Reference: `\(\(ok\) \(nak\) \(nak\)\)`
-- Image: `\(\(ok\) \(stall\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: The control code reads the length 0xffff as the mark of a request that the class defers, and takes every SETUP packet after it for that same request. The factory loader does not answer again until the controller restarts. This image stalls the request.
-
-### DV-USB-21: a report of 0xffff bytes does not lock endpoint 0
-
-- Cases: `usb-lock:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d length 65535; get 1 length 9; bus reset; get 1 length 9`
-- Reference: `\(\(ok\) \(nak after 0\) \(nak\) \(nak\) \(nak\)\)`
-- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\) \(1201000200000040\) \(01{offset}00000000\)\)`
-- Commit: `20859a4`
-- Why: As DV-USB-20, for a report from the host. Not even a bus reset ends it in the factory loader.
-"""
-
-
 if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("USB")
-    entries, families = parse_divergences(PENDING)
-    comparison.divergences.update(entries)
-    comparison.families.extend(families)
     update = Update(pair, comparison)
     check_sessions(update)
     check_erase(update)

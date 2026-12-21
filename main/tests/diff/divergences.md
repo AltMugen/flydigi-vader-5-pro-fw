@@ -150,3 +150,171 @@ None yet.
 - Image: `\(0 1353c092\)`
 - Commit: `eb934dc`
 - Why: As DV-13, with two layers.
+
+### DV-15: an erase that ends with the slot leaves the page after it
+
+- Cases: `usb-erase:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; erase [0-9a-f]{8} pages (?P<first>080[4-7][0-9a-f]000)-08080000; position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(ok \(erase {first} 08080000\)\) \(04{offset}00000000\)\)`
+- Image: `\(\(ok\) \(ok \(erase {first} 0807f000\)\) \(04{offset}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: The erase takes the page after the last byte along, and the factory loader does so at the end of the slot too, where that page is not part of the slot. This image stops at the last page of the slot.
+
+### DV-16: an erase of nothing at the end of the slot erases nothing
+
+- Cases: `usb-erase:at 00000400=08080000; erase 00000000 pages 08080000-08080000; position 00000400`
+- Reference: `\(\(ok\) \(ok \(erase 08080000 08080000\)\) \(040000040000000000\)\)`
+- Image: `\(\(ok\) \(ok\) \(040000040000000000\)\)`
+- Commit: `28f9ed5`
+- Why: As DV-15, with no page of the slot left to erase.
+
+### DV-17: an erase that leaves the slot is refused
+
+- Cases: `usb-erase:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; erase [0-9a-f]{8} outside pages (?P<first>[0-9a-f]{8})-(?P<last>080[0-9a-f]{2}000); position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(ok \(erase {first} {last}\)\) \(04{offset}00000000\)\)`
+- Image: `\(\(ok\) \(ok\) \(04{offset}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: The factory loader adds the offset and the size to the start of the slot as they come and erases what that gives: the settings above the slot, or, with an offset that wraps around, the running application, the boot code or the activation records. This image erases nothing unless the whole range is in the slot.
+
+### DV-18: an erase past the end of the flash is refused
+
+- Cases: `usb-erase:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; erase [0-9a-f]{8} outside pages (?P<first>[0-9a-f]{8})-(?!080)[0-9a-f]{5}000; position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(ok \(erase {first} 080ff000\) \(erase failed 08100000\)\) \(04{offset}00000000\)\)`
+- Image: `\(\(ok\) \(ok\) \(04{offset}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: As DV-17, up to the first page that is not flash, where the emulated erase fails.
+
+### DV-19: a chunk that leaves the slot is refused
+
+- Cases: `usb-write:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; write \d+ outside at (?P<to>[0-9a-f]{7}[02468ace]) (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8})`
+- Reference: `\(\(ok\) \(ok \(write {to} {data}\)\) \(02{next}00000000\)\)`
+- Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: The factory loader programs a chunk wherever the offset points. This image programs nothing unless the whole chunk is in the slot, and keeps the offset.
+
+### DV-20: a chunk over the running application is refused
+
+- Cases: `usb-write:at (?P<offset>0050fcff)=08005000; write \d+ outside at 08005000 (?P<first>[0-9a-f]{4})[0-9a-f]*; position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(ok \(write failed 08005000 {first}\)\) \(02{offset}00000000\)\)`
+- Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: As DV-19, where the flash is not erased: the factory loader tries, and the first halfword fails.
+
+### DV-21: a chunk that leaves the slot at an odd address is refused
+
+- Cases: `usb-write:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8}; write \d+ outside at (?P<to>[0-9a-f]{7}[13579bdf]) [0-9a-f]+; position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(stopped, bus error \(bus error {to}\)\)\)`
+- Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: As DV-19; the factory loader stops at the first halfword, as both do at an odd offset inside the slot.
+
+### DV-22: a chunk of more than 60 bytes is refused
+
+- Cases: `usb-chunk:at 00000000=08040000 and fill; write \d+ at 08040000 (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8})`
+- Reference: `\(\(ok\) \(ok \(write 08040000 {data}\)\) \(02{next}00000000\)\)`
+- Image: `\(\(ok\) \(ok\) \(020000000000000000\)\)`
+- Commit: `28f9ed5`
+- Why: A report carries 60 bytes of the image. The factory loader programs as many as the size says and takes the rest from what its report buffer holds after them. This image refuses such a size and keeps the offset.
+
+### DV-23: a chunk longer than the report buffer is refused
+
+- Cases: `usb-chunk:at 00000000=08040000 and fill; write \d+ at 08040000 past the buffer; position (?P<next>[0-9a-f]{8})`
+- Reference: `\(\(ok\) \(ok \(write 08040000 (?:[0-9a-f]{252}|[0-9a-f]{64} \d+ [0-9a-f]{8})\)\) \(02{next}00000000\)\)`
+- Image: `\(\(ok\) \(ok\) \(020000000000000000\)\)`
+- Commit: `28f9ed5`
+- Why: As DV-22, up to 64 KiB: the factory loader goes on into the SRAM after the buffer. What it finds there belongs to that image, so the rule leaves the data open.
+
+### DV-24: a read that leaves the slot answers with a count of zero
+
+- Cases: `usb-read:at (?P<low>[0-9a-f]{4})(?P<high>[0-9a-f]{4})=[0-9a-f]{8}; read outside [0-9a-f]{8} (?P<holds>[0-9a-f]{120}); position (?P<next>[0-9a-f]{8})`
+- Reference: `\(\(ok\) \(013c00{holds}\) \(01{next}00000000\)\)`
+- Image: `\(\(ok\) \(010000{high}0{116}\) \(01{low}{high}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: The factory loader reads out 60 bytes of any address, SRAM included. This image answers with a count of zero, leaves the rest of the report buffer as the host filled it, and keeps the offset.
+
+### DV-25: a read where nothing is mapped answers with a count of zero
+
+- Cases: `usb-read:at (?P<low>[0-9a-f]{4})(?P<high>[0-9a-f]{4})=[0-9a-f]{8}; read outside [0-9a-f]{8}; position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(stopped, Invalid memory read \(UC_ERR_READ_UNMAPPED\)\)\)`
+- Image: `\(\(ok\) \(010000{high}0{116}\) \(01{low}{high}00000000\)\)`
+- Commit: `28f9ed5`
+- Why: As DV-24; the factory loader runs into a bus error.
+
+### DV-26: a refused report does not set the offset
+
+- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: offset (?P<acts>[0-9a-f]{16}); position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(ok\) \(01{acts}\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: The factory loader takes a SET_REPORT of any length but 0xffff, for any ID, and acts on what its buffer holds then: bytes of the report before in place of those that a short one lacks, the last packet of a long one, and whatever report the first byte names. This image stalls a report that it does not have, one that is shorter than its descriptor says and one longer than the buffer.
+
+### DV-27: a refused report does not write a chunk
+
+- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: write [1-9]\d* at (?P<to>[0-9a-f]{8}) (?P<data>[0-9a-f]+); position (?P<next>[0-9a-f]{8})`
+- Reference: `\(\(ok\) \(ok \(write {to} {data}\)\) \(02{next}00000000\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: As DV-26.
+
+### DV-28: a refused report does not write an empty chunk
+
+- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: write 0 at [0-9a-f]{8} ; position (?P=offset)`
+- Reference: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: As DV-26.
+
+### DV-29: a refused report does not write the activation record
+
+- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: record (?P<data>[0-9a-f]{24}); position (?P=offset)`
+- Reference: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 {data}\)\) \(03{offset}00000000\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: As DV-26.
+
+### DV-30: a refused report does not erase
+
+- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: erase [0-9a-f]{8} pages (?P<first>[0-9a-f]{8})-(?P<last>[0-9a-f]{8}); position (?P=offset)`
+- Reference: `\(\(ok\) \(ok \(erase {first} {last}\)\) \(04{offset}00000000\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: As DV-26.
+
+### DV-31: a refused report does not restart the controller
+
+- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: restart; position 00000000`
+- Reference: `\(\(ok\) \(restart\) \(0{18}\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: As DV-26.
+
+### DV-32: a report the loader does not have is stalled
+
+- Cases: `usb-(?:short|long|unknown):at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d+ length \d+: nothing, report (?P<sent>[0-9a-f]{2}); position (?P=offset)`
+- Reference: `\(\(ok\) \(ok\) \({sent}{offset}00000000\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: As DV-26, for a report that neither loader acts on: the factory one takes it and says nothing, so that the host believes it was carried out.
+
+### DV-33: a request for more than the report buffer is stalled
+
+- Cases: `usb-get-long:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; get \d (?:length (?P<length>\d+)) (?P<holds>[0-9a-f]{126}); position (?P<next>[0-9a-f]{8})`
+- Reference: `\(\(ok\) \(\(the same packet up to {length} 01{holds}\)\) \(01{next}00000000\)\)`
+- Image: `\(\(ok\) \(stall\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: The factory loader answers with the first 64 bytes of its buffer over and over. This image stalls the request, and a read does not move the offset.
+
+### DV-34: a request for 0xffff bytes does not lock endpoint 0
+
+- Cases: `usb-get-long:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; get \d length 65535 [0-9a-f]{126}; position [0-9a-f]{8}`
+- Reference: `\(\(ok\) \(nak\) \(nak\)\)`
+- Image: `\(\(ok\) \(stall\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: The control code reads the length 0xffff as the mark of a request that the class defers, and takes every SETUP packet after it for that same request. The factory loader does not answer again until the controller restarts. This image stalls the request.
+
+### DV-35: a report of 0xffff bytes does not lock endpoint 0
+
+- Cases: `usb-lock:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set \d length 65535; get 1 length 9; bus reset; get 1 length 9`
+- Reference: `\(\(ok\) \(nak after 0\) \(nak\) \(nak\) \(nak\)\)`
+- Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\) \(1201000200000040\) \(01{offset}00000000\)\)`
+- Commit: `20859a4`
+- Why: As DV-34, for a report from the host. Not even a bus reset ends it in the factory loader.

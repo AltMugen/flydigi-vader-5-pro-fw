@@ -25,6 +25,7 @@ what it compares.
 | [test_diff_commands.py](test_diff_commands.py) | `Families`, `Commands` | request frame to reply frame through `dispatch_command()`, the frames the transfers send, what goes to flash | every command byte, length and payload length, broken checksums and sync bytes, every diagnostic group and operation, the multi-frame transfers completed, repeated and broken off, runs of commands, from RAM as loaded and from the state `boot()` leaves with each kind of flash |
 | [test_diff_radio.py](test_diff_radio.py) | `Radio` | `output_command(command, data, size)`; the companion's frames through `receive_frame()` and `poll_frame()` | every `RADIO_CMD_*` with short and empty payloads, unknown codes, mode IDs, dry runs, runs of link flags; the link frames of the radio chip; what goes out is the trace, the requests to other modules, the serial frames and flash |
 | [test_diff_profiles.py](test_diff_profiles.py) | `Profiles` | XMUL blob through `engine_load()` and `engine_step()`; a mapping record from flash (`cache_load()`) and from the host (`PROFILE_WRITE`) | each format version, the limits of layers, keys, macros and zones, truncated and damaged blobs, old profiles that the cache upgrades |
+| [test_diff_usb.py](test_diff_usb.py) | `USB` | USB packets through `usb_interrupt()`; what goes out is the answer to the host and the erases and writes of flash | whole updates, offsets and sizes at the edges of the slot and past them, report lengths and IDs, reports broken off, flash failures, commands out of order |
 | [test_diff_input.py](test_diff_input.py) | `Input` | `process_sticks()` with an opaque calibration, a calibration session, `Curve8` curves, the motion sensor on SPI, `TriggerProgram` | edge values of the axes, jitter, limits and centering, sessions with and without a stored record, curves at their edges, sensor traffic and frames, trigger programs and travel |
 
 `Families` is not a comparison: [test_diff_commands.py](test_diff_commands.py)
@@ -62,7 +63,11 @@ The reference is the ELF of the tag `main-reconstruction-v1`, which builds the
 factory image 7.2.2.8 byte for byte and carries the symbols of that tag. On the
 build machine it is `/opt/vader/stage0.elf`.
 
-To build it from scratch, on Linux or in WSL, with the toolchains that
+`make diff-main`, run from the top of the repository on Linux or in WSL, builds
+it into `work/` when it is missing and runs these tests with it;
+[tools/reference.sh](../../../tools/reference.sh) is the script that does.
+
+To build it by hand, with the toolchains that
 `main/tools/setup.sh` installs:
 
 ```sh
@@ -167,7 +172,9 @@ or `load:`, so that it cannot match a case of another. A case with an entry of
 its own is judged by that entry alone.
 
 An entry that no case matches any more is not reported; remove it when the
-change it records is undone.
+change it records is undone. A case that has an entry passes as well when both
+images answer the same, except in the USB suite, where it fails: there it
+would mean that this image has lost a check that the factory loader lacks.
 
 A test that finds a divergence before it is decided keeps it in a `PENDING`
 dictionary of its own, in the same form, and adds it with
