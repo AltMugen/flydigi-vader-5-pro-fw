@@ -280,7 +280,7 @@ static void apply_display_choice(void)
         force_display(indication.override.requested);
         return;
     }
-    if (indication.calibration || indication.reserved) {
+    if (indication.calibration) {
         set_display(DISPLAY_CALIBRATION);
         return;
     }

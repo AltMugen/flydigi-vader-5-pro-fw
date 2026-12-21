@@ -51,7 +51,6 @@ typedef struct {
     } animation;
 
     bool calibration; /* indicate_calibration() */
-    uint8_t reserved; /* kept from the factory image, never set */
 
     /* The dock's colours go to the board defer passes after they are asked
      * for; pending holds REFRESH_PASSES while they wait. */
