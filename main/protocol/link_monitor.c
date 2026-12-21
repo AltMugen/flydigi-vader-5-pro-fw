@@ -2,12 +2,8 @@
 #include <stdbool.h>
 #include <string.h>
 
-enum {
-    /* The rates are counted over this long. */
-    UPDATE_PERIOD_MS = 1000,
-    INTERVAL_SLOW_MS = 1000,
-    INTERVAL_FAST_MS = 100,
-};
+/* The rates are counted over this long. */
+enum { UPDATE_PERIOD_MS = 1000 };
 
 /* The counter of each MonitorError within Channel.errors. */
 enum { SLOT_ERROR_1, SLOT_ERROR_EXCHANGE, SLOT_ERROR_3, SLOT_ERROR_5, ERROR_SLOTS };
@@ -17,7 +13,6 @@ typedef struct {
     uint32_t errors[ERROR_SLOTS];
     uint32_t sent_rate, received_rate, error_rate;
     float success_percent;
-    float error_percent; /* kept from the factory image, unused */
     uint32_t peak, average;
     uint32_t last_sent, last_received, last_errors;
 } Channel;
@@ -26,10 +21,8 @@ typedef struct {
 typedef struct {
     Channel channels[MONITOR_CHANNELS];
     uint32_t last_update; /* time of the last pass of monitor_update(), 0 before the first */
-    uint32_t started;     /* kept from the factory image, unused */
     uint32_t seconds;     /* passes of monitor_update() that counted rates */
     bool enabled, periodic;
-    uint16_t interval; /* kept from the factory image, unused */
 } Counters;
 
 static struct {
@@ -54,16 +47,10 @@ void monitor_mode(MonitorMode mode)
             monitor.counters.enabled = true;
             break;
         case MONITOR_PERIODIC_1S:
-            monitor_init();
-            monitor.counters.enabled = true;
-            monitor.counters.periodic = true;
-            monitor.counters.interval = INTERVAL_SLOW_MS;
-            break;
         case MONITOR_PERIODIC_100MS:
             monitor_init();
             monitor.counters.enabled = true;
             monitor.counters.periodic = true;
-            monitor.counters.interval = INTERVAL_FAST_MS;
             break;
         default:
             break;
@@ -95,10 +82,8 @@ static void update_channel(Channel *c)
         c->peak = c->sent_rate;
     if (monitor.counters.seconds)
         c->average = sent / monitor.counters.seconds;
-    if (received) {
+    if (received)
         c->success_percent = (float)(received - failed) * 100.0f / (float)received;
-        c->error_percent = (float)failed * 100.0f / (float)received;
-    }
 
     c->last_sent = sent;
     c->last_received = received;
@@ -110,7 +95,6 @@ void monitor_update(uint32_t time)
     if (monitor.counters.enabled) {
         if (!monitor.counters.last_update) {
             monitor.counters.last_update = time;
-            monitor.counters.started = time;
             return;
         }
         if (time - monitor.counters.last_update < UPDATE_PERIOD_MS)
