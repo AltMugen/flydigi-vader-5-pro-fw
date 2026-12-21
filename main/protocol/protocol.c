@@ -18,7 +18,6 @@
 #include "protocol/transport.h"
 #include "system/factory.h"
 #include "system/settings.h"
-#include "system/sleep.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
@@ -38,7 +37,7 @@ static void receive_command(void)
     /* Leave the command queued until its reply can be sent. */
     if (kind == FRAME_COMMAND && send_capacity(false) <= 0)
         return;
-    reset_inactivity();
+    protocol_frame_received();
     if (!poll_frame(request))
         return;
 
