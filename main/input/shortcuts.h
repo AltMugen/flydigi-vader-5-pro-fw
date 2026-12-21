@@ -29,10 +29,8 @@ typedef enum {
     SHORTCUT_MENU_HOME,
 } ShortcutAction;
 
-/* When a chord fires: a tap on release, a hold once its time is up.
- * TRIGGER_SIMPLE fires like a hold; no shortcut has it. It is kept from the
- * factory image, unused. */
-typedef enum { TRIGGER_SIMPLE, TRIGGER_TAP, TRIGGER_HOLD } ShortcutTrigger;
+/* When a chord fires: a tap on release, a hold once its time is up. */
+typedef enum { TRIGGER_TAP, TRIGGER_HOLD } ShortcutTrigger;
 
 typedef struct {
     uint8_t index; /* the row of the shortcut table */

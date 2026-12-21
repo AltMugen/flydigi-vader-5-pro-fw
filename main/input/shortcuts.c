@@ -120,29 +120,23 @@ static void reset_hold(Press *press)
 static void on_match(Press *press, unsigned i, uint8_t count, uint32_t elapsed, ShortcutSink sink)
 {
     const Shortcut *key = &shortcuts[i];
-    /* No row has TRIGGER_SIMPLE; its branches here and in on_release() are
-     * kept from the factory image, unused. */
-    if (key->trigger != TRIGGER_SIMPLE) {
-        if (key->trigger == TRIGGER_HOLD) {
-            if (hold_elapsed(press, key, elapsed))
-                run_shortcut(key, i, sink);
-        } else {
-            /* Releasing part of a larger chord must not start a tap. */
-            if (!press->pressed && combos.previous_count > count)
-                press->blocked = true;
-            press->elapsed += elapsed;
-            if (press->elapsed >= key->max_ms)
-                press->fired = true;
-        }
-    } else if (hold_elapsed(press, key, elapsed)) {
-        run_shortcut(key, i, sink);
+    if (key->trigger == TRIGGER_HOLD) {
+        if (hold_elapsed(press, key, elapsed))
+            run_shortcut(key, i, sink);
+    } else {
+        /* Releasing part of a larger chord must not start a tap. */
+        if (!press->pressed && combos.previous_count > count)
+            press->blocked = true;
+        press->elapsed += elapsed;
+        if (press->elapsed >= key->max_ms)
+            press->fired = true;
     }
 }
 
 static void on_release(Press *press, const Shortcut *key, unsigned i, uint8_t count,
                        ShortcutSink sink)
 {
-    if (key->trigger == TRIGGER_SIMPLE || key->trigger == TRIGGER_HOLD) {
+    if (key->trigger == TRIGGER_HOLD) {
         reset_hold(press);
     } else {
         if (press->pressed) {

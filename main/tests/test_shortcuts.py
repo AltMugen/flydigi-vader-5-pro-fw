@@ -8,7 +8,7 @@ from elf import field, sym
 
 TABLE, ROW = sym("shortcuts"), 16
 # ShortcutAction and ShortcutTrigger values from input/shortcuts.h.
-FACTORY_RESET, SLOT, TURBO, EXTRA_TURBO, SHORT_PRESS = 1, 9, 10, 11, 1
+FACTORY_RESET, SLOT, TURBO, EXTRA_TURBO, SHORT_PRESS = 1, 9, 10, 11, 0
 EVENT = BUFFER + 512
 HOME = 1 << 27
 MENU = 1 << 24
@@ -94,7 +94,7 @@ def check_shortcuts(fw):
     for index, mask in enumerate(masks):
         row = fw.cpu.mem_read(TABLE + ROW * index, ROW)
         minimum, maximum, kind = struct.unpack_from("<IIB", row, 4)
-        duration = maximum - 1 if kind == 1 else minimum
+        duration = maximum - 1 if kind == SHORT_PRESS else minimum
         if index == 39:
             sequence([(mask, duration)], [38, 39])
         else:

@@ -143,7 +143,6 @@ static void select_slot(uint8_t slot)
 static void on_shortcut(const ShortcutEvent *event)
 {
     static const char *const messages[] = {
-        [TRIGGER_SIMPLE] = "mbx Co Simple %u",
         [TRIGGER_TAP] = "mbx Co Short %u",
         [TRIGGER_HOLD] = "mbx Co Trig %u",
     };
