@@ -99,7 +99,7 @@ def check_input_frames(fw):
         assert fw.cpu.mem_read(PACKET, 33) == frame + b"!"
 
     # Both triggers count as digital. Only RT is past the travel of a button.
-    check(sym("build_dinput"), b"\xef" + sticks[:8] + b"\x11\x62\x84\0" + sticks[8:] + motion + b"\0\6")
+    check(sym("build_dinput"), b"\xef" + sticks[:8] + b"\x11\x62\x84\0" + sticks[8:] + struct.pack("<6h", 32767, 27, -32768, -23, -4, 0) + b"\0\6")
 
     # Without a mapping there is neither of the other two.
     fw.cpu.mem_write(PACKET, b"!" * 32)

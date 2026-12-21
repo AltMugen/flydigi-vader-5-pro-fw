@@ -189,7 +189,10 @@ bool build_dinput(uint8_t *frame, const Inputs *inputs)
     if (!controls->rt_analog)
         report->flags |= DINPUT_RT_DIGITAL;
 
-    memcpy(report->gyro, sample->gyro, sizeof report->gyro);
+    /* EF clients expect gyro and acceleration in the same board axes. */
+    report->gyro[0] = sample->gyro[1];
+    report->gyro[1] = sample->gyro[2];
+    report->gyro[2] = (int16_t)-sample->gyro[0];
     memcpy(report->accel, sample->accel, sizeof report->accel);
     finish_frame(frame);
     return true;

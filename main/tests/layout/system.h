@@ -41,6 +41,12 @@ static inline void layout_system(void)
     SIZE(Inputs);
     OFFSET(Inputs, battery.level);
     OFFSET(Inputs, controls.buttons);
+    OFFSET(Inputs, controls.buttons_valid);
+    OFFSET(Inputs, controls.axes_valid);
+    OFFSET(Inputs, controls.accel);
+    OFFSET(Inputs, controls.imu_valid);
+    OFFSET(Inputs, controls.rt);
+    OFFSET(Inputs, output_ready);
     OFFSET(Inputs, controls.gyro);
     OFFSET(Inputs, controls.lt);
     OFFSET(Inputs, controls.mapped);
