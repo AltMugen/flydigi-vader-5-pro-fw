@@ -49,7 +49,7 @@ typedef struct __attribute__((packed)) {
         /* Answers. */
         struct {
             uint8_t version[2];
-            uint8_t ready; /* 1 when the board is ready; not read */
+            uint8_t unused; /* 1 when the board is ready; nothing reads it */
         } identity;
         BoardReport report;
         uint8_t accepted;    /* 1 when the board takes the request */
