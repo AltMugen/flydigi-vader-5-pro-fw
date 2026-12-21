@@ -18,6 +18,8 @@ SPL := $(ST_DIR)/STM32F10x_StdPeriph_Driver
 CPU := -mcpu=cortex-m3 -mthumb
 OPT := -O2
 CFLAGS = $(CPU) -std=gnu11 $(OPT) -ffunction-sections -fdata-sections -Wall -I. --specs=nano.specs
+# Frames and records are read through packed structs laid over byte buffers.
+CFLAGS += -fno-strict-aliasing
 # driver/spl holds nothing but the configuration header that the peripheral
 # library looks for. The project's own headers are included with their directory.
 CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver/spl -I$(SPL)/inc \
@@ -107,8 +109,10 @@ diff: $(BIN)
 # Tests of code that touches no hardware, built for the machine that runs
 # make and run there with the sanitizers on. Each test names the firmware
 # sources it links; whatever those need from other modules the test defines.
+# They follow the firmware's aliasing rule, so that the compiler reads the
+# overlaid frames the same way.
 HOSTCC ?= cc
-HOSTFLAGS ?= -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Werror \
+HOSTFLAGS ?= -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Werror -fno-strict-aliasing \
              -fsanitize=address,undefined -fno-sanitize-recover=all
 NATIVE := $(OUT)/native
 NATIVE_TESTS := $(patsubst tests/native/test_%.c,$(NATIVE)/test_%,$(wildcard tests/native/test_*.c))
