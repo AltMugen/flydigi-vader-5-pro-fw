@@ -433,7 +433,6 @@ def check_gyro_bias(fw):
         fw.cpu.mem_write(INPUTS, b"\xff" * 6)
         fw.call(sym("gyro_offsets"), BUFFER, INPUTS)
         assert struct.unpack("<3h", fw.cpu.mem_read(INPUTS, 6)) == expected
-        fw.call(sym("gyro_offsets"), BUFFER, 0)
     print("Signed Q8 rounding of the gyro bias passed")
 
 

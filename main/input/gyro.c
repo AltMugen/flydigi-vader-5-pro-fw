@@ -5,27 +5,22 @@
 
 void gyro_reset(GyroCalibration *gyro)
 {
-    if (gyro)
-        memset(gyro, 0, sizeof *gyro);
+    memset(gyro, 0, sizeof *gyro);
 }
 
 bool gyro_ready(const GyroCalibration *gyro)
 {
-    return gyro ? gyro->ready : false;
+    return gyro->ready;
 }
 
 void gyro_offsets(const GyroCalibration *gyro, int16_t *bias)
 {
-    if (!gyro || !bias)
-        return;
     for (unsigned i = 0; i < 3; ++i)
         bias[i] = gyro_round(gyro->bias_q8[i]);
 }
 
 void gyro_load(GyroCalibration *gyro, const int16_t *bias)
 {
-    if (!gyro || !bias)
-        return;
     for (unsigned i = 0; i < 3; ++i)
         gyro->bias_q8[i] = bias[i] * GYRO_ONE;
     gyro->ready = true;
@@ -33,8 +28,6 @@ void gyro_load(GyroCalibration *gyro, const int16_t *bias)
 
 bool gyro_take_change(GyroCalibration *gyro)
 {
-    if (!gyro)
-        return false;
     bool changed = gyro->changed;
     gyro->changed = false;
     return changed;
@@ -42,13 +35,11 @@ bool gyro_take_change(GyroCalibration *gyro)
 
 uint16_t gyro_adjustments(const GyroCalibration *gyro)
 {
-    return gyro ? gyro->adjustments : 0;
+    return gyro->adjustments;
 }
 
 void gyro_begin(GyroCalibration *gyro)
 {
-    if (!gyro)
-        return;
     gyro->calibrating = true;
     gyro->complete = false;
     gyro->count = 0;
@@ -58,8 +49,6 @@ void gyro_begin(GyroCalibration *gyro)
 
 void gyro_end(GyroCalibration *gyro)
 {
-    if (!gyro)
-        return;
     gyro->calibrating = false;
     gyro->count = 0;
     gyro->stable_ms = 0;
@@ -68,7 +57,7 @@ void gyro_end(GyroCalibration *gyro)
 
 bool gyro_complete(const GyroCalibration *gyro)
 {
-    return gyro ? gyro->complete : false;
+    return gyro->complete;
 }
 
 enum { SAMPLE_MS = 4, SKIP_SAMPLES = 50, STARTUP_SAMPLES = 50, STABLE_MS = 3000 };
@@ -87,8 +76,7 @@ static inline GyroPhase gyro_phase(const GyroCalibration *gyro)
 
 static inline void clear_axes(int16_t *output)
 {
-    if (output)
-        memset(output, 0, 3 * sizeof *output);
+    memset(output, 0, 3 * sizeof *output);
 }
 
 /* Discard the first samples, then average the next 200 ms of gyro data. */
@@ -189,11 +177,6 @@ static inline void track_bias(GyroCalibration *gyro, const int16_t *raw, uint16_
 RAM_CODE void gyro_process(GyroCalibration *gyro, const int16_t *raw, const int16_t *accel,
                            int16_t *filtered, int16_t *out_accel, uint16_t ms)
 {
-    if (!gyro || !raw || !accel) {
-        clear_axes(filtered);
-        clear_axes(out_accel);
-        return;
-    }
     switch (gyro_phase(gyro)) {
         case GYRO_STARTUP:
             clear_axes(filtered);
@@ -201,15 +184,11 @@ RAM_CODE void gyro_process(GyroCalibration *gyro, const int16_t *raw, const int1
             startup(gyro, raw, ms);
             break;
         case GYRO_TRACKING:
-            if (out_accel) {
-                for (unsigned i = 0; i < 3; ++i)
-                    out_accel[i] = accel[i];
-            }
+            for (unsigned i = 0; i < 3; ++i)
+                out_accel[i] = accel[i];
             track_bias(gyro, raw, ms);
-            if (filtered) {
-                for (unsigned i = 0; i < 3; ++i)
-                    filtered[i] = clamp_axis(raw[i] - gyro_round(gyro->bias_q8[i]));
-            }
+            for (unsigned i = 0; i < 3; ++i)
+                filtered[i] = clamp_axis(raw[i] - gyro_round(gyro->bias_q8[i]));
             break;
     }
 }
