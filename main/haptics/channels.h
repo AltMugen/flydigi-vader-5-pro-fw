@@ -52,18 +52,14 @@ typedef struct {
 } TriggerChannel;
 
 typedef struct {
-    GripMode mode;
-    uint8_t gain, flags;
-} GripChannel;
-
-typedef struct {
     /* What plays now. set_channel_mode() writes them. */
     TriggerChannel trigger[SIDES];
-    GripChannel grip[SIDES];
+    GripMode grip[SIDES];
     /* What a host set with override_channel_mode(), in the shape of a profile, and
-     * the sides that play it instead of the profile. */
+     * the sides that play it instead of the profile. Only triggers take an
+     * override, so the grips of overrides stay 0. */
     HapticProfile overrides;
-    bool custom_trigger[SIDES], custom_grip[SIDES];
+    bool custom_trigger[SIDES];
 } ChannelState;
 
 /* A command's channel byte taken apart. */

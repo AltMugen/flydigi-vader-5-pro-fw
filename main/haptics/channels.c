@@ -42,20 +42,13 @@ HapticStatus check_parameters(bool grip, uint8_t mode, uint8_t length)
     return HAPTIC_OK;
 }
 
-static HapticStatus set_grip(Side side, GripMode mode, const uint8_t *data)
+/* GRIP_WAVE lets the grip play the host's rumble (grips.c). Nothing reads the
+ * mode's parameter byte, so it is not kept. */
+static HapticStatus set_grip(Side side, GripMode mode)
 {
-    GripChannel *channel = &channels.grip[side];
-    switch (mode) {
-        case GRIP_OFF:
-            channel->mode = GRIP_OFF;
-            break;
-        case GRIP_WAVE:
-            channel->mode = GRIP_WAVE;
-            channel->gain = data[0];
-            break;
-        default:
-            return HAPTIC_BAD_MODE;
-    }
+    if (mode != GRIP_OFF && mode != GRIP_WAVE)
+        return HAPTIC_BAD_MODE;
+    channels.grip[side] = mode;
     grips_enable_rumble(side, mode == GRIP_WAVE);
     return HAPTIC_OK;
 }
@@ -128,7 +121,7 @@ static HapticStatus set_channel(Side side, bool grip, uint8_t mode, const uint8_
     HapticStatus status = check_parameters(grip, mode, size);
     if (status)
         return status;
-    return grip ? set_grip(side, mode, data) : set_trigger(side, mode, data, size);
+    return grip ? set_grip(side, mode) : set_trigger(side, mode, data, size);
 }
 
 bool parse_channel(uint8_t channel, Target *target)
@@ -168,16 +161,7 @@ void load_grip(Side side, const HapticProfile *profile)
         return;
 
     uint8_t target = side ? HAPTIC_GRIP | HAPTIC_RIGHT : HAPTIC_GRIP | HAPTIC_LEFT;
-    uint8_t mode;
-    const uint8_t *level;
-    if (channels.custom_grip[side]) {
-        mode = channels.overrides.grips[side].mode;
-        level = &channels.overrides.grips[side].level;
-    } else {
-        mode = profile->grips[side].mode;
-        level = &profile->grips[side].level;
-    }
-    set_channel_mode(target, mode, level, 1);
+    set_channel_mode(target, profile->grips[side].mode, &profile->grips[side].level, 1);
 }
 
 /* The effect that a profile's trigger preset stands for. A type that has
@@ -217,9 +201,6 @@ static void clear_override(const Target *target)
     for (uint8_t i = 0; i < target->count; ++i) {
         Side side = target->sides[i];
         if (target->grip) {
-            channels.custom_grip[side] = false;
-            channels.overrides.grips[side].mode = GRIP_OFF;
-            channels.overrides.grips[side].level = 0;
             load_grip(side, profile);
         } else {
             channels.custom_trigger[side] = false;
@@ -231,28 +212,18 @@ static void clear_override(const Target *target)
     }
 }
 
-/* An override is kept only once the channel has taken the effect. */
-static HapticStatus override_grip(uint8_t channel, const Target *target, uint8_t mode,
-                                  const uint8_t *parameters, uint8_t size)
+/* The one mode a grip override could take is GRIP_STREAM, which this build
+ * does not have, so a grip override is never kept. */
+static HapticStatus override_grip(uint8_t mode, const uint8_t *parameters, uint8_t size)
 {
     if (mode != GRIP_STREAM)
         return HAPTIC_BAD_MODE;
     if (!parameters || check_parameters(true, mode, size) != HAPTIC_OK)
         return HAPTIC_TOO_SHORT;
-
-    HapticStatus result = set_channel_mode(channel, mode, parameters, size);
-    if (result)
-        return result;
-
-    for (uint8_t i = 0; i < target->count; ++i) {
-        Side side = target->sides[i];
-        channels.custom_grip[side] = true;
-        channels.overrides.grips[side].mode = mode;
-        channels.overrides.grips[side].level = parameters[0];
-    }
-    return HAPTIC_OK;
+    return HAPTIC_UNAVAILABLE;
 }
 
+/* An override is kept only once the channel has taken the effect. */
 static HapticStatus override_trigger(uint8_t channel, const Target *target, uint8_t mode,
                                      const uint8_t *parameters, uint8_t size)
 {
@@ -289,7 +260,7 @@ HapticStatus override_channel_mode(uint8_t channel, uint8_t mode, const uint8_t 
         return HAPTIC_OK;
     }
     if (target.grip)
-        return override_grip(channel, &target, mode, parameters, size);
+        return override_grip(mode, parameters, size);
     return override_trigger(channel, &target, mode, parameters, size);
 }
 
@@ -310,7 +281,7 @@ GripMode grip_mode(Side side)
 {
     if (side >= SIDES)
         return GRIP_OFF;
-    return channels.grip[side].mode;
+    return channels.grip[side];
 }
 
 uint32_t trigger_threshold(Side side)
@@ -325,13 +296,11 @@ void channels_init(void)
     memset(&channels.overrides, 0, sizeof channels.overrides);
     channels.overrides.version = HAPTIC_PROFILE_VERSION;
     memset(channels.custom_trigger, 0, sizeof channels.custom_trigger);
-    memset(channels.custom_grip, 0, sizeof channels.custom_grip);
     for (uint8_t i = 0; i < 2; ++i) {
         channels.trigger[i].mode = TRIGGER_WAVE;
         channels.trigger[i].start = 0;
         channels.trigger[i].gain = GAIN_UNITY;
         channels.trigger[i].threshold = 1;
-        channels.grip[i].mode = GRIP_WAVE;
-        channels.grip[i].gain = GAIN_UNITY;
+        channels.grip[i] = GRIP_WAVE;
     }
 }
