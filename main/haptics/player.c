@@ -98,7 +98,13 @@ static void begin(Player *p, const Waveform *waveform, uint8_t level)
         play(p, sample, level);
 }
 
-/* One-shot programs play a separate sample at each threshold crossing. */
+/* One-shot programs play a separate sample at each threshold crossing.
+ *
+ * A crossing needs a travel below press one step before, so a program with
+ * press 0 is never pressed and plays neither of its waveforms; that includes
+ * a short program of player_select() with press 0. The factory image does
+ * the same, and the owner kept it: a host that wants a waveform from the
+ * first touch uses a sustained program. */
 static void update_edges(Player *p, uint8_t position)
 {
     if (p->previous == NO_TRAVEL) {
@@ -236,6 +242,16 @@ void player_load(Side side, const TriggerProgram *program)
     p->level = GAIN_UNITY;
 }
 
+/* Without a release point below press (release 0 or at least press) the
+ * trigger lets go RELEASE_HYSTERESIS below press. When press is at most
+ * RELEASE_HYSTERESIS there is no travel left below that, and a trigger once
+ * held reads 255 until player_reset() or player_init(). A
+ * sustained program of player_select() with press 0 to RELEASE_HYSTERESIS,
+ * or a short one with press 1 to RELEASE_HYSTERESIS, does that. The factory
+ * image behaves the same, and the owner kept it: the mapping sees such a
+ * trigger as fully pressed, which is what a program that engages at the top
+ * of the rest position asks for, and the host ends it by TRIGGER_OFF or
+ * another mode. */
 uint8_t player_latch(Side side, uint8_t value)
 {
     if (side >= SIDES)
