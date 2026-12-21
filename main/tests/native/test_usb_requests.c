@@ -276,6 +276,15 @@ static void bus_reset(void)
     assert((USB_ADDRESS & 0xff) == USB_ENABLED);
 }
 
+/* A host reads a descriptor first, but the loader does not depend on it. */
+static void check_first_report(void)
+{
+    uint8_t report[9] = {1, 0x40};
+    assert(send_as(1, report, sizeof report));
+    assert(position() == 0x40);
+    puts("A report before any response passed");
+}
+
 static void check_address(void)
 {
     static const struct {
@@ -795,14 +804,6 @@ static void check_cut_off(void)
 
 /* The defects below are known and not fixed. */
 
-/* transfer.packet_size is set for a response only, so the first packet that
- * ever comes in is taken as one of no bytes. A host reads a descriptor first. */
-static void data_before_any_response(void)
-{
-    uint8_t report[9] = {1, 0x40};
-    assert(send_as(1, report, sizeof report));
-}
-
 /* The bytes that did not come are the ones a packet before left in the packet
  * memory. */
 static void short_data_packet(void)
@@ -837,7 +838,7 @@ int main(void)
     board_start();
     usb_init();
     bus_reset();
-    expected_failure("a report before any response loses its data", data_before_any_response);
+    check_first_report();
     check_address();
     check_configuration();
     check_unsupported();

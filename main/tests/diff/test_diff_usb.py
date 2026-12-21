@@ -885,12 +885,15 @@ def check_order(update):
     update.run(Script("usb-order").at(0).erase(60).read().write(data).position()
                .at(0).read().read())
 
-    # A report before the host has read anything from the device.
+    # A report before the host has read anything from the device since power-on.
     def fresh(host):
+        host.image.reset()
+        host.registers = {}
+        host.call("usb_init")
         host.bus(BUS_RESET)
         return host.control_out(CLASS_OUT, SET, 0x300 | POSITION, REPORT,
                                 b"\1\0\1".ljust(REPORT, b"\0"))
-    update.run(Script("usb-order").restart().step("bus reset, position", fresh).position())
+    update.run(Script("usb-first").step("power on, set 1 length 63 0001", fresh).position())
 
     broken = ((POSITION, bytes(8)), (CHUNK, b"\4\0abcd"), (RECORD, data[:12]),
               (ERASE, word(0x1000)))

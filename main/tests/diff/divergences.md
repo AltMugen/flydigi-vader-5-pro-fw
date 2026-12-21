@@ -478,3 +478,11 @@ None yet.
 - Image: `\(\(left\) \(stall\) \(0{18}\)\)`
 - Commit: `the one that adds this entry`
 - Why: The lookup of a string that does not exist gives no length, and the factory loader goes on with what the response before had left to send, from the address 0. The emulator has nothing there; the chip has the boot code. This image starts every request with nothing to send, so the request stalls, as it does in both images when no response broke off.
+
+### DV-56: a report before any response is received
+
+- Cases: `usb-first:power on, set 1 length 63 0001; position 00000000`
+- Reference: `\(\(ok\) \(0{18}\)\)`
+- Image: `\(\(ok\) \(010001000000000000\)\)`
+- Commit: `the one that adds this entry`
+- Why: The factory loader learns the packet size from its first response, so until then it takes a data packet for one of no bytes: the report is lost and the host is told that all went well. This image sets the size for every request. Any host reads the descriptors first.

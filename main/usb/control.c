@@ -201,13 +201,13 @@ static UsbCopy standard_source(void)
 static void start_data_stage(void)
 {
     UsbTransfer *transfer = &control.device.transfer;
+    transfer->packet_size = hid_properties.packet_size;
     if (control.device.request_type & USB_IN) {
         uint16_t requested = control.device.length;
         control.need_zero = transfer->remaining < requested &&
                             transfer->remaining % hid_properties.packet_size == 0;
         if (transfer->remaining > requested)
             transfer->remaining = requested;
-        transfer->packet_size = hid_properties.packet_size;
         usb_send_control();
     } else {
         control.device.state = CONTROL_OUT;
