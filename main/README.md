@@ -110,9 +110,7 @@ board, service and app layers; keeping them is up to review.
 New and reworked code follows these. Every module has been brought to them
 once. What is known to remain:
 
-- Four variables are still shared through `extern`: `trace_flags` in `base/`,
-  and in `usb/` the request in progress (`usb_device`), the handlers of the
-  feature reports (`hid_features`) and the unused `usb_frames` (6).
+- One variable is still shared through `extern`: `trace_flags` in `base/` (6).
 - Some modules keep their state in two or three statics instead of one struct,
   such as [engine.c](mapping/engine.c) and [control.c](usb/control.c) (6).
 - The loader, the checks and the upgrade of a mapping read the activators,
@@ -124,8 +122,17 @@ once. What is known to remain:
   a list of register writes, which parts would not make clearer (8).
 - Some base names are used in two directories, such as `device` in `system/`
   and `usb/` (3).
-- Code and fields that the factory image has and this firmware does not use are
-  still there, under a comment that says "kept from the factory image" (9).
+- Three things the factory image has and this firmware does not need are still
+  there, under a comment that says "kept from the factory image" (9): the wake
+  sequence of [service_sequence.c](system/service_sequence.c), until it is
+  known what the factory image had it for; the `port` and `flags` arguments of
+  `serial_write()`, which the differential tests take the radio chip's frames
+  by; and the event operations of [injection.c](protocol/injection.c), which
+  check their range and do nothing more, because a host can send them.
+- 24 functions run from SRAM (`RAM_CODE`, [ram_code.h](base/ram_code.h)). The
+  likely reason is the latency of the 1 ms pass, but it has not been measured.
+- Where this firmware answers differently from the factory image on purpose,
+  [divergences.md](tests/diff/divergences.md) says what and why.
 
 1. **One `.c`, one `.h` of the same name.** A header declares only what its
    `.c` defines. The exception is a port: a core or `base` header declares
