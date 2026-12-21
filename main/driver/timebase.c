@@ -53,3 +53,18 @@ bool timebase_take(TimebaseFlag flag)
     timebase.due[flag] = false;
     return true;
 }
+
+uint32_t timebase_microseconds(void)
+{
+    uint32_t ms;
+    uint16_t count;
+    bool pending;
+    do {
+        ms = timebase.ticks;
+        count = tick_timer_count(TICK_TIMER_6, &pending);
+    } while (timebase.ticks != ms);
+    /* The counter has begun a period that the interrupt has not counted yet. */
+    if (pending && count < TICK_PERIOD_US / 2)
+        ++ms;
+    return ms * TICK_PERIOD_US + count;
+}

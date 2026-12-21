@@ -13,6 +13,7 @@
 #include "protocol/keyboard.h"
 #include "protocol/link_monitor.h"
 #include "protocol/transport.h"
+#include "system/pass_timing.h"
 #include "system/reboot.h"
 #include "system/settings.h"
 #include "system/status.h"
@@ -36,7 +37,8 @@ enum {
     SNAPSHOT_TRANSPORT = 0x1d,
     SNAPSHOT_DOCK_STATS = 0x1e,
     SNAPSHOT_HAPTICS = 0x1f,
-    SNAPSHOT_KEYBOARD = 0x20
+    SNAPSHOT_KEYBOARD = 0x20,
+    SNAPSHOT_PASS_TIMING = 0x21 /* only with PASS_TIMING, see system/pass_timing.h */
 };
 
 /* The sizes of the snapshots that have no struct here. */
@@ -419,6 +421,13 @@ DiagnosticStatus snapshot(uint8_t group, const uint8_t *data, uint8_t size, uint
     if (!out || !written)
         return DIAGNOSTIC_INVALID;
     *written = 0;
+#ifdef PASS_TIMING
+    /* Takes arguments, so it is not in the table, and cannot be subscribed to. */
+    if (group == SNAPSHOT_PASS_TIMING) {
+        *written = pass_timing_report(data, size, out, capacity);
+        return *written ? DIAGNOSTIC_OK : DIAGNOSTIC_INVALID;
+    }
+#endif
     Snapshot *read = find_snapshot(group);
     if (!read)
         return DIAGNOSTIC_UNKNOWN;

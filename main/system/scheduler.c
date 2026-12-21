@@ -20,6 +20,7 @@
 #include "system/factory.h"
 #include "system/input_step.h"
 #include "system/link_watch.h"
+#include "system/pass_timing.h"
 #include "system/power_state.h"
 #include "system/reboot.h"
 #include "system/service_sequence.h"
@@ -29,6 +30,9 @@
 #include "system/state.h"
 #include "system/status.h"
 #include <stddef.h>
+#ifdef PASS_TIMING
+#include "driver/cycle_counter.h"
+#endif
 
 enum {
     /* A pass that took longer counts as this long. */
@@ -210,10 +214,16 @@ void scheduler_bind(void)
     monitor_init();
     monitor_mode(MONITOR_COUNTING);
     load_settings();
+#ifdef PASS_TIMING
+    pass_timing_start(cycle_counter_init());
+#endif
 }
 
 void scheduler_step(void)
 {
+#ifdef PASS_TIMING
+    uint32_t begin = cycle_counter_read();
+#endif
     Inputs *inputs = &scheduler.inputs;
     watchdog_feed();
     inputs->changed = 0;
@@ -237,6 +247,11 @@ void scheduler_step(void)
     /* Nothing runs at these rates; the factory image lowers the flags too. */
     timebase_take(TIMEBASE_5MS);
     timebase_take(TIMEBASE_10MS);
+#ifdef PASS_TIMING
+    /* A pass with nothing to do is only the loop going round. */
+    if (elapsed)
+        pass_timing_record(current_state(), cycle_counter_read() - begin);
+#endif
 }
 
 void scheduler_run(void)

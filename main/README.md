@@ -50,6 +50,11 @@ clang-tidy with the project's checks; pass `CLANG_TIDY=` to name another binary.
 The project's sources build with `-Wall -Wextra -Werror`. Override `PYTHON`,
 `CROSS`, `HOSTCC`, `ST_DIR` or `EF_DIR` as needed.
 
+`make PASS_TIMING=1` builds an image, not for release, that times each pass of
+the main loop. [tools/pass_timing.py](tools/pass_timing.py) reads the mean and
+the worst pass of each state from the controller; see
+[pass_timing.h](system/pass_timing.h).
+
 [Architecture](../docs/architecture.md#main) describes the modules, the path of
 a sample and the states.
 

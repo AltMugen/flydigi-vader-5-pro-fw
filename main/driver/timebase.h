@@ -30,5 +30,8 @@ void timebase_init(void);
 uint16_t timebase_take_elapsed(void);
 /* Whether the flag was raised since the last call for it, and lowers it. */
 bool timebase_take(TimebaseFlag flag);
+/* Microseconds since the 1 kHz interrupt started, wrapping around. For
+ * timing code; see driver/cycle_counter.h. */
+uint32_t timebase_microseconds(void);
 
 #endif

@@ -76,6 +76,14 @@ bool tick_timer_start(TickTimer id, uint32_t period_us, TimerCallback callback)
     return true;
 }
 
+uint16_t tick_timer_count(TickTimer id, bool *pending)
+{
+    TIM_TypeDef *timer = ports[id].timer;
+    uint16_t count = timer->CNT;
+    *pending = (timer->SR & TIM_FLAG_Update) != 0;
+    return count;
+}
+
 void tick_timer_init(TickTimer id)
 {
     const TimerPort *port = &ports[id];

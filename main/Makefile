@@ -24,6 +24,11 @@ CFLAGS += -fno-strict-aliasing
 # library looks for. The project's own headers are included with their directory.
 CFLAGS += -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER -Idriver/spl -I$(SPL)/inc \
           -I$(CMSIS)/CoreSupport -I$(CMSIS)/DeviceSupport/ST/STM32F10x
+# PASS_TIMING=1 builds an image that times each pass of the main loop for the
+# host to read, see system/pass_timing.h. Not for release.
+ifeq ($(PASS_TIMING),1)
+CFLAGS += -DPASS_TIMING
+endif
 LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 
 # Every source under these directories is part of the firmware. The libraries
@@ -128,6 +133,7 @@ $(NATIVE)/test_profile_upload: protocol/profile_upload.c
 $(NATIVE)/test_queue: protocol/queue.c
 $(NATIVE)/test_rebound: input/rebound.c tests/native/trace.c
 $(NATIVE)/test_curve: mapping/curve.c
+$(NATIVE)/test_pass_timing: system/pass_timing.c
 $(NATIVE)/test_settings_queue: system/change_queue.c
 $(NATIVE)/test_radio_commands: protocol/radio_commands.c system/change_queue.c
 $(NATIVE)/test_trigger_player: haptics/player.c haptics/waveforms.c

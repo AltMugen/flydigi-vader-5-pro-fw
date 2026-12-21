@@ -4,9 +4,22 @@ import struct
 import sys
 from pathlib import Path
 
-from test_command import Firmware, BUFFER
+from test_command import Firmware, BUFFER, PACKET
 from test_system import BOOT, FACTORY, SEQUENCE, SLEEP, READY, RUN, RUN_WIRELESS, COMPANION, RAW, TIMEBASE_DUE, TIMEBASE_ELAPSED
 from elf import field, status, sym
+
+# Snapshot group and units of an image built with PASS_TIMING=1, see
+# system/pass_timing.h. CORE_MHZ cycles make a microsecond.
+PASS_TIMING_GROUP, COUNT_CYCLES, CORE_MHZ = 0x21, 1, 144
+
+
+def timing_build():
+    try:
+        sym("pass_timing_record")
+    except KeyError:
+        return False
+    return True
+
 
 # BootReason in system/boot.h.
 BOOT_COLD, BOOT_WAKE, BOOT_RESUME, BOOT_QUICK = range(4)
@@ -94,11 +107,26 @@ def check_dispatch(fw):
     # The scheduler's Inputs have no getter.
     inputs = sym("scheduler")
     fw.cpu.mem_write(inputs + field("Inputs.raw.axes_valid"), b"\x01")
+    timed = timing_build()
+    if timed:
+        # Each read of the counter moves it on by the cost of the pass.
+        clock = [0]
+
+        def advance():
+            clock[0] = (clock[0] + cost) & 0xffffffff
+            return clock[0]
+
+        cost = 0
+        fw.stub(sym("cycle_counter_init"), lambda: COUNT_CYCLES, 0)
+        fw.stub(sym("cycle_counter_read"), advance, 0)
+        expected_timing = {}
     fw.call(sym("scheduler_bind"))
     for stage in (1, 1, 2, 0):
         fw.call(sym("start_power_sequence"), stage, 4)
         fw.call(sym("scheduler_step"))
     assert events == [("sequence", 4), "end", "test", "exit", "normal"]
+    if timed:
+        read_timing(fw, BOOT, clear=True)
 
     uptime = 0
     for state, elapsed, outputs in itertools.product(range(BOOT, RAW + 1), (0, 1, 200, 65535), range(16)):
@@ -106,6 +134,13 @@ def check_dispatch(fw):
         steps.clear()
         fw.cpu.mem_write(TIMEBASE_ELAPSED, struct.pack("<H", elapsed))
         fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 3))
+        if timed:
+            # Wraps the counter between two reads, and crosses a millisecond.
+            cost = 1000 + outputs * 10000
+            if elapsed:
+                expected_timing.setdefault(state, []).append(cost)
+            if state == RAW and outputs == 7:
+                clock[0] = 0xffffffff - cost - cost // 2
         fw.call(sym("scheduler_step"))
         assert fw.cpu.mem_read(TIMEBASE_ELAPSED, 2) == bytes(2)
         assert fw.cpu.mem_read(TIMEBASE_DUE, 3) == bytes([0, 0, 1])
@@ -138,7 +173,23 @@ def check_dispatch(fw):
         assert steps == ([("calibration_handle_requests",), ("axes_update", ms), ("motion_update", ms),
                           ("activity_detect",), ("calibration_track", ms, inputs + field("Inputs.raw.axes"))]
                          if samples else [])
+    if timed:
+        for state in range(RAW + 1):
+            costs = expected_timing.get(state, [])
+            mean = sum(costs) // len(costs) if costs else 0
+            late = sum(c >= CORE_MHZ * 1000 for c in costs)
+            assert read_timing(fw, state) == (COUNT_CYCLES, state, CORE_MHZ, len(costs), mean,
+                                              max(costs, default=0), late), state
+        print("Pass timing by state through the snapshot passed")
     print("Scheduler stage changes and 576 dispatch cases passed")
+
+
+def read_timing(fw, state, clear=False):
+    """The PassTiming of a state, read as the host does."""
+    fw.cpu.mem_write(PACKET, bytes([state, int(clear)]))
+    status = fw.call(sym("snapshot"), PASS_TIMING_GROUP, PACKET, 2, PACKET + 4, 24, PACKET + 30)
+    assert status == 0 and fw.cpu.mem_read(PACKET + 30, 1) == b"\x14"
+    return struct.unpack("<BBH4I", fw.cpu.mem_read(PACKET + 4, 20))
 
 
 if __name__ == "__main__":
