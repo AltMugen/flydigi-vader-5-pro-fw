@@ -44,8 +44,6 @@ void override_controls(uint8_t flags, const uint8_t *values, uint8_t size)
 {
     clear_overrides();
     overrides.flags = flags;
-    if (!values)
-        return;
     uint8_t mode = flags & OVERRIDE_MODE;
     if (flags & OVERRIDE_BUTTONS) {
         if (size < AT_MODE)

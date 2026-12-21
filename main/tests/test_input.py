@@ -11,7 +11,6 @@ INPUTS = BUFFER + 256
 
 
 def check_debounce(fw):
-    assert fw.call(sym("debounce"), 0, 0) == 255
     for first in (0, 1):
         fw.call(sym("debounce_init"), BUFFER)
         level = 255

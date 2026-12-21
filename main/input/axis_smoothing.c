@@ -43,6 +43,5 @@ RAM_CODE void filter_axes(const int32_t raw[6], AxisFilter *filter, uint32_t res
 
 void axis_filter_init(AxisFilter *filter)
 {
-    if (filter)
-        memset(filter, 0, sizeof *filter);
+    memset(filter, 0, sizeof *filter);
 }

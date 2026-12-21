@@ -17,10 +17,8 @@ static struct {
 
 void battery_gauge_init(BatteryGauge *gauge)
 {
-    if (gauge) {
-        memset(gauge, 0, sizeof *gauge);
-        gauge->step = 5;
-    }
+    memset(gauge, 0, sizeof *gauge);
+    gauge->step = 5;
 }
 
 void battery_set_voltage(uint16_t mv, bool enabled)

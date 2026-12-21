@@ -5,16 +5,12 @@ enum { DEBOUNCE_SAMPLES = 8 };
 
 void debounce_init(Debounce *button)
 {
-    if (button) {
-        button->high = button->low = 0;
-        button->value = UINT8_MAX;
-    }
+    button->high = button->low = 0;
+    button->value = UINT8_MAX;
 }
 
 uint8_t debounce(Debounce *button, bool pressed)
 {
-    if (!button)
-        return UINT8_MAX;
     if (!pressed) {
         if (button->low < DEBOUNCE_SAMPLES)
             ++button->low;
