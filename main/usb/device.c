@@ -76,10 +76,7 @@ void usb_interrupt(void)
         usb_resume(RESUME_EXTERNAL);
     }
     if (pending(irq, USB_SUSPEND)) {
-        if (usb_allow_suspend)
-            usb_suspend();
-        else
-            usb_resume(RESUME_DELAYED);
+        usb_suspend();
         USB_STATUS = (uint16_t)~USB_SUSPEND;
     }
     if (pending(irq, USB_SOF)) {

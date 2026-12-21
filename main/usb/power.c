@@ -1,8 +1,8 @@
 #include "usb/power.h"
 #include "usb/device.h"
 #include "usb/io.h"
+#include <stdbool.h>
 
-const bool usb_allow_suspend = true;
 /* What suspend and resume remember. Only the USB interrupt reads and writes
  * it. */
 static struct {
