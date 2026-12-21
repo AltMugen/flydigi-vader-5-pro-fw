@@ -25,8 +25,6 @@ void notify_cancel(void)
     notify.short_delay_ms = 0;
     notify.train.playing = false;
     notify.locked = false;
-    notify.lock_ms = 0;
-    notify.silence_ms = 0;
     grips_silence();
 }
 
@@ -167,7 +165,6 @@ void notify_tick(void)
         notify.shot.left = 0;
         notify.shot.right = 0;
         notify.locked = false;
-        notify.lock_ms = 0;
         grips_set_levels(0, 0);
     }
 }

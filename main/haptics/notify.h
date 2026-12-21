@@ -61,8 +61,6 @@ typedef struct {
     /* A notification is playing: no train may start and the host's rumble
      * waits. Set when one starts, cleared when its last burst ends. */
     bool locked;
-    /* Kept from the factory image, unused: both are only ever cleared. */
-    uint16_t lock_ms, silence_ms;
 } NotifyState;
 
 /* Asks for a pulse. The latest request before a pass wins. */
