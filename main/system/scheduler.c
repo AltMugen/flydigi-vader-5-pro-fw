@@ -17,7 +17,7 @@
 #include "protocol/protocol.h"
 #include "protocol/transport.h"
 #include "system/device.h"
-#include "system/factory.h"
+#include "system/factory_test.h"
 #include "system/input_step.h"
 #include "system/link_watch.h"
 #include "system/pass_timing.h"

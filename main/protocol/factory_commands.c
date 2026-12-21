@@ -76,7 +76,7 @@ static int calibrate(uint8_t length, uint8_t value, uint8_t *reply)
     return test_reply(reply, FACTORY_CALIBRATE, value);
 }
 
-/* FACTORY_LED and FACTORY_RAW_AXES: a value for factory.c to act on. */
+/* FACTORY_LED and FACTORY_RAW_AXES: a value for the factory test to act on. */
 static int queue_value(uint8_t op, uint8_t length, uint8_t value, uint8_t *reply)
 {
     if (!length)

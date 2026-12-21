@@ -96,7 +96,7 @@ APP_EDGES = [
     "system/boot.c -> protocol",
     "system/calibration_port.c -> display",
     "system/calibration_port.c -> protocol",
-    "system/factory.c -> display",
+    "system/factory_test.c -> display",
     "system/link_watch.c -> protocol",
     "system/live_records.c -> display",
     "system/live_records.c -> profile",

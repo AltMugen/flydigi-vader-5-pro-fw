@@ -1,9 +1,5 @@
 #include "system/factory.h"
-#include "display/indication.h"
-#include "haptics/motor_test.h"
 #include "base/buttons.h"
-#include "input/calibration_session.h"
-#include "system/change_queue.h"
 #include "system/stage.h"
 
 enum {
@@ -17,8 +13,8 @@ static struct {
     bool pending; /* a command waits in command and argument */
     FactoryCommand command;
     uint8_t argument;
-    bool motors; /* strengths wait in left, right, lt and rt */
-    uint8_t left, right, lt, rt;
+    bool motors_pending; /* strengths wait in motors */
+    FactoryMotors motors;
     bool mouse; /* the gyro moves the pointer; Menu turns this on and off */
     bool menu;  /* Menu was held on the last pass */
     int16_t dx, dy;
@@ -32,13 +28,29 @@ void factory_queue_command(FactoryCommand command, uint8_t value)
     factory.pending = true;
 }
 
+bool factory_take_command(FactoryCommand *command, uint8_t *value)
+{
+    if (!factory.pending)
+        return false;
+    factory.pending = false;
+    *command = factory.command;
+    *value = factory.argument;
+    return true;
+}
+
 void factory_queue_motors(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt)
 {
-    factory.left = left;
-    factory.right = right;
-    factory.lt = lt;
-    factory.rt = rt;
-    factory.motors = true;
+    factory.motors = (FactoryMotors){left, right, lt, rt};
+    factory.motors_pending = true;
+}
+
+bool factory_take_motors(FactoryMotors *motors)
+{
+    if (!factory.motors_pending)
+        return false;
+    factory.motors_pending = false;
+    *motors = factory.motors;
+    return true;
 }
 
 bool factory_mouse_read(bool *active, int16_t *x, int16_t *y)
@@ -65,46 +77,8 @@ void factory_mouse_reset(void)
     factory.dy = 0;
 }
 
-bool factory_raw_axes(void)
+void factory_mouse_update(const Controls *controls)
 {
-    return factory.raw_axes;
-}
-
-void factory_set_raw_axes(bool enabled)
-{
-    factory.raw_axes = enabled;
-}
-
-void factory_init(void)
-{
-    motor_test_init();
-}
-
-static inline void clear_queued(void)
-{
-    factory.pending = false;
-    factory.motors = false;
-    factory.left = 0;
-    factory.right = 0;
-    factory.lt = 0;
-    factory.rt = 0;
-    factory_mouse_reset();
-}
-
-void factory_enter(void)
-{
-    clear_queued();
-}
-
-void factory_exit(void)
-{
-    clear_queued();
-    motor_test_command(MOTOR_TEST_END);
-}
-
-static void update_mouse(const Inputs *inputs)
-{
-    const Controls *controls = &inputs->controls;
     bool held = (controls->buttons.mask >> GP_MENU) & 1;
     if (held && !factory.menu)
         factory.mouse = !factory.mouse;
@@ -117,41 +91,19 @@ static void update_mouse(const Inputs *inputs)
     }
 }
 
-static void run_command(FactoryCommand command, uint8_t argument)
+bool factory_raw_axes(void)
 {
-    switch (command) {
-        case FACTORY_CALIBRATE:
-            if (argument == CALIBRATION_BEGIN)
-                request_factory_calibration();
-            else if (argument == CALIBRATION_END)
-                request_factory_end();
-            break;
-        case FACTORY_RAW_AXES:
-            factory_set_raw_axes(argument != 0);
-            break;
-        case FACTORY_LED:
-            test_color(argument);
-            break;
-        case FACTORY_RESET:
-            request_reset(RESET_WITH_CALIBRATION);
-            break;
-        default:
-            break;
-    }
+    return factory.raw_axes;
 }
 
-void factory_update(uint16_t elapsed, Inputs *inputs)
+void factory_set_raw_axes(bool enabled)
 {
-    if (factory.pending) {
-        factory.pending = false;
-        run_command(factory.command, factory.argument);
-    }
-    if (factory.motors) {
-        factory.motors = false;
-        motor_test_drive(factory.left, factory.right, factory.lt, factory.rt);
-    }
-    update_mouse(inputs);
-    if (!motor_test_active())
-        motor_test_command(MOTOR_TEST_BEGIN);
-    motor_test_update(elapsed);
+    factory.raw_axes = enabled;
+}
+
+void factory_clear_queued(void)
+{
+    factory.pending = false;
+    factory.motors_pending = false;
+    factory_mouse_reset();
 }

@@ -1,7 +1,7 @@
 #include "system/boot.h"
 #include "base/clock.h"
 #include "system/device.h"
-#include "system/factory.h"
+#include "system/factory_test.h"
 #include "system/power_state.h"
 #include "system/service_sequence.h"
 #include "system/scheduler.h"

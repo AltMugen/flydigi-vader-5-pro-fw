@@ -1,5 +1,5 @@
 #include "system/stage_change.h"
-#include "system/factory.h"
+#include "system/factory_test.h"
 #include "system/power_state.h"
 #include "system/service_sequence.h"
 #include "system/stage.h"
