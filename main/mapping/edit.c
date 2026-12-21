@@ -243,8 +243,6 @@ static inline unsigned copy_curves(const uint8_t *curves, unsigned available, ui
 XmulError edit_curves(uint8_t *data, unsigned *size, unsigned limit, CurveTag left_tag,
                       CurveTag right_tag, uint8_t field, uint8_t left, uint8_t right)
 {
-    if (!data || !size)
-        return XMUL_BAD_ARGUMENT;
     unsigned offset = 0;
     unsigned original = *size;
     XmulError error = find_curves(data, original, &offset);

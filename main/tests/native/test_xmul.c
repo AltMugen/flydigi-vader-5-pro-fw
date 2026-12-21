@@ -284,8 +284,6 @@ static void check_read_arguments(void)
     uint8_t target;
     begin(&blob, 10, 1);
     layer(&blob, 0, 0, 0);
-    assert(xmul_binding(NULL, blob.size, PAD_A, &found, &target) == XMUL_BAD_ARGUMENT);
-    assert(xmul_binding(blob.bytes, blob.size, PAD_A, NULL, &target) == XMUL_BAD_ARGUMENT);
     for (unsigned source = 0; source <= UINT8_MAX; ++source)
         assert(xmul_binding(blob.bytes, blob.size, source, &found, &target) ==
                (source < KEY_COUNT ? XMUL_OK : XMUL_BAD_ARGUMENT));
@@ -648,7 +646,7 @@ static void check_edit_refusals(void)
         refuse(edit, &blob, blob.size, MAPPING_PAYLOAD, XMUL_BAD_HEADER);
     blob.bytes[3] ^= 1;
 
-    /* A source that is no key, a direction that is none, no data. */
+    /* A source that is no key, a direction that is none. */
     unsigned size = blob.size;
     uint8_t *block = boxed(&blob, size, MAPPING_PAYLOAD);
     for (unsigned source = KEY_COUNT; source <= UINT8_MAX; ++source)
@@ -657,8 +655,6 @@ static void check_edit_refusals(void)
     for (unsigned direction = 8; direction <= UINT8_MAX; ++direction)
         assert(xmul_set_stick(block, &size, MAPPING_PAYLOAD, PAD_M1, direction) ==
                XMUL_BAD_ARGUMENT);
-    assert(xmul_set_grip(NULL, &size, MAPPING_PAYLOAD, 1) == XMUL_BAD_ARGUMENT);
-    assert(xmul_set_grip(block, NULL, MAPPING_PAYLOAD, 1) == XMUL_BAD_ARGUMENT);
     assert(size == blob.size && !memcmp(block, blob.bytes, size));
     free(block);
     puts("Refusal to edit damaged, truncated and unknown profiles passed");

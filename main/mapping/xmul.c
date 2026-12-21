@@ -88,11 +88,12 @@ static Binding summarize(const KeyBindings *seen, uint8_t *target)
     return seen->other ? BINDING_OTHER : BINDING_NONE;
 }
 
-/* Only the first layer is read. */
+/* Only the first layer is read. `target` is NULL when the caller wants the kind
+ * alone. */
 XmulError xmul_binding(const uint8_t *data, unsigned size, uint8_t source, Binding *binding,
                        uint8_t *target)
 {
-    if (!data || !binding || source >= KEY_COUNT)
+    if (source >= KEY_COUNT)
         return XMUL_BAD_ARGUMENT;
     *binding = BINDING_NONE;
     if (target)
