@@ -41,10 +41,11 @@ static inline int16_t scale_axis(const StickCalibration *cal, unsigned i, int32_
     if (delta >= 0) {
         if (above < 1)
             above = 1;
-        int32_t scaled = (int32_t)((uint32_t)delta * INT16_MAX / above);
-        /* With an explicit cast GCC 12 compares unsigned here, which differs
-         * for a quotient above INT32_MAX. The implicit conversion stays. */
-        return scaled > INT16_MAX ? INT16_MAX : scaled; // NOLINT(bugprone-narrowing-conversions)
+        /* delta is at most INT16_MAX and above at least 1, so the quotient
+         * is at most INT16_MAX squared: it never comes near INT32_MAX, and
+         * it saturates at INT16_MAX when the axis goes past its travel. */
+        uint32_t scaled = (uint32_t)delta * INT16_MAX / (uint32_t)above;
+        return (int16_t)(scaled > INT16_MAX ? INT16_MAX : scaled);
     }
     if (below < 1)
         below = 1;
