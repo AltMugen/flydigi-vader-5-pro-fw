@@ -69,6 +69,80 @@ static void check_slopes(void)
     puts("Curve slopes, unused segments and the point limit passed");
 }
 
+/* The slope from (x, y) to (x2, y2) in Q16, worked out without a sign. */
+static int32_t exact_slope(unsigned x, unsigned y, unsigned x2, unsigned y2)
+{
+    if (x == x2)
+        return 0;
+    uint64_t dx = x2 > x ? x2 - x : x - x2;
+    uint64_t dy = y2 > y ? y2 - y : y - y2;
+    uint32_t slope = (uint32_t)((dy << 16) / dx);
+    return (int32_t)((x2 > x) == (y2 > y) ? slope : -slope);
+}
+
+/* One curve in both widths, which goes from (low, 0) through the points it has
+ * a count for to (high, full). Nothing but the slopes changes. */
+static void check_slope_case(bool bytes, unsigned count, unsigned low, unsigned high,
+                             const Point inner[2])
+{
+    unsigned full = bytes ? UINT8_MAX : UINT16_MAX;
+    unsigned points = count < 2 ? count : 2;
+    unsigned x[4] = {low}, y[4] = {0};
+    for (unsigned i = 0; i < points; ++i) {
+        x[i + 1] = inner[i].x;
+        y[i + 1] = inner[i].y;
+    }
+    x[points + 1] = high;
+    y[points + 1] = full;
+    int32_t slope[3] = {0};
+    for (unsigned i = 0; i <= points; ++i)
+        slope[i] = exact_slope(x[i], y[i], x[i + 1], y[i + 1]);
+
+    if (bytes) {
+        Curve8 curve, expected;
+        memset(&curve, 0x5a, sizeof curve);
+        curve.start = (Point8){low, 0};
+        curve.end = (Point8){high, full};
+        curve.count = count;
+        for (unsigned i = 0; i < points; ++i)
+            curve.points[i] = (Point8){inner[i].x, inner[i].y};
+        memcpy(&expected, &curve, sizeof expected);
+        memcpy(expected.slope, slope, sizeof slope);
+        calc_slopes8(&curve);
+        assert(!memcmp(&curve, &expected, sizeof curve));
+    } else {
+        Curve curve, expected;
+        memset(&curve, 0x5a, sizeof curve);
+        curve.start = (Point){low, 0};
+        curve.end = (Point){high, full};
+        curve.count = count;
+        for (unsigned i = 0; i < points; ++i)
+            curve.points[i] = inner[i];
+        memcpy(&expected, &curve, sizeof expected);
+        memcpy(expected.slope, slope, sizeof slope);
+        calc_slopes(&curve);
+        assert(!memcmp(&curve, &expected, sizeof curve));
+    }
+}
+
+static void check_slope_range(void)
+{
+    static const uint8_t counts[] = {0, 1, 2, 3, 255};
+    for (unsigned width = 0; width < 2; ++width) {
+        const unsigned full = width ? UINT8_MAX : UINT16_MAX, middle = full / 2;
+        const unsigned ends[][2] = {{0, full}, {200, 50}, {9, 9}, {1, middle}};
+        const unsigned firsts[] = {0, 1, 8, middle, full};
+        for (unsigned n = 0; n < 5 * 4 * 5 * 3; ++n) {
+            unsigned low = ends[n / 5 % 4][0], high = ends[n / 5 % 4][1];
+            unsigned first = firsts[n / 20 % 5];
+            const unsigned seconds[] = {low, first, full};
+            const Point inner[2] = {{first, full}, {seconds[n / 100], 0}};
+            check_slope_case(width, counts[n % 5], low, high, inner);
+        }
+    }
+    puts("Signed slopes over the whole range of both widths passed");
+}
+
 static void check_expansion(void)
 {
     /* A stick widens a byte by 7 bits and a trigger by 2. The byte 255 is
@@ -146,6 +220,18 @@ static void check_expansion(void)
             assert(set.end.x == 4080 && set.points[1].y == 12800 && set.slope[0] == 16 * 65536);
         else
             assert(!memcmp(&set, &before, sizeof set));
+    }
+
+    /* With fewer points the ones that are not there stay as they were. */
+    for (unsigned count = 0; count < 2; ++count) {
+        Curve8 fewer = {.start = {4, 6}, .end = {240, 238}, .count = count, .points = {{15, 39}}};
+        memset(&curve, 0x5a, sizeof curve);
+        set_gyro_curve(&fewer, &curve, 1);
+        assert(curve.start.x == 64 && curve.start.y == 768 && curve.count == count);
+        assert(curve.end.x == 3840 && curve.end.y == 30464);
+        assert(curve.points[0].x == (count ? 240 : 0x5a5a));
+        assert(curve.points[0].y == (count ? 4992 : 0x5a5a));
+        assert(curve.points[1].x == 0x5a5a && curve.points[1].y == 0x5a5a);
     }
     puts("Widening of stick, trigger and gyro curves passed");
 }
@@ -298,6 +384,20 @@ static void check_steps(void)
     assert(eval_curve(250, &curve, true) == 300);
     curve = wide((Point){0, 0}, (Point){100, 300}, 2, (Point){100, 100}, (Point){100, 200});
     assert(eval_curve(150, &curve, false) == 150);
+
+    /* Two steps at the end, one on top of the other. */
+    curve = wide((Point){0, 0}, (Point){100, 300}, 2, (Point){100, 100}, (Point){100, 200});
+    assert(eval_curve(99, &curve, false) == 99 && eval_curve(99, &curve, true) == 99);
+    assert(eval_curve(100, &curve, false) == 300 && eval_curve(100, &curve, true) == 300);
+    assert(eval_curve(101, &curve, false) == 101 && eval_curve(101, &curve, true) == 300);
+
+    /* Past its end a curve goes on until the 16-bit range stops it. */
+    curve = wide((Point){10, 20}, (Point){100, 200}, 0, (Point)NO_POINT, (Point)NO_POINT);
+    assert(eval_curve(0, &curve, false) == 20 && eval_curve(11, &curve, false) == 22);
+    assert(eval_curve(UINT16_MAX, &curve, false) == UINT16_MAX);
+    curve = wide((Point){0, 100}, (Point){200, 100}, 1, (Point){100, 200}, (Point)NO_POINT);
+    assert(eval_curve(99, &curve, false) == 199 && eval_curve(101, &curve, false) == 199);
+    assert(eval_curve(400, &curve, false) == 0 && eval_curve(400, &curve, true) == 100);
     puts("Steps between points at one input passed");
 }
 
@@ -351,12 +451,22 @@ static void check_feedback(void)
     assert(eval_feedback(100, &curve) == 50);
     assert(eval_feedback(102, &curve) == 51);
     assert(eval_feedback(200, &curve) == 100 && eval_feedback(255, &curve) == 100);
+
+    /* Slopes steeper than the points give run into both ends of the range. */
+    curve = narrow((Point8){10, 10}, (Point8){200, 30}, 1, (Point8){100, 200}, (Point8)NO_POINT);
+    curve.slope[0] = 4 * 65536;
+    curve.slope[1] = -4 * 65536;
+    for (unsigned value = 10; value < 200; ++value) {
+        int exact = value < 100 ? 10 + 4 * ((int)value - 10) : 200 - 4 * ((int)value - 100);
+        assert(eval_feedback(value, &curve) == (exact < 0 ? 0 : exact > 255 ? 255 : exact));
+    }
     puts("Motor curve values passed");
 }
 
 int main(void)
 {
     check_slopes();
+    check_slope_range();
     check_expansion();
     check_linear();
     check_wide_values();

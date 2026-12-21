@@ -148,6 +148,10 @@ $(NATIVE)/test_indication: display/indication.c display/policy.c display/dock_st
 MAPPING_ALONE := $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
                  tests/native/trace.c
 $(NATIVE)/test_mapping $(NATIVE)/test_xmul $(NATIVE)/test_convert: $(MAPPING_ALONE)
+$(NATIVE)/test_axis_curves: $(MAPPING_ALONE)
+# It notes what the loaders and transform_axes() are given.
+$(NATIVE)/test_axis_curves: override HOSTFLAGS += \
+    -Wl,--wrap=index_curves,--wrap=transform_axes,--wrap=tilt_configure
 # usb/ takes register and flash addresses as 32-bit integers, which are
 # pointers of another size here, and its headers are the peripheral library's.
 $(NATIVE)/test_usb_image $(NATIVE)/test_usb_requests: override HOSTFLAGS += \
