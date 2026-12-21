@@ -212,7 +212,7 @@ native: $(NATIVE_TESTS)
 # the Arm toolchain.
 CLANG_TIDY ?= clang-tidy
 LINTED := $(filter %.c,$(SOURCES))
-TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
+TIDY_FLAGS = $(filter -DF5_DYNAMIC_LIGHTING=1,$(CFLAGS)) --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
              -Wno-unused-parameter -I. -Idriver/spl -Istorage -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER \
              -isystem $(SPL)/inc -isystem $(CMSIS)/CoreSupport \
              -isystem $(CMSIS)/DeviceSupport/ST/STM32F10x -isystem $(EF_DIR)/inc \

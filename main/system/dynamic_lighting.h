@@ -31,18 +31,11 @@ size_t dynamic_lighting_encoded_size(void);
 bool dynamic_lighting_export_reactions(uint8_t *out, size_t capacity, size_t *length);
 bool dynamic_lighting_configure_reactions(const uint8_t *data, size_t size);
 size_t dynamic_lighting_reactions_encoded_size(void);
-/* Loads the last saved versioned blob from the existing EasyFlash named key
- * (f5.dyn_lit) and the saved active marker (f5.dyn_on). Missing, unreadable
- * or invalid data keeps the current config and returns false. A saved active
- * marker enables the effect only together with a valid config. Never called
- * per frame. */
+/* Restore the newest complete snapshot. Fall back to the legacy keys
+ * when neither bank validates. A read never initiates migration. */
 bool dynamic_lighting_load(void);
-/* True when the config or the active marker still needs a verified save. */
 bool dynamic_lighting_dirty(void);
-/* Saves pending config and active-marker changes through the standard
- * EasyFlash write path and verifies readback. Each pending part is cleared
- * only after its readback matches; nothing is written when nothing is dirty.
- * Callers must not invoke it per frame. */
+/* Write the inactive bank and verify it before clearing dirty flags. */
 bool dynamic_lighting_save(void);
 void dynamic_lighting_enable(bool enabled);
 bool dynamic_lighting_enabled(void);

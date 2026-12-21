@@ -191,29 +191,22 @@ bool set_snapshot(CurrentRecord kind, uint8_t *data, uint16_t size, SavePolicy s
             return update_mapping(data, size, save);
         case CURRENT_LIGHTING:
             return update_lighting(data, size, save);
+#ifdef F5_DYNAMIC_LIGHTING
         case CURRENT_ANIMATION:
-#ifdef F5_DYNAMIC_LIGHTING
             return dynamic_animation_configure(data, size);
-#else
-            return false;
-#endif
+
         case CURRENT_DYNAMIC_LIGHTING:
-#ifdef F5_DYNAMIC_LIGHTING
             if (!dynamic_lighting_configure(data, size))
                 return false;
             dynamic_lighting_enable(true);
             return true;
-#else
-            return false;
-#endif
+
         case CURRENT_DYNAMIC_REACTIONS:
-#ifdef F5_DYNAMIC_LIGHTING
             if (!dynamic_lighting_configure_reactions(data, size))
                 return false;
             dynamic_lighting_enable(true);
             return true;
-#else
-            return false;
+
 #endif
         default:
             return false;

@@ -33,7 +33,8 @@ static struct {
     LightingReactions reactions;
     LightingState state;
     Stream stream;
-    bool config_stored;
+    uint32_t generation;
+    unsigned next_bank;
     bool initialized;
     uint8_t owner;
     uint8_t animation[ANIMATION_RECORD_SIZE];
@@ -139,7 +140,7 @@ size_t dynamic_lighting_reactions_encoded_size(void)
 
 static bool valid_animation(const uint8_t *data, size_t size)
 {
-    if (!data || size != ANIMATION_RECORD_SIZE || memcmp(data, "LANT", 4) || data[4] != 1 ||
+    if (!data || size != ANIMATION_RECORD_SIZE || memcmp(data, "LANT", 4) != 0 || data[4] != 1 ||
         (data[5] | (data[6] << 8)) != sizeof(Animation))
         return false;
     const uint8_t *body = data + HEADER_SIZE;
@@ -153,7 +154,7 @@ bool dynamic_animation_configure(const uint8_t *data, size_t size)
     ensure_init();
     if (!valid_animation(data, size))
         return false;
-    if (memcmp(dynamic.animation, data, size) || dynamic.owner != PLAYBACK) {
+    if (memcmp(dynamic.animation, data, size) != 0 || dynamic.owner != PLAYBACK) {
         memcpy(dynamic.animation, data, size);
         dynamic.animation_dirty = true;
     }
@@ -203,7 +204,57 @@ uint16_t dynamic_status_export(uint8_t *out, uint16_t capacity)
     return LIGHT_STATUS_SIZE;
 }
 
-bool dynamic_lighting_load(void)
+/* A bank is committed by its own checksum. No third active flag can tear.
+ * Access is serialized by the main loop. Keep buffers off the 2 KiB stack. */
+typedef struct {
+    uint8_t tag[4];
+    uint32_t generation;
+    uint8_t owner, config[137], reactions[97], animation[ANIMATION_RECORD_SIZE];
+    uint32_t checksum;
+} LightingBank;
+_Static_assert(sizeof(LightingBank) == 576, "lighting storage v1");
+static const char bank_keys[2][9] = {"f5.rgb_a", "f5.rgb_b"};
+static LightingBank banks[2];
+
+static bool valid_bank(const LightingBank *b)
+{
+    return !memcmp(b->tag, "RGB1", 4) && b->owner <= PLAYBACK &&
+           b->checksum == crc32((const uint8_t *)b, sizeof *b - sizeof b->checksum) &&
+           valid_animation(b->animation, sizeof b->animation);
+}
+
+static bool load_banks(void)
+{
+    bool valid[2];
+    for (unsigned i = 0; i < 2; ++i)
+        valid[i] = read_named_blob(bank_keys[i], &banks[i], sizeof banks[i]) == STORAGE_BLOB_OK &&
+                   valid_bank(&banks[i]);
+    unsigned first =
+        valid[1] && (!valid[0] || (int32_t)(banks[1].generation - banks[0].generation) > 0);
+    for (unsigned n = 0; n < 2; ++n) {
+        unsigned i = first ^ n;
+        if (!valid[i])
+            continue;
+        const LightingBank *b = &banks[i];
+        LightingConfig config;
+        LightingReactions reactions;
+        if (lighting_config_decode(b->config, sizeof b->config, &config) != LIGHTING_OK ||
+            lighting_reactions_decode(b->reactions, sizeof b->reactions, &reactions) != LIGHTING_OK)
+            continue;
+        dynamic_lighting_init();
+        apply_config(&config);
+        dynamic.reactions = reactions;
+        memcpy(dynamic.animation, b->animation, sizeof b->animation);
+        dynamic.owner = b->owner;
+        dynamic.playback_pending = b->owner == PLAYBACK;
+        dynamic.next_bank = i ^ 1u;
+        dynamic.generation = b->generation;
+        return true;
+    }
+    return false;
+}
+
+static bool load_legacy(void)
 {
     ensure_init();
     if (!storage_ready())
@@ -218,7 +269,7 @@ bool dynamic_lighting_load(void)
     if (lighting_config_decode(blob, size, &config) != LIGHTING_OK)
         return false;
     apply_config(&config);
-    dynamic.config_stored = true;
+
     size_t reactions_size = lighting_reactions_encoded_size();
     uint8_t reactions_blob[CONFIG_BLOB_CAPACITY];
     LightingReactions reactions;
@@ -248,6 +299,14 @@ bool dynamic_lighting_load(void)
     return true;
 }
 
+bool dynamic_lighting_load(void)
+{
+    ensure_init();
+    if (!storage_ready())
+        return false;
+    return load_banks() || load_legacy();
+}
+
 bool dynamic_lighting_dirty(void)
 {
     return dynamic.config_dirty || dynamic.reactions_dirty || dynamic.active_dirty ||
@@ -257,54 +316,33 @@ bool dynamic_lighting_dirty(void)
 static bool save_records(void)
 {
     ensure_init();
+    if (!dynamic_lighting_dirty())
+        return true;
     if (!storage_ready())
         return false;
-    uint8_t blob[CONFIG_BLOB_CAPACITY];
-    size_t size = 0;
-    /* A first LTRX-only save also needs a bootable LTCF base. */
-    if (dynamic.config_dirty || (dynamic.owner != STOCK && !dynamic.config_stored)) {
-        if (lighting_config_encode(&dynamic.config, blob, sizeof blob, &size) != LIGHTING_OK ||
-            size > sizeof blob)
-            return false;
-        if (!write_named(config_key, blob, (uint16_t)size))
-            return false;
-        uint8_t check[CONFIG_BLOB_CAPACITY];
-        if (read_named_blob(config_key, check, (uint16_t)size) != STORAGE_BLOB_OK ||
-            memcmp(blob, check, size) != 0)
-            return false;
-        dynamic.config_stored = true;
-        dynamic.config_dirty = false;
-    }
-    if (dynamic.reactions_dirty) {
-        if (lighting_reactions_encode(&dynamic.reactions, blob, sizeof blob, &size) !=
-                LIGHTING_OK ||
-            size > sizeof blob)
-            return false;
-        if (!write_named(reactions_key, blob, (uint16_t)size))
-            return false;
-        uint8_t check[CONFIG_BLOB_CAPACITY];
-        if (read_named_blob(reactions_key, check, (uint16_t)size) != STORAGE_BLOB_OK ||
-            memcmp(blob, check, size) != 0)
-            return false;
-        dynamic.reactions_dirty = false;
-    }
-    if (dynamic.animation_dirty) {
-        uint8_t check[ANIMATION_RECORD_SIZE];
-        if (!write_named(animation_key, dynamic.animation, sizeof check) ||
-            read_named_blob(animation_key, check, sizeof check) != STORAGE_BLOB_OK ||
-            memcmp(check, dynamic.animation, sizeof check))
-            return false;
-        dynamic.animation_dirty = false;
-    }
-    if (dynamic.active_dirty) {
-        uint8_t active = dynamic.owner;
-        uint8_t check = 0;
-        if (!write_named(active_key, &active, ACTIVE_BLOB_SIZE) ||
-            read_named_blob(active_key, &check, ACTIVE_BLOB_SIZE) != STORAGE_BLOB_OK ||
-            check != active)
-            return false;
-        dynamic.active_dirty = false;
-    }
+    unsigned index = dynamic.next_bank;
+    LightingBank *b = &banks[index], *check = &banks[index ^ 1u];
+    memcpy(b->tag, "RGB1", sizeof b->tag);
+    b->generation = dynamic.generation + 1;
+    b->owner = dynamic.owner;
+    size_t size;
+    if (lighting_config_encode(&dynamic.config, b->config, sizeof b->config, &size) !=
+            LIGHTING_OK ||
+        size != sizeof b->config ||
+        lighting_reactions_encode(&dynamic.reactions, b->reactions, sizeof b->reactions, &size) !=
+            LIGHTING_OK ||
+        size != sizeof b->reactions ||
+        dynamic_animation_export(b->animation, sizeof b->animation) != sizeof b->animation)
+        return false;
+    b->checksum = crc32((const uint8_t *)b, sizeof *b - sizeof b->checksum);
+    if (!write_named(bank_keys[index], b, sizeof *b) ||
+        read_named_blob(bank_keys[index], check, sizeof *check) != STORAGE_BLOB_OK ||
+        memcmp(check, b, sizeof *b) != 0)
+        return false;
+    dynamic.next_bank ^= 1u;
+    dynamic.generation = b->generation;
+    dynamic.config_dirty = dynamic.reactions_dirty = false;
+    dynamic.active_dirty = dynamic.animation_dirty = false;
     return true;
 }
 

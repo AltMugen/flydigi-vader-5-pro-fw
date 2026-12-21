@@ -67,34 +67,31 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
             return 2 * sizeof(HapticProfile);
         case CURRENT_GYRO:
             return copy_out(out, capacity, published_gyro(), sizeof(GyroRecord));
+#ifdef F5_DYNAMIC_LIGHTING
         case CURRENT_ANIMATION:
         case CURRENT_LIGHT_STATUS:
-#ifdef F5_DYNAMIC_LIGHTING
             return kind == CURRENT_ANIMATION ? dynamic_animation_export(out, capacity)
                                              : dynamic_status_export(out, capacity);
-#else
-            return 0;
-#endif
+
         case CURRENT_DYNAMIC_LIGHTING: {
-#ifdef F5_DYNAMIC_LIGHTING
             size_t size = 0;
             if (!dynamic_lighting_export(out, capacity, &size) || size > UINT16_MAX)
                 return 0;
             return (uint16_t)size;
-#else
-            return 0;
-#endif
         }
         case CURRENT_DYNAMIC_REACTIONS: {
-#ifdef F5_DYNAMIC_LIGHTING
             size_t size = 0;
             if (!dynamic_lighting_export_reactions(out, capacity, &size) || size > UINT16_MAX)
                 return 0;
             return (uint16_t)size;
+        }
 #else
+        case CURRENT_ANIMATION:
+        case CURRENT_LIGHT_STATUS:
+        case CURRENT_DYNAMIC_LIGHTING:
+        case CURRENT_DYNAMIC_REACTIONS:
             return 0;
 #endif
-        }
     }
     return 0;
 }

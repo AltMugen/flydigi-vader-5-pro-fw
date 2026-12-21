@@ -58,13 +58,13 @@ def upload(fw, kind, blob):
 def export_config(fw, name):
     out = BUFFER + 256
     length = BUFFER + 128
-    assert fw.call(fw.symbols[name], out, BUFFER_LEN, length, limit=100000) == 1
+    assert fw.call(fw.symbols[name], out, BUFFER_LEN, length, limit=600000) == 1
     size = struct.unpack("<I", fw.cpu.mem_read(length, 4))[0]
     return bytes(fw.cpu.mem_read(out, size))
 
 
 def check_dynamic(fw, table):
-    fw.call(table["dynamic_lighting_init"], limit=100000)
+    fw.call(table["dynamic_lighting_init"], limit=600000)
     assert fw.call(table["dynamic_lighting_enabled"]) == 0
     assert fw.call(table["dynamic_lighting_dirty"]) == 0
     slot, default_blob, _ = read_block(fw, LIGHTING)
@@ -109,7 +109,7 @@ def check_dynamic(fw, table):
     fw.stub(table["post_link_ready"], lambda: None, 0)
     fw.stub(table["write_queue_schedule"], lambda *args: None, 4)
     fw.cpu.mem_write(BUFFER + 512, b"L" * 16)
-    assert fw.call(table["set_snapshot"], 4, BUFFER + 512, 16, SAVE_LATER, limit=100000) == 1
+    assert fw.call(table["set_snapshot"], 4, BUFFER + 512, 16, SAVE_LATER, limit=600000) == 1
     assert fw.call(table["dynamic_lighting_enabled"]) == 0
     assert fw.call(table["dynamic_lighting_dirty"]) == 1
 
@@ -141,23 +141,23 @@ def check_dynamic(fw, table):
     fw.stub(table["write_queue_tick"], lambda *args: None, 0)
     fw.stub(table["change_queue_take"], lambda *args: 0, 1)
     assert exchange(fw, 0xa7, b"\1\0")[:3] == b"\1\0\0"
-    fw.call(table["settings_update"], 0, limit=200000)
-    assert stored.get("f5.dyn_lit") == blob
-    assert stored.get("f5.dyn_on") == b"\0"
-    assert "f5.dyn_rx" not in stored
+    fw.call(table["settings_update"], 0, limit=600000)
+    def latest():
+        return max(stored.values(), key=lambda b: int.from_bytes(b[4:8], "little"))
+    assert latest()[9:146] == blob and latest()[8] == 0
 
-    fw.call(table["dynamic_lighting_init"], limit=100000)
-    assert fw.call(table["dynamic_lighting_load"], limit=100000) == 1
+    fw.call(table["dynamic_lighting_init"], limit=600000)
+    assert fw.call(table["dynamic_lighting_load"], limit=600000) == 1
     assert fw.call(table["dynamic_lighting_enabled"]) == 0
     assert fw.call(table["dynamic_lighting_dirty"]) == 0
     assert export_config(fw, "dynamic_lighting_export") == blob
 
     assert upload(fw, LIGHTING, blob)[:2] == b"\2\0"
     assert exchange(fw, 0xa7, b"\1\0")[:3] == b"\1\0\0"
-    fw.call(table["settings_update"], 0, limit=200000)
-    assert stored.get("f5.dyn_on") == b"\1"
-    fw.call(table["dynamic_lighting_init"], limit=100000)
-    assert fw.call(table["dynamic_lighting_load"], limit=100000) == 1
+    fw.call(table["settings_update"], 0, limit=600000)
+    assert latest()[8] == 1
+    fw.call(table["dynamic_lighting_init"], limit=600000)
+    assert fw.call(table["dynamic_lighting_load"], limit=600000) == 1
     assert fw.call(table["dynamic_lighting_enabled"]) == 1
 
     # Button reactions use their own fixed 97-byte LTRX v1 record.
@@ -184,10 +184,10 @@ def check_dynamic(fw, table):
     _, reaction_readback, _ = read_block(fw, REACTIONS)
     assert reaction_readback == reactions
     assert exchange(fw, 0xa7, b"\1\0")[:3] == b"\1\0\0"
-    fw.call(table["settings_update"], 0, limit=200000)
-    assert stored.get("f5.dyn_rx") == reactions
-    fw.call(table["dynamic_lighting_init"], limit=100000)
-    assert fw.call(table["dynamic_lighting_load"], limit=100000) == 1
+    fw.call(table["settings_update"], 0, limit=600000)
+    assert latest()[146:243] == reactions
+    fw.call(table["dynamic_lighting_init"], limit=600000)
+    assert fw.call(table["dynamic_lighting_load"], limit=600000) == 1
     assert export_config(fw, "dynamic_lighting_export_reactions") == reactions
     _, animation, _ = read_block(fw, 10)
     assert len(animation) == 329 and animation[:5] == b"LANT\x01"
@@ -202,10 +202,10 @@ def check_dynamic(fw, table):
     assert upload(fw, 10, record[:-1] + b"\0")[1] != 0
     assert read_block(fw, 10)[1] == record
     assert exchange(fw, 0xa7, b"\1\0")[:3] == b"\1\0\0"
-    fw.call(table["settings_update"], 0, limit=300000)
-    assert stored["f5.dyn_anim"] == record and stored["f5.dyn_on"] == b"\2"
-    fw.call(table["dynamic_lighting_init"], limit=100000)
-    assert fw.call(table["dynamic_lighting_load"], limit=300000) == 1
+    fw.call(table["settings_update"], 0, limit=600000)
+    assert latest()[243:572] == record and latest()[8] == 2
+    fw.call(table["dynamic_lighting_init"], limit=600000)
+    assert fw.call(table["dynamic_lighting_load"], limit=600000) == 1
     assert read_block(fw, 11)[1][5:8] == bytes([2, 0, 2])
     assert read_block(fw, 10)[1] == record
     assert upload(fw, LIGHTING, blob)[:2] == b"\2\0"
@@ -228,13 +228,13 @@ def check_no_standard_animation(fw, table):
     record[field("DeviceStatus.transport")] = 0
     fw.cpu.mem_write(status, bytes(record))
     fw.call(table["indication_init"])
-    fw.call(table["dynamic_lighting_init"], limit=100000)
-    fw.call(table["dynamic_lighting_enable"], 1, limit=100000)
-    fw.call(table["indication_update"], 0, limit=100000)
-    fw.call(table["indication_update"], 0, limit=100000)
+    fw.call(table["dynamic_lighting_init"], limit=600000)
+    fw.call(table["dynamic_lighting_enable"], 1, limit=600000)
+    fw.call(table["indication_update"], 0, limit=600000)
+    fw.call(table["indication_update"], 0, limit=600000)
     assert not animations
     fw.call(table["post_link_ready"])
-    fw.call(table["indication_update"], 0, limit=100000)
+    fw.call(table["indication_update"], 0, limit=600000)
     assert not animations
     assert modes and modes[-1] == 4  # DISPLAY_DOCK selects the RGB plane.
     print("Dynamic lighting suppresses standard Animation uploads while enabled")
@@ -252,7 +252,7 @@ def check_stock(fw):
         fw.cpu.mem_write(BUFFER + 512, bytes(size))
         from elf import sym
         assert fw.call(sym("set_snapshot"), kind, BUFFER + 512, size, SAVE_LATER,
-                       limit=100000) == 0
+                       limit=600000) == 0
     print("Dynamic lighting records are rejected normally without DYNAMIC_LIGHTING")
 
 

@@ -4,20 +4,20 @@
 #include <stdbool.h>
 #include <string.h>
 
-#if defined(F5_EARLY_RECOVERY) || defined(F5_DYNAMIC_LIGHTING)
+#ifdef F5_DYNAMIC_LIGHTING
 static bool storage_is_ready;
 #endif
 
 void storage_init(void)
 {
-#if defined(F5_EARLY_RECOVERY) || defined(F5_DYNAMIC_LIGHTING)
+#ifdef F5_DYNAMIC_LIGHTING
     storage_is_ready = easyflash_init() == EF_NO_ERR;
 #else
     easyflash_init();
 #endif
 }
 
-#if defined(F5_EARLY_RECOVERY) || defined(F5_DYNAMIC_LIGHTING)
+#ifdef F5_DYNAMIC_LIGHTING
 bool storage_ready(void)
 {
     return storage_is_ready;

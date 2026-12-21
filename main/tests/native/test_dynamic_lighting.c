@@ -19,20 +19,12 @@ static bool profile_active = true;
 static uint8_t sent[128][LIGHTING_LED_COUNT * 3];
 static unsigned sends;
 
-static bool storage_present;
-static bool active_present;
-static bool storage_ready_mock = true;
-static bool storage_fail_write;
-static bool storage_corrupt_readback;
-static bool reactions_present;
-static uint8_t storage_blob[160];
-static uint16_t storage_size;
-static uint8_t reactions_blob[160];
-static uint16_t reactions_size;
-static uint8_t active_value;
+static bool storage_ready_mock = true, storage_fail_write, storage_corrupt_readback;
 static unsigned storage_writes;
-static unsigned reactions_writes;
-static unsigned active_writes;
+static uint8_t bank[2][576];
+static bool present[2];
+static bool legacy;
+static uint8_t legacy_config[137];
 
 bool storage_ready(void)
 {
@@ -41,65 +33,39 @@ bool storage_ready(void)
 
 StorageBlobResult read_named_blob(const char *name, void *out, uint16_t size)
 {
-    assert(name && out);
     if (!storage_ready_mock)
         return STORAGE_BLOB_ERROR;
-    if (strcmp(name, "f5.dyn_lit") == 0) {
-        if (!storage_present)
-            return STORAGE_BLOB_EMPTY;
-        if (size != storage_size)
-            return STORAGE_BLOB_ERROR;
-        memcpy(out, storage_blob, size);
+    if (legacy && !strcmp(name, "f5.dyn_lit")) {
+        assert(size == sizeof legacy_config);
+        memcpy(out, legacy_config, size);
         return STORAGE_BLOB_OK;
     }
-    if (strcmp(name, "f5.dyn_rx") == 0) {
-        if (!reactions_present)
-            return STORAGE_BLOB_EMPTY;
-        if (size != reactions_size)
-            return STORAGE_BLOB_ERROR;
-        memcpy(out, reactions_blob, size);
+    if (legacy && !strcmp(name, "f5.dyn_on")) {
+        *(uint8_t *)out = 1;
         return STORAGE_BLOB_OK;
     }
-    if (strcmp(name, "f5.dyn_anim") == 0)
+    if (strcmp(name, "f5.rgb_a") && strcmp(name, "f5.rgb_b"))
         return STORAGE_BLOB_EMPTY;
-    assert(strcmp(name, "f5.dyn_on") == 0 && size == 1);
-    if (!active_present)
+    unsigned i = !strcmp(name, "f5.rgb_b");
+    if (!present[i])
         return STORAGE_BLOB_EMPTY;
-    memcpy(out, &active_value, 1);
+    assert(size == sizeof bank[i]);
+    memcpy(out, bank[i], size);
     return STORAGE_BLOB_OK;
 }
 
 bool write_named(const char *name, const void *data, uint16_t size)
 {
-    assert(name && data);
+    assert(!strcmp(name, "f5.rgb_a") || !strcmp(name, "f5.rgb_b"));
+    unsigned i = !strcmp(name, "f5.rgb_b");
     if (!storage_ready_mock || storage_fail_write)
         return false;
-    if (strcmp(name, "f5.dyn_lit") == 0) {
-        assert(size <= sizeof storage_blob);
-        ++storage_writes;
-        memcpy(storage_blob, data, size);
-        storage_size = size;
-        storage_present = true;
-        if (storage_corrupt_readback)
-            storage_blob[size / 2] ^= 0x40;
-        return true;
-    }
-    if (strcmp(name, "f5.dyn_rx") == 0) {
-        assert(size <= sizeof reactions_blob);
-        ++reactions_writes;
-        memcpy(reactions_blob, data, size);
-        reactions_size = size;
-        reactions_present = true;
-        if (storage_corrupt_readback)
-            reactions_blob[size / 2] ^= 0x40;
-        return true;
-    }
-    assert(strcmp(name, "f5.dyn_on") == 0 && size == 1);
-    ++active_writes;
-    memcpy(&active_value, data, 1);
-    active_present = true;
+    assert(size == sizeof bank[i]);
+    ++storage_writes;
+    memcpy(bank[i], data, size);
+    present[i] = true;
     if (storage_corrupt_readback)
-        active_value ^= 0x80;
+        bank[i][size / 2] ^= 0x40;
     return true;
 }
 
@@ -289,15 +255,6 @@ int main(void)
     /* Persistence uses only the standard named EasyFlash blob path, saves
      * pending changes on explicit request (never per frame) and verifies
      * readback. A fresh instance without saved data is disabled. */
-    storage_present = false;
-    reactions_present = false;
-    active_present = false;
-    storage_ready_mock = true;
-    storage_fail_write = false;
-    storage_corrupt_readback = false;
-    storage_writes = 0;
-    reactions_writes = 0;
-    active_writes = 0;
     dynamic_lighting_init();
     assert(!dynamic_lighting_load());
     assert(!dynamic_lighting_enabled());
@@ -307,10 +264,10 @@ int main(void)
     dynamic_lighting_enable(true);
     assert(dynamic_lighting_save());
     assert(!dynamic_lighting_dirty());
-    assert(storage_writes == 1 && active_writes == 1 && storage_present && active_present);
-    assert(storage_size == lighting_config_encoded_size() && active_value == 1);
+    assert(storage_writes == 1 && present[0]);
+    assert(bank[0][8] == 1);
     assert(dynamic_lighting_save());
-    assert(storage_writes == 1 && active_writes == 1);
+    assert(storage_writes == 1);
 
     /* A fresh instance restores the saved custom config (charge off) and its
      * active marker, not the default charging overlay. */
@@ -330,7 +287,7 @@ int main(void)
     assert(memcmp(sent[sends - 1], bytes, sizeof bytes) == 0);
 
     /* A corrupt stored blob is rejected without touching the active config. */
-    storage_blob[20] ^= 0x80;
+    bank[0][20] ^= 0x80;
     assert(!dynamic_lighting_load());
     upload_pending = false;
     inputs.controls.accel[0] = -4096;
@@ -342,18 +299,16 @@ int main(void)
     assert(lighting_update(&state, &config, &changed, 0, &expected) == LIGHTING_OK);
     frame_into(&expected, bytes);
     assert(memcmp(sent[sends - 1], bytes, sizeof bytes) == 0);
-    storage_blob[20] ^= 0x80;
+    bank[0][20] ^= 0x80;
 
-    /* A saved active marker alone never enables the default config. */
-    active_value = 1;
-    storage_present = false;
+    /* Legacy settings load without a write. */
+    present[0] = false;
+    memcpy(legacy_config, blob, size);
+    legacy = true;
     dynamic_lighting_init();
-    assert(!dynamic_lighting_load());
-    assert(!dynamic_lighting_enabled());
-    storage_present = true;
-
-    /* Disabling for a standard lighting write marks only the active marker
-     * dirty; the saved config itself is not rewritten. */
+    assert(dynamic_lighting_load() && dynamic_lighting_enabled());
+    legacy = false;
+    present[0] = true;
     dynamic_lighting_init();
     assert(dynamic_lighting_load());
     assert(dynamic_lighting_enabled());
@@ -361,11 +316,18 @@ int main(void)
     assert(dynamic_lighting_configure(blob, size));
     assert(!dynamic_lighting_dirty());
     storage_writes = 0;
-    active_writes = 0;
+
     dynamic_lighting_enable(false);
     assert(dynamic_lighting_dirty());
     assert(dynamic_lighting_save());
-    assert(storage_writes == 0 && active_writes == 1 && active_value == 0);
+    assert(storage_writes == 1 && bank[1][8] == 0);
+    /* Every single-byte tear in the new generation leaves the old one usable. */
+    for (unsigned j = 0; j < sizeof bank[1]; ++j) {
+        bank[1][j] ^= 0x80;
+        dynamic_lighting_init();
+        assert(dynamic_lighting_load() && dynamic_lighting_enabled());
+        bank[1][j] ^= 0x80;
+    }
     dynamic_lighting_init();
     assert(dynamic_lighting_load());
     assert(!dynamic_lighting_enabled());
@@ -405,10 +367,10 @@ int main(void)
                                      &reactions_length) == LIGHTING_OK);
     assert(dynamic_lighting_configure_reactions(reactions_bytes, reactions_length));
     assert(dynamic_lighting_dirty());
-    unsigned before_reactions_writes = reactions_writes;
+    unsigned before_reactions_writes = storage_writes;
     assert(dynamic_lighting_save());
-    assert(reactions_writes == before_reactions_writes + 1 && reactions_present);
-    assert(reactions_size == reactions_length);
+    assert(storage_writes == before_reactions_writes + 1);
+    assert(reactions_length == 97);
     uint8_t exported_reactions[160];
     size_t exported_length = 0;
     assert(dynamic_lighting_export_reactions(exported_reactions, sizeof exported_reactions,
@@ -422,12 +384,12 @@ int main(void)
     assert(exported_length == reactions_length);
     assert(memcmp(exported_reactions, reactions_bytes, reactions_length) == 0);
     /* First save on an empty device, with only LTRX changed. */
-    storage_present = reactions_present = active_present = false;
+    present[0] = present[1] = false;
     dynamic_lighting_init();
     assert(dynamic_lighting_configure_reactions(reactions_bytes, reactions_length));
     dynamic_lighting_enable(true);
     assert(dynamic_lighting_save());
-    assert(storage_present && reactions_present && active_value == 1);
+    assert(present[0] && bank[0][8] == 1);
     dynamic_lighting_init();
     assert(dynamic_lighting_load() && dynamic_lighting_enabled());
     assert(dynamic_lighting_export_reactions(exported_reactions, sizeof exported_reactions,

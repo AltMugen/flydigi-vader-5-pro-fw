@@ -19,7 +19,7 @@ typedef enum {
 /* Finds the records in flash and formats the area when it holds none. Comes
  * before any other call here. */
 void storage_init(void);
-#if defined(F5_EARLY_RECOVERY) || defined(F5_DYNAMIC_LIGHTING)
+#ifdef F5_DYNAMIC_LIGHTING
 /* Whether the EasyFlash environment initialized successfully. */
 bool storage_ready(void);
 
