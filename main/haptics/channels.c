@@ -12,8 +12,7 @@ static void refresh_stream_gains(void)
 {
     motor_stream_set_gains(
         channels.trigger[0].mode == TRIGGER_STREAM ? channels.trigger[0].gain : GAIN_UNITY,
-        channels.trigger[1].mode == TRIGGER_STREAM ? channels.trigger[1].gain : GAIN_UNITY,
-        GAIN_UNITY, GAIN_UNITY);
+        channels.trigger[1].mode == TRIGGER_STREAM ? channels.trigger[1].gain : GAIN_UNITY);
 }
 
 /* The fewest parameter bytes each mode reads, for the triggers and then for

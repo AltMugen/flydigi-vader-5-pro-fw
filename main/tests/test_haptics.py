@@ -186,9 +186,9 @@ def check_triggers(fw):
 def check_stream_packets(fw):
     writes = []
     now = 0xfffffff0
-    gains = (96, 240, 80, 32)
+    gains = (96, 240)
     payload = bytes((i * 73 + 5) & 255 for i in range(24))
-    previous = [128] * 4
+    previous = [128] * 2
     inputs = (11, 12, 240, 241, 254, 255), (25, 24, 255, 254, 241, 240)
 
     def capture(pair):
@@ -212,17 +212,16 @@ def check_stream_packets(fw):
         fw.call(sym("motor_stream_enable"), 0, flags >> 5 & 1)
         fw.call(sym("motor_stream_enable"), 1, flags >> 6 & 1)
         enabled = (flags & 4 and flags & 32 and sides in (0, 2),
-                   flags & 4 and flags & 64 and sides in (1, 2), flags & 8, flags & 16)
+                   flags & 4 and flags & 64 and sides in (1, 2))
         count = 16 if flags & 128 else 8
         expected = []
         for i, gain in enumerate(gains):
             samples = []
-            for value in payload[max(i - 1, 0)::3]:
+            for value in payload[::3]:
                 level = scale(value, gain, 64)
-                if i < 2:
-                    if not enabled[i] or positions[i] < (12, 25)[i]:
-                        level = 128
-                    level = scale(level, 100 - 2 * max(0, positions[i] - 240), 100)
+                if not enabled[i] or positions[i] < (12, 25)[i]:
+                    level = 128
+                level = scale(level, 100 - 2 * max(0, positions[i] - 240), 100)
                 if count == 16:
                     samples.append((previous[i] + level) // 2)
                 samples.append(level)
@@ -231,7 +230,7 @@ def check_stream_packets(fw):
         fw.cpu.mem_write(BUFFER, bytes([flags]) + payload)
         fw.call(sym("motor_stream_play"), BUFFER)
         # The grip samples in a packet are not played: the grips take levels.
-        assert writes == [("triggers", count if any(enabled[:2]) else 0, expected[:2])]
+        assert writes == [("triggers", count if any(enabled) else 0, expected)]
         writes.clear()
         now += 49
         fw.call(sym("motor_stream_tick"))
@@ -240,7 +239,7 @@ def check_stream_packets(fw):
             now += 1
             fw.call(sym("motor_stream_tick"))
             assert fw.call(sym("motor_stream_active")) == 0
-            previous = [128] * 4
+            previous = [128] * 2
     print("All 256 motor stream flags, interpolation, end stops and 50 ms timeout passed")
 
 
@@ -334,7 +333,7 @@ def check_motor_test(fw):
 
     effects, gains, grips = [], [], []
     fw.stub(sym("set_channel_mode"), lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
-    fw.stub(sym("motor_stream_set_gains"), lambda *args: gains.append(args), 4)
+    fw.stub(sym("motor_stream_set_gains"), lambda *args: gains.append(args), 2)
     fw.stub(sym("drive_grips"), lambda l, r: grips.append((l, r)), 2)
     fw.stub(sym("stop_motors"), lambda: None, 0)
     fw.call(sym("motor_test_init"))
@@ -343,7 +342,7 @@ def check_motor_test(fw):
     assert command(0) == 0 and fw.call(sym("motor_test_active"))
     assert effects == [(2, 3, bytes([0, 5, 64, 0]))]
     fw.call(sym("motor_test_drive"), 127, 255, 1, 128)
-    assert gains[-1] == (0, 32, 31, 64) and grips[-1] == (127, 255)
+    assert gains[-1] == (0, 32) and grips[-1] == (127, 255)
 
     frames = []
     fw.stub(sym("timed_motor"), lambda p: frames.append(bytes(fw.cpu.mem_read(p, 25))), 1)
@@ -387,7 +386,7 @@ def record_channel_effects(fw, calls, selected=lambda: 0):
     fw.stub(sym("player_load"), lambda side, p: calls.append(("load", side, bytes(fw.cpu.mem_read(p, 10)))), 2)
     fw.stub(sym("motor_stream_enable"), lambda side, on: calls.append(("stream", side, on)), 2)
     fw.stub(sym("motor_stream_set_thresholds"), lambda *args: calls.append("thresholds"), 2)
-    fw.stub(sym("motor_stream_set_gains"), lambda *args: calls.append("refresh"), 4)
+    fw.stub(sym("motor_stream_set_gains"), lambda *args: calls.append("refresh"), 2)
     fw.stub(sym("grips_enable_rumble"), lambda side, on: calls.append(("rumble", side, on)), 2)
 
 

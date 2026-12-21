@@ -56,8 +56,7 @@ void motor_test_drive(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt)
         return;
     test.idle_ms = 0;
     reset_stream_inputs();
-    motor_stream_set_gains(lt * GAIN_UNITY / 255, rt * GAIN_UNITY / 255, left * GAIN_UNITY / 255,
-                           right * GAIN_UNITY / 255);
+    motor_stream_set_gains(lt * GAIN_UNITY / 255, rt * GAIN_UNITY / 255);
     if (!active) {
         stop_stream();
         return;

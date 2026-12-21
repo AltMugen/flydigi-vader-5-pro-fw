@@ -42,9 +42,8 @@ void motor_stream_play(const StreamPacket *packet);
  * attenuates it near the end stop. */
 void motor_stream_set_inputs(uint8_t lt, uint8_t rt);
 void motor_stream_set_thresholds(uint8_t lt, uint8_t rt);
-/* left and right are kept from the factory image, unused: the gains of a grip
- * stream, which this firmware does not have. */
-void motor_stream_set_gains(uint8_t lt, uint8_t rt, uint8_t left, uint8_t right);
+/* Scales each trigger's samples; GAIN_UNITY leaves them as they are. */
+void motor_stream_set_gains(uint8_t lt, uint8_t rt);
 /* Whether a side takes the stream: its channel is in TRIGGER_STREAM. */
 void motor_stream_enable(Side side, bool enabled);
 /* True from a packet until 50 ms pass without one. */

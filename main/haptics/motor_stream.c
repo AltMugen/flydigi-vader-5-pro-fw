@@ -102,7 +102,7 @@ void motor_stream_set_thresholds(uint8_t lt, uint8_t rt)
     stream.trig[RIGHT].threshold = rt;
 }
 
-void motor_stream_set_gains(uint8_t lt, uint8_t rt, uint8_t left, uint8_t right)
+void motor_stream_set_gains(uint8_t lt, uint8_t rt)
 {
     stream.trig[LEFT].gain = lt;
     stream.trig[RIGHT].gain = rt;
