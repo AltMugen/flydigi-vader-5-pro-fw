@@ -7,13 +7,15 @@
 #include "haptics/stats.h"
 #include "haptics/motor_stream.h"
 #include "haptics/triggers.h"
-#include "base/clock.h"
 #include "base/motors.h"
 #include "base/trace.h"
 #include <stdbool.h>
 #include <string.h>
 
-static HapticEngine engine;
+/* haptics_update()'s own state. */
+static struct {
+    uint32_t report_ms; /* ms since the motor statistics were last traced */
+} engine;
 
 enum { GRIP_PREVIEW_MS = 50, REPORT_MS = 1000 };
 
@@ -84,11 +86,6 @@ void haptics_update(Controls *controls, const Feedback *feedback, uint32_t elaps
     }
 
     motor_stream_set_inputs(controls->lt, controls->rt);
-    if (engine.paused == 1) {
-        if (ticks() - engine.pause_start <= 250)
-            return;
-        engine.paused = 0;
-    }
     motor_stream_tick();
 
     /* Catch up at most eight 1 ms frames, two samples per motor per frame. */

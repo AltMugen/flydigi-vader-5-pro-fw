@@ -656,7 +656,6 @@ def check_reload(fw):
 
 def check_update(fw):
     frames, levels, reports = [], [], []
-    engine = sym("engine")
     channels = {"trigger": [0, 0], "grip": [1, 2]}
     link = fw.call(sym("device_status"))
     fw.stub(sym("trigger_mode"), lambda side: channels["trigger"][side], 1)
@@ -700,14 +699,6 @@ def check_update(fw):
     assert not reports
     update(1)
     assert len(reports) == 1
-    fw.cpu.mem_write(engine + field("HapticEngine.paused"), b"\x01")
-    fw.cpu.mem_write(engine + field("HapticEngine.pause_start"), struct.pack("<I", 0xffffff80))
-    now = 122
-    update(1)
-    assert not frames
-    now += 1
-    update(1)
-    assert len(frames) == 1
     fw.call(sym("request_pulse"), *struct.unpack("<III", struct.pack("<BBBxHHB3x", 0, 40, 50, 2, 3, 2)))
     update(7)
     # On a repeat the duration counter already ticks down on the rising edge.
@@ -715,7 +706,7 @@ def check_update(fw):
     fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\0")
     update(1)
     assert not frames and levels[-1] == "stop"
-    print("Motor frame limit, trigger mapping, pulse playback and pause wraparound passed")
+    print("Motor frame limit, trigger mapping, and pulse playback passed")
 
 
 if __name__ == "__main__":
