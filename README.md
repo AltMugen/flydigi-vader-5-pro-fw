@@ -75,6 +75,9 @@ Main:
   cannot write outside its flash slot.
 - The code is split into [layers](main/README.md#layers), and its input,
   mapping, haptics and lighting arithmetic is tested without the hardware.
+- It answers a few cases differently on purpose, such as a profile past the
+  limits of a layer, which it refuses whole.
+  [Divergences](main/tests/diff/divergences.md) lists them with the reasons.
 
 Controller radio and receiver:
 
