@@ -231,6 +231,12 @@ cleared with interrupts off. This covers radio frames, key and mouse reports
 and the receiver's reply. State belongs to one module, which declares it in
 its header.
 
+Main has interrupts for the UARTs of the radio chip and the dock, USB and the
+timers. Their priorities are in [irq.h](../main/driver/irq.h), under one
+grouping of the priority bits that `irq_init()` sets before anything else:
+the radio chip's UART, the timers and the USB wake-up pre-empt USB and the
+dock's UART, and those two do not pre-empt each other.
+
 ### Code in RAM
 
 Flash code is slower than RAM code and cannot run at all while the flash is

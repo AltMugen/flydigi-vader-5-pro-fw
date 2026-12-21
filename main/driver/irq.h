@@ -4,36 +4,38 @@
 #include <stdint.h>
 #include <stm32f10x.h>
 
-/* The pre-emption priority of every interrupt the firmware enables, lower
- * first. The sub-priority is always 0.
+/* The processor keeps four priority bits for each interrupt. irq_init() makes
+ * the upper two the pre-emption priority and the lower two the sub-priority,
+ * once, for the whole run. An interrupt pre-empts another only with a lower
+ * pre-emption priority; of two that wait with the same one, the lower
+ * sub-priority goes first. */
+enum { IRQ_SUB_BITS = 2 };
+
+#define IRQ_LEVEL(preemption, sub) ((preemption) << IRQ_SUB_BITS | (sub))
+
+/* The priority of every interrupt the firmware enables, lower first:
  *
- * The processor has four priority bits, and the grouping says how many of
- * them are the pre-emption priority. irq_init() makes it three, and the two
- * serial lines are enabled under that. usb_hardware_init() then makes it two
- * for the rest of the run, as the factory image does, without rewriting what
- * is already set. The register values, in hexadecimal:
+ *                   pre-emption   sub-priority   register
+ *   link UART       0             0              00
+ *   tick timers     0             0              00
+ *   USB wake-up     0             0              00
+ *   USB             2             0              80
+ *   dock UART       2             2              a0
  *
- *                   grouping   value   read after the switch
- *   link UART       3 bits     00      pre-emption 0, sub-priority 0
- *   dock UART       3 bits     a0      pre-emption 2, sub-priority 2
- *   USB             2 bits     80      pre-emption 2, sub-priority 0
- *   USB wake-up     2 bits     00      pre-emption 0, sub-priority 0
- *   tick timers     2 bits     00      pre-emption 0, sub-priority 0
- *
- * So while the firmware runs, USB and the dock line do not interrupt each
- * other, and USB goes first when both wait. Everything else interrupts them.
- * The same numbers enabled in another order would give other values: 5 does
- * not fit in two bits. */
+ * So USB and the dock line do not interrupt each other, and USB goes first
+ * when both wait. Everything else interrupts them. These are the register
+ * values of the factory image while it runs. It set them under two groupings,
+ * the serial lines under three bits of pre-emption priority and the rest under
+ * two, which left the dock line at a0. */
 typedef enum {
-    IRQ_PRIORITY_LINK_UART = 0,
-    IRQ_PRIORITY_TICK_TIMER = 0,
-    IRQ_PRIORITY_USB_WAKEUP = 0,
-    IRQ_PRIORITY_USB = 2,
-    IRQ_PRIORITY_DOCK_UART = 5,
+    IRQ_PRIORITY_LINK_UART = IRQ_LEVEL(0, 0),
+    IRQ_PRIORITY_TICK_TIMER = IRQ_LEVEL(0, 0),
+    IRQ_PRIORITY_USB_WAKEUP = IRQ_LEVEL(0, 0),
+    IRQ_PRIORITY_USB = IRQ_LEVEL(2, 0),
+    IRQ_PRIORITY_DOCK_UART = IRQ_LEVEL(2, 2),
 } IrqPriority;
 
-/* Sets the grouping that the priorities enabled next are encoded with. Comes
- * before every other init. */
+/* Sets the grouping of the priority bits. Comes before every other init. */
 void irq_init(void);
 /* Sets the priority of one interrupt and enables it. */
 void irq_enable(IRQn_Type irq, IrqPriority priority);

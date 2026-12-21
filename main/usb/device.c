@@ -8,7 +8,6 @@
 #include <stm32f10x_exti.h>
 #include <stm32f10x_gpio.h>
 #include <stm32f10x_rcc.h>
-#include <misc.h>
 #include <stdbool.h>
 
 const UsbCallback usb_in_handlers[7] = {usb_noop, usb_noop, usb_noop, usb_noop,
@@ -44,9 +43,6 @@ void usb_hardware_init(void)
         GPIO_Init(GPIOA, &pins);
     }
 
-    /* Changes the grouping that irq_init() set. driver/irq.h says what that
-     * does to the interrupts enabled so far. */
-    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
     irq_enable(USB_LP_CAN1_RX0_IRQn, IRQ_PRIORITY_USB);
     irq_enable(USBWakeUp_IRQn, IRQ_PRIORITY_USB_WAKEUP);
 

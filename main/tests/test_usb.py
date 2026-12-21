@@ -422,10 +422,36 @@ def check_resume(fw):
     print("USB suspend, endpoint restoration and both timed resume paths passed")
 
 
+def check_priorities(elf):
+    # The interrupt priorities while the firmware runs, as the factory image
+    # leaves them: one byte per interrupt, read with two bits of pre-emption
+    # priority. They do not depend on the order in which the drivers start.
+    scs, aircr, priorities = 0xe000e000, 0xe000ed0c, 0xe000e400
+    expected = {"USART3": (39, 0x00), "USART1": (37, 0xa0), "USB": (20, 0x80),
+                "USB wake-up": (42, 0x00), "TIM6": (54, 0x00)}
+    starts = [
+        ("uart1_init", 115200), ("uart3_init", 1500000), ("usb_hardware_init",),
+        ("tick_timer_init", 3),
+    ]
+    for order in (starts, starts[::-1]):
+        fw = Firmware(elf)
+        for base, size in ((scs, 0x1000), (0x40000000, 0x8000), (0x40010000, 0x4000),
+                           (0x40020000, 0x2000), (0x42420000, 0x1000), (0x1ffff000, 0x1000)):
+            fw.cpu.mem_map(base, size)
+        fw.call(sym("irq_init"))
+        for name, *args in order:
+            fw.call(sym(name), *args, limit=200000)
+        assert read(fw, aircr) & 0x700 == 0x500
+        for irq, value in expected.values():
+            assert read(fw, priorities + irq, 1) == value, hex(read(fw, priorities + irq, 1))
+    print("Interrupt priorities under one grouping, whatever the order of the drivers, passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
+    check_priorities(image)
     check_packets(initialize(image))
     check_descriptors(initialize(image))
     check_status(initialize(image))
