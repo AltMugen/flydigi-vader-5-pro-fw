@@ -199,7 +199,8 @@ endif
 test: all
 	F5_TARGET=$(TARGET) OUT="$(OUT)" $(PYTHON) -B tests/test_$(T).py
 
-FORMATTED := $(wildcard common/*.[ch] controller/*.[ch] dongle/*.[ch] tools/*.c main/*/*.[ch])
+FORMATTED := $(wildcard common/*.[ch] controller/*.[ch] dongle/*.[ch] tools/*.c main/*/*.[ch] \
+                      main/tests/*/*.[ch])
 # A venv from before the pin was added or moved must not format. A clang-format
 # named with CLANG_FORMAT is taken as it is.
 pinned-format:
