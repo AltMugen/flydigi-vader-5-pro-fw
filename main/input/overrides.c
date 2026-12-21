@@ -97,8 +97,7 @@ void overrides_apply(RawAxes *axes, Switches *switches, CompanionInput *companio
         companion->active = overrides.active;
     }
     if (overrides.flags & OVERRIDE_BUTTONS) {
-        for (unsigned i = 0; i < 4; ++i)
-            companion->buttons[i] = overrides.buttons[i];
-        memcpy(controls->buttons.bytes, companion->buttons, 4);
+        memcpy(companion->buttons, overrides.buttons, sizeof companion->buttons);
+        memcpy(controls->buttons.bytes, overrides.buttons, sizeof controls->buttons.bytes);
     }
 }
