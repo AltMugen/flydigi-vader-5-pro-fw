@@ -338,6 +338,15 @@ static void check_last_version(void)
     assert(curves.calls == 1 && curves.offset == end && curves.size == end + 2);
     curves.succeeds = true;
     assert(load(&blob, blob.size) && resets == 1);
+
+    /* The version is four bytes, and the high three must be zero in a blob
+     * that is right in all else. */
+    assert(check_config(blob.bytes, blob.size));
+    for (unsigned at = 5; at < 8; ++at) {
+        Blob other = blob;
+        other.bytes[at] = 1;
+        assert(!check_config(other.bytes, other.size));
+    }
 }
 
 static void check_load(void)
