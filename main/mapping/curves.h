@@ -41,11 +41,14 @@ typedef struct {
     uint8_t x, y;
 } GyroInversion;
 
+/* How many keys can switch the gyro curve on. */
+enum { GYRO_KEYS = 4 };
+
 typedef struct {
     Curve curve;
     GyroInversion invert;
     GyroOptions options;
-    MotionKey keys[4];
+    MotionKey keys[GYRO_KEYS];
     bool enabled;
 } GyroCurve;
 
@@ -83,7 +86,7 @@ typedef struct {
     AxisPair sample;
     int8_t dx, dy;
     int16_t stick_x, stick_y;
-    bool active, latched[4], previous[4];
+    bool active, latched[GYRO_KEYS], previous[GYRO_KEYS];
     int32_t fraction[2], position[2], center[2];
 } GyroState;
 

@@ -121,7 +121,7 @@ void index_curves(const CurveProfile *profile, CurveIndex *result)
         if (gyro->options.target) {
             /* A key can control several slots. Retain both masks. */
             uint32_t keys = 0;
-            for (unsigned i = 0; i < 4; ++i) {
+            for (unsigned i = 0; i < GYRO_KEYS; ++i) {
                 uint8_t key = gyro->keys[i].key;
                 if (key < 32) {
                     keys |= 1u << key;
@@ -193,7 +193,7 @@ typedef struct {
     Curve8 curve;
     GyroInversion invert;
     GyroOptions options;
-    MotionKey keys[4];
+    MotionKey keys[GYRO_KEYS];
     bool enabled;
 } GyroRecord;
 
@@ -275,8 +275,8 @@ static void load_gyro(const uint8_t *record, uint8_t length, GyroRecord *gyro, b
     gyro->options.axis_x = 1;
     gyro->options.axis_y = 2;
 
-    unsigned gates = length >= GYRO_KEYS_SIZE ? 4 : 1;
-    for (unsigned i = 0; i < 4; ++i) {
+    unsigned gates = length >= GYRO_KEYS_SIZE ? GYRO_KEYS : 1;
+    for (unsigned i = 0; i < GYRO_KEYS; ++i) {
         if (i < gates) {
             gyro->keys[i].mode = record[GYRO_GATES + 2 * i];
             gyro->keys[i].key = record[GYRO_GATES + 2 * i + 1];
@@ -383,7 +383,7 @@ static void accept_records(CurveLoad *load)
         set_gyro_curve(&gyro->curve, &profile->gyro.curve, gyro->options.target);
         profile->gyro.invert = gyro->invert;
         memcpy(&profile->gyro.options, &gyro->options, sizeof gyro->options);
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < GYRO_KEYS; ++i)
             profile->gyro.keys[i] = gyro->keys[i];
         profile->gyro.enabled = gyro->enabled;
     }
