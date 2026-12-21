@@ -43,7 +43,7 @@ import struct
 import zlib
 
 import symbols
-from harness import SRAM, Comparison, Pair, generator, runs
+from harness import SRAM, Comparison, Pair, generator, parse_divergences, runs
 
 # test_diff_input.py: the same functions under the names of the reference.
 symbols.RENAMED.update({
@@ -59,6 +59,19 @@ symbols.RENAMED.update({
 
 # Case found to differ, by case, in the format of divergences.md. None yet.
 PENDING = {}
+
+# Cases that differ on purpose since wave 3, in the format of divergences.md.
+# The coordinator moves them there after the wave.
+RECORDED = r"""
+### DV-input-1: a new trigger program starts with the trigger let go
+
+- Case: `latch:load(0,b'\x00d2\x00\x00@@@\x01\x06');latch(0,[200]);load(0,b'\x00\xc8\x96\x00\x00@@@\x01\x06');latch(0,[150,120,0,199,200,160,100])`
+- Reference: `(ff ff000000ffff00)`
+- Image: `(ff 00000000ffff00)`
+- Commit: `pending`
+- Why: The factory image keeps a trigger held across a new program, so a trigger pressed under the old one reads 255 under the new one until it goes below the new release point, even above it and below the new press point (Д3). This image lets go when a program is loaded: the trigger reads 0 until it reaches the new press point.
+"""
+RECORDED_CASES, RECORDED_FAMILIES = parse_divergences(RECORDED)
 
 # Scratch space above both images' RAM and below the stack.
 CAL = SRAM + 0x11000  # an opaque StickCalibration: 384 bytes in the reference
@@ -739,8 +752,9 @@ def render(setup, travel):
 def check_triggers(pair, comparison):
     """The latch of a trigger program: 255 from the press point until the
     trigger is let go past the release point. With press at or below 10 and
-    release 0 or at least press it never lets go; both images agree on that
-    today, as they do on a program loaded while the trigger is held (D3)."""
+    release 0 or at least press it never lets go; both images agree on that.
+    A program loaded while the trigger is held lets it go in this image and
+    not in the reference (D3, DV-input-1)."""
     points = (0, 1, 5, 9, 10, 11, 12, 20, 128, 245, 254, 255)
     for press in points:
         for release in sorted({0, 1, press - 11, press - 10, press - 1, press, press + 1, 255}):
@@ -797,6 +811,8 @@ if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("Input")
     comparison.divergences.update(PENDING)
+    comparison.divergences.update(RECORDED_CASES)
+    comparison.families.extend(RECORDED_FAMILIES)
     check_edges(pair, comparison)
     check_jitter(pair, comparison)
     check_limits(pair, comparison)

@@ -71,9 +71,9 @@ static void check_hysteresis(void)
     }
 
     /* A press point at or below the hysteresis leaves nothing to let go at:
-     * once held, the trigger stays held until a reset. This includes the
-     * sustained programs of player_select() with a press point of zero,
-     * which hold the trigger at once. */
+     * once held, the trigger stays held until a reset or a new program. This
+     * includes the sustained programs of player_select() with a press point
+     * of zero, which hold the trigger at once. */
     for (unsigned press = 0; press <= RELEASE_HYSTERESIS; ++press) {
         player_init();
         load(LEFT, press, press ? 0 : UINT8_MAX);
@@ -82,6 +82,9 @@ static void check_hysteresis(void)
         assert(player_latch(LEFT, press) == 255);
         assert(player_latch(LEFT, 0) == 255);
         player_reset(LEFT);
+        assert(player_latch(LEFT, 0) == (press ? 0 : 255));
+        assert(player_latch(LEFT, press) == 255);
+        load(LEFT, press, press ? 0 : UINT8_MAX);
         assert(player_latch(LEFT, 0) == (press ? 0 : 255));
     }
     puts("Release hysteresis passed");
@@ -106,29 +109,29 @@ static void check_reset(void)
     puts("Reset of the latch passed");
 }
 
-/* A new program for a trigger that is held. */
+/* A new program for a trigger that is held starts with the trigger let go. */
 static void check_load_while_held(void)
 {
     player_init();
     load(LEFT, 100, 80);
     assert(player_latch(LEFT, 120) == 255);
     load(LEFT, 200, 150);
-    /* Д3: changes in FIX-HAP, wave 3. The trigger stays held under the new
-     * program: 160 is below its press point but above its release point. A
-     * fresh program would report 0 here. */
+    /* 160 is below the new press point. */
+    assert(player_latch(LEFT, 160) == 0);
+    assert(player_latch(LEFT, 200) == 255);
     assert(player_latch(LEFT, 160) == 255);
     assert(player_latch(LEFT, 149) == 0);
-    assert(player_latch(LEFT, 160) == 0);
 
-    /* A program without points in between leaves the held state as it is
-     * too, and the next program finds it. Д3, as above. */
+    /* A program without points in between lets go too, and the next program
+     * starts from there. */
     assert(player_latch(LEFT, 200) == 255);
     load(LEFT, 0, 0);
     assert(player_latch(LEFT, 10) == 10);
     load(LEFT, 200, 150);
-    assert(player_latch(LEFT, 160) == 255);
+    assert(player_latch(LEFT, 160) == 0);
 
     /* A program for a side that does not exist, or none, changes nothing. */
+    assert(player_latch(LEFT, 200) == 255);
     load(SIDES, 10, 5);
     player_load(LEFT, NULL);
     assert(player_latch(LEFT, 160) == 255);

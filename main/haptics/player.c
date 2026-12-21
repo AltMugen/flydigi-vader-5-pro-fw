@@ -239,13 +239,14 @@ void player_load(Side side, const TriggerProgram *program)
     p->remaining = 0;
     p->previous = NO_TRAVEL;
     p->pressed = false;
+    p->engaged = false;
     p->level = GAIN_UNITY;
 }
 
 /* Without a release point below press (release 0 or at least press) the
  * trigger lets go RELEASE_HYSTERESIS below press. When press is at most
  * RELEASE_HYSTERESIS there is no travel left below that, and a trigger once
- * held reads 255 until player_reset() or player_init(). A
+ * held reads 255 until player_reset(), player_init() or player_load(). A
  * sustained program of player_select() with press 0 to RELEASE_HYSTERESIS,
  * or a short one with press 1 to RELEASE_HYSTERESIS, does that. The factory
  * image behaves the same, and the owner kept it: the mapping sees such a
