@@ -33,8 +33,8 @@ jobs:
         run: make -j4 dist
       - name: Test the images
         run: make -j4 verify check-all
-      # No format-check: the runner's clang-format 18 lays out some of the sources
-      # differently from the newer version they are formatted with.
+      # make venv installed the clang-format that the sources are formatted with.
+      - run: make format-check
       - run: make lint-both
       - run: make lint-main
 

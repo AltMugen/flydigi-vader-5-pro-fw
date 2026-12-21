@@ -22,17 +22,20 @@ ifeq ($(OS)$(MAKELEVEL),Windows_NT0)
 export PATH := $(abspath $(F5_BIN));$(PATH)
 endif
 HOSTCC ?= cc
-# "make venv" installs the test packages into work/venv, and the tests then use it.
+# "make venv" installs the test packages and clang-format into work/venv, and
+# the tests and "make format" then use it.
 ifeq ($(OS),Windows_NT)
 SYSTEM_PYTHON ?= python
 VENV_PYTHON := work/venv/Scripts/python.exe
+VENV_CLANG_FORMAT := work/venv/Scripts/clang-format.exe
 else
 SYSTEM_PYTHON ?= python3
 VENV_PYTHON := work/venv/bin/python
+VENV_CLANG_FORMAT := work/venv/bin/clang-format
 endif
 PYTHON ?= $(or $(wildcard $(VENV_PYTHON)),$(SYSTEM_PYTHON))
 CLANG_TIDY ?= clang-tidy
-CLANG_FORMAT ?= clang-format
+CLANG_FORMAT ?= $(VENV_CLANG_FORMAT)
 CHIP := $(F5_SDK)/chip/B80
 DRIVERS := $(CHIP)/drivers
 CALIB := $(F5_SDK)/demo/vendor/common/B80/calibration
@@ -88,13 +91,13 @@ vpath %.S $(CHIP)/boot $(F5_SDK)/common
 
 .PHONY: all help doctor both controller dongle inspect verify clean
 .PHONY: check check-both check-controller check-dongle compile-commands lint lint-both
-.PHONY: venv test format format-check images check-all main check-main lint-main dist
+.PHONY: venv test format format-check pinned-format images check-all main check-main lint-main dist
 all: $(IMAGE).bin
 
 help:
 	@echo "Setup"
 	@echo "  make doctor            Check that the SDK, compilers and Python packages are in place"
-	@echo "  make venv              Install the test packages into work/venv"
+	@echo "  make venv              Install the test packages and clang-format into work/venv"
 	@echo "Build"
 	@echo "  make -j4 images        Build all three images"
 	@echo "  make main              Build the main MCU's image into $(OUT)/main"
@@ -127,7 +130,7 @@ doctor:
 
 venv:
 	$(SYSTEM_PYTHON) -m venv work/venv
-	$(VENV_PYTHON) -m pip install -r tests/requirements.txt
+	$(VENV_PYTHON) -m pip install -r tests/requirements.txt clang-format==$(F5_CLANG_FORMAT_VERSION)
 
 images: both main
 check-all: check-both check-main
@@ -187,10 +190,18 @@ test: all
 	F5_TARGET=$(TARGET) OUT="$(OUT)" $(PYTHON) -B tests/test_$(T).py
 
 FORMATTED := $(wildcard common/*.[ch] controller/*.[ch] dongle/*.[ch] tools/*.c main/*/*.[ch])
-format:
+# A venv from before the pin was added or moved must not format. A clang-format
+# named with CLANG_FORMAT is taken as it is.
+pinned-format:
+ifeq ($(CLANG_FORMAT),$(VENV_CLANG_FORMAT))
+	@"$(CLANG_FORMAT)" --version 2>/dev/null | grep -qwF "$(F5_CLANG_FORMAT_VERSION)" || \
+		{ echo "No clang-format $(F5_CLANG_FORMAT_VERSION) in work/venv. Run make venv, or pass CLANG_FORMAT=" >&2; exit 1; }
+endif
+
+format: pinned-format
 	$(CLANG_FORMAT) -i $(FORMATTED)
 
-format-check:
+format-check: pinned-format
 	$(CLANG_FORMAT) --dry-run --Werror $(FORMATTED)
 
 # TARGET selects which build the shared sources are analyzed as.

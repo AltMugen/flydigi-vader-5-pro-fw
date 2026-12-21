@@ -71,10 +71,10 @@ if "$CLANG_TIDY" --version >/dev/null 2>&1; then
 else
     optional "clang-tidy: $CLANG_TIDY" "Install it, or pass CLANG_TIDY=. make lint needs it."
 fi
-if "$CLANG_FORMAT" --version >/dev/null 2>&1; then
-    ok "clang-format: $CLANG_FORMAT"
+if "$CLANG_FORMAT" --version 2>/dev/null | grep -qwF "$F5_CLANG_FORMAT_VERSION"; then
+    ok "clang-format $F5_CLANG_FORMAT_VERSION: $CLANG_FORMAT"
 else
-    optional "clang-format: $CLANG_FORMAT" "Install it, or pass CLANG_FORMAT=. make format needs it."
+    optional "clang-format $F5_CLANG_FORMAT_VERSION: $CLANG_FORMAT" "Run make venv. make format needs it."
 fi
 
 exit $failed
