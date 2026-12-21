@@ -29,9 +29,11 @@ def spy(fw, name, count):
 
 def curve_state(fw):
     """Where curves.c keeps its profile and the state of its passes: what
-    process_curves() hands to transform_axes(). An empty pass leaves both alone."""
-    calls = spy(fw, "transform_axes", 2)
+    process_curves() hands to transform_axes(), which does not run here."""
+    calls = []
+    hook = fw.stub(sym("transform_axes"), lambda *args: calls.append(args), 2)
     fw.call(sym("process_curves"), BUFFER + 64, BUFFER, 0)
+    fw.cpu.hook_del(hook)
     profile, state = calls[0]
     assert profile == fw.call(sym("curves_profile"))
     return profile, state
@@ -129,7 +131,6 @@ def check_slopes(fw):
     for entry, fmt, curve, point, maximum in ((sym("calc_slopes8"), "B", "Curve8", "Point8", 255),
                                               (sym("calc_slopes"), "H", "Curve", "Point", 65535)):
         offset = field(curve + ".slope")
-        fw.call(entry, 0)
         middle = maximum // 2
         # A count above two still means two points, and nothing past the slopes moves.
         for count in (0, 1, 2, 3, 255):
@@ -237,7 +238,6 @@ def check_curve_records(fw):
         assert profile == fw.call(sym("curves_profile"))
         return bytes(fw.cpu.mem_read(profile, field("CurveProfile")))
 
-    assert not fw.call(sym("load_curves"), 0, 0, 4)
     assert not fw.call(sym("load_curves"), BUFFER, 3, 3)
     end = b"\xff\0"
     defaults = load(end)
@@ -344,17 +344,17 @@ def check_gyro_keys(fw):
     fw.stub(0x08000440, key_down, 3)
     fw.cpu.mem_write(state, bytes(9))
 
-    def step(enable=1, target=2, reader=0x08000441, samples=BUFFER):
+    def step(enable=1, target=2):
         calls.clear()
         fw.cpu.mem_write(gyro + field("GyroCurve.options.target"), bytes([target]))
         fw.cpu.mem_write(gyro + field("GyroCurve.keys"), b"".join(bytes(key) for key in keys) + bytes([enable]))
         expected, active = [], False
         if enable and target:
             for i, (mode, code) in enumerate(keys):
-                valid = reader and samples and code < 24
+                valid = code < 24
                 if valid:
                     expected.append(code)
-                down = int(bool(valid and code in pressed))
+                down = int(valid and code in pressed)
                 if mode == 1:
                     if down and not previous[i]:
                         latched[i] ^= 1
@@ -362,7 +362,7 @@ def check_gyro_keys(fw):
                 else:
                     active |= down
                 previous[i] = down
-        fw.call(sym("select_curve_input"), reader, BUFFER + 64, samples)
+        fw.call(sym("select_curve_input"), 0x08000441, BUFFER + 64, BUFFER)
         assert calls == expected
         assert fw.cpu.mem_read(state, 9) == bytes([active, *latched, *previous])
 
@@ -373,8 +373,6 @@ def check_gyro_keys(fw):
         step()
         step(enable=0)
         step(target=0)
-        step(reader=0)
-        step(samples=0)
     for code in range(256):
         keys[0] = (0, code)
         step()
@@ -428,7 +426,6 @@ def check_axis_transform(fw):
     out = BUFFER
     transform = sym("transform_axes")
     fw.call(sym("default_curves"), PROFILE)
-    fw.call(transform, PROFILE, STATE, 0)
 
     # Inverting the most negative sample must saturate. Clamp the other
     # stick by radius, keeping its direction with a Q12 multiplier.

@@ -60,9 +60,6 @@ static void segment_slopes(const uint16_t *x, const uint16_t *y, uint8_t count, 
 
 void calc_slopes8(Curve8 *curve)
 {
-    if (!curve)
-        return;
-
     uint16_t x[CURVE_NODES_MAX], y[CURVE_NODES_MAX];
     uint8_t count = curve_points8(curve, x, y);
     segment_slopes(x, y, count, curve->slope);
@@ -70,9 +67,6 @@ void calc_slopes8(Curve8 *curve)
 
 void calc_slopes(Curve *curve)
 {
-    if (!curve)
-        return;
-
     uint16_t x[CURVE_NODES_MAX], y[CURVE_NODES_MAX];
     uint8_t count = curve_points(curve, x, y);
     segment_slopes(x, y, count, curve->slope);

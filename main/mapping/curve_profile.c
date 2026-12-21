@@ -421,7 +421,7 @@ static void finish_curves(CurveProfile *profile)
 
 bool load_curves(const uint8_t *data, uint32_t offset, uint32_t size)
 {
-    if (!data || offset >= size)
+    if (offset >= size)
         return false;
 
     CurveLoad load = {

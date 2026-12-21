@@ -95,6 +95,7 @@ static inline int32_t mouse_magnitude(uint16_t value, const GyroCurve *gyro, uin
     uint16_t speed = eval_curve(value, &gyro->curve, true);
     if (speed > MOUSE_SPEED_MAX)
         speed = MOUSE_SPEED_MAX;
+    /* NULL for X: apply_mouse() has read the margin itself. */
     if (margin)
         *margin = gyro->options.margin;
     return speed;
@@ -214,9 +215,6 @@ static inline void write_feedback(const FeedbackCurves *feedback, const CurveSta
 
 RAM_CODE void transform_axes(const CurveProfile *curves, CurveState *state, FrameResult *out)
 {
-    if (!out)
-        return;
-
     apply_stick(&curves->left, &state->left_stick, &out->sticks[AXIS_LX]);
     apply_stick(&curves->right, &state->right_stick, &out->sticks[AXIS_RX]);
 

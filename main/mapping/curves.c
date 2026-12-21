@@ -107,7 +107,7 @@ void select_curve_input(KeyReader read, MappingRuntime *rt, const MappingInput *
     for (unsigned i = 0; i < ARRAY_SIZE(gyro->keys); ++i) {
         const MotionKey *key = &gyro->keys[i];
         bool down = false;
-        bool valid = read && input && key->key != UINT8_MAX && key->key < KEY_COUNT;
+        bool valid = key->key != UINT8_MAX && key->key < KEY_COUNT;
         if (valid)
             down = read(rt, input, key->key);
 
