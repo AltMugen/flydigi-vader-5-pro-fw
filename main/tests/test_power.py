@@ -108,7 +108,70 @@ def check_requests(fw):
     busy = 0
     fw.call(sym("process_power_requests"))
     assert events[1:] == [("store", 2), "clear", "pulse", "stop", "reset"]
+
+    # A new sleep setting restarts the idle timer once and ahead of the rest. A
+    # restart that waits for its time holds the power-off back; one that waits
+    # for the settings does not.
+    fw.stub(sym("reset_inactivity"), lambda: events.append("idle"), 0)
+    for delay, waits in ((600, True), (0, False)):
+        events.clear()
+        busy = 1
+        fw.call(sym("request_sleep_update"))
+        fw.call(sym("request_reboot_after"), delay)
+        fw.call(sym("request_power_off"))
+        fw.call(sym("process_power_requests"))
+        assert events == ["idle"] + ([] if waits else [("sleep", 1)])
+        events.clear()
+        fw.call(sym("process_power_requests"))
+        assert not events
+    # A restart asked for without a delay replaces the one that waits.
+    busy = 0
+    fw.call(sym("request_reboot_after"), 600)
+    fw.call(sym("process_power_requests"))
+    assert not events
+    fw.call(sym("request_reboot"))
+    fw.call(sym("process_power_requests"))
+    assert events == [("store", 2), "clear", "pulse", "stop", "reset"]
+    # Pairing sets the pins before the restart is due.
+    events.clear()
+    fw.call(sym("restart_pairing"))
+    assert events == [("pin", 2)] and fw.call(sym("reboot_pending")) == 1
     print("Response drain and deferred reset across clock rollover passed")
+
+
+def check_power_value(fw):
+    """power_state() is what the last power_update() decided. DeviceStatus.power
+    also takes what the boot code writes there, until the next refresh."""
+    link = fw.call(sym("device_status"))
+    shown = link + field("DeviceStatus.power")
+    fw.stub(sym("ticks"), lambda: 0, 0)
+    fw.stub(sym("delay_ms"), lambda ms: None, 1)
+    for name in ("clear_output", "request_pulse", "grips_silence", "pwm_stop_grips",
+                 "pins_power_down"):
+        fw.stub(sym(name), lambda: None, 0)
+
+    def values():
+        return fw.call(sym("power_state")), fw.cpu.mem_read(shown, 1)[0]
+
+    fw.call(sym("power_init"))
+    assert values() == (0, 0)
+    fw.call(sym("status_power"), 1)
+    assert values() == (0, 1)
+    fw.call(sym("status_refresh"))
+    assert values() == (0, 0)
+    # Off and charging is standby, on is not.
+    for active, power in ((0, 1), (1, 0), (0, 1)):
+        fw.call(sym("status_active"), active)
+        fw.call(sym("status_charging"), 1)
+        fw.call(sym("power_update"), BUFFER)
+        assert values() == (power, power)
+    # Starting over tells the state machine that the controller is on and
+    # leaves the value of the last update.
+    fw.call(sym("power_init"))
+    assert values() == (1, 0)
+    fw.call(sym("status_refresh"))
+    assert values() == (1, 1)
+    print("Power state and its copy in the device status passed")
 
 
 def check_mode_switch(fw, ready):
@@ -275,7 +338,7 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
-    for check in (check_policy, check_boot, check_requests, check_companion_power,
+    for check in (check_policy, check_boot, check_requests, check_power_value, check_companion_power,
                   check_battery, check_polling):
         check(Firmware(image))
     for ack in (False, True):

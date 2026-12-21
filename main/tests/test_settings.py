@@ -99,6 +99,99 @@ def check_load(fw):
     print("Boot mode, stick resolution migration and haptic profile fallback passed")
 
 
+def note_calls(fw, events, *names):
+    """Record each call of the named functions as (name, *arguments)."""
+    for name, nargs in names:
+        fw.stub(sym(name), lambda *args, name=name: events.append((name, *args)) or 0, nargs)
+
+
+def check_load_order(fw):
+    """What starts over when the settings are loaded, on the first load and on
+    a later one, and what the first pass does with the selected slot."""
+    events = []
+    starts = [("change_queue_init", 0), ("write_queue_init", 0), ("local_edit_init", 0),
+              ("input_step_init", 0), ("companion_power_init", 0)]
+    note_calls(fw, events, *starts, ("read_mode_switch", 0), ("load_calibration", 0),
+               ("init_pairing", 0), ("reset_record", 3), ("save_record", 3))
+    fw.stub(sym("load_record"), lambda key, out, size: events.append(("load", key)) or 0, 3)
+    loads = [("read_mode_switch",), ("load", 21), ("load", 31)]
+    for _ in range(2):
+        events.clear()
+        fw.call(sym("load_settings"), limit=10000)
+        assert [event[0] for event in events[:len(starts)]] == [name for name, _ in starts]
+        rest = [event for event in events[len(starts):] if event[0] not in ("save_record", "reset_record")]
+        assert rest == [("load", 30), *loads, ("load_calibration",), ("load", 22), ("init_pairing",)]
+
+    # The slot's mapping is tried on every pass until it loads, which is told once.
+    note_calls(fw, events, ("trace_log", 0), ("mapping_enqueue", 1), ("lighting_loaded", 0),
+               ("post_link_ready", 0), ("notify_mapping", 0), ("queue_event", 0),
+               ("change_queue_take", 0), ("write_queue_tick", 0), ("cache_tick", 0))
+    fw.stub(sym("cache_load"), lambda slot: events.append(("cache", slot)) or failed, 1)
+    fw.stub(sym("read_blob"), lambda key, out, size: events.append(("read", key)) or 0, 3)
+    ticks = [("change_queue_take",), ("write_queue_tick",), ("cache_tick",)]
+    slot = fw.call(sym("cache_slot")) & 255
+    loaded = [("mapping_enqueue", slot), ("read", 12), ("lighting_loaded",), ("post_link_ready",)]
+    for failed, expected in ((1, [("cache", 0), ("trace_log",)]), (1, [("cache", 0)]),
+                             (0, [("cache", 0), *loaded]), (0, [])):
+        events.clear()
+        fw.call(sym("device_update"), 0)
+        assert events == expected + ticks
+    print("Order of a load of the settings and of the first profile passed")
+
+
+def check_input_step(fw):
+    """load_settings() makes the input step forget the last charging report."""
+    at = sym("was_charging")
+    assert fw.cpu.mem_read(at, 1) == b"\xff"
+    for value in (b"\0", b"\1"):
+        fw.cpu.mem_write(at, value)
+        fw.stub(sym("load_record"), lambda *args: 1, 3)
+        note_calls(fw, [], ("read_mode_switch", 0), ("load_calibration", 0), ("reset_record", 0),
+                   ("save_record", 0), ("init_pairing", 0))
+        fw.call(sym("load_settings"), limit=10000)
+        assert fw.cpu.mem_read(at, 1) == b"\xff"
+
+
+def check_slot_change(fw):
+    """The order of a change of slot, and where a slot that is refused stops."""
+    events = []
+    config = fw.call(sym("settings"))
+    note_calls(fw, events, ("write_queue_flush", 0), ("cache_schedule", 2), ("mapping_enqueue", 1),
+               ("notify_mapping", 0), ("lighting_loaded", 0), ("post_link_ready", 0),
+               ("reset_record", 1), ("request_haptics_reload", 1), ("queue_event", 6),
+               ("write_queue_tick", 0), ("cache_tick", 0))
+    fw.stub(sym("trace_log"), lambda: None, 0)
+    fw.stub(sym("cache_dirty"), lambda: dirty, 0)
+    fw.stub(sym("cache_slot"), lambda: 1, 0)
+    fw.stub(sym("cache_load"), lambda slot: events.append(("cache", slot)) or failed, 1)
+    fw.stub(sym("read_blob"), lambda key, out, size: events.append(("read", key)) or 0, 3)
+    fw.stub(sym("load_record"), lambda key, out, size: events.append(("load", key)) or 1, 3)
+    # The slot counts as selected before the host is told and the write queued.
+    fw.stub(SCHEDULE, lambda key, data, size, delay: events.append(
+        ("save", key, bytes(fw.cpu.mem_read(data, size)), delay)), 4)
+    ticks = [("write_queue_tick",), ("cache_tick",)]
+    for slot, dirty, failed in ((2, 1, 0), (3, 0, 0), (3, 1, 1), (4, 1, 0)):
+        fw.cpu.mem_write(config + field("Settings.slot"), b"\1")
+        events.clear()
+        fw.call(sym("request_slot"), 9, slot)
+        fw.call(sym("device_update"), 0)
+        expected = []
+        if slot < 4:
+            expected.append(("write_queue_flush",))
+            if dirty:
+                expected.append(("cache_schedule", 1, 0))
+            expected.append(("cache", slot))
+            if not failed:
+                expected.extend([
+                    ("mapping_enqueue", 1), ("notify_mapping",), ("save", 21, bytes([slot]), 500),
+                    ("read", 12 + slot), ("lighting_loaded",), ("post_link_ready",),
+                    ("load", 22 + slot), ("reset_record", 22 + slot),
+                    ("request_haptics_reload", 255), ("queue_event", 1, 0x10, 9, slot, 0, 0)])
+        assert events == expected + ticks, (slot, dirty, failed, events)
+        assert fw.cpu.mem_read(config + field("Settings.slot"), 1)[0] == (1 if failed or slot == 4 else slot)
+    print("Order of a change of slot passed")
+
+
 def check_queries(fw):
     values = mock_storage(fw)
     opcodes = (0x41, 0x42, 0x43, 0x44, 0x46, 0x47)
@@ -625,6 +718,9 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     check_load(Firmware(elf))
+    check_load_order(Firmware(elf))
+    check_input_step(Firmware(elf))
+    check_slot_change(Firmware(elf))
     check_options(Firmware(elf))
     check_queries(Firmware(elf))
     check_record_updates(Firmware(elf))

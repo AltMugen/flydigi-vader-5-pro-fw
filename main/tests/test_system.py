@@ -202,6 +202,44 @@ def check_commands(fw):
     print("Trigger types, vibration clamping, link changes and dry-run suppression passed")
 
 
+def check_services(fw):
+    """A request selects its sequence at once. The next pass leaves the old
+    stage, then begins the new one with the sequence asked for last."""
+    events = []
+    for name, nargs in (("sequence_begin", 1), ("sequence_end", 0), ("factory_enter", 0),
+                        ("factory_exit", 0), ("power_normal", 0)):
+        fw.stub(sym(name), lambda *args, name=name: events.append((name, *args)), nargs)
+    request, stage, update = sym("request_service"), sym("startup_stage"), sym("stage_update")
+    shown = fw.call(sym("device_status")) + field("DeviceStatus.stage")
+
+    def step():
+        events.clear()
+        fw.call(update)
+        return events[:]
+
+    for value in range(4, 256):
+        assert not fw.call(request, value) & 255 and fw.call(stage) == 0
+    assert not step()
+    # The updates of Main and of the radio chip, the power-off and the wait.
+    for value, sequence in enumerate((3, 2, 5, 1)):
+        assert fw.call(request, 0) & 255 == 1 and fw.call(request, value) & 255 == 1
+        assert fw.call(stage) == 1 and fw.cpu.mem_read(shown, 1) == b"\1"
+        assert step() == [("sequence_begin", sequence)]
+        # While a sequence runs, another request changes nothing.
+        assert fw.call(request, 0) & 255 == 1
+        assert not step()
+        fw.call(sym("set_startup_stage"), 2)
+        assert fw.cpu.mem_read(shown, 1) == b"\2"
+        assert step() == [("sequence_end",), ("factory_enter",)]
+        fw.call(sym("set_startup_stage"), 0)
+        assert step() == [("factory_exit",), ("power_normal",)]
+    # Out of the stage and back in before the next pass: nothing happened.
+    fw.call(sym("set_startup_stage"), 2)
+    fw.call(sym("set_startup_stage"), 0)
+    assert not step()
+    print("Service requests and the order of a stage change passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -214,3 +252,4 @@ if __name__ == "__main__":
     check_sleep_timers(firmware)
     check_modes(firmware)
     check_commands(Firmware(elf))
+    check_services(Firmware(elf))

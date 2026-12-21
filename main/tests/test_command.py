@@ -179,6 +179,41 @@ def check_diagnostics(fw):
     print("Legacy system queries, diagnostic groups and stream controls passed")
 
 
+def check_receive(fw):
+    """The order in which a waiting frame is taken. Any frame that is taken
+    restarts the idle timer first; a command waits for room for its reply and
+    until then does not."""
+    events = []
+    cpu = fw.cpu
+    for name in ("rumble_update", "control_tick", "send_model_result", "process_signals",
+                 "transfer_tick", "transfer_active", "stream_active", "transfer_poll", "stream_poll",
+                 "event_poll", "control_notice", "trace_read", "send_notice",
+                 "send_mapping_notice", "report_key_events"):
+        fw.stub(sym(name), lambda: 0, 0)
+    for name in ("apply_rumble", "dispatch_command", "send_reply"):
+        fw.stub(sym(name), lambda name=name: events.append(name) or 1, 0)
+    fw.stub(sym("reset_inactivity"), lambda: events.append("idle"), 0)
+    fw.stub(sym("send_capacity"), lambda priority: room, 1)
+    fw.stub(sym("send_depth"), lambda priority: 1, 1)
+    fw.stub(sym("peek_frame"), lambda out: cpu.mem_write(out, frame) or 1 if frame else 0, 1)
+    fw.stub(sym("poll_frame"), lambda out: events.append("take") or 1, 1)
+
+    def build(command):
+        data = bytes([0x5a, 0xa5, command, 2]).ljust(31, b"\0")
+        return data + bytes([sum(data[2:]) & 255])
+
+    command = ["idle", "take", "dispatch_command", "send_reply"]
+    for frame, room, expected in (
+            (None, 4, []), (build(1), 4, command), (build(1), 0, []),
+            (build(0xba), 4, ["idle", "take", "apply_rumble"]),
+            (build(0xba), 0, ["idle", "take", "apply_rumble"]),
+            (build(0xd0), 4, ["idle", "take"]), (build(0xd0), 0, ["idle", "take"])):
+        events.clear()
+        fw.call(sym("protocol_update"), BUFFER)
+        assert events == expected, (frame, room, events)
+    print("Order of taking a frame passed")
+
+
 def check_profiles(fw):
     def fetch(entry, *args):
         fw.cpu.mem_write(BUFFER, b"\xff\xff")
@@ -222,3 +257,4 @@ if __name__ == "__main__":
     check_replies(firmware)
     check_profiles(firmware)
     check_diagnostics(Firmware(elf))
+    check_receive(Firmware(elf))

@@ -102,6 +102,56 @@ def check_factory(fw):
     print("Factory request validation, independent motor queue and gyro mouse passed")
 
 
+def check_stage_steps(fw):
+    """What entering, a pass and leaving the test do, in their order."""
+    calls = []
+
+    def step(name, *args):
+        calls.clear()
+        fw.call(sym(name), *args)
+        return calls[:]
+
+    for name, nargs in (("test_color", 1), ("request_factory_calibration", 0),
+                        ("request_factory_end", 0), ("request_reset", 1), ("motor_test_drive", 4),
+                        ("motor_test_command", 1), ("motor_test_update", 1), ("motor_test_init", 0)):
+        fw.stub(sym(name), lambda *args, name=name: calls.append((name, *args)), nargs)
+    fw.stub(sym("motor_test_active"), lambda: running, 0)
+    begin, end = ("motor_test_command", 0), ("motor_test_command", 1)
+
+    fw.cpu.mem_write(BUFFER, bytes(field("Inputs")))
+    running = 0
+    assert step("factory_init") == [("motor_test_init",)]
+    assert step("factory_update", 3, BUFFER) == [begin, ("motor_test_update", 3)]
+    running = 1
+    for command, value, call in ((3, 4, ("test_color", 4)), (2, 1, ("request_factory_calibration",)),
+                                 (2, 2, ("request_factory_end",)), (5, 0, ("request_reset", 255))):
+        fw.call(sym("factory_queue_motors"), 1, 2, 3, 4)
+        fw.call(sym("factory_queue_command"), command, value)
+        assert step("factory_update", 5, BUFFER) == [
+            call, ("motor_test_drive", 1, 2, 3, 4), ("motor_test_update", 5)]
+        assert step("factory_update", 5, BUFFER) == [("motor_test_update", 5)]
+    # A second command replaces the one that waits.
+    fw.call(sym("factory_queue_command"), 5, 0)
+    fw.call(sym("factory_queue_command"), 3, 1)
+    assert step("factory_update", 5, BUFFER) == [("test_color", 1), ("motor_test_update", 5)]
+
+    # Both ways drop what is queued and turn the pointer off. The raw axes stay,
+    # and Menu, still held, turns the pointer on again.
+    fw.call(sym("factory_set_raw_axes"), 1)
+    fw.cpu.mem_write(BUFFER + field("Inputs.controls.buttons.bytes[3]"), b"\1")
+    step("factory_update", 5, BUFFER)
+    for name, made in (("factory_enter", []), ("factory_exit", [end]), ("factory_mouse_reset", [])):
+        assert fw.call(sym("factory_mouse_read"), 0, 0, 0) == 1
+        if name != "factory_mouse_reset":
+            fw.call(sym("factory_queue_command"), 3, 1)
+            fw.call(sym("factory_queue_motors"), 1, 2, 3, 4)
+        assert step(name) == made
+        assert fw.call(sym("factory_mouse_read"), 0, 0, 0) == 0
+        assert step("factory_update", 5, BUFFER) == [("motor_test_update", 5)]
+    assert fw.call(sym("factory_raw_axes")) == 1
+    print("Order of the factory test's steps passed")
+
+
 def check_requests(fw):
     calls = []
     stage = 0
@@ -186,5 +236,5 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     image = Path(sys.argv[1]).read_bytes()
-    for check in (check_control, check_factory, check_requests, check_model):
+    for check in (check_control, check_factory, check_stage_steps, check_requests, check_model):
         check(Firmware(image))
