@@ -1,5 +1,4 @@
 #include "mapping/geometry.h"
-#include "mapping/zones.h"
 #include <stdlib.h>
 
 /* StickZones.mode and StickZone.sector. The wide mode lets neighbouring
@@ -68,9 +67,8 @@ bool in_sector(int16_t x, int16_t y, uint8_t mode, uint8_t sector)
         return false;
     if (sector >= 8 || mode >= 3)
         return false;
-    /* This also leaves the diagonals to the eight-way mode. */
-    const AngleRange *range = &direction_ranges[mode][sector];
-    if (!range->start && !range->end && !range->wraps)
+    /* Only the eight-way mode has diagonals. */
+    if (sector >= SECTOR_UP_LEFT && mode != EIGHT_WAY)
         return false;
 
     uint16_t ax = abs(x);

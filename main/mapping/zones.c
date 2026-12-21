@@ -34,21 +34,6 @@ static inline bool needs_trigger(uint16_t value, const uint8_t *active)
     return true;
 }
 
-/* Up, down, left, right, then the four diagonals in eight-way mode. The
- * angles are kept from the factory image, unused: in_sector() only checks that
- * a row exists and decides by slope. */
-const AngleRange direction_ranges[3][8] = {
-    {{45, 135, 0}, {225, 315, 0}, {135, 225, 0}, {315, 45, 1}},
-    {{67, 112, 0},
-     {247, 292, 0},
-     {157, 202, 0},
-     {337, 22, 1},
-     {112, 157, 0},
-     {22, 67, 0},
-     {202, 247, 0},
-     {292, 337, 0}},
-    {{22, 157, 0}, {202, 337, 0}, {112, 247, 0}, {292, 67, 1}}};
-
 static inline bool timed_action(const Action *action)
 {
     return action->type == ACTION_MACRO || action->type == ACTION_TURBO;

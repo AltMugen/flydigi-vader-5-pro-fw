@@ -4,13 +4,6 @@
 #include "mapping/layer.h"
 #include "mapping/runtime_state.h"
 
-typedef struct {
-    int16_t start, end;
-    uint8_t wraps;
-} AngleRange;
-
-extern const AngleRange direction_ranges[3][8];
-
 void init_zones(ZoneState *zones);
 void reset_zones(ZoneState *zones);
 void update_zones(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
