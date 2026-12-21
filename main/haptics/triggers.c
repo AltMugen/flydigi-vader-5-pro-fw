@@ -22,20 +22,14 @@ static struct {
     bool running[SIDES];  /* the channel was given a duty on the step before */
 } duty;
 
-/* The duty a TRIGGER_WAVE motor takes for the rumble levels of the two grips.
- * A side follows its own level and falls back to the other one's when its own
- * is 0. It stays still below its threshold of travel. */
+/* Each TRIGGER_WAVE motor follows its own grip above the travel threshold. */
 static uint8_t trigger_duty(Side side, uint8_t left, uint8_t right, uint8_t value,
                             uint8_t threshold)
 {
-    uint8_t level = left;
-    if (side) {
-        if (right)
-            level = right;
-    } else if (!level) {
-        level = right;
-    }
-    if (side >= SIDES || level < 5 || value < threshold)
+    if (side >= SIDES)
+        return 0;
+    uint8_t level = side ? right : left;
+    if (level < 5 || value < threshold)
         return 0;
     uint32_t duty_percent = 20 + level * 110 / 255;
     return duty_percent * 90 / 100;
