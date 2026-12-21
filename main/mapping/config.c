@@ -38,13 +38,11 @@ static bool read_macro(MappingLayer *layer, Macro *macro, const XmulMacro *recor
     macro->count = record->steps;
     macro->flags = record->flags;
     for (uint8_t i = 0; i < macro->count; ++i) {
-        /* The macro is packed: the time cannot be read in place. */
-        uint16_t time;
-        if (!take_u8(steps, &macro->steps[i].event) ||
-            !take_action(steps, width, &macro->steps[i].action) || !take_u16(steps, &time))
+        MacroStep *step = &macro->steps[i];
+        if (!take_u8(steps, &step->event) || !take_action(steps, width, &step->action) ||
+            !take_u16(steps, &step->time))
             return false;
-        macro->steps[i].time = time;
-        index_layer(layer, &macro->steps[i].action);
+        index_layer(layer, &step->action);
     }
     return true;
 }

@@ -65,7 +65,7 @@ typedef struct {
     uint16_t time;
 } MacroStep;
 
-typedef struct __attribute__((packed)) {
+typedef struct {
     uint8_t id, mode;
     uint16_t interval;
     uint8_t count, flags;
