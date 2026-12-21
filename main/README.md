@@ -110,13 +110,26 @@ it found. What it needs from the board or the app it declares itself or finds
 in base, and that layer provides it; this is what lets tests/native build it
 for the build machine, and such a test stops linking when its module reaches
 for a neighbour. A service includes itself and the board, not the other
-service. The app layer includes everything and is the only place where modules
-meet. Its four directories use each other both ways in their `.c` files, but
-their headers do not: those of `profile` and `system` include nothing of
-`display` or `protocol`, which include those of `system`. `make lint`
-checks all of this by the `#include` lines, with
-[check-layers.py](tools/check-layers.py). It also lists the pairs of a `.c`
-file and another app directory that exist today; that list only gets shorter.
+service. The app layer includes every layer below and is the only place where
+modules meet.
+
+Within the app layer, `system` holds two halves. The state is what everyone
+reads and asks: the settings and the records in use, the device status, the
+queues, the selected stage and the requests for a restart. The control carries
+that out: the start, the scheduler, the change of states, power and sleep. Only
+the control includes the control, and it includes everything. `display` and
+`protocol` include the state, which includes nothing of them. What the state
+or the protocol has to tell, it calls through a function that its header
+declares as provided by the app, and a file of the control defines it, such as
+[settings_port.c](system/settings_port.c). The headers of `profile` and
+`system`, the control's too, include nothing of `display` or `protocol`.
+
+`make lint` checks all of this by the `#include` lines, with
+[check-layers.py](tools/check-layers.py). It names the files of the control;
+any other file of `system` counts as state. It also lists the pairs of a `.c`
+file and an app directory that the rules leave open, between `display` and
+`protocol`, between `profile` and `system`, and from `display` and `protocol`
+to `profile`; that list only gets shorter.
 
 ## Conventions
 

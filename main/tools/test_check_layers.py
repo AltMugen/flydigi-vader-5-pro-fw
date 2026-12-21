@@ -31,20 +31,24 @@ CLEAN = {
     "display/icons.c": '#include "display/icons.h"\n#include "driver/clock.h"\n',
     "system/state.h": '#include "profile/cache.h"\n#include "input/stick.h"\n',
     "system/state.c": '#include "system/state.h"\n#include "usb/device.h"\n',
+    "system/control.h": '#include "system/state.h"\n',
+    "system/control.c": '#include "system/control.h"\n#include "display/icons.h"\n'
+                        '#include "protocol/command.h"\n#include "profile/cache.h"\n',
     "protocol/command.h": '#include "system/state.h"\n',
     "protocol/command.c": '#include "protocol/command.h"\n#include "lighting/presets.h"\n',
 }
 CLEAN_EDGES = ["profile/cache.c -> system"]
+CLEAN_CONTROL = ["control"]
 
 
-def findings(changes, app_edges=CLEAN_EDGES, header_exceptions=()):
+def findings(changes, app_edges=CLEAN_EDGES, header_exceptions=(), control=CLEAN_CONTROL):
     with tempfile.TemporaryDirectory() as root:
         for name, text in {**CLEAN, **changes}.items():
             path = Path(root, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         return check_layers.check(root, app_edges=list(app_edges),
-                                  header_exceptions=list(header_exceptions))
+                                  header_exceptions=list(header_exceptions), control=list(control))
 
 
 def expect(changes, *expected, **lists):
@@ -104,30 +108,57 @@ def check_app_headers():
 
 
 def check_app_edges():
-    changes = {"system/state.c": '#include "system/state.h"\n#include "display/icons.h"\n'}
-    expect(changes, ("system/state.c:2: includes display/icons.h:", "a new edge between app directories"))
-    edges = sorted(CLEAN_EDGES + ["system/state.c -> display"])
+    changes = {"display/icons.c": '#include "display/icons.h"\n#include "protocol/command.h"\n'}
+    expect(changes, ("display/icons.c:2: includes protocol/command.h:",
+                     "a new edge between app directories"))
+    edges = sorted(CLEAN_EDGES + ["display/icons.c -> protocol"])
     expect(changes, app_edges=edges)
     # Two includes of one directory are one edge, and both lines are named.
-    twice = {"system/state.c": '#include "display/icons.h"\n#include "display/link.h"\n'}
+    twice = {"display/icons.c": '#include "protocol/command.h"\n#include "protocol/events.h"\n'}
     expect(twice, app_edges=edges)
-    expect(twice, ("system/state.c:1:", "a new edge"), ("system/state.c:2:", "a new edge"))
+    expect(twice, ("display/icons.c:1:", "a new edge"), ("display/icons.c:2:", "a new edge"))
     # An entry outlives its include: the list has to shrink with the code.
-    expect({}, ("APP_EDGES:", '"system/state.c -> display" is gone from the sources; strike it out'),
+    expect({}, ("APP_EDGES:", '"display/icons.c -> protocol" is gone from the sources; strike it out'),
            app_edges=edges)
     expect({"profile/cache.c": '#include "profile/cache.h"\n'},
            ("APP_EDGES:", '"profile/cache.c -> system" is gone'))
     # An edge is a file and a directory: the same directory from another file is new.
     expect({"profile/other.c": '#include "system/state.h"\n'},
            ("profile/other.c:1: includes system/state.h:", "a new edge"))
+    # The state in system is what display and protocol are there to use.
+    expect({"display/icons.c": '#include "system/state.h"\n',
+            "protocol/command.c": '#include "system/state.h"\n'})
     print("New and stale edges between app directories passed")
+
+
+def check_halves():
+    # Nothing but the control includes the control, from its own directory too.
+    for name in ("system/state.c", "system/state.h", "display/icons.c", "display/icons.h",
+                 "protocol/command.c", "protocol/command.h", "profile/cache.h"):
+        expect({name: '#include "base/types.h"\n#include "system/control.h"\n'},
+               (f"{name}:2: includes system/control.h:", check_layers.CONTROL_RULE))
+    expect({"system/other.c": '#include "system/control.h"\n'}, control=["control", "other"])
+    # An entry in the list of edges does not let the state out.
+    for target in ("display/icons.h", "protocol/command.h"):
+        edge = f"system/state.c -> {target.split('/')[0]}"
+        expect({"system/state.c": f'#include "{target}"\n'},
+               (f"system/state.c:1: includes {target}:", check_layers.STATE_RULE),
+               ("APP_EDGES:", f'"{edge}" is gone'), app_edges=CLEAN_EDGES + [edge])
+    # The control's headers keep the limit of the directory, and a module of
+    # the same name elsewhere is not the control.
+    expect({"system/control.h": '#include "display/icons.h"\n'},
+           ("system/control.h:1: includes display/icons.h:", "the headers of system"))
+    expect({"protocol/command.c": '#include "input/control.h"\n'})
+    expect({}, ("CONTROL:", '"other" is gone from the sources; strike it out'),
+           control=["control", "other"])
+    print("The state and the control of system passed")
 
 
 def check_lists_and_parsing():
     expect({}, ("APP_EDGES:", "sorted"), app_edges=CLEAN_EDGES * 2)
-    expect({"system/state.c": '#include "display/icons.h"\n#include "protocol/command.h"\n'},
+    expect({"protocol/command.c": '#include "display/icons.h"\n#include "profile/cache.h"\n'},
            ("APP_EDGES:", "sorted"),
-           app_edges=["system/state.c -> protocol", "system/state.c -> display"] + CLEAN_EDGES)
+           app_edges=["protocol/command.c -> profile", "protocol/command.c -> display"] + CLEAN_EDGES)
     # Includes in comments do not count, and the lines after a comment keep their numbers.
     expect({"input/stick.c": '/* #include "driver/clock.h"\n   more */\n// #include "usb/device.h"\n'
                              '  #  include "mapping/engine.h" /* why */\n'},
@@ -147,10 +178,11 @@ def check_command_line():
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             status = check_layers.main([root])
-        # None of the real tree's edges exist here, so every entry is stale.
+        # None of the real tree's files exist here, so every entry is stale.
         assert status == 1
         lines = output.getvalue().splitlines()
-        assert len(lines) == len(check_layers.APP_EDGES) + len(check_layers.HEADER_EXCEPTIONS) + 1
+        listed = check_layers.CONTROL + check_layers.HEADER_EXCEPTIONS + check_layers.APP_EDGES
+        assert len(lines) == len(listed) + 1
         assert lines[-1] == f"check-layers: {len(lines) - 1} finding(s)"
 
         Path(root, "base/types.h").write_text('#include "usb/device.h"\n', encoding="utf-8")
@@ -168,5 +200,6 @@ if __name__ == "__main__":
     check_layer_rules()
     check_app_headers()
     check_app_edges()
+    check_halves()
     check_lists_and_parsing()
     check_command_line()

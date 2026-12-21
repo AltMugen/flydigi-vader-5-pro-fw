@@ -36,7 +36,49 @@ RULES = {
     "board": "a board file includes base and board files",
     "core": "a core directory includes nothing but itself and base",
     "services": "a service includes itself, base and the board, not the other service",
-    "app": "the app layer includes everything",
+    "app": "the app layer includes every layer",
+}
+
+# system/ holds two halves of the app layer: the state everyone reads, and the
+# control that calls everyone. These are the modules of the control, by base
+# name. Any other file of system/ is state, a new one too.
+CONTROL = [
+    "battery_state",
+    "boot",
+    "calibration_port",
+    "factory_test",
+    "input_step",
+    "link_watch",
+    "main",
+    "mode_switch",
+    "power_requests",
+    "power_state",
+    "protocol_port",
+    "scheduler",
+    "service_sequence",
+    "settings_port",
+    "shortcut_actions",
+    "sleep",
+    "sleep_policy",
+    "stage_change",
+    "state",
+    "state_select",
+    "transitions",
+]
+
+# What the state includes nothing of, besides the control.
+STATE_AVOIDS = ["display", "protocol"]
+
+CONTROL_RULE = "only the control half of system includes the control"
+STATE_RULE = "the state half of system includes nothing of display or protocol"
+
+# The app directories a .c file may include from without an entry in APP_EDGES.
+# A control file may include from all of them.
+APP_MAY_INCLUDE = {
+    "profile": [],
+    "display": ["system"],
+    "system": [],
+    "protocol": ["system"],
 }
 
 # App directories whose headers include nothing of the directories listed.
@@ -50,73 +92,26 @@ HEADERS_AVOID = {
 HEADER_EXCEPTIONS = [
 ]
 
-# The app's .c files that include another app directory today, as
+# The app's other .c files that include another app directory today, as
 # "file -> directory". Sorted. The list only gets shorter: an edge that is not
 # here fails the check, and so does an entry whose edge is gone, until it is
 # struck out.
 APP_EDGES = [
-    "display/board_client.c -> system",
-    "display/board_output.c -> system",
-    "display/board_pairing.c -> system",
-    "display/display.c -> system",
     "display/dock_state.c -> protocol",
     "display/indication.c -> profile",
-    "display/indication.c -> system",
     "display/link.c -> protocol",
-    "display/link.c -> system",
     "profile/defaults.c -> system",
     "profile/records.c -> system",
     "protocol/companion.c -> display",
-    "protocol/companion.c -> system",
-    "protocol/control_claim.c -> system",
-    "protocol/diagnostic_commands.c -> system",
     "protocol/dock.c -> display",
-    "protocol/dock.c -> system",
-    "protocol/factory_commands.c -> system",
-    "protocol/info_commands.c -> system",
     "protocol/injection.c -> display",
     "protocol/injection.c -> profile",
-    "protocol/injection.c -> system",
-    "protocol/option_commands.c -> system",
-    "protocol/power_commands.c -> system",
-    "protocol/profile_upload.c -> system",
     "protocol/profiles.c -> profile",
-    "protocol/profiles.c -> system",
-    "protocol/protocol.c -> system",
-    "protocol/radio_commands.c -> system",
-    "protocol/record_transfer.c -> system",
-    "protocol/reports.c -> system",
-    "protocol/rumble.c -> system",
-    "protocol/signals.c -> system",
     "protocol/snapshot.c -> display",
-    "protocol/snapshot.c -> system",
-    "protocol/trace.c -> system",
-    "protocol/transport.c -> system",
-    "system/boot.c -> display",
-    "system/boot.c -> protocol",
-    "system/calibration_port.c -> display",
-    "system/calibration_port.c -> protocol",
-    "system/factory_test.c -> display",
-    "system/link_watch.c -> protocol",
     "system/live_records.c -> profile",
     "system/local_edit.c -> profile",
-    "system/mode_switch.c -> display",
-    "system/power_requests.c -> protocol",
-    "system/protocol_port.c -> protocol",
     "system/record_reads.c -> profile",
-    "system/scheduler.c -> display",
-    "system/scheduler.c -> protocol",
-    "system/service_sequence.c -> display",
-    "system/service_sequence.c -> protocol",
     "system/settings.c -> profile",
-    "system/settings_port.c -> display",
-    "system/settings_port.c -> protocol",
-    "system/shortcut_actions.c -> display",
-    "system/shortcut_actions.c -> protocol",
-    "system/sleep.c -> display",
-    "system/state.c -> display",
-    "system/transitions.c -> display",
-    "system/transitions.c -> protocol",
     "system/write_queue.c -> profile",
 ]
 
@@ -139,6 +134,12 @@ def includes(text):
         yield text.count("\n", 0, found.start(1)) + 1, found.group(1)
 
 
+def is_control(name, control):
+    """Whether a path below main/ belongs to the control half of system/."""
+    directory, _, rest = name.partition("/")
+    return directory == "system" and rest.rsplit(".", 1)[0] in control
+
+
 def sources(root, layers):
     for directories in layers.values():
         for directory in directories:
@@ -147,30 +148,38 @@ def sources(root, layers):
 
 
 def check(root, layers=None, may_include=None, headers_avoid=None,
-          header_exceptions=None, app_edges=None):
+          header_exceptions=None, app_edges=None, control=None):
     """Return the findings for the tree at root, one line each."""
     layers = LAYERS if layers is None else layers
     may_include = MAY_INCLUDE if may_include is None else may_include
     headers_avoid = HEADERS_AVOID if headers_avoid is None else headers_avoid
     header_exceptions = HEADER_EXCEPTIONS if header_exceptions is None else header_exceptions
     app_edges = APP_EDGES if app_edges is None else app_edges
+    control = CONTROL if control is None else control
 
     findings = []
-    seen_exceptions, seen_edges = set(), set()
-    for name, entries in (("HEADER_EXCEPTIONS", header_exceptions), ("APP_EDGES", app_edges)):
+    seen_exceptions, seen_edges, seen_control = set(), set(), set()
+    for name, entries in (("CONTROL", control), ("HEADER_EXCEPTIONS", header_exceptions),
+                          ("APP_EDGES", app_edges)):
         if list(entries) != sorted(set(entries)):
             findings.append(f"{name}: keep the entries sorted and without repeats")
 
     for directory, name, path in sources(Path(root), layers):
         layer = layer_of(directory, layers)
+        controls = is_control(name, control)
+        if controls:
+            seen_control.add(path.stem)
         for line, included in includes(path.read_text(encoding="utf-8", errors="replace")):
             target = included.split("/")[0]
+            where = f"{name}:{line}: includes {included}:"
+            if layer == "app" and is_control(included, control) and not controls:
+                findings.append(f"{where} {CONTROL_RULE}")
+                continue
             if "/" not in included or target == directory:
                 # Whether an include carries its directory is convention 2,
                 # not a layer rule; one without a directory names no layer.
                 continue
             target_layer = layer_of(target, layers)
-            where = f"{name}:{line}: includes {included}:"
             if target_layer is None:
                 findings.append(f"{where} {target} is a directory of no layer")
                 continue
@@ -187,12 +196,18 @@ def check(root, layers=None, may_include=None, headers_avoid=None,
                     else:
                         findings.append(f"{where} the headers of {directory} include nothing "
                                         f"of {' or '.join(headers_avoid[directory])}")
+            elif controls or target in APP_MAY_INCLUDE[directory]:
+                continue
+            elif directory == "system" and target in STATE_AVOIDS:
+                findings.append(f"{where} {STATE_RULE}")
             elif edge in app_edges:
                 seen_edges.add(edge)
             else:
                 findings.append(f"{where} a new edge between app directories; "
                                 f"APP_EDGES only gets shorter")
 
+    for module in sorted(set(control) - seen_control):
+        findings.append(f"CONTROL: \"{module}\" is gone from the sources; strike it out")
     for edge in sorted(set(header_exceptions) - seen_exceptions):
         findings.append(f"HEADER_EXCEPTIONS: \"{edge}\" is gone from the sources; strike it out")
     for edge in sorted(set(app_edges) - seen_edges):
