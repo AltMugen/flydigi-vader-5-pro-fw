@@ -95,7 +95,9 @@ def label(steps):
 
 
 def check(pair, comparison, name, steps, start):
-    comparison.check(f"{name}:{label(steps)}", *pair.run(play(steps), start=start))
+    case = f"{name}:{label(steps)}"
+    if comparison.takes(case):
+        comparison.check(case, *pair.run(play(steps), start=start))
 
 
 # What flash holds when each booted state starts: nothing, so that every
@@ -116,7 +118,8 @@ def boot(pair, comparison, name):
 
     start, outcomes = pair.boot(setup, FLASH[name])
     assert not any(isinstance(part, Fault) for outcome in outcomes for part in outcome), outcomes
-    comparison.check(f"boot:{name}", *outcomes)
+    if comparison.takes(f"boot:{name}"):
+        comparison.check(f"boot:{name}", *outcomes)
     return start
 
 
@@ -306,7 +309,8 @@ def block(pair, comparison, start, kind):
             data += reply[11:11 + reply[10]]
             index += 1
     outcomes = pair.run(read, start=start)
-    comparison.check(f"block:{kind}", *outcomes)
+    if comparison.takes(f"block:{kind}"):
+        comparison.check(f"block:{kind}", *outcomes)
     return outcomes[0]
 
 

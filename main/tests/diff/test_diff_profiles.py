@@ -355,7 +355,9 @@ def load(blob, inputs):
 
 
 def check_load(pair, comparison, name, blob, inputs=INPUTS):
-    comparison.check(f"load:{name}", *pair.run(load(blob, inputs)))
+    case = f"load:{name}"
+    if comparison.takes(case):
+        comparison.check(case, *pair.run(load(blob, inputs)))
 
 
 def with_byte(blob, at, value):
@@ -591,8 +593,10 @@ def record_checker(pair, comparison):
     pair.trace(lambda image, text, *args: traces[image.reference].append(text))
 
     def check(name, record):
-        comparison.check(f"flash:{name}", *pair.run(from_flash(traces), {MAPPING_KEY: record}))
-        comparison.check(f"upload:{name}", *pair.run(upload(record, traces)))
+        if comparison.takes(f"flash:{name}"):
+            comparison.check(f"flash:{name}", *pair.run(from_flash(traces), {MAPPING_KEY: record}))
+        if comparison.takes(f"upload:{name}"):
+            comparison.check(f"upload:{name}", *pair.run(upload(record, traces)))
     return check
 
 

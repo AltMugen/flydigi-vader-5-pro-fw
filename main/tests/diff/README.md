@@ -98,18 +98,26 @@ two arguments. One file runs by hand the same way, from `main/`:
 PYTHONPATH=tests:tests/diff python3 -B tests/diff/test_diff_smoke.py out/main.elf "$REF_ELF"
 ```
 
-Environment variables change the inputs, not what counts as a pass:
+Environment variables change which cases run, not what counts as a pass:
 
 | Variable | Default | What it does |
 |---|---|---|
 | `DIFF_RUNS` | 200 | random inputs a generator adds to its fixed ones, where a test does not give its own count |
 | `DIFF_SEED` | 7228 | seed of the random inputs; each generator mixes it with its own name |
 | `DIFF_SHOW` | 20 | divergences printed before the test fails |
+| `DIFF_PART` | 1/1 | `i/n`: run only the i-th of n parts of a long suite |
 
 The default run takes a few minutes in all. `DIFF_RUNS=2000` adds random
 inputs for a longer run; the fixed inputs and the edge values stay the same.
 A case prints its whole input, and the same `DIFF_SEED` and `DIFF_RUNS` give
 the same cases again.
+
+`DIFF_PART=1/3`, `2/3` and `3/3` split a suite that takes long between three
+processes. The text of a case decides its part, so each case runs in one of
+them and in no other, and the counts of the parts add up to the count of the
+whole suite. The suites that ask `comparison.takes()` before they run a case
+can be split: `Commands` and `Profiles`. The others run whole
+in every part.
 
 ## Reading a divergence
 
@@ -225,6 +233,8 @@ the divergence is decided, and the dictionary goes with them.
 - `Comparison(name)` counts cases, checks each pair of results with
   `check(case, reference, image)` and fails the file in `finish()`. The case
   string is the key into divergences.md, so it holds the whole input.
+  `takes(case)` is false for a case that `DIFF_PART` leaves to another
+  process; a long suite asks it before it runs the case.
 - `request()`, `exchange()`, `payloads()` and `generator()` build frames, send
   them, and make edge and random inputs that come back the same on every run.
 

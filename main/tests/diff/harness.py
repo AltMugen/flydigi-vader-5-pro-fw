@@ -343,6 +343,17 @@ class Comparison:
         self.failures = []
         self.accepted = 0
         self.divergences, self.families = known_divergences()
+        part, parts = map(int, os.environ.get("DIFF_PART", "1/1").split("/"))
+        if not 1 <= part <= parts:
+            raise SystemExit(f"DIFF_PART={part}/{parts}: want i/n with i from 1 to n")
+        self.part, self.parts = part - 1, parts
+
+    def takes(self, case):
+        """Whether the case belongs to the part that DIFF_PART=i/n names. A
+        long test asks this before it runs a case; each case is in one part
+        and one only, whatever the order. Without DIFF_PART it is always
+        true."""
+        return zlib.crc32(case.encode()) % self.parts == self.part
 
     def check(self, case, reference, image):
         self.cases += 1
