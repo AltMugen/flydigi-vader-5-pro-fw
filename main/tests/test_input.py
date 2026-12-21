@@ -273,7 +273,8 @@ def check_calibration_session(fw):
         fw.call(sym("motion_update"), 4, bias, bias + 6, out, limit=12000)
     for _ in range(2500):
         tick(1, (12000, 12100, 12200, 12300, 1500, 100))
-    tick(1, (5000, 5000, 5000, 5000, 15000, 14000))
+    # The right trigger is the last to travel, on the last pass.
+    tick(1, (5000, 5000, 5000, 5000, 15000, 100))
     tick(1, (19000, 19000, 19000, 19000, 15000, 14000))
     assert end_run() == (0, 0, 0x3f, 15, 1)
     assert writes == [

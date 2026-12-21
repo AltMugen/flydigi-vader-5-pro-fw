@@ -8,7 +8,6 @@ static inline void layout_input(void)
      * one pass to the next is not here: tests/native/test_sticks.c and
      * test_scan.c set that up in C. */
     SIZE(Inputs);
-    OFFSET(Inputs, companion);
     OFFSET(Inputs, controls);
     OFFSET(Inputs, controls.buttons);
     OFFSET(Inputs, controls.buttons.bytes[3]);

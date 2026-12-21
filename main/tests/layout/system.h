@@ -1,6 +1,3 @@
-#include "display/board_output.h"
-#include "display/board_pairing.h"
-#include "display/display.h"
 #include "display/indication.h"
 #include "base/frame.h"
 #include "protocol/control_claim.h"
@@ -15,23 +12,12 @@
 
 static inline void layout_system(void)
 {
-    OFFSET(BoardOutput, mode);
-    OFFSET(BoardOutput, shutdown.last_off);
-    OFFSET(BoardOutput, shutdown.last_version);
-    OFFSET(BoardOutput, shutdown.retries);
-    OFFSET(BoardOutput, shutdown.stage);
-    OFFSET(BoardOutput, shutdown.start);
-    OFFSET(BoardPairing, allowed);
-    OFFSET(BoardPairing, requested);
-    OFFSET(BoardPairing, seen);
-    OFFSET(BoardPairing, waiting);
     OFFSET(BootState, reason);
     SIZE(ChannelReport);
     SIZE(DeviceInfo);
     OFFSET(DeviceInfo, main_version);
     OFFSET(DeviceInfo, model);
     OFFSET(DeviceInfo, name);
-    OFFSET(DeviceInfo, radio_version);
     OFFSET(DeviceInfo, revision);
     OFFSET(DeviceInfo, serial);
     SIZE(DeviceStatus);
@@ -50,30 +36,15 @@ static inline void layout_system(void)
     OFFSET(DeviceStatus, battery_level);
     OFFSET(DeviceStatus, flags);
     OFFSET(DeviceStatus, extra);
-    OFFSET(DisplayState, mode);
-    OFFSET(DisplayState, sequence);
-    OFFSET(DisplayState, set);
-    OFFSET(DisplayState, valid);
     OFFSET(Indication, test);
     OFFSET(Indication, transition.duration);
     SIZE(Inputs);
     OFFSET(Inputs, battery.level);
     OFFSET(Inputs, controls.buttons);
     OFFSET(Inputs, controls.gyro);
-    OFFSET(Inputs, controls.keyboard);
-    OFFSET(Inputs, controls.keyboard.consumer_keys);
-    OFFSET(Inputs, controls.keyboard.modifiers);
-    OFFSET(Inputs, controls.keyboard.mouse_buttons);
-    OFFSET(Inputs, controls.keyboard.system_keys);
-    OFFSET(Inputs, controls.keyboard.wheel);
-    OFFSET(Inputs, controls.left);
     OFFSET(Inputs, controls.lt);
-    OFFSET(Inputs, controls.lt_analog);
     OFFSET(Inputs, controls.mapped);
-    OFFSET(Inputs, controls.mapped.buttons);
-    OFFSET(Inputs, controls.mapped.left);
     OFFSET(Inputs, controls.mapped.lt);
-    OFFSET(Inputs, controls.mapped.sticks);
     OFFSET(Inputs, controls.mapped.valid);
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, feedback.left);
@@ -88,7 +59,6 @@ static inline void layout_system(void)
     OFFSET(RadioCommands, version);
     OFFSET(Settings, global.stick_bits);
     OFFSET(Settings, global.trace_flags);
-    OFFSET(Settings, global.xinput_home);
     OFFSET(Settings, slot);
     OFFSET(Timebase, due);
     OFFSET(Timebase, due[TIMEBASE_SECOND]);

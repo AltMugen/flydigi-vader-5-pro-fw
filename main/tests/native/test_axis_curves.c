@@ -92,6 +92,17 @@ static void check_default_gyro(void)
     assert(gyro.enabled);
 }
 
+/* Every default curve but the gyro's is the straight line of a trigger. */
+static void check_default_trigger(void)
+{
+    TriggerCurve trigger;
+    memset(&trigger, 0x5a, sizeof trigger);
+    init_lt_curve(&trigger);
+    assert(trigger.enabled && !trigger.raw.count && !trigger.curve.count);
+    assert(trigger.raw.start.x == 0 && trigger.raw.start.y == 0);
+    assert(trigger.raw.end.x == UINT8_MAX && trigger.raw.end.y == UINT8_MAX);
+}
+
 /* Enable bits select curves. Only a non-default endpoint or an extra knot sets
  * a custom bit. The two motors on the controller are always present. */
 static void check_index_case(unsigned mask, bool enabled, unsigned target)
@@ -677,6 +688,7 @@ static void check_motion_records(void)
 int main(void)
 {
     check_default_gyro();
+    check_default_trigger();
     check_curve_index();
     check_curve_records();
     check_gyro_keys();

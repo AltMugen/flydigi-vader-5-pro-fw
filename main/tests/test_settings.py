@@ -166,7 +166,7 @@ def check_slot_change(fw):
     fw.stub(sym("cache_load"), lambda slot: events.append(("cache", slot)) or failed, 1)
     fw.stub(sym("read_blob"), lambda key, out, size: events.append(("read", key)) or 0, 3)
     fw.stub(sym("load_record"), lambda key, out, size: events.append(("load", key)) or 1, 3)
-    # The slot counts as selected before the host is told and the write queued.
+    # The slot counts as selected before the write is queued.
     fw.stub(SCHEDULE, lambda key, data, size, delay: events.append(
         ("save", key, bytes(fw.cpu.mem_read(data, size)), delay)), 4)
     ticks = [("write_queue_tick",), ("cache_tick",)]
