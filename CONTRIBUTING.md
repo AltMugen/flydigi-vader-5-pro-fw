@@ -3,12 +3,14 @@
 ## Before a commit
 
 ```sh
+make venv   # once: the test packages and clang-format
 make format
 make -j4 check-all
 make lint-both lint-main
+make diff-main   # when main/ changes
 ```
 
-All three must pass. [Testing](docs/testing.md) says what they cover. A change
+All must pass. [Testing](docs/testing.md) says what they cover. A change
 to interrupt code, the radio, USB, power or the update also needs a run on
 hardware, because the emulator cannot see timing.
 

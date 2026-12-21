@@ -43,7 +43,7 @@ cd flydigi-vader-5-pro-fw
 ```
 
 `setup.ps1` also installs [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw)
-for GNU Make, the host compiler, clang-tidy and clang-format. Pass
+for GNU Make, the host compiler and clang-tidy. Pass
 `-NoHostTools` to skip it when those are already on `PATH`.
 
 `make.ps1` puts these tools and Git's shell on `PATH` for one run of make and
@@ -98,7 +98,8 @@ binary as it is.
 | `F5_BIN` | `$(F5_TOOLS)/tc32/bin` | Directory that holds `tc32-elf-gcc` |
 | `HOSTCC` | `cc` | Host C compiler |
 | `PYTHON` | `work/venv` if it exists, else `python3` | Interpreter for the tests |
-| `CLANG_TIDY`, `CLANG_FORMAT` | the bare names | Linter and formatter |
+| `CLANG_TIDY` | the bare name | Linter |
+| `CLANG_FORMAT` | the one in `work/venv` | Formatter. One named here is used whatever its version |
 
 Put settings of your machine into `local.mk` next to the Makefile. Git ignores
 it and the Makefile reads it first. To use tools you already have elsewhere:
@@ -117,8 +118,9 @@ make venv
 ```
 
 This creates `work/venv` with the two packages in
-[tests/requirements.txt](../tests/requirements.txt). The test targets use it
-from then on. Python 3.10 or later is required; on Debian and Ubuntu install
+[tests/requirements.txt](../tests/requirements.txt) and the version of
+clang-format that [tools/toolchain.env](../tools/toolchain.env) names. The
+tests, `make format` and `make format-check` use it from then on. Python 3.10 or later is required; on Debian and Ubuntu install
 `python3-venv` first. [Testing](testing.md) describes the targets.
 
 ## Editors

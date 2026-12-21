@@ -12,21 +12,20 @@ MCU's are in `main/tests/`, and [its README](../main/README.md) describes them.
 | --- | --- | --- |
 | `make -j4 check-all` | What `check-both` and `check-main` do | Python with the test packages |
 | `make check-main` | The main MCU's image, and its code that touches no hardware built for the host | The same |
-| `make -C main diff REF_ELF=...` | The main MCU's image against the factory one, [see below](#the-main-mcu-against-the-factory-image) | The same, and the factory image's ELF |
+| `make diff-main` | The main MCU's image against the factory one, [see below](#the-main-mcu-against-the-factory-image) | The same, Linux x86-64 and the tag `main-reconstruction-v1` |
 | `make verify` | Headers, CRCs, memory layout and DMA buffers of both Telink images | Python |
 | `make -j4 check-both` | Every test on both Telink images, then the two images against each other | Python with the test packages |
 | `make check-controller`, `make check-dongle` | Every test on one image | The same |
 | `make test T=update TARGET=dongle` | One test file on one image | The same |
 | `make lint-both` | clang-tidy with the checks in [.clang-tidy](../.clang-tidy) | clang-tidy |
 | `make lint-main` | GCC's static analyzer and clang-tidy on `main/` | clang-tidy |
-| `make format-check` | That clang-format would change nothing | clang-format |
+| `make format-check` | That clang-format would change nothing | `make venv` |
 
 `make venv` installs the test packages, see
 [building](building.md#python-for-the-tests). Run `make -j4 check-all`,
-`make lint-both lint-main` and `make format-check` before a commit. GitHub
-Actions runs the tests and the linters for every pull request, but not
-`format-check`: clang-format 18, which its runner has, lays out some of the
-sources differently from the newer version they are formatted with.
+`make lint-both lint-main` and `make format-check` before a commit, and
+`make diff-main` when `main/` changes. GitHub Actions runs all of these for
+every pull request.
 
 ## How the tests work
 
@@ -95,8 +94,10 @@ place.
 ## The main MCU against the factory image
 
 The main MCU's tests compare its image with expectations written in Python,
-which have changed along with the code. `make diff` in `main/` compares it
-with the factory image 7.2.2.8 instead:
+which have changed along with the code. `make diff-main` compares it with the
+factory image 7.2.2.8 instead. It builds that image's ELF from the tag
+`main-reconstruction-v1` into `work/` when it is missing. To use one that is
+already built:
 
 ```sh
 make -C main diff REF_ELF=/path/to/reference.elf
@@ -105,8 +106,8 @@ make -C main diff REF_ELF=/path/to/reference.elf
 `REF_ELF` is the ELF that the tag `main-reconstruction-v1` builds, which is
 the factory image byte for byte with the symbols of that tag.
 [main/tests/diff/README.md](../main/tests/diff/README.md#the-reference-image)
-says how to build it with `git archive`, without a second checkout.
-`check-main` and `check-all` do not run these tests, since they need that ELF.
+says how to build it by hand. `check-main` and `check-all` do not run these
+tests, since they need that ELF.
 
 Each suite in `main/tests/diff/` loads both images into unicorn, sends the same
 inputs to both and compares what crosses a boundary whose format has not
@@ -137,7 +138,8 @@ The emulator has no clock and no peripherals. These are outside it:
 
 A change that can affect any of the above needs a controller and a receiver.
 The [README](../README.md#status) records what has been tried. With both Telink
-images installed that is:
+images installed, the [hardware checklist](hardware-checklist.md) lists what to
+try; the least is:
 
 - Input.
 - Rumble.
