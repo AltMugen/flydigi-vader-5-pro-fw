@@ -17,13 +17,13 @@ callers:
   replies, the trace, the digest PROFILE_READ (0xa3) gives, what goes to
   flash and the frames the loaded mapping makes are compared.
 
-What differs from the factory image on purpose is in RECORDED.
+What differs from the factory image on purpose is in divergences.md.
 """
 import struct
 import zlib
 from binascii import crc_hqx
 
-from harness import (SRAM, Comparison, Fault, Pair, exchange, generator, parse_divergences, request,
+from harness import (SRAM, Comparison, Fault, Pair, exchange, generator, request,
                      runs)
 
 # Where a blob lies while the engine uses it: above both images' RAM and the
@@ -203,77 +203,10 @@ VERSIONS = range(5, 11)
 
 # --- Divergences ------------------------------------------------------------
 #
-# What this image answers differently from the factory one on purpose, in the
-# form of divergences.md, for the coordinator to move there. A damaged blob
-# that this image refuses for a limit of the expanded layer carries the limit
-# in its name, from limit_refused(), so that one rule takes all of them.
-
-RECORDED = r"""
-### DV-profiles-1: a version 5 to 9 layer past the limits of an expanded layer is refused
-
-- Cases: `load:v[5-9] (?:[67] bindings|(?:33|40) activators|(?:17|20) macros|rich [1-4], .* \((?:bindings|activators|macros)\))`
-- Reference: `\(0 [0-9a-f]{8}\)`
-- Image: `\(5 (?:49827b0d|2954067c)\)`
-- Commit: `4930728`
-- Why: An activator with more than five bindings, a layer with more than 32 activators or more than 16 macros: the factory loader loads the blob anyway and reads past what it expanded. It keeps five bindings and then marks the events of all of them, taking the ones past the five from the activators after it; it expands 32 activators and reads the macros and the zones from where the 33rd starts; it expands 16 macros and reads the zones from inside the 17th. What it then runs depends on bytes read as something they are not, and with more bindings than the five it holds the engine walks into the next activator. This image refuses such a blob whole, as version 10 does in both images, and keeps the mapping it had.
-
-### DV-profiles-2: from flash, a version 5 to 9 layer past the limits of an expanded layer is refused
-
-- Cases: `flash:v[5-9] (?:6 bindings|33 activators|17 macros)`
-- Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(\) [0-9a-f]{8} \(\)\)`
-- Image: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) 2954067c \(\)\)`
-- Commit: `4930728`
-- Why: As DV-profiles-1, for a record the cache finds in flash at boot: the cache accepts it in both images, and this image's engine refuses it, traces the failed load and runs no mapping.
-
-### DV-profiles-3: from the host, a version 5 to 9 layer past the limits of an expanded layer is refused
-
-- Cases: `upload:v[5-9] (?:6 bindings|33 activators|17 macros)`
-- Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u\) [0-9a-f]{8} \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
-- Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) 2954067c \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
-- Commit: `4930728`
-- Why: As DV-profiles-1, for a record the host sends with PROFILE_WRITE. The cache accepts it, answers OK and writes it to flash in both images; this image's engine then refuses it, traces the failed load and keeps the mapping it had.
-
-### DV-profiles-4: a version 5 to 9 macro of more than 32 steps leaves the mapping as it was
-
-- Cases: `load:v[5-9] (?:(?:33|40) steps|rich [1-4], .* \(steps\))`
-- Reference: `\(5 [0-9a-f]{8}\)`
-- Image: `\(5 (?:49827b0d|2954067c)\)`
-- Commit: `4930728`
-- Why: Both images refuse the blob. The factory loader has by then replaced the live configuration and expanded the activators of the layer, and the engine runs with that half-loaded mapping afterwards. This image checks the whole blob before it changes anything and keeps the mapping it had.
-
-### DV-profiles-5: from flash, a version 5 to 9 macro of more than 32 steps leaves no mapping
-
-- Cases: `flash:v[5-9] 33 steps`
-- Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) [0-9a-f]{8} \(\)\)`
-- Image: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) 2954067c \(\)\)`
-- Commit: `4930728`
-- Why: As DV-profiles-4, for a record the cache finds in flash at boot: the factory engine runs the half-loaded mapping, this one none.
-
-### DV-profiles-6: from the host, a version 5 to 9 macro of more than 32 steps leaves the mapping as it was
-
-- Cases: `upload:v[5-9] 33 steps`
-- Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) [0-9a-f]{8} \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
-- Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) 2954067c \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
-- Commit: `4930728`
-- Why: As DV-profiles-4, for a record the host sends with PROFILE_WRITE: the factory engine runs the half-loaded mapping after the failed load, this one keeps the mapping it had.
-
-### DV-profiles-7: high version bytes do not drop the zones of one layer
-
-- Cases: `load:v0x[0-9a-f]*0[56] rich 1 as v10`
-- Reference: `\(0 2c8f74da\)`
-- Image: `\(0 318753d4\)`
-- Commit: `eb934dc`
-- Why: A blob whose version byte is 5 or 6 with a byte above it set, laid out as version 10. check_config() reads the low byte and accepts it, and both loaders measure the layers by all four bytes, as version 10. The factory loader then expands the layer with has_zones(uint8_t), which sees only the low byte, and leaves out the zones it has just measured. This image asks the same four bytes both times and reads them. Only engine_load() sees such a blob: convert_mapping() refuses a record with these bytes set in both images, so neither flash nor the host can load one.
-
-### DV-profiles-8: high version bytes do not drop the zones of two layers
-
-- Cases: `load:v0x[0-9a-f]*0[56] rich 2 as v10`
-- Reference: `\(0 0e5be79c\)`
-- Image: `\(0 1353c092\)`
-- Commit: `eb934dc`
-- Why: As DV-profiles-7, with two layers.
-"""
-RECORDED_CASES, RECORDED_FAMILIES = parse_divergences(RECORDED)
+# What this image answers differently from the factory one on purpose is in
+# divergences.md. A damaged blob that this image refuses for a limit of the
+# expanded layer carries the limit in its name, from limit_refused(), so that
+# one rule there takes all of them.
 
 
 def limit_refused(blob):
@@ -719,8 +652,6 @@ def check_records(pair, comparison):
 if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("Profiles")
-    comparison.divergences.update(RECORDED_CASES)
-    comparison.families.extend(RECORDED_FAMILIES)
     for check in (check_versions, check_keys, check_macros, check_zones, check_layers,
                   check_high_version, check_truncated, check_damaged, check_records):
         check(pair, comparison)

@@ -43,7 +43,7 @@ import struct
 import zlib
 
 import symbols
-from harness import SRAM, Comparison, Pair, generator, parse_divergences, runs
+from harness import SRAM, Comparison, Pair, generator, runs
 
 # test_diff_input.py: the same functions under the names of the reference.
 symbols.RENAMED.update({
@@ -60,34 +60,6 @@ symbols.RENAMED.update({
 # Case found to differ, by case, in the format of divergences.md. None yet.
 PENDING = {}
 
-# Cases that differ on purpose since wave 3, in the format of divergences.md.
-# The coordinator moves them there after the wave.
-RECORDED = r"""
-### DV-input-1: a new trigger program starts with the trigger let go
-
-- Case: `latch:load(0,b'\x00d2\x00\x00@@@\x01\x06');latch(0,[200]);load(0,b'\x00\xc8\x96\x00\x00@@@\x01\x06');latch(0,[150,120,0,199,200,160,100])`
-- Reference: `(ff ff000000ffff00)`
-- Image: `(ff 00000000ffff00)`
-- Commit: `dd18cef`
-- Why: The factory image keeps a trigger held across a new program, so a trigger pressed under the old one reads 255 under the new one until it goes below the new release point, even above it and below the new press point (Д3). This image lets go when a program is loaded: the trigger reads 0 until it reaches the new press point.
-
-### DV-input-2: imu_init() is true when the motion sensor configures
-
-- Cases: `imu_init:6a:(None|0):[0-9a-f=,]*`
-- Reference: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Image: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Commit: `3da47d3`
-- Why: The factory image answers imu_configure() == 0, the opposite of whether the sensor configured (Д1); start-up ignores the answer. This image answers whether it configured, and with a sensor that did not, motion_update() is never true, so the motion data are not valid. The register traffic is the same. The rule takes the sensor that identifies and powers down, the only one that configures.
-
-### DV-input-3: imu_init() is false when the motion sensor does not configure
-
-- Cases: `imu_init:(?!6a:(None|0):)[0-9a-f]{2}:\w+:[0-9a-f=,]*`
-- Reference: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Image: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
-- Commit: `3da47d3`
-- Why: As DV-input-2, for a sensor that is missing, has another identity or does not power down.
-"""
-RECORDED_CASES, RECORDED_FAMILIES = parse_divergences(RECORDED)
 
 # Scratch space above both images' RAM and below the stack.
 CAL = SRAM + 0x11000  # an opaque StickCalibration: 384 bytes in the reference
@@ -642,8 +614,8 @@ def check_motion(pair, comparison):
     """imu_init() with a sensor that answers, one that is missing and one that
     will not power down, and imu_read() over runs of frames with spikes and
     frames that are not ready. imu_init() in the reference is true when the
-    sensor did not configure, and in this image when it did (D1, DV-input-2
-    and DV-input-3)."""
+    sensor did not configure, and in this image when it did (D1, DV-5
+    and DV-6)."""
     sensor = Sensor(pair)
 
     def init(ident, power, registers):
@@ -771,7 +743,7 @@ def check_triggers(pair, comparison):
     trigger is let go past the release point. With press at or below 10 and
     release 0 or at least press it never lets go; both images agree on that.
     A program loaded while the trigger is held lets it go in this image and
-    not in the reference (D3, DV-input-1)."""
+    not in the reference (D3, DV-4)."""
     points = (0, 1, 5, 9, 10, 11, 12, 20, 128, 245, 254, 255)
     for press in points:
         for release in sorted({0, 1, press - 11, press - 10, press - 1, press, press + 1, 255}):
@@ -828,8 +800,6 @@ if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("Input")
     comparison.divergences.update(PENDING)
-    comparison.divergences.update(RECORDED_CASES)
-    comparison.families.extend(RECORDED_FAMILIES)
     check_edges(pair, comparison)
     check_jitter(pair, comparison)
     check_limits(pair, comparison)
