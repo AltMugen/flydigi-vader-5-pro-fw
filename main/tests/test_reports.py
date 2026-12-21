@@ -28,7 +28,6 @@ def check_keyboard(fw):
         movement = struct.pack("bb", max(-128, x), min(127, y))
         expected = prefix + movement + state[1:5] + bytes(11) + b"\x80!"
         assert cpu.mem_read(PACKET, 25) == expected
-        assert fw.call(sym("take_keyboard"), 0) == 0
         assert fw.call(sym("take_keyboard"), PACKET) == 1
         assert cpu.mem_read(PACKET, 14) == b"\x1e" + state[1:]
         assert fw.call(sym("take_keyboard"), PACKET) == 0
@@ -75,88 +74,51 @@ def check_key_events(fw):
 
 
 def check_input_frames(fw):
-    config = BUFFER + 160
+    """One frame of each kind. test_reports.c takes every flag and button."""
+    link, config = BUFFER + 512, BUFFER + 640
+    fw.stub(sym("device_status"), lambda: link, 0)
     fw.stub(sym("settings"), lambda: config, 0)
-    fw.stub(sym("factory_raw_axes"), lambda: raw, 0)
+    fw.stub(sym("factory_raw_axes"), lambda: 0, 0)
+    fw.stub(sym("display_event_pending"), lambda: 0, 0)
+    fw.cpu.mem_write(link, status(mode=2, percent=67))
+    motion = struct.pack("<6h", -32768, 32767, 27, -23, -4, 0)
+    sticks = struct.pack("<4hBB", -32768, -1, 0, 32767, 64, 65)
+    mapped = struct.pack("<H4hBB", 0x0201, 0, -32768, -1, 32767, 127, 128)
     data = bytearray(field("Inputs"))
-    sticks = (-32768, -1, 0, 32767)
-    data[span("Inputs.raw.axes", 8)] = struct.pack("<4H", 0, 1, 2048, 4095)
-    data[span("Inputs.raw.gyro", 12)] = struct.pack("<6h", -32768, 32767, 27, -23, -4, 0)
-    data[span("Inputs.controls.sticks", 8)] = struct.pack("<4h", *sticks)
-    data[span("Inputs.controls.mapped.sticks", 10)] = struct.pack("<4hBB", *sticks[::-1], 0x55, 0xaa)
-    data[field("Inputs.controls.mapped.valid")] = 1
+    data[span("Inputs.raw.gyro", 12)] = motion
+    data[span("Inputs.controls.sticks", 10)] = sticks
+    data[span("Inputs.controls.buttons", 4)] = b"\x11\x42\x84\0"
+    data[span("Inputs.controls.mapped", 12)] = mapped
+    fw.cpu.mem_write(BUFFER, bytes(data))
 
-    def check(entry, expected):
-        fw.cpu.mem_write(BUFFER, bytes(data))
+    def check(entry, body):
         fw.cpu.mem_write(PACKET, b"!" * 33)
         assert fw.call(entry, PACKET, BUFFER) == 1
-        expected[31] = sum(expected[2:31]) & 255
-        assert fw.cpu.mem_read(PACKET, 33) == expected + b"!"
-        assert fw.cpu.mem_read(BUFFER, len(data)) == data
+        frame = bytearray(b"\x5a\xa5" + body.ljust(29, b"\0"))
+        frame.append(sum(frame[2:]) & 255)
+        assert fw.cpu.mem_read(PACKET, 33) == frame + b"!"
 
-    for raw in (0, 1):
-        for level in range(256):
-            data[span("Inputs.controls.lt_analog", 2)] = bytes([level & 1, level & 2])
-            data[span("Inputs.controls.buttons", 4)] = bytes([level, 0x41, 0xc3, 0x18])
-            data[span("Inputs.controls.lt", 2)] = bytes([level, 255 - level])
-            out = bytearray(32)
-            out[:3] = b"\x5a\xa5\xef"
-            out[3:11] = data[span("Inputs.raw.axes", 8)] if raw else data[span("Inputs.controls.sticks", 8)]
-            out[11:15] = data[span("Inputs.controls.buttons", 4)]
-            out[12] |= (level > 64) << 4 | (255 - level > 64) << 5
-            out[15:17] = data[span("Inputs.controls.lt", 2)]
-            out[17:29] = data[span("Inputs.raw.gyro", 12)]
-            analog = data[span("Inputs.controls.lt_analog", 2)]
-            out[30] = bool(raw) | (not analog[1]) << 1 | (not analog[0]) << 2
-            check(sym("build_dinput"), out)
+    # Both triggers count as digital. Only RT is past the travel of a button.
+    check(sym("build_dinput"), b"\xef" + sticks[:8] + b"\x11\x62\x84\0" + sticks[8:] + motion + b"\0\6")
 
-    for home in (0, 1, 2):
-        fw.cpu.mem_write(config + field("Settings.global.xinput_home"), bytes([home]))
-        for flags in range(32):
-            for bit in range(16):
-                buttons = bytes([0, 0, flags * 7, 8 | (bit & 3)])
-                data[span("Inputs.controls.buttons", 4)] = buttons
-                data[span("Inputs.controls.mapped.buttons", 2)] = struct.pack("<H", 1 << bit)
-                dx = -32768 if bit & 2 else 0
-                dy = 32767 if bit & 4 else 0
-                keyboard = struct.pack("<6BhhbBH", flags, 7, 9, 11, 12, bit & 1, dx, dy, -3, 5, 0x1234)
-                data[span("Inputs.controls.keyboard", len(keyboard))] = keyboard
-                keys = 1 << (12, 13, 14, 15, 8, 9, 5, 4, 6, 7, 0, 1, 2, 3, 16, 16)[bit]
-                if home == 1 and not bit & 1:
-                    keys |= 1 << 10
-                out = bytearray(32)
-                out[:4] = b"\x5a\xa5\xee\x10"
-                out[4] = 1 | (flags & 0x1e)
-                out[5:7] = struct.pack("<H", keys & 0xffff)
-                out[7] = buttons[2] >> 2 | (buttons[3] & 3) << 6
-                out[9:11] = data[span("Inputs.controls.mapped.lt", 2)]
-                out[11:19] = data[span("Inputs.controls.mapped.sticks", 8)]
-                if flags & 2:
-                    out[8] = data[field("Inputs.controls.keyboard.wheel")]
-                    out[19:24] = data[span("Inputs.controls.keyboard.mouse_buttons", 5)]
-                    if data[field("Inputs.controls.keyboard.mouse_buttons")] and not (dx or dy):
-                        out[11:19] = bytes(8)
-                if flags & 4:
-                    out[24:28] = data[span("Inputs.controls.keyboard.modifiers", 4)]
-                if flags & 8:
-                    out[28] = data[field("Inputs.controls.keyboard.consumer_keys")]
-                if flags & 16:
-                    out[29:31] = data[span("Inputs.controls.keyboard.system_keys", 2)]
-                check(sym("build_xinput"), out)
-
-    fw.cpu.mem_write(BUFFER + field("Inputs.controls.mapped.valid"), b"\0")
+    # Without a mapping there is neither of the other two.
     fw.cpu.mem_write(PACKET, b"!" * 32)
     assert fw.call(sym("build_xinput"), PACKET, BUFFER) == 0
-    for entry in (sym("build_xinput"), sym("build_dinput")):
-        assert fw.call(entry, 0, BUFFER) == 0
-        assert fw.call(entry, PACKET, 0) == 0
     assert fw.cpu.mem_read(PACKET, 32) == b"!" * 32
-    print("2,304 XInput and DInput frames and invalid input handling passed")
+    fw.call(sym("companion_reports_update"), BUFFER)
+    assert fw.cpu.mem_read(BUFFER + field("Inputs.output"), 25) == bytes(25)
+    data[field("Inputs.controls.mapped.valid")] = 1
+    fw.cpu.mem_write(BUFFER, bytes(data))
+    # The mapped keys are A and RS; the byte of extra buttons is M1 to Mode.
+    check(sym("build_xinput"), b"\xee\x10\1\x80\x10\x21\0" + mapped[10:] + mapped[2:10])
+    fw.call(sym("companion_reports_update"), BUFFER)
+    report = bytes((67, 128, 255, 127, 0, 0x10, 0xa0, 0x84, 0, 0)) + bytes(12) + b"\x7f\x80"
+    assert fw.cpu.mem_read(BUFFER + field("Inputs.output"), 25) == report + b"\1"
+    print("A DInput, an XInput and a display board report passed")
 
 
 def check_snapshots(fw):
     data = bytearray(range(field("Inputs")))
-    data[field("Inputs.controls.mapped.valid")] = 0  # Do not update the legacy report.
     data[span("Inputs.raw.gyro", 12)] = struct.pack("<6h", -2, -1, 0, 1, 2, -32768)
     fw.cpu.mem_write(BUFFER, bytes(data))
     fw.call(sym("save_inputs"), BUFFER)
@@ -177,9 +139,11 @@ def check_snapshots(fw):
         controls = data[span("Inputs.controls.sticks", 10)] + data[span("Inputs.controls.gyro", 12)]
         assert read(0x11, 24) == controls + bytes([3, i & 255])
     assert read(0x17, 8) == bytes(8)
-    assert read(0x14, 8) == bytes(8)
-    assert read(0x12, 24) == bytes(24)
-    assert read(0x20, 24) == bytes(24)
+    # The pattern counts as a valid mapping, so it is in the legacy reports too.
+    legacy = read(0x12, 24)
+    assert legacy[:12] == data[span("Inputs.controls.mapped", 12)] and any(legacy[12:16])
+    assert read(0x14, 8) == bytes(2) + legacy[12:16] + bytes(2)
+    assert read(0x20, 24)[23] == 0
     assert fw.call(sym("snapshot"), 0x15, 0, 0, PACKET, 26, BUFFER) == 0xfe
 
     subscribe = sym("subscribe")
@@ -203,7 +167,6 @@ def check_polling(fw):
         assert fw.cpu.mem_read(PACKET, 32) == frame.ljust(31, b"\0") + bytes([sum(frame[2:]) & 255])
 
     assert fw.call(subscribe, 0x17, 2, 1) == 0
-    assert not fw.call(poll, 0, 32)
     assert not fw.call(poll, PACKET, 31)
     assert not fw.call(poll, PACKET, 32)
     expect(0x17, bytes(8))
@@ -224,60 +187,11 @@ def check_polling(fw):
     print("Snapshot periods, round-robin selection and duplicate suppression passed")
 
 
-def check_companion_output(fw):
-    link = fw.call(sym("device_status"))
-    settings = fw.call(sym("settings"))
-    events = []
-    fw.stub(sym("display_event_pending"), lambda: int(len(events) < 2), 0)
-    fw.stub(sym("take_display_event"), lambda t, d, size, n: events.append(size) or 1, 4)
-
-    def report(mode, keys=0, raw=0, lt=0, rt=0, flags=0, home=1, valid=True):
-        events.clear()
-        fw.cpu.mem_write(link, status(mode=mode, percent=67, flags=flags))
-        fw.cpu.mem_write(settings + field("Settings.global.xinput_home"), bytes([home]))
-        state = bytearray(field("Inputs"))
-        struct.pack_into("<6h", state, field("Inputs.raw.gyro"), -234, 123, -456, 1, 2, 3)
-        struct.pack_into("<IBx4hBBB", state, field("Inputs.controls.buttons"), raw, valid, -32768, 0, 32767, -1, lt, rt, valid)
-        struct.pack_into("<6hB", state, field("Inputs.controls.gyro"), 4, 5, 6, 7, 8, 9, 1)
-        struct.pack_into("<H4hBB4xB", state, field("Inputs.controls.mapped"), keys, 0, -32768, -1, 32767, lt, rt, valid)
-        fw.cpu.mem_write(BUFFER, bytes(state))
-        fw.call(sym("companion_reports_update"), BUFFER)
-        assert events == ([4, 4] if valid and not flags else [])
-        expected = fw.cpu.mem_read(BUFFER + field("Inputs.output"), 25)
-        assert expected[24] == valid
-        return expected[:24]
-
-    for mode in (2, 5, 6):
-        assert report(mode, valid=False) == bytes(24)
-        assert report(mode, flags=1) == bytes([67, 127, 127, 127, 127]) + bytes(19)
-        for lt, rt in ((0, 1), (127, 128), (255, 0)):
-            packet = report(mode, lt=lt, rt=rt)
-            axes = [0, 127, 255, 128] if mode == 6 else [128, 255, 127, 0]
-            threshold = 1 if mode == 6 else 128
-            assert packet[:5] == bytes([67, *axes])
-            assert packet[6] == 16 * (lt >= threshold) + 32 * (rt >= threshold)
-            assert packet[22:] == bytes([lt, rt])
-            motion = (4, 5, 6, 7, 8, 9) if mode == 6 else (-456, 123, 234, 2, 1, 3)
-            assert struct.unpack_from("<6h", packet, 10) == motion
-    for key, bit in enumerate((4, 5, 7, 8, 10, 11, 6, 9, 14, 15, 0, 2, 3, 1)):
-        assert int.from_bytes(report(2, 1 << key)[5:9], "little") == 1 << bit
-    assert report(5, 5)[5:7] == b"\x20\x01"
-    assert report(2, raw=1 << 27)[8] == 8
-    assert report(2, raw=1 << 27, home=0)[8] == 0
-    assert report(2, raw=9 << 24)[8] == 1
-    print("Raw and mapped companion buttons, axes, trigger thresholds and IMU passed")
-
-
 def check_companion(fw):
-    records, requests = [], []
-    device = fw.call(sym("device_info"))
-    settings = fw.call(sym("settings"))
-    link = fw.call(sym("device_status"))
-    original = bytes(range(field("DeviceInfo")))
-    radio = field("DeviceInfo.radio_version")
-    fw.cpu.mem_write(device, original)
-
-
+    versions, requests = [], []
+    link = BUFFER
+    fw.stub(sym("device_status"), lambda: link, 0)
+    fw.stub(sym("set_radio_version"), lambda p: versions.append(bytes(fw.cpu.mem_read(p, 2))), 1)
     fw.stub(sym("request_pairing"), lambda radio, state: requests.append((radio, state)), 2)
     fw.stub(sym("companion_mode"), lambda: companion_mode, 0)
 
@@ -294,11 +208,6 @@ def check_companion(fw):
 
     handle(3, 1, accepted=False)
     assert handle(4, 1)[4:31] == bytes(27)
-    for bits in range(16):
-        fw.cpu.mem_write(settings + field("Settings.global.stick_bits"), bytes([bits]))
-        code = {8: 1, 9: 4, 10: 2, 11: 5, 12: 3}.get(bits, bits if 1 <= bits <= 5 else 2)
-        assert handle(6, 1)[4] == code
-
     for mode in range(5):
         fw.cpu.mem_write(link, status(mode=mode))
         for companion_mode in (1, 2):
@@ -307,13 +216,12 @@ def check_companion(fw):
                     valid = source == 1 or (source == 2 and state < 3)
                     accepted = valid and (source == 1 or (companion_mode != 2 and mode in (1, 3)))
                     handle(0xf0, source, state, accepted)
-                    updated = original[:radio] + b"\x12\x34" + original[radio + 2:]
-                    assert fw.cpu.mem_read(device, len(original)) == (updated if valid else original)
-                    fw.cpu.mem_write(device, original)
+                    assert versions == ([b"\x12\x34"] if valid else [])
+                    versions.clear()
                     if accepted:
                         assert requests.pop() == (source - 1, 1 if source == 1 else state)
-                    assert not records and not requests
-    print("Companion stick resolution, version updates and pairing states passed")
+                    assert not requests
+    print("Companion requests, radio versions and pairing states passed")
 
 
 def check_priority(fw):
@@ -353,7 +261,7 @@ def check_priority(fw):
 def check_controller(fw):
     cpu = fw.cpu
     state = BUFFER + 160
-    cpu.mem_write(state + field("DeviceStatus.active"), b"\1")
+    cpu.mem_write(state, status(active=1))
     fw.stub(sym("device_status"), lambda: state, 0)
     fw.stub(sym("power_state"), lambda: power, 0)
     fw.stub(sym("ticks"), lambda: now, 0)
@@ -363,7 +271,7 @@ def check_controller(fw):
     fw.stub(sym("stream_active"), lambda: stream, 0)
     fw.stub(sym("send_capacity"), lambda priority: slots, 1)
     fw.stub(sym("send_depth"), lambda priority: 1, 1)
-    fw.stub(sym("settings"), lambda: state + 16, 0)
+    fw.stub(sym("settings"), lambda: state + 64, 0)
     polled, sent, notices = [], [], []
 
     def poll(name, frame):
@@ -409,7 +317,7 @@ def check_controller(fw):
     fw.call(sym("protocol_update"), BUFFER)
     assert cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2) == bytes(2)
     for active, power in ((0, 0), (1, 1)):
-        cpu.mem_write(state + field("DeviceStatus.active"), bytes([active]))
+        cpu.mem_write(state, status(active=active))
         fw.call(sym("apply_rumble"), PACKET)
         fw.call(sym("protocol_update"), BUFFER)
         assert cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2) == bytes(2)
@@ -431,59 +339,11 @@ def check_reserved(fw):
     print("Optional diagnostic groups and dry-run mode flag passed")
 
 
-def check_legacy(fw):
-    raw = bytearray(range(field("Inputs")))
-    controls = raw[span("Inputs.controls.mapped", 12)]
-    feedback = raw[span("Inputs.controls.mapped.left", 2)] + raw[span("Inputs.controls.left", 2)]
-
-    def update(flags, key=0, buttons=0, consumer=0, system=0, dx=0, dy=0):
-        raw[span("Inputs.controls.keyboard", 14)] = struct.pack("<6BhhbBH", flags, 9, key, 0, 0, buttons,
-                                   dx, dy, 0, consumer, system)
-        fw.cpu.mem_write(BUFFER, bytes(raw))
-        fw.call(sym("save_inputs"), BUFFER)
-        assert fw.call(sym("read_legacy"), PACKET, 24) == 24
-        data = fw.cpu.mem_read(PACKET, 24)
-        assert data[:12] == controls and data[12:16] == feedback
-        return data[16:]
-
-    # Only the first changed button generates an event, but the whole new
-    # button mask is remembered, even for a simultaneous press and release.
-    for before in range(256):
-        update(2, buttons=before)
-        for after in (before, before ^ 0xff, before ^ 0xa0, 0, 0xff):
-            changed = before ^ after
-            mask = changed & -changed
-            result = update(2, buttons=after)
-            if mask:
-                assert result == bytes((2, int(bool(mask & after)), mask, after, 0, 0, 0, 0))
-            else:
-                assert result == bytes(8)
-            before = after
-
-    def clamp(n):
-        return max(-128, min(n, 127)) & 255
-
-    for x, y in ((-32768, 32767), (-128, 127), (128, -129), (0, 0), (0, 1)):
-        assert update(0, dx=x, dy=y) == bytes(4) + bytes((
-            clamp(x), clamp(y), int(bool(x or y)), 0))
-    for flag, kwargs, code, lo, hi in (
-        (4, dict(key=63), 1, 63, 9),
-        (8, dict(consumer=0x82), 3, 0x82, 0),
-        (16, dict(system=0x1a6), 4, 0xa6, 1),
-    ):
-        assert update(flag, **kwargs)[:4] == bytes((code, 1, lo, hi))
-        assert update(flag)[:4] == bytes((code, 0, lo, hi))
-        assert update(flag)[:4] == bytes((code, 0, 0, hi if flag == 4 else 0))
-    assert update(30, key=45, buttons=5, consumer=11, system=12)[0] == 1
-    print("Legacy reporting, first changed mouse button and key releases passed")
-
-
 def check_events(fw):
     for round_number in range(2):
         for i in range(18):
             fw.cpu.mem_write(BUFFER, bytes(range(32)))
             fw.call(sym("queue_event"), 1, i, 2, round_number, BUFFER if i != 3 else 0, i + 10)
-        assert fw.call(sym("event_poll"), 0, 32) == 0
         assert fw.call(sym("event_poll"), PACKET, 31) == 0
         for i in range(2, 18):
             assert fw.call(sym("event_poll"), PACKET, 32) == 32
@@ -585,7 +445,8 @@ def check_identity(fw):
         for radio in (0, 1, minimum - 1, minimum, 0xffff):
             for transport in (0, 1, 2, 15):
                 calls.clear()
-                fw.cpu.mem_write(info + field("DeviceInfo.radio_version"), struct.pack("<H", radio))
+                fw.cpu.mem_write(BUFFER, struct.pack("<H", radio))
+                fw.call(sym("set_radio_version"), BUFFER)
                 fw.cpu.mem_write(link, status(mode=mode, transport=transport, charging=2,
                                               percent=99, battery_step=5))
                 result = bytearray(25)
@@ -605,7 +466,7 @@ if __name__ == "__main__":
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
     for test in (check_keyboard, check_key_events, check_input_frames,
-                 check_snapshots, check_polling, check_companion, check_companion_output,
-                 check_priority, check_controller, check_reserved, check_legacy,
+                 check_snapshots, check_polling, check_companion,
+                 check_priority, check_controller, check_reserved,
                  check_events, check_stream, check_website_shortcut, check_identity):
         test(Firmware(elf))

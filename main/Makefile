@@ -135,6 +135,8 @@ $(NATIVE)/test_connection_mode: system/connection_mode.c
 $(NATIVE)/test_display: display/icons.c display/policy.c
 $(NATIVE)/test_profile_upload: protocol/profile_upload.c
 $(NATIVE)/test_queue: protocol/queue.c
+$(NATIVE)/test_reports: protocol/reports.c protocol/companion.c protocol/input_snapshot.c \
+                        protocol/keyboard.c
 $(NATIVE)/test_rebound: input/rebound.c tests/native/trace.c
 $(NATIVE)/test_curve: mapping/curve.c
 $(NATIVE)/test_pass_timing: system/pass_timing.c
