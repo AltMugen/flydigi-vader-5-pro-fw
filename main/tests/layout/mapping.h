@@ -35,7 +35,6 @@ static inline void layout_mapping(void)
     OFFSET(MappingConfig, layer_count);
     OFFSET(MappingConfig, layers);
     OFFSET(MappingConfig, size);
-    OFFSET(MappingConfig, slot_count);
     OFFSET(MappingConfig, version);
     OFFSET(MappingLayer, actions);
     OFFSET(MappingLayer, activator_count);

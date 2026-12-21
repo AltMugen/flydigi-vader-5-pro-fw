@@ -292,7 +292,6 @@ static void read_header(MappingConfig *config, const CheckedMapping *mapping)
 {
     const XmulHeader *header = (const XmulHeader *)mapping->data;
     config->version = mapping->version;
-    config->slot_count = header->slot_count;
     config->double_ms = header->double_ms;
     config->layer_count = mapping->layer_count ? mapping->layer_count : 1;
     config->address = (uintptr_t)mapping->data;

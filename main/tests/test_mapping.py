@@ -415,8 +415,7 @@ def check_engine(fw):
     assert fw.cpu.mem_read(runtime + field("MappingRuntime.time"), 4) == bytes(4)
     def config_field(name, size):
         return int.from_bytes(fw.cpu.mem_read(config + field(f"MappingConfig.{name}"), size), "little")
-    assert (config_field("version", 4), config_field("slot_count", 1), config_field("double_ms", 2),
-            config_field("layer_count", 1)) == (5, 1, 200, 1)
+    assert (config_field("version", 4), config_field("double_ms", 2), config_field("layer_count", 1)) == (5, 200, 1)
     for data, size, expected in [(0, 20, 2), (BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
         assert fw.call(sym("engine_load"), data, size) == expected
     assert set(parts) == {(runtime, config, layer)}
@@ -1103,9 +1102,9 @@ def check_load_mapping(fw):
         assert load(data + bytes(2))
         assert curves == ([(BUFFER, len(data), len(data) + 2)] if version >= 6 else [])
         assert reset == [(runtime, config, 0, 0)]
-        # What the engine keeps of the header: options, hold_ms (310) and
-        # policy are not kept.
-        kept = [("version", "<I", version), ("slot_count", "<B", 1), ("double_ms", "<H", 420),
+        # What the engine keeps of the header: slot_count, which must be 1,
+        # options, hold_ms (310) and policy are not kept.
+        kept = [("version", "<I", version), ("double_ms", "<H", 420),
                 ("layer_count", "<B", 2), ("address", "<I", BUFFER), ("size", "<I", len(data)),
                 ("layers", "<4I", (BUFFER + 28, BUFFER + 28 + len(first), 0, 0))]
         for name, layout, value in kept:
@@ -1128,7 +1127,9 @@ def check_load_mapping(fw):
         assert fw.call(sym("select_layer"), config, layer, 0, limit=80000)
         assert read(layer + field("MappingLayer.activators"), 12) == bytes([5, 2]) + (b"\x02" + padded) * 2
         assert load(header + bytes(4))
-        assert read(config + field("MappingConfig.layer_count"), 28) == struct.pack("<B3xII16x", 1, BUFFER, 28)
+        assert [read(config + field(f"MappingConfig.{name}"), size)
+                for name, size in (("layer_count", 1), ("address", 4), ("size", 4), ("layers", 16))] == \
+            [b"\1", struct.pack("<I", BUFFER), struct.pack("<I", 28), bytes(16)]
         curves.clear()
         reset.clear()
 

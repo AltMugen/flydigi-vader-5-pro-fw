@@ -33,7 +33,6 @@ void engine_reset(void)
     mapping_engine.config.version = DEFAULT_VERSION;
     mapping_engine.config.double_ms = DEFAULT_DOUBLE_MS;
     mapping_engine.config.layer_count = 1;
-    mapping_engine.config.slot_count = 1;
     clear_layer(&mapping_engine.layer);
     mapping_engine.ready = true;
     reset_buttons(&mapping_engine.runtime, &mapping_engine.config);

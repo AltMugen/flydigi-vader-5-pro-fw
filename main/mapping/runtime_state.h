@@ -10,7 +10,6 @@
 
 typedef struct {
     uint32_t version;
-    uint8_t slot_count;
     uint16_t double_ms;
     uint8_t layer_count;
     uintptr_t address;
