@@ -119,8 +119,6 @@ MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t 
 {
     if (!mapping_engine.ready)
         return MAPPING_NOT_READY;
-    if (!input || !out)
-        return MAPPING_NO_DATA;
     if (!elapsed)
         return MAPPING_NO_TIME;
 
@@ -145,8 +143,6 @@ MappingStatus engine_load(const uint8_t *data, uint32_t size)
 {
     if (!mapping_engine.ready)
         return MAPPING_NOT_READY;
-    if (!data)
-        return MAPPING_NO_DATA;
     if (!size)
         return MAPPING_EMPTY;
     return load_mapping(&mapping_engine.runtime, &mapping_engine.config, &mapping_engine.layer,

@@ -13,11 +13,10 @@ typedef struct {
 } MappingVersion;
 
 /* Why the engine did not do what it was asked. The numbers are the factory
- * image's, which is why one is missing. */
+ * image's, which is why some are missing. */
 typedef enum {
     MAPPING_OK = 0,
     MAPPING_NOT_READY = 1, /* engine_init() has not run */
-    MAPPING_NO_DATA = 2,   /* a pointer is null */
     MAPPING_NO_TIME = 3,   /* no time has passed since the last sample */
     MAPPING_REFUSED = 5,   /* the loader found a fault in the payload */
     MAPPING_EMPTY = 6      /* the payload has no bytes */

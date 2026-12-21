@@ -58,7 +58,7 @@ void mapping_info(MappingInfo *info)
 
 static void mapping_reload(const MappingRequest *request)
 {
-    if (!request->record || request->size <= MAPPING_HEADER) {
+    if (request->size <= MAPPING_HEADER) {
         trace_log("mbx Mp RlFail null");
         return;
     }
@@ -115,8 +115,6 @@ bool mapping_clamps_stick(Side side)
 
 static void select_feedback(const FeedbackSources *sources, ChosenFeedback *out)
 {
-    if (!sources || !out)
-        return;
     if (sources->remote) {
         out->left = sources->remote_left;
         out->right = sources->remote_right;
@@ -195,8 +193,6 @@ static MappingInput mapping_input(const Controls *controls)
 
 MappingStatus mapping_apply(Controls *controls, uint16_t elapsed)
 {
-    if (!controls)
-        return MAPPING_NO_DATA;
     if (!elapsed)
         elapsed = 1;
 
@@ -229,7 +225,7 @@ void mapping_update(uint16_t elapsed, const CompanionInput *companion, Feedback 
                     Controls *controls)
 {
     mapping_drain();
-    if (!mapping.loaded || !controls)
+    if (!mapping.loaded)
         return;
     FeedbackSources sources = {feedback->left, feedback->right, companion->feedback.left,
                                companion->feedback.right, companion->feedback_enabled};

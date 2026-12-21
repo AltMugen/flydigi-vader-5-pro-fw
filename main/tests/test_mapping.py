@@ -37,10 +37,9 @@ def check_requests(fw):
     for count in (2, 5, 3, 4):
         for slot in range(count):
             fw.call(sym("mapping_enqueue"), slot, BUFFER + slot * field("MacroPlayer"), 10 + slot)
-        fw.call(sym("mapping_update"), 1, 0, 0, 0)
+        fw.call(sym("mapping_drain"))
         assert calls == [(BUFFER + slot * field("MacroPlayer") + 4, 6 + slot) for slot in range(min(4, count))]
         calls.clear()
-    fw.call(sym("mapping_enqueue"), 1, 0, 64)
     fw.call(sym("mapping_enqueue"), 2, BUFFER, 4)
     fw.call(sym("mapping_drain"))
     assert not calls
@@ -75,7 +74,6 @@ def check_frames(fw):
     fw.stub(sym("make_reports"), reports, 2)
     fw.cpu.mem_write(CONTROLS, struct.pack("<IBx4h", 0x12345678, 1, -32768, 32767, 50, -40))
     fw.cpu.mem_write(CONTROLS + field("Controls.gyro"), struct.pack("<6hB4B", 1, 2, 3, -4, -5, -6, 1, 10, 11, 12, 13))
-    assert fw.call(sym("mapping_apply"), 0, 7) == 2
     cases = [(value, 0) for value in range(1024)] + [(1023, 5)]
     for output, error in cases:
         travel = output & 255
@@ -416,7 +414,7 @@ def check_engine(fw):
     def config_field(name, size):
         return int.from_bytes(fw.cpu.mem_read(config + field(f"MappingConfig.{name}"), size), "little")
     assert (config_field("version", 4), config_field("double_ms", 2), config_field("layer_count", 1)) == (5, 200, 1)
-    for data, size, expected in [(0, 20, 2), (BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
+    for data, size, expected in [(BUFFER, 0, 6), (BUFFER, 23, 5), (BUFFER, 24, 0)]:
         assert fw.call(sym("engine_load"), data, size) == expected
     assert set(parts) == {(runtime, config, layer)}
     for keys in [0x123, 0x45000, 0x45001, 0]:
@@ -451,7 +449,6 @@ def check_engine_output(fw):
         return bytes(fw.cpu.mem_read(BUFFER + field("Controls.keyboard"), 14))
 
     fw.stub(sym("engine_step"), step, 3)
-    assert fw.call(apply, 0, 1) == 2
     status = 5
     controls[mapped:] = b"\xcc" * 32
     for bit in range(32):
@@ -502,7 +499,6 @@ def check_engine_step(fw):
     assert fw.call(step, frame, result, 1) == 1
     fw.call(sym("engine_init"), limit=200000)
     runtime, config, layer = engine_parts(fw)
-    assert fw.call(step, 0, result, 1) == fw.call(step, frame, 0, 1) == 2
     assert fw.call(step, frame, result, 0) == 3
 
     calls = []

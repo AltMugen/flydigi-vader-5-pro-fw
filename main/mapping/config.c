@@ -303,7 +303,7 @@ bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, 
                   uint32_t size)
 {
     CheckedMapping mapping;
-    if (!live || !data || !check_blob(data, size, &mapping))
+    if (!check_blob(data, size, &mapping))
         return false;
     return load_checked(rt, live, layer, &mapping);
 }
