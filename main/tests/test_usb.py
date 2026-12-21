@@ -176,7 +176,6 @@ def check_control(fw):
             write(fw, state, 6, 1)
             assert not fw.call(sym("usb_control_in"))
             assert read(fw, USB + 0x4c) == 0x80 | address
-            assert read(fw, sym("usb_state")) == 4
             for ep in range(8):
                 expected = 0x8f80 | ep if ep < count else 0xaf70
                 assert read(fw, USB + 4 * ep) == expected

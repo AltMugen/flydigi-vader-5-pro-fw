@@ -85,14 +85,14 @@ const UsbProperties hid_properties = {
 
 const UsbRequests hid_requests = {
     .get_configuration = usb_noop,
-    .set_configuration = hid_set_configuration,
+    .set_configuration = usb_noop,
     .get_interface = usb_noop,
     .set_interface = usb_noop,
     .get_status = usb_noop,
     .clear_feature = usb_noop,
     .set_endpoint_feature = usb_noop,
     .set_device_feature = usb_noop,
-    .set_address = hid_set_address,
+    .set_address = usb_noop,
 };
 
 const UsbDescriptor hid_device = {device_descriptor, sizeof device_descriptor};

@@ -7,25 +7,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* How far the host has brought the device up. The values are the factory
- * image's. */
-typedef enum { USB_DETACHED = 0, USB_ATTACHED = 1, USB_ADDRESSED = 4, USB_CONFIGURED = 5 } UsbState;
-
-/* Set on a bus reset and when the host assigns an address or a configuration.
- * The firmware does not read it. */
-static volatile UsbState usb_state;
-
-void hid_set_configuration(void)
-{
-    if (usb_device()->configuration)
-        usb_state = USB_CONFIGURED;
-}
-
-void hid_set_address(void)
-{
-    usb_state = USB_ADDRESSED;
-}
-
 void hid_status_out(void) {}
 
 UsbResult hid_data_setup(uint8_t request)
@@ -65,7 +46,6 @@ void hid_init(void)
     usb_configure(0);
     usb_power_on();
     usb_enable_interrupts();
-    usb_state = USB_DETACHED;
 }
 
 void hid_reset(void)
@@ -81,5 +61,4 @@ void hid_reset(void)
     usb_clear_kind(0);
     usb_rx_valid(0);
     usb_address(0);
-    usb_state = USB_ATTACHED;
 }
