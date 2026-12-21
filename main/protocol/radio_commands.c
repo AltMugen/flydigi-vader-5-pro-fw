@@ -133,8 +133,13 @@ static void reset(const uint8_t *data, uint8_t size)
         request_reset(RESET_PROFILES);
 }
 
-static void store_version(const uint8_t *data)
+/* A report shorter than VersionReport is turned down. */
+static void store_version(const uint8_t *data, uint8_t size)
 {
+    if (size < sizeof(VersionReport)) {
+        trace_log("0x00 ERR plen%u", size);
+        return;
+    }
     const VersionReport *report = (const VersionReport *)data;
     if (report->kind == 1) {
         radio.version[0] = report->version[0];
@@ -142,8 +147,13 @@ static void store_version(const uint8_t *data)
     }
 }
 
-static void set_link_flags(const uint8_t *data)
+/* An empty payload is turned down and not counted. */
+static void set_link_flags(const uint8_t *data, uint8_t size)
 {
+    if (!size) {
+        trace_log("0x04 ERR plen%u", size);
+        return;
+    }
     if (++radio.flag_commands < FLAG_COMMANDS)
         return;
     uint8_t old = radio.link_flags;
@@ -209,10 +219,10 @@ void output_command(uint8_t command, const uint8_t *data, uint8_t size)
 {
     switch (command) {
         case RADIO_CMD_VERSION:
-            store_version(data);
+            store_version(data, size);
             break;
         case RADIO_CMD_LINK_FLAGS:
-            set_link_flags(data);
+            set_link_flags(data, size);
             break;
         case RADIO_CMD_MODE:
             set_mode(data, size);

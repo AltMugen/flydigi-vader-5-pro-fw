@@ -15,7 +15,8 @@ import struct
 
 from unicorn.arm_const import UC_ARM_REG_SP
 
-from harness import BUFFER, Comparison, Fault, Pair, exchange, generator, payloads, request, runs
+from harness import (BUFFER, Comparison, Fault, Pair, exchange, generator, parse_divergences,
+                     payloads, request, runs)
 import symbols
 
 # test_diff_radio.py
@@ -28,8 +29,34 @@ symbols.RENAMED.update({
     "write_queue_flush": "flush_changes",
 })
 
-# Divergences found here, in the form of divergences.md, waiting for wave 3.
-PENDING = {}
+# Divergences this image makes on purpose, in the form of divergences.md, for
+# the coordinator to move there.
+RECORDED = r"""
+### DV-radio-1: a short RADIO_CMD_VERSION is traced and turned down
+
+- Cases: `command:dry=(True|False),slot=\d:00/(?P<size>[012])/[0-9a-f]*`
+- Reference: `\(None \(\) None \(\) \(\)\)`
+- Image: `\(None \(\(trace 0x00 ERR plen%u {size}\)\) None \(\) \(\)\)`
+- Commit: `pending`
+- Why: The factory image reads the three bytes of the report whatever the size, so a short one takes its kind and version from the bytes after the payload (Д2). This image turns a report shorter than three bytes down and traces its size, as RADIO_CMD_TRIGGER_TYPE does. Nothing reads the version, so the trace line is all that differs.
+
+### DV-radio-2: an empty RADIO_CMD_LINK_FLAGS is traced and turned down
+
+- Cases: `command:dry=(True|False),slot=\d:04/0/[0-9a-f]*`
+- Reference: `\(None \(\) None \(\) \(\)\)`
+- Image: `\(None \(\(trace 0x04 ERR plen%u 0\)\) None \(\) \(\)\)`
+- Commit: `pending`
+- Why: The factory image counts an empty payload and, on the 50th, takes the byte after it as the flags (Д2). This image traces it and neither counts nor reads it.
+
+### DV-radio-3: runs of RADIO_CMD_LINK_FLAGS with empty payloads
+
+- Cases: `flags:(?=.*/0).*`
+- Reference: `\((\(\d+ None \(\(status_flags [01]\)\)\) ?)*\)`
+- Image: `\((\(\d+ None \(\((trace 0x04 ERR plen%u 0|status_flags [01])\)\)\) ?)*\)`
+- Commit: `pending`
+- Why: As DV-radio-2, over a run: in this image an empty payload is traced and does not count towards the 50th, so the flags are looked at later in the run and never taken from the byte after an empty payload. The rule takes runs with at least one empty payload, and answers made only of these traces and status flags.
+"""
+RECORDED_CASES, RECORDED_FAMILIES = parse_divergences(RECORDED)
 
 VERSION, LINK_FLAGS, MODE, SLOT, SLEEP_MINUTES, GRIP_LEVEL, TRIGGER_TYPE, RESET = (
     0x00, 0x04, 0x31, 0x32, 0x33, 0x34, 0x35, 0x3f)
@@ -247,8 +274,9 @@ def check_dry_sequences(pair, comparison, watch):
 
 def check_link_flags(pair, comparison, watch):
     """Runs of RADIO_CMD_LINK_FLAGS across the 50th: only every 50th is
-    looked at, and only a change is passed on. An empty payload is read all
-    the same (Д2), so the byte after it decides."""
+    looked at, and only a change is passed on. The reference reads an empty
+    payload all the same (Д2), so the byte after it decides; this image turns
+    it down, see RECORDED."""
     rng = generator("link flags")
     cases = []
     for flags in (0, 1, 2, 0x80, 0xff):
@@ -387,7 +415,8 @@ if __name__ == "__main__":
     pair = Pair()
     watch = Watch(pair)
     comparison = Comparison("Radio")
-    comparison.divergences.update(PENDING)
+    comparison.divergences.update(RECORDED_CASES)
+    comparison.families.extend(RECORDED_FAMILIES)
     check_each_command(pair, comparison, watch)
     check_unknown(pair, comparison, watch)
     check_pairing(pair, comparison, watch)

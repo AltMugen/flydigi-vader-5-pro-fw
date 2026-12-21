@@ -490,10 +490,16 @@ static void check_link_flags(void)
     assert(seen.status_flags == 1 && !seen.flags);
     set_dry_run(false);
 
-    /* Д2: changes in FIX-PRO, wave 3. An empty payload is read all the same:
-     * data[0] counts as the flags. */
+    /* An empty payload is traced and turned down, and does not count towards
+     * the 50th: data[0] is not read. */
     forget();
     send_flags(50, 7, 0);
+    assert(seen.traces == 50 && traced("0x04 ERR plen0"));
+    expect_nothing();
+    send_flags(49, 7, 1);
+    send_flags(20, 7, 0);
+    assert(!seen.status_flags);
+    send_flags(1, 7, 1);
     assert(seen.status_flags == 1 && seen.flags);
     assert(!seen.global_updates && !seen.trigger_types && !seen.signal_pairing);
     Change change;
@@ -501,23 +507,30 @@ static void check_link_flags(void)
     puts("Radio link flag commands passed");
 }
 
-/* RADIO_CMD_VERSION keeps a version that nothing reads, so all that shows is
- * that it does nothing else. */
+/* RADIO_CMD_VERSION keeps a version that nothing reads, so what shows is that
+ * a whole report does nothing else and a short one is traced and turned
+ * down. */
 static void check_version(void)
 {
     change_queue_init();
     set_dry_run(false);
     forget();
-    uint8_t data[] = {1, 7, 2};
+    uint8_t data[] = {1, 7, 2, 0xee};
+    send(RADIO_CMD_VERSION, data, 3);
     send(RADIO_CMD_VERSION, data, sizeof data);
     data[0] = 0;
-    send(RADIO_CMD_VERSION, data, sizeof data);
-    /* Д2: changes in FIX-PRO, wave 3. A short or empty payload is read as if
-     * it had three bytes, which this one has. */
-    send(RADIO_CMD_VERSION, data, 0);
-    send(RADIO_CMD_VERSION, data, 1);
+    send(RADIO_CMD_VERSION, data, 3);
     assert(!seen.traces);
     expect_nothing();
+
+    for (uint8_t size = 0; size < 3; ++size) {
+        forget();
+        send(RADIO_CMD_VERSION, data, size);
+        char line[64];
+        snprintf(line, sizeof line, "0x00 ERR plen%u", size);
+        assert(seen.traces == 1 && traced(line));
+        expect_nothing();
+    }
     puts("Radio version reports passed");
 }
 
