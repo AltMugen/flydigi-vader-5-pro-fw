@@ -1,100 +1,13 @@
 #include "base/frame.h"
-#include "mapping/layer.h"
-#include "mapping/runtime.h"
 
 static inline void layout_mapping(void)
 {
-    OFFSET(ActionQueue, count);
-    SIZE(Activator);
-    SIZE(ButtonState);
-    OFFSET(ButtonState, down);
-    OFFSET(ButtonState, edge);
-    OFFSET(ButtonState, gesture);
-    OFFSET(ButtonState, latched);
+    /* The controller's state that a whole profile is run on. The scheduler
+     * hands it to mapping_update(), and these are its groups. */
     SIZE(Controls);
-    OFFSET(Controls, axes_valid);
-    OFFSET(Controls, gyro);
-    OFFSET(Controls, imu_valid);
     OFFSET(Controls, keyboard);
-    OFFSET(Controls, left);
-    OFFSET(Controls, lt);
     OFFSET(Controls, mapped);
-    OFFSET(Controls, mapped.left);
     OFFSET(Controls, sticks);
-    OFFSET(Inputs, companion.feedback);
-    OFFSET(Inputs, controls);
+    /* The feedback the engine leaves, which test_haptics.py plays. */
     OFFSET(Inputs, feedback);
-    OFFSET(Inputs, feedback.active);
-    OFFSET(Inputs, feedback.left);
-    SIZE(MacroPlayer);
-    OFFSET(MacroPlayer, active);
-    OFFSET(MacroPlayer, held);
-    OFFSET(MacroPlayer, owners);
-    OFFSET(MappingConfig, address);
-    OFFSET(MappingConfig, double_ms);
-    OFFSET(MappingConfig, layer_count);
-    OFFSET(MappingConfig, layers);
-    OFFSET(MappingConfig, size);
-    OFFSET(MappingConfig, version);
-    OFFSET(MappingLayer, actions);
-    OFFSET(MappingLayer, activator_count);
-    OFFSET(MappingLayer, activators);
-    OFFSET(MappingLayer, consumed);
-    OFFSET(MappingLayer, features);
-    OFFSET(MappingLayer, keys);
-    OFFSET(MappingLayer, macro_count);
-    OFFSET(MappingLayer, macro_index);
-    OFFSET(MappingLayer, macros);
-    OFFSET(MappingLayer, mapped);
-    OFFSET(MappingLayer, shift_key);
-    OFFSET(MappingLayer, sticks);
-    OFFSET(MappingLayer, triggers);
-    SIZE(MappingLayer);
-    SIZE(StickZones);
-    SIZE(TriggerZones);
-    SIZE(FrameResult);
-    OFFSET(FrameResult, extra);
-    OFFSET(FrameResult, extra.has_keyboard);
-    OFFSET(FrameResult, extra.keyboard);
-    OFFSET(FrameResult, extra.media);
-    OFFSET(FrameResult, lt);
-    SIZE(HeldOutputs);
-    OFFSET(HeldOutputs, analog);
-    OFFSET(HeldOutputs, analog.left_trigger);
-    OFFSET(HeldOutputs, analog.motion);
-    OFFSET(HeldOutputs, analog.scroll);
-    OFFSET(HeldOutputs, force_left);
-    OFFSET(HeldOutputs, force_lt);
-    OFFSET(HeldOutputs, has_analog);
-    OFFSET(HeldOutputs, has_keyboard);
-    OFFSET(HeldOutputs, has_media);
-    OFFSET(HeldOutputs, has_mouse);
-    OFFSET(HeldOutputs, keyboard);
-    OFFSET(HeldOutputs, keyboard.count);
-    OFFSET(HeldOutputs, media);
-    OFFSET(MappingRuntime, buttons);
-    OFFSET(MappingRuntime, events);
-    OFFSET(MappingRuntime, events.count);
-    OFFSET(MappingRuntime, held);
-    OFFSET(MappingRuntime, holds);
-    OFFSET(MappingRuntime, keys[0].down);
-    OFFSET(MappingRuntime, mouse_x);
-    OFFSET(MappingRuntime, pending);
-    OFFSET(MappingRuntime, players);
-    OFFSET(MappingRuntime, players[0].active);
-    OFFSET(MappingRuntime, players[0].held);
-    OFFSET(MappingRuntime, players[0].stopping);
-    OFFSET(MappingRuntime, players[1].held);
-    OFFSET(MappingRuntime, outputs);
-    OFFSET(MappingRuntime, outputs.analog.move_x);
-    OFFSET(MappingRuntime, outputs.has_analog);
-    OFFSET(MappingRuntime, outputs.has_keyboard);
-    OFFSET(MappingRuntime, time);
-    OFFSET(MappingRuntime, trigger_down);
-    OFFSET(MappingRuntime, turbo[0].owners);
-    OFFSET(MappingRuntime, turbo[0].phase);
-    OFFSET(MappingRuntime, turbo[1].phase);
-    OFFSET(MappingRuntime, zones.stick_active);
-    OFFSET(MappingRuntime, zones.trigger_active);
-    SIZE(MappingRuntime);
 }

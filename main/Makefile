@@ -148,10 +148,22 @@ $(NATIVE)/test_indication: display/indication.c display/policy.c display/dock_st
 MAPPING_ALONE := $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
                  tests/native/trace.c
 $(NATIVE)/test_mapping $(NATIVE)/test_xmul $(NATIVE)/test_convert: $(MAPPING_ALONE)
-$(NATIVE)/test_axis_curves: $(MAPPING_ALONE)
-# It notes what the loaders and transform_axes() are given.
+$(NATIVE)/test_mapping_frame $(NATIVE)/test_mapping_load $(NATIVE)/test_engine_stages: $(MAPPING_ALONE)
+$(NATIVE)/test_bindings $(NATIVE)/test_zones $(NATIVE)/test_axis_curves: $(MAPPING_ALONE)
+# Four of them answer in place of a neighbour of the module they test, or note
+# what it is given.
+$(NATIVE)/test_mapping_frame: override HOSTFLAGS += -Wl,--wrap=engine_step,--wrap=engine_load
+$(NATIVE)/test_mapping_load: override HOSTFLAGS += \
+    -Wl,--wrap=load_curves,--wrap=reset_actions,--wrap=select_layer
 $(NATIVE)/test_axis_curves: override HOSTFLAGS += \
     -Wl,--wrap=index_curves,--wrap=transform_axes,--wrap=tilt_configure
+$(NATIVE)/test_engine_stages: override HOSTFLAGS += \
+    -Wl,--wrap=load_mapping,--wrap=clear_layer,--wrap=curves_init \
+    -Wl,--wrap=sample_keys,--wrap=process_curves,--wrap=process_actions \
+    -Wl,--wrap=tilt_apply,--wrap=tilt_mapped,--wrap=mask_axes,--wrap=merge_actions \
+    -Wl,--wrap=update_buttons,--wrap=update_zones,--wrap=execute_mappings \
+    -Wl,--wrap=run_events,--wrap=clear_events,--wrap=clear_layer_events \
+    -Wl,--wrap=switch_layer,--wrap=run_macros,--wrap=run_turbo
 # usb/ takes register and flash addresses as 32-bit integers, which are
 # pointers of another size here, and its headers are the peripheral library's.
 $(NATIVE)/test_usb_image $(NATIVE)/test_usb_requests: override HOSTFLAGS += \
