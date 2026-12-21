@@ -140,7 +140,8 @@ check-all: check-both check-main
 # name such as python3 stays as it is. The plus signs pass make's jobs on.
 full_path = $(if $(findstring /,$(1)),$(abspath $(1)),$(1))
 MAIN_MAKE = $(MAKE) -C main OUT="$(abspath $(OUT))/main" F5_TOOLS="$(abspath $(F5_TOOLS))" \
-            PYTHON="$(call full_path,$(PYTHON))" HOSTCC="$(HOSTCC)" CLANG_TIDY="$(CLANG_TIDY)"
+            PYTHON="$(call full_path,$(PYTHON))" HOSTCC="$(HOSTCC)" CLANG_TIDY="$(CLANG_TIDY)" \
+            DYNAMIC_LIGHTING="$(DYNAMIC_LIGHTING)"
 main:
 	+$(MAIN_MAKE) all
 

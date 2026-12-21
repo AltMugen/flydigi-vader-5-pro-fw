@@ -1,5 +1,8 @@
 #include "protocol/profile_upload.h"
 #include "base/crc.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include "system/live_records.h"
 #include <string.h>
 
@@ -18,8 +21,18 @@ static bool fail(void)
 
 bool profile_upload_begin(CurrentRecord kind, BlockDigest expected)
 {
-    if ((kind != CURRENT_LIGHTING && kind != CURRENT_MAPPING) || !expected.size ||
-        expected.size > sizeof(upload.data))
+    bool supported = kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING;
+#ifdef F5_DYNAMIC_LIGHTING
+    supported = supported || kind == CURRENT_DYNAMIC_LIGHTING ||
+                kind == CURRENT_DYNAMIC_REACTIONS ||
+                (kind == CURRENT_ANIMATION && expected.size == ANIMATION_RECORD_SIZE);
+    if (kind == CURRENT_DYNAMIC_LIGHTING && expected.size != dynamic_lighting_encoded_size())
+        return fail();
+    if (kind == CURRENT_DYNAMIC_REACTIONS &&
+        expected.size != dynamic_lighting_reactions_encoded_size())
+        return fail();
+#endif
+    if (!supported || !expected.size || expected.size > sizeof(upload.data))
         return fail();
     upload.mode = UPLOAD_FULL;
     upload.kind = kind;

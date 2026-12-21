@@ -41,6 +41,22 @@ EF_MODULES := easyflash ef_env ef_utils
 MODULES := $(basename $(SOURCES)) $(addprefix spl/,$(SPL_MODULES)) \
            $(addprefix easyflash/,$(EF_MODULES))
 OBJECTS := $(addprefix $(OUT)/,$(MODULES:=.o))
+# Custom lighting requires an explicit build flag.
+DYNAMIC_LIGHTING ?= 0
+ifeq ($(filter 1 yes true,$(DYNAMIC_LIGHTING)),)
+else
+CFLAGS += -DF5_DYNAMIC_LIGHTING=1 -I../prototype/lighting
+OBJECTS += $(OUT)/dynamic_lighting/lighting.o
+endif
+# Rebuild when changing features in the same OUT directory, including
+# when returning to the default image after an experimental build.
+FEATURES := $(OUT)/features
+$(FEATURES): FORCE
+	@mkdir -p $(@D)
+	@echo "lighting=$(DYNAMIC_LIGHTING)" > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+$(OBJECTS): $(FEATURES)
+.DEFAULT_GOAL := all
 ELF := $(OUT)/main.elf
 BIN := $(OUT)/main.bin
 
@@ -82,6 +98,12 @@ WARNINGS := -Wextra -Wmissing-prototypes -Wno-unused-parameter -Werror
 $(OUT)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
+
+$(OUT)/dynamic_lighting/lighting.o: ../prototype/lighting/lighting.c Makefile | $(OUT)/dynamic_lighting
+	$(CC) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
+
+$(OUT)/dynamic_lighting:
+	@mkdir -p $@
 
 $(OUT)/%.o: %.S Makefile
 	@mkdir -p $(@D)
@@ -175,6 +197,8 @@ $(NATIVE)/test_usb_image: usb/image.c usb/regions.c tests/native/usb_board.c
 $(NATIVE)/test_usb_requests: override HOSTFLAGS += -Wl,--wrap=hid_data_setup
 $(NATIVE)/test_usb_requests: usb/control.c usb/standard.c usb/io.c usb/hid.c usb/reports.c usb/features.c \
                              usb/descriptors.c usb/image.c usb/regions.c tests/native/usb_board.c
+$(NATIVE)/test_dynamic_lighting: system/dynamic_lighting.c ../prototype/lighting/lighting.c
+$(NATIVE)/test_dynamic_lighting: override HOSTFLAGS += -DF5_DYNAMIC_LIGHTING=1 -I../prototype/lighting
 $(NATIVE)/test_%: tests/native/test_%.c FORCE
 	@mkdir -p $(@D)
 	@$(HOSTCC) $(HOSTFLAGS) -I. $(filter %.c,$^) -lm -o $@

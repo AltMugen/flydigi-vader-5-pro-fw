@@ -74,5 +74,8 @@ void mute_output(bool muted);
 void override_indication(DisplayMode mode);
 void clear_indication(void);
 void test_color(uint8_t color);
+/* True when the profile animation (or the optional dynamic lighting effect)
+ * is allowed to drive the lights now. */
+bool indication_profile_lighting_active(void);
 
 #endif

@@ -273,8 +273,8 @@ static unsigned steady_duty(unsigned level)
 }
 
 /* From rest, a step for the grips' rumble levels l and r at the same travel
- * on both triggers, repeated: each trigger takes its own level, the other
- * one's when its own is 0, and 100 more for its first three steps. */
+ * on both triggers, repeated: each trigger takes its own level
+ * and 100 more for its first three steps. */
 static void expect_duty(uint8_t l, uint8_t r, uint8_t travel, unsigned steps)
 {
     const uint8_t rest[SIDES] = {0, 0}, level[SIDES] = {l, r}, at[SIDES] = {travel, travel};
@@ -283,7 +283,7 @@ static void expect_duty(uint8_t l, uint8_t r, uint8_t travel, unsigned steps)
     for (unsigned step = 0; step < steps; ++step) {
         triggers_update(level, at, out);
         for (Side side = LEFT; side < SIDES; ++side) {
-            uint8_t own = level[side] ? level[side] : level[!side];
+            uint8_t own = level[side];
             unsigned want = travel < WAVE_THRESHOLD ? 0 : steady_duty(own);
             if (want && step < 3)
                 want = want + 100 > 255 ? 255 : want + 100;

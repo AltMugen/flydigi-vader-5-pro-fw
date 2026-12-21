@@ -9,6 +9,9 @@
 #include "protocol/link_monitor.h"
 #include "system/companion_power.h"
 #include "system/device.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
@@ -161,6 +164,11 @@ bool send_colors(const void *data, uint16_t length)
     return true;
 }
 
+bool display_upload_pending(void)
+{
+    return upload.animation_pending || upload.colors_pending;
+}
+
 static bool take_output(Inputs *inputs, CompanionOutput *output)
 {
     bool ready = inputs->output_ready;
@@ -221,12 +229,22 @@ static bool process_uploads(void)
     poll_shutdown();
     if (upload.animation_pending) {
         upload.animation_pending = false;
-        finish_upload(upload_animation(upload.animation, upload.animation_size));
+        bool ok = upload_animation(upload.animation, upload.animation_size);
+#ifdef F5_DYNAMIC_LIGHTING
+        if (!ok)
+            dynamic_lighting_invalidate();
+#endif
+        finish_upload(ok);
         return true;
     }
     if (upload.colors_pending) {
         upload.colors_pending = false;
-        finish_upload(upload_colors(upload.colors, upload.colors_size));
+        bool ok = upload_colors(upload.colors, upload.colors_size);
+#ifdef F5_DYNAMIC_LIGHTING
+        if (!ok)
+            dynamic_lighting_invalidate();
+#endif
+        finish_upload(ok);
         return true;
     }
     return false;
@@ -238,7 +256,19 @@ RAM_CODE void display_poll(Inputs *inputs)
     CompanionInput *input = inputs ? &inputs->companion : NULL;
     update_feedback(input, (CompanionFeedback){0});
 
-    if (board_pairing_service() || process_uploads()) {
+    bool pairing = board_pairing_service();
+#ifdef F5_DYNAMIC_LIGHTING
+    /* Keep the button sample even on a two-chunk RGB pass. Long animation
+     * transfers, pairing, and factory uploads keep their original ordering. */
+    if (!pairing && input && upload.colors_pending && !upload.animation_pending &&
+        dynamic_lighting_streaming() && upload.colors_size == 30) {
+        update_display(false);
+        input->valid = exchange_input(inputs);
+        process_uploads();
+        return;
+    }
+#endif
+    if (pairing || process_uploads()) {
         if (input)
             input->valid = 0;
         return;

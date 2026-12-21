@@ -10,6 +10,9 @@
 #include "lighting/decode.h"
 #include "profile/live_lighting.h"
 #include "system/status.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include <stdbool.h>
 #include <string.h>
 
@@ -34,6 +37,15 @@ static void set_indication(bool charging, IndicationMode mode)
     indication.charging = charging;
 }
 
+bool indication_profile_lighting_active(void)
+{
+    const DeviceStatus *state = device_status();
+    bool active = policy_profile_active(state) && !policy_dock_lights(indication.mode) &&
+                  !indication.override.active && !indication.transition.active;
+    return active && !indication.transition.pending && !indication.muted && !indication.calibration &&
+           !indication.test.pending && !indication.refresh.pending;
+}
+
 static RAM_CODE void update_animation(void)
 {
     const DeviceStatus *state = device_status();
@@ -43,6 +55,12 @@ static RAM_CODE void update_animation(void)
         indication.animation.loaded = false;
         return;
     }
+#ifdef F5_DYNAMIC_LIGHTING
+    if (dynamic_lighting_enabled()) {
+        indication.animation.loaded = false;
+        return;
+    }
+#endif
     if (!indication.animation.reload && indication.animation.loaded)
         return;
     indication.animation.reload = false;
@@ -197,7 +215,15 @@ static void apply_display_choice(void)
         set_display(DISPLAY_TRANSITION);
         return;
     }
-    set_display(choose_display(indication.mode, device_status()));
+    DisplayMode mode = choose_display(indication.mode, device_status());
+#ifdef F5_DYNAMIC_LIGHTING
+    /* Direct RGB uses the same display plane as dock colours. Keep the
+     * transport, power state, indicators and actual dock policy unchanged. */
+    if (mode == DISPLAY_PROFILE && dynamic_lighting_streaming() &&
+        indication_profile_lighting_active())
+        mode = DISPLAY_DOCK;
+#endif
+    set_display(mode);
 }
 
 static void send_test_colors(void)
