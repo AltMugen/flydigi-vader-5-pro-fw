@@ -234,7 +234,7 @@ int8_t mouse_delta(int16_t *sum, int8_t delta)
 
 void hold_button(MappingRuntime *rt, uint8_t button)
 {
-    if (!rt || button >= KEY_COUNT)
+    if (button >= KEY_COUNT)
         return;
     if (rt->holds[button] < UINT8_MAX) {
         ++rt->holds[button];
@@ -244,7 +244,7 @@ void hold_button(MappingRuntime *rt, uint8_t button)
 
 void release_button(MappingRuntime *rt, uint8_t button)
 {
-    if (!rt || button >= KEY_COUNT || !rt->holds[button])
+    if (button >= KEY_COUNT || !rt->holds[button])
         return;
     if (!--rt->holds[button])
         rt->held &= ~(1u << button);
@@ -252,8 +252,6 @@ void release_button(MappingRuntime *rt, uint8_t button)
 
 void clear_buttons(MappingRuntime *rt)
 {
-    if (rt) {
-        memset(rt->holds, 0, sizeof rt->holds);
-        rt->held = 0;
-    }
+    memset(rt->holds, 0, sizeof rt->holds);
+    rt->held = 0;
 }

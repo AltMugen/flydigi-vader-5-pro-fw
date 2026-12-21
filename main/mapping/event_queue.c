@@ -25,13 +25,12 @@ void compact_events(ActionQueue *queue)
 
 void events_init(ActionQueue *queue)
 {
-    if (queue)
-        memset(queue, 0, sizeof *queue);
+    memset(queue, 0, sizeof *queue);
 }
 
 bool add_event(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source)
 {
-    if (!queue || queue->count >= MAX_EVENTS)
+    if (queue->count >= MAX_EVENTS)
         return false;
     ActionEvent *event = &queue->items[queue->count];
     event->type = type;
@@ -44,7 +43,7 @@ bool add_event(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source)
 
 bool append_event(ActionQueue *queue, const ActionEvent *event)
 {
-    if (!queue || !event || queue->count >= MAX_EVENTS)
+    if (queue->count >= MAX_EVENTS)
         return false;
     queue->items[queue->count] = *event;
     ++queue->count;
@@ -53,13 +52,12 @@ bool append_event(ActionQueue *queue, const ActionEvent *event)
 
 void clear_events(ActionQueue *queue)
 {
-    if (queue)
-        queue->count = 0;
+    queue->count = 0;
 }
 
 bool schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t source, uint16_t delay)
 {
-    if (!queue || queue->count >= MAX_EVENTS)
+    if (queue->count >= MAX_EVENTS)
         return false;
     ActionEvent *event = &queue->items[queue->count];
     event->type = type;
@@ -74,8 +72,6 @@ bool schedule_action(ActionQueue *queue, uint8_t type, uint8_t code, uint8_t sou
 
 void clear_layer_events(ActionQueue *queue)
 {
-    if (!queue)
-        return;
     uint8_t used = 0;
     for (uint8_t i = 0; i < queue->count; ++i) {
         if (queue->items[i].type == EVENT_SHIFT || queue->items[i].type == EVENT_LAYER)
@@ -123,8 +119,6 @@ static void end_action(MappingRuntime *rt, const ActionEvent *event)
 void run_events(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                 FrameResult *out, uint32_t elapsed)
 {
-    if (!rt)
-        return;
     ActionQueue *queue = &rt->events;
     for (uint8_t i = 0; i < queue->count; ++i) {
         ActionEvent *event = &queue->items[i];

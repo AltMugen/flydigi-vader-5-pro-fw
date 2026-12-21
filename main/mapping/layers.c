@@ -18,7 +18,7 @@ typedef enum { LAYER_HELD = 1, LAYER_TOGGLE = 2 } LayerMode;
 static bool change_layer(MappingRuntime *rt, const MappingConfig *config, MappingLayer *layer,
                          uint8_t id, uint8_t source, bool held)
 {
-    if (!config || !rt || id >= 4)
+    if (id >= 4)
         return false;
     if (layer->id == id)
         return true;
@@ -36,13 +36,12 @@ static bool change_layer(MappingRuntime *rt, const MappingConfig *config, Mappin
 void reset_actions(MappingRuntime *rt, const MappingConfig *config, FrameResult *out,
                    bool keep_down)
 {
-    if (!config || !rt)
-        return;
     tilt_reset();
     reset_zones(&rt->zones);
     reset_macros(rt, config);
     clear_turbo(rt);
     clear_buttons(rt);
+    /* NULL from the loader, which runs between frames. */
     if (out)
         clear_outputs(&out->extra);
     clear_outputs(&rt->outputs);

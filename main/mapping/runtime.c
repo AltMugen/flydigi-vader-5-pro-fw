@@ -19,8 +19,6 @@ static inline bool trigger_down(uint16_t value, bool *down)
 
 bool button_down(MappingRuntime *rt, const MappingInput *input, uint8_t key)
 {
-    if (!input)
-        return false;
     if (key < DIGITAL_KEYS)
         return (input->buttons >> key) & 1;
     if (key == PAD_LT)
@@ -32,8 +30,6 @@ bool button_down(MappingRuntime *rt, const MappingInput *input, uint8_t key)
 
 uint32_t button_mask(MappingRuntime *rt, const MappingInput *input)
 {
-    if (!input)
-        return 0;
     uint32_t mask = input->buttons & ((1u << DIGITAL_KEYS) - 1);
     if (trigger_down(input->lt, &rt->trigger_down[LEFT]))
         mask |= 1u << PAD_LT;
@@ -44,8 +40,6 @@ uint32_t button_mask(MappingRuntime *rt, const MappingInput *input)
 
 void runtime_clear(MappingRuntime *rt)
 {
-    if (!rt)
-        return;
     memset(rt, 0, sizeof *rt);
     events_init(&rt->events);
     init_zones(&rt->zones);
@@ -54,8 +48,7 @@ void runtime_clear(MappingRuntime *rt)
 
 void runtime_init(MappingRuntime *rt)
 {
-    if (rt)
-        runtime_clear(rt);
+    runtime_clear(rt);
 }
 
 void runtime_reset(MappingRuntime *rt)
@@ -79,8 +72,6 @@ void runtime_reset(MappingRuntime *rt)
 
 void clear_outputs(HeldOutputs *outputs)
 {
-    if (!outputs)
-        return;
     outputs->has_keyboard = false;
     outputs->has_mouse = false;
     outputs->has_media = false;

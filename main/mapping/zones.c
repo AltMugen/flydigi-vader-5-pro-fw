@@ -7,14 +7,12 @@
 
 void init_zones(ZoneState *zones)
 {
-    if (zones)
-        memset(zones, 0, sizeof *zones);
+    memset(zones, 0, sizeof *zones);
 }
 
 void reset_zones(ZoneState *zones)
 {
-    if (zones)
-        memset(zones, 0, sizeof *zones);
+    memset(zones, 0, sizeof *zones);
 }
 
 /* Triggers are on the 10-bit scale of FrameResult, the stick radius is 0..255. */
@@ -195,23 +193,21 @@ static void update_stick_zones(MappingRuntime *rt, const MappingConfig *config,
 void update_zones(MappingRuntime *rt, const MappingConfig *config, const MappingLayer *layer,
                   const MappingInput *input, FrameResult *out, uint32_t elapsed)
 {
-    if (rt && out) {
-        ZoneState *state = &rt->zones;
-        /* Snapshot the axes before the first action can modify them. */
-        uint16_t triggers[SIDES] = {out->lt, out->rt};
-        int16_t sticks[STICK_AXES];
-        memcpy(sticks, out->sticks, sizeof sticks);
+    ZoneState *state = &rt->zones;
+    /* Snapshot the axes before the first action can modify them. */
+    uint16_t triggers[SIDES] = {out->lt, out->rt};
+    int16_t sticks[STICK_AXES];
+    memcpy(sticks, out->sticks, sizeof sticks);
 
-        for (Side side = LEFT; side < SIDES; ++side) {
-            const TriggerZones *zones = &layer->triggers[side];
-            if (zones->enabled && zones->count &&
-                needs_trigger(triggers[side], &state->trigger_active[side]))
-                update_trigger_zones(rt, config, zones, side, triggers[side]);
-        }
-        for (Side side = LEFT; side < SIDES; ++side) {
-            const StickZones *zones = &layer->sticks[side];
-            if (zones->enabled && zones->count)
-                update_stick_zones(rt, config, zones, side, sticks[2 * side], sticks[2 * side + 1]);
-        }
+    for (Side side = LEFT; side < SIDES; ++side) {
+        const TriggerZones *zones = &layer->triggers[side];
+        if (zones->enabled && zones->count &&
+            needs_trigger(triggers[side], &state->trigger_active[side]))
+            update_trigger_zones(rt, config, zones, side, triggers[side]);
+    }
+    for (Side side = LEFT; side < SIDES; ++side) {
+        const StickZones *zones = &layer->sticks[side];
+        if (zones->enabled && zones->count)
+            update_stick_zones(rt, config, zones, side, sticks[2 * side], sticks[2 * side + 1]);
     }
 }

@@ -81,9 +81,6 @@ static inline void add_motion(HeldOutputs *extra)
 
 RAM_CODE void merge_actions(MappingRuntime *rt, const MappingLayer *layer, FrameResult *out)
 {
-    if (!rt || !out)
-        return;
-
     const HeldOutputs *held = &rt->outputs;
     HeldOutputs *extra = &out->extra;
     bool extended = (layer->actions & EXTENDED_ACTIONS) && has_output(held);
