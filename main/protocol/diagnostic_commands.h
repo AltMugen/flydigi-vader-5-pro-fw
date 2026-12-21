@@ -1,6 +1,7 @@
 #ifndef MAIN_DIAGNOSTIC_COMMANDS_H
 #define MAIN_DIAGNOSTIC_COMMANDS_H
 
+#include "protocol/command.h"
 #include <stdint.h>
 
 /* The diagnostic commands, in the range command.h sets apart for them. A
@@ -16,10 +17,10 @@ typedef enum {
 } LegacyCommand;
 
 /* What reads one group of LEGACY_DIAGNOSTIC: it is given the whole request,
- * fills out and says in written how much, and returns zero or a
- * DiagnosticStatus. */
-typedef uint8_t Diagnostic(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
-                           uint8_t capacity, uint8_t *written);
+ * fills out and says in written how much, and returns DIAGNOSTIC_OK or what
+ * went wrong. */
+typedef DiagnosticStatus Diagnostic(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
+                                    uint8_t capacity, uint8_t *written);
 
 void legacy_frame(uint8_t *frame, uint8_t command, const void *payload, uint8_t size);
 int handle_legacy(const uint8_t *request, unsigned size, uint8_t *reply, unsigned capacity);

@@ -95,8 +95,8 @@ static uint8_t request_byte(const uint8_t *packet, unsigned size, unsigned index
     return size > index ? packet[index] : 0;
 }
 
-static uint8_t core_request(uint8_t op, const uint8_t *request, unsigned size, uint8_t *out,
-                            uint8_t *written)
+static DiagnosticStatus core_request(uint8_t op, const uint8_t *request, unsigned size,
+                                     uint8_t *out, uint8_t *written)
 {
     const uint8_t *args = request + REQUEST_ARGS;
     switch (op) {
@@ -108,8 +108,8 @@ static uint8_t core_request(uint8_t op, const uint8_t *request, unsigned size, u
         case CORE_INJECT: {
             if (size < REQUEST_ARGS + 2)
                 return DIAGNOSTIC_INVALID;
-            uint8_t status = inject(args[0], args[1], args + 2, size - (REQUEST_ARGS + 2), out,
-                                    RESULT_ROOM, written);
+            DiagnosticStatus status = inject(args[0], args[1], args + 2, size - (REQUEST_ARGS + 2),
+                                             out, RESULT_ROOM, written);
             trace_log(trace_core_inject, args[0], args[1], status);
             return status;
         }
@@ -124,8 +124,8 @@ static uint8_t core_request(uint8_t op, const uint8_t *request, unsigned size, u
 
 /* Groups 8 and 9 implement only the empty status reply. Kept from the
  * factory image, where they do no more than this; a host can reach them. */
-static uint8_t read_empty_group(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
-                                uint8_t capacity, uint8_t *written)
+static DiagnosticStatus read_empty_group(uint8_t op, const uint8_t *request, uint8_t size,
+                                         uint8_t *out, uint8_t capacity, uint8_t *written)
 {
     *written = 0;
     if (op != EMPTY_STATUS)

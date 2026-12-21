@@ -31,8 +31,8 @@ typedef struct __attribute__((packed)) {
 
 _Static_assert(sizeof(TransferReply) == 5, "transfer reply");
 
-static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t capacity,
-                             uint8_t *written, uint8_t source)
+static DiagnosticStatus dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t capacity,
+                                      uint8_t *written, uint8_t source)
 {
     uint8_t id = 0;
     uint16_t chunks = 0;
@@ -44,14 +44,15 @@ static uint8_t dispatch_blob(uint16_t size, uint8_t key, uint8_t *out, uint8_t c
     return DIAGNOSTIC_OK;
 }
 
-static uint8_t transfer_result(uint8_t failed)
+static DiagnosticStatus transfer_result(uint8_t failed)
 {
     return failed ? DIAGNOSTIC_NOT_READY : DIAGNOSTIC_OK;
 }
 
 /* F, R and B identify flash records, live records and whole snapshots
  * respectively in the transfer log. The reply describes the queued blob. */
-static uint8_t start_read(uint8_t op, uint8_t id, uint8_t *out, uint8_t capacity, uint8_t *written)
+static DiagnosticStatus start_read(uint8_t op, uint8_t id, uint8_t *out, uint8_t capacity,
+                                   uint8_t *written)
 {
     uint16_t limit = 0;
     uint8_t *data = transfer_buffer(&limit);
@@ -67,8 +68,8 @@ static uint8_t start_read(uint8_t op, uint8_t id, uint8_t *out, uint8_t capacity
     }
 }
 
-uint8_t read_settings(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
-                      uint8_t capacity, uint8_t *written)
+DiagnosticStatus read_settings(uint8_t op, const uint8_t *request, uint8_t size, uint8_t *out,
+                               uint8_t capacity, uint8_t *written)
 {
     *written = 0;
     switch (op) {
