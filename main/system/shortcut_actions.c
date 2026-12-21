@@ -250,7 +250,7 @@ void shortcuts_step(uint32_t elapsed, const Controls *controls, SwitchPosition m
             request_reset(RESET_WITH_PAIRING);
         }
     }
-    bool valid = controls && controls->buttons_valid;
+    bool valid = controls->buttons_valid;
     actions.mode_switch = valid ? mode_switch : SWITCH_UNREAD;
     static const ShortcutHandlers handlers = {on_shortcut, on_remap};
     shortcuts_update(elapsed, controls, settings()->global.local_mapping, &handlers);
