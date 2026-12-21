@@ -309,3 +309,37 @@ On the board:
   pull-downs before standby (`main/driver/pins.c`).
 - Registers `06` and `08` of the SC7I22 motion sensor, and `30` in its bank
   `8C` (`main/driver/imu.c`).
+## Optional F5 lighting records
+
+Build Main with `make main DYNAMIC_LIGHTING=1`. The usual A3 read, A4
+upload and A7 save operations carry these additional active records.
+Probe the record sizes and capabilities before writing. The settings are
+global across slots. Standard lighting writes return control to the stock
+renderer. There is no new USB interface.
+
+| Kind | Bytes | Contents |
+| --- | ---: | --- |
+| 8 | 137 | LTCF v2, ten RGB backgrounds, tilt, mask, battery and timing |
+| 9 | 97 | LTRX v1, eight 11-byte slots |
+| 10 | 329 | LANT v1, one 320-byte Animation |
+| 11 | 8 | Read-only LSTA v1, owner, dirty and flags |
+
+The first three records have four ASCII magic bytes, a version, a little-endian
+payload size and a little-endian CCITT CRC16 of the payload (initial 0xffff).
+See [the codec](../prototype/lighting/lighting.c) for byte order and validation.
+LSTA owners 0, 1 and 2 mean stock, dynamic and autonomous playback.
+Flag bit 0 means the last save failed. Bit 1 advertises the extended layers.
+
+An LTRX slot carries kind, 32-bit physical button mask, RGB, brightness
+(0–100) and a nonzero 16-bit duration in milliseconds. Kinds 0–4 are off,
+switch, fade, edge wave and center wave. Kinds 5 and 6 show travel as a
+bar or a half-strip tint, using LT and RT bits 12 and 13 only. Their duration
+is ignored after validation. Kind 7 temporarily shows battery level on a
+rising edge, even if the steady charge mode is off. Mode is bit 25.
+LTCF charge mode 4 draws battery below the dot even when unplugged.
+Layout 2 fills symmetric pairs from the middle, or from the edges if reversed.
+
+EF carries board XYZ gyro samples at offsets 17, 19 and 21. Main reverses
+the internal (-Z, X, Y) rotation when writing those fields. Accelerometer
+offsets and companion packets are unchanged. In wave mode each trigger uses
+only its corresponding grip level.

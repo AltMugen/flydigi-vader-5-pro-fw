@@ -289,3 +289,27 @@ checks the same limit at build time.
   script changes that.
 - All three images report the factory versions: 7.2.2.8 for Main, 1.0.4.8 for the radio
   chip and 0.4.8.5 for the receiver.
+## Lighting and feedback
+
+With `DYNAMIC_LIGHTING=1`, [the adapter](../main/system/dynamic_lighting.c)
+latches button edges on every scheduler pass and samples the latest pose and
+trigger positions. It blends the dot over its background, applies reactions
+and masks, then skips unchanged frames. Refresh requests up to 50 ms select
+a 16 ms period. Longer intervals are retained outside button reactions.
+SI consumes direct GRB triples on 0x33 in the dock display mode. A direct
+upload takes two chunks and keeps the companion input exchange. The actual
+dock, transition, calibration and power indications take priority. For 0x31
+the board loops a full RGB animation independently.
+
+Each verified EasyFlash bank (`f5.rgb_a` or `f5.rgb_b`) contains the RGB1
+tag, generation, owner, LTCF, LTRX, LANT and CRC32 in 576 bytes. The next
+save replaces the other bank. Boot checks both banks and chooses the newest
+valid generation with wraparound. It can read the previous separate settings
+if neither bank validates. A read does not write flash. These guarantees
+cover the custom lighting group within a single save, not separate host saves
+or unrelated profile writes.
+
+The receiver replaces redundant pending motor commands under interrupt
+exclusion. It invalidates stale staged replies and keeps finite stop repeats
+until the queue can take them. The controller checks UART capacity before
+consuming a repeat. Link changes clear pending receiver feedback.
