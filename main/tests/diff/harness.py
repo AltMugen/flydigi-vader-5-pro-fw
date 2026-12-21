@@ -153,7 +153,8 @@ class Storage:
 
 
 class Pair:
-    """This image and the reference one, with the same stubs on both."""
+    """This image and the reference one, with the same stubs on both.
+    ticks() answers now, or what now() returns if it is a function."""
 
     def __init__(self, now=0):
         if len(sys.argv) != 3:
@@ -166,7 +167,7 @@ class Pair:
             assert self.reference.has(name), f"symbols.py: {renames.RENAMED[name]} is not in the reference"
         self.storage = [Storage(image) for image in self.both]
         for image in self.both:
-            image.stub("ticks", lambda: now, 0)
+            image.stub("ticks", now if callable(now) else lambda: now, 0)
             image.stub("trace_log", lambda *args: None, 4)
         # Hardware the reference reads where this image does not.
         self.reference.stub("board_pin_status", lambda: 0, 0)

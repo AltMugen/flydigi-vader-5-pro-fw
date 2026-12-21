@@ -88,9 +88,10 @@ stay exactly as recorded.
 
 - `Pair()` loads both images from the command line, each into its own
   emulator. Both have `ticks()` and `trace_log()` stubbed and EasyFlash replaced
-  by `Storage`, a dictionary keyed by the record's name. The reference first
-  runs `REFERENCE_SETUP`: the factory image registers its command handlers at
-  boot, where this one has a constant table.
+  by `Storage`, a dictionary keyed by the record's name. `ticks()` answers
+  `Pair(now=...)`: a number, or a function for a test that moves the clock on
+  between steps. The reference first runs `REFERENCE_SETUP`: the factory image
+  registers its command handlers at boot, where this one has a constant table.
 - `pair.run(case, records)` puts each image's RAM back as it was after loading,
   fills flash with `records`, calls `case(image, storage)` on the reference and
   then on this image, and returns both results. Return only what crosses the
