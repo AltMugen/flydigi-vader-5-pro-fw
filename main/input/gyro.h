@@ -30,8 +30,8 @@ static inline int16_t gyro_round(int32_t value)
 
 void gyro_reset(GyroCalibration *gyro);
 bool gyro_ready(const GyroCalibration *gyro);
-void gyro_offsets(const GyroCalibration *gyro, int16_t *bias, int16_t *accel);
-void gyro_load(GyroCalibration *gyro, const int16_t *bias, const int16_t *accel);
+void gyro_offsets(const GyroCalibration *gyro, int16_t *bias);
+void gyro_load(GyroCalibration *gyro, const int16_t *bias);
 bool gyro_take_change(GyroCalibration *gyro);
 uint16_t gyro_adjustments(const GyroCalibration *gyro);
 void gyro_begin(GyroCalibration *gyro);

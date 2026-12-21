@@ -14,19 +14,15 @@ bool gyro_ready(const GyroCalibration *gyro)
     return gyro ? gyro->ready : false;
 }
 
-void gyro_offsets(const GyroCalibration *gyro, int16_t *bias, int16_t *accel)
+void gyro_offsets(const GyroCalibration *gyro, int16_t *bias)
 {
-    if (!gyro)
+    if (!gyro || !bias)
         return;
-    for (unsigned i = 0; i < 3; ++i) {
-        if (bias)
-            bias[i] = gyro_round(gyro->bias_q8[i]);
-        if (accel)
-            accel[i] = 0;
-    }
+    for (unsigned i = 0; i < 3; ++i)
+        bias[i] = gyro_round(gyro->bias_q8[i]);
 }
 
-void gyro_load(GyroCalibration *gyro, const int16_t *bias, const int16_t *accel)
+void gyro_load(GyroCalibration *gyro, const int16_t *bias)
 {
     if (!gyro || !bias)
         return;

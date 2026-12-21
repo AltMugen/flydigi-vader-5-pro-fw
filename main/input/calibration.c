@@ -43,7 +43,7 @@ void calibration_init(void)
         axes_load(stick);
     const GyroRecord *gyro = gyro_record();
     if (gyro->signature == GYRO_SIGNATURE)
-        motion_load_bias(gyro->bias, gyro->accel);
+        motion_load_bias(gyro->bias);
 }
 
 void save_stick_calibration(void)
@@ -65,7 +65,7 @@ static void write_gyro(GyroRecord *record, uint16_t revision)
     memset(record, 0, sizeof *record);
     record->signature = GYRO_SIGNATURE;
     record->revision = revision;
-    motion_bias(record->bias, record->accel);
+    motion_bias(record->bias);
     calibration_save_gyro(record);
 }
 

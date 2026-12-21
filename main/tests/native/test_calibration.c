@@ -114,6 +114,10 @@ int main(void)
     hold(REST, REST, RELEASED, 1, 1);
     assert(!calibration_active() && indicator == 0 && cues == 2);
     assert(stick_saves == 1 && gyro_saves == 1);
+    /* The gyro record keeps no accelerometer offset. */
+    assert(stored_gyro.signature == GYRO_SIGNATURE);
+    for (unsigned i = 0; i < 3; ++i)
+        assert(stored_gyro.accel[i] == 0);
     assert(stored_sticks.signature == STICK_SIGNATURE && valid_stick_record(&stored_sticks));
     for (unsigned i = 0; i < 4; ++i) {
         /* The limits sit inside what the stick reached, so that the physical

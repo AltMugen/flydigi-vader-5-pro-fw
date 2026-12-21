@@ -27,10 +27,9 @@ void motion_init(void);
  * out and the bias as they are and is false. */
 bool motion_update(uint16_t ms, const int16_t gyro[3], const int16_t accel[3], Controls *out);
 
-/* The bias in whole counts; accel is filled with zeros. True when there is
- * one. */
-bool motion_bias(int16_t bias[3], int16_t accel[3]);
-void motion_load_bias(const int16_t bias[3], const int16_t accel[3]);
+/* The bias in whole counts. True when there is one. */
+bool motion_bias(int16_t bias[3]);
+void motion_load_bias(const int16_t bias[3]);
 void motion_forget_bias(void);
 
 /* A factory run learns the bias anew, starting from zero. Ending one answers

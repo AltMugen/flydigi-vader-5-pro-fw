@@ -167,7 +167,7 @@ def check_motion(fw):
     fw.stub(sym("publish_gyro"), lambda record: published.append(record), 1)
     fw.stub(sym("save_learned_bias"), lambda: None, 0)
     fw.cpu.mem_write(BUFFER, bytes(12))
-    fw.call(sym("motion_load_bias"), BUFFER, BUFFER)
+    fw.call(sym("motion_load_bias"), BUFFER)
     controls = INPUTS + field("Inputs.controls")
     for configured in (0, 1):
         fw.stub(sym("imu_configure"), lambda configured=configured: configured, 0)
@@ -430,11 +430,11 @@ def check_calibration_records(fw):
 def check_gyro_bias(fw):
     for raw, expected in (((127, 128, 129), (0, 1, 1)), ((-127, -128, -384), (0, -1, -2))):
         fw.cpu.mem_write(BUFFER + field("GyroCalibration.bias_q8"), struct.pack("<3i", *raw))
-        fw.cpu.mem_write(INPUTS, b"\xff" * 12)
-        fw.call(sym("gyro_offsets"), BUFFER, INPUTS, INPUTS + 6)
-        assert struct.unpack("<6h", fw.cpu.mem_read(INPUTS, 12)) == expected + (0, 0, 0)
-        fw.call(sym("gyro_offsets"), BUFFER, 0, 0)
-    print("Signed Q8 rounding and zero accelerometer offsets passed")
+        fw.cpu.mem_write(INPUTS, b"\xff" * 6)
+        fw.call(sym("gyro_offsets"), BUFFER, INPUTS)
+        assert struct.unpack("<3h", fw.cpu.mem_read(INPUTS, 6)) == expected
+        fw.call(sym("gyro_offsets"), BUFFER, 0)
+    print("Signed Q8 rounding of the gyro bias passed")
 
 
 def check_gyro_filter(fw):

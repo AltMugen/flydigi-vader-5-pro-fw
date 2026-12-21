@@ -26,15 +26,15 @@ void motion_init(void)
     motion_state.gyro_saved = false;
 }
 
-bool motion_bias(int16_t bias[3], int16_t accel[3])
+bool motion_bias(int16_t bias[3])
 {
-    gyro_offsets(&motion_state.gyro, bias, accel);
+    gyro_offsets(&motion_state.gyro, bias);
     return gyro_ready(&motion_state.gyro);
 }
 
-void motion_load_bias(const int16_t bias[3], const int16_t accel[3])
+void motion_load_bias(const int16_t bias[3])
 {
-    gyro_load(&motion_state.gyro, bias, accel);
+    gyro_load(&motion_state.gyro, bias);
 }
 
 void motion_forget_bias(void)
@@ -45,7 +45,7 @@ void motion_forget_bias(void)
 void motion_begin_run(void)
 {
     static const int16_t zero_bias[3] = {0};
-    gyro_load(&motion_state.gyro, zero_bias, zero_bias);
+    gyro_load(&motion_state.gyro, zero_bias);
     gyro_begin(&motion_state.gyro);
 }
 
@@ -72,7 +72,7 @@ RAM_CODE bool motion_update(uint16_t ms, const int16_t gyro[3], const int16_t ac
     GyroRecord record = {0};
     record.signature = gyro_ready(&motion_state.gyro) ? GYRO_SIGNATURE : 0;
     record.revision = gyro_adjustments(&motion_state.gyro);
-    gyro_offsets(&motion_state.gyro, record.bias, record.accel);
+    gyro_offsets(&motion_state.gyro, record.bias);
     publish_gyro(&record);
     return gyro_ready(&motion_state.gyro);
 }

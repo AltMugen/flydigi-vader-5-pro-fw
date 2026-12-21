@@ -41,11 +41,11 @@ static struct {
     uint8_t coverage;      /* Coverage bits */
     bool center_logged[4]; /* the trace has shown this axis's new center */
     /* The gyro bias from before the session, for a session that is
-     * cancelled. accel is always zero: motion_bias() fills it so. */
-    int16_t bias[3], accel[3];
+     * cancelled. */
+    int16_t bias[3];
     /* The same for a factory run, which starts the gyro from no bias, and
      * whether there was a bias at all. */
-    int16_t saved_bias[3], saved_accel[3];
+    int16_t saved_bias[3];
     bool had_bias;
     /* Set by the request functions and taken by the next pass. Both run in
      * the main loop: the commands, the factory test and the shortcuts ask,
@@ -106,7 +106,7 @@ static void begin_session(void)
     session.lt_max = session.rt_max = 0;
     session.coverage = 0;
     memset(session.center_logged, 0, sizeof session.center_logged);
-    motion_bias(session.bias, session.accel);
+    motion_bias(session.bias);
     session.mode = CAL_USER;
     session.remaining_ms = CAL_TIMEOUT_MS;
     calibration_indicate(true);
@@ -129,7 +129,7 @@ static void end_session(void)
 static void restore_factory_bias(void)
 {
     if (session.had_bias)
-        motion_load_bias(session.saved_bias, session.saved_accel);
+        motion_load_bias(session.saved_bias);
     else
         motion_forget_bias();
 }
@@ -141,7 +141,7 @@ static void cancel_session(void)
         motion_end_run();
         restore_factory_bias();
     } else {
-        motion_load_bias(session.bias, session.accel);
+        motion_load_bias(session.bias);
     }
     end_session();
     trace_log("cal timeout");
@@ -191,7 +191,7 @@ static inline void begin_factory(void)
 {
     if (session.mode != CAL_IDLE)
         cancel_session();
-    session.had_bias = motion_bias(session.saved_bias, session.saved_accel);
+    session.had_bias = motion_bias(session.saved_bias);
     begin_session();
     session.mode = CAL_FACTORY;
     motion_begin_run();
