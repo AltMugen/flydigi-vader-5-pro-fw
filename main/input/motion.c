@@ -7,7 +7,8 @@ static MotionState motion_state;
 
 bool imu_init(void)
 {
-    return board_imu_init();
+    motion_state.sensor = board_imu_init();
+    return motion_state.sensor;
 }
 
 void imu_sample(int16_t gyro[3], int16_t accel[3])
@@ -58,6 +59,10 @@ bool motion_end_run(void)
 RAM_CODE bool motion_update(uint16_t ms, const int16_t gyro[3], const int16_t accel[3],
                             Controls *out)
 {
+    /* What a sensor that did not configure gives is not motion, and a bias
+     * learned from it would be saved over the good one. */
+    if (!motion_state.sensor)
+        return false;
     gyro_process(&motion_state.gyro, gyro, accel, out->gyro, out->accel, ms);
     if (gyro_take_change(&motion_state.gyro) && !motion_state.gyro_saved) {
         motion_state.gyro_saved = true;

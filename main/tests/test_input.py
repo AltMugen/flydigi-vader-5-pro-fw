@@ -159,7 +159,24 @@ def check_motion(fw):
     gyro = INPUTS + field("Inputs.raw.gyro")
     fw.call(sym("imu_sample"), gyro, gyro + 6)
     assert struct.unpack("<6h", fw.cpu.mem_read(gyro, 12)) == (-99, 7, 42, 12, -24, 3000)
-    print("Gyroscope orientation and accelerometer order passed")
+
+    # imu_init() answers whether the sensor configured. Without the sensor
+    # the motion data are not valid even with a bias, and nothing is
+    # published; with it they are valid once there is a bias.
+    published = []
+    fw.stub(sym("publish_gyro"), lambda record: published.append(record), 1)
+    fw.stub(sym("save_learned_bias"), lambda: None, 0)
+    fw.cpu.mem_write(BUFFER, bytes(12))
+    fw.call(sym("motion_load_bias"), BUFFER, BUFFER)
+    controls = INPUTS + field("Inputs.controls")
+    for configured in (0, 1):
+        fw.stub(sym("imu_configure"), lambda configured=configured: configured, 0)
+        assert fw.call(sym("board_imu_init")) == configured
+        assert fw.call(sym("imu_init")) == configured
+        published.clear()
+        assert fw.call(sym("motion_update"), 1, gyro, gyro + 6, controls) == configured
+        assert len(published) == configured
+    print("Gyroscope orientation, accelerometer order and a missing sensor passed")
 
 
 def check_filter(fw):

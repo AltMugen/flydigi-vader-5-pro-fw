@@ -11,8 +11,11 @@
 typedef struct {
     GyroCalibration gyro;
     bool gyro_saved; /* the first bias learned at rest has been saved */
+    bool sensor;     /* imu_init() configured the motion sensor */
 } MotionState;
 
+/* Configures the motion sensor and answers whether it did. Start-up goes on
+ * either way; without the sensor motion_update() is never true. */
 bool imu_init(void);
 /* Reads the motion sensor and turns its axes to the controller's. */
 void imu_sample(int16_t gyro[3], int16_t accel[3]);
@@ -20,7 +23,8 @@ void imu_sample(int16_t gyro[3], int16_t accel[3]);
 /* Forgets the bias and that one was saved. */
 void motion_init(void);
 /* Corrects one sample into out and lets the bias follow it. True once there
- * is a bias; the sample reads zero until then. */
+ * is a bias; the sample reads zero until then. Without the sensor it leaves
+ * out and the bias as they are and is false. */
 bool motion_update(uint16_t ms, const int16_t gyro[3], const int16_t accel[3], Controls *out);
 
 /* The bias in whole counts; accel is filled with zeros. True when there is

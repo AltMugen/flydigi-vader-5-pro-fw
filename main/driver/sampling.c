@@ -42,7 +42,7 @@ SwitchPosition read_mode_switch(void)
 
 bool board_imu_init(void)
 {
-    return imu_configure() == 0;
+    return imu_configure();
 }
 
 bool board_imu_sample(int16_t accel[3], int16_t gyro[3])
