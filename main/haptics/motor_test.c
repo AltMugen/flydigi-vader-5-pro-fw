@@ -111,9 +111,8 @@ void motor_test_update(uint16_t elapsed)
     }
 }
 
-MotorTestStatus motor_test_command(MotorTestOp op, uint8_t value)
+MotorTestStatus motor_test_command(MotorTestOp op)
 {
-    (void)value;
     switch (op) {
         case MOTOR_TEST_BEGIN:
             if (!test.running) {

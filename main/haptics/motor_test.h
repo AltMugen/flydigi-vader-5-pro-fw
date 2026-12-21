@@ -20,8 +20,7 @@ typedef enum {
 } MotorTestStatus;
 
 void motor_test_init(void);
-/* value was the peak strength of a sweep and is ignored. */
-MotorTestStatus motor_test_command(MotorTestOp op, uint8_t value);
+MotorTestStatus motor_test_command(MotorTestOp op);
 /* True between MOTOR_TEST_BEGIN and MOTOR_TEST_END. */
 bool motor_test_active(void);
 /* Runs the motors at these strengths, out of 255, until 150 ms pass without

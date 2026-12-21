@@ -99,7 +99,7 @@ void factory_enter(void)
 void factory_exit(void)
 {
     clear_queued();
-    motor_test_command(MOTOR_TEST_END, 0);
+    motor_test_command(MOTOR_TEST_END);
 }
 
 static void update_mouse(const Inputs *inputs)
@@ -154,6 +154,6 @@ void factory_update(uint16_t elapsed, Inputs *inputs)
     }
     update_mouse(inputs);
     if (!motor_test_active())
-        motor_test_command(MOTOR_TEST_BEGIN, 0);
+        motor_test_command(MOTOR_TEST_BEGIN);
     motor_test_update(elapsed);
 }

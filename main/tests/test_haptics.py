@@ -328,8 +328,8 @@ def check_grip_output(fw):
 
 
 def check_motor_test(fw):
-    def command(op, level=255):
-        return fw.call(sym("motor_test_command"), op, level)
+    def command(op):
+        return fw.call(sym("motor_test_command"), op)
 
     effects, gains, grips = [], [], []
     fw.stub(sym("set_channel_mode"), lambda c, m, p, n: effects.append((c, m, bytes(fw.cpu.mem_read(p, n)))), 4)
