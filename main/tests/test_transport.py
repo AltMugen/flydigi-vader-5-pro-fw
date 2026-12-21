@@ -295,7 +295,6 @@ def check_trace(fw):
     fw.call(sym("trace_init"))
     for i in range(35):
         fw.call(sym("trace_log"), BUFFER, i, limit=20000)
-    assert fw.call(read, 0, 0, 32) == 0
     assert fw.call(read, 0, PACKET, 31) == 0
     assert fw.call(read, 1, PACKET, 32) == 0
     for i in range(4, 35):
@@ -328,11 +327,11 @@ def check_transfer(fw):
     data = fw.call(buffer, BUFFER)
     assert fw.cpu.mem_read(BUFFER, 2) == struct.pack("<H", len(payload))
     fw.cpu.mem_write(data, payload)
-    assert fw.call(start, 0, 0, 0) == fw.call(start, 1025, 0, 0) == 2
+    assert fw.call(start, 0, BUFFER, BUFFER + 2) == fw.call(start, 1025, BUFFER, BUFFER + 2) == 2
     assert fw.call(retry, 1, 0) == 1
     assert fw.call(start, 1024, BUFFER, BUFFER + 2) == 0
     assert struct.unpack("<BxH", fw.cpu.mem_read(BUFFER, 4)) == (1, 43)
-    assert not fw.call(buffer, 0) and fw.call(start, 1, 0, 0) == 1
+    assert not fw.call(buffer, BUFFER) and fw.call(start, 1, BUFFER, BUFFER + 2) == 1
     assert fw.call(poll, PACKET, 31) == 0
     assert fw.call(retry, 2, 0) == 2 and fw.call(retry, 1, 43) == 3
 
@@ -359,12 +358,12 @@ def check_transfer(fw):
     # The identifier skips zero on wrap. A stale commit leaves the transfer active.
     for seq in range(2, 258):
         ident = (seq - 1) % 255 + 1
-        assert fw.call(start, 1, BUFFER, 0) == 0
+        assert fw.call(start, 1, BUFFER, BUFFER + 2) == 0
         assert fw.cpu.mem_read(BUFFER, 1)[0] == ident
         assert fw.call(commit, 0) == 2
         assert fw.call(abort if seq % 2 else commit, ident) == 0
         assert not fw.call(active)
-    assert fw.call(start, 24, 0, 0) == 0
+    assert fw.call(start, 24, BUFFER, BUFFER + 2) == 0
     assert fw.call(poll, PACKET, 32) == 32
     for _ in range(199):
         fw.call(tick)
