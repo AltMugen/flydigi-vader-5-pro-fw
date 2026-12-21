@@ -2,6 +2,7 @@
 #define MAIN_REMAP_H
 
 #include "base/frame.h"
+#include "base/side.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -50,7 +51,7 @@ typedef struct {
 void remap_init(void);
 /* buttons is NULL when there is no valid sample; valid says whether sticks
  * holds one. */
-bool remap_update(const Buttons *buttons, const int16_t sticks[4], bool valid, int elapsed,
+bool remap_update(const Buttons *buttons, const int16_t sticks[STICK_AXES], bool valid, int elapsed,
                   bool enabled, RemapSink on_remap);
 
 #endif

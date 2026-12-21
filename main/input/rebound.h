@@ -1,6 +1,7 @@
 #ifndef MAIN_REBOUND_H
 #define MAIN_REBOUND_H
 
+#include "base/side.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -42,7 +43,7 @@ typedef struct {
 } ReboundStick;
 
 typedef struct {
-    ReboundStick stick[2];
+    ReboundStick stick[SIDES];
 } Rebound;
 
 void rebound_init(Rebound *rebound);

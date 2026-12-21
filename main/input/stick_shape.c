@@ -133,8 +133,8 @@ RAM_CODE void correct_sticks(int16_t *axes)
 {
     if (!axes)
         return;
-    correct_radius(LEFT, axes, axes + 1);
-    correct_radius(RIGHT, axes + 2, axes + 3);
+    correct_radius(LEFT, &axes[AXIS_LX], &axes[AXIS_LY]);
+    correct_radius(RIGHT, &axes[AXIS_RX], &axes[AXIS_RY]);
 }
 
 void stick_apply_radius(bool left, bool right, int16_t *axes)
@@ -142,7 +142,7 @@ void stick_apply_radius(bool left, bool right, int16_t *axes)
     if (!axes)
         return;
     if (left)
-        correct_radius(LEFT, axes, axes + 1);
+        correct_radius(LEFT, &axes[AXIS_LX], &axes[AXIS_LY]);
     if (right)
-        correct_radius(RIGHT, axes + 2, axes + 3);
+        correct_radius(RIGHT, &axes[AXIS_RX], &axes[AXIS_RY]);
 }

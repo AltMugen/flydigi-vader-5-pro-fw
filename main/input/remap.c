@@ -123,8 +123,8 @@ static uint8_t single_direction(const int16_t *sticks, bool valid)
 {
     if (!sticks || !valid)
         return NO_DIRECTION;
-    Direction left = stick_direction(sticks[0], sticks[1]);
-    Direction right = stick_direction(sticks[2], sticks[3]);
+    Direction left = stick_direction(sticks[AXIS_LX], sticks[AXIS_LY]);
+    Direction right = stick_direction(sticks[AXIS_RX], sticks[AXIS_RY]);
     if (left != NO_DIRECTION && right == NO_DIRECTION)
         return left;
     if (left == NO_DIRECTION && right != NO_DIRECTION)
@@ -235,8 +235,8 @@ static void remap_when_disabled(const Buttons *buttons, RemapSink sink)
 /* Mode and one more button. An extra button is the source of a binding, and
  * may be held alone. A standard button is the target for the source that was
  * picked before it, while Mode stayed held. */
-static bool remap_single(const Buttons *buttons, const int16_t sticks[4], bool valid, int elapsed,
-                         RemapSink sink)
+static bool remap_single(const Buttons *buttons, const int16_t sticks[STICK_AXES], bool valid,
+                         int elapsed, RemapSink sink)
 {
     uint8_t from, to;
     if (extra_button(buttons, &from))
@@ -264,7 +264,7 @@ static bool remap_pair(const Buttons *buttons, int elapsed, RemapSink sink)
 
 /* True while a remapping gesture holds the buttons, so that the caller does
  * not read them as a chord. */
-bool remap_update(const Buttons *buttons, const int16_t sticks[4], bool valid, int elapsed,
+bool remap_update(const Buttons *buttons, const int16_t sticks[STICK_AXES], bool valid, int elapsed,
                   bool enabled, RemapSink on_remap)
 {
     if (!buttons) {

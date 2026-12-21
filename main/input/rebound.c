@@ -445,6 +445,6 @@ RAM_CODE void rebound_apply(Rebound *rebound, int16_t *axes, uint16_t ms)
 {
     if (!rebound || !axes)
         return;
-    rebound_filter(&rebound->stick[0], axes, axes + 1, left_label, ms);
-    rebound_filter(&rebound->stick[1], axes + 2, axes + 3, right_label, ms);
+    rebound_filter(&rebound->stick[LEFT], &axes[AXIS_LX], &axes[AXIS_LY], left_label, ms);
+    rebound_filter(&rebound->stick[RIGHT], &axes[AXIS_RX], &axes[AXIS_RY], right_label, ms);
 }

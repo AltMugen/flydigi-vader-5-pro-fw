@@ -1,20 +1,21 @@
 #ifndef MAIN_TRIGGERS_H
 #define MAIN_TRIGGERS_H
 
+#include "base/side.h"
 #include <stdbool.h>
 #include <stdint.h>
 
 /* Keeps the stick centers from following the sticks while a trigger is
  * pulled, and for a second after it is let go. */
 typedef struct {
-    bool held[2];        /* the trigger is pulled, or was within the timeout */
-    uint16_t timeout[2]; /* ms left until a released trigger counts as idle */
+    bool held[SIDES];        /* the trigger is pulled, or was within the timeout */
+    uint16_t timeout[SIDES]; /* ms left until a released trigger counts as idle */
 } TriggerGuard;
 
 /* The digital stop at the end of each trigger's travel. */
 typedef struct {
-    bool pressed[2];      /* the stop is down, or travel has not yet left it */
-    uint8_t threshold[2]; /* the analog reading when the stop went down */
+    bool pressed[SIDES];      /* the stop is down, or travel has not yet left it */
+    uint8_t threshold[SIDES]; /* the analog reading when the stop went down */
 } TriggerStops;
 
 /* Each trigger's position, and whether it is an analog reading and not one

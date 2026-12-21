@@ -14,6 +14,7 @@
 #include "input/magnet_compensation.h"
 #include "base/axis_math.h"
 #include "base/ram_code.h"
+#include "base/side.h"
 
 enum {
     /* A trigger this close to its rest moves nothing. */
@@ -65,6 +66,6 @@ RAM_CODE void compensate_sticks(uint8_t left, uint8_t right, int16_t *axes)
 {
     if (!axes)
         return;
-    compensate_left(left, axes, axes + 1);
-    compensate_right(right, axes + 2, axes + 3);
+    compensate_left(left, &axes[AXIS_LX], &axes[AXIS_LY]);
+    compensate_right(right, &axes[AXIS_RX], &axes[AXIS_RY]);
 }

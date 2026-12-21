@@ -10,34 +10,34 @@ void trigger_guard_init(TriggerGuard *guard)
 /* Whether a trigger lets the centers follow the sticks: it does not while it
  * is pulled, and not until it has been at rest for a second after that. A
  * trigger whose reading is not analog never holds them. */
-static bool trigger_idle(TriggerGuard *guard, unsigned i, uint8_t value, bool analog,
+static bool trigger_idle(TriggerGuard *guard, Side side, uint8_t value, bool analog,
                          uint16_t elapsed)
 {
     if (!analog) {
-        guard->held[i] = false;
-        guard->timeout[i] = 0;
+        guard->held[side] = false;
+        guard->timeout[side] = 0;
         return true;
     }
 
     if (value > 25) {
-        guard->held[i] = true;
-        guard->timeout[i] = 1000;
+        guard->held[side] = true;
+        guard->timeout[side] = 1000;
         return false;
     }
-    if (guard->held[i]) {
+    if (guard->held[side]) {
         if (value) {
-            guard->timeout[i] = 1000;
+            guard->timeout[side] = 1000;
             return false;
         }
-        if (guard->timeout[i] <= elapsed) {
-            guard->timeout[i] = 0;
-            guard->held[i] = false;
+        if (guard->timeout[side] <= elapsed) {
+            guard->timeout[side] = 0;
+            guard->held[side] = false;
         } else {
-            guard->timeout[i] -= elapsed;
+            guard->timeout[side] -= elapsed;
             return false;
         }
     }
-    return !guard->held[i];
+    return !guard->held[side];
 }
 
 void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
@@ -47,8 +47,8 @@ void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, 
         return;
     if (!ms)
         ms = 1;
-    idle[0] = trigger_idle(guard, 0, lt, lt_analog, ms);
-    idle[1] = trigger_idle(guard, 1, rt, rt_analog, ms);
+    idle[LEFT] = trigger_idle(guard, LEFT, lt, lt_analog, ms);
+    idle[RIGHT] = trigger_idle(guard, RIGHT, rt, rt_analog, ms);
 }
 
 void trigger_stops_init(TriggerStops *stops)
@@ -58,17 +58,17 @@ void trigger_stops_init(TriggerStops *stops)
 
 /* A digital press overrides the analog reading. After release, ignore
  * travel until it exceeds the value at the stop by more than 50. */
-static inline bool apply_stop(TriggerStops *stops, unsigned i, bool down, uint8_t *value)
+static inline bool apply_stop(TriggerStops *stops, Side side, bool down, uint8_t *value)
 {
     if (down) {
-        stops->pressed[i] = true;
-        stops->threshold[i] = *value;
+        stops->pressed[side] = true;
+        stops->threshold[side] = *value;
         *value = UINT8_MAX;
         return false;
     }
-    if (stops->pressed[i]) {
-        if (*value > stops->threshold[i] + 50u)
-            stops->pressed[i] = false;
+    if (stops->pressed[side]) {
+        if (*value > stops->threshold[side] + 50u)
+            stops->pressed[side] = false;
         else {
             *value = 0;
             return false;
@@ -80,9 +80,9 @@ static inline bool apply_stop(TriggerStops *stops, unsigned i, bool down, uint8_
 TriggerValues trigger_stops(TriggerStops *stops, bool left, uint8_t lt, bool right, uint8_t rt)
 {
     TriggerValues result;
-    result.lt_analog = apply_stop(stops, 0, left, &lt);
+    result.lt_analog = apply_stop(stops, LEFT, left, &lt);
     result.lt = lt;
-    result.rt_analog = apply_stop(stops, 1, right, &rt);
+    result.rt_analog = apply_stop(stops, RIGHT, right, &rt);
     result.rt = rt;
     return result;
 }
