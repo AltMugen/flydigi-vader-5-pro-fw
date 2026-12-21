@@ -37,7 +37,7 @@ RECORDED = r"""
 - Cases: `command:dry=(True|False),slot=\d:00/(?P<size>[012])/[0-9a-f]*`
 - Reference: `\(None \(\) None \(\) \(\)\)`
 - Image: `\(None \(\(trace 0x00 ERR plen%u {size}\)\) None \(\) \(\)\)`
-- Commit: `pending`
+- Commit: `ff9b4f6`
 - Why: The factory image reads the three bytes of the report whatever the size, so a short one takes its kind and version from the bytes after the payload (Д2). This image turns a report shorter than three bytes down and traces its size, as RADIO_CMD_TRIGGER_TYPE does. Nothing reads the version, so the trace line is all that differs.
 
 ### DV-radio-2: an empty RADIO_CMD_LINK_FLAGS is traced and turned down
@@ -45,7 +45,7 @@ RECORDED = r"""
 - Cases: `command:dry=(True|False),slot=\d:04/0/[0-9a-f]*`
 - Reference: `\(None \(\) None \(\) \(\)\)`
 - Image: `\(None \(\(trace 0x04 ERR plen%u 0\)\) None \(\) \(\)\)`
-- Commit: `pending`
+- Commit: `ff9b4f6`
 - Why: The factory image counts an empty payload and, on the 50th, takes the byte after it as the flags (Д2). This image traces it and neither counts nor reads it.
 
 ### DV-radio-3: runs of RADIO_CMD_LINK_FLAGS with empty payloads
@@ -53,7 +53,7 @@ RECORDED = r"""
 - Cases: `flags:(?=.*/0).*`
 - Reference: `\((\(\d+ None \(\(status_flags [01]\)\)\) ?)*\)`
 - Image: `\((\(\d+ None \(\((trace 0x04 ERR plen%u 0|status_flags [01])\)\)\) ?)*\)`
-- Commit: `pending`
+- Commit: `ff9b4f6`
 - Why: As DV-radio-2, over a run: in this image an empty payload is traced and does not count towards the 50th, so the flags are looked at later in the run and never taken from the byte after an empty payload. The rule takes runs with at least one empty payload, and answers made only of these traces and status flags.
 """
 RECORDED_CASES, RECORDED_FAMILIES = parse_divergences(RECORDED)
