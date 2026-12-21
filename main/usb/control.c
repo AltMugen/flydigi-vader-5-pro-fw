@@ -256,6 +256,7 @@ bool usb_control_setup(void)
         control.device.value.word = usb_swap16(*(const uint16_t *)(setup + 4));
         control.device.index.word = usb_swap16(*(const uint16_t *)(setup + 8));
         control.device.length = *(const uint16_t *)(setup + 12);
+        hid_properties.setup();
     }
     control.device.state = CONTROL_SETTING_UP;
     if (!control.device.length)

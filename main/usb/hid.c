@@ -50,6 +50,7 @@ void hid_init(void)
 
 void hid_reset(void)
 {
+    hid_drop_report();
     usb_configure(0);
     usb_set_features(config_descriptor[7]);
     usb_set_table(0);

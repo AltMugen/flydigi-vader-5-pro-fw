@@ -818,9 +818,9 @@ def check_broken_off(update):
                         return [host.receive() for _ in range(count)]
                     script.step(f"get {identity} length {length} for {count} packets", broken)
                     update.run(follow(script).ask(POSITION, 9).ask(identity).ask(POSITION, 9))
-    # A report that broke off is carried out at the end of the next request
-    # without data, on what the buffer holds by then: after a read that is the
-    # chunk read out, which becomes the offset.
+    # The factory loader carries out a report that broke off at the end of the
+    # next request without data, on what the buffer holds by then: after a
+    # read that is the chunk read out, which becomes the offset.
     for follow in ("configure", "bus reset"):
         script = Script("usb-broken").at(0x100).read()
         FOLLOWING[follow](cut(script, ERASE, word(0x1000), "setup"))
@@ -836,7 +836,13 @@ def check_order(update):
     """Commands in no particular order: a few by hand, then random runs of
     everything inside the slot, some cut off and some with a flash operation
     that fails. A report that breaks off comes between two that set the
-    offset, as what it does later could leave the slot otherwise."""
+    offset, as what it does later could leave the slot otherwise.
+
+    The random runs ask for nothing that the two loaders are meant to answer
+    differently, so that every one of them has to agree to the end. Those
+    inputs are among the fixed cases of the other checks, where divergences.md
+    has both answers: a report that came whole but for its status packet,
+    followed by a request without data, is in check_broken_off()."""
     rng = generator("usb order")
     data = rng.randbytes(60)
     update.run(Script("usb-order").write(data).position().stored())
@@ -876,8 +882,11 @@ def check_order(update):
             elif choice < 0.87:
                 script.restart()
             elif choice < 0.95:
-                cut(script.at(0x200), *rng.choice(broken), rng.choice(("setup", "data")))
-                FOLLOWING[rng.choice(list(FOLLOWING))](script).at(0x40)
+                stage = rng.choice(("setup", "data"))
+                cut(script.at(0x200), *rng.choice(broken), stage)
+                follow = [name for name in FOLLOWING
+                          if stage == "setup" or name not in ("configure", "bus reset")]
+                FOLLOWING[rng.choice(follow)](script).at(0x40)
             else:
                 script.position()
         update.run(script.position().stored())

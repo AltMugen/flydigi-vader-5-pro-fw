@@ -8,6 +8,8 @@ uint8_t *hid_get_config(uint16_t size);
 uint8_t *hid_get_string(uint16_t size);
 uint8_t *hid_get_report_descriptor(uint16_t size);
 uint8_t *hid_get_descriptor(uint16_t size);
+/* Forgets a report from the host that has not been carried out. */
+void hid_drop_report(void);
 /* Carries out a report from the host after its last byte has arrived. */
 void hid_status_in(void);
 

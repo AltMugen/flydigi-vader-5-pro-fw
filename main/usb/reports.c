@@ -38,6 +38,14 @@ uint8_t *hid_get_descriptor(uint16_t size)
     return usb_descriptor(size, &hid_strings[4]);
 }
 
+/* A host that gives up in the middle of a report goes on with another request
+ * or a bus reset. The status stage of what follows must not carry the report
+ * out on the bytes that the buffer happens to hold. */
+void hid_drop_report(void)
+{
+    hid_pending_request = 0;
+}
+
 void hid_status_in(void)
 {
     if (hid_pending_request == SET_REPORT) {

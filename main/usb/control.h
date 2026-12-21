@@ -84,7 +84,11 @@ typedef struct {
 } UsbRequests;
 
 typedef struct {
-    UsbCallback init, reset, status_in, status_out;
+    UsbCallback init, reset;
+    /* A new request has arrived. Whatever came before it is over, whether it
+     * was finished or not. */
+    UsbCallback setup;
+    UsbCallback status_in, status_out;
     UsbResult (*data_setup)(uint8_t request);
     UsbResult (*no_data_setup)(uint8_t request);
     UsbResult (*check_interface)(uint8_t interface, uint8_t alternate);

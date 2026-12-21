@@ -72,6 +72,7 @@ const UsbLimits usb_limits = {1, 1};
 const UsbProperties hid_properties = {
     .init = hid_init,
     .reset = hid_reset,
+    .setup = hid_drop_report,
     .status_in = hid_status_in,
     .status_out = hid_status_out,
     .data_setup = hid_data_setup,

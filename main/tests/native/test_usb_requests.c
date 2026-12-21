@@ -700,6 +700,29 @@ static void check_cut_off(void)
     complete(EP_TX_DONE);
     flash_check("");
     assert(position() == 0x200 + CHUNK);
+
+    /* The status packet of a later request does not carry out the report that
+     * was cut off, on what the buffer holds from the one before: neither
+     * right away nor after a reset of the bus. */
+    static const uint16_t cut[] = {0, REPORT};
+    for (unsigned i = 0; i < 2 * ARRAY_SIZE(cut); ++i) {
+        assert(setup(CLASS_OUT, SET_REPORT, 0x302, 0, REPORT));
+        memcpy(report, (uint8_t[]){2, CHUNK, 0}, 3);
+        assert(!cut[i / 2] || out(report, cut[i / 2]));
+        if (i & 1)
+            bus_reset();
+        assert(command(TO_DEVICE, USB_SET_ADDRESS, 5, 0));
+        flash_check("");
+        assert(position() == 0x200 + CHUNK);
+    }
+    /* A reset alone drops it too. No packet can follow one without a SETUP,
+     * so the packet here is one that the controller had already taken. */
+    assert(setup(CLASS_OUT, SET_REPORT, 0x302, 0, REPORT) && out(report, REPORT));
+    bus_reset();
+    complete(EP_TX_DONE);
+    flash_check("");
+    assert(position() == 0x200 + CHUNK);
+    bus_reset();
     puts("Reports cut off passed");
 }
 
@@ -711,20 +734,6 @@ static void data_before_any_response(void)
 {
     uint8_t report[9] = {1, 0x40};
     assert(send_as(1, report, sizeof report));
-}
-
-/* hid_pending_request outlives the transfer and even a bus reset, and the
- * status packet of any request carries out what the buffer holds. */
-static void cut_off_report_runs_later(void)
-{
-    uint8_t chunk[CHUNK];
-    fill(chunk, 1);
-    send_position(0);
-    send_chunk(CHUNK, chunk);
-    assert(setup(CLASS_OUT, SET_REPORT, 0x302, 0, REPORT));
-    bus_reset();
-    assert(command(TO_DEVICE, USB_SET_ADDRESS, 5, 0));
-    assert(position() == CHUNK);
 }
 
 /* The length is checked for the report that wValue names, and the handler is
@@ -824,8 +833,6 @@ int main(void)
     check_chunk_sizes();
     check_order();
     check_cut_off();
-    expected_failure("a report cut off is carried out by a later request",
-                     cut_off_report_runs_later);
     expected_failure("a report runs under an ID that its length was not checked for",
                      report_under_another_id);
     expected_failure("the second packet of a report overwrites the first", report_of_two_packets);

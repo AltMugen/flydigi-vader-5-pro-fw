@@ -224,6 +224,10 @@ are little-endian. The code is in
 Reading and writing both move the offset on. The host is not told that a write
 failed; it finds out by reading the slot back.
 
+A report takes effect at the end of its own transfer, after the status packet.
+One that the host breaks off before that is forgotten at the next request or
+bus reset.
+
 The activation record is a magic word, the CRC and the length of the image, 32
 bits each. The boot code evaluates it, and the boot code is not part of this
 project. The flasher writes `A5 A5 A5 A5` and a CRC-32/MPEG-2: polynomial
