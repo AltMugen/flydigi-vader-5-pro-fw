@@ -26,6 +26,7 @@ what it compares.
 | [test_diff_radio.py](test_diff_radio.py) | `Radio` | `output_command(command, data, size)`; the companion's frames through `receive_frame()` and `poll_frame()` | every `RADIO_CMD_*` with short and empty payloads, unknown codes, mode IDs, dry runs, runs of link flags; the link frames of the radio chip; what goes out is the trace, the requests to other modules, the serial frames and flash |
 | [test_diff_profiles.py](test_diff_profiles.py) | `Profiles` | XMUL blob through `engine_load()` and `engine_step()`; a mapping record from flash (`cache_load()`) and from the host (`PROFILE_WRITE`) | each format version, the limits of layers, keys, macros and zones, macros let go before their end, truncated and damaged blobs, old profiles that the cache upgrades |
 | [test_diff_tilt.py](test_diff_tilt.py) | `Tilt` | XMUL blob through `engine_load()` and `engine_step()` | the motion mappings: tilt to a stick, a stick to the mouse, the axes a layer keeps from the host, the gyro's curve; every field at and past its limits, malformed records, frames of any length |
+| [test_diff_pass.py](test_diff_pass.py) | `Pass` | whole passes of `scheduler_step()`: the ADC sums, the motion frame, the display board's report and the host's frames in; the serial frames, the display board's report, the grips' levels, the trace and flash out | the triggers' travel in calibration sessions ended in each way, stored limits, local remapping and turbo by gesture, the gyro and accelerometer through the bias and the mapping over the cable, Bluetooth and the raw state, runs of everything at once |
 | [test_diff_usb.py](test_diff_usb.py) | `USB` | USB packets through `usb_interrupt()`; what goes out is the answer to the host and the erases and writes of flash | whole updates, offsets and sizes at the edges of the slot and past them, report lengths and IDs, reports broken off, flash failures, commands out of order |
 | [test_diff_input.py](test_diff_input.py) | `Input` | `process_sticks()` with an opaque calibration, a calibration session, `Curve8` curves, the motion sensor on SPI, `TriggerProgram` | edge values of the axes, jitter, limits and centering, sessions with and without a stored record, curves at their edges, sensor traffic and frames, trigger programs and travel |
 
@@ -33,10 +34,12 @@ what it compares.
 first checks on made-up entries that a family entry accepts the cases its rule
 describes and nothing else.
 
-What no suite compares, and why, is in the docstring of the suite nearest to
-it: the triggers' travel during a calibration session and local remapping in
-[test_diff_input.py](test_diff_input.py), and the functions whose signature
-changed in [test_diff_profiles.py](test_diff_profiles.py).
+A function whose arguments differ between the images is compared through the
+nearest caller whose form is the same, and the docstring of the suite says
+which: `load_mapping()` and its like in
+[test_diff_profiles.py](test_diff_profiles.py), the triggers' travel during a
+calibration session, local remapping and the motion's way to the report in
+[test_diff_pass.py](test_diff_pass.py).
 
 ### Adapters in the input suite
 
@@ -116,8 +119,8 @@ the same cases again.
 processes. The text of a case decides its part, so each case runs in one of
 them and in no other, and the counts of the parts add up to the count of the
 whole suite. The suites that ask `comparison.takes()` before they run a case
-can be split: `Commands` and `Profiles`. The others run whole
-in every part.
+can be split: `Commands`, `Pass` and `Profiles`. The others run whole in
+every part.
 
 ## Reading a divergence
 
