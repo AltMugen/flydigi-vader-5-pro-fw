@@ -2,21 +2,41 @@
 #define MAIN_STAGE_H
 
 #include "system/modes.h"
-#include "system/service_sequence.h"
+#include <stdbool.h>
 
 /* The startup stage says what the scheduler runs: normal operation, a service
  * sequence or the factory test. A request changes it at once; what belongs to
- * leaving the old stage and entering the new one is done by stage_update() at
- * the start of the next pass. */
+ * leaving the old stage and entering the new one is done by stage_update() of
+ * stage_change.h at the start of the next pass. */
+
+/* What command 0x1f and three button chords ask for. Both update modes end in
+ * a restart: the radio's when its chip answers again, Main's when the loader
+ * resets the controller or the sequence times out. */
+typedef enum {
+    SERVICE_MAIN_UPDATE,
+    SERVICE_RADIO_UPDATE,
+    SERVICE_POWER_OFF,
+    SERVICE_WAIT
+} ServiceRequest;
+
+/* What STAGE_SEQUENCE runs, see service_sequence.h. SEQUENCE_WAIT does nothing
+ * until the timeout restarts the controller. Nothing starts SEQUENCE_WAKE. */
+typedef enum {
+    SEQUENCE_NONE,
+    SEQUENCE_WAIT,
+    SEQUENCE_RADIO_UPDATE,
+    SEQUENCE_MAIN_UPDATE,
+    SEQUENCE_WAKE,
+    SEQUENCE_OFF
+} ServiceSequence;
 
 /* Selects a stage with no service sequence. */
 void set_startup_stage(StartupStage next);
-/* Selects a stage and the sequence that STAGE_SEQUENCE is to run. */
-void start_power_sequence(StartupStage next, ServiceSequence sequence);
+/* Selects STAGE_SEQUENCE with the sequence of the request. False for a value
+ * that is none, which the host can send. */
+bool request_service(ServiceRequest request);
 StartupStage startup_stage(void);
-
-/* Ends the stage the last pass ran and begins the one selected since, if
- * they differ. */
-void stage_update(void);
+/* The sequence selected with the stage. */
+ServiceSequence selected_sequence(void);
 
 #endif

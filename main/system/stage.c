@@ -1,26 +1,39 @@
 #include "system/stage.h"
-#include "system/factory.h"
-#include "system/power_state.h"
 #include "system/status.h"
+#include "base/util.h"
 
+static const ServiceSequence services[] = {
+    [SERVICE_MAIN_UPDATE] = SEQUENCE_MAIN_UPDATE,
+    [SERVICE_RADIO_UPDATE] = SEQUENCE_RADIO_UPDATE,
+    [SERVICE_POWER_OFF] = SEQUENCE_OFF,
+    [SERVICE_WAIT] = SEQUENCE_WAIT,
+};
+
+/* What the last request asked for. Only the functions below change it; nothing
+ * but the start-up of the image clears it. */
 static struct {
-    StartupStage selected;    /* what the last request asked for */
-    StartupStage applied;     /* what stage_update() has begun */
-    ServiceSequence sequence; /* for STAGE_SEQUENCE, from start_power_sequence() */
+    StartupStage selected;
+    ServiceSequence sequence; /* for STAGE_SEQUENCE, from request_service() */
 } stage;
 
-void set_startup_stage(StartupStage next)
-{
-    stage.selected = next;
-    stage.sequence = SEQUENCE_NONE;
-    status_stage(next);
-}
-
-void start_power_sequence(StartupStage next, ServiceSequence sequence)
+static void select_stage(StartupStage next, ServiceSequence sequence)
 {
     stage.selected = next;
     stage.sequence = sequence;
     status_stage(next);
+}
+
+void set_startup_stage(StartupStage next)
+{
+    select_stage(next, SEQUENCE_NONE);
+}
+
+bool request_service(ServiceRequest request)
+{
+    if (request >= ARRAY_SIZE(services))
+        return false;
+    select_stage(STAGE_SEQUENCE, services[request]);
+    return true;
 }
 
 StartupStage startup_stage(void)
@@ -28,31 +41,7 @@ StartupStage startup_stage(void)
     return stage.selected;
 }
 
-static void apply_stage(StartupStage old, StartupStage now)
+ServiceSequence selected_sequence(void)
 {
-    if (old == STAGE_FACTORY && now != STAGE_FACTORY)
-        factory_exit();
-    if (old == STAGE_SEQUENCE && now != STAGE_SEQUENCE)
-        sequence_end();
-    switch (now) {
-        case STAGE_NORMAL:
-            power_normal();
-            break;
-        case STAGE_SEQUENCE:
-            sequence_begin(stage.sequence);
-            break;
-        case STAGE_FACTORY:
-            factory_enter();
-            break;
-        default:
-            break;
-    }
-    /* Read again: a step above may have selected another stage. */
-    stage.applied = stage.selected;
-}
-
-void stage_update(void)
-{
-    if (stage.selected != stage.applied)
-        apply_stage(stage.applied, stage.selected);
+    return stage.sequence;
 }

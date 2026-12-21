@@ -26,7 +26,7 @@
 #include "system/service_sequence.h"
 #include "system/settings.h"
 #include "system/shortcut_actions.h"
-#include "system/stage.h"
+#include "system/stage_change.h"
 #include "system/state.h"
 #include "system/status.h"
 #include <stddef.h>

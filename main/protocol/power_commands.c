@@ -2,7 +2,7 @@
 #include "protocol/handlers.h"
 #include "protocol/command.h"
 #include "system/reboot.h"
-#include "system/service_sequence.h"
+#include "system/stage.h"
 #include <stddef.h>
 
 int power_off(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)

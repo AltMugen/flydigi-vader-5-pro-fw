@@ -11,9 +11,9 @@
 #include "system/local_edit.h"
 #include "system/pairing.h"
 #include "system/reboot.h"
-#include "system/service_sequence.h"
 #include "system/settings.h"
 #include "system/sleep.h"
+#include "system/stage.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>

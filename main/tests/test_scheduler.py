@@ -121,10 +121,12 @@ def check_dispatch(fw):
         fw.stub(sym("cycle_counter_read"), advance, 0)
         expected_timing = {}
     fw.call(sym("scheduler_bind"))
-    for stage in (1, 1, 2, 0):
-        fw.call(sym("start_power_sequence"), stage, 4)
+    # The power-off twice, the factory test, normal operation.
+    for request, value in (("request_service", 2), ("request_service", 2),
+                           ("set_startup_stage", 2), ("set_startup_stage", 0)):
+        fw.call(sym(request), value)
         fw.call(sym("scheduler_step"))
-    assert events == [("sequence", 4), "end", "test", "exit", "normal"]
+    assert events == [("sequence", 5), "end", "test", "exit", "normal"]
     if timed:
         read_timing(fw, BOOT, clear=True)
 

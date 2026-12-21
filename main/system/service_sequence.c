@@ -4,7 +4,6 @@
 #include "system/stage.h"
 #include "system/transitions.h"
 #include "base/clock.h"
-#include "base/util.h"
 #include "base/wire.h"
 #include "driver/optional_peripheral.h"
 #include "driver/pins.h"
@@ -13,6 +12,7 @@
 #include "display/board_output.h"
 #include "protocol/companion.h"
 #include "protocol/transport.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -63,13 +63,6 @@ static const SequenceSteps steps[SEQUENCE_OFF + 1] = {
                       .enter = select_off,
                       .poll = shutdown_poll,
                       .restart = true},
-};
-
-static const ServiceSequence services[] = {
-    [SERVICE_MAIN_UPDATE] = SEQUENCE_MAIN_UPDATE,
-    [SERVICE_RADIO_UPDATE] = SEQUENCE_RADIO_UPDATE,
-    [SERVICE_POWER_OFF] = SEQUENCE_OFF,
-    [SERVICE_WAIT] = SEQUENCE_WAIT,
 };
 
 static struct {
@@ -311,14 +304,6 @@ void sequence_update(void)
         default:
             break;
     }
-}
-
-bool request_service(ServiceRequest request)
-{
-    if (request >= ARRAY_SIZE(services))
-        return false;
-    start_power_sequence(STAGE_SEQUENCE, services[request]);
-    return true;
 }
 
 uint8_t sequence_outputs(void)
