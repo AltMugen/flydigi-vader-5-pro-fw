@@ -13,8 +13,13 @@ typedef struct {
     /* The link flags last acted on, and the RADIO_CMD_LINK_FLAGS commands
      * counted since then. */
     uint8_t link_flags, flag_commands;
-    /* Commands that would change the mode, the trigger type or the saved
-     * records are traced and not carried out. Set by set_dry_run(). */
+    /* RADIO_CMD_MODE, pairing included, RADIO_CMD_RESET and
+     * RADIO_CMD_TRIGGER_TYPE are traced and not carried out. The other
+     * commands are carried out as without it, as in the factory image:
+     * RADIO_CMD_SLOT selects the slot, RADIO_CMD_SLEEP_MINUTES changes the
+     * global settings, both of which are saved to flash, and
+     * RADIO_CMD_GRIP_LEVEL edits the grip level of the profile. Set by
+     * set_dry_run(). */
     bool dry;
     /* The last mode and reset command of the dry run, to trace a repeated one
      * once. The values count only while their flag is set; set_dry_run()
