@@ -1,5 +1,6 @@
 #include "input/activity.h"
 #include "base/ram_code.h"
+#include "base/side.h"
 #include <stdint.h>
 
 /* A stick held further out than this, three quarters of full scale, is in
@@ -38,7 +39,7 @@ RAM_CODE bool activity_detect(const Controls *controls)
         }
     }
     if (controls->axes_valid) {
-        for (unsigned i = 0; i < 4; ++i) {
+        for (unsigned i = 0; i < STICK_AXES; ++i) {
             if (axis_distance(controls->sticks[i]) > ACTIVE_DEFLECTION)
                 return true;
         }

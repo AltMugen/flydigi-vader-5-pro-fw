@@ -89,7 +89,7 @@ static inline void calibrate_axis(StickCalibration *cal, unsigned i, int32_t val
 
 static inline bool windows_stable(const StickCalibration *cal)
 {
-    for (uint8_t i = 0; i < 4; ++i) {
+    for (uint8_t i = 0; i < STICK_AXES; ++i) {
         if (cal->tracker.axis[i].maximum - cal->tracker.axis[i].minimum > cal->tracker.tolerance)
             return false;
     }
@@ -102,7 +102,7 @@ static inline void follow_center(StickCalibration *cal, const int16_t *raw)
     bool track = false;
     if (cal->tracker.auto_center && !cal->tracker.disabled) {
         track = true;
-        for (uint8_t i = 0; i < 4; ++i) {
+        for (uint8_t i = 0; i < STICK_AXES; ++i) {
             if (!stick_near_center(cal, i, raw[i])) {
                 track = false;
                 break;
@@ -111,27 +111,25 @@ static inline void follow_center(StickCalibration *cal, const int16_t *raw)
     }
 
     if (track) {
-        for (uint8_t i = 0; i < 4; ++i) {
+        for (uint8_t i = 0; i < STICK_AXES; ++i) {
             if (!cal->tracker.axis[i].remaining ||
                 cal->tracker.axis[i].remaining > cal->tracker.window) {
                 reset_windows(&cal->tracker);
                 break;
             }
         }
-        for (uint8_t i = 0; i < 4; ++i)
+        for (uint8_t i = 0; i < STICK_AXES; ++i)
             sample_axis(cal, i, raw[i]);
 
         if (windows_stable(cal)) {
-            if (!cal->tracker.axis[0].remaining) {
-                for (uint8_t i = 0; i < 4; ++i)
+            /* The windows count down together, so one answers for all. */
+            if (!cal->tracker.axis[AXIS_LX].remaining) {
+                for (uint8_t i = 0; i < STICK_AXES; ++i)
                     cal->limits.center[i] = cal->tracker.axis[i].sum / cal->tracker.window;
                 reset_windows(&cal->tracker);
             }
         } else {
-            CenterWindow *axis = cal->tracker.axis;
-            do {
-                reset_axis(axis, cal->tracker.window);
-            } while (++axis != cal->tracker.axis + 4);
+            reset_windows(&cal->tracker);
         }
     } else {
         reset_windows(&cal->tracker);
@@ -164,7 +162,7 @@ static inline int16_t suppress_jitter(int16_t value, int16_t previous)
 static void calibrate_sticks(StickCalibration *cal, const int16_t *raw, int16_t *axes,
                              int32_t range)
 {
-    for (uint8_t i = 0; i < 4; ++i) {
+    for (uint8_t i = 0; i < STICK_AXES; ++i) {
         int32_t value = raw[i];
         calibrate_axis(cal, i, value);
         axes[i] = scale_axis(cal, i, value, range);
@@ -175,11 +173,11 @@ static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *ax
                           uint16_t ms)
 {
     follow_center(cal, raw);
-    for (uint8_t i = 0; i < 4; ++i)
+    for (uint8_t i = 0; i < STICK_AXES; ++i)
         axes[i] = scale_axis(cal, i, raw[i], range);
 
     rebound_apply(&cal->rebound, axes, ms);
-    for (int8_t i = 0; i < 4; ++i) {
+    for (int8_t i = 0; i < STICK_AXES; ++i) {
         int16_t output = suppress_jitter(axes[i], cal->previous[i]);
         cal->previous[i] = output;
         axes[i] = output;

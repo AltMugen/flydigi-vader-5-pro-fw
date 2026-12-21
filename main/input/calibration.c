@@ -1,4 +1,5 @@
 #include "input/calibration.h"
+#include "base/side.h"
 #include "base/trace.h"
 #include "input/axes.h"
 #include "input/calibration_session.h"
@@ -16,7 +17,7 @@ static struct {
 
 bool valid_stick_record(const StickRecord *record)
 {
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < STICK_AXES; ++i) {
         int32_t center = record->center[i];
         int32_t low = record->minimum[i];
         int32_t high = record->maximum[i];

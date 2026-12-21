@@ -4,6 +4,7 @@
 #include "input/motion.h"
 #include "base/trace.h"
 #include "base/ram_code.h"
+#include "base/side.h"
 #include <string.h>
 
 /* The raw travel an axis or a trigger has to show before it counts as
@@ -38,8 +39,8 @@ static struct {
     uint32_t remaining_ms; /* until a session nobody ends is cancelled */
     /* The lowest and highest raw reading of each trigger in this session. */
     uint16_t lt_min, lt_max, rt_min, rt_max;
-    uint8_t coverage;      /* Coverage bits */
-    bool center_logged[4]; /* the trace has shown this axis's new center */
+    uint8_t coverage;               /* Coverage bits */
+    bool center_logged[STICK_AXES]; /* the trace has shown this axis's new center */
     /* The gyro bias from before the session, for a session that is
      * cancelled. */
     int16_t bias[3];
@@ -165,12 +166,12 @@ static void finish_session(void)
 
     const AxisLimits *limits = axes_limits();
     trace_log("cal exit");
-    trace_log("cL %d %d", limits->center[0], limits->center[1]);
-    trace_log("cR %d %d", limits->center[2], limits->center[3]);
-    trace_log("mnL %d %d", limits->minimum[0], limits->minimum[1]);
-    trace_log("mxL %d %d", limits->maximum[0], limits->maximum[1]);
-    trace_log("mnR %d %d", limits->minimum[2], limits->minimum[3]);
-    trace_log("mxR %d %d", limits->maximum[2], limits->maximum[3]);
+    trace_log("cL %d %d", limits->center[AXIS_LX], limits->center[AXIS_LY]);
+    trace_log("cR %d %d", limits->center[AXIS_RX], limits->center[AXIS_RY]);
+    trace_log("mnL %d %d", limits->minimum[AXIS_LX], limits->minimum[AXIS_LY]);
+    trace_log("mxL %d %d", limits->maximum[AXIS_LX], limits->maximum[AXIS_LY]);
+    trace_log("mnR %d %d", limits->minimum[AXIS_RX], limits->minimum[AXIS_RY]);
+    trace_log("mxR %d %d", limits->maximum[AXIS_RX], limits->maximum[AXIS_RY]);
 }
 
 static inline void toggle_calibration(void)
@@ -219,7 +220,7 @@ static inline void end_factory(void)
     bool complete = true;
     if ((session.coverage & COVERED_ALL) != COVERED_ALL)
         complete = false;
-    for (uint8_t i = 0; i < 4; ++i) {
+    for (uint8_t i = 0; i < STICK_AXES; ++i) {
         if (run->centered[i])
             mask |= 1 << i;
         else
@@ -285,7 +286,7 @@ static inline void update_coverage(uint16_t ms)
 
     uint8_t coverage = session.coverage;
     const StickRun *run = axes_run();
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < STICK_AXES; ++i) {
         uint8_t bit = COVERED_LX << i;
         if (coverage & bit)
             continue;
@@ -303,7 +304,7 @@ static inline void update_coverage(uint16_t ms)
         coverage |= COVERED_RT;
     session.coverage = coverage;
 
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < STICK_AXES; ++i) {
         if (run->centered[i] && !session.center_logged[i]) {
             trace_log("cvg%u %d", i, axes_limits()->center[i]);
             session.center_logged[i] = true;

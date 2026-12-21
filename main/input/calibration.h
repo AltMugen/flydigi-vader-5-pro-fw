@@ -3,6 +3,7 @@
 
 /* The stored calibration: its two records, their loading at start and their
  * saving. */
+#include "base/side.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -10,7 +11,7 @@ enum { STICK_SIGNATURE = 0xca1c, GYRO_SIGNATURE = 0x1ca1 };
 
 typedef struct {
     uint16_t signature, revision;
-    int32_t minimum[4], maximum[4], center[4];
+    int32_t minimum[STICK_AXES], maximum[STICK_AXES], center[STICK_AXES];
     uint16_t lt_min, lt_max, rt_min, rt_max;
 } StickRecord;
 
