@@ -36,7 +36,7 @@ typedef struct __attribute__((packed)) {
  * with. */
 typedef struct __attribute__((packed)) {
     uint8_t op;
-    uint8_t status; /* zero, or a DiagnosticStatus */
+    uint8_t status; /* a DiagnosticStatus: DIAGNOSTIC_OK, or what went wrong */
     union {
         uint16_t rate_hz;
         struct __attribute__((packed)) {

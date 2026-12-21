@@ -268,14 +268,14 @@ void override_indication(DisplayMode mode)
 static uint8_t out[ROOM + 8];
 static uint8_t written;
 
-static uint8_t run_room(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size,
-                        uint8_t capacity)
+static DiagnosticStatus run_room(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size,
+                                 uint8_t capacity)
 {
     calls[0] = 0;
     traced[0] = 0;
     memset(out, 0xee, sizeof out);
     written = 0xee;
-    uint8_t status = inject(group, op, data, size, out, capacity, &written);
+    DiagnosticStatus status = inject(group, op, data, size, out, capacity, &written);
     /* Nothing is written past the room given. */
     for (unsigned i = capacity; i < sizeof out; ++i)
         assert(out[i] == 0xee);
@@ -283,7 +283,7 @@ static uint8_t run_room(uint8_t group, uint8_t op, const uint8_t *data, uint8_t 
     return status;
 }
 
-static uint8_t run(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size)
+static DiagnosticStatus run(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size)
 {
     return run_room(group, op, data, size, ROOM);
 }
@@ -292,7 +292,7 @@ static uint8_t run(uint8_t group, uint8_t op, const uint8_t *data, uint8_t size)
     run(group, op, (const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}))
 
 /* The status, nothing written, and these calls. */
-static void expect(uint8_t status, uint8_t expected, const char *what)
+static void expect(DiagnosticStatus status, DiagnosticStatus expected, const char *what)
 {
     assert(status == expected);
     assert(!strcmp(calls, what));
@@ -388,21 +388,21 @@ static void check_patch(void)
 
     /* A slot request takes who asks and the slot, unchecked. */
     expect(run(PATCH, 1, junk, 1), DIAGNOSTIC_INVALID, "");
-    expect(RUN(PATCH, 1, 9, 200, 7), 0, "");
+    expect(RUN(PATCH, 1, 9, 200, 7), DIAGNOSTIC_OK, "");
     expect_change(SELECT_SLOT, 9, 200);
 
     expect(run(PATCH, 2, NULL, 0), DIAGNOSTIC_INVALID, "");
-    expect(RUN(PATCH, 2, 0x42, 1), 0, "");
+    expect(RUN(PATCH, 2, 0x42, 1), DIAGNOSTIC_OK, "");
     expect_change(RESET_SETTINGS, 0, 0x42);
 
-    expect(run(PATCH, 3, NULL, 0), 0, "save_calibration;");
+    expect(run(PATCH, 3, NULL, 0), DIAGNOSTIC_OK, "save_calibration;");
 
     /* A mode has to be one there is. */
     expect(run(PATCH, 4, NULL, 0), DIAGNOSTIC_INVALID, "");
     for (unsigned mode = 0; mode < 256; ++mode) {
         uint8_t data[] = {mode};
         bool valid = mode >= CONNECTION_DONGLE && mode <= CONNECTION_LAST;
-        expect(run(PATCH, 4, data, 1), valid ? 0 : DIAGNOSTIC_INVALID, "");
+        expect(run(PATCH, 4, data, 1), valid ? DIAGNOSTIC_OK : DIAGNOSTIC_INVALID, "");
         if (valid)
             expect_change(SET_MODE, 0, mode);
     }
@@ -435,10 +435,10 @@ static void check_local_edit(void)
         for (unsigned source = 0; source < 256; source += 3)
             for (unsigned target = 0; target < 256; target += 1) {
                 uint8_t data[] = {operation, source, target, 0xaa, 0xbb};
-                uint8_t status = run(PATCH, 5, data, sizeof data);
+                DiagnosticStatus status = run(PATCH, 5, data, sizeof data);
                 if (operation == LOCAL_EDIT_GRIP) {
                     /* The grip level goes as it is, and no target with it. */
-                    assert(status == 0);
+                    assert(status == DIAGNOSTIC_OK);
                     expect_edit(operation, 1, source, 0);
                     continue;
                 }
@@ -447,14 +447,14 @@ static void check_local_edit(void)
                     assert(status == DIAGNOSTIC_INVALID);
                     continue;
                 }
-                assert(status == 0);
+                assert(status == DIAGNOSTIC_OK);
                 expect_edit(operation, 1, source, target);
             }
     expect_queue_empty();
 
     /* The edit goes to the selected slot, which has to be one there is. */
     current.slot = 3;
-    expect(RUN(PATCH, 5, LOCAL_EDIT_TURBO, 21, 13, 0, 0), 0, "");
+    expect(RUN(PATCH, 5, LOCAL_EDIT_TURBO, 21, 13, 0, 0), DIAGNOSTIC_OK, "");
     expect_edit(LOCAL_EDIT_TURBO, 3, 21, 13);
     current.slot = 4;
     expect(RUN(PATCH, 5, LOCAL_EDIT_GRIP, 50, 0, 0, 0), DIAGNOSTIC_INVALID, "");
@@ -467,22 +467,22 @@ static void check_stick(void)
 {
     /* The battery: millivolts, little-endian, and whether to use them. */
     expect(RUN(STICK, 1, 0x34, 0x12), DIAGNOSTIC_INVALID, "");
-    expect(RUN(STICK, 1, 0x34, 0x12, 0), 0, "battery 4660 0;");
-    expect(RUN(STICK, 1, 0xff, 0xff, 0x80, 9), 0, "battery 65535 1;");
+    expect(RUN(STICK, 1, 0x34, 0x12, 0), DIAGNOSTIC_OK, "battery 4660 0;");
+    expect(RUN(STICK, 1, 0xff, 0xff, 0x80, 9), DIAGNOSTIC_OK, "battery 65535 1;");
 
     /* The controls: flags, then whatever follows, handed on as it is. */
     expect(run(STICK, 2, NULL, 0), DIAGNOSTIC_INVALID, "");
-    expect(RUN(STICK, 2, 0x81), 0, "controls 81 size 0;");
-    expect(RUN(STICK, 2, 0x03, 0x10, 0x20), 0, "controls 03 size 2;10;20;");
-    expect(run(STICK, 2, junk, sizeof junk), 0,
+    expect(RUN(STICK, 2, 0x81), DIAGNOSTIC_OK, "controls 81 size 0;");
+    expect(RUN(STICK, 2, 0x03, 0x10, 0x20), DIAGNOSTIC_OK, "controls 03 size 2;10;20;");
+    expect(run(STICK, 2, junk, sizeof junk), DIAGNOSTIC_OK,
            "controls 01 size 23;02;03;04;05;06;07;08;09;0a;0b;0c;00;00;00;00;00;00;00;00;00;00;00;"
            "00;");
 
-    expect(run(STICK, 3, NULL, 0), 0, "clear_overrides;");
+    expect(run(STICK, 3, NULL, 0), DIAGNOSTIC_OK, "clear_overrides;");
     assert(written == 0);
 
-    expect(run(CALIBRATION, 1, NULL, 0), 0, "calibration;");
-    expect(run(CALIBRATION, 2, junk, 4), 0, "calibration_end;");
+    expect(run(CALIBRATION, 1, NULL, 0), DIAGNOSTIC_OK, "calibration;");
+    expect(run(CALIBRATION, 2, junk, 4), DIAGNOSTIC_OK, "calibration_end;");
     assert(written == 0);
     puts("Stick and calibration injections passed");
 }
@@ -496,19 +496,19 @@ static void check_mapping_group(void)
 
     /* The slot and the little-endian size, if there is room for them. */
     cache_ready = true;
-    expect(run(MAPPING, 1, NULL, 0), 0, "mapping_enqueue 2 1 4660;");
+    expect(run(MAPPING, 1, NULL, 0), DIAGNOSTIC_OK, "mapping_enqueue 2 1 4660;");
     assert(written == 3 && out[0] == 2 && out[1] == 0x34 && out[2] == 0x12);
     assert(!strcmp(traced, "mbx Mp RldPost sl2 n4660"));
-    assert(run_room(MAPPING, 1, NULL, 0, 2) == 0 && written == 0);
+    assert(run_room(MAPPING, 1, NULL, 0, 2) == DIAGNOSTIC_OK && written == 0);
     assert(!strcmp(calls, "mapping_enqueue 2 1 4660;"));
     cache_ready = false;
 
     /* The version, and as much of the build as fits, without its end. */
-    expect(run(MAPPING, 2, NULL, 0), 0, "");
+    expect(run(MAPPING, 2, NULL, 0), DIAGNOSTIC_OK, "");
     assert(written == 5 && out[0] == 3 && out[1] == 9 && !memcmp(out + 2, "abc", 3));
     assert(!strcmp(traced, "mbx Mp LibVer 3.9"));
     for (uint8_t room = 0; room < 6; ++room) {
-        assert(run_room(MAPPING, 2, NULL, 0, room) == 0);
+        assert(run_room(MAPPING, 2, NULL, 0, room) == DIAGNOSTIC_OK);
         if (room < 2) {
             assert(written == 0);
             continue;
@@ -517,7 +517,7 @@ static void check_mapping_group(void)
         assert(written == 2 + fits && out[0] == 3 && out[1] == 9 && !memcmp(out + 2, "abc", fits));
     }
     build = "";
-    assert(run(MAPPING, 2, NULL, 0) == 0 && written == 2);
+    assert(run(MAPPING, 2, NULL, 0) == DIAGNOSTIC_OK && written == 2);
     build = "abc";
     puts("Mapping injections passed");
 }
@@ -533,13 +533,16 @@ static void check_keyboard(void)
     expect(run(MAPPING, 3, NULL, 0), DIAGNOSTIC_INVALID, "");
 
     /* Only the groups of the desktop are kept, and they are the answer. */
-    expect(run(MAPPING, 3, state, 11), 0, "keyboard 1e 11 212223 31 -128 127 0 41 5152;");
+    expect(run(MAPPING, 3, state, 11), DIAGNOSTIC_OK,
+           "keyboard 1e 11 212223 31 -128 127 0 41 5152;");
     assert(written == 1 && out[0] == 0x1e);
     assert(!strcmp(traced, "mbx Mp ExtInj flags=1E"));
-    expect(run(MAPPING, 3, state, 12), 0, "keyboard 1e 11 212223 31 -128 127 -2 41 5152;");
+    expect(run(MAPPING, 3, state, 12), DIAGNOSTIC_OK,
+           "keyboard 1e 11 212223 31 -128 127 -2 41 5152;");
 
     /* Without room the state still goes in. */
-    assert(run_room(MAPPING, 3, (const uint8_t[]){0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 11, 0) == 0);
+    assert(run_room(MAPPING, 3, (const uint8_t[]){0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 11, 0) ==
+           DIAGNOSTIC_OK);
     assert(written == 0 && !strcmp(calls, "keyboard 00 00 000000 00 0 0 0 00 0000;"));
     puts("Keyboard injections passed");
 }
@@ -553,7 +556,7 @@ static void check_haptics(void)
         char what[32] = "";
         if (valid)
             snprintf(what, sizeof what, "haptics_reload %u;", group);
-        expect(run(HAPTICS, 1, data, 1), valid ? 0 : DIAGNOSTIC_INVALID, what);
+        expect(run(HAPTICS, 1, data, 1), valid ? DIAGNOSTIC_OK : DIAGNOSTIC_INVALID, what);
     }
 
     /* A pulse: its type, the levels, the times in little-endian and the
@@ -561,8 +564,8 @@ static void check_haptics(void)
     const uint8_t pulse[] = {0, 10, 20, 0x34, 0x12, 0x02, 0x01, 5};
     for (uint8_t size = 0; size < sizeof pulse; ++size)
         expect(run(HAPTICS, 2, pulse, size), DIAGNOSTIC_INVALID, "");
-    expect(run(HAPTICS, 2, pulse, sizeof pulse), 0, "pulse 0 10 20 4660 258 5;");
-    expect(RUN(HAPTICS, 2, 1, 0, 0, 0, 0, 0, 0, 0, 9), 0, "pulse 1 0 0 0 0 0;");
+    expect(run(HAPTICS, 2, pulse, sizeof pulse), DIAGNOSTIC_OK, "pulse 0 10 20 4660 258 5;");
+    expect(RUN(HAPTICS, 2, 1, 0, 0, 0, 0, 0, 0, 0, 9), DIAGNOSTIC_OK, "pulse 1 0 0 0 0 0;");
     for (unsigned type = 2; type < 256; ++type) {
         uint8_t data[sizeof pulse];
         memcpy(data, pulse, sizeof data);
@@ -575,14 +578,14 @@ static void check_haptics(void)
 
 static void check_power(void)
 {
-    expect(run(POWER, 1, NULL, 0), 0, "reboot;");
+    expect(run(POWER, 1, NULL, 0), DIAGNOSTIC_OK, "reboot;");
     assert(!strcmp(traced, "PWR reset inject"));
     expect(run(POWER, 2, NULL, 0), DIAGNOSTIC_INVALID, "");
     for (unsigned percent = 0; percent < 256; ++percent) {
         uint8_t data[] = {percent, 0xff};
         char what[32];
         snprintf(what, sizeof what, "percent %u;", percent > 10 ? 10 : percent);
-        expect(run(POWER, 2, data, sizeof data), 0, what);
+        expect(run(POWER, 2, data, sizeof data), DIAGNOSTIC_OK, what);
     }
     assert(written == 0);
     puts("Power injections passed");
@@ -590,20 +593,20 @@ static void check_power(void)
 
 static void check_pairing(void)
 {
-    expect(run(PAIRING, 1, NULL, 0), 0, "signal_pairing;");
-    expect(run(PAIRING, 2, junk, 3), 0, "signal_connected;");
+    expect(run(PAIRING, 1, NULL, 0), DIAGNOSTIC_OK, "signal_pairing;");
+    expect(run(PAIRING, 2, junk, 3), DIAGNOSTIC_OK, "signal_connected;");
     expect(run(PAIRING, 3, NULL, 0), DIAGNOSTIC_INVALID, "");
-    expect(run(PAIRING, 3, junk, 1), 0, "");
+    expect(run(PAIRING, 3, junk, 1), DIAGNOSTIC_OK, "");
 
     change_queue_init();
-    expect(run(MODE, 1, NULL, 0), 0, "pairing_display;");
+    expect(run(MODE, 1, NULL, 0), DIAGNOSTIC_OK, "pairing_display;");
     expect(run(MODE, 2, NULL, 0), DIAGNOSTIC_INVALID, "");
     expect(RUN(MODE, 2, 0), DIAGNOSTIC_INVALID, "");
     for (unsigned transport = 0; transport < 256; ++transport)
         for (unsigned link = 0; link < 256; link += 1) {
             uint8_t data[] = {transport, link, 0xff};
             bool valid = transport <= TRANSPORT_INJECTED && link <= LINK_LAST;
-            expect(run(MODE, 2, data, sizeof data), valid ? 0 : DIAGNOSTIC_INVALID, "");
+            expect(run(MODE, 2, data, sizeof data), valid ? DIAGNOSTIC_OK : DIAGNOSTIC_INVALID, "");
             if (valid)
                 expect_change(PAIR_RADIO, transport, link);
         }
@@ -615,11 +618,11 @@ static void check_pairing(void)
 static void check_dry_run(void)
 {
     expect(run(EVENT, 0x80, NULL, 0), DIAGNOSTIC_INVALID, "");
-    expect(RUN(EVENT, 0x80, 7), 0, "dry_run 1;");
+    expect(RUN(EVENT, 0x80, 7), DIAGNOSTIC_OK, "dry_run 1;");
     assert(written == 1 && out[0] == 1);
-    expect(RUN(EVENT, 0x80, 0, 1), 0, "dry_run 0;");
+    expect(RUN(EVENT, 0x80, 0, 1), DIAGNOSTIC_OK, "dry_run 0;");
     assert(written == 1 && out[0] == 0);
-    assert(run_room(EVENT, 0x80, (const uint8_t[]){1}, 1, 0) == 0 && written == 0);
+    assert(run_room(EVENT, 0x80, (const uint8_t[]){1}, 1, 0) == DIAGNOSTIC_OK && written == 0);
     assert(!strcmp(calls, "dry_run 1;") && dry);
     dry = false;
     puts("Dry run injections passed");
@@ -631,11 +634,12 @@ static void check_radio_command(void)
     expect(run(EVENT, 0x81, NULL, 0), DIAGNOSTIC_INVALID, "");
     expect(RUN(EVENT, 0x81, RADIO_CMD_SLOT), DIAGNOSTIC_INVALID, "");
     expect(RUN(EVENT, 0x81, RADIO_CMD_SLOT, 1), DIAGNOSTIC_INVALID, "");
-    expect(RUN(EVENT, 0x81, RADIO_CMD_SLOT, 0), 0, "output 32 size 0;");
-    expect(RUN(EVENT, 0x81, RADIO_CMD_SLOT, 1, 3), 0, "output 32 size 1;03;");
+    expect(RUN(EVENT, 0x81, RADIO_CMD_SLOT, 0), DIAGNOSTIC_OK, "output 32 size 0;");
+    expect(RUN(EVENT, 0x81, RADIO_CMD_SLOT, 1, 3), DIAGNOSTIC_OK, "output 32 size 1;03;");
     /* What follows the payload is not handed on. */
-    expect(RUN(EVENT, 0x81, RADIO_CMD_TRIGGER_TYPE, 2, 4, 5, 6), 0, "output 35 size 2;04;05;");
-    expect(RUN(EVENT, 0x81, 0xee, 1, 9), 0, "output ee size 1;09;");
+    expect(RUN(EVENT, 0x81, RADIO_CMD_TRIGGER_TYPE, 2, 4, 5, 6), DIAGNOSTIC_OK,
+           "output 35 size 2;04;05;");
+    expect(RUN(EVENT, 0x81, 0xee, 1, 9), DIAGNOSTIC_OK, "output ee size 1;09;");
 
     /* The mode and the reset are taken only in a dry run. */
     dry = false;
@@ -644,8 +648,8 @@ static void check_radio_command(void)
     expect(RUN(EVENT, 0x81, RADIO_CMD_RESET, 1, 2), DIAGNOSTIC_INVALID, "");
     assert(!strcmp(traced, "mbx L RxReject c3F dry0"));
     dry = true;
-    expect(RUN(EVENT, 0x81, RADIO_CMD_MODE, 1, 2), 0, "output 31 size 1;02;");
-    expect(RUN(EVENT, 0x81, RADIO_CMD_RESET, 0), 0, "output 3f size 0;");
+    expect(RUN(EVENT, 0x81, RADIO_CMD_MODE, 1, 2), DIAGNOSTIC_OK, "output 31 size 1;02;");
+    expect(RUN(EVENT, 0x81, RADIO_CMD_RESET, 0), DIAGNOSTIC_OK, "output 3f size 0;");
     dry = false;
     assert(written == 0);
     puts("Radio command injections passed");
@@ -687,7 +691,8 @@ static void check_events(void)
             for (unsigned detail = 0; detail < 3; ++detail) {
                 uint8_t data[] = {value, detail, 0xff};
                 bool valid = value <= last && !detail && (op != 1 || value != 0);
-                expect(run(EVENT, op, data, sizeof data), valid ? 0 : DIAGNOSTIC_INVALID, "");
+                expect(run(EVENT, op, data, sizeof data),
+                       valid ? DIAGNOSTIC_OK : DIAGNOSTIC_INVALID, "");
                 assert(written == 0);
             }
         expect(run(EVENT, op, (const uint8_t[]){0}, 1), DIAGNOSTIC_INVALID, "");
@@ -705,8 +710,8 @@ static void check_status(void)
         [13] = "override 5;",
     };
     for (unsigned op = 1; op <= 13; ++op) {
-        expect(run(STATUS, op, NULL, 0), 0, expected[op]);
-        expect(run(STATUS, op, junk, sizeof junk), 0, expected[op]);
+        expect(run(STATUS, op, NULL, 0), DIAGNOSTIC_OK, expected[op]);
+        expect(run(STATUS, op, junk, sizeof junk), DIAGNOSTIC_OK, expected[op]);
         assert(written == 0);
     }
     puts("Status injections passed");
