@@ -41,7 +41,9 @@ All three images have run on one controller and one receiver.
 - **Controller radio and receiver**: input, rumble, the radio link, power from
   battery and repeated updates over USB.
 
-Power consumption has not been measured.
+Power consumption has not been measured. The
+[hardware checklist](docs/hardware-checklist.md) says what to try on an image and
+keeps the results.
 
 ## Build
 
@@ -111,6 +113,7 @@ for Main.
 | [Architecture](docs/architecture.md) | Source tree, main loops, report paths, memory and flash layout |
 | [Main MCU](main/README.md) | Layers and code conventions of `main/`, its build and tests |
 | [Testing](docs/testing.md) | The emulator tests, how to add one, what they cannot cover |
+| [Hardware checklist](docs/hardware-checklist.md) | What to try by hand on a controller for each checkpoint image, and the log of the runs |
 | [Protocol](docs/protocol.md) | Frames, commands, radio packets, USB endpoints, the updates |
 | [Contributing](CONTRIBUTING.md) | Checks before a commit, code and commit conventions |
 
