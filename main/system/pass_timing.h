@@ -2,7 +2,7 @@
 #define MAIN_PASS_TIMING_H
 
 #include "driver/cycle_counter.h"
-#include "system/state.h"
+#include "system/modes.h"
 #include <stdint.h>
 
 /* How long the passes of the main loop take, by the state they ran in, since

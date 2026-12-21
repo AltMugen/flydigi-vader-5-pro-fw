@@ -5,8 +5,9 @@
 #include <stdint.h>
 
 /* The values the app's modules pass each other: how the controller is
- * connected, whether it is on, why it sleeps. Types and constants only, so
- * that a file with no other tie to system/ can include it. */
+ * connected, whether it is on, what the scheduler runs, why it sleeps. Types
+ * and constants only, so that a file with no other tie to system/ can include
+ * it. */
 
 /* How the controller reaches its host. The switch on the back selects the
  * dongle, Bluetooth or NS position, see SwitchPosition in base/frame.h; a
@@ -64,6 +65,25 @@ typedef enum { DEVICE_ON, DEVICE_STANDBY, DEVICE_RESUMING } PowerState;
 /* DeviceStatus.stage: what the scheduler runs. STAGE_SEQUENCE is a service
  * sequence, see service_sequence.h. */
 typedef enum { STAGE_NORMAL, STAGE_SEQUENCE, STAGE_FACTORY } StartupStage;
+
+/* What the scheduler runs in a pass. state_select.h says which state the
+ * device status asks for, and transitions.h takes the controller there. */
+typedef enum {
+    STATE_NONE,
+    STATE_BOOT,
+    STATE_FACTORY,
+    STATE_SEQUENCE,
+    STATE_SLEEP,
+    STATE_READY,
+    STATE_RUN,
+    /* A dongle mode off the cable. It runs as STATE_RUN does and is a state of
+     * its own so that plugging or pulling the cable is a change of state,
+     * which sets the link up again or resumes it, see can_resume(). */
+    STATE_RUN_WIRELESS,
+    STATE_COMPANION,
+    STATE_RAW,
+    STATE_COUNT
+} RunState;
 
 /* Why the controller goes to sleep, as begin_sleep() is told. */
 typedef enum { SLEEP_IDLE, SLEEP_USER, SLEEP_BATTERY, SLEEP_LINK, SLEEP_UNPLUGGED } SleepReason;

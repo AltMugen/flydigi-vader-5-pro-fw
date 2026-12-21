@@ -1,24 +1,9 @@
 #ifndef MAIN_STATE_H
 #define MAIN_STATE_H
 
-/* What the scheduler runs in a pass. state_select.h says which state the
- * device status asks for, and transitions.h takes the controller there. */
-typedef enum {
-    STATE_NONE,
-    STATE_BOOT,
-    STATE_FACTORY,
-    STATE_SEQUENCE,
-    STATE_SLEEP,
-    STATE_READY,
-    STATE_RUN,
-    /* A dongle mode off the cable. It runs as STATE_RUN does and is a state of
-     * its own so that plugging or pulling the cable is a change of state,
-     * which sets the link up again or resumes it, see can_resume(). */
-    STATE_RUN_WIRELESS,
-    STATE_COMPANION,
-    STATE_RAW,
-    STATE_COUNT
-} RunState;
+#include "system/modes.h"
+
+/* The state of system/modes.h that the scheduler is in, and its changes. */
 
 /* The state the device status asks for now. */
 RunState requested_state(void);
