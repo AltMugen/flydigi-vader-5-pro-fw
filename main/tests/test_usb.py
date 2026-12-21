@@ -43,8 +43,11 @@ def check_packets(fw):
         fw.cpu.mem_write(BUFFER, source)
         fw.cpu.mem_write(PMA + 64, b"\xca" * 144)
         fw.call(sym("usb_pma_write"), BUFFER, 32, size)
-        expected = b"".join(source[i:i+2] + b"\xca\xca" for i in range(0, padded, 2))
+        sent = source[:size].ljust(padded, b"\0")
+        expected = b"".join(sent[i:i+2] + b"\xca\xca" for i in range(0, padded, 2))
         assert fw.cpu.mem_read(PMA + 64, 144) == expected.ljust(144, b"\xca")
+        for i in range(0, 64, 2):
+            fw.cpu.mem_write(PMA + 64 + 2 * i, source[i:i+2])
         fw.cpu.mem_write(BUFFER, b"\xed" * 66)
         fw.call(sym("usb_pma_read"), BUFFER, 32, size)
         assert fw.cpu.mem_read(BUFFER, 66) == source[:padded].ljust(66, b"\xed")

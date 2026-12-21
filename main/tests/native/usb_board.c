@@ -25,7 +25,6 @@ uint8_t *flash_expected(uint32_t address);
 void flash_check(const char *calls);
 void flash_fail_after(int operations);
 void expected_failure(const char *defect, void (*test)(void));
-bool sanitized(void);
 
 enum {
     ERASE_PAGE = 0x1000,
@@ -162,18 +161,6 @@ FLASH_Status FLASH_WaitForLastOperation(uint32_t timeout)
     else
         note(" ready");
     return operation();
-}
-
-/* A defect that only a sanitizer sees passes in a build without them. */
-bool sanitized(void)
-{
-#if defined(__SANITIZE_ADDRESS__)
-    return true;
-#elif defined(__has_feature)
-    return __has_feature(address_sanitizer);
-#else
-    return false;
-#endif
 }
 
 /* Runs a test of a known defect in a process of its own. The test must fail

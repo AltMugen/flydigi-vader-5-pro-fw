@@ -33,7 +33,6 @@ uint8_t *flash_expected(uint32_t address);
 void flash_check(const char *calls);
 void flash_fail_after(int operations);
 void expected_failure(const char *defect, void (*test)(void));
-bool sanitized(void);
 
 enum {
     PACKET = 64,
@@ -501,9 +500,14 @@ static void check_descriptors(void)
     assert(!setup(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x100, 0, 0));
     assert(control_read(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x200, 0, 9, data) == 9);
     assert(!memcmp(data, config_descriptor, 9));
-    /* The host asks for more of the report descriptor than one packet holds. */
-    assert(control_read(FROM_INTERFACE, USB_GET_DESCRIPTOR, 0x2200, 0, 102, data) == 102);
-    assert(packets.count == 2 && !memcmp(data, hid_report_descriptor, 102));
+    /* Both of these have an odd size, and nothing is read past their end. */
+    assert(control_read(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x200, 0, 255, data) == 27);
+    assert(!memcmp(data, config_descriptor, 27));
+    /* The report descriptor takes more than one packet. */
+    for (int size = 102; size <= 103; ++size) {
+        assert(control_read(FROM_INTERFACE, USB_GET_DESCRIPTOR, 0x2200, 0, size, data) == size);
+        assert(packets.count == 2 && !memcmp(data, hid_report_descriptor, size));
+    }
     for (unsigned i = 0; i < 5; ++i) {
         assert(control_read(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x300 | i, 0x409, 8, data) >= 4);
         assert(!memcmp(data, hid_strings[i].data, 4));
@@ -837,14 +841,6 @@ static void id_of_response(void)
     assert(report[0] == 3);
 }
 
-/* The packet memory takes halfwords, and the one that holds the last byte of
- * an odd descriptor brings the byte after it. */
-static void odd_descriptor(void)
-{
-    uint8_t data[PACKET];
-    assert(control_read(FROM_DEVICE, USB_GET_DESCRIPTOR, 0x200, 0, 255, data) == 27);
-}
-
 int main(void)
 {
     board_start();
@@ -866,7 +862,5 @@ int main(void)
     check_cut_off();
     expected_failure("a short data packet is taken as a whole one", short_data_packet);
     expected_failure("a response carries the ID of another report", id_of_response);
-    if (sanitized())
-        expected_failure("usb_pma_write() reads past an odd descriptor", odd_descriptor);
     return 0;
 }

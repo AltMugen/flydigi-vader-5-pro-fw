@@ -1,19 +1,23 @@
 #include "usb/io.h"
+#include "base/bytes.h"
 #include <string.h>
 
-/* Packet buffers include a pad byte for an odd-length transfer. */
+/* Packet memory takes halfwords. The one that holds the last byte of an odd
+ * size is filled up with a zero, which the packet does not send. */
 void usb_pma_write(const uint8_t *src, uint16_t address, uint16_t size)
 {
     volatile uint16_t *pma = (volatile uint16_t *)(USB_PMA + 2u * address);
-    for (unsigned words = (size + 1) / 2; words; --words) {
-        uint16_t word;
-        memcpy(&word, src, 2);
-        *pma = word;
+    for (; size >= 2; size -= 2) {
+        *pma = get_le16(src);
         pma += 2;
         src += 2;
     }
+    if (size)
+        *pma = *src;
 }
 
+/* An odd size writes the byte after the last one as well, so dest has room for
+ * an even size. */
 void usb_pma_read(uint8_t *dest, uint16_t address, uint16_t size)
 {
     const volatile uint32_t *pma = (const volatile uint32_t *)(USB_PMA + 2u * address);
