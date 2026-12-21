@@ -374,9 +374,10 @@ class Script:
         return self
 
     def report(self, identity, data, text=None):
-        """A SET_REPORT of all of data for the report identity. The loader
-        puts every packet at the start of its buffer, so that the last one
-        lies over those before it."""
+        """A SET_REPORT of all of data for the report identity. The factory
+        loader puts every packet at the start of its buffer, so that the last
+        one lies over those before it, and the text says what is in the buffer
+        then."""
         for at in range(0, len(data), PACKET):
             packet = data[at:at + PACKET]
             packet += b"\0" * (len(packet) & 1)
@@ -692,7 +693,8 @@ def check_set_lengths(update):
     """Every report at every length: from nothing to a packet, around the
     size of the report buffer and up to the longest. A report at least as
     long as its descriptor says is taken, one longer than the buffer is
-    not. The reference acts on any, on what is in its buffer by then, but
+    not. The reference acts on any, on what is in its buffer by then, which is
+    the last packet of a longer one on top of the packets before it, but
     for 0xffff, which is the control code's own mark for a request that the
     class defers: it does not answer after that, not even over a bus reset."""
     fill = generator("usb set lengths").randbytes(PACKET - 9)
@@ -719,7 +721,8 @@ def check_set_lengths(update):
 
 def check_get_lengths(update):
     """Every report asked for at every length, among them the ones that the
-    host can only send. Past a packet both send the same one again."""
+    host can only send. Past a packet the reference sends the same one
+    again."""
     fill = generator("usb get lengths").randbytes(PACKET - 9)
     holds = {POSITION: word(0x10000) + bytes(4) + fill,
              CHUNK: b"\x3c\0" + flash(SPARE + 0x10000, 60) + fill[-1:],
@@ -842,7 +845,8 @@ def check_order(update):
     differently, so that every one of them has to agree to the end. Those
     inputs are among the fixed cases of the other checks, where divergences.md
     has both answers: a report that came whole but for its status packet,
-    followed by a request without data, is in check_broken_off()."""
+    followed by a request without data, is in check_broken_off(), and a read
+    of more than one packet in check_get_lengths()."""
     rng = generator("usb order")
     data = rng.randbytes(60)
     update.run(Script("usb-order").write(data).position().stored())
@@ -874,7 +878,7 @@ def check_order(update):
             elif choice < 0.6:
                 script.write(rng.randbytes(rng.choice((60, 60, 60, 2, 1, rng.randrange(61)))))
             elif choice < 0.75:
-                script.read(length=rng.choice((REPORT, PACKET, 61, 128)))
+                script.read(length=rng.choice((REPORT, PACKET, 61)))
             elif choice < 0.8:
                 script.record(rng.randbytes(12))
             elif choice < 0.85:

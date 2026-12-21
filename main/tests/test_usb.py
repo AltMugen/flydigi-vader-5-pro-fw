@@ -184,7 +184,7 @@ def check_control(fw):
     fw.cpu.mem_write(BUFFER, payload)
     fw.call(sym("usb_pma_write"), BUFFER, 96, 64)
     for length in (0, 1, 2, 62, 63, 64, 65, 127, 128):
-        fw.cpu.mem_write(REPORT, b"\xcc" * 64)
+        fw.cpu.mem_write(REPORT, b"\xcc" * 72)
         write(fw, state, 3 if length >= 64 else 5, 1)
         fw.cpu.mem_write(transfer, struct.pack("<HHHxxI", length, 4, 64, sym("hid_report_data") | 1))
         assert not fw.call(sym("usb_control_out"))
@@ -193,7 +193,7 @@ def check_control(fw):
         assert read(fw, transfer + field("UsbTransfer.offset"), 2) == 4 + size
         assert read(fw, state, 1) == (6 if length <= 64 else 5 if length < 128 else 3)
         padded = (size + 1) & ~1
-        assert fw.cpu.mem_read(REPORT, 64) == payload[:padded].ljust(64, b"\xcc")
+        assert fw.cpu.mem_read(REPORT, 72) == (b"\xcc" * 4 + payload[:padded]).ljust(72, b"\xcc")
         assert read(fw, ep0_tx, 2) == 0x30
         assert read(fw, PMA + 4) == 0
     for initial in (0, 1, 2, 4, 7, 8, 9):

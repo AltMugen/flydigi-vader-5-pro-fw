@@ -528,6 +528,19 @@ static void check_report_lengths(void)
         assert(send_as(1, report, taken[i]));
         assert(position() == 0x10 + i);
     }
+
+    /* A host may pad a report to more than one packet, up to the size of the
+     * buffer. The rest of it lies after the first packet, in both directions. */
+    static const uint16_t padded[] = {PACKET + 1, 100, 2 * PACKET - 1, 2 * PACKET};
+    uint8_t sent[2 * PACKET] = {1}, reply[2 * PACKET];
+    for (unsigned i = 0; i < ARRAY_SIZE(padded); ++i) {
+        sent[1] = 0x20 + i;
+        for (unsigned j = 9; j < sizeof sent; ++j)
+            sent[j] = 7 * j + i;
+        assert(send_as(1, sent, padded[i]));
+        assert(control_read(CLASS_IN, GET_REPORT, 0x301, 0, padded[i], reply) == padded[i]);
+        assert(!memcmp(reply, sent, padded[i]));
+    }
     puts("Report lengths passed");
 }
 
@@ -748,16 +761,6 @@ static void report_under_another_id(void)
     assert(position() == CHUNK);
 }
 
-/* hid_report_data() gives the start of the buffer for every packet, so the
- * second one lands on the first. The flasher's reports fit in one packet. */
-static void report_of_two_packets(void)
-{
-    uint8_t report[2 * PACKET] = {1, 0x40};
-    send_position(0x20);
-    send_as(1, report, sizeof report);
-    assert(position() == 0x40);
-}
-
 /* The direction that bmRequestType gives is not compared with the request. */
 static void report_in_wrong_direction(void)
 {
@@ -835,7 +838,6 @@ int main(void)
     check_cut_off();
     expected_failure("a report runs under an ID that its length was not checked for",
                      report_under_another_id);
-    expected_failure("the second packet of a report overwrites the first", report_of_two_packets);
     expected_failure("a report request is taken in the wrong direction", report_in_wrong_direction);
     expected_failure("a short data packet is taken as a whole one", short_data_packet);
     expected_failure("a response carries the ID of another report", id_of_response);

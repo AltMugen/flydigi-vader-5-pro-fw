@@ -366,3 +366,43 @@ None yet.
 - Image: `\(\(ok\) \(01[0-9a-f]+\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(013c01000000000000\)\)`
 - Commit: `the one that adds this entry`
 - Why: As DV-36, after a read. The buffer holds the report last sent under its ID and the bytes read since, so the factory loader takes the first bytes of the slot for an offset, and the next chunk goes wherever they point.
+
+### DV-42: a chunk whose padding reaches a second packet is written
+
+- Cases: `usb-set:at (?P<low>[0-9a-f]{2})(?P<high>[0-9a-f]{6})=(?P<to>[0-9a-f]{8}) and fill; set 2 length 65: write 0 at (?P=to) ; position (?P=low)(?P=high)`
+- Reference: `\(\(ok\) \(ok\) \(02{low}{high}00000000\)\)`
+- Image: `\(\(ok\) \(ok \(write {to} [0-9a-f]{120}\)\) \(023c{high}00000000\)\)`
+- Commit: `the one that adds this entry`
+- Why: The factory loader puts every packet of a report at the start of its buffer. With the 65th byte the second packet covers the ID and the byte after it, here the size of the chunk, and the host is told that all went well. This image puts each packet after the one before. The flasher's reports of 63 bytes fit in one packet.
+
+### DV-43: an activation record whose padding reaches a second packet keeps its first byte
+
+- Cases: `usb-set:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; set 3 length 65: record 00(?P<rest>[0-9a-f]{22}); position (?P=offset)`
+- Reference: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 00{rest}\)\) \(03{offset}00000000\)\)`
+- Image: `\(\(ok\) \(ok \(erase 08004000 08004000\) \(write 08004000 [0-9a-f]{2}{rest}\)\) \(03{offset}00000000\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-42; the last packet holds the 65th byte and its padding, and the padding became the first byte of the record.
+
+### DV-44: a report longer than a packet keeps its ID
+
+- Cases: `usb-broken:at 00010000=08040100; set (?P<id>[1-5]) length 100 [0-9a-f]+ up to data; (?:(?:configure|bus reset|suspend|read 08040100); )?get 1 length 9; .*`
+- Reference: `\(\(ok\) \(ok\) (?:\((?:ok|awake|\(ok [0-9a-fok ]+\)|003c00[0-9a-f]{120})\) )?\(00[0-9a-f]{16}\) \((?:ok|restart)(?: \((?:erase|write) [0-9a-f ]+\))*\) \((?:00|0{id})[0-9a-f]{16}\) \((?:00|0{id})[0-9a-f]{24}\)\)`
+- Image: `\(\(ok\) \(ok\) (?:\((?:ok|awake|\(ok [0-9a-fok ]+\)|0{id}3c00[0-9a-f]{120})\) )?\(0{id}[0-9a-f]{16}\) \((?:ok|restart)(?: \((?:erase|write) [0-9a-f ]+\))*\) \((?:00|0{id})[0-9a-f]{16}\) \((?:00|0{id})[0-9a-f]{24}\)\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-42, for a report that broke off after its last packet. Nothing carries it out in either image; the ID in the answers after it shows what the buffer holds.
+
+### DV-45: a request for more than a packet reads on
+
+- Cases: `usb-get:at (?P<offset>[0-9a-f]{8})=[0-9a-f]{8} and fill; get [123] length (?P<length>65|12[678]); position (?P<next>[0-9a-f]{8})`
+- Reference: `\(\(ok\) \(\(the same packet up to {length} 01[0-9a-f]{126}\)\) \(01{next}00000000\)\)`
+- Image: `\(\(ok\) \(01[0-9a-f]{128,254}\) \(01{next}00000000\)\)`
+- Commit: `the one that adds this entry`
+- Why: The factory loader answers with the first 64 bytes of its buffer over and over. This image goes on with the bytes after them. The report itself is in the first 63 bytes of either answer.
+
+### DV-46: a request for more than a packet reads on until it breaks off
+
+- Cases: `usb-broken:at 00010000=08040100; get [123] length 100 for 2 packets; (?:(?:configure|bus reset|suspend|read 08040[0-9a-f]{3}|restart); )?get 1 length 9; get [123] length 63; get 1 length 9`
+- Reference: `\(\(ok\) \(\((?P<packet>[0-9a-f]{72})[0-9a-f]{56} (?P=packet)\)\)(?: \((?:ok|awake|restart|\(ok [0-9a-fok ]+\)|[0-9a-f]+)\)){3,4}\)`
+- Image: `\(\(ok\) \(\((?P<packet>[0-9a-f]{72})[0-9a-f]{56} (?!(?P=packet))[0-9a-f]{72}\)\)(?: \((?:ok|awake|restart|\(ok [0-9a-fok ]+\)|[0-9a-f]+)\)){3,4}\)`
+- Commit: `the one that adds this entry`
+- Why: As DV-45.

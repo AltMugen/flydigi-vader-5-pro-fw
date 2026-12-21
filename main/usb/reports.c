@@ -57,14 +57,14 @@ void hid_status_in(void)
 }
 
 /* A report travels through hid_report_buffer in either direction, and its
- * length is the one the host asked for. */
+ * length is the one the host asked for. That can be more than one packet. */
 static uint8_t *hid_report_data(uint16_t size)
 {
     if (!size) {
         usb_set_length(usb_device()->length);
         return NULL;
     }
-    return hid_report_buffer;
+    return hid_report_buffer + usb_device()->transfer.offset;
 }
 
 /* No report is longer than the buffer. The control code reads a length of
