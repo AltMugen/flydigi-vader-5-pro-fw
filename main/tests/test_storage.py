@@ -7,6 +7,7 @@ from pathlib import Path
 
 from test_command import BUFFER, Firmware
 from elf import field, sym
+from preempt import Preempted
 
 SEAL = sym("seal_mapping")
 ACTIVE, DIRTY, SLOT, SIZE = sym("cache_active"), sym("cache_dirty"), sym("cache_slot"), sym("cache_size")
@@ -153,6 +154,78 @@ def check_cache(fw):
     print("Mapping cache validity, deferred save and cancellation passed")
 
 
+def check_port(elf):
+    """The USB interrupt is off while the flash controller is open, for one
+    page or word at a time, and afterwards as it was, whatever happens."""
+    fw = Preempted(elf)
+    cpu, settings, page, usb, others = fw.cpu, 0x080e0000, 0x1000, 1 << 20, 1 << 39 | 1 << 54
+    cpu.mem_map(settings, 0x20000)
+    cpu.mem_map(0x40003000, 0x1000)  # the watchdog
+    steps, state = [], {}
+
+    def note(step, *args):
+        # Everything the port asks of the controller is asked without USB.
+        assert fw.enabled == others, (step, hex(fw.enabled))
+        steps.append((step, *args))
+
+    def erase(address):
+        note("erase", address)
+        state["left"] -= 1
+        return 4 if state["left"] >= 0 else 5  # FLASH_COMPLETE, FLASH_TIMEOUT
+
+    def program(address, value):
+        note("program", address)
+        state["left"] -= 1
+        stored = value if state["left"] >= 0 else ~value & 0xffffffff
+        cpu.mem_write(address, struct.pack("<I", stored))
+        return 4
+
+    fw.stub(sym("FLASH_Unlock"), lambda: note("unlock"), 0)
+    fw.stub(sym("FLASH_Lock"), lambda: note("lock"), 0)
+    fw.stub(sym("FLASH_ClearFlag"), lambda flags: note("clear", flags), 1)
+    fw.stub(sym("FLASH_ErasePage"), erase, 1)
+    fw.stub(sym("FLASH_ProgramWord"), program, 2)
+
+    def opened(kind, start, stride, count):
+        """What the port asks for in count pages or words."""
+        expected = []
+        for i in range(count):
+            clear = [("clear", 0x80000034)] if i == 0 else []
+            expected += [("unlock",), *clear, (kind, start + stride * i), ("lock",)]
+        return expected
+
+    cpu.mem_write(BUFFER, bytes(range(1, 17)))
+    for before in (others | usb, others):
+        for kind, function, stride, sizes, error in (
+                ("erase", "ef_port_erase", page, (0, 1, page, page + 1, 3 * page), 1),
+                ("program", "ef_port_write", 4, (0, 1, 4, 16), 3)):
+            for size in sizes:
+                count = -(-size // stride)
+                for left in range(count + 1):
+                    fw.enabled, state["left"] = before, left
+                    steps.clear()
+                    args = (settings, size) if kind == "erase" else (settings, BUFFER, size)
+                    result = fw.call(sym(function), *args)
+                    assert result == (0 if left == count else error), (function, size, left, result)
+                    assert steps == opened(kind, settings, stride, min(left + 1, count))
+                    assert fw.enabled == before, (function, size, left)
+
+    # Two holds nest: the inner one leaves the interrupt off.
+    hold, release = sym("irq_hold"), sym("irq_release")
+    for irq in (0, 20, 31, 32, 39):
+        every = 1 << irq | 1 << 5 | 1 << 54
+        for before in (every, every & ~(1 << irq)):
+            fw.enabled = before
+            outer = fw.call(hold, irq)
+            assert outer & 0xff == (before >> irq & 1) and fw.enabled == every & ~(1 << irq)
+            inner = fw.call(hold, irq)
+            assert not inner & 0xff
+            fw.call(release, irq, inner)
+            assert fw.enabled == every & ~(1 << irq)
+            fw.call(release, irq, outer)
+            assert fw.enabled == before
+    print("Settings flash: USB is off for one page or word and back on every way out, passed")
+
 
 def check_conversion(fw):
     convert = sym("convert_mapping")
@@ -285,5 +358,6 @@ if __name__ == "__main__":
     check_records(firmware)
     check_envelope(firmware)
     check_cache(firmware)
+    check_port(elf)
     check_conversion(Firmware(elf))
     check_snapshots(firmware)

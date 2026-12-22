@@ -16,3 +16,22 @@ void irq_enable(IRQn_Type irq, IrqPriority priority)
     config.NVIC_IRQChannelCmd = ENABLE;
     NVIC_Init(&config);
 }
+
+bool irq_hold(IRQn_Type irq)
+{
+    bool enabled = NVIC->ISER[(uint32_t)irq / 32] & 1U << (uint32_t)irq % 32;
+    NVIC_DisableIRQ(irq);
+    /* Without these the processor may still take it a few instructions on. */
+    __DSB();
+    __ISB();
+    return enabled;
+}
+
+void irq_release(IRQn_Type irq, bool enabled)
+{
+    if (!enabled)
+        return;
+    NVIC_EnableIRQ(irq);
+    __DSB();
+    __ISB();
+}

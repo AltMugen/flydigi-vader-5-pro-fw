@@ -8,11 +8,12 @@ import sys
 import traceback
 from pathlib import Path
 
+import unicorn as uc
 from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_PRIMASK, UC_ARM_REG_R0,
                                UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R12,
                                UC_ARM_REG_SP, UC_ARM_REG_XPSR)
 
-from elf import SRAM, sections, sym, symbols
+from elf import SRAM, field, sections, sym, symbols
 from test_command import END, STACK, Firmware
 
 # PREEMPT_FULL=1 also delivers each of two interrupts at a place of its own,
@@ -30,6 +31,9 @@ PERIPHERALS = ((0x40000000, 0x2000), (0x40004000, 0x1000), (0x40010000, 0x4000),
                (0x40020000, 0x2000))
 SYSTEM = (0xe000e000, 0x1000)
 PAGE = 512
+
+# The set-enable and clear-enable registers of the interrupt controller.
+ENABLE, DISABLE = 0xe000e100, 0xe000e180
 
 NZCV = 28  # the lowest of the four flags in xPSR
 
@@ -50,10 +54,11 @@ def compares(opcode):
 class Interrupt:
     """One interrupt: raise_() does what the hardware does before it, such as
     the DMA channel filling a buffer, then the handler runs with args. With no
-    handler only the hardware acts."""
+    handler only the hardware acts. An interrupt with a number waits while it
+    is disabled in the interrupt controller."""
 
-    def __init__(self, handler=None, raise_=None, args=()):
-        self.handler, self.raise_, self.args = handler, raise_, args
+    def __init__(self, handler=None, raise_=None, args=(), irq=None):
+        self.handler, self.raise_, self.args, self.irq = handler, raise_, args, irq
 
 
 class Sweep:
@@ -73,6 +78,15 @@ class Preempted(Firmware):
         for start, size in (*PERIPHERALS, SYSTEM):
             self.cpu.mem_map(start, size)
         self.regions = ((SRAM, 0x20000), *PERIPHERALS)
+        # Devices that are more than memory, with save() and restore().
+        self.devices = []
+        # The interrupts enabled in the controller, a bit for each.
+        self.enabled = 0
+        for start, change in ((ENABLE, lambda bits: self.enabled | bits),
+                              (DISABLE, lambda bits: self.enabled & ~bits)):
+            self.cpu.hook_add(uc.UC_HOOK_MEM_WRITE, self._switch, (start, change),
+                              begin=start, end=start + 7)
+            self.cpu.hook_add(uc.UC_HOOK_MEM_READ, self._show, start, begin=start, end=start + 7)
         # What stubs and hooks note down. It goes back along with the memory.
         self.log = []
         self.in_interrupt = False
@@ -84,6 +98,20 @@ class Preempted(Firmware):
         self.starts = sorted(named)
         self.names = named
 
+    def _switch(self, cpu, access, address, size, value, data):
+        start, change = data
+        assert size == 4
+        self.enabled = change((value & 0xffffffff) << 8 * (address - start))
+
+    def _show(self, cpu, access, address, size, value, start):
+        cpu.mem_write(start, struct.pack("<Q", self.enabled))
+
+    def waits(self, interrupt):
+        """Whether the processor would not take the interrupt here."""
+        if self.cpu.reg_read(UC_ARM_REG_PRIMASK) & 1:
+            return True
+        return interrupt.irq is not None and not self.enabled >> interrupt.irq & 1
+
     def call(self, entry, *args, limit=200000):
         return super().call(entry, *args, limit=limit)
 
@@ -94,12 +122,14 @@ class Preempted(Firmware):
         return f"{self.names[start]}+{pc - start:#x}"
 
     def save(self):
-        return [bytes(self.cpu.mem_read(*region)) for region in self.regions], list(self.log)
+        devices = [device.save() for device in self.devices]
+        memory = [bytes(self.cpu.mem_read(*region)) for region in self.regions]
+        return memory, list(self.log), self.enabled, devices
 
     def restore(self, saved):
         """Only pages that changed are written, so that unicorn keeps its
         translation of the code in SRAM."""
-        memory, log = saved
+        memory, log, self.enabled, devices = saved
         for (start, size), old in zip(self.regions, memory):
             new = bytes(self.cpu.mem_read(start, size))
             if new == old:
@@ -108,6 +138,8 @@ class Preempted(Firmware):
                 if new[at:at + PAGE] != old[at:at + PAGE]:
                     self.cpu.mem_write(start + at, old[at:at + PAGE])
         self.log[:] = log
+        for device, state in zip(self.devices, devices):
+            device.restore(state)
 
     def interrupt(self, interrupt):
         """Runs the handler as the processor would: on the same stack, below
@@ -142,6 +174,7 @@ class Preempted(Firmware):
         cpu.reg_write(UC_ARM_REG_PRIMASK, 0)
         cpu.reg_write(UC_ARM_REG_PC, function | 1)
         self.block = []
+        self.entered = self.enabled
 
     def _step(self):
         """Runs one instruction, or skips it if its condition says so. unicorn
@@ -168,16 +201,42 @@ class Preempted(Firmware):
         if size == 2 and not compares(opcode):
             cpu.reg_write(UC_ARM_REG_XPSR, flags)
 
-    def _finish(self):
+    def _finish(self, limit=200000):
         cpu = self.cpu
         while self.block:
             self._step()
         pc = cpu.reg_read(UC_ARM_REG_PC)
         if pc != END:
-            cpu.emu_start(pc | 1, END, count=200000)
+            cpu.emu_start(pc | 1, END, count=limit)
         assert cpu.reg_read(UC_ARM_REG_PC) == END and cpu.reg_read(UC_ARM_REG_SP) == STACK
         assert not cpu.reg_read(UC_ARM_REG_PRIMASK) & 1, "interrupts stay masked"
+        assert self.enabled == self.entered, "an interrupt stays disabled or gets enabled"
         return cpu.reg_read(UC_ARM_REG_R0)
+
+    def interrupted(self, function, args, inner, count, interrupt, limit):
+        """Calls function(*args) with the interrupt before the call number
+        count, from 0, of the function inner, or as soon after it as the
+        interrupt is not disabled. Returns the result and the place, or None
+        for the place when there are not that many calls."""
+        def entered(cpu, address, size, data):
+            nonlocal count
+            if not count:
+                cpu.emu_stop()
+            count -= 1
+
+        self._enter(function, args)
+        hook = self.cpu.hook_add(uc.UC_HOOK_CODE, entered, begin=inner, end=inner)
+        self.cpu.emu_start(function | 1, END, count=limit)
+        self.cpu.hook_del(hook)
+        if self.cpu.reg_read(UC_ARM_REG_PC) == END:
+            return self._finish(), None
+        while self.waits(interrupt):
+            self._step()
+        place = self.place(self.cpu.reg_read(UC_ARM_REG_PC))
+        block, self.block = self.block, []
+        self.interrupt(interrupt)
+        self.block = block
+        return self._finish(limit), place
 
     def _walk(self):
         """Steps from the current instruction to END and yields the address of
@@ -199,8 +258,9 @@ class Preempted(Firmware):
         cutting into the function: some of them before it, the rest after it.
         With FULL, the interrupts also come one by one, each at any place
         after the one before. A caller that knows better than this gives the
-        allowed outcomes itself. Interrupts that find PRIMASK set wait for the
-        next place where it is not, so a masked place is not run again."""
+        allowed outcomes itself. Interrupts that find PRIMASK set or themselves
+        disabled wait for the next place where they are not, so a masked place
+        is not run again."""
         found, cpu, begin = Sweep(), self.cpu, self.save()
 
         def outcome(before, after):
@@ -236,7 +296,7 @@ class Preempted(Firmware):
             for pc in self._walk():
                 if top:
                     found.instructions += 1
-                if cpu.reg_read(UC_ARM_REG_PRIMASK) & 1:
+                if any(map(self.waits, waiting)):
                     found.masked += top
                     continue
                 context, block, memory = cpu.context_save(), list(self.block), self.save()
@@ -268,6 +328,175 @@ class Preempted(Firmware):
             found.skipped = math.comb(together + count - 1, count) - together
         self.restore(begin)
         return found
+
+
+class Flash:
+    """The flash controller with its two banks, as ST describes the STM32F10x
+    of this size in PM0075; nothing of it was checked on the MH2113. A locked
+    bank ignores its control register. The two keys in order unlock it, and
+    anything else locks it until the next reset. A program or an erase keeps
+    the bank busy for some reads of its status. Of a halfword that is not
+    erased only a write of zero is taken. What code must never do is noted in
+    trouble. The flash itself is memory, and only the pages under regions."""
+
+    REGISTERS, PAGE = 0x40022000, 0x1000
+    BANKS = ((0x04, 0x0c, 0x10, 0x14), (0x44, 0x4c, 0x50, 0x54))  # KEYR, SR, CR, AR
+    SECOND_BANK = 0x08080000
+    KEYS = 0x45670123, 0xcdef89ab
+    PROGRAM, ERASE, START, LOCK = 1, 2, 0x40, 0x80
+    BUSY, REFUSED, ERRORS_AND_DONE = 1, 4, 0x34
+    POLLS = 3  # reads of the status that find an operation still going on
+
+    def __init__(self, fw, regions):
+        self.fw, self.regions = fw, regions
+        self.banks = [dict(key=0, control=self.LOCK, status=0, busy=0, address=0)
+                      for _ in self.BANKS]
+        self.trouble = []
+        self.halfword = None  # stored by the emulator, and what is to stay there
+        self.erased = 0
+        fw.cpu.mmio_map(self.REGISTERS, 0x1000, self._read, None, self._write, None)
+        for start, size in regions:
+            fw.cpu.hook_add(uc.UC_HOOK_MEM_WRITE, self._program, begin=start, end=start + size - 1)
+        fw.regions += tuple(regions)
+        fw.devices.append(self)
+
+    def save(self):
+        self.settle()
+        return [dict(bank) for bank in self.banks], list(self.trouble), self.erased
+
+    def restore(self, state):
+        banks, trouble, self.erased = state
+        self.banks, self.trouble = [dict(bank) for bank in banks], list(trouble)
+        self.halfword = None
+
+    def settle(self):
+        """The emulator stores what the code writes after the hook, so what
+        the flash makes of it is put there afterwards."""
+        if self.halfword:
+            self.fw.cpu.mem_write(*self.halfword)
+            self.halfword = None
+
+    def _program(self, cpu, access, address, size, value, data):
+        self.settle()
+        bank = self.banks[address >= self.SECOND_BANK]
+        before = bytes(cpu.mem_read(address & ~1, 2))
+        value &= 0xffff
+        stays = before
+        if size != 2 or address & 1:
+            self.trouble.append(f"a write of {size} bytes at {address:#x}")
+        elif bank["busy"]:
+            self.trouble.append(f"a write at {address:#x} to a busy bank")
+        elif bank["control"] & (self.LOCK | self.PROGRAM) == self.PROGRAM:
+            if before == b"\xff\xff" or not value:
+                stays = struct.pack("<H", value)
+            else:
+                bank["status"] |= self.REFUSED
+            bank["busy"] = self.POLLS
+        self.halfword = address & ~1, stays
+
+    def _erase(self, bank):
+        page = bank["address"] & ~(self.PAGE - 1)
+        if not any(start <= page < start + size for start, size in self.regions):
+            self.trouble.append(f"an erase at {page:#x}")
+            return
+        self.fw.cpu.mem_write(page, b"\xff" * self.PAGE)
+        self.erased += 1
+        bank["busy"] = self.POLLS
+
+    def _read(self, cpu, offset, size, data):
+        self.settle()
+        for bank, (_, status, control, _) in zip(self.banks, self.BANKS):
+            if offset == control:
+                return bank["control"]
+            if offset == status:
+                busy = bool(bank["busy"])
+                bank["busy"] -= busy
+                return bank["status"] | busy
+        return 0
+
+    def _write(self, cpu, offset, size, value, data):
+        self.settle()
+        value &= 0xffffffff
+        for bank, (key, status, control, address) in zip(self.banks, self.BANKS):
+            if offset in (key, control, address) and bank["busy"]:
+                self.trouble.append(f"a write to register {offset:#x} of a busy bank")
+            if offset == key and bank["control"] & self.LOCK:
+                if bank["key"] < 2 and value == self.KEYS[bank["key"]]:
+                    bank["key"] += 1
+                    if bank["key"] == 2:
+                        bank["control"] &= ~self.LOCK
+                        bank["key"] = 0
+                else:
+                    bank["key"] = 2
+                    self.trouble.append("a wrong key")
+            elif offset == status:
+                bank["status"] &= ~(value & self.ERRORS_AND_DONE)
+            elif offset == address:
+                bank["address"] = value
+            elif offset == control and not bank["control"] & self.LOCK:
+                bank["control"] = value & ~self.START
+                if value & self.START and value & self.ERASE:
+                    self._erase(bank)
+
+    def idle(self):
+        """Whether both banks are locked, finished and without an operation
+        chosen."""
+        return all(bank["control"] == self.LOCK and not bank["busy"] for bank in self.banks)
+
+
+class Loader:
+    """The USB controller as far as it takes for the end of an update report:
+    the host has sent it, and the packet that ends the request makes the
+    interrupt carry it out. Endpoint 0 alone, without toggles."""
+
+    REGISTERS, PACKETS, UNIQUE_ID = 0x40005000, 0x40006000, 0x1ffff000
+    ENDPOINT, STATUS = 0xc00, 0xc44
+    SENT, RECEIVED, TRANSFER = 0x80, 0x8000, 0x8000
+    WAITS_FOR_STATUS = 6  # ControlState in usb/control.h
+    SET_REPORT = 9
+    IRQ = 20
+
+    def __init__(self, fw):
+        self.fw, self.registers = fw, {}
+        fw.cpu.mem_map(self.PACKETS, 0x1000)
+        fw.cpu.mem_map(self.UNIQUE_ID, 0x1000)
+        fw.cpu.mem_map(0x42420000, 0x1000)  # RCC by single bits
+        fw.cpu.mmio_map(self.REGISTERS, 0x1000, self._read, None, self._write, None)
+        fw.devices.append(self)
+        fw.call(sym("usb_hardware_init"))
+
+    def save(self):
+        return dict(self.registers)
+
+    def restore(self, state):
+        self.registers = dict(state)
+
+    def _read(self, cpu, offset, size, data):
+        done = self.registers.get(self.ENDPOINT, 0) & (self.SENT | self.RECEIVED)
+        if offset == self.STATUS:
+            return self.TRANSFER if done else 0
+        return self.registers.get(offset, 0)
+
+    def _write(self, cpu, offset, size, value, data):
+        if offset == self.ENDPOINT:
+            value &= self.registers.get(offset, 0) | ~(self.SENT | self.RECEIVED)
+        self.registers[offset] = value & 0xffff
+
+    def report(self, data):
+        """The interrupt that carries out a feature report, its ID first."""
+        control = sym("control")
+
+        def sent():
+            cpu = self.fw.cpu
+            cpu.mem_write(sym("hid_report_buffer"), data.ljust(63, b"\0"))
+            cpu.mem_write(sym("hid_pending_request"), bytes([self.SET_REPORT]))
+            cpu.mem_write(control + field("UsbControl.device"),
+                          struct.pack("<BBHHH", 0x21, self.SET_REPORT, 0x300 | data[0], 0, 63))
+            cpu.mem_write(control + field("UsbControl.device") + field("UsbDevice.state"),
+                          bytes([self.WAITS_FOR_STATUS]))
+            self.registers[self.ENDPOINT] = 0x200 | self.SENT
+
+        return Interrupt(sym("USB_LP_CAN1_RX0_IRQHandler"), sent, irq=self.IRQ)
 
 
 def load():

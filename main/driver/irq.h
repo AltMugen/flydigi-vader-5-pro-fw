@@ -1,6 +1,7 @@
 #ifndef MAIN_IRQ_H
 #define MAIN_IRQ_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stm32f10x.h>
 
@@ -39,6 +40,14 @@ typedef enum {
 void irq_init(void);
 /* Sets the priority of one interrupt and enables it. */
 void irq_enable(IRQn_Type irq, IrqPriority priority);
+
+/* Keeps one interrupt away from the main loop while the others go on. When
+ * irq_hold() returns, the interrupt is not taken any more. It returns whether
+ * the interrupt was enabled, and irq_release() takes that and enables only
+ * what was, so the two nest and work before the interrupt is set up. One that
+ * arrived in between is taken before irq_release() returns. */
+bool irq_hold(IRQn_Type irq);
+void irq_release(IRQn_Type irq, bool enabled);
 
 /* What an interrupt handler hands to the main loop needs no more than these.
  * The processor has one core and no data cache, so memory sees the accesses

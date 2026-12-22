@@ -267,7 +267,7 @@ that DMA moves on its own. "Masked" is a short stretch between `irq_mask()` and
 | `serial.stats` | interrupt what arrives, loop what it sends and handles | loop | Each counter has one writer. Copied masked |
 | **USB, `USB_LP_CAN1_RX0_IRQHandler`** | | | [usb/](../main/usb) |
 | All state of `control.c`, `device.c`, `features.c`, `power.c`, `reports.c`, `standard.c` and `transfer.c`, and the serial number in `descriptors.c` | interrupt; `usb_hardware_init()` before it connects the bus | interrupt | Not shared: the loop calls nothing in `usb/` after startup |
-| The flash controller | interrupt for an update, loop for the settings | both | Nothing, see below |
+| The flash controller | interrupt for an update, loop for the settings | both | The loop holds the USB interrupt while the controller is unlocked, see below |
 | **No interrupt** | | | |
 | `samples` in [adc.c](../main/driver/adc.c) | DMA, without end | loop | One halfword per sample. A sum may mix two scans |
 
@@ -276,14 +276,17 @@ the timers other than TIM6 are never started, and the fault handlers do not
 return. No interrupt touches the motors: the loop alone plays the trigger
 samples and counts them, in [motors.c](../main/driver/motors.c).
 
-The flash controller is the one place without protection. An update report
-that arrives while the loop erases or writes the settings runs inside that
-write, and locks the controller when it is done. The loop goes on with a
-locked controller, so the rest of what it erases or writes has no effect. This
-follows from the code and has not been seen on hardware. The factory image has
-the same gap.
+An update report erases or programs the flash inside the USB interrupt and
+locks the controller when it is done. Inside a write of the settings that would
+leave the loop with a locked controller, and the settings unwritten. So
+[port.c](../main/storage/port.c) holds the USB interrupt, and only that one,
+while the controller is unlocked: for one page to erase or one word to program,
+never for a whole record. The controller is locked again before USB may come in,
+and the report runs then. The host only waits longer for the answer, at most by
+the erase of a page. On an STM32F1 that takes 20 to 40 ms; it was not measured
+on this controller. The factory image does not hold the interrupt.
 
-The flash controller, USB and the ADC samples aside,
+Only USB code and `port.c` erase or program the flash. The ADC samples aside,
 [test_preemption.py](../main/tests/test_preemption.py)
 interrupts the loop's side of these exchanges at every instruction. A new
 exchange gets a row here and a case there.

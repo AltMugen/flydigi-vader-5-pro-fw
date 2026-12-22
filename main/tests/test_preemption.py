@@ -11,7 +11,7 @@ import unicorn as uc
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
 
 from elf import status, sym
-from preempt import FULL, Interrupt, linked, load
+from preempt import FULL, Flash, Interrupt, Loader, linked, load
 from test_command import BUFFER, PACKET
 
 TIM6, USART1, USART3 = 0x40001000, 0x40013800, 0x40004800
@@ -445,11 +445,127 @@ def lines(fw):
     report("The dock's interrupt and uart3_write() and the other interrupts", sweeps)
 
 
+SETTINGS, SETTINGS_SIZE = 0x080e0000, 0x20000
+SPARE, SPARE_RECORD, PAGE = 0x08040000, 0x08004000, 0x1000
+
+
+def update(fw):
+    """The settings and an update share the flash controller. Returns the
+    flash, and the reports of an update that write to it, as interrupts,
+    with what the spare slot and its record hold after each."""
+    cpu = fw.cpu
+    cpu.mem_map(0x40003000, 0x1000)  # the watchdog
+    cpu.mem_map(SETTINGS, SETTINGS_SIZE)
+    cpu.mem_map(SPARE, 2 * PAGE)
+    cpu.mem_protect(SPARE_RECORD, PAGE)
+    flash = Flash(fw, ((SETTINGS, SETTINGS_SIZE), (SPARE, 2 * PAGE), (SPARE_RECORD, PAGE)))
+    loader = Loader(fw)
+    cpu.mem_write(SETTINGS, b"\xff" * SETTINGS_SIZE)
+    old = bytes(PAGE)
+    blank, chunk, record = b"\xff" * PAGE, bytes(range(1, 61)), bytes(range(0x81, 0x8d))
+    cpu.mem_write(SPARE, blank + old)
+    cpu.mem_write(SPARE_RECORD, old)
+    reports = {
+        "write": (loader.report(b"\2\x3c\0" + chunk), (chunk.ljust(PAGE, b"\xff") + old, old)),
+        "erase": (loader.report(b"\4" + struct.pack("<I", PAGE)), (2 * blank, old)),
+        "record": (loader.report(b"\3" + record),
+                   (blank + old, record.ljust(PAGE, b"\xff"))),
+    }
+
+    def updated():
+        return bytes(cpu.mem_read(SPARE, 2 * PAGE)), bytes(cpu.mem_read(SPARE_RECORD, PAGE))
+
+    return flash, reports, updated
+
+
+def settings_flash(fw):
+    # An update report that comes while the loop erases or writes the settings
+    # is carried out, and the settings are as if it had come at another time.
+    flash, reports, updated = update(fw)
+    cpu, data = fw.cpu, bytes(range(0x11, 0x1d))
+    cpu.mem_write(SETTINGS + PAGE, bytes(PAGE))
+    cpu.mem_write(BUFFER, data)
+    blank = b"\xff" * PAGE
+    calls = {"ef_port_erase": ((SETTINGS, 2 * PAGE), 2 * blank),
+             "ef_port_write": ((SETTINGS, BUFFER, len(data)),
+                               data.ljust(PAGE, b"\xff") + bytes(PAGE))}
+
+    for function, (args, expected) in calls.items():
+        for name, (interrupt, slot) in reports.items():
+            def observe(result):
+                stored = bytes(cpu.mem_read(SETTINGS, 2 * PAGE))
+                assert result == 0, f"returned {result}"
+                assert stored == expected, "the settings are not what was written"
+                assert updated() == slot, "the report was not carried out"
+                assert not flash.trouble, flash.trouble
+                assert flash.idle(), flash.banks
+                return result
+
+            report(f"{function}() and an update report to {name}",
+                   [fw.sweep(sym(function), args, [interrupt], observe)])
+
+
+def settings_records(fw):
+    # The same through EasyFlash, with a write that has it collect garbage: the
+    # record and its neighbour can be read back. The reports take turns at the
+    # erase and at every 29th word.
+    flash, reports, updated = update(fw)
+    cpu, limit = fw.cpu, 20_000_000
+    neighbour, record, size, other = 21, 3, 1000, bytes([5])
+
+    def save(index, data):
+        cpu.mem_write(BUFFER, data)
+        return fw.call(sym("write_blob"), index, BUFFER, len(data), limit=limit)
+
+    def read(index, size):
+        assert fw.call(sym("read_blob"), index, BUFFER, size, limit=limit) == size
+        return bytes(cpu.mem_read(BUFFER, size))
+
+    # Every sector of the blank flash gets formatted. EasyFlash then writes the
+    # default settings again and stops for good when there are none, as here.
+    fw.stub(sym("ef_env_set_default"), lambda: 0, 0)
+    fw.call(sym("storage_init"), limit=limit)
+    assert save(neighbour, other)
+    for i in itertools.count():
+        before, erased = fw.save(), flash.erased
+        data = bytes([i & 255]) * size
+        assert save(record, data)
+        if flash.erased > erased:
+            break
+    fw.restore(before)
+    cpu.mem_write(BUFFER, data)
+    begin, runs = fw.save(), 0
+
+    def run(name, inner, count):
+        interrupt, slot = reports[name]
+        result, place = fw.interrupted(sym("write_blob"), (record, BUFFER, size), sym(inner),
+                                       count, interrupt, limit)
+        if place:
+            where = name, inner, count, place
+            assert not flash.trouble, (where, flash.trouble)
+            assert result == 1, where
+            assert flash.idle() and updated() == slot, where
+            assert read(record, size) == data and read(neighbour, 1) == other, where
+        fw.restore(begin)
+        return place is not None
+
+    for name in reports:
+        assert run(name, "FLASH_ErasePage", 0)
+        runs += 1
+    for count, name in zip(itertools.count(0, 29), itertools.cycle(reports)):
+        if not run(name, "FLASH_ProgramWord", count):
+            break
+        runs += 1
+    assert runs > 4 * len(reports)
+    print(f"write_blob() with a garbage collection and an update report: {runs} runs passed")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     begin = time.monotonic()
-    for check in (transport, outgoing, queue, dock, ticks, motors, lines):
+    for check in (transport, outgoing, queue, dock, ticks, motors, lines,
+                  settings_flash, settings_records):
         check(load())
     print("Preemption: {instructions} instructions in {sweeps} sweeps, {runs} runs, {masked} "
           "places masked".format(**totals)
