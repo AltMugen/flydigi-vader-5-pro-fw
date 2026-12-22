@@ -12,7 +12,7 @@
  * of its time in, and layout.ld adds the library's 64-bit division.
  *
  * What that saves was measured on one controller, on the cable, with images of
- * commit 7cbfe26 that differ only in where these functions run. A pass took
+ * commit 132e0b1 that differ only in where these functions run. A pass took
  * 927 us on average with the factory's set (21604 passes) and 358 us with this
  * one (33457 passes). Each run holds two long pauses, 835 and 37 ms, which add
  * 40 and 26 us to those averages. Bluetooth has not been measured with this

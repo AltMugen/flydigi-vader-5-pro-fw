@@ -207,14 +207,14 @@ checkpoint image afterwards.
 
 | Date | Commit | Run | Passes | Mean µs | Worst µs | Late | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-22 | `74703fe` | T1, cable | 45477 | 814.5 | 944.7 | 0 | Load not recorded |
-| 2026-12-22 | `74703fe` | T2, receiver | 18708 | 877.9 | 965.3 | 0 | Load not recorded |
-| 2026-12-22 | `74703fe` | T3, Bluetooth | 1450 | 1100.6 | 31653.4 | 1039 | Load not recorded. A short run that includes the connecting, so it does not say how long a pass takes while playing |
-| 2026-12-22 | `7cbfe26` | T1, cable | 21604 | 927.0 | 835532 | 4 | Not cleared after connecting: holds pauses of 835 and 37 ms. Load not recorded |
-| 2026-12-22 | `7cbfe26` with more code in SRAM, see [ram_code.h](../main/base/ram_code.h) | T1, cable | 33457 | 358.0 | 835067 | 4 | As the row above |
+| 2026-12-22 | `f6eaf24` | T1, cable | 45477 | 814.5 | 944.7 | 0 | Load not recorded |
+| 2026-12-22 | `f6eaf24` | T2, receiver | 18708 | 877.9 | 965.3 | 0 | Load not recorded |
+| 2026-12-22 | `f6eaf24` | T3, Bluetooth | 1450 | 1100.6 | 31653.4 | 1039 | Load not recorded. A short run that includes the connecting, so it does not say how long a pass takes while playing |
+| 2026-12-22 | `132e0b1` | T1, cable | 21604 | 927.0 | 835532 | 4 | Not cleared after connecting: holds pauses of 835 and 37 ms. Load not recorded |
+| 2026-12-22 | `132e0b1` with more code in SRAM, see [ram_code.h](../main/base/ram_code.h) | T1, cable | 33457 | 358.0 | 835067 | 4 | As the row above |
 
-All are from one controller. `74703fe` counted in core cycles, the first run of
-`7cbfe26` in microseconds, for a reason that is not known; the unit of the last run
+All are from one controller. `f6eaf24` counted in core cycles, the first run of
+`132e0b1` in microseconds, for a reason that is not known; the unit of the last run
 was not written down.
 
 ## Power consumption
@@ -252,6 +252,6 @@ with what was seen, and the ones that were not run with the reason.
 
 | Date | Images | Who | Failed | Not run |
 | --- | --- | --- | --- | --- |
-| 2026-12-22 | Main, timing images of `7cbfe26`: `3977fafd`, and `b2db5dea` with more code in SRAM | The owner | Nothing was reported. Only the time of a pass on the cable was read, see [above](#time-of-a-pass) | Every row, T1 as described included: the numbers were not cleared after connecting |
-| 2026-12-22 | Main `f8ea6fc`, `c633e8a1` | The owner | Nothing. Only C7 and W6 were tried, and both passed. With an image before `f8ea6fc` the controller had once gone off when the cable was plugged in in the Bluetooth position | Every other row: not tried yet |
-| 2026-12-22 | Main `74703fe`, `c216fdd9` | The owner | Nothing. Only F1 and F2 were tried, and both passed. T1 to T3 ran on the timing image of the same commit, see [above](#time-of-a-pass) | Every other row: not tried yet |
+| 2026-12-22 | Main, timing images of `132e0b1`: `3977fafd`, and `b2db5dea` with more code in SRAM | The owner | Nothing was reported. Only the time of a pass on the cable was read, see [above](#time-of-a-pass) | Every row, T1 as described included: the numbers were not cleared after connecting |
+| 2026-12-22 | Main `9a89c02`, `c633e8a1` | The owner | Nothing. Only C7 and W6 were tried, and both passed. With an image before `9a89c02` the controller had once gone off when the cable was plugged in in the Bluetooth position | Every other row: not tried yet |
+| 2026-12-22 | Main `f6eaf24`, `c216fdd9` | The owner | Nothing. Only F1 and F2 were tried, and both passed. T1 to T3 ran on the timing image of the same commit, see [above](#time-of-a-pass) | Every other row: not tried yet |
