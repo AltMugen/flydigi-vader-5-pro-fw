@@ -108,7 +108,7 @@ None yet.
 - Cases: `upload:v[5-9] (?:6 bindings|33 activators|17 macros)`
 - Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u\) [0-9a-f]{8} \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
 - Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40204[0-9a-f]{56}\)\) \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx U A4full r%u len=%u\) 2954067c \(\)\)`
-- Commit: `pending`
+- Commit: `63feb3e`
 - Why: As DV-7, for a record the host sends with PROFILE_WRITE. The factory image answers OK, writes it to flash and runs it with what it misreads. This image asks its engine first and answers that the record is refused. The cache, the flash and the mapping in use stay as they were. The engine runs from the cache, so a record it refuses must not get there.
 
 ### DV-10: a version 5 to 9 macro of more than 32 steps leaves the mapping as it was
@@ -132,7 +132,7 @@ None yet.
 - Cases: `upload:v[5-9] 33 steps`
 - Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) [0-9a-f]{8} \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
 - Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40204[0-9a-f]{56}\)\) \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx U A4full r%u len=%u\) 2954067c \(\)\)`
-- Commit: `pending`
+- Commit: `63feb3e`
 - Why: As DV-10, for a record the host sends with PROFILE_WRITE. The factory image answers OK, writes it to flash and runs the half-loaded mapping. This image answers that the record is refused, as in DV-9.
 
 ### DV-13: high version bytes do not drop the zones of one layer
@@ -604,7 +604,7 @@ None yet.
 - Cases: `upload:v10 (?:6 bindings|33 activators|17 macros|33 steps|source 24)`
 - Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u mbx Mp RlFail load\) 2954067c \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
 - Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40204[0-9a-f]{56}\)\) \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx U A4full r%u len=%u\) 2954067c \(\)\)`
-- Commit: `pending`
+- Commit: `63feb3e`
 - Why: The factory image answers OK and writes the record to flash, but its engine refuses it, and after a restart there is no mapping (DV-70). This image answers that the record is refused, as in DV-9.
 
 ### DV-72: from flash, a mapping that cannot be upgraded gives way to the default one
@@ -612,5 +612,5 @@ None yet.
 - Cases: `flash:(?:XMUL alone|v(?:0x[0-9a-f]+ rich 2|[6-9] rich 2 \+ gyro (?:14|22) target \d|[6-9] rich 1 \+ gyro (?:24 axes (?:0 1|1 4) invert \d|21 gates (?:0/1 0/2 0/3|2/1|0/24)|24 (?:without end|\+ 00|twice|\+ tilt))))`
 - Reference: `\([23] \(32 5aa5a3010405[0-9a-f]{54}\) \(mbx Mp RlFail null\) 2954067c \(\)\)`
 - Image: `\(0 \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx Mp RlFail load\) c35880cd \(\)\)`
-- Commit: `pending`
+- Commit: `63feb3e`
 - Why: The record is whole, but it has a gyro record without a version 10 form, high version bytes or nothing after the magic. The host cannot store such a one. The factory cache then holds nothing, no mapping runs, and the first profile is tried again on every pass. A change to such a slot also left the engine running from a cache that had been overwritten. This image takes the default mapping, as in DV-8.
