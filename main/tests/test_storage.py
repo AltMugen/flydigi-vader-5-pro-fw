@@ -257,10 +257,27 @@ def check_blank_area(elf):
         for index, value in ((slot, b"\2"), (mode, b"\1")):
             fw.cpu.mem_write(BUFFER, value)
             assert fw.call(sym("write_blob"), index, BUFFER, 1, limit=limit) == 1, name
+        # A1 needs the first four bytes of inactive slots, including absent
+        # records. Exercise write, restart, replacement and deletion.
+        mapping = 4
+        def header():
+            n = fw.call(sym("read_blob"), mapping, BUFFER, 4, limit=limit)
+            return bytes(fw.cpu.mem_read(BUFFER, n))
+
+        assert header() == b""
+        fw.cpu.mem_write(BUFFER, b"abcdEF")
+        assert fw.call(WRITE_BLOB, mapping, BUFFER, 6, limit=limit)
+        assert header() == b"abcd"
         assert not flash.trouble, (name, flash.trouble)
 
         fw, flash = boot(bytes(fw.cpu.mem_read(start, size)))
         assert not flash.erased, name
+        assert header() == b"abcd"
+        fw.cpu.mem_write(BUFFER, b"123456")
+        assert fw.call(WRITE_BLOB, mapping, BUFFER, 6, limit=limit)
+        assert header() == b"1234"
+        assert fw.call(sym("delete_blob"), mapping, limit=limit)
+        assert header() == b""
         assert stored(fw, slot) == b"\2" and stored(fw, mode) == b"\1", name
     print("Boot with an erased, a zeroed and a random settings area passed")
 
