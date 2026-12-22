@@ -57,55 +57,35 @@ tools/setup.sh
 make -j4 images
 ```
 
-`tools/setup.sh` downloads the pinned compilers and libraries into
-`work/toolchain`. The build needs no hardware and no factory files. To run the
-tests:
-
-```sh
-make venv
-make -j4 check-all
-```
-
-`make help` lists every target, and `make doctor` says what is missing. Windows
-builds the two Telink images natively, see [Building](docs/building.md#windows).
+The build needs no hardware and no factory files. `make help` lists the targets.
+Windows builds the two Telink images natively, see
+[Building](docs/building.md#windows).
 
 ## Changes from the factory firmware
 
 Main:
 
-- The USB loader checks the offsets and sizes the host sends, so an update
-  cannot write outside its flash slot. It refuses a report under the ID of
-  another and a chunk at an odd offset, and forgets a report that broke off.
-- The code is split into [layers](main/README.md#layers), and its input,
-  mapping, haptics and lighting arithmetic is tested without the hardware.
-- The functions that its main loop spends most of its time in run from SRAM. On the
+- An update cannot write outside its flash slot, and a report that the host broke off
+  or sent under a wrong ID is not carried out.
+- The functions that the main loop spends most of its time in run from SRAM. On the
   cable an average pass takes 0.36 ms instead of 0.93 ms.
 - It stays on when Bluetooth comes back or the cable goes in shortly after the
   link was lost. The factory firmware goes off.
-- A write of the settings and a USB update no longer get into each other's way in
-  the flash controller.
 - It starts when the settings area of the flash holds nothing valid. The factory
   firmware hangs there until its power is cut.
-- It answers a few cases differently on purpose, such as a profile past the
-  limits of a layer, which it refuses whole.
-  [Divergences](main/tests/diff/divergences.md) lists them with the reasons.
+- A profile past the limits of a layer is refused whole instead of being misread.
+- Writing the settings and a USB update no longer disturb each other.
+
+[Divergences](main/tests/diff/divergences.md) lists every answer that differs, with
+the reason.
 
 Controller radio and receiver:
 
-- Built with Telink SDK 3.6.1 and its driver library as shipped. The factory
-  images use SDK 1.5.0.
-- Radio and USB packet lengths are bounded, and an update cannot write outside
-  its flash slot.
-- State shared between interrupts and the main loop is read and cleared with
-  interrupts off: radio frames, key and mouse reports, and the receiver's reply.
-- Reports to the main processor are queued instead of overwriting the one
-  being sent.
-- A report that finds its USB endpoint busy is sent on the next pass instead of
-  being dropped.
-
-In all three, code and state that the factory images carry without using are
-being removed, registers, pins and timing constants get names, and the build
-uses `-Wall -Wextra -Werror` and clang-tidy.
+- Built with Telink SDK 3.6.1; the factory images use 1.5.0.
+- Radio and USB packet lengths are bounded, and an update cannot write outside its
+  flash slot.
+- State shared with interrupts is read and cleared with interrupts off.
+- Reports that find their line or endpoint busy wait instead of being lost.
 
 Two tags keep the sources that reproduce the factory images byte for byte:
 [reconstruction-v1](https://github.com/savely-krasovsky/flydigi-vader-5-pro-fw/tree/reconstruction-v1)
@@ -117,14 +97,14 @@ for Main.
 
 | Document | Contents |
 | --- | --- |
-| [Building](docs/building.md) | Setup on Linux and Windows, build settings, editors, releases |
-| [Flashing](docs/flashing.md) | Factory images, what an update does, what the device checks, recovery |
-| [Architecture](docs/architecture.md) | Source tree, main loops, report paths, memory and flash layout |
-| [Main MCU](main/README.md) | Layers and code conventions of `main/`, its build |
-| [Testing](docs/testing.md) | The tests of all three images, how to add one, what they cannot cover |
-| [Hardware checklist](docs/hardware-checklist.md) | What to try by hand on a controller, the measurements and the log of the runs |
-| [Protocol](docs/protocol.md) | Frames, commands, radio packets, USB endpoints, the updates |
-| [Contributing](CONTRIBUTING.md) | Checks before a commit, code and commit conventions |
+| [Building](docs/building.md) | Setup, settings, releases |
+| [Flashing](docs/flashing.md) | Factory images, what the device checks, recovery |
+| [Architecture](docs/architecture.md) | Main loops, report paths, shared state, memory and flash |
+| [Main MCU](main/README.md) | Layers and conventions of `main/` |
+| [Testing](docs/testing.md) | What the tests cover and what they cannot |
+| [Hardware checklist](docs/hardware-checklist.md) | What to try by hand, measurements, the log |
+| [Protocol](docs/protocol.md) | Frames, commands, radio packets, USB, the updates |
+| [Contributing](CONTRIBUTING.md) | Checks before a commit, conventions |
 
 ## License
 

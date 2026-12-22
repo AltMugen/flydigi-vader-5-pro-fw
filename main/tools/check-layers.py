@@ -140,7 +140,7 @@ def check(root, layers=None, may_include=None, headers_avoid=None,
             target = included.split("/")[0]
             where = f"{name}:{line}: includes {included}:"
             if "/" not in included or target == directory:
-                # Whether an include carries its directory is convention 2,
+                # Whether an include carries its directory is a convention,
                 # not a layer rule; one without a directory names no layer.
                 continue
             target_layer = layer_of(target, layers)

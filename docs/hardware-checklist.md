@@ -1,54 +1,33 @@
 # Hardware checklist
 
-What to try by hand on a controller and a receiver before an image counts as
-tried. The tests run in an emulator that has no clock, no radio and no
-peripherals; [testing](testing.md#what-the-tests-do-not-cover) lists what that
-leaves out, and this list is for those things.
+What to try by hand before an image counts as tried: the
+[emulator](testing.md#what-the-tests-do-not-cover) has no clock, no radio and no
+peripherals. Go through all of it for every checkpoint image, the one built from a
+clean tree after a batch of changes, and write the run into the [log](#log). A row that
+cannot be tried is noted as not run, not as passed.
 
-Go through all of it for every checkpoint image: the one image built from a
-clean tree after a batch of changes. A row that cannot be tried, for want of a
-dock or a Switch for example, is noted as not run, not as passed. Write each
-run into the [log](#log).
-
-The expected behaviour comes from the code. Where a row says "as the factory
-image", the code does not settle what should be seen: try the factory image
-once, write down what it does and compare with that.
+The expected behaviour comes from the code. "As the factory image" means that the code
+does not settle it: try the factory image once and compare.
 
 ## Before you start
 
-1. Note the commit, the size and the SHA-256 of the image. The checkpoint
-   image of Main is kept as `out/main-<commit>.bin`. The tests have to be
-   green for that commit.
-2. Read [Flashing](flashing.md). An image that starts but cannot run its USB
-   update can only be replaced with a programmer, and nobody has tried that
-   recovery.
-3. Have the way back ready before you write anything: the three
-   [factory images](flashing.md#factory-images), checked against their
-   SHA-256, and the last image that worked. Keep a copy of Main's boot code and
-   settings as well, made with the flasher's `dump`; no update file contains
-   them. See [recovery](flashing.md#recovery).
-4. Save your profiles in Flydigi's software. P10 deletes them.
-5. Close Steam, games, Flydigi's software and browser tabs that use the
-   controller before you flash or measure.
-6. Have at hand a data cable, the receiver, a Bluetooth host, a Switch, the
-   charging dock, and a program that shows sticks, triggers and buttons and can
-   drive the rumble.
+1. Note the commit and the SHA-256 of the image. Its tests have to be green.
+2. Have the way back ready: the [factory images](flashing.md#factory-images), the last
+   image that worked, and a copy of Main's boot code and settings made with the
+   flasher's `dump`. See [recovery](flashing.md#recovery).
+3. Save your profiles in Flydigi's software. P10 deletes them.
+4. Close Steam, games, Flydigi's software and browser tabs that use the controller.
+5. Have a data cable, the receiver, a Bluetooth host, a Switch, the dock, and a program
+   that shows the inputs and drives the rumble.
 
-Start with the [updates](#updates), since they put the image on the
-controller. If one of them fails, stop there and do not write another image
-until you know why.
+Start with the updates. If one fails, stop and find out why before you write another
+image.
 
 ## Updates
 
-The flasher's [README](https://github.com/savely-krasovsky/flydigi-vader-5-pro-flasher#readme)
-has its commands. Run each write with `--dry-run` first. When both processors
-of the controller change, start with the radio chip.
-
-Do not change settings or profiles during an update, and wait 45 s after the last
-change before you start one, so that it has reached the flash. A write of the
-settings makes the USB loader wait, see
-[architecture](architecture.md#interrupts-and-shared-state), and no update has
-been tried during one.
+Run each write with `--dry-run` first. When both processors of the controller change,
+start with the radio chip. Do not change settings or profiles during an update, and wait
+45 s after the last change before you start one, so that it has reached the flash.
 
 ### Main
 
@@ -240,19 +219,10 @@ was not written down.
 
 ## Power consumption
 
-Measure the current from the battery with the same instrument, the same battery
-charge and the same profile for both firmwares, and write the instrument down.
-Without one, leave the table as it is: not measured is an answer, an estimate is
-not.
-
-| State | Factory images | This firmware |
-| --- | --- | --- |
-| Off, no cable | not measured | not measured |
-| Connected over the receiver, untouched | not measured | not measured |
-| Playing over the receiver, no rumble | not measured | not measured |
-| Playing over the receiver, constant rumble | not measured | not measured |
-| Connected over Bluetooth, untouched | not measured | not measured |
-| Playing over Bluetooth, no rumble | not measured | not measured |
+Not measured yet, for the factory images or for this firmware. Use the same instrument,
+battery charge and profile for both, and write the instrument down. States worth
+measuring: off, connected and untouched, playing without and with constant rumble, over
+the receiver and over Bluetooth.
 
 ## Open questions
 

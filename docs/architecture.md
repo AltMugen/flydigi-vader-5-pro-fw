@@ -23,90 +23,17 @@ USB endpoints.
 
 | Directory | Contents |
 | --- | --- |
-| `common/` | Code built into both Telink images: USB, the update, queues, channel hopping, radio timing, the test tone |
-| `main/` | The main MCU inside the controller. Builds `main.bin`, see [its README](../main/README.md) |
-| `controller/` | The radio chip inside the controller. Builds `F5-RF-dev.bin` |
-| `dongle/` | The USB receiver. Builds `F5-Dongle-dev.bin` |
-| `tests/` | Emulator tests that run the linked Telink images, see [testing](testing.md). Main's are in `main/tests/` |
-| `tools/` | Setup scripts, the image packer and the `compile_commands.json` generator |
+| `main/` | The main MCU, see [its README](../main/README.md) |
+| `controller/` | The radio chip inside the controller |
+| `dongle/` | The USB receiver |
+| `common/` | Code of both Telink images: USB, the update, queues, channel hopping |
+| `tests/` | Tests of the Telink images. Main's are in `main/tests/` |
 
-The code in `common/` is compiled once per image with `F5_CONTROLLER` or `F5_DONGLE`
-defined. It reaches the image it is built into through `app.h`, which each of
-the two directories provides.
-
-### `common/`
-
-| Module | Role |
-| --- | --- |
-| [protocol.h](../common/protocol.h) | Frame, packet and report layouts, with their sizes asserted |
-| [control.c](../common/control.c), [usb.c](../common/usb.c), [usb_device.c](../common/usb_device.c) | USB setup packets, descriptors and endpoint setup |
-| [usb_hid.c](../common/usb_hid.c), [desktop.c](../common/desktop.c) | Keyboard, mouse, consumer and system reports |
-| [update.c](../common/update.c), [checksum.c](../common/checksum.c) | Vendor requests, the firmware update and its CRCs |
-| [queue.c](../common/queue.c) | Fixed-size packet queues |
-| [hopping.c](../common/hopping.c) | The channel list both peers step through |
-| [radio_timing.c](../common/radio_timing.c), [radio_timing.h](../common/radio_timing.h) | Settle times, and names for radio registers the SDK header leaves unnamed |
-| [axes.c](../common/axes.c) | Stick resolution masks |
-| [test_mode.c](../common/test_mode.c), [tone.c](../common/tone.c) | The `F3` radio test mode |
-| [diagnostics.h](../common/diagnostics.h) | Layouts of the `F8` to `FB` statistics reports |
-| [storage.h](../common/storage.h), [identity.c](../common/identity.c) | Flash layout and the device ID |
-| [boot.h](../common/boot.h), [platform.h](../common/platform.h) | Startup sequence, clock and `STATIC_ASSERT` |
-
-### `controller/`
-
-| Module | Role |
-| --- | --- |
-| [entry.c](../controller/entry.c) | Startup and pin setup |
-| [cycle.c](../controller/cycle.c) | Main loop, link status reports to the main MCU, sleep |
-| [irq.c](../controller/irq.c) | Interrupt dispatch |
-| [main_mcu.c](../controller/main_mcu.c) | UART input from the main MCU and reports back to it |
-| [reports.c](../controller/reports.c) | Caches of the latest `EE` and `EF` report |
-| [link.c](../controller/link.c) | Pairing, the transmit cycle and replies from the receiver |
-| [channels.c](../controller/channels.c) | Counting missed replies and negotiating channel changes |
-| [radio.c](../controller/radio.c) | Radio setup, transmission and radio interrupts |
-| [host.c](../controller/host.c) | Choice between USB and radio, and output reports from the USB host |
-| [storage.c](../controller/storage.c), [settings.c](../controller/settings.c) | The paired receiver's ID and the settings record |
-| [pins.h](../controller/pins.h) | Pin assignments |
-
-### `dongle/`
-
-| Module | Role |
-| --- | --- |
-| [entry.c](../dongle/entry.c) | Startup |
-| [cycle.c](../dongle/cycle.c) | Main loop |
-| [irq.c](../dongle/irq.c) | Interrupt dispatch |
-| [radio.c](../dongle/radio.c) | Radio setup and the two receive slots |
-| [parse.c](../dongle/parse.c) | Checking a received frame and building the reply |
-| [route.c](../dongle/route.c) | Sorting the reports in a frame by destination |
-| [input.c](../dongle/input.c) | Controller input on its way to the USB endpoints |
-| [output.c](../dongle/output.c), [feedback.c](../dongle/feedback.c) | Host reports and motor commands on their way to the controller |
-| [scheduler.c](../dongle/scheduler.c) | Which reply goes into the next radio frame |
-| [link.c](../dongle/link.c), [channels.c](../dongle/channels.c) | Radio restarts, hopping and channel changes |
-| [pairing.c](../dongle/pairing.c) | Identifying the controller during pairing |
-| [status.c](../dongle/status.c) | USB attachment, link timers and report counters |
+`common/` is compiled once per image, with `F5_CONTROLLER` or `F5_DONGLE` defined, and
+reaches the image through the `app.h` of its directory. Frame, packet and report
+layouts are in [protocol.h](../common/protocol.h).
 
 ## Main
-
-### Modules
-
-The directories of `main/` are layers, and a lower one does not include a
-higher one. [Its README](../main/README.md#layers) has the exact rules.
-
-| Directory | Role |
-| --- | --- |
-| `base/` | Types and helpers every layer shares |
-| `startup/` | Vectors, reset and fault handlers |
-| `driver/` | Clocks, pins, ADC, DMA, the motion sensor, serial lines, motor PWM |
-| `input/` | From raw samples to positions: calibration, stick shape, triggers, gyro, battery |
-| `mapping/` | The profile at work: layers, activators, curves, macros, turbo, mouse and keyboard |
-| `haptics/` | Motor channels, waveforms, trigger vibration |
-| `lighting/` | The lighting record format and its presets |
-| `storage/` | Records in flash by key, through EasyFlash |
-| `usb/` | The loader that receives an update of Main |
-| `profile/` | What the stored records hold, their defaults and their live copies |
-| `display/` | The display board, its icons and lights, pairing |
-| `protocol/` | Host commands, reports, subscriptions, the radio chip and the dock |
-| `system/` | The state everyone reads: settings, live records, status, queues, requests |
-| `control/` | What acts on it: startup, the scheduler, the state machine, power, sleep, the factory test |
 
 ### One pass
 
@@ -319,9 +246,6 @@ The SDK ABI uses `-fpack-struct`, so nothing is aligned unless asked. Buffers
 that DMA reads or writes must be word-aligned and are declared with
 `_attribute_aligned_(4)`; the same test checks each of them by name and size.
 
-Layouts that cross a wire or sit in flash carry a `STATIC_ASSERT` on their
-size and offsets.
-
 ### Flash
 
 Main has 1 MiB at `0x08000000`:
@@ -358,14 +282,10 @@ checks the same limit at build time.
 
 ## Build decisions
 
-- The images link the SDK 3.6.1 driver library as shipped, and the project
-  carries no power management code of its own.
-  [tests/check.py](../tests/check.py) checks the library's hash.
-- The startup code is built with `DP_THROUGH_SWIRE_DIS=0`. The SDK default
-  turns off programming through USB D+ on every boot, and these devices have
-  no other debug pin. The image test fails if any code loads the address of
-  that control register.
-- Only this project's sources are held to `-Wall -Wextra -Werror`. SDK sources
-  are built as they are, and SDK headers count as system headers.
-- All three images report the factory versions: 7.2.2.8 for Main, 1.0.4.8 for
-  the radio chip and 0.4.8.5 for the receiver.
+- The Telink startup code is built with `DP_THROUGH_SWIRE_DIS=0`. The SDK default turns
+  off programming through USB D+ on every boot, and these devices have no other debug
+  pin. The image test fails if any code loads the address of that control register.
+- Both chips are the flash package of the B80, while the SDK defaults to OTP. The setup
+  script changes that.
+- All three images report the factory versions: 7.2.2.8 for Main, 1.0.4.8 for the radio
+  chip and 0.4.8.5 for the receiver.

@@ -1,14 +1,11 @@
 # Flashing
 
-**Flashing is at your own risk.** The only way to install or replace an image
-over USB is the update that the running image itself provides. An image that
-starts but cannot run its USB update can only be replaced with a programmer:
-a debug probe for Main, a Telink programmer for the other two.
+**Flashing is at your own risk.** Only the running image can install the next one over
+USB. An image that starts but cannot run its USB update can only be replaced with a
+programmer: a debug probe for Main, a Telink programmer for the other two.
 
-This repository builds the images. The program that writes them is
-[flydigi-vader-5-pro-flasher](https://github.com/savely-krasovsky/flydigi-vader-5-pro-flasher).
-Its README has the setup for each operating system and says what has been tried
-on real devices with it.
+[flydigi-vader-5-pro-flasher](https://github.com/savely-krasovsky/flydigi-vader-5-pro-flasher)
+writes the images. Its README has the setup for each operating system.
 
 ## Which image goes where
 
@@ -62,31 +59,15 @@ does not distribute them and cannot say how long they stay on that server.
 
 ## What an update does
 
-### Main
+- **Main**: the running firmware writes the new image into a spare slot, and then an
+  activation record. At the next start the boot code, which an update never touches,
+  copies the spare slot over the application.
+- **The Telink chips**: the new image goes into the slot that is not running, its first
+  16 bytes last, and the marker of the old slot is erased at the end.
 
-The running firmware contains a USB loader and shows it when the host asks for
-the update mode. The loader writes the new image into a spare flash slot, so
-the running firmware stays whole. Last, the host stores an activation record
-with the CRC and the length of the image. At the next start the boot code,
-which an update never touches, finds the record and installs the spare slot
-over the application.
-
-Settings, profiles and calibration live at the end of the flash, outside both
-slots.
-
-### Controller radio and receiver
-
-The flash holds two 64 KiB slots. An update writes the new image into the slot
-that is not running, checks the CRC of the whole image, erases the marker of
-the old slot and restarts. The first 16 bytes of the new image, which include
-its marker, are written last, so an interrupted transfer leaves the old image
-in charge.
-
-Pairing and settings live above the second slot and survive an update.
-
-The [flash layouts](architecture.md#flash) have the addresses, and the
-[protocol notes](protocol.md#firmware-update) the reports, the block format and
-the status codes an updater has to handle.
+Settings, profiles, calibration and pairing are outside the slots and survive. The
+[protocol notes](protocol.md#firmware-update) have the reports and status codes, the
+[architecture](architecture.md#flash) the addresses.
 
 ## What the device checks
 

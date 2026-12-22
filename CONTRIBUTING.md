@@ -19,14 +19,11 @@ hardware, because the emulator cannot see timing.
 These rules hold everywhere, and `main/` has
 [more of its own](main/README.md#conventions).
 
-- **Names instead of numbers.** Registers, pins, timing constants and command
-  bytes have names. A number whose meaning is unknown gets a comment that says
-  so, and a line under "Not understood yet" in the
+- **Names instead of numbers.** A number whose meaning is unknown gets a comment that
+  says so, and a line under "Not understood yet" in the
   [protocol notes](docs/protocol.md).
 - **Layouts are asserted.** A struct that crosses a wire or sits in flash
   carries a `STATIC_ASSERT` on its size and offsets.
-- **State has an owner.** A variable is defined in one module and declared in
-  that module's header.
 - **Shared state is taken with interrupts off.** See
   [architecture](docs/architecture.md#interrupts-and-shared-state).
 - **RAM functions of the Telink images are not `static`**, and interrupt code

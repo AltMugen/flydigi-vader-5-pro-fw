@@ -11,7 +11,7 @@ form of an entry.
 - Reference: `\(None \(\) None \(\) \(\)\)`
 - Image: `\(None \(\(trace 0x00 ERR plen%u {size}\)\) None \(\) \(\)\)`
 - Commit: `8899314`
-- Why: The factory image reads the three bytes of the report whatever the size, so a short one takes its kind and version from the bytes after the payload. This image turns a report shorter than three bytes down and traces its size, as RADIO_CMD_TRIGGER_TYPE does. Nothing reads the version, so the trace line is all that differs.
+- Why: The factory image reads three bytes whatever the size, so a short report takes its version from the bytes after it. This image turns it down and traces its size.
 
 ### DV-2: an empty RADIO_CMD_LINK_FLAGS is traced and turned down
 
@@ -27,7 +27,7 @@ form of an entry.
 - Reference: `\((\(\d+ None \(\(status_flags [01]\)\)\) ?)*\)`
 - Image: `\((\(\d+ None \(\((trace 0x04 ERR plen%u 0|status_flags [01])\)\)\) ?)*\)`
 - Commit: `8899314`
-- Why: As DV-2, over a run: in this image an empty payload is traced and does not count towards the 50th, so the flags are looked at later in the run and never taken from the byte after an empty payload. The rule takes runs with at least one empty payload, and answers made only of these traces and status flags.
+- Why: As DV-2, over a run: an empty payload does not count towards the 50th, so the flags are looked at later in the run. The rule takes only answers made of these traces and status flags.
 
 ### DV-4: a new trigger program starts with the trigger let go
 
@@ -35,7 +35,7 @@ form of an entry.
 - Reference: `(ff ff000000ffff00)`
 - Image: `(ff 00000000ffff00)`
 - Commit: `fbc588a`
-- Why: The factory image keeps a trigger held across a new program, so a trigger pressed under the old one reads 255 under the new one until it goes below the new release point, even above it and below the new press point. This image lets go when a program is loaded: the trigger reads 0 until it reaches the new press point.
+- Why: The factory image keeps a trigger held across a new program, so it reads 255 below the new press point. This image lets go when a program is loaded.
 
 ### DV-5: imu_init() is true when the motion sensor configures
 
@@ -43,7 +43,7 @@ form of an entry.
 - Reference: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Image: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Commit: `2264a76`
-- Why: The factory image answers imu_configure() == 0, the opposite of whether the sensor configured; start-up ignores the answer. This image answers whether it configured, and with a sensor that did not, motion_update() is never true, so the motion data are not valid. The register traffic is the same. The rule takes the sensor that identifies and powers down, the only one that configures.
+- Why: The factory image answers the opposite of whether the sensor configured, and start-up ignores the answer. This image answers it right, so a sensor that did not configure gives no motion data. The register traffic is the same.
 
 ### DV-6: imu_init() is false when the motion sensor does not configure
 
@@ -59,7 +59,7 @@ form of an entry.
 - Reference: `\(0 [0-9a-f]{8}\)`
 - Image: `\(5 (?:49827b0d|2954067c)\)`
 - Commit: `4930728`
-- Why: An activator with more than five bindings, a layer with more than 32 activators or more than 16 macros: the factory loader loads the blob anyway and reads past what it expanded. It keeps five bindings and then marks the events of all of them, taking the ones past the five from the activators after it; it expands 32 activators and reads the macros and the zones from where the 33rd starts; it expands 16 macros and reads the zones from inside the 17th. What it then runs depends on bytes read as something they are not, and with more bindings than the five it holds the engine walks into the next activator. This image refuses such a blob whole, as version 10 does in both images, and keeps the mapping it had.
+- Why: With more than five bindings, 32 activators or 16 macros the factory loader reads past what it expanded and runs bytes as something they are not. This image refuses the blob whole, as version 10 does in both images, and keeps the mapping it had.
 
 ### DV-8: from flash, a version 5 to 9 layer past the limits of an expanded layer gives way to the default mapping
 
@@ -67,7 +67,7 @@ form of an entry.
 - Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(\) [0-9a-f]{8} \(\)\)`
 - Image: `\(0 \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx Mp RlFail load\) c35880cd \(\)\)`
 - Commit: `401b6fa`
-- Why: As DV-7, for a record the cache finds in flash at boot: the factory image runs it with what it misreads. This image's engine would refuse it and leave the controller without a mapping, so the cache traces the failed load and takes the default mapping, which is also what the host reads. The record in flash stays.
+- Why: As DV-7, for a record the cache finds in flash at boot. The engine would refuse it and leave the controller without a mapping, so the cache takes the default one. The record in flash stays.
 
 ### DV-9: from the host, a version 5 to 9 layer past the limits of an expanded layer is refused
 
@@ -75,7 +75,7 @@ form of an entry.
 - Reference: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40200[0-9a-f]{56}\)\) \(32 5aa5a30100[0-9a-f]{56}\) \(mbx U A4full r%u len=%u\) [0-9a-f]{8} \(set dev_map_0 \d+ [0-9a-f]{8}\)\)`
 - Image: `\(\(\(32 5aa5a40000[0-9a-f]{56}\) [0-9a-f]{8} \(32 5aa5a40204[0-9a-f]{56}\)\) \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx U A4full r%u len=%u\) 2954067c \(\)\)`
 - Commit: `63feb3e`
-- Why: As DV-7, for a record the host sends with PROFILE_WRITE. The factory image answers OK, writes it to flash and runs it with what it misreads. This image asks its engine first and answers that the record is refused. The cache, the flash and the mapping in use stay as they were. The engine runs from the cache, so a record it refuses must not get there.
+- Why: As DV-7, for a record the host sends with PROFILE_WRITE. The factory image answers OK, stores it and runs it misread. This image refuses it, and the cache, the flash and the mapping in use stay as they were.
 
 ### DV-10: a version 5 to 9 macro of more than 32 steps leaves the mapping as it was
 
@@ -83,7 +83,7 @@ form of an entry.
 - Reference: `\(5 [0-9a-f]{8}\)`
 - Image: `\(5 (?:49827b0d|2954067c)\)`
 - Commit: `4930728`
-- Why: Both images refuse the blob. The factory loader has by then replaced the live configuration and expanded the activators of the layer, and the engine runs with that half-loaded mapping afterwards. This image checks the whole blob before it changes anything and keeps the mapping it had.
+- Why: Both images refuse the blob, but the factory loader has by then replaced half of the live mapping and runs with it. This image checks the whole blob before it changes anything.
 
 ### DV-11: from flash, a version 5 to 9 macro of more than 32 steps gives way to the default mapping
 
@@ -107,7 +107,7 @@ form of an entry.
 - Reference: `\(0 2c8f74da\)`
 - Image: `\(0 318753d4\)`
 - Commit: `eb934dc`
-- Why: A blob whose version byte is 5 or 6 with a byte above it set, laid out as version 10. check_config() reads the low byte and accepts it, and both loaders measure the layers by all four bytes, as version 10. The factory loader then expands the layer with has_zones(uint8_t), which sees only the low byte, and leaves out the zones it has just measured. This image asks the same four bytes both times and reads them. Only engine_load() sees such a blob: convert_mapping() refuses a record with these bytes set in both images, so neither flash nor the host can load one.
+- Why: The version byte is 5 or 6 with a byte above it set, laid out as version 10. The factory loader measures the layer by all four bytes but expands it by the low one, and leaves out its zones. This image uses the four bytes both times. Neither flash nor the host can load such a blob.
 
 ### DV-14: high version bytes do not drop the zones of two layers
 
@@ -139,7 +139,7 @@ form of an entry.
 - Reference: `\(\(ok\) \(ok \(erase {first} {last}\)\) \(04{offset}00000000\)\)`
 - Image: `\(\(ok\) \(ok\) \(04{offset}00000000\)\)`
 - Commit: `28f9ed5`
-- Why: The factory loader adds the offset and the size to the start of the slot as they come and erases what that gives: the settings above the slot, or, with an offset that wraps around, the running application, the boot code or the activation records. This image erases nothing unless the whole range is in the slot.
+- Why: The factory loader erases whatever the offset and the size give: the settings, or, with an offset that wraps around, the running application, the boot code or the activation records. This image erases nothing unless the whole range is in the slot.
 
 ### DV-18: an erase past the end of the flash is refused
 
@@ -211,7 +211,7 @@ form of an entry.
 - Reference: `\(\(ok\) \(ok\) \(01{acts}\)\)`
 - Image: `\(\(ok\) \(stall after 0\) \(01{offset}00000000\)\)`
 - Commit: `20859a4`
-- Why: The factory loader takes a SET_REPORT of any length but 0xffff, for any ID, and acts on what its buffer holds then: bytes of the report before in place of those that a short one lacks, the last packet of a long one, and whatever report the first byte names. This image stalls a report that it does not have, one that is shorter than its descriptor says and one longer than the buffer.
+- Why: The factory loader takes a SET_REPORT of any length but 0xffff, for any ID, and acts on what its buffer holds then. This image stalls a report that it does not have, one shorter than its descriptor says and one longer than the buffer.
 
 ### DV-27: a refused report does not write a chunk
 
@@ -291,7 +291,7 @@ form of an entry.
 - Reference: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(01{body}\) \(ok\) \(01{body}\) \(01[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(ok\) \((?:ok|\(ok [0-9a-fok ]+\))\) \(010001000000000000\) \(ok\) \(01{body}\) \(01[0-9a-f]{24}\)\)`
 - Commit: `2a33a41`
-- Why: The factory loader notes at the SETUP packet that a report is on its way, and carries it out at the end of the next request without data, whichever that is. When a host gives up in the middle of a report and goes on, or resets the bus, the loader acts on whatever its buffer holds by then. This image forgets the report at the next SETUP packet and at a bus reset, so a report takes effect only at the end of its own transfer.
+- Why: The factory loader carries a report out at the end of the next request without data, whichever that is, so one that the host broke off acts later on whatever the buffer holds. This image forgets it at the next SETUP packet and at a bus reset.
 
 ### DV-37: a report that broke off does not write its chunk later
 
@@ -339,7 +339,7 @@ form of an entry.
 - Reference: `\(\(ok\) \(ok\) \(02{low}{high}00000000\)\)`
 - Image: `\(\(ok\) \(ok \(write {to} [0-9a-f]{120}\)\) \(023c{high}00000000\)\)`
 - Commit: `4bbd782`
-- Why: The factory loader puts every packet of a report at the start of its buffer. With the 65th byte the second packet covers the ID and the byte after it, here the size of the chunk, and the host is told that all went well. This image puts each packet after the one before. The flasher's reports of 63 bytes fit in one packet.
+- Why: The factory loader puts every packet of a report at the start of its buffer, so the second one covers the ID and the size of the chunk. This image puts each packet after the one before.
 
 ### DV-43: an activation record whose padding reaches a second packet keeps its first byte
 
@@ -395,7 +395,7 @@ form of an entry.
 - Reference: `\(\(ok\) \(ok\) \(01{acts}\) \(01[0-9a-f]{24}\)\)`
 - Image: `\(\(ok\) \(stall\) \(01{offset}00000000\) \(01[0-9a-f]{24}\)\)`
 - Commit: `5b381c0`
-- Why: The factory loader takes the handler from the first byte of the data and does not compare it with the ID in the SETUP packet, and this image checked the length for that ID alone. A report could so pass the check as a short one and run as a long one, on bytes that the report before it left behind. This image stalls the status stage of a report whose first byte is not its ID and carries nothing out.
+- Why: The factory loader picks the handler by the first byte of the data and does not compare it with the ID in the SETUP packet, so a short report could run as a long one on old bytes. This image stalls the status stage and carries nothing out.
 
 ### DV-50: a report under the ID of another does not write a chunk
 
@@ -443,7 +443,7 @@ form of an entry.
 - Reference: `\(\(left\) \(stopped, Invalid memory read \(UC_ERR_READ_UNMAPPED\)\)\)`
 - Image: `\(\(left\) \(stall\) \(0{18}\)\)`
 - Commit: `4da18f0`
-- Why: The lookup of a string that does not exist gives no length, and the factory loader goes on with what the response before had left to send, from the address 0. The emulator has nothing there; the chip has the boot code. This image starts every request with nothing to send, so the request stalls, as it does in both images when no response broke off.
+- Why: The lookup of a string that does not exist gives no length, and the factory loader goes on with what the response before had left to send, from the address 0. This image starts every request with nothing to send.
 
 ### DV-56: a report before any response is received
 
@@ -459,7 +459,7 @@ form of an entry.
 - Reference: `\(\(ok\) \(stopped, bus error \(bus error {to}\)\)\)`
 - Image: `\(\(ok\) \(ok\) \(02{offset}00000000\)\)`
 - Commit: `5e47d43`
-- Why: The flash takes halfwords at even addresses. The factory loader tries an odd one, which is a bus error on an STM32F1 and ends in the fault handler; what this controller does was not tried. At the last byte of the slot the halfword would reach past the slot as well. This image programs nothing and keeps the offset. The flasher sends chunks of 60 bytes from offset 0, and only the last one can have an odd size.
+- Why: The flash takes halfwords at even addresses. An odd one is a bus error on an STM32F1 and ends in the fault handler; what this controller does was not tried. This image programs nothing and keeps the offset.
 
 ### DV-58: a chunk after one of an odd size is refused
 
@@ -475,7 +475,7 @@ form of an entry.
 - Reference: `\(sleep 501 1 \(\)\)`
 - Image: `\(state 6 \(\)\)`
 - Commit: `f8ea6fc`
-- Why: A Bluetooth link that is lost starts a countdown of 500 passes to sleep, and in the factory image nothing about the link ends it. A controller that lost Bluetooth shortly before the display board saw a host on the cable moved to the cable and went off there. This image ends the countdown when the link is connected again, which moving to the cable counts as.
+- Why: A lost Bluetooth link starts a countdown of 500 passes to sleep, and nothing about the link ends it in the factory image: the controller went off after it had moved to the cable. This image ends the countdown when the link is connected again.
 
 ### DV-60: a link that is back ends the countdown
 
@@ -499,7 +499,7 @@ form of an entry.
 - Reference: `\(0 (?:28222b11|4de28d3e|50098feb|7992c4d0|94c5545c|ecc200ac)\)`
 - Image: `\(0 (?:0604c936|65c1244f|66b874f2|b760df9e|e4cc136d)\)`
 - Commit: `4a9186d`
-- Why: In the factory image a macro of mode 0 that is stopped before its end leaves the player marked as stopping when it ends, and the engine looks at every frame until the next macro starts. A right trigger whose curve starts above zero then stays pressed after it is let go. This image clears the mark when the macro ends, so a frame at rest is skipped and is all zeros. The mark also counted as a running timer: before version 10 a macro plays its first step one sample after its key, but the one started after a stopped macro played it in the same sample. Now every start waits that sample; the times from step to step are the same. An answer is a digest of all frames of a run, and runs of different length have different ones, so the rule lists them.
+- Why: In the factory image a macro of mode 0 that is stopped before its end leaves the player marked as stopping, so a right trigger whose curve starts above zero stays pressed after it is let go. This image clears the mark. The mark also let the next macro play its first step at once; now every start before version 10 waits one sample. An answer is a digest of all frames of a run, so the rule lists them.
 
 ### DV-63: a stopped macro of version 10 lets the frames rest
 
@@ -579,4 +579,4 @@ form of an entry.
 - Reference: `\([23] \(32 5aa5a3010405[0-9a-f]{54}\) \(mbx Mp RlFail null\) 2954067c \(\)\)`
 - Image: `\(0 \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx Mp RlFail load\) c35880cd \(\)\)`
 - Commit: `63feb3e`
-- Why: The record is whole, but it has a gyro record without a version 10 form, high version bytes or nothing after the magic. The host cannot store such a one. The factory cache then holds nothing, no mapping runs, and the first profile is tried again on every pass. A change to such a slot also left the engine running from a cache that had been overwritten. This image takes the default mapping, as in DV-8.
+- Why: The record has a gyro record without a version 10 form, high version bytes or nothing after the magic, and the host cannot store such a one. The factory cache then holds nothing, no mapping runs, and the profile is tried again on every pass. This image takes the default mapping, as in DV-8.
