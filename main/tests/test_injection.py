@@ -93,14 +93,12 @@ def record(fw, calls, name, nargs=0):
 
 def check_status(fw):
     calls = []
-    for name in ("indicate_scan", "indicate_pairing", "indicate_disconnected", "indicate_connected",
-                 "post_link_ready", "indicate_link", "refresh_indication", "clear_indication"):
+    for name in ("post_link_ready", "refresh_indication", "clear_indication"):
         record(fw, calls, name)
     record(fw, calls, "status_extra", 1)
     record(fw, calls, "override_indication", 1)
-    extra = {1: (2, "indicate_scan"), 2: (4, "indicate_pairing"), 3: (0, "indicate_disconnected"),
-             4: (1, "indicate_connected"), 6: (1, "indicate_link"), 7: (4, "refresh_indication")}
-    expected = {op: [("status_extra", value), (name,)] for op, (value, name) in extra.items()}
+    expected = {op: [("status_extra", value)] for op, value in {1: 2, 3: 0, 4: 1, 6: 1}.items()}
+    expected.update({op: [("status_extra", 4), ("refresh_indication",)] for op in (2, 7)})
     expected.update({5: [("post_link_ready",)], 8: [("clear_indication",)]})
     for op, mode in zip(range(9, 14), (0, 1, 2, 4, 5)):
         expected[op] = [("override_indication", mode)]

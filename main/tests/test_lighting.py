@@ -77,10 +77,9 @@ def check_rejections(fw):
 
 
 def check_indication(fw):
-    notices, displays, colors = [], [], []
+    displays, colors = [], []
     now, ready = 0xfffffff0, False
     link = fw.call(sym("device_status"))
-    fw.stub(sym("send_indication"), notices.append, 1)
     fw.stub(sym("set_display"), lambda mode: displays.append(("set", mode)), 1)
     fw.stub(sym("start_display"), lambda mode: 42, 1)
     fw.stub(sym("display_ready"), lambda mode, seq: ready and (mode, seq) == (1, 42), 2)
@@ -103,21 +102,6 @@ def check_indication(fw):
     fw.stub(sym("dock_active"), lambda: len(dock_events) != 0, 0)
     fw.stub(sym("next_dock_event"), next_dock_event, 4)
 
-    for old in range(12):
-        for new in range(12):
-            fw.call(sym("indication_init"))
-            fw.call(sym("set_indication"), *divmod(old, 6))
-            notices.clear()
-            charging, mode = divmod(new, 6)
-            fw.call(sym("set_indication"), charging, mode)
-            assert fw.cpu.mem_read(link + field("DeviceStatus.extra"), 1) == bytes([mode])
-            expected = [25 if charging and old < 6 else 24]
-            if mode in (1, 5):
-                expected.append(5)
-            elif mode == 0:
-                expected.append(6)
-            assert notices == ([] if new == old else expected)
-
     def step(elapsed=1):
         displays.clear()
         fw.call(sym("indication_update"), elapsed)
@@ -126,12 +110,10 @@ def check_indication(fw):
 
     fw.call(sym("indication_init"))
     fw.cpu.mem_write(link, bytes(field("DeviceStatus")))
-    notices.clear()
     dock_events.append((2, bytes([1, 1, 0, 0])))
     assert step(1999) == ("set", 3)
     assert step() == ("set", 3)
     assert step() == ("set", 4)
-    assert notices == [24, 6, 24, 5]
 
     # A dock frame contains two extra RGB values before the ten controller LEDs.
     frame = bytes(range(36))
@@ -145,7 +127,6 @@ def check_indication(fw):
     fw.cpu.mem_write(link + field("DeviceStatus.active"), b"\x01")
     dock_events.append((2, bytes([1, 0, 0, 1])))
     assert step() == ("set", 0)
-    assert notices[-2:] == [25, 5]
     dock_events.append((2, bytes(4)))
     assert step() == ("set", 2)
     fw.call(sym("test_color"), 2)

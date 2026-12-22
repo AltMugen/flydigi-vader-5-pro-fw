@@ -228,34 +228,9 @@ void status_extra(uint8_t extra)
     note("extra %u", extra);
 }
 
-void indicate_scan(void)
-{
-    note("scan");
-}
-
-void indicate_pairing(void)
-{
-    note("pairing");
-}
-
-void indicate_disconnected(void)
-{
-    note("disconnected");
-}
-
-void indicate_connected(void)
-{
-    note("connected");
-}
-
 void post_link_ready(void)
 {
     note("link_ready");
-}
-
-void indicate_link(void)
-{
-    note("link");
 }
 
 void refresh_indication(void)
@@ -712,10 +687,10 @@ static void check_events(void)
 static void check_status(void)
 {
     static const char *const expected[] = {
-        [1] = "extra 2;scan;",      [2] = "extra 4;pairing;", [3] = "extra 0;disconnected;",
-        [4] = "extra 1;connected;", [5] = "link_ready;",      [6] = "extra 1;link;",
-        [7] = "extra 4;refresh;",   [8] = "clear;",           [9] = "override 0;",
-        [10] = "override 1;",       [11] = "override 2;",     [12] = "override 4;",
+        [1] = "extra 2;",         [2] = "extra 4;refresh;", [3] = "extra 0;",
+        [4] = "extra 1;",         [5] = "link_ready;",      [6] = "extra 1;",
+        [7] = "extra 4;refresh;", [8] = "clear;",           [9] = "override 0;",
+        [10] = "override 1;",     [11] = "override 2;",     [12] = "override 4;",
         [13] = "override 5;",
     };
     for (unsigned op = 1; op <= 13; ++op) {

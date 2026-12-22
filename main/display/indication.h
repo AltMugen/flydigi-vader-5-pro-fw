@@ -62,12 +62,9 @@ typedef struct {
 
 void indication_init(void);
 void indication_update(uint16_t elapsed);
-void indicate_scan(void);
-void indicate_pairing(void);
-void indicate_disconnected(void);
-void indicate_connected(void);
+/* The link came up: the profile's animation is sent again. */
 void post_link_ready(void);
-void indicate_link(void);
+/* Sends the dock's colours to the board after the usual delay. */
 void refresh_indication(void);
 void indicate_after(uint16_t delay);
 void indicate_now(void);

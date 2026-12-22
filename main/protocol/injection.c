@@ -542,19 +542,19 @@ static DiagnosticStatus inject_power(uint8_t op, const DiagnosticCall *call)
 }
 
 /* The operations of INJECT_STATUS up to OP_CLEAR_INDICATION: each records
- * the IndicationMode that brings its indication up in display/indication.c,
- * if it has one, and then calls it. */
+ * an IndicationMode, if it has one, and then does its work. Four of them only
+ * record it: the factory image also told a peripheral that it does not drive. */
 static const struct {
     uint8_t op;
-    IndicationMode extra; /* IND_UNSET when nothing is recorded */
-    void (*indicate)(void);
+    IndicationMode extra;   /* IND_UNSET when nothing is recorded */
+    void (*indicate)(void); /* NULL when there is nothing to do */
 } indications[] = {
-    {OP_INDICATE_SCAN, IND_CHARGING, indicate_scan},
-    {OP_INDICATE_PAIRING, IND_DOCK_CHARGING, indicate_pairing},
-    {OP_INDICATE_DISCONNECTED, IND_IDLE, indicate_disconnected},
-    {OP_INDICATE_CONNECTED, IND_DOCK_CONNECTED, indicate_connected},
+    {OP_INDICATE_SCAN, IND_CHARGING, NULL},
+    {OP_INDICATE_PAIRING, IND_DOCK_CHARGING, refresh_indication},
+    {OP_INDICATE_DISCONNECTED, IND_IDLE, NULL},
+    {OP_INDICATE_CONNECTED, IND_DOCK_CONNECTED, NULL},
     {OP_POST_LINK_READY, IND_UNSET, post_link_ready},
-    {OP_INDICATE_LINK, IND_DOCK_CONNECTED, indicate_link},
+    {OP_INDICATE_LINK, IND_DOCK_CONNECTED, NULL},
     {OP_REFRESH_INDICATION, IND_DOCK_CHARGING, refresh_indication},
     {OP_CLEAR_INDICATION, IND_UNSET, clear_indication},
 };
@@ -578,7 +578,8 @@ static DiagnosticStatus inject_status(uint8_t op, const DiagnosticCall *call)
         if (indications[i].op == op) {
             if (indications[i].extra != IND_UNSET)
                 status_extra(indications[i].extra);
-            indications[i].indicate();
+            if (indications[i].indicate)
+                indications[i].indicate();
             return DIAGNOSTIC_OK;
         }
     }

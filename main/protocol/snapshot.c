@@ -2,7 +2,6 @@
 #include "base/util.h"
 #include "base/wire.h"
 #include "display/board_pairing.h"
-#include "driver/optional_peripheral.h"
 #include "haptics/stats.h"
 #include "input/mode_switch.h"
 #include "protocol/command.h"
@@ -110,7 +109,9 @@ _Static_assert(sizeof(RadioSnapshot) == 12, "RadioSnapshot size");
 typedef struct __attribute__((packed)) {
     CompanionSnapshot companion;
     uint8_t send_depth[2], send_capacity[2];
-    uint8_t cable, dock_active, peripheral_status, rx_depth;
+    uint8_t cable, dock_active;
+    uint8_t unused; /* zero; the factory image reads it from an empty function */
+    uint8_t rx_depth;
     uint16_t display_sent, display_received, display_errors;
     uint16_t spare_sent, spare_received;
     uint8_t monitor_flags;
@@ -201,7 +202,6 @@ static uint8_t read_runtime(uint8_t *out, uint8_t capacity)
     s.send_capacity[1] = send_capacity(true);
     s.cable = device_status()->cable;
     s.dock_active = dock_active();
-    s.peripheral_status = peripheral_status();
     s.rx_depth = stats.rx_depth;
     if (monitor) {
         s.display_sent = monitor->channels[MONITOR_DISPLAY].sent;

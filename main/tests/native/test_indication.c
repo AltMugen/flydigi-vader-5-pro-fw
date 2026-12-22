@@ -1,15 +1,13 @@
-/* What display/indication.c tells the optional peripheral and the display
- * board on each pass: the indication for the power and dock state, the dock's
- * colours and the factory test's, the profile's animation, the host's
- * override, muting, calibration and the transition. The policy and the dock
- * state are the real ones; the rest is stood in for here and writes down what
- * it is asked. */
+/* What display/indication.c tells the display board on each pass: the
+ * indication for the power and dock state, the dock's colours and the factory
+ * test's, the profile's animation, the host's override, muting, calibration
+ * and the transition. The policy and the dock state are the real ones; the
+ * rest is stood in for here and writes down what it is asked. */
 #include "display/indication.h"
 #include "base/clock.h"
 #include "display/display.h"
 #include "display/dock_state.h"
 #include "display/link.h"
-#include "driver/optional_peripheral.h"
 #include "lighting/decode.h"
 #include "profile/live_lighting.h"
 #include "protocol/dock.h"
@@ -65,18 +63,6 @@ void status_extra(uint8_t extra)
 {
     status.extra = extra;
     note("extra %u", extra);
-}
-
-bool send_indication(uint8_t code)
-{
-    note("ind %u", code);
-    return true;
-}
-
-bool indication_available(const void *frame)
-{
-    note("available %u", frame == dock_state()->frame);
-    return true;
 }
 
 bool send_animation(const void *data, uint16_t length)
@@ -184,37 +170,23 @@ static void update(uint16_t elapsed, const char *expected)
     expect_calls(expected);
 }
 
-static void check_codes(void)
-{
-    start();
-    indicate_scan();
-    indicate_pairing();
-    indicate_disconnected();
-    indicate_connected();
-    post_link_ready();
-    indicate_link();
-    expect_calls("ind 24;ind 25;ind 6;ind 5;ind 11;ind 12;");
-    puts("Indication codes passed");
-}
-
-/* With no dock the indication follows the power state, and is sent once
- * for each change. */
+/* With no dock the indication follows the power state, and is recorded
+ * once for each change. */
 static void check_power(void)
 {
     start();
-    update(1, "extra 2;ind 24;set 2;");
+    update(1, "extra 2;set 2;");
     update(1, "set 2;");
 
     /* Charging on the wireless link while switched on. */
     status.charging = true;
     status.transport = TRANSPORT_WIRELESS;
-    update(1, "extra 3;ind 24;set 2;");
+    update(1, "extra 3;set 2;");
     update(1, "set 2;");
 
-    /* Charging while switched off: idle, which shows the scan and then the
-     * disconnection. */
+    /* Charging while switched off: idle. */
     status.active = false;
-    update(1, "extra 0;ind 24;ind 6;set 3;");
+    update(1, "extra 0;set 3;");
     update(1, "set 3;");
 
     /* Switched off and not charging leaves the indication as it was. */
@@ -226,26 +198,29 @@ static void check_power(void)
 static void check_dock(void)
 {
     start();
-    update(1, "extra 2;ind 24;set 2;");
+    update(1, "extra 2;set 2;");
 
     /* A dock appears, holding nothing and connected to nothing: for 2 s it
      * shows as idle. */
     dock.present = true;
     dock_event(DOCK_CONNECTION, (const uint8_t[]){1, 0, 0, 0}, 4);
-    update(1000, "extra 0;ind 24;ind 6;set 3;");
+    update(1000, "extra 0;set 3;");
     update(999, "set 3;");
     update(1, "set 3;");
 
-    /* Then it counts as charging on the dock, which brings up pairing and,
-     * two passes later, the dock's colours. */
-    update(1, "extra 2;ind 25;set 2;");
+    /* Then it counts as charging on the dock, which brings up
+     * the dock's colours two passes later. */
+    update(1, "extra 2;set 2;");
     update(1, "set 2;");
     update(1, "colors 30 000000;set 2;");
     update(1, "set 2;");
 
     /* Holding a device. */
     dock_event(DOCK_CONNECTION, (const uint8_t[]){1, 1, 0, 0}, 4);
-    update(1, "extra 4;ind 24;set 4;");
+    update(1, "extra 4;set 4;");
+    /* It was on the dock before, so the colours are not sent again. */
+    for (unsigned i = 0; i < 4; ++i)
+        update(1, "set 4;");
 
     /* Colours from the dock while its lights are shown go out two passes
      * later, the last ten of its twelve. */
@@ -253,47 +228,40 @@ static void check_dock(void)
     for (unsigned i = 0; i < sizeof frame; ++i)
         frame[i] = i;
     dock_event(DOCK_LIGHTS, frame, sizeof frame);
-    update(1, "available 1;set 4;");
+    update(1, "set 4;");
     update(1, "set 4;");
     update(1, "colors 30 060708;set 4;");
     update(1, "set 4;");
 
     /* Connected to a host. */
     dock_event(DOCK_CONNECTION, (const uint8_t[]){1, 1, 0, 1}, 4);
-    update(1, "extra 1;ind 24;ind 5;set 0;");
+    update(1, "extra 1;set 0;");
 
-    /* Colours while the dock's lights are not shown are announced and not
-     * sent. */
+    /* Colours while the dock's lights are not shown are not sent. */
     dock_event(DOCK_LIGHTS, frame, sizeof frame);
-    update(1, "available 1;set 0;");
+    update(1, "set 0;");
     update(1, "set 0;");
     update(1, "set 0;");
 
     /* The dock goes. */
     dock_event(DOCK_CONNECTION, (const uint8_t[]){0, 0, 0, 0}, 4);
-    update(1, "extra 2;ind 24;set 2;");
+    update(1, "extra 2;set 2;");
+    for (unsigned i = 0; i < 4; ++i)
+        update(1, "set 2;");
     puts("Indications on the dock passed");
 }
 
-/* refresh_indication() announces the dock's colours and sends them on the
- * third pass after. */
+/* refresh_indication() sends the dock's colours on the third pass after. */
 static void check_refresh(void)
 {
     start();
-    update(1, "extra 2;ind 24;set 2;");
+    update(1, "extra 2;set 2;");
     refresh_indication();
-    expect_calls("available 1;");
+    expect_calls("");
     update(1, "set 2;");
     update(1, "set 2;");
     update(1, "colors 30 000000;set 2;");
     update(1, "set 2;");
-
-    /* indicate_pairing() asks for the same. */
-    indicate_pairing();
-    expect_calls("ind 25;");
-    update(1, "set 2;");
-    update(1, "set 2;");
-    update(1, "colors 30 000000;set 2;");
     puts("Dock colour refresh passed");
 }
 
@@ -302,7 +270,7 @@ static void check_test_colors(void)
     static const char *const shown[] = {"000000", "00ff00", "ff0000", "0000ff", "ffffff"};
     for (unsigned color = 0; color < 256; ++color) {
         start();
-        update(1, "extra 2;ind 24;set 2;");
+        update(1, "extra 2;set 2;");
         test_color(color);
         char expected[64];
         snprintf(expected, sizeof expected, "colors 30 %s;set 2;", shown[color < 5 ? color : 0]);
@@ -318,10 +286,10 @@ static void check_animation(void)
 {
     start();
     status.link = LINK_CONNECTED;
-    update(1, "extra 2;ind 24;decode;animation 320;set 2;");
+    update(1, "extra 2;decode;animation 320;set 2;");
     update(1, "set 2;");
     post_link_ready();
-    expect_calls("ind 11;");
+    expect_calls("");
     update(1, "decode;animation 320;set 2;");
     update(1, "set 2;");
 
@@ -351,14 +319,14 @@ static void check_animation(void)
     start();
     status.mode = CONNECTION_DONGLE_ALIAS;
     status.transport = TRANSPORT_CABLE;
-    update(1, "extra 2;ind 24;decode;animation 320;set 2;");
+    update(1, "extra 2;decode;animation 320;set 2;");
     puts("The profile's animation passed");
 }
 
 static void check_override(void)
 {
     start();
-    update(1, "extra 2;ind 24;set 2;");
+    update(1, "extra 2;set 2;");
 
     /* The idle display and any beyond calibration are not taken. */
     override_indication(DISPLAY_IDLE);
@@ -393,7 +361,7 @@ static void check_override(void)
 static void check_precedence(void)
 {
     start();
-    update(1, "extra 2;ind 24;set 2;");
+    update(1, "extra 2;set 2;");
     indicate_calibration(true);
     update(1, "set 5;");
     override_indication(DISPLAY_PROFILE);
@@ -417,7 +385,7 @@ static void check_precedence(void)
 static void check_transition(void)
 {
     start();
-    update(1, "extra 2;ind 24;set 2;");
+    update(1, "extra 2;set 2;");
 
     /* indicate_after(): shown for the given time once the board took it. */
     indicate_after(100);
@@ -480,7 +448,6 @@ static void check_transition(void)
 
 int main(void)
 {
-    check_codes();
     check_power();
     check_dock();
     check_refresh();

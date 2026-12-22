@@ -5,23 +5,12 @@
 #include "display/dock_state.h"
 #include "display/link.h"
 #include "display/policy.h"
-#include "driver/optional_peripheral.h"
 #include "lighting/animation.h"
 #include "lighting/decode.h"
 #include "profile/live_lighting.h"
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
-
-/* What send_indication() is given. */
-typedef enum {
-    CODE_CONNECTED = 5,
-    CODE_DISCONNECTED = 6,
-    CODE_LINK_READY = 11,
-    CODE_LINK = 12,
-    CODE_SCAN = 24,
-    CODE_PAIRING = 25
-} IndicationCode;
 
 enum {
     TRANSITION_MS = 1600,      /* how long indicate_now() shows the transition */
@@ -32,63 +21,16 @@ enum {
 
 static Indication indication;
 
-/* Return true when the caller still has to issue the pairing indication. */
-static bool scan_unless_pairing(bool started)
-{
-    if (!started) {
-        indicate_scan();
-        return false;
-    }
-    return true;
-}
-
-static void indicate_charging(bool started)
-{
-    if (scan_unless_pairing(started))
-        indicate_pairing();
-}
-
-static void remember_mode(bool charging, IndicationMode mode)
-{
-    indication.mode = mode;
-    indication.charging = charging;
-}
-
-/* Tell the peripheral about the new mode. True when the caller still has to
- * issue the pairing indication. */
-static bool notify_mode(IndicationMode mode, bool started)
-{
-    switch (mode) {
-        case IND_DOCK_CONNECTED:
-        case IND_DOCK_LIGHTS:
-            indicate_charging(started);
-            indicate_connected();
-            return false;
-        case IND_CHARGING:
-        case IND_CHARGING_LOW:
-        case IND_DOCK_CHARGING:
-            return scan_unless_pairing(started);
-        default:
-            indicate_charging(started);
-            indicate_disconnected();
-            return false;
-    }
-}
-
 static void set_indication(bool charging, IndicationMode mode)
 {
     if (indication.mode == mode && indication.charging == charging)
         return;
 
-    bool started = indication.charging != charging && charging;
     status_extra(mode);
-
-    if (notify_mode(mode, started)) {
-        indicate_pairing();
-        remember_mode(charging, mode);
-        return;
-    }
-    remember_mode(charging, mode);
+    if (charging && !indication.charging)
+        refresh_indication();
+    indication.mode = mode;
+    indication.charging = charging;
 }
 
 static void update_animation(void)
@@ -118,44 +60,15 @@ void indication_init(void)
     dock_state_init();
 }
 
-void indicate_scan(void)
-{
-    send_indication(CODE_SCAN);
-}
-
-void indicate_pairing(void)
-{
-    indication.refresh.pending = REFRESH_PASSES;
-    indication.refresh.defer = REFRESH_DELAY;
-    send_indication(CODE_PAIRING);
-}
-
-void indicate_disconnected(void)
-{
-    send_indication(CODE_DISCONNECTED);
-}
-
-void indicate_connected(void)
-{
-    send_indication(CODE_CONNECTED);
-}
-
 void post_link_ready(void)
 {
     indication.animation.reload = true;
-    send_indication(CODE_LINK_READY);
-}
-
-void indicate_link(void)
-{
-    send_indication(CODE_LINK);
 }
 
 void refresh_indication(void)
 {
     indication.refresh.pending = REFRESH_PASSES;
     indication.refresh.defer = REFRESH_DELAY;
-    indication_available(dock_state()->frame);
 }
 
 void indicate_after(uint16_t delay)
@@ -232,13 +145,8 @@ static void read_dock_events(void)
 {
     bool lights;
     while (dock_state_take_event(&lights)) {
-        if (!lights)
-            continue;
-        if (policy_dock_lights(indication.mode)) {
-            indication.refresh.pending = REFRESH_PASSES;
-            indication.refresh.defer = REFRESH_DELAY;
-        }
-        indication_available(dock_state()->frame);
+        if (lights && policy_dock_lights(indication.mode))
+            refresh_indication();
     }
 }
 
