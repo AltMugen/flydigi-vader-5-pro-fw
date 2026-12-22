@@ -44,6 +44,12 @@ The flasher's [README](https://github.com/savely-krasovsky/flydigi-vader-5-pro-f
 has its commands. Run each write with `--dry-run` first. When both processors
 of the controller change, start with the radio chip.
 
+Do not change settings or profiles during an update, and wait 45 s after the last
+change before you start one, so that it has reached the flash. A write of the
+settings makes the USB loader wait, see
+[architecture](architecture.md#interrupts-and-shared-state), and no update has
+been tried during one.
+
 ### Main
 
 A running image installs the next one, so the second write below is the first
@@ -93,7 +99,7 @@ goes dark and restarts. If it stays dark, press Home.
 | C9 | NS position: pair with a Switch | It does not pair, input or rumble is missing, or A and B or X and Y are swapped against their places on a Switch controller |
 | C10 | Move the switch through all three positions and back, twice | The controller comes up in a mode that is not that of the switch, or does not start with Home |
 | C11 | Hold Menu + Home for 3 s in the Bluetooth position and pair again | The old pairing still works, or a new one does not |
-| C12 | The same in the dongle position, with the receiver close by and the controller rumbling | It does not pair with the receiver again. Also write down whether the rumble goes on until it has: the code does not silence it, and nobody has looked |
+| C12 | The same in the dongle position, with the receiver close by and the controller rumbling | It does not pair with the receiver again, or the grip motors run on for more than a moment. By the code a rumble level lasts 100 passes, about 0.1 s, without a new request, but a trigger mode that the host has set stays. Write down what you see: nobody has looked |
 
 ## Input and calibration
 
@@ -124,6 +130,7 @@ over the cable or the receiver, and P1 over Bluetooth as well.
 | --- | --- | --- |
 | P1 | Write a profile that binds a button to another one, a turbo, and two actions on one button by a tap and a long press | The profile is refused, or one of them does something else |
 | P2 | Add a macro of several steps with pauses. Start it, and start it again while it runs | Steps are missing or out of order, or a button stays pressed at the end |
+| P2a | Give the right trigger a curve that starts above zero, and bind a macro that plays once. Tap its button, wait until the macro has ended, pull the trigger and let it go. Start the macro again | The trigger does not go back to zero, or the macro plays differently the second time. The factory image keeps the trigger pressed |
 | P3 | Add zones to a trigger and to a stick, and move through all of them in both directions | A zone does not fire, fires twice, or stays on outside it |
 | P4 | Add a second layer, held and switched. Change layers with a button of the first one held down | The button stays pressed, or the wrong layer is active |
 | P5 | Tap Menu + A, B, X and Y for the four profiles, also while a trigger is held | No short pulse, the wrong mapping, lights or vibration, or the trigger reads pressed after it is let go |
@@ -163,7 +170,7 @@ not.
 | # | Do | It failed if |
 | --- | --- | --- |
 | W1 | Hold Home until it pulses, after 5 s, and let go. Press Home. Over the receiver and over Bluetooth | It does not go off, comes back by itself, or does not start |
-| W2 | Hold LB + RB + Start for 3 s. Have the cable at hand | It does not go off, or what brings it back is not as the factory image |
+| W2 | Hold LB + RB + Start for 3 s. Have the cable at hand. This is not the way to switch off: it is the request behind [Q8](#open-questions) | What it does is not as the factory image, or it has not restarted by itself after two minutes at the latest |
 | W3 | Leave it connected and untouched, over the receiver and over Bluetooth | It does not sleep after the time that is set, or Home does not wake it and connect it again |
 | W4 | Use it for longer than that time | It sleeps while in use |
 | W5 | Leave it on in the dongle position with no receiver | It does not sleep after a minute |
@@ -176,9 +183,10 @@ not.
 ## Time of a pass
 
 Main's loop has to get through each pass within 1 ms, and no test can say
-whether it does. An image built with `PASS_TIMING=1` keeps the time of every
-pass by state; see [pass_timing.h](../main/system/pass_timing.h). It is not for
-release, and has to pass its tests like any other:
+whether it does. An image built with `PASS_TIMING=1` keeps the time of the
+passes by state, and what each step of them takes; see
+[pass_timing.h](../main/system/pass_timing.h). It is not for release, and has to
+pass its tests like any other:
 
 ```sh
 make -j4 check-main PASS_TIMING=1 OUT=out/timing
@@ -194,29 +202,50 @@ python main/tools/pass_timing.py --clear   # print, then count afresh
 python main/tools/pass_timing.py           # print
 ```
 
+It prints one row for each state that had passes: how many, the mean and the
+worst in microseconds, `late` for the passes that took 1 ms or longer, and
+`headroom us` for what the worst one left. Below that comes a table for each of
+these states with the mean, the share and the worst case of nine steps: the
+display board, the sensors, input, mapping, haptics, reports, the dock, the
+lights and the rest. The means of the steps add up to that of the pass; their
+worst cases need not come from the same pass. The steps need an image from
+`4b2df89` or later. With an older one the script says that the image does not
+time them.
+
 Connect one of the two at a time, since the script takes the first it finds. In
 each run below use both sticks, both triggers, the buttons and the rumble for
 two minutes. Do not change settings or profiles meanwhile: a write to flash
 makes the worst pass much longer.
 
-| # | Do | Row to keep |
+| # | Do | Row and table of steps to keep |
 | --- | --- | --- |
 | T1 | Cable, dongle position: `--clear`, play, read | `run (cable)` |
 | T2 | Receiver, no cable: `--clear` once it is connected, play, read | `run wireless (dongle)` |
-| T3 | Bluetooth position, already paired: restart, play, then plug the cable in without moving the switch and read | `companion (Bluetooth, NS)` |
+| T3 | Bluetooth position, already paired: restart, play, then plug the cable in without moving the switch and read. Do it twice, playing for two minutes and for ten | `companion (Bluetooth, NS)` |
 
 The numbers are lost at every restart and cannot be read over Bluetooth. The
 pass in which the connection changes can take seconds, which is why T2 clears
-them after it, and why T3 ignores the cable's row.
+them after it, and why T3 ignores the cable's row. T3 cannot leave out the time
+in which Bluetooth connects, so its `worst us` says nothing about playing. That
+is what the two lengths are for: passes that are late only while it connects
+come to about the same `late` in both runs, and passes that are late while you
+play come to about five times as many in the longer one.
 
-It failed if the script reports that this is not a timing image, or if `late`
-is not 0 or `worst us` reaches 1000 in one of these rows. Copy the line
-`Counting in ...` too: it says whether the chip has a cycle counter, which is
-not known yet. Go back to the checkpoint image afterwards.
+T1 and T2 failed if `late` is not 0 or `worst us` reaches 1000, T3 if `late`
+grows with the length of the run, and each of them if the script reports that
+this is not a timing image. Write down the load, that is what was moved and
+whether it rumbled, and the line `Counting in ...`. The MH2113 has the cycle
+counter, so that says core cycles, 144 to a microsecond. Go back to the
+checkpoint image afterwards.
 
-| Date | Commit | Counting in | Cable, mean / worst µs | Receiver, mean / worst µs | Bluetooth, mean / worst µs |
-| --- | --- | --- | --- | --- | --- |
-| | | | not measured | not measured | not measured |
+| Date | Commit | Run | Passes | Mean µs | Worst µs | Late | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | `74703fe` | T1, cable | 45477 | 814.5 | 944.7 | 0 | Load not recorded |
+| 2026-12-22 | `74703fe` | T2, receiver | 18708 | 877.9 | 965.3 | 0 | Load not recorded |
+| 2026-12-22 | `74703fe` | T3, Bluetooth | 1450 | 1100.6 | 31653.4 | 1039 | Load not recorded. A short run that includes the connecting, so it does not say how long a pass takes while playing |
+
+These three were counted in core cycles on one controller. The steps of a pass
+have not been measured yet.
 
 ## Power consumption
 
@@ -234,6 +263,26 @@ not.
 | Connected over Bluetooth, untouched | not measured | not measured |
 | Playing over Bluetooth, no rumble | not measured | not measured |
 
+## Open questions
+
+Not part of a checkpoint. These are measurements that would settle what the
+[protocol notes](protocol.md#not-understood-yet) list for Main. None has been
+made. Q1 to Q4 need the controller open. The pins are named in
+[board_pins.h](../main/driver/board_pins.h), and what is expected comes from the
+code.
+
+| # | Measure | What it settles |
+| --- | --- | --- |
+| Q1 | With no power at all, battery included, the continuity between PB7 of Main and PB0 of the radio chip | Whether PB7 wakes the radio chip, as its levels suggest, and does not switch the USB cable |
+| Q2 | The voltage on PC14, PA14, PB7, PC15, PB2 and PA13 over the receiver, on the cable, over Bluetooth, in the NS position, in Flashplay, in the update modes of Main and of the radio chip, charging while off, and asleep. Note the USB IDs the PC sees on the cable each time | What the pins switch. Expected on PC14 and PA14: both low in the dongle position, in Flashplay and in the radio chip's update, both high in Main's update, and only PA14 high over Bluetooth and in the NS position |
+| Q3 | Which chips lose their supply or their enable input when PC15, PB2 and PA13 go low | What the three outputs are for. PC15 may enable the motor drivers |
+| Q4 | The marking of the motion sensor, expected to be `7I22` | Whether it is the SC7I22 its registers point to |
+| Q5 | The length of the acceleration vector in the reports, with the controller at rest | The range of the accelerometer: about 4096 is 4 g, about 2048 is 8 g |
+| Q6 | Snapshot `1B` of Main ([snapshot.c](../main/protocol/snapshot.c)), its bytes `power`, `link` and `pairing_code`, wherever a host can read it: on a charger, a PC, a sleeping PC and the dock, while Bluetooth pairs and after the host is lost. No tool here prints it | When the display board reports cable state 1, and link state 3 in the low bits of `pairing_code` |
+| Q7 | A USB capture of Flydigi's software with this controller | Whether it sends command `D0`, and what it puts into the third and fourth byte of `12` |
+| Q8 | Last of all, on the cable: LB + RB + Start for 3 s, or command `1F` with 2. Write down which USB device appears. The controller may not answer until it restarts, after two minutes at the latest | Whether this is an update mode of the display board, as its sequence looks, and not a power off |
+| Q9 | The current in standby in each position of the switch, with PB13 and PB14 pulled down as now and with an image that leaves their pull-ups | Why the pull-ups are turned over before standby |
+
 ## Log
 
 One line for each run, newest first. Name the commit and the first digits of
@@ -244,4 +293,5 @@ A run with nothing failed also goes into the
 
 | Date | Images | Who | Failed | Not run |
 | --- | --- | --- | --- | --- |
-| | No run of this list yet | | | |
+| 2026-12-22 | Main `f8ea6fc`, `c633e8a1` | The owner | Nothing. Only C7 and W6 were tried, and both passed. With an image before `f8ea6fc` the controller had once gone off when the cable was plugged in in the Bluetooth position | Every other row: not tried yet |
+| 2026-12-22 | Main `74703fe`, `c216fdd9` | The owner | Nothing. Only F1 and F2 were tried, and both passed. T1 to T3 ran on the timing image of the same commit, see [above](#time-of-a-pass) | Every other row: not tried yet |
