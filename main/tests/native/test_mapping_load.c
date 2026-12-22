@@ -31,8 +31,9 @@ static MappingRuntime runtime;
 static MappingConfig config;
 static MappingLayer layer;
 
-/* The blob in use. It sits in a heap block of its exact size, so the
- * sanitizers stop the test on any access outside it. */
+/* The blob being loaded. It sits in a heap block of its exact size, which is
+ * gone after the load, so the sanitizers stop the test on any access outside
+ * it or later. */
 static uint8_t *block;
 
 /* The curves have a test of their own; here they load or do not. */
@@ -148,13 +149,15 @@ static bool is_action(const Action *action, unsigned width)
 
 static bool load(const Blob *blob, unsigned size)
 {
-    free(block);
     block = malloc(size ? size : 1);
     assert(block);
     memcpy(block, blob->bytes, size);
     memset(&config, 0x5a, sizeof config);
     curves.calls = resets = 0;
-    return load_mapping(&runtime, &config, &layer, block, size);
+    bool loaded = load_mapping(&runtime, &config, &layer, block, size);
+    free(block);
+    block = NULL;
+    return loaded;
 }
 
 /* A refused blob leaves the configuration it was given alone. */
@@ -296,8 +299,9 @@ static void check_version(unsigned version)
     /* What the engine keeps of the header. The slot count, which must be 1,
      * the options, the hold time and the policy are not kept. */
     assert(config.version == version && config.double_ms == 420 && config.layer_count == 2);
-    assert(config.address == (uintptr_t)block && config.size == end);
-    assert(config.layers[0] == block + XMUL_LAYERS && config.layers[1] == block + second);
+    assert(config.size == end && !memcmp(config.blob, blob.bytes, end));
+    assert(config.layers[0] == config.blob + XMUL_LAYERS);
+    assert(config.layers[1] == config.blob + second);
     assert(!config.layers[2] && !config.layers[3]);
     expect_first_layer(version, blob.width);
 
@@ -316,8 +320,7 @@ static void check_version(unsigned version)
     /* A blob without layers has a base layer that binds nothing. */
     blob = begin(version, 0);
     assert(load(&blob, blob.size));
-    assert(config.layer_count == 1 && config.address == (uintptr_t)block);
-    assert(config.size == XMUL_LAYERS);
+    assert(config.layer_count == 1 && config.size == XMUL_LAYERS);
     for (unsigned i = 0; i < XMUL_MAX_LAYERS; ++i)
         assert(!config.layers[i]);
     assert(!layer.activator_count && layer.shift_key == KEY_COUNT);
@@ -532,6 +535,5 @@ int main(void)
     check_defaults();
     check_modifiers();
     check_layer_switch();
-    free(block);
     return 0;
 }

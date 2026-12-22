@@ -190,15 +190,9 @@ once. What is known to remain:
 - Where this firmware answers differently from the factory image on purpose,
   [divergences.md](tests/diff/divergences.md) says what and why.
 
-Two defects are known and not fixed. The first was seen in the emulator, the
-second follows from the code, and neither has been tried on a controller:
+One defect is known and not fixed. It follows from the code and has not been
+tried on a controller:
 
-- The profile cache accepts some mappings that the engine then refuses, such as
-  one with six bindings on a button of its second layer. The engine goes on with the
-  mapping it had, but its layers are read from the cache, which holds the new
-  record by then. If the player changes the layer while a macro holds a key,
-  the change fails halfway and the key stays pressed
-  ([cache.c](profile/cache.c), [layers.c](mapping/layers.c)).
 - If no sector of the settings area in flash is valid, EasyFlash formats the
   area and asks for a default setting. [port.c](storage/port.c) gives it none,
   as the factory image does, and it stops in an endless loop before the

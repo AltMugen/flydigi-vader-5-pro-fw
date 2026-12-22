@@ -1,8 +1,10 @@
 /* The factory default mapping and the edits a local gesture makes to it, run
  * through the real mapping engine built for the build machine. */
 #include "base/buttons.h"
+#include "mapping/action.h"
 #include "mapping/engine.h"
 #include "mapping/format.h"
+#include "mapping/layer.h"
 #include "mapping/mapping.h"
 #include "mapping/xmul.h"
 #include "profile/cache.h"
@@ -233,6 +235,77 @@ static void check_stick_bindings(void)
     assert(seen == 0xff);
 }
 
+static void put(const void *bytes, unsigned size)
+{
+    assert(payload + size <= MAPPING_PAYLOAD);
+    memcpy(record + MAPPING_HEADER + payload, bytes, size);
+    payload += size;
+}
+
+#define PUT(...) put((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}))
+
+enum { KEYBOARD_A = 4, KEYBOARD_B = 5 };
+
+/* Two layers of version 9. In the first, X changes to the second and A plays a
+ * macro that holds B and a key of the keyboard down for 200 ms. In the second
+ * RB gives a key of the keyboard, Y gives LB, `bindings` times over, X changes
+ * back, and there is no macro. */
+static void build_layers(unsigned bindings)
+{
+    payload = 0;
+    PUT('X', 'M', 'U', 'L', 9, 0, 0, 0, 1, 0, 0, 0, 44, 1, 200, 0);
+    PUT(0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0);
+    PUT(0, 0, 2, 0, 1, 0, 0, 0);
+    PUT(2, 1, 0, 0, ON_PRESS, ACTION_LAYER, 1, 0, 0);
+    PUT(0, 1, 0, 0, ON_PRESS, ACTION_MACRO, 1, 0, 0);
+    PUT(1, 0, 0, 0, 4, 0);
+    PUT(0, ACTION_BUTTON, 1, 0, 0, 0, 0);
+    PUT(0, ACTION_KEY, KEYBOARD_A, 0, 0, 0, 0);
+    PUT(1, ACTION_BUTTON, 1, 0, 0, 200, 0);
+    PUT(1, ACTION_KEY, KEYBOARD_A, 0, 0, 200, 0);
+    PUT(0, 0, 0, 0);
+    PUT(1, 0, 2, 0, 0, 0, 0, 0);
+    PUT(5, 1, 0, 0, ON_HOLD, ACTION_KEY, KEYBOARD_B, 0, 0);
+    PUT(3, bindings, 0, 0);
+    for (unsigned i = 0; i < bindings; ++i)
+        PUT(ON_HOLD, ACTION_BUTTON, 4, 0, 0);
+    PUT(0, 0, 0, 0, 0xff, 0);
+    seal_mapping(record, payload);
+}
+
+static void store_record(void)
+{
+    assert(cache_replace(record, payload + MAPPING_HEADER) == MAP_OK);
+    mapping_enqueue(0, cache_data(), cache_size());
+}
+
+/* The host sends a mapping that the cache takes and the engine refuses. It
+ * overwrites the cache, and the mapping that runs must not notice: a change of
+ * layer still lets go of the key that a macro holds. */
+static void check_refused_record(void)
+{
+    cache_invalidate();
+    cache_load(0);
+    build_layers(1);
+    store_record();
+    press(0);
+    assert(press(BIT(GP_Y)) == BIT(3) && press(0) == 0);
+    press(BIT(GP_A));
+    assert(press(0) == BIT(1) && controls.keyboard.keys[0] == KEYBOARD_A);
+
+    build_layers(XMUL_MAX_BINDINGS + 1);
+    store_record();
+    assert(engine_load(cache_data() + MAPPING_HEADER, payload) == MAPPING_REFUSED);
+    assert(press(0) == BIT(1) && controls.keyboard.keys[0] == KEYBOARD_A);
+    press(BIT(GP_X));
+    for (unsigned ms = 0; ms < 500; ++ms)
+        assert(press(0) == 0 && !controls.keyboard.keys[0]);
+    assert(press(BIT(GP_Y)) == BIT(4) && press(0) == 0);
+    press(BIT(GP_X));
+    press(0);
+    assert(press(BIT(GP_Y)) == BIT(3) && press(0) == 0);
+}
+
 static void check_damage(void)
 {
     /* The record check notices any one flipped bit. */
@@ -289,7 +362,8 @@ int main(void)
     check_bindings();
     check_turbo();
     check_stick_bindings();
+    check_refused_record();
     check_damage();
-    puts("Default mapping, button, turbo and stick bindings and damaged records passed");
+    puts("Default mapping, button, turbo and stick bindings, refused and damaged records passed");
     return 0;
 }

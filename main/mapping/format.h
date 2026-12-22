@@ -226,7 +226,7 @@ typedef struct __attribute__((packed)) {
 _Static_assert(sizeof(XmulActivator) == XMUL_ACTIVATOR, "XMUL activator");
 
 /* A macro as the blob stores it. `steps` steps follow, each an event
- * (1 press, 0 release), an action and its time in milliseconds. */
+ * (0 press, 1 release), an action and its time in milliseconds. */
 typedef struct __attribute__((packed)) {
     uint8_t id, mode;
     uint16_t interval;

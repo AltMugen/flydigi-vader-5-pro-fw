@@ -247,22 +247,24 @@ bool select_layer(const MappingConfig *config, MappingLayer *layer, uint8_t id)
         clear_layer(layer);
         return true;
     }
-    Cursor cursor = {data, (const uint8_t *)(config->address + config->size)};
+    Cursor cursor = {data, config->blob + config->size};
     return expand_layer(layer, &cursor, config->version);
 }
 
-/* Copy what the engine keeps of the header. A blob without layers still has
- * a base layer, which binds nothing. */
-static void read_header(MappingConfig *config, const CheckedMapping *mapping)
+/* Copy what the engine keeps of the header, and the layers. A blob without
+ * layers still has a base layer, which binds nothing. */
+static void copy_mapping(MappingConfig *config, const CheckedMapping *mapping)
 {
     const XmulHeader *header = (const XmulHeader *)mapping->data;
     config->version = mapping->version;
     config->double_ms = header->double_ms;
     config->layer_count = mapping->layer_count ? mapping->layer_count : 1;
-    config->address = (uintptr_t)mapping->data;
     config->size = mapping->end;
-    for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i)
-        config->layers[i] = mapping->layers[i];
+    memcpy(config->blob, mapping->data, mapping->end);
+    for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i) {
+        const uint8_t *layer = mapping->layers[i];
+        config->layers[i] = layer ? config->blob + (layer - mapping->data) : NULL;
+    }
 }
 
 static bool apply_config(MappingRuntime *rt, const MappingConfig *config, MappingLayer *layer)
@@ -282,20 +284,19 @@ static bool apply_config(MappingRuntime *rt, const MappingConfig *config, Mappin
 static bool load_checked(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer,
                          const CheckedMapping *mapping)
 {
-    MappingConfig config;
-    memset(&config, 0, sizeof config);
-    read_header(&config, mapping);
-
     /* The motion mappings and the curves follow the last layer. */
     const uint8_t *data = mapping->data;
     uint32_t offset = mapping->end, size = mapping->size;
-    if (!load_gyro_mappings(data, offset, size, config.version, config.layer_count))
+    uint8_t layers = mapping->layer_count ? mapping->layer_count : 1;
+    if (offset > sizeof live->blob)
         return false;
-    if (xmul_has_curves(config.version) && offset < size) {
-        if (!load_curves(data, offset, size) && xmul_is_strict(config.version))
+    if (!load_gyro_mappings(data, offset, size, mapping->version, layers))
+        return false;
+    if (xmul_has_curves(mapping->version) && offset < size) {
+        if (!load_curves(data, offset, size) && xmul_is_strict(mapping->version))
             return false;
     }
-    *live = config;
+    copy_mapping(live, mapping);
     return apply_config(rt, live, layer);
 }
 
