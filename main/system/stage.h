@@ -11,7 +11,13 @@
 
 /* What command 0x1f and three button chords ask for. Both update modes end in
  * a restart: the radio's when its chip answers again, Main's when the loader
- * resets the controller or the sequence times out. */
+ * resets the controller or the sequence times out.
+ *
+ * SERVICE_POWER_OFF is probably misnamed, and SEQUENCE_OFF and OUTPUT_SHUTDOWN
+ * with it. Its sequence powers the display board, sends it a request of its
+ * own, waits until the board answers a version request again and restarts the
+ * controller. Switching off needs none of that and is command 0x1e. It looks
+ * like an update of the display board's chip. It was not tried. */
 typedef enum {
     SERVICE_MAIN_UPDATE,
     SERVICE_RADIO_UPDATE,

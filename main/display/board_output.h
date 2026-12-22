@@ -12,7 +12,7 @@ typedef enum {
     OUTPUT_SWITCH,
     OUTPUT_FLASHPLAY,
     OUTPUT_WIRED,   /* the dongle modes, the cable and the factory test */
-    OUTPUT_SHUTDOWN /* what the power-off sequence selects */
+    OUTPUT_SHUTDOWN /* what SEQUENCE_OFF selects, see system/stage.h */
 } OutputMode;
 
 /* The types take_display_event() hands out. */

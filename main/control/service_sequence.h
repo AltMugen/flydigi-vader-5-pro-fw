@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* A service sequence takes the controller out of normal operation: for an
- * update of the radio chip or of this processor, or to switch off. The
+ * update of the radio chip or of this processor, or for SERVICE_POWER_OFF. The
  * scheduler runs it in STAGE_SEQUENCE and restarts the controller when it
  * ends or has taken too long. stage.h names the sequences and takes the
  * requests for them. */

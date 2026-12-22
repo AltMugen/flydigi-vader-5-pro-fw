@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 
-/* What set_pin_mode() takes. */
+/* What set_pin_mode() takes. The names are misleading: PIN_STATE_SLEEP and
+ * PIN_STATE_IDLE both raise the PIN_STANDBY outputs for a working controller,
+ * and PIN_STATE_ACTIVE cuts the board's power and lowers them. */
 typedef enum { PIN_STATE_SLEEP, PIN_STATE_IDLE, PIN_STATE_ACTIVE, PIN_STATE_COUNT } PinState;
 
 void pins_init(void);

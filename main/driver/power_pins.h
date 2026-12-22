@@ -3,16 +3,18 @@
 
 #include <stdbool.h>
 
-/* The outputs that power the display board, tell the radio chip its power
- * mode and route the USB lines. */
+/* The outputs that power the display board, and three that go with the mode
+ * and whose names are guesses, see driver/board_pins.h. */
 
 /* What set_power_mode() takes: the levels of PIN_POWER_MODE_0 and
- * PIN_POWER_MODE_1, in that order. What each pair means to the radio chip is
- * not known. The comments say what asks for it. */
+ * PIN_POWER_MODE_1, in that order. The comments say what asks for each pair.
+ * Nothing shows that they are a power mode of the radio chip. In each pair the
+ * USB cable is needed by another part, by the radio chip, by this processor
+ * and perhaps by the display board, so they may switch the USB lines. */
 typedef enum {
     RADIO_POWER_LOW_LOW = 0,   /* wired and dongle outputs, radio update */
     RADIO_POWER_HIGH_HIGH = 1, /* update of this processor */
-    RADIO_POWER_LOW_HIGH = 3   /* Bluetooth and Switch outputs, power off */
+    RADIO_POWER_LOW_HIGH = 3   /* Bluetooth and Switch outputs, SERVICE_POWER_OFF */
 } RadioPower;
 
 /* A value past the enumeration acts as RADIO_POWER_LOW_HIGH. */

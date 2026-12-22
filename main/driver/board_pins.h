@@ -15,14 +15,23 @@
 
 /* Supply of the rest of the board. */
 #define PIN_BOARD_POWER GPIOB, GPIO_Pin_12
-/* High connects the USB cable to this processor instead of the radio chip. */
+/* High in the dongle modes, in Bluetooth on the cable, in the factory test
+ * and in an update of the radio chip. Low in the other modes, in
+ * DEVICE_STANDBY and in an update of this processor, although that one needs
+ * the cable here. So the name is probably wrong: the levels fit the input that
+ * keeps the radio chip awake, WAKE_PIN in controller/pins.h. The trace on the
+ * board was not followed. */
 #define PIN_USB_ROUTE GPIOB, GPIO_Pin_7
-/* Two outputs that together select the power mode of the radio chip. */
+/* Two outputs that are always set as a pair, see RadioPower in driver/power_pins.h.
+ * What they switch was not measured. */
 #define PIN_POWER_MODE_0 GPIOC, GPIO_Pin_14
 #define PIN_POWER_MODE_1 GPIOA, GPIO_Pin_14
 
-/* Three outputs that are low while the controller runs and high in the
- * sleep and idle states. What each one switches is not known. */
+/* Three outputs that are high while the controller works and low before the
+ * processor's standby, in the boot state and while a new pairing waits for its
+ * restart, see pins_active(). pins_init() raises 1 and 2, and pwm_init()
+ * raises 0 as its last step, once the motors are off, so 0 may enable their
+ * drivers. What each one switches was not measured. */
 #define PIN_STANDBY_0 GPIOC, GPIO_Pin_15
 #define PIN_STANDBY_1 GPIOB, GPIO_Pin_2
 #define PIN_STANDBY_2 GPIOA, GPIO_Pin_13
