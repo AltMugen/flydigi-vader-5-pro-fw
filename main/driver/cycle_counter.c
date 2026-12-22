@@ -1,6 +1,6 @@
 /* The core's cycle counter, or microseconds from the 1 kHz timer on a chip
- * without one. Whether the MH2113 has the counter is not known, so the first
- * read decides. */
+ * without one. The MH2113 has the counter: the one controller tried counts in
+ * cycles. The architecture leaves it optional, so start-up still checks. */
 #include "driver/cycle_counter.h"
 #include "driver/timebase.h"
 #include <stm32f10x.h>
