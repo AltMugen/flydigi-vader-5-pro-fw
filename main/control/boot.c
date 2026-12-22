@@ -142,14 +142,8 @@ static void enter_state(void)
     status_refresh();
     const DeviceStatus *link = device_status();
     bool standby = boot.pending_resume || ((link->resume || !link->active) && link->charging);
-    PowerState power = standby ? DEVICE_STANDBY : DEVICE_ON;
-    if (power_state() == DEVICE_RESUMING)
-        power = DEVICE_RESUMING;
-    status_power(power);
-    RunState next = requested_state();
-    enter_first(next);
-    if (next == STATE_READY)
-        return;
+    status_power(standby ? DEVICE_STANDBY : DEVICE_ON);
+    enter_first(requested_state());
     display_poll(0);
     bool quick = boot.reason == BOOT_QUICK;
     if ((device_status()->active || quick) && device_status()->transport != TRANSPORT_INJECTED) {

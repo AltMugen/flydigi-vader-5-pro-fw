@@ -62,13 +62,7 @@ void power_init(void)
 {
     battery_state_init();
     init_sleep();
-    if (battery_state() == POWER_SLEEP) {
-        set_power_state(DEVICE_RESUMING);
-        power.acted_on = DEVICE_RESUMING;
-        status_power(DEVICE_RESUMING);
-    } else {
-        set_battery_state(POWER_ACTIVE);
-    }
+    set_battery_state(POWER_ACTIVE);
     power.suspending = false;
     mode_switch_init();
     power.was_connected = false;

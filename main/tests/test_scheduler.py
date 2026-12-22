@@ -44,7 +44,6 @@ def check_boot(fw):
     for addr in (sym("watchdog_feed"), sym("status_refresh"), sym("status_resume"), sym("resume_boot")):
         fw.stub(addr, lambda: None, 0)
     fw.stub(sym("device_status"), lambda: BUFFER, 0)
-    fw.stub(sym("power_state"), lambda: power, 0)
     fw.stub(sym("requested_state"), lambda: state, 0)
     fw.stub(sym("transition"), lambda old, new: accepted, 2)
     fw.stub(sym("check_wake_input"), lambda: pressed, 0)
@@ -63,7 +62,7 @@ def check_boot(fw):
     for reason, *flags in itertools.product(range(4), *[range(2)] * 5):
         wake, resume, quick = reason == BOOT_WAKE, reason == BOOT_RESUME, reason == BOOT_QUICK
         pressed, charging, active, startup, accepted = flags
-        for state, power, transport in [(RUN, 0, 1), (SLEEP, 1, 2), (READY, 2, 0)]:
+        for state, transport in [(RUN, 1), (SLEEP, 2), (RUN, 0)]:
             fw.cpu.mem_write(reason_at, bytes([reason]))
             fw.cpu.mem_write(BUFFER, status(transport=transport, active=active, resume=startup,
                                             charging=charging))
@@ -73,18 +72,17 @@ def check_boot(fw):
             cancel = resume and pressed and not charging
             pending = resume and not cancel
             level = pending or (charging and (startup or not active))
-            expected.append(("power", 2 if power == 2 else level))
+            expected.append(("power", level))
             if state == SLEEP:
                 expected.append("sleep")
             elif accepted:
                 expected.append(("state", state))
-            if state != READY:
-                expected.append("lights")
-                if transport != 2:
-                    if quick or cancel:
-                        expected.append("now")
-                    elif active:
-                        expected.append(500)
+            expected.append("lights")
+            if transport != 2:
+                if quick or cancel:
+                    expected.append("now")
+                elif active:
+                    expected.append(500)
             assert events == expected + ["watchdog"], (reason, flags, state, events)
     print("384 boot and wake paths passed")
 

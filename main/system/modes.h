@@ -58,8 +58,8 @@ static inline bool on_bluetooth(ConnectionMode mode)
 }
 
 /* DeviceStatus.power: what the state machine is asked for. In standby the
- * controller is off and only charges; it is resuming from the moment it wakes
- * from sleep until it is ready. */
+ * controller is off and only charges. Nothing sets DEVICE_RESUMING, and so
+ * nothing reaches STATE_READY, which select_state() gives for it. */
 typedef enum { DEVICE_ON, DEVICE_STANDBY, DEVICE_RESUMING } PowerState;
 
 /* DeviceStatus.stage: what the scheduler runs. STAGE_SEQUENCE is a service
