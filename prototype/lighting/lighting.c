@@ -468,27 +468,20 @@ static void smooth_position(LightingState *state, int32_t target, uint32_t elaps
 
 static uint32_t channel_weight_q16(int32_t position_q16, uint8_t led, const LightingConfig *config)
 {
-    int64_t position = position_q16;
-    int64_t center = (int64_t)led * Q16_ONE;
-    int64_t distance = position > center ? position - center : center - position;
-    int64_t width = (int64_t)config->width_q8 << 8;
-
-    uint32_t core = 0;
-    if (distance < width)
-        core = (uint32_t)(((width - distance) * Q16_ONE) / width);
-
-    uint32_t tail = 0;
-    int64_t tail_length = (int64_t)config->tail_q8 << 8;
-    /* A fixed one-sided tail made opposite tilts look unequal. */
-    if (distance < tail_length)
-        tail = (uint32_t)(((tail_length - distance) * Q16_ONE) / tail_length);
-    return core > tail ? core : tail;
+    int32_t delta = position_q16 - (int32_t)led * Q16_ONE;
+    uint32_t distance = delta < 0 ? (uint32_t)-delta : (uint32_t)delta;
+    /* Both ramps fall linearly from the same centre. The longer ramp
+     * dominates everywhere. Cancelling 256 keeps the numerator in 32 bits
+     * even at the largest uint16_t width (65535 << 16). */
+    uint32_t span = config->width_q8 > config->tail_q8 ? config->width_q8 : config->tail_q8;
+    uint32_t width = span << 8;
+    return distance < width ? ((width - distance) << 8) / span : 0;
 }
 
 static uint8_t dot_component(uint8_t component, uint8_t brightness, uint32_t weight_q16)
 {
-    uint64_t scaled = (uint64_t)component * clamp_brightness(brightness) * weight_q16;
-    return (uint8_t)(scaled / ((uint64_t)PERCENT_SCALE * Q16_ONE));
+    uint32_t scaled = (uint32_t)component * clamp_brightness(brightness) * weight_q16;
+    return (uint8_t)(scaled / (PERCENT_SCALE * Q16_ONE));
 }
 
 static uint8_t add_saturated(uint8_t base, uint8_t overlay)
@@ -613,18 +606,14 @@ static uint32_t smooth_envelope_q16(uint32_t elapsed_ms, uint16_t duration_ms)
 {
     if (!duration_ms || elapsed_ms >= duration_ms)
         return 0;
-    uint64_t t = (uint64_t)elapsed_ms * 256u / duration_ms;
+    uint32_t t = elapsed_ms * 256u / duration_ms;
     if (t < 64u)
         return (uint32_t)(t * 4u * Q16_ONE / 256u);
     return (uint32_t)(((256u - t) * Q16_ONE + 96u) / 192u);
 }
 
-static uint32_t wave_intensity_q16(uint8_t led, LightingReactionKind kind, uint32_t elapsed_ms,
-                                   uint16_t duration_ms)
+static uint32_t wave_intensity_q16(uint8_t led, LightingReactionKind kind, uint32_t progress)
 {
-    if (!duration_ms || elapsed_ms >= duration_ms)
-        return 0;
-    uint64_t progress = (uint64_t)elapsed_ms * Q16_ONE / duration_ms;
     uint32_t distance;
     if (kind == LIGHTING_REACTION_WAVE_EDGE) {
         distance = (uint32_t)led * Q16_ONE / (LIGHTING_LED_COUNT - 1);
@@ -637,7 +626,7 @@ static uint32_t wave_intensity_q16(uint8_t led, LightingReactionKind kind, uint3
     /* The wavefront reaches the far edge at 70% of the duration and each LED
      * then fades over the remaining 30%. */
     const uint32_t travel = 45875u;
-    uint32_t delay = (uint32_t)((uint64_t)distance * travel / Q16_ONE);
+    uint32_t delay = (uint32_t)(distance * travel / Q16_ONE);
     if (progress <= delay)
         return 0;
     uint32_t local = (uint32_t)progress - delay;
@@ -646,7 +635,7 @@ static uint32_t wave_intensity_q16(uint8_t led, LightingReactionKind kind, uint3
         return 0;
     const uint32_t half = pulse / 2u;
     uint32_t weight = local < half ? local : pulse - local;
-    return (uint32_t)((uint64_t)weight * Q16_ONE / half);
+    return (uint32_t)(weight * Q16_ONE / half);
 }
 
 static void apply_reactions(const LightingConfig *config, LightingState *state,
@@ -688,24 +677,18 @@ static void apply_reactions(const LightingConfig *config, LightingState *state,
             show_battery = true;
             continue;
         }
+        /* next < duration_ms <= UINT16_MAX, so the Q16 product fits.
+         * All ten LEDs share the same envelope or wave progress. */
+        bool wave = slot->kind == LIGHTING_REACTION_WAVE_EDGE ||
+                    slot->kind == LIGHTING_REACTION_WAVE_CENTER;
+        uint32_t phase = Q16_ONE;
+        if (wave)
+            phase = next * Q16_ONE / slot->duration_ms;
+        else if (slot->kind == LIGHTING_REACTION_SMOOTH)
+            phase = smooth_envelope_q16(next, slot->duration_ms);
         for (uint8_t led = 0; led < LIGHTING_LED_COUNT; ++led) {
-            uint32_t weight;
-            switch (slot->kind) {
-                case LIGHTING_REACTION_SWITCH:
-                    weight = Q16_ONE;
-                    break;
-                case LIGHTING_REACTION_SMOOTH:
-                    weight = smooth_envelope_q16(next, slot->duration_ms);
-                    break;
-                case LIGHTING_REACTION_WAVE_EDGE:
-                case LIGHTING_REACTION_WAVE_CENTER:
-                    weight = wave_intensity_q16(led, (LightingReactionKind)slot->kind, next,
-                                                slot->duration_ms);
-                    break;
-                default:
-                    weight = 0;
-                    break;
-            }
+            uint32_t weight = wave ? wave_intensity_q16(led, (LightingReactionKind)slot->kind, phase)
+                                   : phase;
             if (!weight)
                 continue;
             LightingColor *target = &frame->leds[led];
@@ -748,10 +731,11 @@ static LightingStatus update_frame(LightingState *state, const LightingConfig *c
     memcpy(frame.leds, config->background, sizeof frame.leds);
     if (config->charge.mode == LIGHTING_CHARGE_BACKGROUND && input->battery_valid)
         render_charge(config, input, &frame);
-    if (!charging_now || composite) {
+    if (config->dot_brightness && (!charging_now || composite)) {
         for (unsigned i = 0; i < LIGHTING_LED_COUNT; ++i) {
             uint32_t weight = channel_weight_q16(state->position_q16, i, config);
-            frame.leds[i] = blend(frame.leds[i], config->dot_color, weight, config->dot_brightness);
+            if (weight)
+                frame.leds[i] = blend(frame.leds[i], config->dot_color, weight, config->dot_brightness);
         }
     }
     if (charging_now)
@@ -760,6 +744,8 @@ static LightingStatus update_frame(LightingState *state, const LightingConfig *c
         apply_reactions(config, state, reactions, input, elapsed_ms, &frame);
 
     for (uint8_t i = 0; i < LIGHTING_LED_COUNT; ++i) {
+        if (config->mask[i] == MASK_FULL)
+            continue;
         frame.leds[i].red = scale_mask(frame.leds[i].red, config->mask[i]);
         frame.leds[i].green = scale_mask(frame.leds[i].green, config->mask[i]);
         frame.leds[i].blue = scale_mask(frame.leds[i].blue, config->mask[i]);

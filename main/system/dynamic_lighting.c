@@ -18,7 +18,7 @@ _Static_assert(sizeof(LightingFrame) == 30, "SI expects ten packed RGB triples")
 typedef struct {
     LightingFrame last;
     uint32_t elapsed, buttons, pressed;
-    bool valid, dirty, sampled;
+    bool valid, dirty, sampled, reacting, settled;
 } Stream;
 
 static const char config_key[] = "f5.dyn_lit";
@@ -124,6 +124,9 @@ bool dynamic_lighting_configure_reactions(const uint8_t *data, size_t size)
                        LIGHTING_OK ||
                    old_size != new_size || memcmp(old_blob, new_blob, old_size) != 0;
     dynamic.reactions = reactions;
+    dynamic.stream.settled = false;
+    dynamic.stream.reacting = false;
+    dynamic.stream.pressed = 0;
     for (unsigned i = 0; i < LIGHTING_REACTION_SLOTS; ++i) {
         dynamic.state.reaction_active[i] = 0;
         dynamic.state.reaction_elapsed_ms[i] = 0;
@@ -395,6 +398,10 @@ bool dynamic_lighting_streaming(void)
 static void stream_rgb(const Inputs *inputs, uint32_t elapsed)
 {
     Stream *s = &dynamic.stream;
+    /* A static strip stays on SI until another owner, an edit or a retry.
+     * Check priority above this point so overrides can invalidate the frame. */
+    if (s->settled && !s->dirty)
+        return;
     uint32_t buttons = inputs->controls.buttons.mask;
     if (s->sampled)
         s->pressed |= buttons & ~s->buttons;
@@ -404,11 +411,8 @@ static void stream_rgb(const Inputs *inputs, uint32_t elapsed)
     /* Legacy presets used 40-50 ms to protect full animation uploads.
      * Preserve deliberate slow steps, but never slow down a button wave. */
     uint32_t period = dynamic.config.refresh_ms;
-    if (period <= 50 || s->pressed)
+    if (period <= 50 || s->pressed || s->reacting)
         period = STREAM_MS;
-    for (unsigned i = 0; i < LIGHTING_REACTION_SLOTS; ++i)
-        if (dynamic.state.reaction_active[i])
-            period = STREAM_MS;
     if ((s->valid && s->elapsed < period) || display_upload_pending())
         return;
 
@@ -432,6 +436,21 @@ static void stream_rgb(const Inputs *inputs, uint32_t elapsed)
     if (lighting_update_with_reactions(&dynamic.state, &dynamic.config, &dynamic.reactions, &input,
                                        dt, &frame) != LIGHTING_OK)
         return;
+    /* Only slow presets need a temporary higher cadence for active waves. */
+    s->reacting = false;
+    if (dynamic.config.refresh_ms > 50) {
+        for (unsigned i = 0; i < LIGHTING_REACTION_SLOTS; ++i)
+            s->reacting |= dynamic.state.reaction_active[i] != 0;
+    }
+    if (!dynamic.config.dot_brightness && dynamic.config.charge.mode == LIGHTING_CHARGE_OFF) {
+        s->settled = true;
+        for (unsigned i = 0; i < LIGHTING_REACTION_SLOTS; ++i) {
+            if (dynamic.reactions.slots[i].kind != LIGHTING_REACTION_OFF) {
+                s->settled = false;
+                break;
+            }
+        }
+    }
     if (s->valid && !s->dirty && !memcmp(&frame, &s->last, sizeof frame))
         return;
     /* SI command 0x33 consumes GRB. The 0x31 animation path uses RGB. */
@@ -445,6 +464,8 @@ static void stream_rgb(const Inputs *inputs, uint32_t elapsed)
         s->valid = true;
         s->dirty = false;
         s->last = frame;
+    } else {
+        s->settled = false;
     }
 }
 

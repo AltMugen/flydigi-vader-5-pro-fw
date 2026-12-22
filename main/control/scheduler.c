@@ -304,7 +304,9 @@ RAM_CODE void scheduler_step(void)
 
         run_state(inputs, elapsed);
 #ifdef F5_DYNAMIC_LIGHTING
+        step_done(STEP_OTHER);
         dynamic_lighting_update(inputs, elapsed);
+        step_done(STEP_LIGHTS);
 #endif
     }
 

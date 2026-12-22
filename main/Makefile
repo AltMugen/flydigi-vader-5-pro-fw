@@ -53,7 +53,7 @@ endif
 FEATURES := $(OUT)/features
 $(FEATURES): FORCE
 	@mkdir -p $(@D)
-	@echo "lighting=$(DYNAMIC_LIGHTING)" > $@.tmp
+	@echo "lighting=$(DYNAMIC_LIGHTING) timing=$(PASS_TIMING)" > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 $(OBJECTS): $(FEATURES)
 .DEFAULT_GOAL := all

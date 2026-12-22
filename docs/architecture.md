@@ -289,6 +289,7 @@ checks the same limit at build time.
   script changes that.
 - All three images report the factory versions: 7.2.2.8 for Main, 1.0.4.8 for the radio
   chip and 0.4.8.5 for the receiver.
+
 ## Lighting and feedback
 
 With `DYNAMIC_LIGHTING=1`, [the adapter](../main/system/dynamic_lighting.c)

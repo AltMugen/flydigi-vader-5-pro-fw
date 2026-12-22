@@ -218,7 +218,6 @@ def check_no_standard_animation(fw, table):
     animations = []
     fw.stub(table["send_animation"],
             lambda data, size: animations.append(bytes(fw.cpu.mem_read(data, size))), 2)
-    fw.stub(table["send_indication"], lambda *args: None, 1)
     modes = []
     fw.stub(table["set_display"], lambda mode: modes.append(mode), 1)
     status = fw.call(table["device_status"])
