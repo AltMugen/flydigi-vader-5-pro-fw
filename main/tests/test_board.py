@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import field, status, sym
+from elf import field, status, sym, symbols
 
 MAIN_VERSION = field("DeviceInfo.main_version")
 SERIAL = field("DeviceInfo.serial")
@@ -390,6 +390,28 @@ def check_upload(fw):
     print("Animation and color uploads, partial chunks and index overflow passed")
 
 
+def check_stream_chunks(fw):
+    data = bytes(range(30))
+    fw.cpu.mem_write(PACKET, data)
+    sent = []
+
+    def transfer(tx, size, rx, reply_size):
+        assert size == reply_size == 32
+        part = data[index * 24:(index + 1) * 24]
+        assert fw.cpu.mem_read(tx, size) == frame(0x33, bytes([index, 2, len(part)]) + part)
+        sent.append(index)
+        answer = frame(0, bytes([index ^ (fault == "index")]))
+        answer[-1] ^= fault == "checksum"
+        fw.cpu.mem_write(rx, bytes(answer))
+
+    fw.stub(sym("display_bus_transfer"), transfer, 4)
+    for fault in (None, "checksum", "index"):
+        for index in (0, 1):
+            assert fw.call(sym("upload_rgb_chunk"), PACKET, index) == (fault is None)
+    assert not fw.call(sym("upload_rgb_chunk"), PACKET, 2)
+    assert sent == [0, 1] * 3
+
+
 def check_startup(fw):
     waits, updates, versions = [], [], []
 
@@ -497,5 +519,7 @@ if __name__ == "__main__":
     check_lights(Firmware(elf))
     check_pairing_wait(Firmware(elf))
     check_upload(Firmware(elf))
+    if "upload_rgb_chunk" in symbols(elf):
+        check_stream_chunks(Firmware(elf))
     check_startup(Firmware(elf))
     check_pairing(Firmware(elf))

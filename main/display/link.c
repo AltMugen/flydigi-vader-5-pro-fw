@@ -40,6 +40,9 @@ static struct {
     uint16_t animation_size;
     uint8_t animation[500];
     bool colors_pending;
+#ifdef F5_DYNAMIC_LIGHTING
+    uint8_t rgb_index;
+#endif
     uint16_t colors_size;
     uint8_t colors[100];
 } upload;
@@ -150,6 +153,9 @@ bool send_animation(const void *data, uint16_t length)
         return false;
     memcpy(upload.animation, data, length);
     upload.animation_size = length;
+#ifdef F5_DYNAMIC_LIGHTING
+    upload.rgb_index = 0;
+#endif
     upload.animation_pending = true;
     return true;
 }
@@ -160,6 +166,9 @@ bool send_colors(const void *data, uint16_t length)
         return false;
     memcpy(upload.colors, data, length);
     upload.colors_size = length;
+#ifdef F5_DYNAMIC_LIGHTING
+    upload.rgb_index = 0;
+#endif
     upload.colors_pending = true;
     return true;
 }
@@ -258,13 +267,22 @@ RAM_CODE void display_poll(Inputs *inputs)
 
     bool pairing = board_pairing_service();
 #ifdef F5_DYNAMIC_LIGHTING
-    /* Keep the button sample even on a two-chunk RGB pass. Long animation
-     * transfers, pairing, and factory uploads keep their original ordering. */
+    /* Read controls before each chunk. Keep the frame queued until both
+     * acknowledgements arrive, so the renderer cannot mix two frames. */
     if (!pairing && input && upload.colors_pending && !upload.animation_pending &&
         dynamic_lighting_streaming() && upload.colors_size == 30) {
         update_display(false);
         input->valid = exchange_input(inputs);
-        process_uploads();
+        bool ok = upload_rgb_chunk(upload.colors, upload.rgb_index);
+        if (ok && upload.rgb_index == 0) {
+            upload.rgb_index = 1;
+            return;
+        }
+        upload.colors_pending = false;
+        upload.rgb_index = 0;
+        if (!ok)
+            dynamic_lighting_invalidate();
+        finish_upload(ok);
         return;
     }
 #endif

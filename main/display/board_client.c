@@ -184,6 +184,24 @@ bool upload_animation(const uint8_t *data, uint16_t length)
     return upload_chunks(data, length, ANIMATION);
 }
 
+#ifdef F5_DYNAMIC_LIGHTING
+bool upload_rgb_chunk(const uint8_t colors[30], uint8_t index)
+{
+    if (index > 1)
+        return false;
+    BoardFrame tx = request(COLORS), rx;
+    tx.chunk.index = index;
+    tx.chunk.count = 2;
+    tx.chunk.size = index ? 30 - CHUNK_SIZE : CHUNK_SIZE;
+    memcpy(tx.chunk.data, colors + index * CHUNK_SIZE, tx.chunk.size);
+    finish_frame((uint8_t *)&tx);
+    /* Use the normal exchange turnaround. SI acknowledges uploads by
+     * chunk index, without echoing the command. */
+    display_bus_transfer((uint8_t *)&tx, sizeof tx, (uint8_t *)&rx, sizeof rx);
+    return valid(&rx) && rx.chunk_index == index;
+}
+#endif
+
 bool upload_colors(const uint8_t *data, uint16_t length)
 {
     return upload_chunks(data, length, COLORS);
