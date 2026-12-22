@@ -32,22 +32,18 @@ USB update can only be replaced with a debug probe or a Telink programmer. Read
 
 ## Status
 
-All three images have run on one controller and one receiver.
+All three images run on one controller and one receiver in everyday use. No
+image has been through the whole
+[hardware checklist](docs/hardware-checklist.md), and the newest commits may not
+have been tried at all: its [log](docs/hardware-checklist.md#log) says which image
+was, and what on it.
 
-- **Main**: everyday use, not every code path. The last image tried is the one
-  that `f8ea6fc` builds, and what was tried on it is the cable plugged in over
-  Bluetooth and the loss of the Bluetooth host. The one before, of `74703fe`,
-  was written twice in a row, which tests its USB loader. Nothing after
-  `f8ea6fc` has been tried, a change to how settings are written to flash
-  included. The [time of a pass](docs/hardware-checklist.md#time-of-a-pass) of
-  the main loop was measured at `74703fe`: it stays within its 1 ms on the cable
-  and over the receiver, and over Bluetooth it is not settled.
-- **Controller radio and receiver**: input, rumble, the radio link, power from
-  battery and repeated updates over USB.
+Not tried or not measured:
 
-No image has been through the whole
-[hardware checklist](docs/hardware-checklist.md), which says what to try and keeps
-the results. Power consumption has not been measured.
+- An update that fails halfway, and the recovery with a programmer.
+- Power consumption.
+- Whether Main's loop keeps to its 1 ms over Bluetooth, see the
+  [measured times](docs/hardware-checklist.md#time-of-a-pass).
 
 ## Build
 
@@ -82,10 +78,14 @@ Main:
   another and a chunk at an odd offset, and forgets a report that broke off.
 - The code is split into [layers](main/README.md#layers), and its input,
   mapping, haptics and lighting arithmetic is tested without the hardware.
+- The functions that its main loop spends most of its time in run from SRAM. On the
+  cable an average pass takes 0.36 ms instead of 0.93 ms.
 - It stays on when Bluetooth comes back or the cable goes in shortly after the
   link was lost. The factory firmware goes off.
 - A write of the settings and a USB update no longer get into each other's way in
-  the flash controller. This has not been tried on hardware.
+  the flash controller.
+- It starts when the settings area of the flash holds nothing valid. The factory
+  firmware hangs there until its power is cut.
 - It answers a few cases differently on purpose, such as a profile past the
   limits of a layer, which it refuses whole.
   [Divergences](main/tests/diff/divergences.md) lists them with the reasons.
@@ -120,9 +120,9 @@ for Main.
 | [Building](docs/building.md) | Setup on Linux and Windows, build settings, editors, releases |
 | [Flashing](docs/flashing.md) | Factory images, what an update does, what the device checks, recovery |
 | [Architecture](docs/architecture.md) | Source tree, main loops, report paths, memory and flash layout |
-| [Main MCU](main/README.md) | Layers and code conventions of `main/`, its build and tests |
+| [Main MCU](main/README.md) | Layers and code conventions of `main/`, its build |
 | [Testing](docs/testing.md) | The tests of all three images, how to add one, what they cannot cover |
-| [Hardware checklist](docs/hardware-checklist.md) | What to try by hand on a controller for each checkpoint image, the measurements and the log of the runs |
+| [Hardware checklist](docs/hardware-checklist.md) | What to try by hand on a controller, the measurements and the log of the runs |
 | [Protocol](docs/protocol.md) | Frames, commands, radio packets, USB endpoints, the updates |
 | [Contributing](CONTRIBUTING.md) | Checks before a commit, code and commit conventions |
 

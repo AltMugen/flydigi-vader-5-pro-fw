@@ -4,9 +4,8 @@ The tests run the linked images in an emulator on the host, and some of the main
 MCU's code built for the host itself. They need no controller, no receiver and
 no factory files.
 
-The tests of the two Telink images are in `tests/`, and most of this page is
-about them. The main MCU's are in `main/tests/`, see
-[below](#the-main-mcu).
+The tests of the two Telink images are in `tests/`, and those of the
+[main MCU](#the-main-mcu) in `main/tests/`.
 
 ## What to run
 
@@ -29,7 +28,9 @@ about them. The main MCU's are in `main/tests/`, see
 `make diff-main` when `main/` changes. GitHub Actions runs all of these for
 every pull request.
 
-## How the tests work
+## The Telink images
+
+### How the tests work
 
 TC32 is Telink's own instruction set, close to Thumb-1.
 [tests/tc32.py](../tests/tc32.py) translates the instructions of a routine to
@@ -50,7 +51,7 @@ The tests use plain `assert`; there is no test framework. Each file runs on
 its own and prints one line per group of cases.
 [tests/check.py](../tests/check.py) runs them in order for one image.
 
-## The tests
+### The tests
 
 | File | Image | Subject |
 | --- | --- | --- |
@@ -79,7 +80,7 @@ its own and prints one line per group of cases.
 `test_link.py` needs both images built and runs with `TARGET=dongle`.
 `check-both` takes care of that.
 
-## Adding a test
+### Adding a test
 
 1. Write `tests/test_<name>.py`. Take the image from `match.TARGET` and load
    it with the helpers in `tc32.py`; an existing test of the same module is
@@ -95,76 +96,62 @@ place.
 
 ## The main MCU
 
-`make check-main` runs `verify`, which checks what the boot code and an update
-need from the image, and two kinds of tests:
+`make check-main` runs three things:
 
-- **Emulator tests**, `main/tests/test_*.py`. They run functions of the linked
-  image in Unicorn, as above.
-- **Native tests**, `main/tests/native/test_*.c`. They build code that touches no
+- **`verify`** checks what the boot code and an update need from the image: its
+  size, the vector table, the SRAM bounds, the update slots and the report
+  handlers of the USB loader.
+- **Emulator tests**, `main/tests/test_*.py`, run functions of the linked image in
+  Unicorn. They find code and data by symbol, and struct fields by the offsets
+  that [layout.c](../main/tests/layout.c) lists from the headers.
+- **Native tests**, `main/tests/native/test_*.c`, build code that touches no
   hardware for the host and run it with the address and undefined-behaviour
-  sanitizers. The USB loader is among them, with its registers and flash as
-  plain memory: [test_usb_image.c](../main/tests/native/test_usb_image.c) and
-  [test_usb_requests.c](../main/tests/native/test_usb_requests.c). `make native`
-  in `main/` runs these alone.
+  sanitizers. `make native` in `main/` runs them alone. The
+  [Makefile](../main/Makefile) names the sources each one links, and the test
+  defines what those need from other modules. `HOSTCC=` picks the compiler, and
+  `HOSTFLAGS=` builds without the sanitizers.
 
-[test_preemption.py](../main/tests/test_preemption.py) is an emulator test of its
-own kind. It stops a function of the main loop before every instruction, runs an
-interrupt handler there and checks that nothing is torn, lost or counted twice.
-It covers the exchanges in the table of
-[shared state](architecture.md#interrupts-and-shared-state), and the writes of
-the settings to flash that a USB update report comes into. The flash controller
-there is a model after ST's manual, not the MH2113's. `PREEMPT_FULL=1` tries every
-pair of places for two interrupts and takes two to three minutes; the other
-tests do not need it.
+Two of them work differently from the rest:
 
-`make lint-main` checks which directory of `main/` includes which, with
-[check-layers.py](../main/tools/check-layers.py), before it runs the analyzers.
-
-[Its README](../main/README.md) says which sources the native tests link and how
-to name another compiler.
+- [test_preemption.py](../main/tests/test_preemption.py) stops a function of the
+  main loop before every instruction, runs an interrupt handler there and checks
+  that nothing is torn, lost or counted twice. It covers the table of
+  [shared state](architecture.md#interrupts-and-shared-state) and the writes of
+  settings that a USB update comes into. Its flash controller is a model after
+  ST's manual, not the MH2113's. `PREEMPT_FULL=1` tries every pair of places for
+  two interrupts and takes two to three minutes.
+- [test_usb_requests.c](../main/tests/native/test_usb_requests.c) and
+  [test_usb_image.c](../main/tests/native/test_usb_image.c) test the USB loader
+  with its registers and flash as plain memory at their own addresses, which
+  needs Linux on x86-64. Two known defects are marked `expected_failure`: a data
+  packet shorter than announced counts as a whole one, and an answer carries the
+  ID of the last report the host sent. Such a test has to fail; once it passes,
+  the mark has to go.
 
 ### Against the factory image
 
-The main MCU's tests compare its image with expectations written in Python,
-which have changed along with the code. `make diff-main` compares it with the
-factory image 7.2.2.8 instead. It builds that image's ELF from the tag
-`main-reconstruction-v1` into `work/` when it is missing. To use one that is
+The tests above compare the image with expectations that have changed along with
+the code. `make diff-main` runs the same inputs through this image and the
+factory one, 7.2.2.8, and compares request and reply frames, the radio chip's
+commands, flash records and profiles. It builds the factory image's ELF from the
+tag `main-reconstruction-v1` into `work/` when it is missing. To use one that is
 already built:
 
 ```sh
 make -C main diff REF_ELF=/path/to/reference.elf
 ```
 
-`REF_ELF` is the ELF that the tag `main-reconstruction-v1` builds, which is
-the factory image byte for byte with the symbols of that tag.
-[main/tests/diff/README.md](../main/tests/diff/README.md#the-reference-image)
-says how to build it by hand. `check-main` and `check-all` do not run these
-tests, since they need that ELF.
-
-Each suite in `main/tests/diff/` loads both images into unicorn, sends the same
-inputs to both and compares what crosses a boundary whose format has not
-changed: request and reply frames, the radio chip's commands and frames,
-flash records, profile blobs, and a few functions that take and give the same
-thing in both, such as the stick pipeline. The inputs are edge values and
-random ones from a fixed seed; `DIFF_RUNS` sets how many random ones.
-`DIFF_PART=1/3`, `2/3` and `3/3` split the suites of the commands, the passes
-and the profiles between three processes; the other suites run whole in each. A
-case where this image answers differently on purpose is listed in
-[divergences.md](../main/tests/diff/divergences.md) with the commit and the
-reason, and any other difference fails.
-
-They do not compare RAM structs, whose layout differs between the two images,
-nor functions whose arguments changed form, except through their callers. What
-a suite leaves out and why is in its docstring. Timing, interrupts and the
-hardware are outside them, as they are for every test here.
+`check-main` does not include it. Where this image answers differently on purpose,
+[divergences.md](../main/tests/diff/divergences.md) records the case and the
+reason. Any other difference fails, and is fixed in the code, not in the test.
+[Its README](../main/tests/diff/README.md) describes the suites, the output and
+how to add one.
 
 ## What the tests do not cover
 
 The emulator has no clock and no peripherals. These are outside it:
 
-- Interrupt timing, and how long any code takes. The preemption test above tries
-  every place for an interrupt, not when one comes. An image built with
-  `PASS_TIMING=1` measures the main MCU's loop
+- Interrupt timing, and how long any code takes. The main MCU's loop is measured
   [on the controller](hardware-checklist.md#time-of-a-pass).
 - Radio behaviour: range, interference, channel changes on the air.
 - USB as a real host sees it, including enumeration.
@@ -173,15 +160,8 @@ The emulator has no clock and no peripherals. These are outside it:
 
 ## On hardware
 
-A change that can affect any of the above needs a controller and a receiver.
-The [README](../README.md#status) records what has been tried. With both Telink
-images installed, the [hardware checklist](hardware-checklist.md) lists what to
-try; the least is:
-
-- Input.
-- Rumble.
-- The radio link.
-- Running from the battery.
-- Repeated updates over USB.
-
-Say in the commit message what was tried on hardware and what was not.
+A change that can affect any of the above needs a controller and a receiver: at
+least input, rumble, the radio link, running from the battery and repeated
+updates over USB. The [hardware checklist](hardware-checklist.md) has the full
+list and the [log](hardware-checklist.md#log) of what was tried. Say in the
+commit message what was tried on hardware and what was not.

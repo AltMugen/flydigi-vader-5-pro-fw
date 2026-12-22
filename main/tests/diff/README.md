@@ -1,9 +1,7 @@
 # Differential tests
 
 The tests in this directory run the same inputs through this image and through
-the factory one, and compare what comes out. The other tests compare the image
-with expectations written in Python, which have changed along with the code;
-these compare it with the image that shipped.
+the factory one, and compare what comes out.
 
 Only what crosses a boundary whose format has not changed is compared: request
 and reply frames, what goes to flash, profile blobs. RAM structs are not
@@ -30,9 +28,7 @@ what it compares.
 | [test_diff_usb.py](test_diff_usb.py) | `USB` | USB packets through `usb_interrupt()`; what goes out is the answer to the host and the erases and writes of flash | whole updates, offsets and sizes at the edges of the slot and past them, report lengths and IDs, reports broken off, flash failures, commands out of order |
 | [test_diff_input.py](test_diff_input.py) | `Input` | `process_sticks()` with an opaque calibration, a calibration session, `Curve8` curves, the motion sensor on SPI, `TriggerProgram` | edge values of the axes, jitter, limits and centering, sessions with and without a stored record, curves at their edges, sensor traffic and frames, trigger programs and travel |
 
-`Families` is not a comparison: [test_diff_commands.py](test_diff_commands.py)
-first checks on made-up entries that a family entry accepts the cases its rule
-describes and nothing else.
+`Families` is not a comparison: it checks the matching of family entries itself.
 
 A function whose arguments differ between the images is compared through the
 nearest caller whose form is the same, and the docstring of the suite says
@@ -63,8 +59,7 @@ here; the suite reads it by symbol and treats it as an opaque buffer.
 ## The reference image
 
 The reference is the ELF of the tag `main-reconstruction-v1`, which builds the
-factory image 7.2.2.8 byte for byte and carries the symbols of that tag. On the
-build machine it is `/opt/vader/stage0.elf`.
+factory image 7.2.2.8 byte for byte and carries the symbols of that tag.
 
 `make diff-main`, run from the top of the repository on Linux or in WSL, builds
 it into `work/` when it is missing and runs these tests with it;
@@ -91,7 +86,7 @@ read.
 ## Running
 
 ```sh
-make diff REF_ELF=/opt/vader/stage0.elf
+make diff REF_ELF=/path/to/reference.elf
 ```
 
 runs every `test_*.py` here with the image's ELF and the reference ELF as its

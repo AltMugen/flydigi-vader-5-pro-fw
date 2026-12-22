@@ -120,8 +120,8 @@ make venv
 This creates `work/venv` with the two packages in
 [tests/requirements.txt](../tests/requirements.txt) and the version of
 clang-format that [tools/toolchain.env](../tools/toolchain.env) names. The
-tests, `make format` and `make format-check` use it from then on. Python 3.10 or later is required; on Debian and Ubuntu install
-`python3-venv` first. [Testing](testing.md) describes the targets.
+tests, `make format` and `make format-check` use it from then on. Python 3.10 or
+later is required; on Debian and Ubuntu install `python3-venv` first. [Testing](testing.md) describes the targets.
 
 ## Editors
 
@@ -156,8 +156,8 @@ git push origin v1.0.0
 
 A tag with a hyphen, such as `v1.1.0-rc.1`, becomes a pre-release. The download
 links in the README follow the latest release that is not one. Try the images of
-a commit on the hardware before tagging it, and bring the
-[status](../README.md#status) up to date: CI only runs the emulator.
+a commit on the hardware before tagging it, and write the run into the
+[log](hardware-checklist.md#log): CI only runs the emulator.
 
 ## Moving to another SDK or compiler
 

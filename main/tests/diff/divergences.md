@@ -1,43 +1,9 @@
 # Divergences from the factory image
 
 Every case in which this image answers differently from the factory one on
-purpose. A differential test that fails is either a regression, which is
-fixed in the code, or one of these, recorded in the commit that makes the
-change. The tests are not changed to fit the new image.
-
-The harness reads this file. A case listed here passes when both images still
-give exactly the recorded answers, and fails when either answer changes. An
-entry is a level-3 heading followed by these lines, copied from the output of
-the failing test:
-
-```
-### DV-<n>: <what differs, in a few words>
-
-- Case: `<the case after DIVERGENCE>`
-- Reference: `<the reference line>`
-- Image: `<the image line>`
-- Commit: `<short hash of the commit that changes the behaviour>`
-- Why: <what was wrong in the factory image, and why the new answer is right>
-```
-
-An entry for a family of cases has `Cases` in place of `Case`. Its three
-lines are regular expressions that the whole text must match, and `{name}` in
-an answer stands for what the group `(?P<name>...)` of `Cases` matched, taken
-literally. An entry for a single case wins over a family that also matches it:
-
-```
-### DV-<n>: <what differs, in a few words>
-
-- Cases: `<regular expression over the case>`
-- Reference: `<regular expression over the reference line>`
-- Image: `<regular expression over the image line>`
-- Commit: `<short hash of the commit that changes the behaviour>`
-- Why: <what was wrong in the factory image, and why the new answer is right>
-```
-
-## Entries
-
-None yet.
+purpose. The harness reads this file: a case listed here passes only while both
+images give the recorded answers. [The README](README.md#divergencesmd) has the
+form of an entry.
 
 ### DV-1: a short RADIO_CMD_VERSION is traced and turned down
 
@@ -45,7 +11,7 @@ None yet.
 - Reference: `\(None \(\) None \(\) \(\)\)`
 - Image: `\(None \(\(trace 0x00 ERR plen%u {size}\)\) None \(\) \(\)\)`
 - Commit: `8899314`
-- Why: The factory image reads the three bytes of the report whatever the size, so a short one takes its kind and version from the bytes after the payload (Д2). This image turns a report shorter than three bytes down and traces its size, as RADIO_CMD_TRIGGER_TYPE does. Nothing reads the version, so the trace line is all that differs.
+- Why: The factory image reads the three bytes of the report whatever the size, so a short one takes its kind and version from the bytes after the payload. This image turns a report shorter than three bytes down and traces its size, as RADIO_CMD_TRIGGER_TYPE does. Nothing reads the version, so the trace line is all that differs.
 
 ### DV-2: an empty RADIO_CMD_LINK_FLAGS is traced and turned down
 
@@ -53,7 +19,7 @@ None yet.
 - Reference: `\(None \(\) None \(\) \(\)\)`
 - Image: `\(None \(\(trace 0x04 ERR plen%u 0\)\) None \(\) \(\)\)`
 - Commit: `8899314`
-- Why: The factory image counts an empty payload and, on the 50th, takes the byte after it as the flags (Д2). This image traces it and neither counts nor reads it.
+- Why: The factory image counts an empty payload and, on the 50th, takes the byte after it as the flags. This image traces it and neither counts nor reads it.
 
 ### DV-3: runs of RADIO_CMD_LINK_FLAGS with empty payloads
 
@@ -69,7 +35,7 @@ None yet.
 - Reference: `(ff ff000000ffff00)`
 - Image: `(ff 00000000ffff00)`
 - Commit: `fbc588a`
-- Why: The factory image keeps a trigger held across a new program, so a trigger pressed under the old one reads 255 under the new one until it goes below the new release point, even above it and below the new press point (Д3). This image lets go when a program is loaded: the trigger reads 0 until it reaches the new press point.
+- Why: The factory image keeps a trigger held across a new program, so a trigger pressed under the old one reads 255 under the new one until it goes below the new release point, even above it and below the new press point. This image lets go when a program is loaded: the trigger reads 0 until it reaches the new press point.
 
 ### DV-5: imu_init() is true when the motion sensor configures
 
@@ -77,7 +43,7 @@ None yet.
 - Reference: `\(0 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Image: `\(1 \((\((write|read|delay)( \d+)+\) ?)+\)\)`
 - Commit: `2264a76`
-- Why: The factory image answers imu_configure() == 0, the opposite of whether the sensor configured (Д1); start-up ignores the answer. This image answers whether it configured, and with a sensor that did not, motion_update() is never true, so the motion data are not valid. The register traffic is the same. The rule takes the sensor that identifies and powers down, the only one that configures.
+- Why: The factory image answers imu_configure() == 0, the opposite of whether the sensor configured; start-up ignores the answer. This image answers whether it configured, and with a sensor that did not, motion_update() is never true, so the motion data are not valid. The register traffic is the same. The rule takes the sensor that identifies and powers down, the only one that configures.
 
 ### DV-6: imu_init() is false when the motion sensor does not configure
 

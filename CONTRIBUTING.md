@@ -30,7 +30,7 @@ These rules hold everywhere, and `main/` has
 - **Shared state is taken with interrupts off.** See
   [architecture](docs/architecture.md#interrupts-and-shared-state).
 - **RAM functions of the Telink images are not `static`**, and interrupt code
-  does not gain new calls into flash. See [architecture](docs/architecture.md#code-in-ram).
+  does not gain new calls into flash. See [architecture](docs/architecture.md#code-in-ram-of-the-telink-images).
 - **Nothing unused.** Code and state that nothing reads are removed, not
   kept for later.
 - **Comments say why.** What the code does should be clear from its names.

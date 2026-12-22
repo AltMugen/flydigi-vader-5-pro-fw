@@ -150,14 +150,14 @@ state and entering the next.
 | `STATE_SEQUENCE` | A [service sequence](../main/control/service_sequence.h): an update of Main or the radio chip, or the one the code calls a power off, probably an update of the display board, see [stage.h](../main/system/stage.h) |
 | `STATE_FACTORY` | The factory test |
 
-### Code in SRAM
+### Main's code in SRAM
 
-The factory image runs its per-sample input and mapping arithmetic and the
-transport queues from SRAM, where instructions need no flash wait states. This
-firmware marks that set `RAM_CODE` and adds the functions that a pass of the main
-loop spends most of its time in, which made a pass on the cable 2.6 times shorter.
-Read [ram_code.h](../main/base/ram_code.h) before adding a function to it or
-taking one out: it has the measured times, and what has to stay in flash.
+The core runs faster than flash can deliver code, so a function that is spread over
+many places in flash costs far more than its instructions. `RAM_CODE` puts one into
+SRAM. The factory image does that for its input and mapping arithmetic and the
+transport queues; this firmware adds what a pass spends most of its time in.
+[ram_code.h](../main/base/ram_code.h) has the measured times and what has to stay
+in flash. Read it before moving a function either way.
 
 ## Execution model of the Telink images
 
@@ -228,16 +228,15 @@ requests apart when an ACK arrives after the slot was reused.
 
 ### Interrupts and shared state
 
-State that both the interrupt handler and the main loop touch is read and
-cleared with interrupts off. This covers radio frames, key and mouse reports
-and the receiver's reply. State belongs to one module, which declares it in
-its header.
+State that both an interrupt and the main loop touch is read and cleared with
+interrupts off. It belongs to one module, which declares it in its header. In the
+Telink images this covers radio frames, key and mouse reports and the receiver's
+reply.
 
 Main has interrupts for the UARTs of the radio chip and the dock, USB and the
-timers. Their priorities are in [irq.h](../main/driver/irq.h), under one
-grouping of the priority bits that `irq_init()` sets before anything else:
-the radio chip's UART, the timers and the USB wake-up pre-empt USB and the
-dock's UART, and those two do not pre-empt each other.
+timers. The radio chip's UART, the timers and the USB wake-up pre-empt USB and the
+dock's UART, and those two do not pre-empt each other; see
+[irq.h](../main/driver/irq.h).
 
 The table lists everything in Main that an interrupt and the loop share, or
 that DMA moves on its own. "Masked" is a short stretch between `irq_mask()` and
@@ -272,35 +271,24 @@ that DMA moves on its own. "Masked" is a short stretch between `irq_mask()` and
 | **No interrupt** | | | |
 | `samples` in [adc.c](../main/driver/adc.c) | DMA, without end | loop | One halfword per sample. A sum may mix two scans |
 
-The other handlers share nothing. `USBWakeUp_IRQHandler` only clears its line,
-the timers other than TIM6 are never started, and the fault handlers do not
-return. No interrupt touches the motors: the loop alone plays the trigger
-samples and counts them, in [motors.c](../main/driver/motors.c).
+The other handlers share nothing, and no interrupt touches the motors. A new
+exchange gets a row here and a case in
+[test_preemption.py](../main/tests/test_preemption.py), which interrupts the
+loop's side of these at every instruction, the ADC samples aside.
 
-An update report erases or programs the flash inside the USB interrupt and
-locks the controller when it is done. Inside a write of the settings that would
-leave the loop with a locked controller, and the settings unwritten. So
-[port.c](../main/storage/port.c) holds the USB interrupt, and only that one,
-while the controller is unlocked: for one page to erase or one word to program,
-never for a whole record. The controller is locked again before USB may come in,
-and the report runs then. That holds USB for the erase of one page at most. On an
-STM32F1 that takes 20 to 40 ms; it was not measured on this controller. The
-factory image does not hold the interrupt.
+**The flash controller.** A USB update erases and programs the flash inside the USB
+interrupt and locks the controller when it is done. In the middle of a write of the
+settings that would leave the loop with a locked controller and the settings
+unwritten. So [port.c](../main/storage/port.c) holds the USB interrupt while the
+controller is unlocked, for one page to erase or one word to program at a time.
+The factory image does not.
 
-For the host most of this is a slow answer. Going by ST's manual for the STM32F1,
-a setup packet that arrives while an earlier packet still waits for the interrupt
-gets no answer at all, so a host that gives up after a few tries can report a
-transfer error. That can happen to an update that reads the slot back while the
-loop erases a page of the settings, and the update can be repeated. A bus reset
-waits as well: until it is served, the controller does not answer on its control
-endpoint. Neither has been tested, in the emulator or on hardware.
+The host sees a slow answer. An erase takes 20 to 40 ms on an STM32F1; it was not
+measured here. By ST's manual a setup packet that comes while an earlier one still
+waits gets no answer, so an impatient host may report a transfer error, and the
+update can be repeated. This has not been tested.
 
-Only USB code and `port.c` erase or program the flash. The ADC samples aside,
-[test_preemption.py](../main/tests/test_preemption.py)
-interrupts the loop's side of these exchanges at every instruction. A new
-exchange gets a row here and a case there.
-
-### Code in RAM
+### Code in RAM of the Telink images
 
 Flash code is slower than RAM code and cannot run at all while the flash is
 being written. Functions marked `_attribute_ram_code_sec_` are copied to RAM

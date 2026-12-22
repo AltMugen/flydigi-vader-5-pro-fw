@@ -1,15 +1,15 @@
 # Protocol notes
 
-What the two Telink chips say to their neighbours, and where each fact comes
-from. The radio chip in the controller talks to the main MCU over UART, to the
+What the three processors say to each other and to the PC, and where each fact
+comes from. The radio chip in the controller talks to the main MCU over UART, to the
 receiver over 2.4 GHz and to a PC over USB when the cable is plugged in. The
 receiver talks to the controller over the radio and to the PC over USB.
 
 Sources:
 
 - **code** — this repository; the layouts live in [common/protocol.h](../common/protocol.h).
-- **main** — the main MCU's firmware in [main/](../main/). Its names are the
-  reconstruction's own guesses.
+- **main** — the main MCU's firmware in [main/](../main/). Its names are this
+  project's own, since the factory image has none.
 - **openflydigi** — <https://github.com/mkaliaha/openflydigi>, `PROTOCOL.md`.
 
 Anything not marked otherwise is from the code.
@@ -91,9 +91,6 @@ and the display from this frame (main).
 | 25 | consumer keys, one bit per usage of USB report 4 |
 | 26, 27 | system keys, 14 bits of USB report 5 |
 
-The main branch names bytes 25 and 26 the other way round. The names here
-follow the USB report descriptors in `common/usb.c`.
-
 ### `EF`: DInput report
 
 Sent by main in place of the full input when the host asked for it (main).
@@ -136,8 +133,8 @@ and everything else is queued.
 
 ### Commands main handles
 
-Passed through by the Telink chips. From the main branch; listed here so that
-a capture can be read.
+Passed through by the Telink chips (main). Listed here so that a capture can be
+read.
 
 | Command | Meaning |
 | --- | --- |

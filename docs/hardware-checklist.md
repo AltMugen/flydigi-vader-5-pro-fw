@@ -182,40 +182,32 @@ not.
 
 ## Time of a pass
 
-Main's loop has to get through each pass within 1 ms, and no test can say
-whether it does. An image built with `PASS_TIMING=1` keeps the time of the
-passes by state, and what each step of them takes; see
-[pass_timing.h](../main/system/pass_timing.h). It is not for release, and has to
-pass its tests like any other:
+Main's loop has to get through each pass within 1 ms, and no emulator can say
+whether it does. An image built with `PASS_TIMING=1` times the passes and their
+steps, see [pass_timing.h](../main/system/pass_timing.h). It is not for release:
 
 ```sh
 make -j4 check-main PASS_TIMING=1 OUT=out/timing
 ```
 
-A separate `OUT` is needed, since make does not rebuild for a changed setting.
-Write `out/timing/main/main.bin` as in F1. [pass_timing.py](../main/tools/pass_timing.py)
-reads the numbers through the cable or the receiver and needs `pip install
-hidapi`:
+It needs an `OUT` of its own, since make does not rebuild for a changed setting.
+Write `out/timing/main/main.bin` as in F1. Then read the numbers over the cable or
+the receiver, which needs `pip install hidapi`:
 
 ```sh
 python main/tools/pass_timing.py --clear   # print, then count afresh
 python main/tools/pass_timing.py           # print
 ```
 
-It prints one row for each state that had passes: how many, the mean and the
-worst in microseconds, `late` for the passes that took 1 ms or longer, and
-`headroom us` for what the worst one left. Below that comes a table for each of
-these states with the mean, the share and the worst case of nine steps: the
-display board, the sensors, input, mapping, haptics, reports, the dock, the
-lights and the rest. The means of the steps add up to that of the pass; their
-worst cases need not come from the same pass. The steps need an image from
-`4b2df89` or later. With an older one the script says that the image does not
-time them.
+The first table has a row for each state that had passes: how many, the mean and
+the worst time, `late` for passes of 1 ms or longer, and what the worst one left.
+A table for each state then splits the mean into steps. The worst cases of the
+steps need not come from the same pass.
 
-Connect one of the two at a time, since the script takes the first it finds. In
-each run below use both sticks, both triggers, the buttons and the rumble for
-two minutes. Do not change settings or profiles meanwhile: a write to flash
-makes the worst pass much longer.
+Connect either the cable or the receiver, not both: the script takes the first it
+finds. In each run use both sticks, both triggers, the buttons and the rumble for
+two minutes, and change no settings or profiles, since a write to flash makes the
+worst pass much longer.
 
 | # | Do | Row and table of steps to keep |
 | --- | --- | --- |
@@ -223,19 +215,15 @@ makes the worst pass much longer.
 | T2 | Receiver, no cable: `--clear` once it is connected, play, read | `run wireless (dongle)` |
 | T3 | Bluetooth position, already paired: restart, play, then plug the cable in without moving the switch and read. Do it twice, playing for two minutes and for ten | `companion (Bluetooth, NS)` |
 
-The numbers are lost at every restart and cannot be read over Bluetooth. The
-pass in which the connection changes can take seconds, which is why T2 clears
-them after it, and why T3 ignores the cable's row. T3 cannot leave out the time
-in which Bluetooth connects, so its `worst us` says nothing about playing. That
-is what the two lengths are for: passes that are late only while it connects
-come to about the same `late` in both runs, and passes that are late while you
-play come to about five times as many in the longer one.
+A change of connection can take a second or more in one pass, so clear the
+numbers after it. T3 cannot: the numbers are lost at a restart and cannot be
+read over Bluetooth. Compare its two runs instead. Passes that are late only
+while it connects give about the same `late` in both; passes that are late while
+you play give about five times as many in the longer one.
 
 T1 and T2 failed if `late` is not 0 or `worst us` reaches 1000, T3 if `late`
-grows with the length of the run, and each of them if the script reports that
-this is not a timing image. Write down the load, that is what was moved and
-whether it rumbled, and the line `Counting in ...`. The MH2113 has the cycle
-counter, so that says core cycles, 144 to a microsecond. Go back to the
+grows with the length of the run. Write down the load and the line `Counting in
+...`, which should say core cycles, 144 to a microsecond. Go back to the
 checkpoint image afterwards.
 
 | Date | Commit | Run | Passes | Mean µs | Worst µs | Late | Notes |
@@ -246,9 +234,9 @@ checkpoint image afterwards.
 | 2026-12-22 | `7cbfe26` | T1, cable | 21604 | 927.0 | 835532 | 4 | Not cleared after connecting: holds pauses of 835 and 37 ms. Load not recorded |
 | 2026-12-22 | `7cbfe26` with more code in SRAM, see [ram_code.h](../main/base/ram_code.h) | T1, cable | 33457 | 358.0 | 835067 | 4 | As the row above |
 
-All of them are from one controller. The rows of `74703fe` were counted in core
-cycles, the first of `7cbfe26` in microseconds; why the counter was not used then
-is not known. For the last row the line `Counting in ...` was not written down.
+All are from one controller. `74703fe` counted in core cycles, the first run of
+`7cbfe26` in microseconds, for a reason that is not known; the unit of the last run
+was not written down.
 
 ## Power consumption
 
@@ -288,13 +276,12 @@ code.
 
 ## Log
 
-One line for each run, newest first. Name the commit and the first digits of
-the SHA-256 of every image that was installed. List rows by number: the ones
-that failed with what was seen, and the ones that were not run with the reason.
-A run with nothing failed also goes into the
-[status](../README.md#status).
+One line for each run, newest first. Name the commit and the first digits of the
+SHA-256 of every image that was installed. List rows by number: the ones that failed
+with what was seen, and the ones that were not run with the reason.
 
 | Date | Images | Who | Failed | Not run |
 | --- | --- | --- | --- | --- |
+| 2026-12-22 | Main, timing images of `7cbfe26`: `3977fafd`, and `b2db5dea` with more code in SRAM | The owner | Nothing was reported. Only the time of a pass on the cable was read, see [above](#time-of-a-pass) | Every row, T1 as described included: the numbers were not cleared after connecting |
 | 2026-12-22 | Main `f8ea6fc`, `c633e8a1` | The owner | Nothing. Only C7 and W6 were tried, and both passed. With an image before `f8ea6fc` the controller had once gone off when the cable was plugged in in the Bluetooth position | Every other row: not tried yet |
 | 2026-12-22 | Main `74703fe`, `c216fdd9` | The owner | Nothing. Only F1 and F2 were tried, and both passed. T1 to T3 ran on the timing image of the same commit, see [above](#time-of-a-pass) | Every other row: not tried yet |
