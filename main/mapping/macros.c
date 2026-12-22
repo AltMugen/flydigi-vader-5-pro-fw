@@ -173,6 +173,7 @@ static void finish_cycle(MappingRuntime *rt, MacroPlayer *player, const Macro *m
                 player->active = PLAYER_RUNNING;
             } else {
                 player->active = PLAYER_IDLE;
+                player->stopping = false;
                 release_macro(rt, player, layer);
             }
             break;

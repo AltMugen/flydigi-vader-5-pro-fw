@@ -3,6 +3,7 @@
 #include "mapping/config.h"
 #include "mapping/curves.h"
 #include "mapping/engine.h"
+#include "mapping/macros.h"
 #include "mapping/pass.h"
 #include "base/util.h"
 #include <assert.h>
@@ -197,6 +198,7 @@ void __wrap_clear_layer_events(ActionQueue *queue)
     note("filter");
 }
 
+void __real_run_macros(MappingRuntime *rt, const MappingLayer *target, uint32_t elapsed);
 void __wrap_run_macros(MappingRuntime *rt, const MappingLayer *target, uint32_t elapsed);
 void __wrap_run_macros(MappingRuntime *rt, const MappingLayer *target, uint32_t elapsed)
 {
@@ -330,6 +332,37 @@ static void check_idle(void)
     puts("Mapping idle frames, held keys, macros, pending output and clock wrap passed");
 }
 
+/* A macro that is let go before its last step plays or stops as its mode
+ * says, and then the engine skips frames again. */
+static void check_stopped_macro(void)
+{
+    enum { ONCE, REPEAT, FINISH_REPEAT, HOLD, MODES };
+    static const uint16_t lengths[] = {0, 30};
+    for (unsigned mode = ONCE; mode < MODES; ++mode) {
+        for (unsigned i = 0; i < ARRAY_SIZE(lengths); ++i) {
+            Macro *macro = &layer->macros[0];
+            *macro = (Macro){.id = 7, .mode = mode, .count = 2};
+            macro->steps[0] = (MacroStep){.action = {.type = ACTION_BUTTON, .code = PAD_X}};
+            macro->steps[1] = (MacroStep){1, {.type = ACTION_BUTTON, .code = PAD_X}, lengths[i]};
+            layer->macro_index[0] = macro;
+            layer->macro_count = 1;
+
+            start_macro(runtime, config, layer, 7, 0);
+            __real_run_macros(runtime, layer, 10);
+            assert(runtime->players[0].active);
+            engine_tick(true);
+            stop_macro(runtime, layer, 7);
+            engine_tick(mode == ONCE || mode == FINISH_REPEAT);
+            __real_run_macros(runtime, layer, 30);
+            assert(!runtime->players[0].active);
+            engine_tick(false);
+        }
+    }
+    layer->macro_index[0] = NULL;
+    layer->macro_count = 0;
+    puts("Mapping idle frames after a stopped macro of each mode passed");
+}
+
 /* One pass over a runtime that is zero apart from what `set` points at, in a
  * layer that is not the base one. Both ends of the sample always run. */
 typedef struct {
@@ -418,6 +451,7 @@ int main(void)
 {
     check_start();
     check_idle();
+    check_stopped_macro();
     check_action_stages();
     return 0;
 }

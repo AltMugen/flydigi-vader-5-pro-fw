@@ -436,9 +436,9 @@ def check_macro_stop(pair, comparison):
 
     The curve of the right trigger starts above zero, so the rest shows
     whether the engine still looks at it: a frame it skips is all zeros, any
-    other gives the trigger the start of its curve. In both images a macro of
-    mode 0 that is let go before its end keeps the frames from being skipped
-    until the next macro starts."""
+    other gives the trigger the start of its curve. In the factory image a
+    macro of mode 0 that is let go before its end keeps the frames from being
+    skipped until the next macro starts."""
     idle = frame_input()
     curve = record(CURVE_RT, [0, 50, 255, 255, 0, 0, 0, 0, 0, 0, 0])
     for v in VERSIONS:
