@@ -16,6 +16,9 @@ void clear_layer(MappingLayer *layer);
 bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, const uint8_t *data,
                   uint32_t size);
 
+/* Whether load_mapping() would take the blob. Changes nothing. */
+bool can_load_mapping(const uint8_t *data, uint32_t size);
+
 /* Expands a layer of the loaded blob in place of the one in use. */
 bool select_layer(const MappingConfig *config, MappingLayer *layer, uint8_t id);
 

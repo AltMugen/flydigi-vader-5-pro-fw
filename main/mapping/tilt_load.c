@@ -173,11 +173,24 @@ static bool load_records(const uint8_t *data, uint32_t offset, uint32_t size, ui
 }
 
 /* Versions without motion mappings load as a mapping with none. */
+static bool read_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size,
+                               uint32_t version, uint8_t layers, TiltMapping *config)
+{
+    return !xmul_has_motion_mappings(version) || load_records(data, offset, size, layers, config);
+}
+
+bool check_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint32_t version,
+                         uint8_t layers)
+{
+    TiltMapping config = {0};
+    return read_gyro_mappings(data, offset, size, version, layers, &config);
+}
+
 bool load_gyro_mappings(const uint8_t *data, uint32_t offset, uint32_t size, uint32_t version,
                         uint8_t layers)
 {
     TiltMapping config = {0};
-    if (xmul_has_motion_mappings(version) && !load_records(data, offset, size, layers, &config))
+    if (!read_gyro_mappings(data, offset, size, version, layers, &config))
         return false;
     tilt_configure(&config);
     return true;

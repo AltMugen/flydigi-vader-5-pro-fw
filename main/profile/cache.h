@@ -40,6 +40,8 @@ MapStatus cache_resize(uint8_t slot, uint16_t size);
 void cache_schedule(uint8_t slot, uint32_t delay);
 void cache_cancel(uint8_t slot);
 void cache_tick(uint32_t elapsed);
+/* The slot's mapping from flash, or the default one if the slot has none that
+ * the engine can run. */
 MapStatus cache_load(uint8_t slot);
 MapStatus cache_select(uint8_t slot);
 MapStatus cache_replace(const uint8_t *data, uint16_t size);

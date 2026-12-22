@@ -251,14 +251,19 @@ bool select_layer(const MappingConfig *config, MappingLayer *layer, uint8_t id)
     return expand_layer(layer, &cursor, config->version);
 }
 
-/* Copy what the engine keeps of the header, and the layers. A blob without
- * layers still has a base layer, which binds nothing. */
+/* A blob without layers still has a base layer, which binds nothing. */
+static inline uint8_t layers_in_use(const CheckedMapping *mapping)
+{
+    return mapping->layer_count ? mapping->layer_count : 1;
+}
+
+/* Copy what the engine keeps of the header, and the layers. */
 static void copy_mapping(MappingConfig *config, const CheckedMapping *mapping)
 {
     const XmulHeader *header = (const XmulHeader *)mapping->data;
     config->version = mapping->version;
     config->double_ms = header->double_ms;
-    config->layer_count = mapping->layer_count ? mapping->layer_count : 1;
+    config->layer_count = layers_in_use(mapping);
     config->size = mapping->end;
     memcpy(config->blob, mapping->data, mapping->end);
     for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i) {
@@ -287,7 +292,7 @@ static bool load_checked(MappingRuntime *rt, MappingConfig *live, MappingLayer *
     /* The motion mappings and the curves follow the last layer. */
     const uint8_t *data = mapping->data;
     uint32_t offset = mapping->end, size = mapping->size;
-    uint8_t layers = mapping->layer_count ? mapping->layer_count : 1;
+    uint8_t layers = layers_in_use(mapping);
     if (offset > sizeof live->blob)
         return false;
     if (!load_gyro_mappings(data, offset, size, mapping->version, layers))
@@ -298,6 +303,15 @@ static bool load_checked(MappingRuntime *rt, MappingConfig *live, MappingLayer *
     }
     copy_mapping(live, mapping);
     return apply_config(rt, live, layer);
+}
+
+/* load_curves() refuses only a blob that has nothing after its layers, and
+ * load_checked() does not ask it then. */
+bool can_load_mapping(const uint8_t *data, uint32_t size)
+{
+    CheckedMapping mapping;
+    return check_blob(data, size, &mapping) && mapping.end <= MAPPING_PAYLOAD &&
+           check_gyro_mappings(data, mapping.end, size, mapping.version, layers_in_use(&mapping));
 }
 
 bool load_mapping(MappingRuntime *rt, MappingConfig *live, MappingLayer *layer, const uint8_t *data,

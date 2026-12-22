@@ -1,5 +1,7 @@
 #include "profile/cache.h"
 #include "base/crc.h"
+#include "base/trace.h"
+#include "mapping/config.h"
 #include "profile/convert.h"
 #include "profile/defaults.h"
 #include "storage/records.h"
@@ -183,21 +185,33 @@ static MapStatus cache_adopt(uint8_t slot, uint16_t size)
     return MAP_OK;
 }
 
+static MapStatus load_default(uint8_t slot)
+{
+    uint16_t size;
+    const uint8_t *fallback = default_mapping(&size);
+    if (!size || size > sizeof(cache.data) || check_mapping(fallback, size))
+        return cache_drop(MAP_MISSING);
+    memcpy(cache.data, fallback, size);
+    if (upgrade(&size))
+        return cache_drop(MAP_CONVERSION);
+    return cache_adopt(slot, size);
+}
+
+/* cache_replace() accepts some mappings that the engine refuses, and they get
+ * to flash. Such a one would leave the controller without any mapping after a
+ * restart, so the default takes its place. The record in flash stays. */
 MapStatus cache_load(uint8_t slot)
 {
     uint16_t size = read_blob(KEY_MAPPING + slot, cache.data, sizeof(cache.data));
-    if (!size || check_mapping(cache.data, size)) {
-        const uint8_t *fallback = default_mapping(&size);
-        if (!size || size > sizeof(cache.data) || check_mapping(fallback, size))
-            return cache_drop(MAP_MISSING);
-        memcpy(cache.data, fallback, size);
-        if (upgrade(&size))
-            return cache_drop(MAP_CONVERSION);
-        return cache_adopt(slot, size);
-    }
+    if (!size || check_mapping(cache.data, size))
+        return load_default(slot);
     MapStatus status = upgrade(&size);
     if (status)
         return cache_drop(status);
+    if (!can_load_mapping(cache.data + MAPPING_HEADER, size - MAPPING_HEADER)) {
+        trace_log("mbx Mp RlFail load");
+        return load_default(slot);
+    }
     return cache_adopt(slot, size);
 }
 

@@ -2,6 +2,7 @@
  * through the real mapping engine built for the build machine. */
 #include "base/buttons.h"
 #include "mapping/action.h"
+#include "mapping/config.h"
 #include "mapping/engine.h"
 #include "mapping/format.h"
 #include "mapping/layer.h"
@@ -14,12 +15,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The cache file also holds the record checks; its flash calls find
- * nothing and store nothing. */
+/* The cache file also holds the record checks. Its flash calls find what
+ * `flash` holds, nothing at first, and store nothing. */
+static uint8_t flash[MAPPING_CAPACITY];
+static uint16_t flash_size;
+
 uint16_t read_blob(uint8_t index, void *out, uint16_t capacity)
 {
-    (void)index, (void)out, (void)capacity;
-    return 0;
+    (void)index;
+    assert(flash_size <= capacity);
+    memcpy(out, flash, flash_size);
+    return flash_size;
 }
 
 bool write_blob(uint8_t index, const void *data, uint16_t size)
@@ -306,6 +312,54 @@ static void check_refused_record(void)
     assert(press(BIT(GP_Y)) == BIT(3) && press(0) == 0);
 }
 
+static void flash_record(void)
+{
+    flash_size = payload + MAPPING_HEADER;
+    memcpy(flash, record, flash_size);
+    cache_invalidate();
+    assert(cache_load(0) == MAP_OK && cache_active() && !cache_dirty());
+    mapping_enqueue(0, cache_data(), cache_size());
+    press(0);
+}
+
+static bool cache_is(const uint8_t *data, uint16_t size)
+{
+    return cache_size() == size && !memcmp(cache_data(), data, size);
+}
+
+/* A restart with a mapping in flash that the engine refuses runs the default
+ * one: the layers past the limits, then a motion mapping cut short. One that
+ * the engine takes is used as it is. */
+static void check_refused_flash(void)
+{
+    uint16_t size = 0;
+    const uint8_t *factory = default_mapping(&size);
+
+    build_layers(1);
+    flash_record();
+    assert(cache_is(record, payload + MAPPING_HEADER));
+
+    build_layers(XMUL_MAX_BINDINGS + 1);
+    flash_record();
+    assert(cache_is(factory, size));
+    assert(press(BIT(GP_A)) == BIT(0) && press(BIT(GP_X)) == BIT(2) && press(0) == 0);
+
+    static const uint8_t endings[][4] = {{END_MAPPING, 0}, {TILT_TO_STICK, 1, 0, 0}};
+    for (unsigned bad = 0; bad < 2; ++bad) {
+        payload = 0;
+        PUT('X', 'M', 'U', 'L', 10, 0, 0, 0, 1, 0, 0, 0, 44, 1, 200, 0);
+        PUT(0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0);
+        PUT(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        put(endings[bad], bad ? 4 : 2);
+        seal_mapping(record, payload);
+        assert(engine_load(record + MAPPING_HEADER, payload) ==
+               (bad ? MAPPING_REFUSED : MAPPING_OK));
+        flash_record();
+        assert(bad ? cache_is(factory, size) : cache_is(record, payload + MAPPING_HEADER));
+    }
+    flash_size = 0;
+}
+
 static void check_damage(void)
 {
     /* The record check notices any one flipped bit. */
@@ -329,7 +383,9 @@ static void check_damage(void)
     for (unsigned cut = 0; cut <= length; ++cut) {
         uint8_t *block = malloc(cut ? cut : 1);
         memcpy(block, factory + MAPPING_HEADER, cut);
-        if (!engine_load(block, cut)) {
+        bool loads = can_load_mapping(block, cut);
+        assert(loads == !engine_load(block, cut));
+        if (loads) {
             press(UINT32_MAX);
             press(0);
         }
@@ -341,7 +397,9 @@ static void check_damage(void)
         for (unsigned v = 0; v < sizeof values; ++v) {
             memcpy(block, factory + MAPPING_HEADER, length);
             block[i] = values[v];
-            if (!engine_load(block, length)) {
+            bool loads = can_load_mapping(block, length);
+            assert(loads == !engine_load(block, length));
+            if (loads) {
                 controls.lt = controls.rt = 200;
                 controls.sticks[0] = controls.sticks[3] = 30000;
                 press(UINT32_MAX);
@@ -363,6 +421,7 @@ int main(void)
     check_turbo();
     check_stick_bindings();
     check_refused_record();
+    check_refused_flash();
     check_damage();
     puts("Default mapping, button, turbo and stick bindings, refused and damaged records passed");
     return 0;
