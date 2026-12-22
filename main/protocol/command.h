@@ -39,7 +39,7 @@ enum {
     PROFILE_SAVE = 0xa7,
     PROFILE_RESET = 0xaf,
     CMD_XINPUT_RUMBLE = 0xba, /* the radio chip's wrapping of an XInput motor report */
-    CMD_IGNORED = 0xd0,       /* read and dropped without a reply; who sends it is not known */
+    CMD_IGNORED = 0xd0, /* dropped without a reply; see "Not understood yet" in docs/protocol.md */
     CMD_FACTORY = 0xfa,
     CMD_MODEL = 0xfe
 };

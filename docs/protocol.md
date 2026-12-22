@@ -145,7 +145,7 @@ a capture can be read.
 | `10`, `1C` | read and claim control by a third-party program |
 | `11` | DInput reports on or off |
 | `1D`, `1E` | reboot, power off |
-| `1F` | service request: `0` Main update mode, `1` radio update mode, `2` power off |
+| `1F` | service request: `0` Main update mode, `1` radio update mode, `2` probably an update mode of the display board, see "Not understood yet" |
 | `20` | key events |
 | `A0` | options |
 | `A1` to `A4`, `A7`, `AF` | profile list, select, read, write, save, reset |
@@ -254,8 +254,12 @@ first one.
 
 ## Not understood yet
 
-None of the three sources explains these. They most likely come from Flydigi's
-PC software, so a USB capture would be the way to settle them.
+None of the three sources explains what is listed here.
+
+### The Telink chips
+
+These most likely come from Flydigi's PC software, so a USB capture would be
+the way to settle them.
 
 - The controller forwards host reports starting `AA AB 11` (`controller/reports.c`).
 - The receiver re-enumerates on USB after three XInput motor reports with the
@@ -265,3 +269,46 @@ PC software, so a USB capture would be the way to settle them.
   repeats (`dongle/feedback.c`).
 - A receiver ID of 32 is rejected as unpaired (`controller/link.c`).
 - The bytes `00 02 FE` in the receiver's `FA` report (`dongle/cycle.c`).
+
+### Main
+
+On the wire:
+
+- Service request `2` of command `1F` (`main/system/stage.h`). The code calls
+  it a power off, a name from the reconstruction. Its sequence powers the
+  display board, sends it a request, waits until the board answers again and
+  restarts the controller, which looks like an update of the board's chip.
+  Nobody has tried it.
+- Command `D0`, which Main drops without a reply (`main/protocol/transport.c`).
+  On Flydigi pads with a screen it starts the upload of a picture
+  (openflydigi). Whether the PC software sends it to this model is not known.
+- The third and fourth byte of `12`. Main only writes them to its trace
+  (`main/protocol/rumble.c`).
+- The numbers 5, 4 and 1 that Main sends as `45 01` in the reply to `01`
+  (`main/system/device.c`). They may be the types of the chips.
+- The first two bytes of the serial number, `14 20`. Other Flydigi models have
+  the same two (openflydigi; `main/system/device.c`).
+- Link state 3 in the pairing byte of the display board
+  (`main/system/modes.h`). Main treats it as not connected.
+- Cable state 1 of the display board (`main/system/companion_power.h`). 0 is
+  nothing on the cable and 2 is a USB host.
+- The commands `00`, `04`, `31` to `35` and `3F`, which Main carries
+  out only for an injection (`main/protocol/radio_commands.c`): what sent them
+  in the factory's design, and why only every 50th `04` is looked at.
+- Injected event 17 (`main/protocol/injection.c`). Main checks an
+  injected event and drops it. The factory image also raises the other ones by
+  itself, into an empty function, and never raises 17.
+
+On the board:
+
+- What PB7 of Main drives (`main/driver/board_pins.h`). By its levels it is the
+  wake input of the radio chip, not a switch of the USB cable.
+- What PC14 and PA14 of Main switch (`main/driver/power_pins.h`), perhaps the
+  USB lines between the radio chip, Main and the display board.
+- What PC15, PB2 and PA13 of Main switch (`main/driver/board_pins.h`). They are
+  high while the controller works and low in the processor's standby. PC15 may
+  enable the motor drivers.
+- Why Main turns the pull-ups of two of the three mode switch inputs into
+  pull-downs before standby (`main/driver/pins.c`).
+- Registers `06` and `08` of the SC7I22 motion sensor, and `30` in its bank
+  `8C` (`main/driver/imu.c`).

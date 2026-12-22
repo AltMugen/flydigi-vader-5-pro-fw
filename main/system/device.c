@@ -55,7 +55,8 @@ enum {
     VADER_5_PRO = 0x82,    /* the model when flash names none */
     MAIN_VERSION = 0x7228, /* 7.2.2.8 as packed BCD */
     /* The serial number is the chip's unique ID behind a prefix byte, with its
-     * first byte replaced. What the two values stand for is not known. */
+     * first byte replaced. Other Flydigi models have the same two values; what
+     * they stand for is not known. */
     SERIAL_PREFIX = 0x14,
     SERIAL_FIRST_BYTE = 0x20
 };
