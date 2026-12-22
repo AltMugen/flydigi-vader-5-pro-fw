@@ -10,10 +10,9 @@
  * PIN_POWER_MODE_1, in that order. What each pair means to the radio chip is
  * not known. The comments say what asks for it. */
 typedef enum {
-    RADIO_POWER_LOW_LOW = 0,     /* wired and dongle outputs, radio update */
-    RADIO_POWER_HIGH_HIGH = 1,   /* update of this processor */
-    RADIO_POWER_HIGH_HIGH_2 = 2, /* the same levels as 1; nothing asks for it */
-    RADIO_POWER_LOW_HIGH = 3     /* Bluetooth and Switch outputs, power off */
+    RADIO_POWER_LOW_LOW = 0,   /* wired and dongle outputs, radio update */
+    RADIO_POWER_HIGH_HIGH = 1, /* update of this processor */
+    RADIO_POWER_LOW_HIGH = 3   /* Bluetooth and Switch outputs, power off */
 } RadioPower;
 
 /* A value past the enumeration acts as RADIO_POWER_LOW_HIGH. */

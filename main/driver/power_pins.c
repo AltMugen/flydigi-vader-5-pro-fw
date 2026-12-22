@@ -10,7 +10,6 @@ void set_power_mode(RadioPower mode)
             GPIO_WriteBit(PIN_POWER_MODE_1, Bit_RESET);
             break;
         case RADIO_POWER_HIGH_HIGH:
-        case RADIO_POWER_HIGH_HIGH_2:
             GPIO_WriteBit(PIN_POWER_MODE_0, Bit_SET);
             GPIO_WriteBit(PIN_POWER_MODE_1, Bit_SET);
             break;
