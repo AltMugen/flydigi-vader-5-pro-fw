@@ -35,14 +35,21 @@ the app:
 
 - `profile/`: the defaults, the upgrade of old profiles and the live copies of
   the mapping and the lighting;
-- `protocol/`: the upload of a profile, the packet queue and the input reports;
-- `system/`: the choice of connection mode and the queue of changes;
+- `protocol/`: the upload of a profile, the packet queue, the input reports, the
+  commands of the radio chip and the injections a host can make;
+- `system/`: the choice of connection mode, the queue of changes and the time
+  of a pass;
 - `control/`: the choice of state and the sleep policy;
 - `display/`: the icons and what the indication shows.
 
-The USB loader in `usb/` is tested there as well. Its registers and its flash
-are plain memory at their own addresses, which needs Linux on x86-64. Two
-defects that remain are tests marked `expected_failure`.
+The USB loader in `usb/` is tested there as well: `test_usb_image.c` has the
+bounds of the image slots and the writes to them, and `test_usb_requests.c` the
+control transfers and the update reports, broken off and out of order too. Its
+registers and its flash are plain memory at their own addresses, which needs
+Linux on x86-64. Two defects that remain are tests marked `expected_failure`: a
+data packet shorter than announced counts as a whole one, and an answer carries
+the ID of the last report the host sent. Such a test has to fail; once it
+passes, `make native` asks for the mark to go.
 
 Pass `HOSTCC=` to name the compiler and `HOSTFLAGS=` to build without the
 sanitizers.
@@ -51,17 +58,26 @@ The emulator tests run the built image's functions in unicorn and need Python
 3.10+ and `unicorn==2.1.4`. They find code and data by ELF symbol, and struct
 fields by the offsets that `tests/layout.c` lists from the headers.
 [test_preemption.py](tests/test_preemption.py) interrupts the main loop's side
-of every exchange with an interrupt at each instruction; `PREEMPT_FULL=1` tries
-every pair of points for two interrupts and takes two to three minutes.
-`make lint-main`, or `make lint` in `main/`, runs GCC's static analyzer and
-clang-tidy with the project's checks; pass `CLANG_TIDY=` to name another binary.
+of the exchanges with an interrupt at each instruction: the frames of the radio
+chip and the dock, the queues, the tick, and the writes to flash that a USB
+update can come into. It checks that nothing is torn, lost or counted twice.
+`PREEMPT_FULL=1` tries every pair of points for two interrupts and takes two to
+three minutes. [Architecture](../docs/architecture.md#interrupts-and-shared-state)
+lists the shared state.
+
+`make lint-main`, or `make lint` in `main/`, checks the [layers](#layers) and
+then runs GCC's static analyzer and clang-tidy with the project's checks; pass
+`CLANG_TIDY=` to name another binary.
 The project's sources build with `-Wall -Wextra -Werror`. Override `PYTHON`,
 `CROSS`, `HOSTCC`, `ST_DIR` or `EF_DIR` as needed.
 
 `make PASS_TIMING=1` builds an image, not for release, that times each pass of
-the main loop. [tools/pass_timing.py](tools/pass_timing.py) reads the mean and
-the worst pass of each state from the controller; see
-[pass_timing.h](system/pass_timing.h).
+the main loop and the steps it consists of.
+[tools/pass_timing.py](tools/pass_timing.py) reads the mean and the worst case
+of both for each state from the controller; see
+[pass_timing.h](system/pass_timing.h). The
+[hardware checklist](../docs/hardware-checklist.md#time-of-a-pass) says how to
+measure and has the results.
 
 [Architecture](../docs/architecture.md#main) describes the modules, the path of
 a sample and the states.
@@ -84,6 +100,9 @@ how to build it. Then, in this directory:
 ```sh
 make diff REF_ELF=/path/to/reference.elf
 ```
+
+`DIFF_RUNS=2000` adds random inputs. `DIFF_PART=1/3`, `2/3` and `3/3` split the
+long suites between three processes.
 
 `make check` does not run them. A case where this image answers differently on
 purpose, because the factory image was wrong there, is recorded in
@@ -127,38 +146,65 @@ app, and a file of `control` defines it, such as
 and `control` include nothing of `display` or `protocol`.
 
 `make lint` checks all of this by the `#include` lines, with
-[check-layers.py](tools/check-layers.py). It also
-lists the pairs of a `.c` file and an app directory that the rules leave open, between `display` and
-`protocol`, between `profile` and `system`, and from `display` and `protocol`
-to `profile`; that list only gets shorter.
+[check-layers.py](tools/check-layers.py), whose own test runs with it. It also
+lists the pairs of a `.c` file and an app directory that the rules leave open,
+between `display` and `protocol`, between `profile` and `system`, and from
+`display` and `protocol` to `profile`. That list only gets shorter: a new pair
+fails the check, and so does an entry whose include is gone.
 
 ## Conventions
 
 New and reworked code follows these. Every module has been brought to them
 once. What is known to remain:
 
-- Some modules keep their state in two or three statics instead of one struct,
-  such as [engine.c](mapping/engine.c) and [control.c](usb/control.c) (6).
-- The loader, the checks and the upgrade of a mapping read the activators,
-  macros, zones and actions of the blob by byte number, in
-  [config.c](mapping/config.c), [validate.c](mapping/validate.c) and
-  [convert.c](profile/convert.c) (7). Elsewhere a short request or a lone byte
-  has no struct: `data[0]` stands on the line that gives it a name.
-- About a dozen functions are longer than 40 lines. Most are a flat `switch` or
-  a list of register writes, which parts would not make clearer (8).
+- A few modules keep their state in several statics instead of one struct:
+  [transport.c](protocol/transport.c), [keyboard.c](protocol/keyboard.c),
+  [tilt.c](mapping/tilt.c) and [reports.c](usb/reports.c) (6).
+- A short request or a lone byte has no struct: `data[0]` stands on the line
+  that gives it a name (7).
+- About ten functions are longer than 40 lines, among them flat `switch`
+  statements and lists of register writes, which parts would not make
+  clearer (8).
 - Some base names are used in two directories, such as `device` in `system/`
   and `usb/` (3).
-- Three things the factory image has and this firmware does not need are still
-  there, under a comment that says "kept from the factory image" (9): the wake
-  sequence of [service_sequence.c](control/service_sequence.c), until it is
-  known what the factory image had it for; the `port` and `flags` arguments of
-  `serial_write()`, which the differential tests take the radio chip's frames
-  by; and the event operations of [injection.c](protocol/injection.c), which
-  check their range and do nothing more, because a host can send them.
-- 24 functions run from SRAM (`RAM_CODE`, [ram_code.h](base/ram_code.h)). The
-  likely reason is the latency of the 1 ms pass, but it has not been measured.
+- Two things that do nothing are still there because a host can send them, under
+  a comment that says "kept from the factory image" (9): the event operations
+  of [injection.c](protocol/injection.c), which only check their range, and the
+  diagnostic groups 8 and 9 of
+  [diagnostic_commands.c](protocol/diagnostic_commands.c), which answer zeros.
+- A few values that nothing sets still have code (9): `DEVICE_RESUMING` and with
+  it `STATE_READY`, see [modes.h](system/modes.h), and `SEQ_EXIT` and
+  `SEQUENCE_KEEPS_COMPANION`, see
+  [service_sequence.h](control/service_sequence.h).
+- Some names are guesses, and their comments say so (3): the pins `PIN_USB_ROUTE`,
+  `PIN_POWER_MODE_*` and `PIN_STANDBY_*`, the levels `RADIO_POWER_*`, and
+  `SERVICE_POWER_OFF`, which is probably an update of the display board. The
+  [protocol notes](../docs/protocol.md#not-understood-yet) list what is not
+  understood, and the
+  [hardware checklist](../docs/hardware-checklist.md#open-questions) what would
+  settle it.
+- 24 functions run from SRAM (`RAM_CODE`, [ram_code.h](base/ram_code.h)). With
+  them the worst pass measured on the cable and over the receiver takes 945 to
+  965 us of its 1 ms, so the set stays. An image without them has not been
+  measured on a controller, so what they save is not known.
 - Where this firmware answers differently from the factory image on purpose,
   [divergences.md](tests/diff/divergences.md) says what and why.
+
+Two defects are known and not fixed. The first was seen in the emulator, the
+second follows from the code, and neither has been tried on a controller:
+
+- The profile cache accepts some mappings that the engine then refuses, such as
+  one with six bindings on a button of its second layer. The engine goes on with the
+  mapping it had, but its layers are read from the cache, which holds the new
+  record by then. If the player changes the layer while a macro holds a key,
+  the change fails halfway and the key stays pressed
+  ([cache.c](profile/cache.c), [layers.c](mapping/layers.c)).
+- If no sector of the settings area in flash is valid, EasyFlash formats the
+  area and asks for a default setting. [port.c](storage/port.c) gives it none,
+  as the factory image does, and it stops in an endless loop before the
+  watchdog runs, so the controller hangs until its power is cut.
+
+These are the conventions:
 
 1. **One `.c`, one `.h` of the same name.** A header declares only what its
    `.c` defines. The exception is a port: a header declares functions that

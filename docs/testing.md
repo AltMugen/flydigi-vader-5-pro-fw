@@ -1,10 +1,12 @@
 # Testing
 
-The tests run the linked images in an emulator on the host. They need no
-controller, no receiver and no factory files.
+The tests run the linked images in an emulator on the host, and some of the main
+MCU's code built for the host itself. They need no controller, no receiver and
+no factory files.
 
-This page is about the tests of the two Telink images in `tests/`. The main
-MCU's are in `main/tests/`, and [its README](../main/README.md) describes them.
+The tests of the two Telink images are in `tests/`, and most of this page is
+about them. The main MCU's are in `main/tests/`, see
+[below](#the-main-mcu).
 
 ## What to run
 
@@ -12,13 +14,13 @@ MCU's are in `main/tests/`, and [its README](../main/README.md) describes them.
 | --- | --- | --- |
 | `make -j4 check-all` | What `check-both` and `check-main` do | Python with the test packages |
 | `make check-main` | The main MCU's image, and its code that touches no hardware built for the host | The same |
-| `make diff-main` | The main MCU's image against the factory one, [see below](#the-main-mcu-against-the-factory-image) | The same, Linux x86-64 and the tag `main-reconstruction-v1` |
+| `make diff-main` | The main MCU's image against the factory one, [see below](#against-the-factory-image) | The same, Linux x86-64 and the tag `main-reconstruction-v1` |
 | `make verify` | Headers, CRCs, memory layout and DMA buffers of both Telink images | Python |
 | `make -j4 check-both` | Every test on both Telink images, then the two images against each other | Python with the test packages |
 | `make check-controller`, `make check-dongle` | Every test on one image | The same |
 | `make test T=update TARGET=dongle` | One test file on one image | The same |
 | `make lint-both` | clang-tidy with the checks in [.clang-tidy](../.clang-tidy) | clang-tidy |
-| `make lint-main` | GCC's static analyzer and clang-tidy on `main/` | clang-tidy |
+| `make lint-main` | The [layers](../main/README.md#layers) of `main/`, then GCC's static analyzer and clang-tidy on it | clang-tidy |
 | `make format-check` | That clang-format would change nothing | `make venv` |
 
 `make venv` installs the test packages, see
@@ -91,7 +93,37 @@ Test the behaviour a caller can see. Addresses come from symbols, never from
 constants in the test, so that a rebuild cannot make a test point at the wrong
 place.
 
-## The main MCU against the factory image
+## The main MCU
+
+`make check-main` runs `verify`, which checks what the boot code and an update
+need from the image, and two kinds of tests:
+
+- **Emulator tests**, `main/tests/test_*.py`. They run functions of the linked
+  image in Unicorn, as above.
+- **Native tests**, `main/tests/native/test_*.c`. They build code that touches no
+  hardware for the host and run it with the address and undefined-behaviour
+  sanitizers. The USB loader is among them, with its registers and flash as
+  plain memory: [test_usb_image.c](../main/tests/native/test_usb_image.c) and
+  [test_usb_requests.c](../main/tests/native/test_usb_requests.c). `make native`
+  in `main/` runs these alone.
+
+[test_preemption.py](../main/tests/test_preemption.py) is an emulator test of its
+own kind. It stops a function of the main loop before every instruction, runs an
+interrupt handler there and checks that nothing is torn, lost or counted twice.
+It covers the exchanges in the table of
+[shared state](architecture.md#interrupts-and-shared-state), and the writes of
+the settings to flash that a USB update report comes into. The flash controller
+there is a model after ST's manual, not the MH2113's. `PREEMPT_FULL=1` tries every
+pair of places for two interrupts and takes two to three minutes; the other
+tests do not need it.
+
+`make lint-main` checks which directory of `main/` includes which, with
+[check-layers.py](../main/tools/check-layers.py), before it runs the analyzers.
+
+[Its README](../main/README.md) says which sources the native tests link and how
+to name another compiler.
+
+### Against the factory image
 
 The main MCU's tests compare its image with expectations written in Python,
 which have changed along with the code. `make diff-main` compares it with the
@@ -114,8 +146,10 @@ inputs to both and compares what crosses a boundary whose format has not
 changed: request and reply frames, the radio chip's commands and frames,
 flash records, profile blobs, and a few functions that take and give the same
 thing in both, such as the stick pipeline. The inputs are edge values and
-random ones from a fixed seed; `DIFF_RUNS` sets how many random ones. A case
-where this image answers differently on purpose is listed in
+random ones from a fixed seed; `DIFF_RUNS` sets how many random ones.
+`DIFF_PART=1/3`, `2/3` and `3/3` split the suites of the commands, the passes
+and the profiles between three processes; the other suites run whole in each. A
+case where this image answers differently on purpose is listed in
 [divergences.md](../main/tests/diff/divergences.md) with the commit and the
 reason, and any other difference fails.
 
@@ -128,7 +162,10 @@ hardware are outside them, as they are for every test here.
 
 The emulator has no clock and no peripherals. These are outside it:
 
-- Interrupt timing, and how long any code takes.
+- Interrupt timing, and how long any code takes. The preemption test above tries
+  every place for an interrupt, not when one comes. An image built with
+  `PASS_TIMING=1` measures the main MCU's loop
+  [on the controller](hardware-checklist.md#time-of-a-pass).
 - Radio behaviour: range, interference, channel changes on the air.
 - USB as a real host sees it, including enumeration.
 - Recovery from a failed update on hardware.

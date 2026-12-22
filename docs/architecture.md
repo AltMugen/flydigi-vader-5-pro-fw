@@ -146,8 +146,8 @@ state and entering the next.
 | `STATE_COMPANION` | Bluetooth without the cable, and the NS position. The radio module builds the reports |
 | `STATE_RAW` | Flashplay. As `STATE_COMPANION`, without mapping and haptics |
 | `STATE_SLEEP` | Standby: the controller is off and only charges |
-| `STATE_READY` | Between waking up and running |
-| `STATE_SEQUENCE` | A [service sequence](../main/control/service_sequence.h): switching off, or an update of Main or the radio chip |
+| `STATE_READY` | Never: nothing sets the power state that asks for it |
+| `STATE_SEQUENCE` | A [service sequence](../main/control/service_sequence.h): an update of Main or the radio chip, or the one the code calls a power off, probably an update of the display board, see [stage.h](../main/system/stage.h) |
 | `STATE_FACTORY` | The factory test |
 
 ### Code in SRAM
@@ -156,7 +156,8 @@ The factory image runs its per-sample input and mapping arithmetic and the
 transport queues from SRAM, where instructions need no flash wait states. This
 firmware keeps that set under `RAM_CODE`. Read
 [ram_code.h](../main/base/ram_code.h) before adding a function to it or taking
-one out.
+one out: it has the time that a pass was measured to take, which leaves little of
+the 1 ms.
 
 ## Execution model of the Telink images
 
@@ -282,9 +283,17 @@ leave the loop with a locked controller, and the settings unwritten. So
 [port.c](../main/storage/port.c) holds the USB interrupt, and only that one,
 while the controller is unlocked: for one page to erase or one word to program,
 never for a whole record. The controller is locked again before USB may come in,
-and the report runs then. The host only waits longer for the answer, at most by
-the erase of a page. On an STM32F1 that takes 20 to 40 ms; it was not measured
-on this controller. The factory image does not hold the interrupt.
+and the report runs then. That holds USB for the erase of one page at most. On an
+STM32F1 that takes 20 to 40 ms; it was not measured on this controller. The
+factory image does not hold the interrupt.
+
+For the host most of this is a slow answer. Going by ST's manual for the STM32F1,
+a setup packet that arrives while an earlier packet still waits for the interrupt
+gets no answer at all, so a host that gives up after a few tries can report a
+transfer error. That can happen to an update that reads the slot back while the
+loop erases a page of the settings, and the update can be repeated. A bus reset
+waits as well: until it is served, the controller does not answer on its control
+endpoint. Neither has been tested, in the emulator or on hardware.
 
 Only USB code and `port.c` erase or program the flash. The ADC samples aside,
 [test_preemption.py](../main/tests/test_preemption.py)
