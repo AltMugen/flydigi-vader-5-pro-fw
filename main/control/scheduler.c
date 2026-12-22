@@ -32,6 +32,7 @@
 #include <stddef.h>
 #ifdef PASS_TIMING
 #include "driver/cycle_counter.h"
+#include <string.h>
 #endif
 
 enum {
@@ -45,6 +46,28 @@ static struct {
     /* Milliseconds the scheduler has run, for the link monitor. */
     uint32_t uptime_ms;
 } scheduler;
+
+#ifdef PASS_TIMING
+/* The pass that runs: the counter when its last step ended, and the counts of
+ * each step so far. */
+static struct {
+    uint32_t last;
+    uint32_t spent[STEP_COUNT];
+} pass;
+#endif
+
+/* Ends a step of the pass: the time since the last one ended is this step's.
+ * Does nothing but in an image built with PASS_TIMING=1. */
+static void step_done(PassStep step)
+{
+#ifdef PASS_TIMING
+    uint32_t now = cycle_counter_read();
+    pass.spent[step] += now - pass.last;
+    pass.last = now;
+#else
+    (void)step;
+#endif
+}
 
 /* Turns the readings into positions and rates. The steps depend on their
  * order: a request decides whether a calibration session runs, that decides
@@ -70,7 +93,8 @@ static void update_controls(Inputs *inputs, uint16_t elapsed)
 }
 
 /* One function per state follows. Each lists every call of its pass in the
- * order the state needs, so a state is read without the others. */
+ * order the state needs, so a state is read without the others. What follows
+ * the last step_done() of a pass counts as STEP_OTHER. */
 
 /* STATE_RUN and STATE_RUN_WIRELESS: the host protocol builds the reports here. */
 static void run_wired(Inputs *inputs, uint16_t elapsed)
@@ -78,13 +102,19 @@ static void run_wired(Inputs *inputs, uint16_t elapsed)
     process_inputs(inputs);
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
+    step_done(STEP_INPUT);
     mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls);
+    step_done(STEP_MAPPING);
     haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
+    step_done(STEP_HAPTICS);
     save_inputs(inputs);
     protocol_update(inputs);
     transport_update();
+    step_done(STEP_REPORTS);
     dock_update(elapsed);
+    step_done(STEP_DOCK);
     indication_update(elapsed);
+    step_done(STEP_LIGHTS);
     device_update(inputs);
     power_update(inputs);
     sequence_update();
@@ -97,12 +127,18 @@ static void run_companion(Inputs *inputs, uint16_t elapsed)
     process_inputs(inputs);
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
+    step_done(STEP_INPUT);
     mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls);
+    step_done(STEP_MAPPING);
     haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
+    step_done(STEP_HAPTICS);
     save_inputs(inputs);
     companion_reports_update(inputs);
+    step_done(STEP_REPORTS);
     dock_update(elapsed);
+    step_done(STEP_DOCK);
     indication_update(elapsed);
+    step_done(STEP_LIGHTS);
     device_update(inputs);
     power_update(inputs);
     sequence_update();
@@ -114,10 +150,14 @@ static void run_raw(Inputs *inputs, uint16_t elapsed)
     process_inputs(inputs);
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
+    step_done(STEP_INPUT);
     save_inputs(inputs);
     companion_reports_update(inputs);
+    step_done(STEP_REPORTS);
     dock_update(elapsed);
+    step_done(STEP_DOCK);
     indication_update(elapsed);
+    step_done(STEP_LIGHTS);
     device_update(inputs);
     power_update(inputs);
     sequence_update();
@@ -128,12 +168,18 @@ static void run_factory(Inputs *inputs, uint16_t elapsed)
     process_inputs(inputs);
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
+    step_done(STEP_INPUT);
     factory_update(elapsed, inputs);
+    step_done(STEP_OTHER);
     save_inputs(inputs);
     protocol_update(inputs);
+    step_done(STEP_REPORTS);
     haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
+    step_done(STEP_HAPTICS);
     indication_update(elapsed);
+    step_done(STEP_LIGHTS);
     transport_update();
+    step_done(STEP_REPORTS);
     device_update(inputs);
     power_update(inputs);
 }
@@ -141,11 +187,16 @@ static void run_factory(Inputs *inputs, uint16_t elapsed)
 static void run_sleep(Inputs *inputs, uint16_t elapsed)
 {
     process_inputs(inputs);
+    step_done(STEP_INPUT);
     save_inputs(inputs);
+    step_done(STEP_REPORTS);
     device_update(inputs);
     power_update(inputs);
+    step_done(STEP_OTHER);
     dock_update(elapsed);
+    step_done(STEP_DOCK);
     indication_update(elapsed);
+    step_done(STEP_LIGHTS);
 }
 
 /* The service sequence says which reports still go out while it runs. */
@@ -155,6 +206,7 @@ static void run_sequence(Inputs *inputs)
     power_update(inputs);
     sequence_update();
     uint8_t outputs = sequence_outputs();
+    step_done(STEP_OTHER);
     if (outputs & SEQUENCE_KEEPS_PROTOCOL) {
         protocol_update(inputs);
         transport_update();
@@ -163,15 +215,18 @@ static void run_sequence(Inputs *inputs)
         transport_update();
     if (outputs & SEQUENCE_KEEPS_COMPANION)
         companion_reports_update(inputs);
+    step_done(STEP_REPORTS);
 }
 
 /* Reads the display board, the motion sensor, the axes and the switches. */
 static void sample_board(Inputs *inputs)
 {
     display_poll(inputs);
+    step_done(STEP_BOARD);
     imu_sample(inputs->raw.gyro, inputs->raw.accel);
     inputs->raw.imu_valid = 1;
     controls_sample(&inputs->raw.axes, &inputs->switches, &inputs->companion, &inputs->controls);
+    step_done(STEP_SENSORS);
 }
 
 /* Runs the pass of the state. Not every state has one. */
@@ -222,7 +277,8 @@ void scheduler_bind(void)
 void scheduler_step(void)
 {
 #ifdef PASS_TIMING
-    uint32_t begin = cycle_counter_read();
+    memset(pass.spent, 0, sizeof pass.spent);
+    pass.last = cycle_counter_read();
 #endif
     Inputs *inputs = &scheduler.inputs;
     watchdog_feed();
@@ -238,6 +294,7 @@ void scheduler_step(void)
         update_state();
         if (current_state() != STATE_BOOT && current_state() != STATE_READY) {
             link_watch_update();
+            step_done(STEP_OTHER);
             sample_board(inputs);
         }
 
@@ -249,8 +306,10 @@ void scheduler_step(void)
     timebase_take(TIMEBASE_10MS);
 #ifdef PASS_TIMING
     /* A pass with nothing to do is only the loop going round. */
-    if (elapsed)
-        pass_timing_record(current_state(), cycle_counter_read() - begin);
+    if (elapsed) {
+        step_done(STEP_OTHER);
+        pass_timing_record(current_state(), pass.spent);
+    }
 #endif
 }
 

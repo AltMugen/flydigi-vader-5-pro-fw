@@ -1,7 +1,8 @@
 """Read how long the main loop's passes take on a controller that runs an
 image built with PASS_TIMING=1 (see system/pass_timing.h).
 
-    python pass_timing.py            print the passes of every state
+    python pass_timing.py            print the passes of every state and what
+                                     their time goes on, step by step
     python pass_timing.py --clear    print them, then start counting afresh
 
 Talks to the controller on its cable, or to the receiver, through the HID
@@ -22,6 +23,13 @@ CLEAR = 1
 # RunState in control/state.h.
 STATES = ["none", "boot", "factory", "sequence", "sleep", "ready",
           "run (cable)", "run wireless (dongle)", "companion (Bluetooth, NS)", "raw (Flashplay)"]
+# PassStep in system/pass_timing.h, from STEP_BOARD on. STEP_WHOLE is the pass.
+STEP_WHOLE = 0
+STEPS = ["display board", "sensors", "input", "mapping", "haptics", "reports", "dock", "lights", "other"]
+# PassTiming answers for a whole pass, StepTiming for a step. A reply counts
+# the three bytes of group, operation and status in its length.
+PASS_TIMING, STEP_TIMING = struct.Struct("<BBH4I"), struct.Struct("<BBH3I2B")
+RESULT_HEADER = 3
 UNITS = {0: "not started", 1: "core cycles", 2: "microseconds"}
 STATUS = {0: "ok", 0xFD: "invalid", 0xFE: "unknown: not a PASS_TIMING image", 0xFF: "not ready"}
 
@@ -41,10 +49,13 @@ def frame(command, payload):
     return data + bytes([sum(data[2:]) & 0xFF])
 
 
-def read_state(device, state, clear):
+def read_timing(device, state, step=STEP_WHOLE, clear=False):
+    """The fields of the PassTiming of a state, or of the StepTiming of a step.
+    None for a step when the image keeps none: it ignores the argument and
+    answers with the whole pass."""
     device.write(b"\0" + frame(LEGACY_DIAGNOSTIC,
                                bytes([DIAG_CORE, CORE_SNAPSHOT, PASS_TIMING_GROUP, state,
-                                      CLEAR if clear else 0])))
+                                      CLEAR if clear else 0, step])))
     deadline = time.monotonic() + 1.0
     while time.monotonic() < deadline:
         reply = bytes(device.read(64, 100))
@@ -55,10 +66,33 @@ def read_state(device, state, clear):
             continue
         if status:
             sys.exit(f"The controller answered {STATUS.get(status, hex(status))}.")
-        fields = struct.unpack("<BBH4I", reply[7:27])
-        if fields[1] == state:
-            return fields
+        size, result = reply[3] - RESULT_HEADER, reply[7:]
+        if size == PASS_TIMING.size and result[1] == state:
+            return PASS_TIMING.unpack_from(result) if step == STEP_WHOLE else None
+        if size == STEP_TIMING.size and result[1] == state:
+            fields = STEP_TIMING.unpack_from(result)
+            if fields[6] == step:
+                return fields
     sys.exit("No answer from the controller.")
+
+
+def read_steps(device, state):
+    """The StepTiming of every step of a state, or nothing from an older image."""
+    first = read_timing(device, state, STEP_WHOLE + 1)
+    if first is None:
+        return []
+    count = first[7]
+    return [first] + [read_timing(device, state, step) for step in range(STEP_WHOLE + 2, count)]
+
+
+def print_steps(state, rows):
+    """What the passes of a state spent their time on. The shares are of the
+    steps' own sum, since passes went by between reading the state and them."""
+    total = sum(row[4] for row in rows) or 1
+    print(f"\n{STATES[state] + ', by step':28} {'mean us':>10} {'share':>9} {'worst us':>9}")
+    for _, _, per_us, _, mean, worst, step, _ in rows:
+        name = STEPS[step - 1] if step <= len(STEPS) else f"step {step}"
+        print(f"  {name:26} {mean / per_us:10.1f} {100 * mean / total:8.1f}% {worst / per_us:9.1f}")
 
 
 def main():
@@ -68,9 +102,10 @@ def main():
     args = parser.parse_args()
 
     device = open_device()
-    rows = [read_state(device, state, False) for state in range(len(STATES))]
+    rows = [read_timing(device, state) for state in range(len(STATES))]
+    steps = {row[1]: read_steps(device, row[1]) for row in rows if row[3] or args.all}
     if args.clear:
-        read_state(device, 0, True)
+        read_timing(device, 0, clear=True)
     device.close()
 
     unit, per_us = rows[0][0], rows[0][2]
@@ -81,6 +116,11 @@ def main():
             continue
         print(f"{STATES[state]:28} {passes:10} {mean / per_us:9.1f} {worst / per_us:9.1f} "
               f"{late:6} {1000 - worst / per_us:12.1f}")
+    for state, step_rows in steps.items():
+        if step_rows:
+            print_steps(state, step_rows)
+    if steps and not any(steps.values()):
+        print("This image does not time the steps of a pass.")
     if args.clear:
         print("Cleared.")
 
