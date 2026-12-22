@@ -1,4 +1,5 @@
 #include "protocol/companion.h"
+#include "base/ram_code.h"
 #include "base/wire.h"
 #include "display/board_output.h"
 #include "base/buttons.h"
@@ -247,7 +248,7 @@ static void drop_display_events(void)
     }
 }
 
-void companion_reports_update(Inputs *inputs)
+RAM_CODE void companion_reports_update(Inputs *inputs)
 {
     ConnectionMode mode = device_status()->mode;
     const Controls *controls = &inputs->controls;

@@ -1,6 +1,7 @@
 /* The inputs of the last pass, kept for the diagnostic snapshots, and the
  * three legacy reports made from them. */
 #include "protocol/input_snapshot.h"
+#include "base/ram_code.h"
 #include "protocol/keyboard.h"
 #include <string.h>
 
@@ -86,7 +87,7 @@ static void update_legacy_reports(const Inputs *inputs)
     save_keyboard(&c->keyboard);
 }
 
-void save_inputs(const Inputs *inputs)
+RAM_CODE void save_inputs(const Inputs *inputs)
 {
     saved.latest = *inputs;
     saved.reported = *inputs;

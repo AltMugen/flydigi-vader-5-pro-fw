@@ -1,4 +1,5 @@
 #include "driver/pwm.h"
+#include "base/ram_code.h"
 #include "driver/board_pins.h"
 #include "driver/timer.h"
 #include <stm32f10x_gpio.h>
@@ -108,7 +109,7 @@ static void pwm_tim4_init(uint32_t frequency)
     TIM_Cmd(TIM4, ENABLE);
 }
 
-void pwm_stop(PwmChannel channel)
+RAM_CODE void pwm_stop(PwmChannel channel)
 {
     if (channel >= PWM_CHANNELS)
         return;
@@ -120,7 +121,7 @@ void pwm_stop(PwmChannel channel)
         GPIO_ResetBits(GPIOB, output->gate_pin);
 }
 
-void pwm_start(PwmChannel channel, uint16_t duty)
+RAM_CODE void pwm_start(PwmChannel channel, uint16_t duty)
 {
     if (channel >= PWM_CHANNELS)
         return;

@@ -1,4 +1,5 @@
 #include "driver/link_uart.h"
+#include "base/ram_code.h"
 #include "base/wire.h"
 #include "driver/irq.h"
 #include "driver/uart.h"
@@ -72,7 +73,7 @@ void uart3_init(uint32_t baud)
 
 /* USART3 always transmits one complete report, independent of size. The DMA
  * channel reads the copy in link.tx, and only while it is enabled. */
-void uart3_write(const uint8_t *bytes, uint16_t size, void (*callback)(void))
+RAM_CODE void uart3_write(const uint8_t *bytes, uint16_t size, void (*callback)(void))
 {
     DMA_Cmd(DMA1_Channel2, DISABLE);
     memcpy(link.tx, bytes, sizeof link.tx);

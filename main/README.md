@@ -183,10 +183,10 @@ once. What is known to remain:
   understood, and the
   [hardware checklist](../docs/hardware-checklist.md#open-questions) what would
   settle it.
-- 24 functions run from SRAM (`RAM_CODE`, [ram_code.h](base/ram_code.h)). With
-  them the worst pass measured on the cable and over the receiver takes 945 to
-  965 us of its 1 ms, so the set stays. An image without them has not been
-  measured on a controller, so what they save is not known.
+- 71 functions and the library's 64-bit division run from SRAM (`RAM_CODE`,
+  [ram_code.h](base/ram_code.h)). The factory image has 24 of them there. On the
+  cable the other 47 and the division bring an average pass from 927 to 358 us of
+  its 1 ms. Bluetooth has not been measured with them.
 - Where this firmware answers differently from the factory image on purpose,
   [divergences.md](tests/diff/divergences.md) says what and why.
 

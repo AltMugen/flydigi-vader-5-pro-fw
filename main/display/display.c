@@ -1,4 +1,5 @@
 #include "display/display.h"
+#include "base/ram_code.h"
 #include "display/board_client.h"
 #include "display/icons.h"
 #include "system/companion_power.h"
@@ -24,7 +25,7 @@ bool board_indicator(void)
     return icons_indicator(device_status());
 }
 
-void update_display(bool force)
+RAM_CODE void update_display(bool force)
 {
     IconContext context = icon_context();
     BoardDisplay state = compose_display(device_status(), &context);

@@ -1,4 +1,5 @@
 #include "control/scheduler.h"
+#include "base/ram_code.h"
 #include "display/indication.h"
 #include "display/link.h"
 #include "driver/hardware.h"
@@ -72,7 +73,7 @@ static void step_done(PassStep step)
 /* Turns the readings into positions and rates. The steps depend on their
  * order: a request decides whether a calibration session runs, that decides
  * how the axes are treated, and activity looks at the axes' result. */
-static void update_controls(Inputs *inputs, uint16_t elapsed)
+static RAM_CODE void update_controls(Inputs *inputs, uint16_t elapsed)
 {
     const RawSample *raw = &inputs->raw;
     Controls *controls = &inputs->controls;
@@ -274,7 +275,7 @@ void scheduler_bind(void)
 #endif
 }
 
-void scheduler_step(void)
+RAM_CODE void scheduler_step(void)
 {
 #ifdef PASS_TIMING
     memset(pass.spent, 0, sizeof pass.spent);

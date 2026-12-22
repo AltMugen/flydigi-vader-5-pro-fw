@@ -30,7 +30,7 @@ def check_entry(fw, image):
     expected = cpu.mem_read(SRAM, copied)
     cpu.mem_write(SRAM, b"\xa5" * (cleared + 4))
     system_init = sym("SystemInit")
-    cpu.emu_start(reset, system_init, count=100000)
+    cpu.emu_start(reset, system_init, count=400000)
     assert cpu.reg_read(UC_ARM_REG_PC) == system_init
     assert cpu.reg_read(UC_ARM_REG_SP) == stack
     assert cpu.mem_read(SRAM, copied) == expected

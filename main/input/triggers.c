@@ -1,4 +1,5 @@
 #include "input/triggers.h"
+#include "base/ram_code.h"
 #include <string.h>
 
 void trigger_guard_init(TriggerGuard *guard)
@@ -39,8 +40,8 @@ static bool trigger_idle(TriggerGuard *guard, Side side, uint8_t value, bool ana
     return !guard->held[side];
 }
 
-void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
-                          bool lt_analog, bool rt_analog, uint16_t ms, bool *idle)
+RAM_CODE void trigger_guard_update(TriggerGuard *guard, const int16_t *axes, uint8_t lt, uint8_t rt,
+                                   bool lt_analog, bool rt_analog, uint16_t ms, bool *idle)
 {
     if (!ms)
         ms = 1;
@@ -74,7 +75,8 @@ static inline bool apply_stop(TriggerStops *stops, Side side, bool down, uint8_t
     return true;
 }
 
-TriggerValues trigger_stops(TriggerStops *stops, bool left, uint8_t lt, bool right, uint8_t rt)
+RAM_CODE TriggerValues trigger_stops(TriggerStops *stops, bool left, uint8_t lt, bool right,
+                                     uint8_t rt)
 {
     TriggerValues result;
     result.lt_analog = apply_stop(stops, LEFT, left, &lt);

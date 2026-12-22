@@ -1,4 +1,5 @@
 #include "input/sample.h"
+#include "base/ram_code.h"
 #include "base/sampling.h"
 #include "input/debounce.h"
 #include "input/overrides.h"
@@ -46,8 +47,8 @@ static inline void sample_buttons(const CompanionInput *companion, Buttons *butt
     scan.valid = false;
 }
 
-void controls_sample(RawAxes *axes, Switches *switches, CompanionInput *companion,
-                     Controls *controls)
+RAM_CODE void controls_sample(RawAxes *axes, Switches *switches, CompanionInput *companion,
+                              Controls *controls)
 {
     read_axes(axes);
     ButtonPins pins;

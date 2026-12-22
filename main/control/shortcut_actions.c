@@ -1,4 +1,5 @@
 #include "control/shortcut_actions.h"
+#include "base/ram_code.h"
 #include "base/trace.h"
 #include "display/board_pairing.h"
 #include "haptics/notify.h"
@@ -239,7 +240,7 @@ static void on_remap(const RemapEvent *event)
     request_pulse(remap_pulse);
 }
 
-void shortcuts_step(uint32_t elapsed, const Controls *controls, SwitchPosition mode_switch)
+RAM_CODE void shortcuts_step(uint32_t elapsed, const Controls *controls, SwitchPosition mode_switch)
 {
     if (actions.reset_pending) {
         if (actions.reset_delay_ms > elapsed) {

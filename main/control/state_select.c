@@ -1,7 +1,8 @@
 #include "control/state_select.h"
+#include "base/ram_code.h"
 
-RunState select_state(StartupStage stage, PowerState power, ConnectionMode mode,
-                      Transport transport)
+RAM_CODE RunState select_state(StartupStage stage, PowerState power, ConnectionMode mode,
+                               Transport transport)
 {
     if (stage > STAGE_FACTORY || power > DEVICE_RESUMING || mode < CONNECTION_DONGLE ||
         mode > CONNECTION_LAST || transport > TRANSPORT_INJECTED)

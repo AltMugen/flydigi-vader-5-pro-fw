@@ -1,5 +1,6 @@
 #include "protocol/reports.h"
 #include "base/buttons.h"
+#include "base/ram_code.h"
 #include "base/side.h"
 #include "base/wire.h"
 #include "mapping/pad_keys.h"
@@ -18,7 +19,8 @@ static void pack_sticks(const MappedControls *restrict axes, uint16_t *sticks)
     sticks[2] = axes->sticks[3];
 }
 
-void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4], uint16_t triggers[4])
+RAM_CODE void convert_xinput(const Inputs *inputs, XButtons *out, uint16_t sticks[4],
+                             uint16_t triggers[4])
 {
     memset(out, 0, sizeof(*out));
     memset(sticks, 0, 4 * sizeof(*sticks));
@@ -108,7 +110,7 @@ static void add_desktop_groups(FullInput *report, const KeyboardMouse *kb)
         report->system_keys = kb->system_keys;
 }
 
-bool build_xinput(uint8_t *frame, const Inputs *inputs)
+RAM_CODE bool build_xinput(uint8_t *frame, const Inputs *inputs)
 {
     const Controls *controls = &inputs->controls;
     if (!controls->mapped.valid)

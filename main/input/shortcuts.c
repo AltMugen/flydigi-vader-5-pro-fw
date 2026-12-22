@@ -1,5 +1,6 @@
 #include "input/shortcuts.h"
 #include "base/buttons.h"
+#include "base/ram_code.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -161,8 +162,8 @@ static void update_press(int i, bool pressed, uint8_t count, uint32_t elapsed, S
     press->pressed = pressed;
 }
 
-void shortcuts_update(uint32_t elapsed, const Controls *controls, bool local_mapping,
-                      const ShortcutHandlers *handlers)
+RAM_CODE void shortcuts_update(uint32_t elapsed, const Controls *controls, bool local_mapping,
+                               const ShortcutHandlers *handlers)
 {
     if (!controls->buttons_valid) {
         memset(combos.press, 0, sizeof combos.press);

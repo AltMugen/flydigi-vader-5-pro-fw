@@ -1,4 +1,5 @@
 #include "system/companion_power.h"
+#include "base/ram_code.h"
 #include "system/change_queue.h"
 #include "system/status.h"
 #include <stdbool.h>
@@ -73,7 +74,7 @@ static void update_power_flags(bool active)
     status_charging(companion.power != 0);
 }
 
-void companion_status(bool active, uint8_t power, CompanionLink link)
+RAM_CODE void companion_status(bool active, uint8_t power, CompanionLink link)
 {
     companion.power = power & 15;
     companion.link = link;

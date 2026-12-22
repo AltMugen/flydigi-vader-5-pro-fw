@@ -1,4 +1,5 @@
 #include "haptics/haptics.h"
+#include "base/ram_code.h"
 #include "haptics/channels.h"
 #include "haptics/grips.h"
 #include "haptics/notify.h"
@@ -75,7 +76,8 @@ static void report_motors(uint32_t elapsed)
         trace_output(log_grip, stats.grips.produced, stats.grips.consumed, stats.grips.underruns);
 }
 
-void haptics_update(Controls *controls, const Feedback *feedback, uint32_t elapsed, bool active)
+RAM_CODE void haptics_update(Controls *controls, const Feedback *feedback, uint32_t elapsed,
+                             bool active)
 {
     notify_take_requests();
     if (!active) {

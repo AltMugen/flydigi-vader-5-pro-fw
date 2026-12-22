@@ -1,5 +1,6 @@
 #include "control/input_step.h"
 #include "base/clock.h"
+#include "base/ram_code.h"
 #include "input/mode_switch.h"
 #include "input/process.h"
 #include "control/mode_switch.h"
@@ -42,7 +43,7 @@ static void update_battery(BatteryReading *battery)
         status_percent(battery->level);
 }
 
-void process_inputs(Inputs *inputs)
+RAM_CODE void process_inputs(Inputs *inputs)
 {
     smooth_axes(&inputs->raw.axes);
     inputs->raw.axes_valid = 1;

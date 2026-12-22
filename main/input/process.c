@@ -1,4 +1,5 @@
 #include "input/process.h"
+#include "base/ram_code.h"
 #include "base/sampling.h"
 #include "input/axis_smoothing.h"
 #include "input/battery.h"
@@ -32,7 +33,7 @@ void override_battery(uint16_t mv, bool enabled)
     filters.override_pending = true;
 }
 
-void smooth_axes(RawAxes *axes)
+RAM_CODE void smooth_axes(RawAxes *axes)
 {
     int32_t raw[6] = {axes->ly, axes->lx, axes->ry, axes->rx, axes->lt, axes->rt};
     uint32_t values[6];
@@ -45,8 +46,8 @@ void smooth_axes(RawAxes *axes)
     axes->rt = values[5];
 }
 
-bool sample_battery(BatteryReading *reading, uint32_t now, bool charging, uint8_t percent,
-                    bool *changed)
+RAM_CODE bool sample_battery(BatteryReading *reading, uint32_t now, bool charging, uint8_t percent,
+                             bool *changed)
 {
     if (filters.override_pending) {
         filters.override_pending = false;

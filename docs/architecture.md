@@ -154,10 +154,10 @@ state and entering the next.
 
 The factory image runs its per-sample input and mapping arithmetic and the
 transport queues from SRAM, where instructions need no flash wait states. This
-firmware keeps that set under `RAM_CODE`. Read
-[ram_code.h](../main/base/ram_code.h) before adding a function to it or taking
-one out: it has the time that a pass was measured to take, which leaves little of
-the 1 ms.
+firmware marks that set `RAM_CODE` and adds the functions that a pass of the main
+loop spends most of its time in, which made a pass on the cable 2.6 times shorter.
+Read [ram_code.h](../main/base/ram_code.h) before adding a function to it or
+taking one out: it has the measured times, and what has to stay in flash.
 
 ## Execution model of the Telink images
 

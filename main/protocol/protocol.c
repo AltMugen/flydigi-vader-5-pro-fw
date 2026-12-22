@@ -1,4 +1,5 @@
 #include "protocol/protocol.h"
+#include "base/ram_code.h"
 #include "base/wire.h"
 #include "protocol/command.h"
 #include "protocol/control_claim.h"
@@ -150,7 +151,7 @@ static void send_input(Inputs *inputs, uint8_t *frame, bool claimed, bool dinput
  * other. The tick's own report goes out last and only into empty queues, so
  * it is the newest state when it is sent: the snapshot changes a host
  * subscribed to, or else one input report. */
-void protocol_update(Inputs *inputs)
+RAM_CODE void protocol_update(Inputs *inputs)
 {
     rumble_update(inputs);
     control_tick();

@@ -1,4 +1,5 @@
 #include "haptics/stats.h"
+#include "base/ram_code.h"
 #include "haptics/channels.h"
 #include "haptics/units.h"
 
@@ -39,9 +40,9 @@ static void update_peak(uint8_t *peak, const uint8_t *samples, uint8_t count)
         *peak = value;
 }
 
-void record_haptics(uint8_t lt_mode, uint8_t rt_mode, uint8_t left_mode, uint8_t right_mode,
-                    const uint8_t *lt, const uint8_t *rt, const uint8_t *left, const uint8_t *right,
-                    uint8_t count)
+RAM_CODE void record_haptics(uint8_t lt_mode, uint8_t rt_mode, uint8_t left_mode,
+                             uint8_t right_mode, const uint8_t *lt, const uint8_t *rt,
+                             const uint8_t *left, const uint8_t *right, uint8_t count)
 {
     if (lt_mode < TRIGGER_MODES)
         increment(&stats.trigger_counts[0][lt_mode]);

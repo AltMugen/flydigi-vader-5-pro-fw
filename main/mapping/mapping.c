@@ -1,4 +1,5 @@
 #include "mapping/mapping.h"
+#include "base/ram_code.h"
 #include "mapping/action.h"
 #include "mapping/curves.h"
 #include "mapping/engine.h"
@@ -191,7 +192,7 @@ static MappingInput mapping_input(const Controls *controls)
     return input;
 }
 
-MappingStatus mapping_apply(Controls *controls, uint16_t elapsed)
+RAM_CODE MappingStatus mapping_apply(Controls *controls, uint16_t elapsed)
 {
     if (!elapsed)
         elapsed = 1;
@@ -221,8 +222,8 @@ MappingStatus mapping_apply(Controls *controls, uint16_t elapsed)
     return MAPPING_OK;
 }
 
-void mapping_update(uint16_t elapsed, const CompanionInput *companion, Feedback *feedback,
-                    Controls *controls)
+RAM_CODE void mapping_update(uint16_t elapsed, const CompanionInput *companion, Feedback *feedback,
+                             Controls *controls)
 {
     mapping_drain();
     if (!mapping.loaded)

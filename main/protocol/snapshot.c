@@ -1,4 +1,5 @@
 #include "protocol/snapshot.h"
+#include "base/ram_code.h"
 #include "base/util.h"
 #include "base/wire.h"
 #include "display/board_pairing.h"
@@ -500,7 +501,7 @@ static bool take_change(Subscription *s, const uint8_t *data, uint8_t size)
 /* Sends at most one subscribed snapshot a pass, and only one that changed.
  * The search starts after the subscription served last, so that a busy one
  * does not starve the others. */
-uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
+RAM_CODE uint8_t poll_snapshots(uint8_t *frame, uint8_t capacity)
 {
     if (capacity < REPORT_SIZE)
         return 0;

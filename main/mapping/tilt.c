@@ -1,4 +1,5 @@
 #include "mapping/tilt.h"
+#include "base/ram_code.h"
 #include "mapping/curves.h"
 #include "mapping/runtime.h"
 #include "base/axis_math.h"
@@ -64,7 +65,7 @@ void tilt_configure(const TiltMapping *mapping)
 
 enum { MASK_LT = 1, MASK_RT = 2, MASK_LEFT = 4, MASK_RIGHT = 8 };
 
-void mask_axes(const MappingLayer *layer, FrameResult *out)
+RAM_CODE void mask_axes(const MappingLayer *layer, FrameResult *out)
 {
     uint8_t mask =
         layer->id < ARRAY_SIZE(tilt_mapping.suppressed) ? tilt_mapping.suppressed[layer->id] : 0;

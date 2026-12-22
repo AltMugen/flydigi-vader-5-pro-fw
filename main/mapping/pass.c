@@ -1,4 +1,5 @@
 #include "mapping/pass.h"
+#include "base/ram_code.h"
 #include "mapping/activators.h"
 #include "mapping/button_states.h"
 #include "mapping/event_queue.h"
@@ -11,7 +12,7 @@
 #include "mapping/zones.h"
 #include <stdbool.h>
 
-void sample_keys(MappingRuntime *rt, const MappingInput *input)
+RAM_CODE void sample_keys(MappingRuntime *rt, const MappingInput *input)
 {
     uint32_t mask = button_mask(rt, input);
     uint32_t changed = rt->buttons ^ mask;

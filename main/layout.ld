@@ -23,7 +23,7 @@ SECTIONS
 
     .text :
     {
-        *(.text*)
+        *(EXCLUDE_FILE(*libgcc.a:_aeabi_ldivmod.o *libgcc.a:_udivmoddi4.o) .text*)
     } > FLASH
 
     .rodata :
@@ -40,6 +40,9 @@ SECTIONS
     {
         _sdata = .;
         KEEP(*(.ramfunc))
+        /* The 64-bit division, which every pass uses, see base/ram_code.h. */
+        *libgcc.a:_aeabi_ldivmod.o(.text*)
+        *libgcc.a:_udivmoddi4.o(.text*)
     } > RAM AT> FLASH :code
     _sidata = LOADADDR(.ramfunc);
 

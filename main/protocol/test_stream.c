@@ -1,6 +1,7 @@
 /* The test stream: numbered frames sent at a set rate, so that the host can
  * count what the link loses in each direction. */
 #include "protocol/test_stream.h"
+#include "base/ram_code.h"
 #include "base/wire.h"
 #include "protocol/command.h"
 #include "protocol/diagnostic_commands.h"
@@ -149,7 +150,7 @@ uint8_t stream_request(const uint8_t *request, unsigned size, uint8_t *reply)
     return REPORT_SIZE;
 }
 
-uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
+RAM_CODE uint8_t stream_poll(uint8_t *frame, uint8_t capacity)
 {
     TestStream *s = &test_stream;
     if (capacity < REPORT_SIZE || !s->active)

@@ -1,6 +1,7 @@
 /* What the two trigger motors are given in a 1 ms step: the samples of a
  * program's waveform, or a duty that follows the grips' rumble. */
 #include "haptics/triggers.h"
+#include "base/ram_code.h"
 #include "haptics/attenuation.h"
 #include "haptics/channels.h"
 #include "haptics/motor_stream.h"
@@ -106,8 +107,8 @@ typedef struct {
 
 /* A step of the players as it goes to the motors: silence for a side without
  * a program, and less amplitude near the end stop. */
-static void shape_samples(const TriggerStep *step, uint8_t raw[SIDES][STEP_SAMPLES],
-                          uint8_t out[SIDES][STEP_SAMPLES])
+static RAM_CODE void shape_samples(const TriggerStep *step, uint8_t raw[SIDES][STEP_SAMPLES],
+                                   uint8_t out[SIDES][STEP_SAMPLES])
 {
     for (Side side = LEFT; side < SIDES; ++side) {
         for (unsigned i = 0; i < STEP_SAMPLES; ++i)
@@ -145,8 +146,8 @@ static void queue_ahead(const TriggerStep *step, const uint8_t travel[SIDES])
     }
 }
 
-void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
-                     uint8_t out[SIDES][STEP_SAMPLES])
+RAM_CODE void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
+                              uint8_t out[SIDES][STEP_SAMPLES])
 {
     const TriggerStep step = plan_step(travel);
     /* Stream packets supply their own samples. The players go on without being

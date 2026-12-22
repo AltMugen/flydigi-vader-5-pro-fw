@@ -1,4 +1,5 @@
 #include "mapping/engine.h"
+#include "base/ram_code.h"
 #include "mapping/button_states.h"
 #include "mapping/config.h"
 #include "mapping/curves.h"
@@ -115,7 +116,7 @@ static bool can_skip_frame(const MappingInput *input)
     return false;
 }
 
-MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed)
+RAM_CODE MappingStatus engine_step(const MappingInput *input, FrameResult *out, uint16_t elapsed)
 {
     if (!mapping_engine.ready)
         return MAPPING_NOT_READY;

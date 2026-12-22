@@ -1,4 +1,5 @@
 #include "protocol/transport.h"
+#include "base/ram_code.h"
 #include "base/wire.h"
 #include "driver/irq.h"
 #include "driver/power_pins.h"
@@ -254,7 +255,7 @@ static void update_radio_version(void)
     set_radio_version(version);
 }
 
-void transport_update(void)
+RAM_CODE void transport_update(void)
 {
     update_radio_version();
     send_next_frame();

@@ -1,5 +1,6 @@
 /* What the two grip motors are given in a 1 ms step. */
 #include "haptics/grips.h"
+#include "base/ram_code.h"
 #include "haptics/units.h"
 #include "base/motors.h"
 #include "base/util.h"
@@ -69,8 +70,8 @@ void grips_set_levels(uint8_t left, uint8_t right)
     drive_grips(left, right);
 }
 
-void grips_update(const uint8_t rumble[SIDES], bool feedback, bool locked,
-                  uint8_t out[SIDES][STEP_SAMPLES])
+RAM_CODE void grips_update(const uint8_t rumble[SIDES], bool feedback, bool locked,
+                           uint8_t out[SIDES][STEP_SAMPLES])
 {
     uint8_t drive[SIDES];
     for (Side side = LEFT; side < SIDES; ++side) {

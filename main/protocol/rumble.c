@@ -1,5 +1,6 @@
 #include "protocol/rumble.h"
 #include "base/clock.h"
+#include "base/ram_code.h"
 #include "base/trace.h"
 #include "base/wire.h"
 #include "haptics/commands.h"
@@ -80,7 +81,7 @@ static void set_levels(uint8_t left, uint8_t right)
     }
 }
 
-void rumble_update(Inputs *inputs)
+RAM_CODE void rumble_update(Inputs *inputs)
 {
     rumble.inputs = inputs;
     if (!device_status()->active || power_state() == DEVICE_STANDBY)

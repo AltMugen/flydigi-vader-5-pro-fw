@@ -1,4 +1,5 @@
 #include "display/icons.h"
+#include "base/ram_code.h"
 
 /* What the board's transport byte carries in its low digit for each mode. */
 static const uint8_t mode_icons[] = {
@@ -59,7 +60,7 @@ static uint8_t battery_icon(const DeviceStatus *s, const IconContext *context)
     return power << 4 | level;
 }
 
-BoardDisplay compose_display(const DeviceStatus *s, const IconContext *context)
+RAM_CODE BoardDisplay compose_display(const DeviceStatus *s, const IconContext *context)
 {
     BoardDisplay state;
     state.transport = transport_icon(s, context);

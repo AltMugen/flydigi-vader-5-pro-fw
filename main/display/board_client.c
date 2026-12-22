@@ -1,4 +1,5 @@
 #include "display/board_client.h"
+#include "base/ram_code.h"
 #include "base/wire.h"
 #include "driver/display_bus.h"
 #include "system/device.h"
@@ -77,7 +78,7 @@ static bool valid(const BoardFrame *frame)
 
 /* Sends the request and reads the answer. True when the answer is well formed
  * and belongs to the request's command. */
-static bool transfer(BoardFrame *tx, BoardFrame *rx)
+static RAM_CODE bool transfer(BoardFrame *tx, BoardFrame *rx)
 {
     /* The bus writes over tx while it sends it. */
     BoardCommand command = tx->command;
@@ -161,7 +162,7 @@ bool board_display(const BoardDisplay *display)
     return transfer(&tx, &rx) && rx.accepted == 1;
 }
 
-bool board_exchange(const CompanionOutput *output, BoardReport *report, bool slow)
+RAM_CODE bool board_exchange(const CompanionOutput *output, BoardReport *report, bool slow)
 {
     BoardFrame rx;
     if (output) {

@@ -1,5 +1,6 @@
 #include "display/indication.h"
 #include "base/clock.h"
+#include "base/ram_code.h"
 #include "base/util.h"
 #include "display/display.h"
 #include "display/dock_state.h"
@@ -33,7 +34,7 @@ static void set_indication(bool charging, IndicationMode mode)
     indication.charging = charging;
 }
 
-static void update_animation(void)
+static RAM_CODE void update_animation(void)
 {
     const DeviceStatus *state = device_status();
     IndicationMode mode = indication.mode;
@@ -244,7 +245,7 @@ static void refresh_dock_colors(void)
     }
 }
 
-void indication_update(uint16_t elapsed)
+RAM_CODE void indication_update(uint16_t elapsed)
 {
     send_test_colors();
     apply_override();

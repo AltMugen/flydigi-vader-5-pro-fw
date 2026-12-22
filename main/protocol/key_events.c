@@ -1,5 +1,6 @@
 #include "protocol/key_events.h"
 #include "base/buttons.h"
+#include "base/ram_code.h"
 #include "base/trace.h"
 #include "base/wire.h"
 #include "protocol/command.h"
@@ -82,7 +83,7 @@ static uint32_t event_mask(const Controls *controls)
     return buttons;
 }
 
-void report_key_events(const Inputs *inputs)
+RAM_CODE void report_key_events(const Inputs *inputs)
 {
     const Controls *controls = &inputs->controls;
     uint32_t buttons = event_mask(controls);

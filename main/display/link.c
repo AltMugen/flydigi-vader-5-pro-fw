@@ -1,5 +1,6 @@
 #include "display/link.h"
 #include "base/clock.h"
+#include "base/ram_code.h"
 #include "display/board_client.h"
 #include "display/board_output.h"
 #include "display/board_pairing.h"
@@ -54,7 +55,7 @@ static bool slow_receive(void)
 
 /* Send the output, if there is one, and read the board's report. A failure
  * also makes the next pass send the display again. */
-static bool exchange(const CompanionOutput *output, BoardReport *report)
+static RAM_CODE bool exchange(const CompanionOutput *output, BoardReport *report)
 {
     monitor_sent(MONITOR_DISPLAY);
     if (!board_exchange(output, report, slow_receive())) {
@@ -231,7 +232,7 @@ static bool process_uploads(void)
     return false;
 }
 
-void display_poll(Inputs *inputs)
+RAM_CODE void display_poll(Inputs *inputs)
 {
     /* The boot code passes no inputs: it polls once before the first pass. */
     CompanionInput *input = inputs ? &inputs->companion : NULL;

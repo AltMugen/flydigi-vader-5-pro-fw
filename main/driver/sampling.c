@@ -1,10 +1,11 @@
+#include "base/ram_code.h"
 #include "base/sampling.h"
 #include "driver/adc.h"
 #include "driver/board_pins.h"
 #include "driver/imu.h"
 #include <stm32f10x_gpio.h>
 
-void read_axes(RawAxes *axes)
+RAM_CODE void read_axes(RawAxes *axes)
 {
     uint16_t raw[ADC_SLOTS];
     adc_sums(raw);

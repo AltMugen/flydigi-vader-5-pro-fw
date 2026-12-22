@@ -1,5 +1,6 @@
 #include "control/power_state.h"
 #include "base/clock.h"
+#include "base/ram_code.h"
 #include "control/battery_state.h"
 #include "control/mode_switch.h"
 #include "control/power_requests.h"
@@ -125,7 +126,7 @@ static void second_tick(const Inputs *inputs)
     battery_state_update(inputs->battery.level);
 }
 
-void power_update(const Inputs *inputs)
+RAM_CODE void power_update(const Inputs *inputs)
 {
     process_power_requests();
     if (device_status()->cable && device_status()->connected) {

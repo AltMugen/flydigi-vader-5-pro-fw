@@ -1,5 +1,6 @@
 #include "driver/imu.h"
 #include "base/clock.h"
+#include "base/ram_code.h"
 #include "driver/spi.h"
 #include <stm32f10x_gpio.h>
 #include <stdbool.h>
@@ -193,7 +194,7 @@ static MotionError decode_motion(const MotionFrame *frame, int16_t *accel, int16
     return error;
 }
 
-void imu_read(int16_t accel[3], int16_t gyro[3])
+RAM_CODE void imu_read(int16_t accel[3], int16_t gyro[3])
 {
     uint8_t command = REG_STATUS | READ;
     MotionFrame frame;

@@ -1,4 +1,5 @@
 #include "mapping/curves.h"
+#include "base/ram_code.h"
 #include "mapping/curve_profile.h"
 #include "mapping/pad_keys.h"
 #include "mapping/runtime.h"
@@ -80,7 +81,7 @@ static void update_curve_state(const MappingInput *input, AxisPair gyro)
     state->local_right = input->local_right;
 }
 
-void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out)
+RAM_CODE void process_curves(MappingRuntime *rt, const MappingInput *input, FrameResult *out)
 {
     AxisPair rates = {0, 0};
     if (curves.index.gyro) {
