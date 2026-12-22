@@ -2,10 +2,9 @@
 #include "lighting/record.h"
 #include <stddef.h>
 
-/* The two models that start in a solid colour of their own. Which editions of
- * the controller report these numbers is not known, so they carry the name of
- * their colour. */
-enum { ORANGE_MODEL = 0x90, CORAL_MODEL = 0x91 };
+/* The two editions that start in a solid colour of their own. The names are
+ * those of Flydigi's Space Station for models 144 and 145. */
+enum { DRAGON_BALL_Z_MODEL = 0x90, ELYSIA_MODEL = 0x91 };
 
 /* These model-specific presets are bare LGHT records. */
 typedef struct {
@@ -39,12 +38,12 @@ static const SolidLighting coral = SOLID_LIGHTING(255, 54, 60);
 
 static const void *model_lighting(uint8_t model, uint16_t *size)
 {
-    if (model == ORANGE_MODEL) {
+    if (model == DRAGON_BALL_Z_MODEL) {
         if (size)
             *size = sizeof(orange);
         return &orange;
     }
-    if (model == CORAL_MODEL) {
+    if (model == ELYSIA_MODEL) {
         if (size)
             *size = sizeof(coral);
         return &coral;
