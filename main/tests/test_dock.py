@@ -18,14 +18,13 @@ def check_dock(fw):
     sent = []
     cpu = fw.cpu
 
-    def transmit(data, size, flags):
-        assert flags == 0
+    def transmit(data, size):
         sent.append(cpu.mem_read(data, size))
 
     live = fw.call(sym("device_status"))
 
     fw.stub(sym("uart1_set_callback"), callbacks.append, 1)
-    fw.stub(sym("serial_write_half_duplex"), transmit, 3)
+    fw.stub(sym("serial_write_half_duplex"), transmit, 2)
     fw.call(sym("dock_init"))
     assert callbacks == [sym("receive_dock_frame") | 1]
 

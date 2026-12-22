@@ -60,7 +60,11 @@ class Watch:
         pair.trace(self.trace)
         for name, nargs in REQUESTS.items():
             pair.stub(name, lambda image, *args, name=name: self.request(image, name, args), nargs)
-        pair.stub("serial_write", self.serial, 4)
+        # The factory image passes a port and flags as well, both always 0.
+        pair.reference.stub("serial_write", lambda port, data, size, flags:
+                            self.serial(pair.reference, port, data, size, flags), 4)
+        pair.image.stub("serial_write", lambda data, size:
+                        self.serial(pair.image, 0, data, size, 0), 2)
         # The mode switch, which load_settings() reads; settle() sets the mode.
         pair.stub("read_mode_switch", lambda image: 0, 0)
 

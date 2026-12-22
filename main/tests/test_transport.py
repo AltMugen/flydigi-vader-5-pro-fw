@@ -167,11 +167,11 @@ def check_link_event_race(fw):
 def check_transmit(fw):
     sent = []
 
-    def serial_write(port, source, length, flags):
-        assert (port, length, flags) == (0, 32, 0)
+    def serial_write(source, length):
+        assert length == 32
         sent.append(bytes(fw.cpu.mem_read(source, length)))
 
-    hook = fw.stub(SERIAL_WRITE, serial_write, 4)
+    hook = fw.stub(SERIAL_WRITE, serial_write, 2)
     fw.call(sym("transport_init"))
     for i in range(6):
         fw.cpu.mem_write(PACKET, bytes([i]) * 32)

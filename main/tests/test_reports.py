@@ -228,10 +228,10 @@ def check_priority(fw):
     fw.call(sym("transport_init"))
     sent = []
 
-    def serial_write(port, ptr, n, flags):
+    def serial_write(ptr, n):
         sent.append(bytes(fw.cpu.mem_read(ptr, n)))
 
-    fw.stub(sym("serial_write"), serial_write, 4)
+    fw.stub(sym("serial_write"), serial_write, 2)
 
     def poll(frame):
         fw.cpu.mem_write(BUFFER, frame)

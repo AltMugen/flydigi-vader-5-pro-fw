@@ -5,12 +5,12 @@
 
 enum { DOCK_BAUD = 115200, LINK_BAUD = 1500000 };
 
-void serial_write(uint8_t port, const uint8_t *bytes, uint32_t size, uint8_t flags)
+void serial_write(const uint8_t *bytes, uint32_t size)
 {
     uart3_write(bytes, size, 0);
 }
 
-void serial_write_half_duplex(const uint8_t *bytes, uint32_t size, uint8_t flags)
+void serial_write_half_duplex(const uint8_t *bytes, uint32_t size)
 {
     uart1_write(bytes, size);
 }

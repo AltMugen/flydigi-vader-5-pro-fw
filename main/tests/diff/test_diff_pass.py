@@ -116,11 +116,13 @@ class Board:
                 ("watchdog_feed", lambda im: None, 0),
                 ("board_version", lambda im, version, out, model: im.write(out, b"\1\0") or 1, 3),
                 ("board_exchange", self.exchange, 3),
-                ("serial_write", lambda im, port, data, size, flags:
-                 self.add(im, "serial", im.read(data, size)), 4),
                 ("drive_grips", lambda im, left, right:
                  self.level(im, (left & 255, right & 255)), 2)):
             pair.stub(name, function, nargs)
+        # The factory image takes a port first and flags last.
+        pair.reference.stub("serial_write", lambda port, data, size, flags:
+                            self.serial(pair.reference, data, size), 4)
+        pair.image.stub("serial_write", lambda data, size: self.serial(pair.image, data, size), 2)
         for name, nargs in (("board_select", 4), ("board_pair", 1), ("board_display", 1),
                             ("upload_colors", 2), ("upload_animation", 2),
                             ("serial_write_half_duplex", 3)):
@@ -139,6 +141,9 @@ class Board:
             log[-1] = (kind, *what, log[-1][-1] + 1)
         else:
             log.append((kind, *what, 1))
+
+    def serial(self, image, data, size):
+        self.add(image, "serial", image.read(data, size))
 
     def level(self, image, levels):
         """The motors get their level in every pass; a change counts."""

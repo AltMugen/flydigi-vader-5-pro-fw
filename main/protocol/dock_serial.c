@@ -95,7 +95,7 @@ void send_dock_frame(DockCommand command, const uint8_t *data, uint8_t length)
     message[sizeof *frame + length] = frame_sum(message, length + COUNTED_HEADER);
     ++serial.stats.sent;
     serial.stats.last_sent = command;
-    serial_write_half_duplex(message, frame->length + UNCOUNTED, 0);
+    serial_write_half_duplex(message, frame->length + UNCOUNTED);
 }
 
 void process_dock_frame(void)

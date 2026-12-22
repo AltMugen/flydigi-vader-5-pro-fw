@@ -160,7 +160,7 @@ static void send_packet(PacketQueue *queue)
     Packet *packet = queue_peek(queue);
     if (!packet)
         return;
-    serial_write(0, packet->data, REPORT_SIZE, 0);
+    serial_write(packet->data, REPORT_SIZE);
     ++transport.stats.sent;
     queue_pop(queue);
 }
