@@ -247,7 +247,7 @@ bool select_layer(const MappingConfig *config, MappingLayer *layer, uint8_t id)
         clear_layer(layer);
         return true;
     }
-    Cursor cursor = {data, config->blob + config->size};
+    Cursor cursor = {data, (const uint8_t *)(config->address + config->size)};
     return expand_layer(layer, &cursor, config->version);
 }
 
@@ -257,19 +257,17 @@ static inline uint8_t layers_in_use(const CheckedMapping *mapping)
     return mapping->layer_count ? mapping->layer_count : 1;
 }
 
-/* Copy what the engine keeps of the header, and the layers. */
-static void copy_mapping(MappingConfig *config, const CheckedMapping *mapping)
+/* Copy what the engine keeps of the header. */
+static void read_header(MappingConfig *config, const CheckedMapping *mapping)
 {
     const XmulHeader *header = (const XmulHeader *)mapping->data;
     config->version = mapping->version;
     config->double_ms = header->double_ms;
     config->layer_count = layers_in_use(mapping);
+    config->address = (uintptr_t)mapping->data;
     config->size = mapping->end;
-    memcpy(config->blob, mapping->data, mapping->end);
-    for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i) {
-        const uint8_t *layer = mapping->layers[i];
-        config->layers[i] = layer ? config->blob + (layer - mapping->data) : NULL;
-    }
+    for (uint8_t i = 0; i < XMUL_MAX_LAYERS; ++i)
+        config->layers[i] = mapping->layers[i];
 }
 
 static bool apply_config(MappingRuntime *rt, const MappingConfig *config, MappingLayer *layer)
@@ -293,15 +291,13 @@ static bool load_checked(MappingRuntime *rt, MappingConfig *live, MappingLayer *
     const uint8_t *data = mapping->data;
     uint32_t offset = mapping->end, size = mapping->size;
     uint8_t layers = layers_in_use(mapping);
-    if (offset > sizeof live->blob)
-        return false;
     if (!load_gyro_mappings(data, offset, size, mapping->version, layers))
         return false;
     if (xmul_has_curves(mapping->version) && offset < size) {
         if (!load_curves(data, offset, size) && xmul_is_strict(mapping->version))
             return false;
     }
-    copy_mapping(live, mapping);
+    read_header(live, mapping);
     return apply_config(rt, live, layer);
 }
 
@@ -310,7 +306,7 @@ static bool load_checked(MappingRuntime *rt, MappingConfig *live, MappingLayer *
 bool can_load_mapping(const uint8_t *data, uint32_t size)
 {
     CheckedMapping mapping;
-    return check_blob(data, size, &mapping) && mapping.end <= MAPPING_PAYLOAD &&
+    return check_blob(data, size, &mapping) &&
            check_gyro_mappings(data, mapping.end, size, mapping.version, layers_in_use(&mapping));
 }
 

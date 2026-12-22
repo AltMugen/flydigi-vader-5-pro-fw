@@ -35,8 +35,10 @@ void set_trigger_type(Side side, uint8_t type);
  * them too, and saves them. */
 void update_global(const GlobalConfig *config, SavePolicy save);
 /* Puts a mapping or a lighting record into use for the selected slot and saves
- * it. False when the kind or the bytes are refused, and then nothing changed. */
-bool set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save);
+ * it. False when the kind or the bytes are refused, and then nothing changed
+ * but perhaps `data`: a mapping of an old version is upgraded there, so it has
+ * room for MAPPING_CAPACITY bytes. */
+bool set_snapshot(CurrentRecord kind, uint8_t *data, uint16_t size, SavePolicy save);
 /* Hands the cached mapping to the mapping engine. */
 void enqueue_mapping(void);
 

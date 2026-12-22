@@ -11,15 +11,14 @@ typedef enum {
     MAP_INVALID = 1,    /* no XMUL magic, or the CRC does not match */
     MAP_SIZE = 2,       /* the length is out of range or is not the one in the envelope */
     MAP_CONVERSION = 3, /* the legacy gyro record has no XMUL 10 form */
+    MAP_REFUSED = 4,    /* the engine cannot run it */
     MAP_MISSING = 32,   /* neither the slot nor the factory mapping is usable */
 } MapStatus;
 
 /* The mapping record as flash keeps it: an envelope of length and CRC-16,
  * then the XMUL payload. check_mapping() tests the envelope and the magic,
- * validate_mapping() also that the payload can be upgraded, and
- * seal_mapping() writes the envelope for a payload of `length` bytes. */
+ * and seal_mapping() writes the envelope for a payload of `length` bytes. */
 MapStatus check_mapping(const uint8_t *data, uint16_t size);
-MapStatus validate_mapping(const uint8_t *data, uint16_t size);
 void seal_mapping(uint8_t *data, uint16_t length);
 
 /* The one mapping record held in RAM, and the slot it belongs to. */
@@ -44,6 +43,10 @@ void cache_tick(uint32_t elapsed);
  * the engine can run. */
 MapStatus cache_load(uint8_t slot);
 MapStatus cache_select(uint8_t slot);
-MapStatus cache_replace(const uint8_t *data, uint16_t size);
+/* Puts a record from the host in place of the one in the cache. One that the
+ * engine cannot run is refused, and then the cache is as it was. A record of
+ * an old version is upgraded in `data` first, which has room for
+ * MAPPING_CAPACITY bytes. */
+MapStatus cache_replace(uint8_t *data, uint16_t size);
 
 #endif

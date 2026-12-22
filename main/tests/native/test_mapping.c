@@ -77,7 +77,7 @@ static void load_default(void)
 {
     uint16_t size = 0;
     const uint8_t *factory = default_mapping(&size);
-    assert(validate_mapping(factory, size) == MAP_OK);
+    assert(check_mapping(factory, size) == MAP_OK);
     memcpy(record, factory, size);
     payload = size - MAPPING_HEADER;
     activate();
@@ -285,8 +285,13 @@ static void store_record(void)
     mapping_enqueue(0, cache_data(), cache_size());
 }
 
-/* The host sends a mapping that the cache takes and the engine refuses. It
- * overwrites the cache, and the mapping that runs must not notice: a change of
+static bool cache_is(const uint8_t *data, uint16_t size)
+{
+    return cache_size() == size && !memcmp(cache_data(), data, size);
+}
+
+/* The host sends a mapping that the engine refuses, while the engine runs one
+ * from the cache. The cache turns it down and stays as it was, so a change of
  * layer still lets go of the key that a macro holds. */
 static void check_refused_record(void)
 {
@@ -300,8 +305,10 @@ static void check_refused_record(void)
     assert(press(0) == BIT(1) && controls.keyboard.keys[0] == KEYBOARD_A);
 
     build_layers(XMUL_MAX_BINDINGS + 1);
-    store_record();
-    assert(engine_load(cache_data() + MAPPING_HEADER, payload) == MAPPING_REFUSED);
+    uint16_t size = cache_size();
+    memcpy(flash, cache_data(), size);
+    assert(cache_replace(record, payload + MAPPING_HEADER) == MAP_REFUSED);
+    assert(cache_is(flash, size));
     assert(press(0) == BIT(1) && controls.keyboard.keys[0] == KEYBOARD_A);
     press(BIT(GP_X));
     for (unsigned ms = 0; ms < 500; ++ms)
@@ -320,11 +327,6 @@ static void flash_record(void)
     assert(cache_load(0) == MAP_OK && cache_active() && !cache_dirty());
     mapping_enqueue(0, cache_data(), cache_size());
     press(0);
-}
-
-static bool cache_is(const uint8_t *data, uint16_t size)
-{
-    return cache_size() == size && !memcmp(cache_data(), data, size);
 }
 
 /* A restart with a mapping in flash that the engine refuses runs the default

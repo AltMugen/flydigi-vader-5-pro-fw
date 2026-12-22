@@ -25,7 +25,7 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
     return current_size;
 }
 
-bool set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save)
+bool set_snapshot(CurrentRecord kind, uint8_t *data, uint16_t size, SavePolicy save)
 {
     assert(save == SAVE_LATER && size <= sizeof applied);
     if (record_refuses)

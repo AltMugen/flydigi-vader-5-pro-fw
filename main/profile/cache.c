@@ -44,19 +44,6 @@ MapStatus check_mapping(const uint8_t *data, uint16_t size)
     return record->crc == crc16(record->payload, size - MAPPING_HEADER) ? MAP_OK : MAP_INVALID;
 }
 
-MapStatus validate_mapping(const uint8_t *data, uint16_t size)
-{
-    MapStatus status = check_mapping(data, size);
-    if (status)
-        return status;
-    unsigned length;
-    ConvertResult rc = convert_mapping(data + MAPPING_HEADER, size - MAPPING_HEADER, NULL,
-                                       MAPPING_PAYLOAD, &length);
-    if (rc < 0)
-        return rc == CONVERT_BAD_GYRO ? MAP_CONVERSION : MAP_SIZE;
-    return MAP_OK;
-}
-
 bool cache_active(void)
 {
     return cache.slot >= 0;
@@ -153,16 +140,17 @@ void seal_mapping(uint8_t *data, uint16_t length)
     record->crc = crc16(record->payload, length);
 }
 
-static MapStatus upgrade(uint16_t *size)
+/* Upgrades the record where it lies, in a buffer of MAPPING_CAPACITY bytes. */
+static MapStatus upgrade(uint8_t *data, uint16_t *size)
 {
     unsigned length;
-    uint8_t *payload = cache.data + MAPPING_HEADER;
+    uint8_t *payload = data + MAPPING_HEADER;
     ConvertResult rc =
         convert_mapping(payload, *size - MAPPING_HEADER, payload, MAPPING_PAYLOAD, &length);
     if (rc < 0)
         return rc == CONVERT_BAD_GYRO ? MAP_CONVERSION : MAP_SIZE;
     if (rc == CONVERT_UPGRADED) {
-        seal_mapping(cache.data, length);
+        seal_mapping(data, length);
         *size = length + MAPPING_HEADER;
     }
     return MAP_OK;
@@ -192,23 +180,30 @@ static MapStatus load_default(uint8_t slot)
     if (!size || size > sizeof(cache.data) || check_mapping(fallback, size))
         return cache_drop(MAP_MISSING);
     memcpy(cache.data, fallback, size);
-    if (upgrade(&size))
+    if (upgrade(cache.data, &size))
         return cache_drop(MAP_CONVERSION);
     return cache_adopt(slot, size);
 }
 
-/* cache_replace() accepts some mappings that the engine refuses, and they get
- * to flash. Such a one would leave the controller without any mapping after a
- * restart, so the default takes its place. The record in flash stays. */
+/* Upgrades a checked record where it lies and asks whether the engine can run
+ * the result. */
+static MapStatus prepare(uint8_t *data, uint16_t *size)
+{
+    MapStatus status = upgrade(data, size);
+    if (!status && !can_load_mapping(data + MAPPING_HEADER, *size - MAPPING_HEADER))
+        status = MAP_REFUSED;
+    return status;
+}
+
+/* The factory image and the first ones of this project write mappings to flash
+ * that the engine refuses. Such a one would leave the controller without any
+ * mapping, so the default takes its place. The record in flash stays. */
 MapStatus cache_load(uint8_t slot)
 {
     uint16_t size = read_blob(KEY_MAPPING + slot, cache.data, sizeof(cache.data));
     if (!size || check_mapping(cache.data, size))
         return load_default(slot);
-    MapStatus status = upgrade(&size);
-    if (status)
-        return cache_drop(status);
-    if (!can_load_mapping(cache.data + MAPPING_HEADER, size - MAPPING_HEADER)) {
+    if (prepare(cache.data, &size)) {
         trace_log("mbx Mp RlFail load");
         return load_default(slot);
     }
@@ -231,17 +226,18 @@ bool cache_header(uint8_t slot, uint8_t out[MAPPING_HEADER])
     return read_blob(KEY_MAPPING + slot, out, MAPPING_HEADER) >= MAPPING_HEADER;
 }
 
-MapStatus cache_replace(const uint8_t *data, uint16_t size)
+/* The engine runs from the cache, so nothing goes there that it refuses. */
+MapStatus cache_replace(uint8_t *data, uint16_t size)
 {
-    uint16_t length = size;
-    MapStatus status = validate_mapping(data, size);
+    MapStatus status = check_mapping(data, size);
+    if (!status)
+        status = prepare(data, &size);
     if (status)
         return status;
     if (cache.slot >= 0 && cache.size == size && !memcmp(cache.data, data, size))
         return MAP_OK;
-    memmove(cache.data, data, size);
-    upgrade(&length);
-    cache.size = length;
+    memcpy(cache.data, data, size);
+    cache.size = size;
     cache.dirty = true;
     return MAP_OK;
 }

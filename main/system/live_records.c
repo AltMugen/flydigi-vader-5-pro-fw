@@ -151,7 +151,7 @@ void set_trigger_type(Side side, uint8_t type)
 
 /* Both answer false when the bytes are refused, and then nothing changed. The
  * cache writes the mapping by itself, so its delay goes there. */
-static bool update_mapping(const uint8_t *data, uint16_t size, SavePolicy save)
+static bool update_mapping(uint8_t *data, uint16_t size, SavePolicy save)
 {
     if (cache_replace(data, size))
         return false;
@@ -174,7 +174,7 @@ static bool update_lighting(const uint8_t *data, uint16_t size, SavePolicy save)
     return true;
 }
 
-bool set_snapshot(CurrentRecord kind, const uint8_t *data, uint16_t size, SavePolicy save)
+bool set_snapshot(CurrentRecord kind, uint8_t *data, uint16_t size, SavePolicy save)
 {
     if (!size)
         return false;

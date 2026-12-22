@@ -16,7 +16,7 @@ enum { DEFAULT_VERSION = 5, DEFAULT_DOUBLE_MS = 200 };
  * parts it needs as arguments. */
 static struct {
     MappingRuntime runtime; /* what the keys and their actions carry between samples */
-    MappingConfig config;   /* the loaded mapping; load_mapping() replaces it */
+    MappingConfig config;   /* the loaded blob; load_mapping() replaces it */
     MappingLayer layer;     /* the layer in use, expanded from the blob */
     bool ready;             /* engine_reset() has run; nothing steps or loads before it */
 } mapping_engine;

@@ -12,9 +12,9 @@ typedef struct {
     uint32_t version;
     uint16_t double_ms;
     uint8_t layer_count;
-    uint32_t size;                          /* of the bytes in use in blob */
-    const uint8_t *layers[XMUL_MAX_LAYERS]; /* in blob; NULL past the last one */
-    uint8_t blob[MAPPING_PAYLOAD];          /* a copy of the payload up to the last layer's end */
+    uintptr_t address;
+    uint32_t size;
+    const uint8_t *layers[XMUL_MAX_LAYERS];
 } MappingConfig;
 
 /* A macro or a turbo stays on while any of its owners holds it. An owner is
