@@ -30,7 +30,9 @@ void hold_init(HoldTimer *timer);
 HoldEvent hold_start(HoldTimer *timer, uint32_t now);
 HoldEvent hold_poll(HoldTimer *timer, bool held, uint32_t now);
 void disconnect_init(DisconnectTimer *timer);
-/* The arguments of link_changed() in sleep.h, 0xff included. */
+/* Starts the countdown when the link is lost and ends it when there is one
+ * again, which moving to the cable counts as. The arguments are those of
+ * link_changed() in sleep.h, 0xff included. */
 void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, uint8_t transport,
                        uint8_t before, LinkStatus after);
 void disconnect_cancel(DisconnectTimer *timer);

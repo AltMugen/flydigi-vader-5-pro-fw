@@ -502,3 +502,27 @@ None yet.
 - Image: `\(\(ok\) \(ok \(write {first} {data}\)\) \(ok\) \(02[0-9a-f]{8}00000000\) \(ok\) \(013c00{data}(?:ff)*\)\)`
 - Commit: `5e47d43`
 - Why: As DV-57: a chunk of an odd size leaves the offset odd, and the host has to set it before it writes on.
+
+### DV-59: the cable ends the countdown of a lost link
+
+- Cases: `lost-link:pairing:48 run:(?:1|100|400|490),1 (?:cable:\(1,0\) run:5,1 )?cable:\(1,2\) run:700,1`
+- Reference: `\(sleep 501 1 \(\)\)`
+- Image: `\(state 6 \(\)\)`
+- Commit: `pending`
+- Why: A Bluetooth link that is lost starts a countdown of 500 passes to sleep, and in the factory image nothing about the link ends it. A controller that lost Bluetooth shortly before the display board saw a host on the cable moved to the cable and went off there. This image ends the countdown when the link is connected again, which moving to the cable counts as.
+
+### DV-60: a link that is back ends the countdown
+
+- Cases: `lost-link:pairing:48 run:(?:1|100|400|490),1 (?:pairing:49|cable:\(1,2\) run:50,1 cable:\(0,0\)) run:700,1`
+- Reference: `\(sleep 501 1 \(\)\)`
+- Image: `\(state 8 \(\)\)`
+- Commit: `pending`
+- Why: As DV-59, for Bluetooth that comes back within the countdown, and for a cable that is plugged in and pulled out again. The factory image goes to sleep on a working link.
+
+### DV-61: a link lost again gets the whole countdown
+
+- Case: `lost-link:pairing:48 run:490,1 pairing:49 run:50,1 pairing:48 run:700,1`
+- Reference: `(sleep 501 1 ())`
+- Image: `(sleep 1041 1 ())`
+- Commit: `pending`
+- Why: As DV-59: the first countdown ended when the link came back, so only the second one counts, 500 passes from the second loss.

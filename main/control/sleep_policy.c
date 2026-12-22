@@ -71,9 +71,13 @@ void disconnect_init(DisconnectTimer *timer)
 void disconnect_update(DisconnectTimer *timer, ConnectionMode mode, uint8_t transport,
                        uint8_t before, LinkStatus after)
 {
+    if (after == LINK_CONNECTED) {
+        disconnect_cancel(timer);
+        return;
+    }
     if (mode == CONNECTION_SWITCH ||
         (mode == CONNECTION_BLUETOOTH && transport == TRANSPORT_WIRELESS)) {
-        if (before == LINK_CONNECTED && after != LINK_CONNECTED && after != LINK_UNPAIRED)
+        if (before == LINK_CONNECTED && after != LINK_UNPAIRED)
             timer->ticks = DISCONNECT_TICKS;
     }
 }

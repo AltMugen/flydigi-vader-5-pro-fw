@@ -88,7 +88,7 @@ goes dark and restarts. If it stays dark, press Home.
 | C4 | Pull the receiver out while the controller rumbles, wait 10 s and put it back | The rumble goes on, or the link does not come back |
 | C5 | Bluetooth position: pair with a PC or a phone. It pairs as an Xbox Wireless Controller | It is not found, does not pair, or input or rumble is missing |
 | C6 | Restart the controller and the host in turn | It does not connect again without pairing |
-| C7 | Bluetooth position: plug the cable in while playing, then pull it out | Input does not move to the cable, or does not return to Bluetooth afterwards |
+| C7 | Bluetooth position: plug the cable in while playing, then pull it out | Input does not move to the cable, does not return to Bluetooth afterwards, or the controller goes off. Going off came up only in some tries, so plug it in ten times |
 | C8 | Bluetooth position, no cable: hold Menu + D-pad up for 3 s for Flashplay, then Menu + D-pad right for 3 s to go back | The mode does not change, or it is another one after a restart. Flashplay has neither the profile's mapping nor rumble |
 | C9 | NS position: pair with a Switch | It does not pair, input or rumble is missing, or A and B or X and Y are swapped against their places on a Switch controller |
 | C10 | Move the switch through all three positions and back, twice | The controller comes up in a mode that is not that of the switch, or does not start with Home |

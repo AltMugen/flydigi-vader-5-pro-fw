@@ -130,6 +130,7 @@ class Board:
         self.axes, self.buttons, self.home, self.elapsed = REST, 0, 0, 1
         self.accel, self.gyro = (0, 0, 4096), (0, 0, 0)
         self.rumble = (0, 0)
+        self.pairing, self.cable = 0, (0, 1)
         self.grips = None
 
     def add(self, image, kind, *what):
@@ -161,11 +162,12 @@ class Board:
 
     def exchange(self, image, output, report, slow):
         """The display board takes the report, if there is one, and answers
-        with its own: no pairing code, the buttons, power, link and status,
-        and the rumble."""
+        with its own: the pairing code, the buttons, the power and the host
+        it sees on the cable, the status, and the rumble."""
         if output:
             self.add(image, "board", image.read(output, 24))
-        image.write(report, struct.pack("<BI3B2B", 0, self.buttons, 0, 1, 1, *self.rumble))
+        image.write(report, struct.pack("<BI3B2B", self.pairing, self.buttons, *self.cable, 1,
+                                        *self.rumble))
         return 1
 
     def step(self, image, ms):
@@ -189,9 +191,10 @@ def play(board, image, steps):
             image.write(FRAME, step[1])
             image.call("receive_frame", FRAME, 32)
         elif kind == "call":
-            image.call(step[1])
+            image.call(*step[1:], limit=LIMIT)
         else:
-            assert kind in ("axes", "buttons", "home", "accel", "gyro", "rumble"), kind
+            assert kind in ("axes", "buttons", "home", "accel", "gyro", "rumble", "pairing",
+                            "cable"), kind
             setattr(board, kind, step[1])
     return None
 
@@ -230,7 +233,7 @@ def boot(board, link=CABLE, records=None, steps=()):
     for image in board.pair.both:
         board.log[image].clear()
     held = {name: value for name, value in vars(board).items()
-            if name in ("axes", "buttons", "home", "accel", "gyro", "rumble")}
+            if name in ("axes", "buttons", "home", "accel", "gyro", "rumble", "pairing", "cable")}
     name = ",".join([str(mode), str(transport)]
                     + [f"{key}={value.hex()}" for key, value in sorted(records.items())])
     return start, held, f"{name}:{label(before)}"
@@ -495,6 +498,61 @@ def check_motion(board, comparison):
                    ("host", SAVE), ("run", 5, 1)))
 
 
+# --- A lost link -----------------------------------------------------------------------
+
+SEARCHING, LINKED = ("pairing", 0x30), ("pairing", 0x31)  # what the board says of Bluetooth
+UNPLUGGED, POWERED, PLUGGED = ("cable", (0, 0)), ("cable", (1, 0)), ("cable", (1, 2))
+
+
+def check_lost_link(board, comparison):
+    """Bluetooth lost, and then the cable plugged in or the link back, or
+    neither. The outcome is the pass in which the controller goes to sleep and
+    the SavedSleep it leaves for the next start, or the state it is in at the
+    end, and what is written to flash."""
+    slept = []
+    board.pair.stub("save_sleep_state", lambda image, state: slept.append(state) or 1, 1)
+    # The board is set up for Bluetooth, given the time to pair, and paired.
+    start, held, _ = boot(board, BLUETOOTH, steps=(
+        UNPLUGGED, ("call", "select_output", 1), ("run", 5, 1000), LINKED, ("run", 50, 1)))
+
+    def case(steps):
+        def run(image, storage):
+            board.reset()
+            board.clock = STARTED
+            vars(board).update(held)
+            slept.clear()
+            passes = 0
+            for step in steps:
+                count, one = (step[1], (("run", 1, step[2]),)) if step[0] == "run" else (1, (step,))
+                for _ in range(count):
+                    fault = play(board, image, one)
+                    if fault is not None:
+                        return fault
+                    passes += step[0] == "run"
+                    if slept:
+                        return "sleep", passes, slept[0], tuple(storage.log)
+            return "state", image.call("current_state"), tuple(storage.log)
+
+        text = f"lost-link:{label(steps)}"
+        if comparison.takes(text):
+            comparison.check(text, *board.pair.run(run, start=start))
+
+    rest = ("run", 700, 1)
+    for passes in (1, 100, 400, 490, 510):
+        lost = (SEARCHING, ("run", passes, 1))
+        case((*lost, PLUGGED, rest))
+        case((*lost, POWERED, ("run", 5, 1), PLUGGED, rest))
+        case((*lost, LINKED, rest))
+        # Lost again: the countdown is a new one.
+        case((*lost, LINKED, ("run", 50, 1), SEARCHING, rest))
+        case((*lost, PLUGGED, ("run", 50, 1), UNPLUGGED, rest))
+    case((SEARCHING, rest))
+    case((PLUGGED, rest))
+    case((PLUGGED, SEARCHING, rest))
+    case((PLUGGED, ("run", 50, 1), SEARCHING, rest))
+    case((PLUGGED, ("run", 50, 1), UNPLUGGED, rest))
+
+
 # --- Everything at once ---------------------------------------------------------------
 
 def check_random(board, comparison):
@@ -531,6 +589,6 @@ if __name__ == "__main__":
     pair = Pair(now=lambda: board.clock)  # called in a pass, when there is a board
     board = Board(pair)
     comparison = Comparison("Pass")
-    for part in (check_travel, check_ranges, check_remap, check_motion, check_random):
+    for part in (check_travel, check_ranges, check_remap, check_motion, check_lost_link, check_random):
         part(board, comparison)
     comparison.finish()

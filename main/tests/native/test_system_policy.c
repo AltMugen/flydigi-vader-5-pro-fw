@@ -236,6 +236,22 @@ static void check_disconnect(void)
                       LINK_SEARCHING);
     disconnect_cancel(&timer);
     assert(ticks_to_sleep(&timer) == 0);
+
+    /* A link that is back ends the countdown, over the radio or the cable;
+     * LINK_UNPAIRED lets it run on. */
+    static const uint8_t back[] = {TRANSPORT_WIRELESS, TRANSPORT_CABLE};
+    for (unsigned t = 0; t < sizeof back; ++t) {
+        disconnect_update(&timer, CONNECTION_BLUETOOTH, TRANSPORT_WIRELESS, LINK_CONNECTED,
+                          LINK_SEARCHING);
+        assert(!disconnect_tick(&timer));
+        disconnect_update(&timer, CONNECTION_BLUETOOTH, back[t], LINK_SEARCHING, LINK_CONNECTED);
+        assert(ticks_to_sleep(&timer) == 0);
+    }
+    disconnect_update(&timer, CONNECTION_BLUETOOTH, TRANSPORT_WIRELESS, LINK_CONNECTED,
+                      LINK_SEARCHING);
+    disconnect_update(&timer, CONNECTION_BLUETOOTH, TRANSPORT_WIRELESS, LINK_SEARCHING,
+                      LINK_UNPAIRED);
+    assert(ticks_to_sleep(&timer) == LOST_TICKS);
 }
 
 int main(void)
