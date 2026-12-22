@@ -100,7 +100,7 @@ None yet.
 - Cases: `flash:v[5-9] (?:6 bindings|33 activators|17 macros)`
 - Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(\) [0-9a-f]{8} \(\)\)`
 - Image: `\(0 \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx Mp RlFail load\) c35880cd \(\)\)`
-- Commit: `pending`
+- Commit: `401b6fa`
 - Why: As DV-7, for a record the cache finds in flash at boot: the factory image runs it with what it misreads. This image's engine would refuse it and leave the controller without a mapping, so the cache traces the failed load and takes the default mapping, which is also what the host reads. The record in flash stays.
 
 ### DV-9: from the host, a version 5 to 9 layer past the limits of an expanded layer is refused
@@ -124,7 +124,7 @@ None yet.
 - Cases: `flash:v[5-9] 33 steps`
 - Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) [0-9a-f]{8} \(\)\)`
 - Image: `\(0 \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx Mp RlFail load\) c35880cd \(\)\)`
-- Commit: `pending`
+- Commit: `401b6fa`
 - Why: As DV-10, for a record the cache finds in flash at boot: the factory engine runs the half-loaded mapping, this image the default one, as in DV-8.
 
 ### DV-12: from the host, a version 5 to 9 macro of more than 32 steps leaves the mapping as it was
@@ -596,5 +596,5 @@ None yet.
 - Cases: `flash:v10 (?:6 bindings|33 activators|17 macros|33 steps|source 24)`
 - Reference: `\(0 \(32 5aa5a3010005[0-9a-f]{54}\) \(mbx Mp RlFail load\) 2954067c \(\)\)`
 - Image: `\(0 \(32 5aa5a301000500b6003eb06aaa0{36}6121\) \(mbx Mp RlFail load\) c35880cd \(\)\)`
-- Commit: `pending`
+- Commit: `401b6fa`
 - Why: The cache accepts the record in both images and the engine refuses it. The factory image then runs no mapping at all, so the buttons do nothing until another profile is chosen or written. This image takes the default mapping, as in DV-8.
