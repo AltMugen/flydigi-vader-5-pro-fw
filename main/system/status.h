@@ -15,8 +15,10 @@
  * reports. stage is the scheduler's startup stage. resume is set from a wake-up
  * until the boot code has seen that the controller really is meant to start.
  * battery_level is set once the battery has been sampled. flags is set while
- * the radio chip reports link flags other than zero. extra is an
- * IndicationMode of display/policy.h. */
+ * the last RADIO_CMD_LINK_FLAGS that was looked at is other than zero: the
+ * reports are then neutral and the display board's rumble is dropped. The
+ * radio chip does not send that command, only an injection by the host does.
+ * extra is an IndicationMode of display/policy.h. */
 typedef struct {
     ConnectionMode mode;
     Transport transport;
