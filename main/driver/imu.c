@@ -5,26 +5,34 @@
 #include <stdbool.h>
 #include <string.h>
 
+/* The motion sensor is a Silan SC7I22: the identity, the data, range and power
+ * registers and the place of COM_CFG match it. No datasheet was at hand; the
+ * names come from what is published about it and from a driver of the closely
+ * related SC7U22. */
 enum {
     REG_ID = 0x01,
-    REG_STATUS = 0x0b, /* The six axes follow it, high byte first. */
+    REG_COM_CONFIG = 0x05, /* COM_CFG */
+    REG_STATUS = 0x0b,     /* The six axes follow it, high byte first. */
     REG_ACCEL_CONFIG = 0x40,
     REG_ACCEL_RANGE = 0x41,
     REG_GYRO_CONFIG = 0x42,
     REG_GYRO_RANGE = 0x43,
+    REG_SOFT_RESET = 0x4a, /* SOFT_RST; imu_configure() uses it for something else */
     REG_POWER = 0x7d,
     REG_BANK = 0x7f,
     READ = 0x80,
 };
 
+/* In BANK_83. */
+enum { REG_I2C_CONTROL = 0x6f };
+
 /* Registers that the factory image sets up and whose meaning is not known.
- * The name carries the bank and the address. */
+ * The name carries the bank and the address. By the SC7U22, 06 and 08 may
+ * route its interrupts, and clearing the low two bits of 30 may turn on the
+ * pull-ups of CS and SDO. */
 enum {
-    REG_USER_05 = 0x05,
     REG_USER_06 = 0x06,
     REG_USER_08 = 0x08,
-    REG_USER_4A = 0x4a,
-    REG_BANK83_6F = 0x6f,
     REG_BANK8C_30 = 0x30,
 };
 
@@ -214,17 +222,19 @@ bool imu_power_down(void)
 bool imu_configure(void)
 {
     uint8_t value = 0;
+    /* Switches the sensor's I2C interface off, which the SC7U22's driver does
+     * when it is on SPI. This is not a reset: that is the value a5. */
     write_reg(REG_BANK, BANK_USER);
     delay_ms(1);
-    write_reg(REG_USER_4A, 0x66);
+    write_reg(REG_SOFT_RESET, 0x66);
     delay_ms(1);
     write_reg(REG_BANK, BANK_83);
     delay_ms(1);
-    write_reg(REG_BANK83_6F, 0x04);
+    write_reg(REG_I2C_CONTROL, 0x04);
     delay_ms(1);
     write_reg(REG_BANK, BANK_USER);
     delay_ms(1);
-    write_reg(REG_USER_4A, 0);
+    write_reg(REG_SOFT_RESET, 0);
     delay_ms(1);
 
     if (!imu_identify() || !imu_power_down())
@@ -238,15 +248,15 @@ bool imu_configure(void)
     write_reg(REG_ACCEL_RANGE, 1);
     write_reg(REG_GYRO_CONFIG, 0xca);
     write_reg(REG_GYRO_RANGE, 2);
-    write_reg(REG_USER_05, 0x50);
+    write_reg(REG_COM_CONFIG, 0x50);
     write_reg(REG_USER_08, 0x05);
 
     read_reg(REG_USER_06, &value);
     value &= ~0x20;
     write_reg(REG_USER_06, value);
-    read_reg(REG_USER_05, &value);
+    read_reg(REG_COM_CONFIG, &value);
     value |= 0x10;
-    write_reg(REG_USER_05, value);
+    write_reg(REG_COM_CONFIG, value);
 
     write_reg(REG_BANK, BANK_8C);
     delay_ms(1);
