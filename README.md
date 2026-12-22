@@ -18,8 +18,7 @@ own. The project is unofficial and not affiliated with Flydigi.
 
 The links to this firmware lead to the
 [latest release](https://github.com/savely-krasovsky/flydigi-vader-5-pro-fw/releases/latest),
-the factory ones to Flydigi's own server. There is no release yet, so for now
-the images have to be [built](#build).
+the factory ones to Flydigi's own server.
 [Flashing](docs/flashing.md#factory-images) lists the checksums of the factory
 images. This firmware still reports the factory version numbers.
 
