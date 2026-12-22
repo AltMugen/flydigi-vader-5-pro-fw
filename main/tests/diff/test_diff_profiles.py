@@ -456,6 +456,33 @@ def check_macro_stop(pair, comparison):
                                blob, run)
 
 
+def check_macro_layers(pair, comparison):
+    """A macro that holds a button and a key while the layer changes to one
+    that does not have it, and back. The change stops the macro and lets go
+    of all it holds. The key of the macro stays down over the change, or is
+    let go before it, which leaves only a macro that plays to its end. The
+    run stops while the macro plays again: what follows a stopped one is for
+    check_macro_stop()."""
+    idle, shift = frame_input(), 1 << 16
+    for v in VERSIONS:
+        steps = [(PRESS, action(v, BUTTON, 2), 0), (PRESS, action(v, KEY, 5), 10),
+                 (RELEASE, action(v, KEY, 5), 90), (RELEASE, action(v, BUTTON, 2), 100)]
+        for mode in range(4):
+            for when in (ON_HOLD, ON_PRESS, ON_TOGGLE):
+                for change in (SHIFT, LAYER):
+                    keys = [activator(v, 0, [(when, action(v, MACRO, 1))]),
+                            activator(v, 16, [(ON_HOLD, action(v, change, 1))])]
+                    blob = (header(v, 2) + layer(v, 0, keys, [macro(v, 1, steps, mode, interval=20)]) +
+                            layer(v, 1, [activator(v, 3, [(ON_HOLD, action(v, KEY, 7))])]) +
+                            record(END_MAPPING, []))
+                    for name, key in (("held", 1), ("let go", 0)):
+                        run = ([idle] + [frame_input(1)] * 4 + [frame_input(key | shift)] * 6 +
+                               [frame_input(1 << 3 | shift)] * 3 + [idle] * 12 +
+                               [frame_input(shift)] * 2 + [idle] * 4 + [frame_input(1)] * 4)
+                        check_load(pair, comparison,
+                                   f"v{v} macro mode {mode} on {when} {name}, layer by {change}", blob, run)
+
+
 def check_zones(pair, comparison):
     """Trigger and stick zones, from version 7, with every count and flag at
     and past its limits."""
@@ -685,7 +712,8 @@ def check_records(pair, comparison):
 if __name__ == "__main__":
     pair = Pair()
     comparison = Comparison("Profiles")
-    for check in (check_versions, check_keys, check_macros, check_macro_stop, check_zones,
-                  check_layers, check_high_version, check_truncated, check_damaged, check_records):
+    for check in (check_versions, check_keys, check_macros, check_macro_stop, check_macro_layers,
+                  check_zones, check_layers, check_high_version, check_truncated, check_damaged,
+                  check_records):
         check(pair, comparison)
     comparison.finish()
