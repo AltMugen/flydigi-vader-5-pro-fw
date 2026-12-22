@@ -5,7 +5,6 @@
 #include "system/stage.h"
 #include "base/clock.h"
 #include "base/wire.h"
-#include "driver/optional_peripheral.h"
 #include "driver/pins.h"
 #include "driver/power_pins.h"
 #include "driver/reset.h"
@@ -26,9 +25,6 @@ enum {
     LINK_IDLE_MS = 1000,
     /* Frames read_wake_frames() takes from the transport in one call. */
     WAKE_FRAMES = 4,
-    /* Passes the wake sequence waits before it starts. Kept from the factory
-     * image, unused: nothing starts SEQUENCE_WAKE. */
-    WAKE_DELAY_PASSES = 30,
 };
 
 /* What a sequence does: prepare and enter run once, poll is asked until it
@@ -47,8 +43,6 @@ static bool shutdown_poll(void);
 static bool radio_update_poll(void);
 static void begin_radio_update(void);
 static void begin_main_update(void);
-static void select_wake(void);
-static bool wake_poll(void);
 
 static const SequenceSteps steps[SEQUENCE_OFF + 1] = {
     [SEQUENCE_NONE] = {0},
@@ -57,8 +51,6 @@ static const SequenceSteps steps[SEQUENCE_OFF + 1] = {
                                .poll = radio_update_poll,
                                .restart = true},
     [SEQUENCE_MAIN_UPDATE] = {.enter = begin_main_update},
-    /* Kept from the factory image, unused: nothing starts SEQUENCE_WAKE. */
-    [SEQUENCE_WAKE] = {.enter = select_wake, .poll = wake_poll, .restart = true},
     [SEQUENCE_OFF] = {.prepare = enter_shutdown,
                       .enter = select_off,
                       .poll = shutdown_poll,
@@ -70,10 +62,6 @@ static struct {
      * changes the first, and it takes nothing past SEQUENCE_OFF. */
     ServiceSequence running;
     SequencePhase phase;
-    /* SEQUENCE_WAKE alone: its first pass is over, and the passes waited
-     * since. Kept from the factory image, unused. */
-    bool notified;
-    uint8_t wake_delay;
     /* Scheduler passes since the last poll. */
     uint32_t poll_passes;
     /* When the sequence began, in ticks(). */
@@ -188,35 +176,6 @@ static void begin_main_update(void)
     set_power_mode(RADIO_POWER_HIGH_HIGH);
 }
 
-/* Kept from the factory image, unused: nothing starts SEQUENCE_WAKE. */
-static void select_wake(void)
-{
-    set_power_mode(RADIO_POWER_HIGH_HIGH);
-}
-
-/* Kept from the factory image, unused: nothing starts SEQUENCE_WAKE. Asks the
- * part of driver/optional_peripheral.c for its state; the stub there leaves no
- * reply. */
-static bool wake_poll(void)
-{
-    uint8_t request[6];
-    start_frame(request, 8);
-    request[3] = 2;
-    request[4] = 1;
-    uint8_t reply[32];
-    request[5] = wake_checksum(request + 2, 3);
-    wake_exchange(request, sizeof request, reply, 7, 10000);
-    if (!has_sync(reply) || reply[2] != 8)
-        return false;
-    uint8_t length = reply[3];
-    uint16_t total = length + 4;
-    if (!length || total > 7)
-        return false;
-    if (reply[3 + length] != wake_checksum(reply + 2, length + 1))
-        return false;
-    return reply[4] == 0 || reply[4] == 3;
-}
-
 static void set_sequence_mode(ServiceSequence next)
 {
     if (next <= SEQUENCE_OFF)
@@ -228,16 +187,12 @@ void sequence_init(void)
     service.phase = SEQ_IDLE;
     service.running = SEQUENCE_NONE;
     reset_power_poll();
-    service.notified = false;
-    service.wake_delay = 0;
 }
 
 void sequence_begin(ServiceSequence sequence)
 {
     set_sequence_mode(sequence);
     reset_power_poll();
-    service.notified = false;
-    service.wake_delay = 0;
     stop_effects();
     service.phase = SEQ_BEGIN;
 }
@@ -245,8 +200,6 @@ void sequence_begin(ServiceSequence sequence)
 void sequence_end(void)
 {
     service.running = SEQUENCE_NONE;
-    service.notified = false;
-    service.wake_delay = 0;
     service.phase = SEQ_IDLE;
 }
 
@@ -258,29 +211,11 @@ static void restart(void)
     board_reset();
 }
 
-/* The wake sequence lets one pass go by and then WAKE_DELAY_PASSES more
- * before it begins. Says whether it is still waiting. */
-static bool wake_delayed(void)
-{
-    if (!service.notified) {
-        service.notified = true;
-        service.wake_delay = 0;
-        return true;
-    }
-    if (service.wake_delay < WAKE_DELAY_PASSES) {
-        ++service.wake_delay;
-        return true;
-    }
-    return false;
-}
-
 void sequence_update(void)
 {
     const SequenceSteps *sequence = &steps[service.running];
     switch (service.phase) {
         case SEQ_BEGIN:
-            if (service.running == SEQUENCE_WAKE && wake_delayed())
-                break;
             if (sequence->prepare)
                 sequence->prepare();
             if (sequence->enter)
@@ -309,8 +244,6 @@ void sequence_update(void)
 uint8_t sequence_outputs(void)
 {
     switch (service.running) {
-        case SEQUENCE_WAKE:
-            return service.phase == SEQ_BEGIN ? SEQUENCE_RUNS : 0;
         case SEQUENCE_OFF:
             return SEQUENCE_RUNS | SEQUENCE_KEEPS_PROTOCOL;
         case SEQUENCE_RADIO_UPDATE:

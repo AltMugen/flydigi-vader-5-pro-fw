@@ -20,13 +20,12 @@ typedef enum {
 } ServiceRequest;
 
 /* What STAGE_SEQUENCE runs, see service_sequence.h. SEQUENCE_WAIT does nothing
- * until the timeout restarts the controller. Nothing starts SEQUENCE_WAKE. */
+ * until the timeout restarts the controller. */
 typedef enum {
     SEQUENCE_NONE,
     SEQUENCE_WAIT,
     SEQUENCE_RADIO_UPDATE,
     SEQUENCE_MAIN_UPDATE,
-    SEQUENCE_WAKE,
     SEQUENCE_OFF
 } ServiceSequence;
 

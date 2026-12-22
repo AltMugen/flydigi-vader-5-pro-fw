@@ -126,7 +126,7 @@ def check_dispatch(fw):
                            ("set_startup_stage", 2), ("set_startup_stage", 0)):
         fw.call(sym(request), value)
         fw.call(sym("scheduler_step"))
-    assert events == [("sequence", 5), "end", "test", "exit", "normal"]
+    assert events == [("sequence", 4), "end", "test", "exit", "normal"]
     if timed:
         read_timing(fw, BOOT, clear=True)
 

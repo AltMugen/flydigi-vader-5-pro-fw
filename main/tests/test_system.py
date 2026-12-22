@@ -221,7 +221,7 @@ def check_services(fw):
         assert not fw.call(request, value) & 255 and fw.call(stage) == 0
     assert not step()
     # The updates of Main and of the radio chip, the power-off and the wait.
-    for value, sequence in enumerate((3, 2, 5, 1)):
+    for value, sequence in enumerate((3, 2, 4, 1)):
         assert fw.call(request, 0) & 255 == 1 and fw.call(request, value) & 255 == 1
         assert fw.call(stage) == 1 and fw.cpu.mem_read(shown, 1) == b"\1"
         assert step() == [("sequence_begin", sequence)]
