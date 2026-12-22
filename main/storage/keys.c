@@ -24,7 +24,7 @@ static const StorageKey keys[] = {
     {.name = "dev_lit_6", .kind = RECORD_LIGHTING},
     {.name = "dev_lit_7", .kind = RECORD_LIGHTING},
     {.name = "dev_lit_8", .kind = RECORD_LIGHTING},
-    {.name = "fdg_cfg_index", .size = 1, .kind = RECORD_CONFIG},
+    {.name = SLOT_KEY, .size = 1, .kind = RECORD_CONFIG},
     {.name = "dev_aud_0", .size = 32, .kind = RECORD_AUDIO},
     {.name = "dev_aud_1", .size = 32, .kind = RECORD_AUDIO},
     {.name = "dev_aud_2", .size = 32, .kind = RECORD_AUDIO},

@@ -1,13 +1,19 @@
 /* EasyFlash board interface. Settings occupy the last 128 KiB of bank 2. */
 #include "storage/port.h"
+#include "storage/keys.h"
 #include "driver/flash.h"
 #include "driver/irq.h"
 #include <stm32f10x_iwdg.h>
 #include <stdbool.h>
 
-/* The release passes a non-null pointer with zero entries to ef_env_init. */
-static const ef_env default_settings[1] = {0};
-static const size_t default_setting_count = 0;
+/* What EasyFlash writes after it has formatted an area without one valid
+ * sector. With an empty list it stops for good there, before the watchdog
+ * runs. So the list has one entry, the slot, with the value it has when it is
+ * not stored. */
+static const uint8_t first_slot = 0;
+static const ef_env default_settings[] = {
+    {.key = SLOT_KEY, .value = (void *)&first_slot, .value_len = sizeof(first_slot)},
+};
 
 /* The F5 starts with the backup slot and resets this pointer after ENV init. */
 uint32_t backup_start = 0x08090000;
@@ -21,7 +27,7 @@ EfErrCode ef_iap_init(void)
 EfErrCode ef_port_init(const ef_env **defaults, size_t *count)
 {
     *defaults = default_settings;
-    *count = default_setting_count;
+    *count = sizeof(default_settings) / sizeof(*default_settings);
     return EF_NO_ERR;
 }
 

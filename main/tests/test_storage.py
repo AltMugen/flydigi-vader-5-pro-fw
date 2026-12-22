@@ -7,7 +7,7 @@ from pathlib import Path
 
 from test_command import BUFFER, Firmware
 from elf import field, sym
-from preempt import Preempted
+from preempt import Flash, Preempted
 
 SEAL = sym("seal_mapping")
 ACTIVE, DIRTY, SLOT, SIZE = sym("cache_active"), sym("cache_dirty"), sym("cache_slot"), sym("cache_size")
@@ -227,6 +227,44 @@ def check_port(elf):
     print("Settings flash: USB is off for one page or word and back on every way out, passed")
 
 
+def check_blank_area(elf):
+    """Boot with a settings area that has no valid sector: it gets formatted,
+    boot goes on and settings can be stored. The next boot keeps them."""
+    start, size, limit = 0x080e0000, 0x20000, 20_000_000
+    slot, mode = 21, 30
+
+    def boot(area):
+        fw = Preempted(elf)
+        fw.cpu.mem_map(start, size)
+        fw.cpu.mem_map(0x40003000, 0x1000)  # the watchdog
+        flash = Flash(fw, ((start, size),))
+        fw.cpu.mem_write(start, area)
+        fw.call(sym("storage_init"), limit=limit)
+        return fw, flash
+
+    def stored(fw, index):
+        fw.cpu.mem_write(BUFFER, b"?")
+        count = fw.call(sym("read_blob"), index, BUFFER, 1, limit=limit)
+        return bytes(fw.cpu.mem_read(BUFFER, count))
+
+    areas = {"erased": b"\xff" * size, "zeroed": bytes(size),
+             "random": random.Random(1).randbytes(size)}
+    for name, area in areas.items():
+        fw, flash = boot(area)
+        assert flash.erased >= size // flash.PAGE, name
+        # The one setting EasyFlash is given has its default value.
+        assert stored(fw, slot) == b"\0" and stored(fw, mode) == b"", name
+        for index, value in ((slot, b"\2"), (mode, b"\1")):
+            fw.cpu.mem_write(BUFFER, value)
+            assert fw.call(sym("write_blob"), index, BUFFER, 1, limit=limit) == 1, name
+        assert not flash.trouble, (name, flash.trouble)
+
+        fw, flash = boot(bytes(fw.cpu.mem_read(start, size)))
+        assert not flash.erased, name
+        assert stored(fw, slot) == b"\2" and stored(fw, mode) == b"\1", name
+    print("Boot with an erased, a zeroed and a random settings area passed")
+
+
 def check_conversion(fw):
     convert = sym("convert_mapping")
     output, written = BUFFER + 1024, BUFFER + 2048
@@ -359,5 +397,6 @@ if __name__ == "__main__":
     check_envelope(firmware)
     check_cache(firmware)
     check_port(elf)
+    check_blank_area(elf)
     check_conversion(Firmware(elf))
     check_snapshots(firmware)

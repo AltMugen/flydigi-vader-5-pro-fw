@@ -22,6 +22,7 @@ typedef struct {
 #define FACTORY_STICK_KEY "fdg_stick_cal_factory"
 #define IMU_KEY           "fdg_imu_cal"
 #define DEVICE_ID_KEY     "f5.device_id_for_ip"
+#define SLOT_KEY          "fdg_cfg_index"
 #define MODE_KEY          "sys.mode"
 #define GLOBAL_KEY        "sys.gcfg"
 

@@ -190,14 +190,6 @@ once. What is known to remain:
 - Where this firmware answers differently from the factory image on purpose,
   [divergences.md](tests/diff/divergences.md) says what and why.
 
-One defect is known and not fixed. It follows from the code and has not been
-tried on a controller:
-
-- If no sector of the settings area in flash is valid, EasyFlash formats the
-  area and asks for a default setting. [port.c](storage/port.c) gives it none,
-  as the factory image does, and it stops in an endless loop before the
-  watchdog runs, so the controller hangs until its power is cut.
-
 These are the conventions:
 
 1. **One `.c`, one `.h` of the same name.** A header declares only what its

@@ -226,6 +226,8 @@ class Preempted(Firmware):
 
         self._enter(function, args)
         hook = self.cpu.hook_add(uc.UC_HOOK_CODE, entered, begin=inner, end=inner)
+        # unicorn hooks only the code it translates from now on.
+        self.cpu.ctl_remove_cache(inner, inner + 2)
         self.cpu.emu_start(function | 1, END, count=limit)
         self.cpu.hook_del(hook)
         if self.cpu.reg_read(UC_ARM_REG_PC) == END:

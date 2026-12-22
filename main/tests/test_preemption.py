@@ -521,9 +521,7 @@ def settings_records(fw):
         assert fw.call(sym("read_blob"), index, BUFFER, size, limit=limit) == size
         return bytes(cpu.mem_read(BUFFER, size))
 
-    # Every sector of the blank flash gets formatted. EasyFlash then writes the
-    # default settings again and stops for good when there are none, as here.
-    fw.stub(sym("ef_env_set_default"), lambda: 0, 0)
+    # Every sector of the blank flash gets formatted.
     fw.call(sym("storage_init"), limit=limit)
     assert save(neighbour, other)
     for i in itertools.count():
