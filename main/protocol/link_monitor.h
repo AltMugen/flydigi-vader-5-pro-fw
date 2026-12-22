@@ -18,16 +18,6 @@ typedef enum {
     MONITOR_PERIODIC_100MS
 } MonitorMode;
 
-/* What monitor_error() counts. This firmware reports only
- * MONITOR_ERROR_EXCHANGE. What the factory image meant by the other three
- * codes is not known. */
-typedef enum {
-    MONITOR_ERROR_1 = 1,
-    MONITOR_ERROR_EXCHANGE = 2, /* an exchange with the display board failed */
-    MONITOR_ERROR_3 = 3,
-    MONITOR_ERROR_5 = 5
-} MonitorError;
-
 /* MonitorReport.flags */
 enum { MONITOR_FLAG_ENABLED = 1, MONITOR_FLAG_PERIODIC = 2 };
 
@@ -51,8 +41,8 @@ void monitor_update(uint32_t time);
 /* A channel past MONITOR_CHANNELS is ignored. */
 void monitor_sent(MonitorChannel channel);
 void monitor_received(MonitorChannel channel);
-/* A value that is no MonitorError is not counted. */
-void monitor_error(MonitorChannel channel, MonitorError error);
+/* An exchange failed. */
+void monitor_error(MonitorChannel channel);
 const MonitorReport *monitor_report(void);
 
 #endif

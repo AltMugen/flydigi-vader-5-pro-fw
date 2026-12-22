@@ -161,7 +161,7 @@ def check_poll(fw):
     fw.stub(sym("display_invalidate"), lambda: events.append("invalidate"), 0)
     fw.stub(sym("monitor_sent"), lambda port: events.append(("tx", port)), 1)
     fw.stub(sym("monitor_received"), lambda port: events.append(("rx", port)), 1)
-    fw.stub(sym("monitor_error"), lambda port, err: events.append((err, port)), 2)
+    fw.stub(sym("monitor_error"), lambda port: events.append(("error", port)), 1)
     for mode, transport, companion, slow in ((1, 1, 2, 0), (1, 1, 1, 1), (2, 0, 1, 0),
                                              (2, 1, 2, 1), (3, 0, 2, 1)):
         fw.cpu.mem_write(PACKET, status(mode=mode, transport=transport, link=1))
@@ -170,7 +170,7 @@ def check_poll(fw):
             fw.cpu.mem_write(BUFFER, b"!" * 8)
             assert fw.call(sym("poll_board"), BUFFER) == ok
             # After a failure the display is sent again.
-            assert events == [("tx", 0)] + ([("rx", 0)] if ok else [(2, 0), "invalidate"])
+            assert events == [("tx", 0)] + ([("rx", 0)] if ok else [("error", 0), "invalidate"])
             wake = bytes([7, 1, 5, 6, 1, 2, 3, 4]) if ok else b"!" * 8
             assert fw.cpu.mem_read(BUFFER, 8) == wake
     print("Board polling speed, wake data, counters and failure invalidation passed")
@@ -307,7 +307,7 @@ def check_lights(fw):
     fw.stub(sym("board_exchange"), transfer, 3)
     fw.stub(sym("monitor_sent"), lambda port: calls.append("tx"), 1)
     fw.stub(sym("monitor_received"), lambda port: calls.append("rx"), 1)
-    fw.stub(sym("monitor_error"), lambda port, err: calls.append(err), 2)
+    fw.stub(sym("monitor_error"), lambda port: calls.append("error"), 1)
     for mode, flags, power in ((1, 0, 0), (2, 1, 0), (3, 0, 1), (4, 0, 0)):
         enabled = mode in (1, 2, 3)
         feedback = report[8:] if enabled and not flags and not power else b"\0\0"
@@ -317,7 +317,7 @@ def check_lights(fw):
             calls.clear()
             fw.call(sym("display_poll"), PACKET)
             # The failed send consumes the outgoing report. The next poll only reads.
-            assert calls == ["display", "tx", None if ok else pending] + (["rx"] if ok else [2, "invalidate"])
+            assert calls == ["display", "tx", None if ok else pending] + (["rx"] if ok else ["error", "invalidate"])
             state = report[1:8] + b"\1\1" + feedback if ok else b"!" * 8 + bytes(3)
             assert fw.cpu.mem_read(PACKET, output + 25) == state + bytes([enabled]) + pending + b"\0"
     calls.clear()

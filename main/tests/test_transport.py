@@ -378,8 +378,8 @@ def check_monitor(fw):
         for channel in range(4):
             fw.call(sym("monitor_sent"), channel)
             fw.call(sym("monitor_received"), channel)
-            for error in range(7):
-                fw.call(sym("monitor_error"), channel, error)
+            for _ in range(4):
+                fw.call(sym("monitor_error"), channel)
         addr = fw.call(sym("monitor_report"))
         expected = (1, 1, 4) if mode else (0, 0, 0)
         for i in range(3):
@@ -400,7 +400,7 @@ def check_monitor(fw):
         for _ in range(expected[4]):
             fw.call(sym("monitor_received"), 1)
         for _ in range(expected[5]):
-            fw.call(sym("monitor_error"), 1, 1)
+            fw.call(sym("monitor_error"), 1)
         now = (start + second * 1000) & 0xffffffff
         fw.call(sym("monitor_update"), now - 1)
         addr = fw.call(sym("monitor_report"))

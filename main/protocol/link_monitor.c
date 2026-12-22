@@ -5,12 +5,8 @@
 /* The rates are counted over this long. */
 enum { UPDATE_PERIOD_MS = 1000 };
 
-/* The counter of each MonitorError within Channel.errors. */
-enum { SLOT_ERROR_1, SLOT_ERROR_EXCHANGE, SLOT_ERROR_3, SLOT_ERROR_5, ERROR_SLOTS };
-
 typedef struct {
-    uint32_t sent, received;
-    uint32_t errors[ERROR_SLOTS];
+    uint32_t sent, received, errors;
     uint32_t sent_rate, received_rate, error_rate;
     float success_percent;
     uint32_t peak, average;
@@ -62,12 +58,6 @@ static uint32_t sent_count(const volatile Channel *c)
     return c->sent;
 }
 
-static uint32_t error_count(const Channel *c)
-{
-    return c->errors[SLOT_ERROR_1] + c->errors[SLOT_ERROR_EXCHANGE] + c->errors[SLOT_ERROR_3] +
-           c->errors[SLOT_ERROR_5];
-}
-
 static void update_channel(Channel *c)
 {
     uint32_t received = c->received;
@@ -75,7 +65,7 @@ static void update_channel(Channel *c)
 
     c->sent_rate = sent - c->last_sent;
     c->received_rate = received - c->last_received;
-    uint32_t failed = error_count(c);
+    uint32_t failed = c->errors;
     c->error_rate = failed - c->last_errors;
 
     if (c->sent_rate > c->peak)
@@ -120,28 +110,10 @@ void monitor_received(MonitorChannel channel)
         ++monitor.counters.channels[channel].received;
 }
 
-void monitor_error(MonitorChannel channel, MonitorError error)
+void monitor_error(MonitorChannel channel)
 {
-    if (!monitor.counters.enabled || channel >= MONITOR_CHANNELS)
-        return;
-
-    Channel *c = &monitor.counters.channels[channel];
-    switch (error) {
-        case MONITOR_ERROR_1:
-            ++c->errors[SLOT_ERROR_1];
-            break;
-        case MONITOR_ERROR_EXCHANGE:
-            ++c->errors[SLOT_ERROR_EXCHANGE];
-            break;
-        case MONITOR_ERROR_3:
-            ++c->errors[SLOT_ERROR_3];
-            break;
-        case MONITOR_ERROR_5:
-            ++c->errors[SLOT_ERROR_5];
-            break;
-        default:
-            break;
-    }
+    if (monitor.counters.enabled && channel < MONITOR_CHANNELS)
+        ++monitor.counters.channels[channel].errors;
 }
 
 const MonitorReport *monitor_report(void)
@@ -151,7 +123,7 @@ const MonitorReport *monitor_report(void)
         ChannelReport *out = &monitor.report.channels[i];
         out->sent = c->sent;
         out->received = c->received;
-        out->errors = error_count(c);
+        out->errors = c->errors;
         out->sent_rate = c->sent_rate;
         out->received_rate = c->received_rate;
         out->error_rate = c->error_rate;

@@ -58,7 +58,7 @@ static bool exchange(const CompanionOutput *output, BoardReport *report)
 {
     monitor_sent(MONITOR_DISPLAY);
     if (!board_exchange(output, report, slow_receive())) {
-        monitor_error(MONITOR_DISPLAY, MONITOR_ERROR_EXCHANGE);
+        monitor_error(MONITOR_DISPLAY);
         display_invalidate();
         return false;
     }
@@ -173,7 +173,7 @@ static bool take_output(Inputs *inputs, CompanionOutput *output)
 static void finish_upload(bool ok)
 {
     if (!ok) {
-        monitor_error(MONITOR_DISPLAY, MONITOR_ERROR_EXCHANGE);
+        monitor_error(MONITOR_DISPLAY);
     } else {
         monitor_sent(MONITOR_DISPLAY);
         monitor_received(MONITOR_DISPLAY);
