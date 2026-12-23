@@ -14,6 +14,7 @@ extern u8 stick_resolution;
 extern u16 report_timeout;
 
 void decay(void);
+void service_vibration(void);
 void stage_dinput(const Report *p);
 void stage_ee(const Report *packet);
 void clear_pending(void);

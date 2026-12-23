@@ -9,5 +9,6 @@ void queue_output(u8 enabled);
 u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2);
 void service_repeat(void);
 void reset_feedback(void);
+void cancel_legacy_rumble(void);
 
 #endif

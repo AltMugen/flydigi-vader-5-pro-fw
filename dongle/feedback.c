@@ -91,6 +91,24 @@ static int replace_queued_rumble(void)
     return replaced;
 }
 
+/* A native four-channel request supersedes legacy repeat state and queued
+ * BA reports. No old BA is allowed to switch Main back to mirrored mode. */
+void cancel_legacy_rumble(void)
+{
+    u8 irq = irq_disable();
+    remaining_repeats = rumble_counter = 0;
+    for (u8 i = 0; i < queue_size(&radio_tx_queue);) {
+        if (!item_output(i)) {
+            ++i;
+            continue;
+        }
+        if (!i)
+            invalidate_queued_reply();
+        queue_remove_at(&radio_tx_queue, i);
+    }
+    irq_restore(irq);
+}
+
 static inline u8 cache_rumble(void)
 {
     const RumbleCommand *cmd = &output_data.rumble;
@@ -133,6 +151,8 @@ u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
 void usb_changed(UsbStatus status)
 {
     /* A suspended or detached host cannot send its final zero report. */
+    if (status != USB_ACTIVE)
+        stop_v2_output();
     if (status != USB_ACTIVE && remaining_repeats &&
         (repeat_data.rumble.low_frequency || repeat_data.rumble.high_frequency))
         queue_output(rumble(0, 0, 0, 0, 0));

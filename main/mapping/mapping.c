@@ -226,20 +226,34 @@ RAM_CODE void mapping_update(uint16_t elapsed, const CompanionInput *companion, 
                              Controls *controls)
 {
     mapping_drain();
-    if (!mapping.loaded)
+    if (!mapping.loaded) {
+        if (feedback->direct_triggers)
+            controls->mapped.status[0] = controls->mapped.status[1] = 0;
         return;
+    }
     FeedbackSources sources = {feedback->left, feedback->right, companion->feedback.left,
                                companion->feedback.right, companion->feedback_enabled};
     ChosenFeedback chosen;
     select_feedback(&sources, &chosen);
     controls->left = chosen.left;
     controls->right = chosen.right;
-    controls->local_left = chosen.local_left;
-    controls->local_right = chosen.local_right;
+    /* The existing XMUL local feedback curves are the trigger strength
+     * curves. For V2 evaluate them from the independent game levels. */
+    if (companion->feedback_enabled)
+        feedback->direct_triggers = false;
+    controls->local_left = feedback->direct_triggers ? feedback->lt : chosen.local_left;
+    controls->local_right = feedback->direct_triggers ? feedback->rt : chosen.local_right;
     feedback->active = chosen.active;
     mapping_apply(controls, elapsed);
     if (!chosen.left)
         controls->mapped.left = 0;
     if (!chosen.right)
         controls->mapped.right = 0;
+    if (feedback->direct_triggers) {
+        /* A curve with a nonzero intercept must not turn a zero request on. */
+        if (!feedback->lt)
+            controls->mapped.status[0] = 0;
+        if (!feedback->rt)
+            controls->mapped.status[1] = 0;
+    }
 }

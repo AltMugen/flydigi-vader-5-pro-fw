@@ -11,6 +11,7 @@
 #include <stddef.h>
 
 enum {
+    V2_HOLD_MS = 2250,       /* SDL refreshes every 2 seconds; finite lost-stop guard */
     HOLD_TICKS = 100,        /* how long a rumble level lasts without a new request */
     STARTUP_DELAY_MS = 1500, /* no rumble this soon after power-on */
     TRACED_RUMBLE = 64,      /* every 64th rumble request is traced */
@@ -20,7 +21,7 @@ enum {
 /* The payload of CMD_VIBRATION. */
 typedef struct {
     uint8_t left, right;
-    uint8_t unknown[2]; /* only traced */
+    uint8_t lt, rt;
 } VibrationRequest;
 
 /* The whole CMD_XINPUT_RUMBLE frame. */
@@ -45,7 +46,9 @@ static struct {
     /* The inputs of the tick that rumble_update() last saw. A new level is
      * written into them at once. */
     Inputs *inputs;
-    uint8_t left, right;
+    uint8_t left, right, lt, rt;
+    bool direct;
+    uint32_t v2_start;
     /* Ticks until the levels fall back to 0. */
     uint16_t hold;
     /* The next non-zero rumble request is traced. Set by a request of all
@@ -57,28 +60,46 @@ static struct {
     uint16_t timed_requests;
 } rumble = {.trace_next = true};
 
+static void copy_levels(Inputs *inputs)
+{
+    if (!inputs)
+        return;
+    inputs->feedback.left = rumble.left;
+    inputs->feedback.right = rumble.right;
+    inputs->feedback.lt = rumble.lt;
+    inputs->feedback.rt = rumble.rt;
+    inputs->feedback.direct_triggers = rumble.direct;
+}
+
 void clear_output(void)
 {
     rumble.hold = 0;
-    rumble.left = 0;
-    rumble.right = 0;
-    if (rumble.inputs) {
-        rumble.inputs->feedback.left = 0;
-        rumble.inputs->feedback.right = 0;
-    }
+    rumble.left = rumble.right = rumble.lt = rumble.rt = 0;
+    /* Retain V2 selection while silent: the curve must not turn zero into
+     * a mirrored effect. A subsequent BA explicitly chooses legacy. */
+    copy_levels(rumble.inputs);
 }
 
-static void set_levels(uint8_t left, uint8_t right)
+static void request_levels(uint8_t left, uint8_t right, uint8_t lt, uint8_t rt, bool direct)
 {
-    if ((left || right) && ticks() < STARTUP_DELAY_MS)
+    if (power_state() == DEVICE_STANDBY || !device_status()->active) {
+        clear_output();
         return;
-    rumble.hold = HOLD_TICKS;
+    }
+    if ((left || right || lt || rt) && ticks() < STARTUP_DELAY_MS)
+        return;
     rumble.left = left;
     rumble.right = right;
-    if (rumble.inputs) {
-        rumble.inputs->feedback.left = left;
-        rumble.inputs->feedback.right = right;
+    rumble.lt = lt;
+    rumble.rt = rt;
+    rumble.direct = direct;
+    if (direct) {
+        rumble.v2_start = ticks();
+        rumble.hold = 0;
+    } else {
+        rumble.hold = HOLD_TICKS;
     }
+    copy_levels(rumble.inputs);
 }
 
 RAM_CODE void rumble_update(Inputs *inputs)
@@ -86,27 +107,21 @@ RAM_CODE void rumble_update(Inputs *inputs)
     rumble.inputs = inputs;
     if (!device_status()->active || power_state() == DEVICE_STANDBY)
         clear_output();
-    if (rumble.hold && !--rumble.hold) {
+    if (rumble.direct) {
+        if ((rumble.left || rumble.right || rumble.lt || rumble.rt) &&
+            (uint32_t)(ticks() - rumble.v2_start) >= V2_HOLD_MS)
+            clear_output();
+    } else if (rumble.hold && !--rumble.hold) {
         rumble.left = 0;
         rumble.right = 0;
     }
-    inputs->feedback.left = rumble.left;
-    inputs->feedback.right = rumble.right;
-}
-
-static void request_levels(uint8_t left, uint8_t right)
-{
-    if (power_state() == DEVICE_STANDBY || !device_status()->active) {
-        clear_output();
-        return;
-    }
-    set_levels(left, right);
+    copy_levels(inputs);
 }
 
 void apply_rumble(const uint8_t *frame)
 {
     const RumbleFrame *rumble_frame = (const RumbleFrame *)frame;
-    request_levels(rumble_frame->low_frequency, rumble_frame->high_frequency);
+    request_levels(rumble_frame->low_frequency, rumble_frame->high_frequency, 0, 0, false);
 }
 
 int set_rumble(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
@@ -114,15 +129,16 @@ int set_rumble(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
     const VibrationRequest *request = (const VibrationRequest *)data;
     if (size < sizeof *request)
         return 0;
-    request_levels(request->left, request->right);
-    if (!(request->left | request->right | request->unknown[0] | request->unknown[1])) {
+    bool direct = size == sizeof *request;
+    request_levels(request->left, request->right, direct ? request->lt : 0,
+                   direct ? request->rt : 0, direct);
+    if (!(request->left | request->right | request->lt | request->rt)) {
         rumble.trace_next = true;
         rumble.requests = 0;
     } else if (rumble.trace_next || ++rumble.requests >= TRACED_RUMBLE) {
         rumble.requests = 0;
         rumble.trace_next = false;
-        trace_log("M12 %u,%u,%u,%u", request->left, request->right, request->unknown[0],
-                  request->unknown[1]);
+        trace_log("M12 %u,%u,%u,%u", request->left, request->right, request->lt, request->rt);
     }
     return 0;
 }

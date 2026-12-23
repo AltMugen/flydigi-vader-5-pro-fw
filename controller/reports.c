@@ -1,11 +1,13 @@
 /* EE/EF report caches and host output reports. */
 #include <string.h>
 #include "driver.h"
+#include "irq.h"
 #include "reports.h"
 #include "host.h"
 #include "main_mcu.h"
 #include "usb_device.h"
 #include "test_mode.h"
+#include "settings.h"
 
 static union {
     u8 bytes[REPORT_SIZE];
@@ -83,6 +85,48 @@ void report_version(void)
     send_controller((const u8 *)&reply, sizeof reply);
 }
 
+/* V2 is a latest-state command, not a stream. Three sends in a bounded
+ * window protect a final zero without replaying it indefinitely. */
+enum { V2_REPEATS = 3, V2_RETRY_US = 4000, V2_WINDOW_US = 30000 };
+static Report v2_report;
+static u32 v2_start, v2_last;
+static u8 v2_remaining, v2_active;
+
+static void remember_v2(const Report *report)
+{
+    v2_report = *report;
+    v2_start = clock_time();
+    v2_last = v2_start - V2_RETRY_US * (SYSTEM_CLOCK_HZ / 1000000);
+    v2_remaining = V2_REPEATS;
+    v2_active = 1;
+    app_config.output_repeats = 0;
+}
+
+void service_vibration(void)
+{
+    if (desktop_active != PATH_DIRECT_USB) {
+        v2_remaining = v2_active = 0;
+        return;
+    }
+    if (v2_active && (!reg_usb_host_conn || (reg_irq_src & FLD_IRQ_USB_PWDN_EN)) &&
+        (v2_report.bytes[4] || v2_report.bytes[5] ||
+         v2_report.bytes[6] || v2_report.bytes[7])) {
+        memset(v2_report.bytes + 4, 0, 4);
+        v2_report.checksum = report_checksum(v2_report.bytes);
+        remember_v2(&v2_report);
+    }
+    if (v2_remaining && clock_time_exceed(v2_start, V2_WINDOW_US))
+        v2_remaining = 0;
+    u8 irq = irq_disable();
+    if (v2_remaining && clock_time_exceed(v2_last, V2_RETRY_US - 1) &&
+        uart_reply_ready()) {
+        uart_reply(v2_report.bytes);
+        v2_last = clock_time();
+        --v2_remaining;
+    }
+    irq_restore(irq);
+}
+
 void handle_output(const u8 *src, u32 len)
 {
     u8 n = len;
@@ -96,6 +140,7 @@ void handle_output(const u8 *src, u32 len)
         report->sync[1] = SYNC_SECOND;
         report->command = CMD_XINPUT_RUMBLE;
         report->checksum = report_checksum(p);
+        v2_remaining = v2_active = 0;
         remember_output(report, REPORT_SIZE);
         uart_reply(p);
     } else if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
@@ -105,7 +150,10 @@ void handle_output(const u8 *src, u32 len)
             report_version();
         } else {
             report->checksum = report_checksum(p);
-            uart_reply(p);
+            if (report->command == CMD_VIBRATION && n >= 8 && p[3] == 6)
+                remember_v2(report);
+            else
+                uart_reply(p);
         }
     } else if (p[0] == 0xaa && p[1] == 0xab && p[2] == 17) {
         send_controller(p, REPORT_SIZE);

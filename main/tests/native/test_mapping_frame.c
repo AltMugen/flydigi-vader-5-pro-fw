@@ -197,7 +197,7 @@ static void check_feedback(void)
     for (unsigned i = 0; i < 8; ++i) {
         uint8_t left = levels[i / 2][0], right = levels[i / 2][1];
         bool remote = i % 2;
-        Feedback feedback = {left, right, 0xcc};
+        Feedback feedback = {.left = left, .right = right, .active = 0xcc};
         CompanionInput companion = {.feedback = {right, left}, .feedback_enabled = remote};
         mapping_update(1, &companion, &feedback, &controls);
         uint8_t a = remote ? right : left, b = remote ? left : right;
@@ -207,7 +207,24 @@ static void check_feedback(void)
         assert(seen.left == a && seen.right == b);
         assert(controls.mapped.left == (a ? 0x23 : 0) && controls.mapped.right == (b ? 0x42 : 0));
     }
-    puts("Local and companion feedback selection, including independent mute, passed");
+    /* Independent commands reach the existing trigger curves even when the
+     * grip is zero. A zero input remains silent despite an intercept. */
+    answer = (FrameResult){.extra.feedback = {11, 22, 33, 44}};
+    Feedback direct = {.left = 5, .right = 6, .lt = 0, .rt = 180, .direct_triggers = true};
+    CompanionInput companion = {0};
+    mapping_update(1, &companion, &direct, &controls);
+    assert(seen.local_left == 0 && seen.local_right == 180);
+    assert(controls.mapped.status[0] == 0 && controls.mapped.status[1] == 44);
+    assert(controls.mapped.left == 11 && controls.mapped.right == 22);
+    direct.lt = 90;
+    direct.rt = 0;
+    mapping_update(1, &companion, &direct, &controls);
+    assert(seen.local_left == 90 && seen.local_right == 0);
+    assert(controls.mapped.status[0] == 33 && controls.mapped.status[1] == 0);
+    companion.feedback_enabled = 1;
+    mapping_update(1, &companion, &direct, &controls);
+    assert(!direct.direct_triggers && !seen.local_left && !seen.local_right);
+    puts("Local, companion and V2 feedback selection including independent mute passed");
 }
 
 int main(void)

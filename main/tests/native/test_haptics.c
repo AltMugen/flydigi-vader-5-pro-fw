@@ -308,6 +308,30 @@ static void check_trigger_duty(void)
     }
 }
 
+static void check_direct_duty(void)
+{
+    const uint8_t wave[] = {0, GAIN_UNITY, 255};
+    const uint8_t rest[SIDES] = {0, 0}, levels[SIDES] = {200, 80};
+    uint8_t out[SIDES][STEP_SAMPLES];
+    set_channel_mode(HAPTIC_BOTH, TRIGGER_WAVE, wave, sizeof wave);
+    triggers_update_direct(rest, rest, true, out);
+    for (unsigned i = 0; i < 5; i++)
+        triggers_update_direct(levels, rest, true, out);
+    assert(trigger_duty_now[LEFT] == 92 && trigger_duty_now[RIGHT] == 37);
+    const uint8_t only_right[SIDES] = {0, 80};
+    triggers_update_direct(only_right, rest, true, out);
+    assert(trigger_duty_now[LEFT] == 0 && trigger_duty_now[RIGHT] == 37);
+    set_channel_mode(HAPTIC_RIGHT, TRIGGER_OFF, NULL, 0);
+    triggers_update_direct(only_right, rest, true, out);
+    assert(out[RIGHT][0] == SAMPLE_CENTER);
+    set_channel_mode(HAPTIC_BOTH, TRIGGER_WAVE, wave, sizeof wave);
+    triggers_update_direct(rest, rest, true, out);
+    assert(!trigger_duty_now[LEFT] && !trigger_duty_now[RIGHT]);
+    /* The original travel gate remains on BA. */
+    triggers_update(levels, rest, out);
+    assert(!trigger_duty_now[LEFT] && !trigger_duty_now[RIGHT]);
+}
+
 int main(void)
 {
     uint16_t size = 0;
@@ -324,6 +348,7 @@ int main(void)
     check_inactive();
     check_grip_levels();
     check_trigger_duty();
+    check_direct_duty();
     puts("Host rumble, pulses, the long cue, a missing host, the grip levels and the trigger "
          "duty passed");
     return 0;

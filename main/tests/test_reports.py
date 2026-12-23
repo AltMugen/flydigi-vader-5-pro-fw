@@ -321,6 +321,64 @@ def check_controller(fw):
         fw.call(sym("apply_rumble"), PACKET)
         fw.call(sym("protocol_update"), BUFFER)
         assert cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2) == bytes(2)
+    cpu.mem_write(state, status(active=1, power=0))
+    power, now = 0, 2000
+    # Dispatch exactly the SDL length-six 0x12 frame.
+    request = bytearray(32)
+    request[:8] = bytes((0x5a, 0xa5, 0x12, 6, 11, 22, 33, 44))
+    request[31] = sum(request[2:31]) & 255
+    cpu.mem_write(PACKET, bytes(request))
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    def levels():
+        return (bytes(cpu.mem_read(BUFFER + field("Inputs.feedback.left"), 2)),
+                bytes(cpu.mem_read(BUFFER + field("Inputs.feedback.lt"), 3)))
+    assert levels() == (bytes((11, 22)), bytes((33, 44, 1))), levels()
+    now = 4249
+    fw.call(sym("protocol_update"), BUFFER)
+    assert levels() == (bytes((11, 22)), bytes((33, 44, 1))), levels()
+    now = 4250
+    fw.call(sym("protocol_update"), BUFFER)
+    assert levels() == (bytes(2), bytes((0, 0, 1)))
+    now = 5000
+    cpu.mem_write(PACKET, bytes(request))
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    request[4:8] = bytes((11, 22, 0, 44))
+    request[31] = sum(request[2:31]) & 255
+    cpu.mem_write(PACKET, bytes(request))
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    assert levels() == (bytes((11, 22)), bytes((0, 44, 1)))
+    request[4:8] = bytes(4)
+    request[31] = sum(request[2:31]) & 255
+    cpu.mem_write(PACKET, bytes(request))
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    assert levels() == (bytes(2), bytes((0, 0, 1)))
+    cpu.mem_write(PACKET, bytes(3) + b"\5\6")
+    fw.call(sym("apply_rumble"), PACKET)
+    assert levels() == (bytes((5, 6)), bytes(3))
+    # A two-second refresh extends only V2 and works across wrap.
+    now = 0xfffff000
+    request[4:8] = bytes((0, 0, 255, 1))
+    request[31] = sum(request[2:31]) & 255
+    cpu.mem_write(PACKET, bytes(request))
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    now = (now + 2000) & 0xffffffff
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    now = (now + 2249) & 0xffffffff
+    fw.call(sym("protocol_update"), BUFFER)
+    assert levels() == (bytes(2), bytes((255, 1, 1)))
+    now = (now + 1) & 0xffffffff
+    fw.call(sym("protocol_update"), BUFFER)
+    assert levels() == (bytes(2), bytes((0, 0, 1)))
+    # An inactive device or an explicit output clear silences all four.
+    now = 20000
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    assert levels() == (bytes(2), bytes((255, 1, 1)))
+    fw.call(sym("clear_output"))
+    assert levels() == (bytes(2), bytes((0, 0, 1)))
+    fw.call(sym("dispatch_command"), PACKET, BUFFER + 2048)
+    cpu.mem_write(state, status(active=0))
+    fw.call(sym("protocol_update"), BUFFER)
+    assert levels() == (bytes(2), bytes((0, 0, 1)))
     print("Frame priority, queue limits, idle notices and feedback timeout passed")
 
 

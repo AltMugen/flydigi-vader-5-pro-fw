@@ -13,7 +13,8 @@
 enum {
     STEPS_AHEAD = 3,     /* the steps queued in advance when a waveform starts */
     DUTY_BOOST = 100,    /* added to a duty while a channel starts */
-    DUTY_BOOST_STEPS = 3 /* the steps a channel takes the boost for */
+    DUTY_BOOST_STEPS = 3, /* the steps a channel takes the boost for */
+    V2_STEADY_MAX = 117 /* same steady maximum as legacy duty */
 };
 
 /* A duty channel's start-up boost, for each side. filter_duty() keeps it. */
@@ -63,13 +64,16 @@ static uint8_t filter_duty(Side side, uint8_t level)
 /* Drives the sides that play a duty, and reports the duty in place of their
  * samples. */
 static void drive_duties(const bool on[SIDES], const uint8_t level[SIDES],
-                         const uint8_t travel[SIDES], uint8_t out[SIDES][STEP_SAMPLES])
+                         const uint8_t travel[SIDES], bool direct, uint8_t out[SIDES][STEP_SAMPLES])
 {
     for (Side side = LEFT; side < SIDES; ++side) {
         if (!on[side])
             continue;
-        uint8_t value =
+        uint8_t value = direct ? (level[side] * V2_STEADY_MAX + 254) / 255 :
             trigger_duty(side, level[LEFT], level[RIGHT], travel[side], trigger_threshold(side));
+        /* Preserve the legacy start boost. V2 duty is proportional and an
+         * exact zero never gains a boost. The physical motor may need a
+         * minimum duty to start; this requires measurement. */
         value = filter_duty(side, value);
         drive_trigger(side, value);
         memset(out[side], value, STEP_SAMPLES);
@@ -140,8 +144,8 @@ static void queue_ahead(const TriggerStep *step, const uint8_t travel[SIDES])
     }
 }
 
-RAM_CODE void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
-                              uint8_t out[SIDES][STEP_SAMPLES])
+RAM_CODE void triggers_update_direct(const uint8_t level[SIDES], const uint8_t travel[SIDES],
+                                     bool direct, uint8_t out[SIDES][STEP_SAMPLES])
 {
     const TriggerStep step = plan_step(travel);
     /* Stream packets supply their own samples. The players go on without being
@@ -164,7 +168,24 @@ RAM_CODE void triggers_update(const uint8_t level[SIDES], const uint8_t travel[S
         if (started)
             queue_ahead(&step, travel);
     }
-    drive_duties(step.duty, level, travel, out);
+    drive_duties(step.duty, level, travel, direct, out);
+    /* A stream on the opposite side must not keep an OFF motor's last PWM. */
+    if (streaming)
+        for (Side side = LEFT; side < SIDES; ++side)
+            if (trigger_mode(side) == TRIGGER_OFF)
+                drive_trigger(side, 0);
+}
+
+void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES],
+                     uint8_t out[SIDES][STEP_SAMPLES])
+{
+    triggers_update_direct(level, travel, false, out);
+}
+
+void triggers_silence(void)
+{
+    memset(&duty, 0, sizeof duty);
+    stop_triggers();
 }
 
 void triggers_write(const uint8_t *left, const uint8_t *right, uint32_t count)

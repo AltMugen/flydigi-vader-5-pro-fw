@@ -54,6 +54,7 @@ static inline void layout_system(void)
     OFFSET(Inputs, controls.mapped.valid);
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, feedback.left);
+    OFFSET(Inputs, feedback.lt);
     OFFSET(Inputs, output);
     OFFSET(Inputs, raw.axes);
     OFFSET(Inputs, raw.gyro);

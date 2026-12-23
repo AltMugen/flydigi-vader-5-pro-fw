@@ -257,11 +257,11 @@ def check_trigger_output(fw):
         fw.cpu.mem_write(out, bytes((28, 228, 228, 28)))
         return started
 
-    def update(left_mode, right_mode):
+    def update(left_mode, right_mode, direct=0, levels=(80, 160), travel=(255, 245)):
         modes[:] = (left_mode, right_mode)
         writes.clear()
-        fw.cpu.mem_write(BUFFER, b"!" * 6 + bytes((80, 160, 255, 245)))
-        fw.call(sym("triggers_update"), BUFFER + 6, BUFFER + 8, BUFFER + 1)
+        fw.cpu.mem_write(BUFFER, b"!" * 6 + bytes((*levels, *travel)))
+        fw.call(sym("triggers_update_direct"), BUFFER + 6, BUFFER + 8, direct, BUFFER + 1)
         report = fw.cpu.mem_read(BUFFER, 6)
         assert report[0] == report[-1] == ord("!")
         return list(report[1:5])
@@ -294,7 +294,16 @@ def check_trigger_output(fw):
     assert update(2, 2) == [148, 148, 180, 180]
     assert update(2, 2) == [48, 48, 80, 80]
     assert writes == [("drive", 0, 48), ("drive", 1, 80)]
-    print("Trigger attenuation, effect startup, streaming and duty output passed")
+    # V2 is independent of travel, but does not displace STREAM/PROGRAM/EFFECT.
+    assert update(2, 2, 1, (0, 0), (0, 0)) == [0] * 4
+    for _ in range(4):
+        assert update(2, 2, 1, (255, 1), (0, 0))[:2]
+    assert writes == [("drive", 0, 117), ("drive", 1, 1)]
+    assert update(0, 3, 1, (255, 255), (0, 0)) == [128] * 4
+    assert writes == [("drive", 0, 0)]
+    assert update(1, 4, 1) == [58, 198, 218, 38]
+    assert writes == ["render"]
+    print("Trigger attenuation, effect startup, streaming and independent V2 duty output passed")
 
 
 def check_grip_output(fw):
@@ -625,7 +634,8 @@ def check_update(fw):
     fw.stub(sym("grip_mode"), lambda side: channels["grip"][side], 1)
     fw.stub(sym("ticks"), lambda: now, 0)
     fw.stub(sym("motor_stream_active"), lambda: streaming, 0)
-    fw.stub(sym("triggers_update"), lambda: None, 0)
+    fw.stub(sym("triggers_update_direct"), lambda: None, 0)
+    fw.stub(sym("triggers_silence"), lambda: None, 0)
     fw.stub(sym("grips_update"), lambda: None, 0)
     fw.stub(sym("record_haptics"), lambda *modes: frames.append(modes), 4)
     fw.stub(sym("player_latch"), lambda side, raw: raw + side + 1, 2)

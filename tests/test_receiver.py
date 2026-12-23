@@ -315,6 +315,52 @@ def vibration_output(trace):
         assert ram[offset("reply_size")] == 3
 
 
+def native_v2_output(trace):
+    ram = initial()
+    flag = offset("vibration_ready")
+    out = offset("reply_bytes")
+    start = 100
+    def host(levels, tick):
+        frame = b"\x5a\xa5\x12\x06" + bytes(levels) + bytes(24)
+        ram[SCRATCH:SCRATCH + len(frame)] = frame
+        trace.run("handle_output", ram, RAM + SCRATCH, len(frame), tick=tick)
+        return frame
+
+    # A previous BA cannot replay after the direct request.
+    ram[offset("remaining_repeats")] = 255
+    ram[offset("radio_tx_queue") + 6] = 1
+    ram[offset("radio_tx_pool"):offset("radio_tx_pool") + 7] = bytes([10, 2, 0x5a, 0xa5, 0xba, 1, 2])
+    effect = host((12, 34, 56, 78), start)
+    assert ram[flag] == 3 and not ram[offset("remaining_repeats")]
+    assert ram[offset("radio_tx_queue") + 6] == ram[offset("radio_tx_queue") + 7]
+    for _ in range(2):
+        trace.run("schedule_response", ram, tick=start)
+        assert ram[flag] == 3 and ram[out:out + 32] == effect
+    trace.run("stage_response", ram)
+    # New stop arrives before the old RF transaction retires.
+    stop = host((0, 0, 0, 0), start + 1)
+    trace.run("commit_response", ram)
+    assert ram[flag] == 3
+    for remaining in (2, 1, 0):
+        trace.run("schedule_response", ram, tick=start + 2)
+        assert ram[out:out + 32] == stop
+        trace.run("stage_response", ram)
+        trace.run("commit_response", ram)
+        assert ram[flag] == remaining
+    trace.run("schedule_response", ram, tick=start + 3)
+    assert ram[offset("reply_size")] == 3
+    host((12, 34, 56, 78), 1000)
+    trace.run("schedule_response", ram, tick=1000 + 30001 * 16)
+    assert not ram[flag]
+    host((12, 34, 56, 78), 1000)
+    trace.run("usb_changed", ram, 2, tick=1001)
+    assert ram[flag] == 3 and not any(ram[offset("vibration_packet") + 4:offset("vibration_packet") + 8])
+    ba = bytes([0, 8, 0, 9, 10, 0, 0, 0])
+    ram[SCRATCH:SCRATCH + len(ba)] = ba
+    trace.run("handle_output", ram, RAM + SCRATCH, len(ba), tick=1002)
+    assert not ram[flag] and not ram[offset("vibration_v2")]
+
+
 def raw_input(trace):
     ram = initial()
     data = bytes([0, 20]) + bytes(range(2, 20))
@@ -957,6 +1003,7 @@ if __name__ == "__main__":
     frame_status(trace)
     queued_replies(trace)
     vibration_output(trace)
+    native_v2_output(trace)
     raw_input(trace)
     link_timers(trace)
     input_timers(trace)

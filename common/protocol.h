@@ -18,7 +18,7 @@ enum {
     VENDOR_SIZE = 64,
     VENDOR_REPORT_ID = 5,
     CMD_DEVICE_INFO = 0x01,
-    CMD_VIBRATION = 0x12,     /* both motor strengths, no reply */
+    CMD_VIBRATION = 0x12,     /* V2 four motor strengths, no reply */
     CMD_HAPTIC_MODE = 0x53,   /* effect mode of a trigger or grip motor */
     CMD_HAPTIC_STREAM = 0x57, /* haptic samples played as they arrive */
     CMD_XINPUT_RUMBLE = 0xba, /* an XInput motor report wrapped in a frame */

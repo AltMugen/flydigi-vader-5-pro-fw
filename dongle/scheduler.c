@@ -139,10 +139,16 @@ void schedule_response(void)
      * are. Keep it out until both describe the same reply. */
     u8 irq = irq_disable();
     Command *cmd = queue_front(&radio_tx_queue);
+    if (vibration_v2 && vibration_ready && clock_time_exceed(vibration_started, V2_WINDOW_US))
+        vibration_ready = 0;
     if (slot != NO_SLOT) {
         Pending *item = &pending[slot];
         next_reply = (Reply){.kind = REPLY_TIMED, .slot = slot, .token = item->token};
         prepare_reply(item->data.bytes, item->length);
+    } else if (vibration_v2 && vibration_ready) {
+        next_reply = (Reply){.kind = REPLY_VIBRATION, .slot = NO_SLOT,
+                             .token = vibration_generation};
+        prepare_reply(vibration_packet.bytes, vibration_length);
     } else if (cmd) {
         select_response(REPLY_QUEUED);
         prepare_reply(cmd->data, cmd->length);
@@ -185,6 +191,11 @@ _attribute_ram_code_sec_ void commit_response(void)
             reply.kind = REPLY_NONE;
             reply.slot = NO_SLOT;
         }
+    } else if (reply.kind == REPLY_VIBRATION && vibration_v2) {
+        if (vibration_ready && reply.token == vibration_generation)
+            --vibration_ready;
+        if (next_reply.kind == REPLY_VIBRATION && next_reply.token == reply.token)
+            next_reply = (Reply){.kind = REPLY_NONE, .slot = NO_SLOT};
     } else
         next_reply = (Reply){.kind = REPLY_NONE, .slot = NO_SLOT};
     sent_reply = reply;

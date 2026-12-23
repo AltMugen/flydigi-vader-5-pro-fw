@@ -36,7 +36,7 @@ static void receive_command(void)
         return;
     FrameKind kind = classify_frame(request);
     /* Leave the command queued until its reply can be sent. */
-    if (kind == FRAME_COMMAND && send_capacity(false) <= 0)
+    if (kind == FRAME_COMMAND && request[2] != CMD_VIBRATION && send_capacity(false) <= 0)
         return;
     protocol_frame_received();
     if (!poll_frame(request))

@@ -192,6 +192,7 @@ void run_cycle(void)
     service_vendor();
     update_path();
     service_gamepad();
+    service_vibration();
     check_sleep();
     service_controller();
     if (app_config.mode != MODE_EMI)

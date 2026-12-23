@@ -190,8 +190,10 @@ def check_receive(fw):
                  "event_poll", "control_notice", "trace_read", "send_notice",
                  "send_mapping_notice", "report_key_events"):
         fw.stub(sym(name), lambda: 0, 0)
-    for name in ("apply_rumble", "dispatch_command", "send_reply"):
+    for name in ("apply_rumble", "send_reply"):
         fw.stub(sym(name), lambda name=name: events.append(name) or 1, 0)
+    fw.stub(sym("dispatch_command"),
+            lambda: events.append("dispatch_command") or int(frame[2] != 0x12), 0)
     fw.stub(sym("reset_inactivity"), lambda: events.append("idle"), 0)
     fw.stub(sym("send_capacity"), lambda priority: room, 1)
     fw.stub(sym("send_depth"), lambda priority: 1, 1)
@@ -207,6 +209,8 @@ def check_receive(fw):
             (None, 4, []), (build(1), 4, command), (build(1), 0, []),
             (build(0xba), 4, ["idle", "take", "apply_rumble"]),
             (build(0xba), 0, ["idle", "take", "apply_rumble"]),
+            (build(0x12), 0, ["idle", "take", "dispatch_command"]),
+            (build(0x12), 4, ["idle", "take", "dispatch_command"]),
             (build(0xd0), 4, ["idle", "take"]), (build(0xd0), 0, ["idle", "take"])):
         events.clear()
         fw.call(sym("protocol_update"), BUFFER)

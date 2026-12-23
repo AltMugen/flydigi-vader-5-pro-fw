@@ -2,6 +2,7 @@
 #define MAIN_FRAME_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 /* One pass of the controller's data, from the raw sample to what the
  * mapping produced. Input fills it, mapping and haptics transform it, the
@@ -144,6 +145,9 @@ typedef struct {
     /* Set by mapping_update(): the source it chose, these levels or the
      * display board's, has one other than 0. */
     uint8_t active;
+    /* V2's exact 0..255 trigger levels; legacy XInput supplies no such channels. */
+    uint8_t lt, rt;
+    bool direct_triggers;
 } Feedback;
 
 /* The scheduler keeps one across passes and hands it, or the group a step

@@ -40,6 +40,7 @@ STUB = {
     symbols["uart_reply"]: 1,
     symbols["service_uart"]: 0,
     symbols["service_gamepad"]: 0,
+    symbols["service_vibration"]: 0,
 }
 
 
@@ -101,7 +102,7 @@ class Cycle(Routine):
         self.c.mem_write(0x800508, bytes([gpio]))
         self.c.mem_write(0x800740, struct.pack("<I", tick))
         _, out = self.call(bytes(ram))
-        first = ("service_uart", "expire_output", "poll_usb", "service_vendor", "update_path", "service_gamepad")
+        first = ("service_uart", "expire_output", "poll_usb", "service_vendor", "update_path", "service_gamepad", "service_vibration")
         count = len(first)
         assert [e[0] for e in self.events[:count]] == [symbols[name] for name in first]
         return self.events[1:], out

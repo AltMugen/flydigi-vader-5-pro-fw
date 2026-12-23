@@ -82,6 +82,7 @@ RAM_CODE void haptics_update(Controls *controls, const Feedback *feedback, uint3
     notify_take_requests();
     if (!active) {
         notify_cancel();
+        triggers_silence();
         return;
     }
 
@@ -99,7 +100,7 @@ RAM_CODE void haptics_update(Controls *controls, const Feedback *feedback, uint3
         uint8_t trigger[SIDES][STEP_SAMPLES], grip[SIDES][STEP_SAMPLES];
         const uint8_t rumble[SIDES] = {mapped->left, mapped->right};
         const uint8_t travel[SIDES] = {controls->lt, controls->rt};
-        triggers_update(mapped->status, travel, trigger);
+        triggers_update_direct(mapped->status, travel, feedback->direct_triggers, trigger);
         grips_update(rumble, feedback->active, notify_locked(), grip);
         record_haptics(lt_mode, rt_mode, left_mode, right_mode, trigger[LEFT], trigger[RIGHT],
                        grip[LEFT], grip[RIGHT], STEP_SAMPLES);
