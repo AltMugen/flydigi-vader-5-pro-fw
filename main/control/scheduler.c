@@ -225,10 +225,13 @@ static void run_sequence(Inputs *inputs)
 /* Reads the display board, the motion sensor, the axes and the switches. */
 static void sample_board(Inputs *inputs)
 {
-    display_poll(inputs);
-    step_done(STEP_BOARD);
+    /* Read the IMU before the SI exchange on the shared SPI bus.
+     * Keep each sensor contribution in the existing timing bucket. */
     imu_sample(inputs->raw.gyro, inputs->raw.accel);
     inputs->raw.imu_valid = 1;
+    step_done(STEP_SENSORS);
+    display_poll(inputs);
+    step_done(STEP_BOARD);
     controls_sample(&inputs->raw.axes, &inputs->switches, &inputs->companion, &inputs->controls);
     step_done(STEP_SENSORS);
 }

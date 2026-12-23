@@ -90,6 +90,7 @@ def check_boot(fw):
 def check_dispatch(fw):
     events = []
     steps = []
+    sample_order = []
     # What the calls of a pass cost on the counter below, by step. Every call
     # has a cost of its own, so one that is counted in the wrong step shows.
     clock, scale = 0, 1
@@ -111,7 +112,10 @@ def check_dispatch(fw):
                  "link_watch_update", "display_poll", "imu_sample", "controls_sample", "device_update",
                  "power_update", "sequence_update", "process_inputs", "save_inputs", "dock_update",
                  "indication_update", "shortcuts_update", "haptics_update"):
-        stub(name, lambda: None, 0)
+        if name in ("imu_sample", "display_poll", "controls_sample"):
+            stub(name, lambda name=name: sample_order.append(name), 0)
+        else:
+            stub(name, lambda: None, 0)
     fw.stub(sym("current_state"), lambda: state, 0)
     fw.stub(sym("sequence_outputs"), lambda: outputs, 0)
     stub("monitor_update", lambda ms: events.append(ms), 1)
@@ -157,6 +161,7 @@ def check_dispatch(fw):
     for state, elapsed, outputs in itertools.product(range(BOOT, RAW + 1), (0, 1, 200, 65535), range(16)):
         events.clear()
         steps.clear()
+        sample_order.clear()
         fw.cpu.mem_write(TIMEBASE_ELAPSED, struct.pack("<H", elapsed))
         fw.cpu.mem_write(TIMEBASE_DUE, bytes([1] * 3))
         # Passes shorter and longer than a millisecond. The counter wraps
@@ -171,7 +176,7 @@ def check_dispatch(fw):
         assert fw.cpu.mem_read(TIMEBASE_ELAPSED, 2) == bytes(2)
         assert fw.cpu.mem_read(TIMEBASE_DUE, 3) == bytes([0, 0, 1])
         if not elapsed:
-            assert not events and not steps
+            assert not events and not steps and not sample_order
             continue
         ms = min(elapsed, 200)
         uptime += ms
@@ -195,6 +200,8 @@ def check_dispatch(fw):
         elif state == RAW:
             expected.append("companion")
         assert events == expected, (state, elapsed, outputs, events)
+        assert sample_order == (["imu_sample", "display_poll", "controls_sample"]
+                                if state not in (BOOT, READY) else []), (state, sample_order)
         samples = state in (FACTORY, RUN, RUN_WIRELESS, COMPANION, RAW)
         assert steps == ([("calibration_handle_requests",), ("axes_update", ms), ("motion_update", ms),
                           ("activity_detect",), ("calibration_track", ms, inputs + field("Inputs.raw.axes"))]
