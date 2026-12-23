@@ -31,6 +31,7 @@ static volatile Reply next_reply = {.slot = NO_SLOT};
 static volatile Reply staged_reply = {.slot = NO_SLOT};
 static volatile Reply sent_reply = {.slot = NO_SLOT};
 static u16 seq_error_streak;
+static u8 v2_queue_turn;
 u8 sequence;
 
 void init_queues(void)
@@ -42,6 +43,7 @@ void init_queues(void)
     staged_reply = (Reply){.slot = NO_SLOT};
     sent_reply = (Reply){.slot = NO_SLOT};
     seq_error_streak = 0;
+    v2_queue_turn = 0;
     sequence = 0;
 }
 
@@ -145,11 +147,16 @@ void schedule_response(void)
         Pending *item = &pending[slot];
         next_reply = (Reply){.kind = REPLY_TIMED, .slot = slot, .token = item->token};
         prepare_reply(item->data.bytes, item->length);
-    } else if (vibration_v2 && vibration_ready) {
+    } else if (vibration_v2 && vibration_ready && (!cmd || !v2_queue_turn)) {
+        /* A host can replace V2 continuously. Reserve every other ordinary
+         * selection for a waiting control command. Timed stream packets
+         * keep their existing deadline priority. */
+        v2_queue_turn = cmd != NULL;
         next_reply = (Reply){.kind = REPLY_VIBRATION, .slot = NO_SLOT,
                              .token = vibration_generation};
         prepare_reply(vibration_packet.bytes, vibration_length);
     } else if (cmd) {
+        v2_queue_turn = 0;
         select_response(REPLY_QUEUED);
         prepare_reply(cmd->data, cmd->length);
     } else if (vibration_ready) {

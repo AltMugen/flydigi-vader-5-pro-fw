@@ -117,9 +117,11 @@ void service_vibration(void)
     }
     if (v2_remaining && clock_time_exceed(v2_start, V2_WINDOW_US))
         v2_remaining = 0;
+    /* Avoid masking IRQs in the usual idle spin or before the next retry. */
+    if (!v2_remaining || !clock_time_exceed(v2_last, V2_RETRY_US - 1))
+        return;
     u8 irq = irq_disable();
-    if (v2_remaining && clock_time_exceed(v2_last, V2_RETRY_US - 1) &&
-        uart_reply_ready()) {
+    if (uart_reply_ready()) {
         uart_reply(v2_report.bytes);
         v2_last = clock_time();
         --v2_remaining;

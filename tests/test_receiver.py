@@ -361,6 +361,25 @@ def native_v2_output(trace):
     assert not ram[flag] and not ram[offset("vibration_v2")]
 
 
+def native_v2_fairness(trace):
+    ram = initial()
+    cmd = b"\x5a\xa5\x53" + bytes(29)
+    ram[SCRATCH:SCRATCH + 32] = cmd
+    trace.run("handle_output", ram, RAM + SCRATCH, 32, tick=100)
+    assert ram[offset("radio_tx_queue") + 6] == 1
+    # A continuously refreshed (and replacing) V2 state cannot prevent a
+    # waiting ordinary command from being selected.
+    for i, expected in enumerate((0x12, 0x53) * 8):
+        packet = b"\x5a\xa5\x12\x06" + bytes([i, 2, 3, 4]) + bytes(24)
+        ram[SCRATCH:SCRATCH + 32] = packet
+        trace.run("handle_output", ram, RAM + SCRATCH, 32, tick=100 + i)
+        trace.run("schedule_response", ram, tick=100 + i)
+        assert ram[offset("reply_bytes") + 2] == expected
+        trace.run("stage_response", ram)
+        trace.run("commit_response", ram)
+    print("V2 continuous host updates alternate with queued control selection")
+
+
 def raw_input(trace):
     ram = initial()
     data = bytes([0, 20]) + bytes(range(2, 20))
@@ -1004,6 +1023,7 @@ if __name__ == "__main__":
     queued_replies(trace)
     vibration_output(trace)
     native_v2_output(trace)
+    native_v2_fairness(trace)
     raw_input(trace)
     link_timers(trace)
     input_timers(trace)
