@@ -46,9 +46,9 @@ enum {
     AXES = 3,
     ACCEL_DIVIDER = 2, /* Raw counts per reported count. */
     GYRO_DIVIDER = 4,
-    /* A sample that differs from the last one by more than this is a spike. */
     ACCEL_JUMP_LIMIT = 6000,
     GYRO_JUMP_LIMIT = 1200,
+    RESYNC_SAMPLES = 4, /* Bound on consecutive ready outliers, including identical repeats. */
     HOLD_SAMPLES = 6,      /* Rejected samples that repeat the last reading. */
     GYRO_DECAY_STEP = 300, /* Per rejected sample after that. */
 };
@@ -98,12 +98,18 @@ bool imu_identify(void)
     return id == SENSOR_ID;
 }
 
+typedef struct {
+    int16_t candidate[AXES];
+    uint8_t count;
+} JumpCheck;
+
 /* The last reading that was reported, and how imu_read() is getting through
  * a run of samples it rejected. Only imu_read() changes it. */
 static struct {
     int16_t accel[AXES];
     int16_t gyro[AXES];
-    bool valid;     /* A first sample has been decoded, so there is one to compare with. */
+    JumpCheck accel_jump, gyro_jump;
+    bool valid; /* First ready sample has been accepted. */
     uint8_t missed; /* Rejected samples in a row, up to HOLD_SAMPLES. */
     bool decaying;  /* The hold has run out and the gyro is ramping to zero. */
     int16_t decay[AXES];
@@ -152,46 +158,70 @@ static inline void hold_motion(int16_t *accel, int16_t *gyro)
     memcpy(last.gyro, last.decay, sizeof last.gyro);
 }
 
-static bool jumped(int delta, int limit)
+/* A completely high SPI burst is evidence of a failed read, not a
+ * stationary IMU. Only inspect the whole burst on the exceptional status.
+ * The other status bits and the full signed sensor ranges are retained. */
+static bool frame_ready(const MotionFrame *frame)
 {
-    return delta > limit || delta < -limit;
+    if ((frame->status & MOTION_READY) != MOTION_READY)
+        return false;
+    if (frame->status == UINT8_MAX) {
+        const uint8_t *bytes = (const uint8_t *)frame;
+        for (unsigned i = 1; i < sizeof *frame; ++i)
+            if (bytes[i] != UINT8_MAX)
+                return true;
+        return false;
+    }
+    return true;
 }
 
-typedef enum { MOTION_VALID, MOTION_NOT_READY, MOTION_GYRO_SPIKE, MOTION_ACCEL_SPIKE } MotionError;
-
-static MotionError decode_motion(const MotionFrame *frame, int16_t *accel, int16_t *gyro)
+static bool near_motion(const int16_t a[AXES], const int16_t b[AXES], int limit)
 {
-    MotionError error = MOTION_VALID;
-
-    if ((frame->status & MOTION_READY) == MOTION_READY) {
-        for (uint8_t i = 0; i < AXES; ++i) {
-            accel[i] = (int16_t)(sample(frame->accel[i]) / ACCEL_DIVIDER);
-            gyro[i] = (int16_t)(sample(frame->gyro[i]) / GYRO_DIVIDER);
-        }
-    } else {
-        error = MOTION_NOT_READY;
+    for (unsigned i = 0; i < AXES; ++i) {
+        int delta = a[i] - b[i];
+        if (delta > limit || delta < -limit)
+            return false;
     }
+    return true;
+}
 
-    /* The first sample after reset has nothing to be compared with, and it
-     * counts as the first even when it was not ready. */
-    if (error == MOTION_VALID && last.valid) {
-        for (uint8_t i = 0; i < AXES; ++i) {
-            if (jumped(gyro[i] - last.gyro[i], GYRO_JUMP_LIMIT)) {
-                error = MOTION_GYRO_SPIKE;
-                break;
-            }
-        }
-        for (uint8_t i = 0; i < AXES; ++i) {
-            if (jumped(accel[i] - last.accel[i], ACCEL_JUMP_LIMIT)) {
-                error = MOTION_ACCEL_SPIKE;
-                break;
-            }
-        }
-    } else {
-        last.valid = true;
+/* A large isolated change can be an SPI/data glitch. A normal sample is
+ * never delayed; a sustained change confirms against the candidate, not
+ * the stale baseline. Repeated identical data alone is not confirmation.
+ * After RESYNC_SAMPLES ready outliers accept unconditionally, so even a
+ * real abrupt change followed by identical samples cannot lock the filter.
+ * Accelerometer and gyro have separate candidate states. */
+static void filter_vector(int16_t value[AXES], const int16_t previous[AXES],
+                          JumpCheck *jump, int limit)
+{
+    if (!last.valid || near_motion(value, previous, limit)) {
+        jump->count = 0;
+        return;
     }
+    ++jump->count;
+    if (jump->count >= RESYNC_SAMPLES ||
+        (jump->count > 1 && near_motion(value, jump->candidate, limit) &&
+         memcmp(value, jump->candidate, sizeof jump->candidate) != 0)) {
+        jump->count = 0;
+        return;
+    }
+    memcpy(jump->candidate, value, sizeof jump->candidate);
+    memcpy(value, previous, sizeof jump->candidate);
+}
 
-    return error;
+static bool decode_motion(const MotionFrame *frame, int16_t *accel, int16_t *gyro)
+{
+    if (!frame_ready(frame))
+        return false;
+
+    for (uint8_t i = 0; i < AXES; ++i) {
+        accel[i] = (int16_t)(sample(frame->accel[i]) / ACCEL_DIVIDER);
+        gyro[i] = (int16_t)(sample(frame->gyro[i]) / GYRO_DIVIDER);
+    }
+    filter_vector(accel, last.accel, &last.accel_jump, ACCEL_JUMP_LIMIT);
+    filter_vector(gyro, last.gyro, &last.gyro_jump, GYRO_JUMP_LIMIT);
+    last.valid = true;
+    return true;
 }
 
 RAM_CODE void imu_read(int16_t accel[3], int16_t gyro[3])
@@ -202,7 +232,7 @@ RAM_CODE void imu_read(int16_t accel[3], int16_t gyro[3])
     spi_read_register(&command, 1, (uint8_t *)&frame, sizeof frame);
     release_imu();
 
-    if (decode_motion(&frame, accel, gyro) != MOTION_VALID)
+    if (!decode_motion(&frame, accel, gyro))
         hold_motion(accel, gyro);
     else
         save_motion(accel, gyro);

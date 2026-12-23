@@ -260,15 +260,51 @@ def check_imu(fw):
     held = (-6000, 6000, 6, 1200, -1200, -25)
     assert sample(0, axes) == (0,) * 6
     assert sample(3, axes) == held
-    assert sample(3, (1, -2, 0, -4, 0, 0)) == held
-    assert sample(3, (2, -2, 0, 0, 0, 0)) == held
-    for status in (0, 1, 2, 0):
-        assert sample(status, axes) == held
+    # Zero delay on ordinary ready samples. A bad accel sample does not
+    # freeze its valid gyro counterpart. Reject repeated identical garbage.
+    close = (-11900, 12000, 12, 4400, -4400, -100)
+    close_scaled = (-5950, 6000, 6, 1100, -1100, -25)
+    assert sample(3, close) == close_scaled
+    bogus = (21330, 21330, 21330, 4000, -4000, -100)
+    for _ in range(3):
+        assert sample(3, bogus) == close_scaled[:3] + (1000, -1000, -25)
+    assert sample(3, close) == close_scaled
+    # Inverse: isolated gyro spike must not hold valid acceleration.
+    bad_gyro = (-11800, 11900, 10, -32768, 32767, 0)
+    assert sample(3, bad_gyro) == (-5900, 5950, 5) + close_scaled[3:]
+    assert sample(3, close) == close_scaled
+
+    # A sustained legitimate jump confirms from the new candidate.
+    fast = (32760, -32760, 0, -32760, 32760, 0)
+    assert sample(3, fast) == close_scaled
+    fast2 = (32767, -32768, 0, -32768, 32767, 0)
+    assert sample(3, fast2) == (16383, -16384, 0, -8192, 8191, 0)
+
+    # Even identical consecutive ready samples eventually resynchronize.
+    opposite = (12001, -12001, -13, -4803, 4803, 101)
+    recovered = (6000, -6000, -6, -1200, 1200, 25)
+    assert sample(3, opposite) == (16383, -16384, 0, -8192, 8191, 0)
+    for _ in range(2):
+        assert sample(3, opposite) == (16383, -16384, 0, -8192, 8191, 0)
+    assert sample(3, opposite) == recovered
+    for _ in range(1000):
+        assert sample(0x83, opposite) == recovered
+
+    # Invalid status or all-high SPI bursts still use six holds, then decay.
+    for status in (0, 1, 2, 0xff, 0, 1):
+        raw = (-1,) * 6 if status == 0xff else axes
+        assert sample(status, raw) == recovered
     for speed in (900, 600, 300, 0, 0):
-        assert sample(0, axes) == held[:3] + (speed, -speed, 0)
-    assert sample(0x83, axes) == held
+        assert sample(0, axes) == recovered[:3] + (-speed, speed, 0)
+    # Valid abrupt motion after extended missing frames must not get stuck,
+    # including intermittent not-ready frames between candidate readings.
+    for _ in range(3):
+        sample(3, axes)
+        sample(0, axes)
+    assert sample(3, axes) == held
+    assert sample(0xff, (-1,) * 6) == held
     assert sample(0, axes) == held
-    print("IMU scaling, spike rejection, hold, gyro decay and recovery passed")
+    print("IMU scales, independent glitch rejection, confirmed jumps, bounded recovery and decay passed")
 
 
 def check_motors(fw):
