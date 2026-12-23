@@ -23,6 +23,8 @@ void uart_irq(void);
 void uart_reply(const u8 *report);
 int uart_reply_ready(void);
 void service_uart(void);
+void service_gamepad(void);
+void reset_gamepad_delivery(void);
 int parse_input(void);
 int report_changed(const u8 *report, u8 n);
 void reset_queues(void);

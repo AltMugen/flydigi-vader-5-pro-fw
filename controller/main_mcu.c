@@ -22,7 +22,9 @@ enum {
 
 UartReport uart_rx_frame;
 static UartReport uart_tx_frame;
-static XReport last_xinput_report;
+/* Separate the latest UART state from the report accepted by EP1. */
+static XReport last_xinput_report, pending_xinput_report;
+static u8 xinput_pending, xinput_valid, xinput_seen;
 u8 last_report_length;
 /* A single UART interrupt can invalidate a foreground packet copy. */
 volatile u8 uart_revision;
@@ -92,15 +94,58 @@ void service_uart(void)
     }
 }
 
+/* Called with UART interrupts excluded (or from its IRQ). A powered-down
+ * endpoint returns success without transmitting, so don't retire it there. */
+static inline __attribute__((always_inline)) void try_xinput(void)
+{
+    if (!reg_usb_host_conn || (reg_irq_src & FLD_IRQ_USB_PWDN_EN)) {
+        xinput_valid = 0;
+        xinput_pending = xinput_seen;
+        return;
+    }
+    if (xinput_pending && send_xinput((u8 *)&pending_xinput_report, XINPUT_SIZE)) {
+        last_xinput_report = pending_xinput_report;
+        xinput_valid = 1;
+        xinput_pending = 0;
+    }
+}
+
+/* A bus reset clears the endpoint even if the cable remains plugged in. */
+void reset_gamepad_delivery(void)
+{
+    u8 irq = irq_disable();
+    xinput_valid = 0;
+    xinput_pending = xinput_seen;
+    irq_restore(irq);
+}
+
+void service_gamepad(void)
+{
+    u8 irq = irq_disable();
+    if (desktop_active == PATH_DIRECT_USB)
+        try_xinput();
+    else {
+        xinput_pending = 0;
+        xinput_valid = 0;
+        xinput_seen = 0;
+    }
+    irq_restore(irq);
+}
+
+static inline __attribute__((always_inline)) void stage_gamepad(const XReport *report, bool force)
+{
+    pending_xinput_report = *report;
+    xinput_seen = 1;
+    xinput_pending = force || !xinput_valid ||
+                     memcmp(&last_xinput_report, report, XINPUT_SIZE) != 0;
+    try_xinput();
+}
+
 static void send_gamepad(const FullInput *p)
 {
     XReport report = xinput_report(p);
     filter_axes(report.axes, stick_resolution);
-    if (memcmp(&last_xinput_report, &report, XINPUT_SIZE) != 0) {
-        /* Keep the new report even when EP1 is busy. */
-        send_xinput((u8 *)&report, XINPUT_SIZE);
-        last_xinput_report = report;
-    }
+    stage_gamepad(&report, false);
 }
 
 static void update_desktop(const FullInput *p, u8 groups)
@@ -140,7 +185,7 @@ static void dispatch_report(Report *packet)
             if (desktop_active == PATH_DIRECT_USB) {
                 XReport *short_packet = &packet->short_input.pad;
                 filter_axes(short_packet->axes, stick_resolution);
-                send_xinput((u8 *)short_packet, XINPUT_SIZE);
+                stage_gamepad(short_packet, true);
             }
         } else if (packet->type == INPUT_FORGET_PEER) {
             if (app_config.mode == MODE_RADIO)

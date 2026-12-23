@@ -53,25 +53,91 @@ def cached_release(raw):
         input_message(ram, 0)
         up = parser.invoke(ram, 1, busy=busy)
         assert up == (b"" if busy else want_up)
+        assert ram[region("last_xinput_report", 20)] == (want_down if busy else want_up)
+        service = UsbCall(raw, symbols["service_gamepad"])
+        # The foreground retries without a new UART message.
+        assert not service.invoke(ram, 1, busy=True)
+        assert service.invoke(ram, 1, busy=False) == (want_up if busy else b"")
         assert ram[region("last_xinput_report", 20)] == want_up
         for _ in range(10):
             input_message(ram, 0)
             assert not parser.invoke(ram, 1, busy=False)
         input_message(ram, 0x1000)
         assert parser.invoke(ram, 1) == want_down
-        print(
-            "EP1 busy at release:",
-            busy,
-            "bytes sent:",
-            len(up),
-            "cached neutral, no retry for 10 identical reports, next change sent",
-        )
+        # A busy press is also delivered by the foreground.
+        input_message(ram, 0)
+        assert parser.invoke(ram, 1) == want_up
+        input_message(ram, 0x1000)
+        assert not parser.invoke(ram, 1, busy=True)
+        assert service.invoke(ram, 1) == want_down
+        # Disconnect cannot count a report as delivered.
+        parser.c.mem_write(0x80010B, b"\0")
+        input_message(ram, 0)
+        assert not parser.invoke(ram, 1)
+        assert ram[region("last_xinput_report", 20)] == want_down
+        assert service.invoke(ram, 1) == want_up
+        parser.c.mem_write(0x80010B, b"\1")
+        # A USB bus reset drops the endpoint even without physical disconnect.
+        poll = UsbCall(raw, symbols["poll_usb"])
+        poll.c.mem_write(0x800648, struct.pack("<I", 1 << 17))
+        assert not poll.invoke(ram, 1)
+        assert service.invoke(ram, 1) == want_up
+        assert not service.invoke(ram, 1)
+        # Multiple stale pending states coalesce to the latest state.
+        input_message(ram, 0x1000)
+        assert not parser.invoke(ram, 1, busy=True)
+        input_message(ram, 0)
+        assert not parser.invoke(ram, 1, busy=True)
+        assert not service.invoke(ram, 1)
+        # Suspend is also not a delivery (write_endpoint returns 1 there).
+        parser.c.mem_write(0x800648, struct.pack("<I", 1 << 3))
+        input_message(ram, 0x1000)
+        assert not parser.invoke(ram, 1)
+        assert ram[region("last_xinput_report", 20)] == want_up
+        parser.c.mem_write(0x800648, bytes(4))
+        assert service.invoke(ram, 1) == want_down
+        input_message(ram, 0)
+        assert parser.invoke(ram, 1) == want_up
+        # A pending report from a departed direct path must not be sent.
+        input_message(ram, 0x1000)
+        assert not parser.invoke(ram, 1, busy=True)
+        ram[offset("desktop_active")] = 2
+        assert not service.invoke(ram, 1)
+        ram[offset("desktop_active")] = 1
+        assert not service.invoke(ram, 1)
+        input_message(ram, 0)
+        assert parser.invoke(ram, 1) == want_up
+    print("EP1 busy press/release, foreground retry, disconnect and path reset passed")
     ram = initial()
     ram[offset("desktop_active")] = 0
     input_message(ram, 0x1000)
     assert not parser.invoke(ram, 1) and ram[offset("ee_cache") + 32] == 1
     assert ram[region("last_xinput_report", 20)] == bytes(20)
     print("non-direct path staged the report without using the EP1 cache")
+
+
+def short_gamepad(raw):
+    parser = UsbCall(raw, symbols["parse_input"])
+    service = UsbCall(raw, symbols["service_gamepad"])
+    ram = initial()
+    report = bytes([0, 20, 0, 16]) + bytes(16)
+    msg = bytearray(32)
+    msg[:4] = bytes([0x5A, 0xA5, 0xEE, 1])
+    msg[4:24] = report
+    msg[31] = sum(msg[2:31]) & 255
+
+    def post(busy=False):
+        ram[region("uart_rx_frame", 36)] = struct.pack("<I", 32) + msg
+        return parser.invoke(ram, 1, busy=busy)
+
+    # Short reports historically send every sample; retain this behavior,
+    # but also deliver the most recent report if the endpoint was busy.
+    assert not post(busy=True)
+    assert service.invoke(ram, 1) == report
+    assert not service.invoke(ram, 1)
+    assert post() == report
+    assert post() == report
+    print("short XInput reports: busy retry and immediate repeated reports passed")
 
 
 def direct_paths(raw):
@@ -202,6 +268,7 @@ def score_channels():
 if __name__ == "__main__":
     image = firmware()
     cached_release(image)
+    short_gamepad(image)
     direct_paths(image)
     radio_queue(image)
     input_transitions(image)

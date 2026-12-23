@@ -191,6 +191,7 @@ void run_cycle(void)
     poll_usb();
     service_vendor();
     update_path();
+    service_gamepad();
     check_sleep();
     service_controller();
     if (app_config.mode != MODE_EMI)

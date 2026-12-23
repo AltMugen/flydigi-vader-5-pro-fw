@@ -3,6 +3,9 @@
 #include "app.h"
 #include "usb_descriptors.h"
 #include "usb_config.h"
+#ifdef F5_CONTROLLER
+#include "main_mcu.h"
+#endif
 
 /* Feature report ID 5 appends these bytes after 04 55 91 01. */
 static u8 hid_info[4];
@@ -422,6 +425,9 @@ void poll_usb(void)
         }
         usbhw_data_ep_ack(EP_XINPUT_OUT);
         usbhw_data_ep_ack(EP_CONTROLLER_OUT);
+#ifdef F5_CONTROLLER
+        reset_gamepad_delivery();
+#endif
     }
 }
 
