@@ -36,7 +36,7 @@ static ControllerMode previous_mode = MODE_RADIO;
 void restart_packet_counts(ControllerCountState next)
 {
     const u8 cmd[REPORT_SIZE] = PACKET_COUNT_RESET;
-    if (queue_command(&radio_command_queue, cmd, REPORT_SIZE)) {
+    if (queue_command(&radio_command_queue, cmd, REPORT_SIZE) == QUEUE_COMMAND_QUEUED) {
         app_config.packet_counts = next;
         packet_counter.sent = 0;
         packet_counter.received = 0;
@@ -121,7 +121,7 @@ static inline void update_packet_counts(void)
         DiagnosticReport cmd = {{SYNC_FIRST, SYNC_SECOND, CMD_PACKET_COUNTS, DIAG_SAMPLE}};
         cmd.packets.controller_tx = counter_bytes(packet_counter.sent + 1);
         cmd.packets.controller_rx = counter_bytes(packet_counter.received);
-        if (queue_command(&radio_command_queue, cmd.bytes, sizeof cmd)) {
+        if (queue_command(&radio_command_queue, cmd.bytes, sizeof cmd) == QUEUE_COMMAND_QUEUED) {
             sample_start = clock_time();
             app_config.packet_counts = COUNTS_SEND_RESET;
         }

@@ -25,18 +25,20 @@ void service_repeat(void)
 {
     if (!repeat_tick_elapsed(&repeat_tick))
         return;
-    if (!remaining_repeats || ++rumble_counter < REPEAT_TICKS)
-        return;
-    /* Keep the tick at the threshold while the queue is busy. A finite
-     * stop repeat is consumed only when it was actually queued. */
-    if (queue_size(&radio_tx_queue)) {
-        rumble_counter = REPEAT_TICKS;
-        return;
+    u8 irq = irq_disable();
+    if (remaining_repeats && ++rumble_counter >= REPEAT_TICKS) {
+        /* Do not consume a finite stop repeat until it owns a queue slot.
+         * Backpressure leaves the timer armed even if the empty check and
+         * enqueue would otherwise disagree. */
+        if (!queue_size(&radio_tx_queue) &&
+            queue_command(&radio_tx_queue, repeat_data.bytes, repeat_length) == QUEUE_COMMAND_QUEUED) {
+            rumble_counter = 0;
+            if (remaining_repeats != REPEAT_CONTINUOUS)
+                --remaining_repeats;
+        } else
+            rumble_counter = REPEAT_TICKS;
     }
-    rumble_counter = 0;
-    if (remaining_repeats != REPEAT_CONTINUOUS)
-        --remaining_repeats;
-    queue_command(&radio_tx_queue, repeat_data.bytes, repeat_length);
+    irq_restore(irq);
 }
 
 void queue_output(u8 enabled)

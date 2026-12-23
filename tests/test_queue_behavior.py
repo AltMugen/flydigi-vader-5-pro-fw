@@ -5,6 +5,7 @@ dropped bytes. Command queues hold eight records and reject the ninth.
 """
 
 from struct import pack, unpack_from
+from ctypes import c_int32
 
 from match import TARGET
 from tc32 import IO, RAM, Routine, firmware, initial_ram, symbols, u
@@ -92,30 +93,40 @@ def commands(run):
 
     def push(data):
         ram[0x600:0x600 + len(data)] = data
-        return run.call(ram, "queue_command", q, RAM + 0x600, len(data))[0]
+        return c_int32(run.call(ram, "queue_command", q, RAM + 0x600, len(data))[0]).value
 
     # Exactly 37 payload bytes fill the stride.
-    for n, result, stored in ((38, 0, 0), (37, 1, 1), (36, 1, 2)):
+    for n, result, stored in ((38, -2, 0), (37, 1, 1), (36, 1, 2)):
         assert push(bytes(n)) == result
         assert indices(ram, COMMANDS) == (stored, 0)
     run.call(ram, "queue_reset", q)
     assert push(bytes(32)) == 1
-    # The comparison includes two header bytes and omits the last two data bytes.
+    # All payload bytes count; transport retry count does not.
+    assert push(bytes(32)) == 0
+    first = run.call(ram, "queue_front", q)[0] - RAM
+    ram[first + 1] = 1
+    assert push(bytes(32)) == 0
     for pos in (30, 31, 29):
         msg = bytearray(32)
         msg[pos] = 1
-        assert push(msg) == int(pos == 29)
-    assert indices(ram, COMMANDS) == (2, 0)
+        assert push(msg) == 1
+    assert push(bytes(31)) == 1
+    assert indices(ram, COMMANDS) == (5, 0)
     run.call(ram, "queue_reset", q)
-    for i in range(9):
+    for i in range(8):
         assert push(bytes([i]) * 32) == 1
+    assert push(bytes([8]) * 32) == -1
+    assert push(bytes(32)) == 0  # exact front, no new slot
     assert indices(ram, COMMANDS) == (8, 0)
-    # The ninth push reported a change without adding or overwriting a record.
+    # The ninth push explicitly reports full without changing any record.
     for i in range(8):
         p = run.call(ram, "queue_front", q)[0] - RAM
         assert ram[p:p + 34] == bytes([32, 2]) + bytes([i]) * 32
         run.call(ram, "queue_pop", q)
     assert run.call(ram, "queue_front", q)[0] == 0
+    assert push(bytes([8]) * 32) == 1
+    assert indices(ram, COMMANDS) == (9, 8)
+    run.call(ram, "queue_reset", q)
 
     # Records stay in order while the eight-bit cursors wrap past 255.
     ram[q - RAM + 6:q - RAM + 8] = bytes([250, 250])
