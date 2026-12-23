@@ -14,14 +14,17 @@
 enum {
     STEPS_AHEAD = 3,     /* the steps queued in advance when a waveform starts */
     DUTY_BOOST = 100,    /* added to a duty while a channel starts */
-    DUTY_BOOST_STEPS = 3, /* the steps a channel takes the boost for */
-    V2_STEADY_MAX = 117 /* same steady maximum as legacy duty */
+    DUTY_BOOST_STEPS = 3, /* existing BA duty startup, 1 ms steps */
+    V2_BOOST_STEPS = 30, /* 7.1.5.4 had three 10 ms duty updates */
+    V2_DUTY_MIN = 30, /* factory 7.1.5.4 RAM table 0x2000034c */
+    V2_DUTY_MAX = 90
 };
 
 /* A duty channel's start-up boost, for each side. filter_duty() keeps it. */
 static struct {
     uint8_t boost[SIDES]; /* steps left that still take the boost */
     bool running[SIDES];  /* the channel was given a duty on the step before */
+    bool native[SIDES];   /* last nonzero duty came from independent V2 */
 } duty;
 
 /* Each TRIGGER_WAVE motor follows its own grip above the travel threshold. */
@@ -37,17 +40,34 @@ static uint8_t trigger_duty(Side side, uint8_t left, uint8_t right, uint8_t valu
     return duty_percent * 90 / 100;
 }
 
+/* Exact nonzero factory 7.1.5.4 V2 transfer (0x0800f188). Apply it
+ * to the already curve-mapped intensity, not to the physical trigger travel.
+ * A zero is a hard stop, never the nonzero motor-start floor. */
+static uint8_t direct_trigger_duty(uint8_t level)
+{
+    if (!level)
+        return 0;
+    uint32_t amplitude = V2_DUTY_MIN + (V2_DUTY_MAX - V2_DUTY_MIN) * level / 255;
+    return amplitude * 9 / 10;
+}
+
 /* Adds DUTY_BOOST to the first duties after a channel starts, so the motor
  * gets going. */
-static uint8_t filter_duty(Side side, uint8_t level)
+static uint8_t filter_duty(Side side, uint8_t level, bool direct)
 {
     if (side >= SIDES)
         return 0;
     if (level) {
         if (!duty.running[side]) {
             duty.running[side] = true;
-            duty.boost[side] = DUTY_BOOST_STEPS;
+            duty.boost[side] = direct ? V2_BOOST_STEPS : DUTY_BOOST_STEPS;
         }
+        /* A source change while spinning does not restart the boost. On
+         * returning to BA, any remaining V2 boost is bounded by the legacy
+         * three-step budget, rather than inheriting the longer V2 interval. */
+        if (!direct && duty.boost[side] > DUTY_BOOST_STEPS)
+            duty.boost[side] = DUTY_BOOST_STEPS;
+        duty.native[side] = direct;
         if (duty.boost[side]) {
             --duty.boost[side];
             uint16_t value = level + DUTY_BOOST;
@@ -59,6 +79,7 @@ static uint8_t filter_duty(Side side, uint8_t level)
     }
     duty.boost[side] = 0;
     duty.running[side] = false;
+    duty.native[side] = false;
     return 0;
 }
 
@@ -68,14 +89,18 @@ static void drive_duties(const bool on[SIDES], const uint8_t level[SIDES],
                          const uint8_t travel[SIDES], bool direct, uint8_t out[SIDES][STEP_SAMPLES])
 {
     for (Side side = LEFT; side < SIDES; ++side) {
-        if (!on[side])
+        if (!on[side]) {
+            /* Leaving WAVE ends a V2 duty run. Do not retain its boost when
+             * a later WAVE mode starts. Pure legacy mode behavior is kept. */
+            if (direct || duty.native[side]) {
+                duty.running[side] = duty.native[side] = false;
+                duty.boost[side] = 0;
+            }
             continue;
-        uint8_t value = direct ? (level[side] * V2_STEADY_MAX + 254) / 255 :
+        }
+        uint8_t value = direct ? direct_trigger_duty(level[side]) :
             trigger_duty(side, level[LEFT], level[RIGHT], travel[side], trigger_threshold(side));
-        /* Preserve the legacy start boost. V2 duty is proportional and an
-         * exact zero never gains a boost. The physical motor may need a
-         * minimum duty to start; this requires measurement. */
-        value = filter_duty(side, value);
+        value = filter_duty(side, value, direct);
         drive_trigger(side, value);
         memset(out[side], value, STEP_SAMPLES);
     }

@@ -53,7 +53,7 @@ def test(fw):
     fw.stub(sym("settings"), lambda: settings, 0)
     fw.stub(sym("read_named_blob"), read_blob, 3)
     fw.stub(sym("write_named"), write, 3)
-    fw.stub(sym("stop_triggers"), lambda: None, 0)
+    fw.stub(sym("triggers_silence"), lambda: None, 0)
     fw.stub(sym("trace_log"), lambda: None, 0)
 
     def select(slot):

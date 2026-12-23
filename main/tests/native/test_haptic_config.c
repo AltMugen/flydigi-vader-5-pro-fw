@@ -1,4 +1,4 @@
-#include "base/motors.h"
+#include "haptics/triggers.h"
 #include "base/trace.h"
 #include "haptics/source_policy.h"
 #include "haptics/motor_stream.h"
@@ -55,7 +55,7 @@ bool write_named(const char *name, const void *data, uint16_t size)
     return true;
 }
 
-void stop_triggers(void) { ++stops; }
+void triggers_silence(void) { ++stops; }
 void motor_stream_cancel(void) { ++cancels; }
 
 static void check_source(void)

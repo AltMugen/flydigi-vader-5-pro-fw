@@ -296,9 +296,17 @@ def check_trigger_output(fw):
     assert writes == [("drive", 0, 48), ("drive", 1, 80)]
     # V2 is independent of travel, but does not displace STREAM/PROGRAM/EFFECT.
     assert update(2, 2, 1, (0, 0), (0, 0)) == [0] * 4
-    for _ in range(4):
-        assert update(2, 2, 1, (255, 1), (0, 0))[:2]
-    assert writes == [("drive", 0, 117), ("drive", 1, 1)]
+    for _ in range(30):
+        assert update(2, 2, 1, (255, 1), (0, 0)) == [181, 181, 127, 127]
+    assert update(2, 2, 1, (255, 1), (0, 0)) == [81, 81, 27, 27]
+    assert writes == [("drive", 0, 81), ("drive", 1, 27)]
+    assert update(2, 2, 1, (0, 128), (0, 0)) == [0, 0, 54, 54]
+    assert update(2, 2, 1, (32, 0), (0, 0)) == [133, 133, 0, 0]
+    # The left motor is already spinning: no renewed start on source change.
+    for _ in range(3):
+        assert update(2, 2, 0, (255, 0), (255, 255)) == [217, 217, 0, 0]
+    assert update(2, 2, 0, (255, 0), (255, 255)) == [117, 117, 0, 0]
+    assert update(2, 2, 1, (255, 0), (0, 0)) == [81, 81, 0, 0]
     assert update(0, 3, 1, (255, 255), (0, 0)) == [128] * 4
     assert writes == [("drive", 0, 0)]
     assert update(1, 4, 1) == [58, 198, 218, 38]

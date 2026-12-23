@@ -1,7 +1,7 @@
 #include "system/haptic_config.h"
 #include "base/bytes.h"
 #include "base/crc.h"
-#include "base/motors.h"
+#include "haptics/triggers.h"
 #include "base/trace.h"
 #include "haptics/source_policy.h"
 #include "haptics/motor_stream.h"
@@ -33,7 +33,7 @@ static void install(uint8_t policy)
     if (policy != haptic_source_policy()) {
         haptic_source_set(policy);
         motor_stream_cancel();
-        stop_triggers();
+        triggers_silence();
     }
 }
 
