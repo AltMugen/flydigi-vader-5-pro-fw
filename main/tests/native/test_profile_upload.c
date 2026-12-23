@@ -3,6 +3,7 @@
 #include "base/crc.h"
 #include "protocol/profile_upload.h"
 #include "system/live_records.h"
+#include "system/haptic_config.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,9 @@ static uint16_t applied_size;
 static CurrentRecord applied_kind;
 static unsigned applications;
 static bool record_refuses;
+static uint32_t hcfg_generation_value;
+bool hcfg_available(void) { return true; }
+uint32_t hcfg_generation(void) { return hcfg_generation_value; }
 
 uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
 {
@@ -390,8 +394,38 @@ static void check_delta_upload(void)
     puts("A run of edits passed");
 }
 
+static void check_hcfg_upload(void)
+{
+    const uint8_t hcfg[HCFG_SIZE] = {'H','C','F','G',1,3,0,0};
+    BlockDigest expected = digest(hcfg, sizeof hcfg), held;
+    unsigned before = applications;
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, expected));
+    assert(profile_upload_write(0, hcfg, 6));
+    assert(profile_upload_write(7, hcfg + 7, 1));
+    assert(!profile_upload_commit(expected, &held)); /* zero byte 6 was never delivered */
+    assert(applications == before);
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, expected));
+    assert(profile_upload_write(0, hcfg, sizeof hcfg));
+    hcfg_generation_value += 2; /* away and back */
+    assert(!profile_upload_commit(expected, &held) && applications == before);
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, expected));
+    ++hcfg_generation_value;
+    assert(!profile_upload_write(0, hcfg, sizeof hcfg));
+    assert(!profile_upload_commit(expected, &held));
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, expected));
+    profile_upload_abort();
+    assert(!profile_upload_write(0, hcfg, sizeof hcfg));
+    assert(!profile_upload_commit(expected, &held));
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, expected));
+    assert(profile_upload_write(4, hcfg + 4, 4));
+    assert(profile_upload_write(0, hcfg, 4));
+    expect_applied(CURRENT_HAPTIC_CONFIG, hcfg, sizeof hcfg);
+    puts("HCFG full upload exact coverage, abort and slot generation passed");
+}
+
 int main(void)
 {
+    check_hcfg_upload();
     check_begin();
     check_full_upload();
     check_write_bounds();

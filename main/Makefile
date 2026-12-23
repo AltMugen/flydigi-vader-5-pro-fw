@@ -156,6 +156,7 @@ $(NATIVE)/test_system_policy: control/state_select.c control/sleep_policy.c
 $(NATIVE)/test_connection_mode: system/connection_mode.c
 $(NATIVE)/test_display: display/icons.c display/policy.c
 $(NATIVE)/test_profile_upload: protocol/profile_upload.c
+$(NATIVE)/test_haptic_config: system/haptic_config.c haptics/source_policy.c
 $(NATIVE)/test_queue: protocol/queue.c
 $(NATIVE)/test_reports: protocol/reports.c protocol/companion.c protocol/input_snapshot.c \
                         protocol/keyboard.c
@@ -167,7 +168,7 @@ $(NATIVE)/test_radio_commands: protocol/radio_commands.c system/change_queue.c
 $(NATIVE)/test_trigger_player: haptics/player.c haptics/waveforms.c
 $(NATIVE)/test_injection: protocol/injection.c system/change_queue.c
 $(NATIVE)/test_indication: display/indication.c display/policy.c display/dock_state.c
-MAPPING_ALONE := $(wildcard mapping/*.c) profile/defaults.c profile/convert.c profile/cache.c \
+MAPPING_ALONE := $(wildcard mapping/*.c) haptics/source_policy.c profile/defaults.c profile/convert.c profile/cache.c \
                  tests/native/trace.c
 $(NATIVE)/test_mapping $(NATIVE)/test_xmul $(NATIVE)/test_convert: $(MAPPING_ALONE)
 $(NATIVE)/test_mapping_frame $(NATIVE)/test_mapping_load $(NATIVE)/test_engine_stages: $(MAPPING_ALONE)

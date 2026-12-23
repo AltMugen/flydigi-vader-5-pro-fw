@@ -4,11 +4,12 @@
 #include <stdbool.h>
 #include <string.h>
 
+static bool storage_is_ready;
+
 #ifdef F5_DYNAMIC_LIGHTING
 #include "mapping/format.h"
 #include "system/modes.h"
 
-static bool storage_is_ready;
 
 /* A1 asks for all four CRCs at once. Looking up an absent slot scans
  * EasyFlash and can block input for tens of milliseconds. Remember absence
@@ -39,8 +40,8 @@ static void remember(MappingHeader *header, const void *data, uint16_t size, boo
 
 void storage_init(void)
 {
-#ifdef F5_DYNAMIC_LIGHTING
     storage_is_ready = easyflash_init() == EF_NO_ERR;
+#ifdef F5_DYNAMIC_LIGHTING
     memset(headers, 0, sizeof headers);
     if (storage_is_ready) {
         for (unsigned i = 0; i < SLOT_COUNT; ++i) {
@@ -50,12 +51,9 @@ void storage_init(void)
             h->known = true;
         }
     }
-#else
-    easyflash_init();
 #endif
 }
 
-#ifdef F5_DYNAMIC_LIGHTING
 bool storage_ready(void)
 {
     return storage_is_ready;
@@ -73,7 +71,6 @@ StorageBlobResult read_named_blob(const char *name, void *out, uint16_t size)
         return STORAGE_BLOB_ERROR;
     return STORAGE_BLOB_OK;
 }
-#endif
 
 uint16_t read_named(const char *name, void *out, uint16_t capacity)
 {

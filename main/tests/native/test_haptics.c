@@ -4,6 +4,7 @@
 #include "base/clock.h"
 #include "base/motors.h"
 #include "haptics/channels.h"
+#include "haptics/source_policy.h"
 #include "haptics/grips.h"
 #include "haptics/haptics.h"
 #include "haptics/notify.h"
@@ -349,6 +350,18 @@ int main(void)
     check_grip_levels();
     check_trigger_duty();
     check_direct_duty();
+    assert(haptic_source_set(HAPTIC_SOURCE_OFF));
+    const uint8_t level[SIDES] = {255,255}, travel[SIDES] = {255,255};
+    uint8_t out[SIDES][STEP_SAMPLES];
+    triggers_update_direct(level, travel, true, out);
+    assert(out[LEFT][0] == SAMPLE_CENTER && out[RIGHT][0] == SAMPLE_CENTER);
+    controls.mapped.left = 80;
+    controls.mapped.right = 160;
+    feedback.active = true;
+    feedback.direct_triggers = true;
+    run(5, true);
+    assert(left == grip_expected(weak_points, 80) && right == grip_expected(strong_points, 160));
+    haptic_source_set(HAPTIC_SOURCE_AUTO);
     puts("Host rumble, pulses, the long cue, a missing host, the grip levels and the trigger "
          "duty passed");
     return 0;

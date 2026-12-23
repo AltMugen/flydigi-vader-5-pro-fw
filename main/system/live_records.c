@@ -14,6 +14,7 @@
 #include "system/dynamic_lighting.h"
 #endif
 #include "system/settings.h"
+#include "system/haptic_config.h"
 #include "system/stage.h"
 #include "system/write_queue.h"
 #include <stdbool.h>
@@ -191,6 +192,8 @@ bool set_snapshot(CurrentRecord kind, uint8_t *data, uint16_t size, SavePolicy s
             return update_mapping(data, size, save);
         case CURRENT_LIGHTING:
             return update_lighting(data, size, save);
+        case CURRENT_HAPTIC_CONFIG:
+            return hcfg_commit(settings()->slot, data, size);
 #ifdef F5_DYNAMIC_LIGHTING
         case CURRENT_ANIMATION:
             return dynamic_animation_configure(data, size);

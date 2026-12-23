@@ -4,6 +4,7 @@
 #include "base/ram_code.h"
 #include "haptics/attenuation.h"
 #include "haptics/channels.h"
+#include "haptics/source_policy.h"
 #include "haptics/motor_stream.h"
 #include "haptics/units.h"
 #include "base/motors.h"
@@ -158,6 +159,12 @@ RAM_CODE void triggers_update_direct(const uint8_t level[SIDES], const uint8_t t
         started = player_render(travel, raw);
     else
         memset(raw, SAMPLE_CENTER, sizeof raw);
+    if (haptic_triggers_off()) {
+        /* Keep the program and latch logic advancing, but no trigger PWM. */
+        memset(out, SAMPLE_CENTER, SIDES * STEP_SAMPLES);
+        triggers_silence();
+        return;
+    }
     shape_samples(&step, raw, out);
 
     if (!streaming) {
@@ -190,7 +197,7 @@ void triggers_silence(void)
 
 void triggers_write(const uint8_t *left, const uint8_t *right, uint32_t count)
 {
-    if ((!left && !right) || !count)
+    if (haptic_triggers_off() || (!left && !right) || !count)
         return;
     queue_samples(left, right, left != NULL, right != NULL, count);
 }

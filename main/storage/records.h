@@ -19,7 +19,6 @@ typedef enum {
 /* Finds the records in flash and formats the area when it holds none. Comes
  * before any other call here. */
 void storage_init(void);
-#ifdef F5_DYNAMIC_LIGHTING
 /* Whether the EasyFlash environment initialized successfully. */
 bool storage_ready(void);
 
@@ -32,7 +31,6 @@ typedef enum {
     STORAGE_BLOB_ERROR,
 } StorageBlobResult;
 StorageBlobResult read_named_blob(const char *name, void *out, uint16_t size);
-#endif
 
 /* Records kept under a name of their own, outside the numbered table: the
  * calibration and the model. read_named() returns the stored size. */

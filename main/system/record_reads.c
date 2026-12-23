@@ -13,6 +13,7 @@
 #include "system/dynamic_lighting.h"
 #endif
 #include "system/live_records.h"
+#include "system/haptic_config.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <stddef.h>
@@ -67,6 +68,8 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
             return 2 * sizeof(HapticProfile);
         case CURRENT_GYRO:
             return copy_out(out, capacity, published_gyro(), sizeof(GyroRecord));
+        case CURRENT_HAPTIC_CONFIG:
+            return hcfg_export(out, capacity);
 #ifdef F5_DYNAMIC_LIGHTING
         case CURRENT_ANIMATION:
         case CURRENT_LIGHT_STATUS:

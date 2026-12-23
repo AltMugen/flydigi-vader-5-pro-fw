@@ -13,6 +13,7 @@
 #include "system/modes.h"
 #include "system/record_reads.h"
 #include "system/settings.h"
+#include "system/haptic_config.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -412,6 +413,11 @@ static void read_page(const PageRequest *request, uint8_t *reply)
     if (count == 0 || count > PAGE_SIZE)
         count = PAGE_SIZE;
 
+    /* HCFG is one atomic record, never label cached old bytes with a new slot. */
+    if (kind == CURRENT_HAPTIC_CONFIG && (index || count < HCFG_SIZE)) {
+        send_page(reply, REPLY_BAD_LENGTH, kind, HCFG_SIZE, index, NULL, 0);
+        return;
+    }
     if (!ensure_snapshot(kind, index)) {
         send_page(reply, REPLY_FAILED, kind, 0, index, NULL, 0);
         return;

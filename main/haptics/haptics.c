@@ -1,6 +1,7 @@
 #include "haptics/haptics.h"
 #include "base/ram_code.h"
 #include "haptics/channels.h"
+#include "haptics/source_policy.h"
 #include "haptics/grips.h"
 #include "haptics/notify.h"
 #include "haptics/player.h"
@@ -91,8 +92,8 @@ RAM_CODE void haptics_update(Controls *controls, const Feedback *feedback, uint3
 
     /* Catch up at most eight 1 ms frames, two samples per motor per frame. */
     uint8_t steps = elapsed > 8 ? 8 : elapsed;
-    TriggerMode lt_mode = active_trigger(trigger_mode(LEFT));
-    TriggerMode rt_mode = active_trigger(trigger_mode(RIGHT));
+    TriggerMode lt_mode = haptic_triggers_off() ? TRIGGER_OFF : active_trigger(trigger_mode(LEFT));
+    TriggerMode rt_mode = haptic_triggers_off() ? TRIGGER_OFF : active_trigger(trigger_mode(RIGHT));
     GripMode left_mode = active_grip(grip_mode(LEFT));
     GripMode right_mode = active_grip(grip_mode(RIGHT));
     MappedControls *mapped = &controls->mapped;

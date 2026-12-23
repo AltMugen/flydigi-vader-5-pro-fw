@@ -5,6 +5,7 @@
 #include "base/buttons.h"
 #include "mapping/engine.h"
 #include "mapping/mapping.h"
+#include "haptics/source_policy.h"
 #include "mapping/pad_keys.h"
 #include <assert.h>
 #include <stdio.h>
@@ -224,6 +225,21 @@ static void check_feedback(void)
     companion.feedback_enabled = 1;
     mapping_update(1, &companion, &direct, &controls);
     assert(!direct.direct_triggers && !seen.local_left && !seen.local_right);
+    companion.feedback_enabled = 0;
+    haptic_source_set(HAPTIC_SOURCE_GAME);
+    direct.direct_triggers = false;  /* BA cannot drive WAVE in GAME */
+    mapping_update(1, &companion, &direct, &controls);
+    assert(!controls.mapped.status[0] && !controls.mapped.status[1]);
+    haptic_source_set(HAPTIC_SOURCE_LINKED);
+    direct.direct_triggers = true;
+    mapping_update(1, &companion, &direct, &controls);
+    assert(!direct.direct_triggers && seen.local_left == direct.left && seen.local_right == direct.right);
+    haptic_source_set(HAPTIC_SOURCE_OFF);
+    direct.direct_triggers = true;
+    mapping_update(1, &companion, &direct, &controls);
+    assert(!controls.mapped.status[0] && !controls.mapped.status[1]);
+    assert(controls.mapped.left == 11 && controls.mapped.right == 22);
+    haptic_source_set(HAPTIC_SOURCE_AUTO);
     puts("Local, companion and V2 feedback selection including independent mute passed");
 }
 

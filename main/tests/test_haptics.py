@@ -303,7 +303,15 @@ def check_trigger_output(fw):
     assert writes == [("drive", 0, 0)]
     assert update(1, 4, 1) == [58, 198, 218, 38]
     assert writes == ["render"]
-    print("Trigger attenuation, effect startup, streaming and independent V2 duty output passed")
+    fw.call(sym("haptic_source_set"), 3)
+    assert update(2, 2, 1, (255, 255), (0, 0)) == [128] * 4
+    assert writes == ["stop"]
+    assert update(1, 4, 1) == [128] * 4
+    assert writes == ["render", "stop"]
+    assert update(3, 3, 1) == [128] * 4
+    assert writes == ["stop"]
+    fw.call(sym("haptic_source_set"), 0)
+    print("Trigger attenuation, effect startup, streaming, independent V2 duty and master OFF passed")
 
 
 def check_grip_output(fw):

@@ -32,8 +32,18 @@ def mock_storage(fw):
         values[key] = bytes(fw.cpu.mem_read(data, size))
         return 0
 
+    def read_blob(key, out, capacity):
+        payload = values.get(key, b"")
+        if not payload:
+            return 1
+        if len(payload) != capacity:
+            return 2
+        fw.cpu.mem_write(out, payload)
+        return 0
+
     fw.stub(GET, get, 4)
     fw.stub(SET, put, 3)
+    fw.stub(sym("read_named_blob"), read_blob, 3)
     return values
 
 
@@ -713,18 +723,26 @@ def check_link_record(fw):
     print("Link record layout for the host passed")
 
 
+def settings_firmware(elf):
+    fw = Firmware(elf)
+    # These synthetic pre-existing tests model an initialized environment
+    # without any custom HCFG record. Fault handling has its dedicated test.
+    fw.stub(sym("read_named_blob"), lambda *_: 1, 3)
+    return fw
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
     elf = Path(sys.argv[1]).read_bytes()
-    check_load(Firmware(elf))
-    check_load_order(Firmware(elf))
-    check_input_step(Firmware(elf))
-    check_slot_change(Firmware(elf))
+    check_load(settings_firmware(elf))
+    check_load_order(settings_firmware(elf))
+    check_input_step(settings_firmware(elf))
+    check_slot_change(settings_firmware(elf))
     check_options(Firmware(elf))
     check_queries(Firmware(elf))
     check_record_updates(Firmware(elf))
-    check_resets(Firmware(elf))
+    check_resets(settings_firmware(elf))
     firmware = Firmware(elf)
     storage = mock_storage(firmware)
     check_device(firmware, storage)
@@ -732,6 +750,6 @@ if __name__ == "__main__":
     check_sleep(firmware, storage)
     check_changes(firmware)
     check_pairing(firmware)
-    check_updates(Firmware(elf))
+    check_updates(settings_firmware(elf))
     check_local_edits(Firmware(elf))
     check_link_record(Firmware(elf))
