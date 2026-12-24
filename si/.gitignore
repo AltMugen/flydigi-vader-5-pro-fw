@@ -1,0 +1,6 @@
+*.o
+__pycache__/
+*.pyc
+research/maintainable/path-audit/
+research/maintainable-*-differential.json
+research/maintainable-coverage-audit.json

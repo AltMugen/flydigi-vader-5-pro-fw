@@ -1,0 +1,1296 @@
+{
+  "checkpoint": "PASS177",
+  "mixed_reference_audit": {
+    "final_manifest_sha256": "528f404cb061204a7e4e3d73bcbaa2b2fa8ae334d897df143884c8fde62e7103",
+    "prior_manifest_sha256": "06553cbe27a0cb51938db461217c133fc07ae14483bdc2f6857e6bf38eab83c7",
+    "physical_bytes": 217948,
+    "physical_providers": 1859,
+    "all_span_stock_and_linked_hashes_match": true,
+    "decoded_union_bytes": 188102,
+    "C_derived_union_bytes": 187828,
+    "architecture_ASM_union_bytes": 274,
+    "original_and_expanded_contexts": 1361,
+    "context_count_not_independent_body_count": true,
+    "previous_partial_source_spans_retained_bytes": 26,
+    "previous_partial_parents_fully_represented": true,
+    "direct_compiler_fixed_corpus_extents": 360,
+    "direct_compiler_fixed_corpus_bytes": 13716,
+    "direct_compiler_fixed_corpus_percent": 7.291788497729955,
+    "old_manual_normalization_bytes": 116372,
+    "constrained_backend_bytes": 52558,
+    "compiler_confirmed_variadic_prefix_bytes": 18,
+    "orphan_unclassified_textual_bytes": 350,
+    "not_semantic_proof": true
+  },
+  "natural_source_coverage": {
+    "denominator_decoded_bytes": 188102,
+    "whole_root_candidate_count": 104,
+    "whole_root_candidate_unique_decoded_bytes": 12618,
+    "whole_root_candidate_percent": 6.708062646861809,
+    "scoped_root_count": 7,
+    "scoped_root_extent_upper_bound_distinct_bytes": 12852,
+    "total_extent_union_upper_bound": 25470,
+    "direct_exact_natural_roots": 36,
+    "direct_exact_natural_unique_bytes": 1210,
+    "direct_exact_natural_percent": 0.6432680141625289,
+    "not_additive_to_immutable_baseline": true,
+    "root_extent_metric_not_executed_path_coverage": true,
+    "not_exhaustive_behavioral_proof": true,
+    "sampled_stock_path_union_bytes": 22162,
+    "sampled_stock_path_union_percent": 11.781905561876004,
+    "sampled_stock_path_in_whole_candidates_bytes": 12432,
+    "sampled_stock_path_in_scoped_candidates_bytes": 9684,
+    "sampled_stock_path_other_closure_bytes": 46,
+    "whole_root_candidates_all_instruction_bytes_visited": 92,
+    "direct_exact_overlap_with_fixed_corpus_bytes": 810,
+    "whole_root_candidates_with_any_sampled_instruction": 104,
+    "sampled_other_closure_roots": [
+      {
+        "root": "0x1e041e0",
+        "bytes": 30
+      },
+      {
+        "root": "0x1e042cc",
+        "bytes": 16
+      }
+    ],
+    "replay_families": [
+      {
+        "script": "maintainable_board_exchange_differential.py",
+        "fixtures": 288,
+        "actual_stock_path_bytes": 690
+      },
+      {
+        "script": "maintainable_boot_application_state_differential.py",
+        "fixtures": 480,
+        "actual_stock_path_bytes": 1598
+      },
+      {
+        "script": "maintainable_boot_post_controller_differential.py",
+        "fixtures": 480,
+        "actual_stock_path_bytes": 1458
+      },
+      {
+        "script": "maintainable_boot_records_differential.py",
+        "fixtures": 352,
+        "actual_stock_path_bytes": 484
+      },
+      {
+        "script": "maintainable_chunk_differential.py",
+        "fixtures": 512,
+        "actual_stock_path_bytes": 342
+      },
+      {
+        "script": "maintainable_chunk_route_differential.py",
+        "fixtures": 138,
+        "actual_stock_path_bytes": 628
+      },
+      {
+        "script": "maintainable_companion_input_differential.py",
+        "fixtures": 48,
+        "actual_stock_path_bytes": 550
+      },
+      {
+        "script": "maintainable_controller_ready_differential.py",
+        "fixtures": 224,
+        "actual_stock_path_bytes": 100
+      },
+      {
+        "script": "maintainable_display_differential.py",
+        "fixtures": 427,
+        "actual_stock_path_bytes": 686
+      },
+      {
+        "script": "maintainable_exchange_route_differential.py",
+        "fixtures": 150,
+        "actual_stock_path_bytes": 840
+      },
+      {
+        "script": "maintainable_identify_route_differential.py",
+        "fixtures": 134,
+        "actual_stock_path_bytes": 430
+      },
+      {
+        "script": "maintainable_input_differential.py",
+        "fixtures": 256,
+        "actual_stock_path_bytes": 260
+      },
+      {
+        "script": "maintainable_interleaved_differential.py",
+        "fixtures": 312,
+        "actual_stock_path_bytes": 1680
+      },
+      {
+        "script": "maintainable_lane_report_differential.py",
+        "fixtures": 195,
+        "actual_stock_path_bytes": 596
+      },
+      {
+        "script": "maintainable_led_link_differential.py",
+        "fixtures": 656,
+        "actual_stock_path_bytes": 554
+      },
+      {
+        "script": "maintainable_lighting_config_differential.py",
+        "fixtures": 514,
+        "actual_stock_path_bytes": 258
+      },
+      {
+        "script": "maintainable_local_axes_differential.py",
+        "fixtures": 256,
+        "actual_stock_path_bytes": 600
+      },
+      {
+        "script": "maintainable_main_battery_differential.py",
+        "fixtures": 1344,
+        "actual_stock_path_bytes": 1322
+      },
+      {
+        "script": "maintainable_main_periodic_differential.py",
+        "fixtures": 768,
+        "actual_stock_path_bytes": 824
+      },
+      {
+        "script": "maintainable_mapped_analog_output_differential.py",
+        "fixtures": 192,
+        "actual_stock_path_bytes": 7468
+      },
+      {
+        "script": "maintainable_mapped_axis_gates_differential.py",
+        "fixtures": 192,
+        "actual_stock_path_bytes": 3938
+      },
+      {
+        "script": "maintainable_mapped_buttons_differential.py",
+        "fixtures": 192,
+        "actual_stock_path_bytes": 3080
+      },
+      {
+        "script": "maintainable_mapped_full_scoped_differential.py",
+        "fixtures": 192,
+        "actual_stock_path_bytes": 8032
+      },
+      {
+        "script": "maintainable_mapped_motion_differential.py",
+        "fixtures": 192,
+        "actual_stock_path_bytes": 5130
+      },
+      {
+        "script": "maintainable_profile_action_differential.py",
+        "fixtures": 512,
+        "actual_stock_path_bytes": 1306
+      },
+      {
+        "script": "maintainable_profile_analog_differential.py",
+        "fixtures": 1152,
+        "actual_stock_path_bytes": 1460
+      },
+      {
+        "script": "maintainable_profile_index_differential.py",
+        "fixtures": 480,
+        "actual_stock_path_bytes": 856
+      },
+      {
+        "script": "maintainable_profile_lane_differential.py",
+        "fixtures": 453,
+        "actual_stock_path_bytes": 356
+      },
+      {
+        "script": "maintainable_renderer_differential.py",
+        "fixtures": 144,
+        "actual_stock_path_bytes": 532
+      },
+      {
+        "script": "maintainable_rumble_differential.py",
+        "fixtures": 784,
+        "actual_stock_path_bytes": 590
+      },
+      {
+        "script": "maintainable_select_pair_differential.py",
+        "fixtures": 470,
+        "actual_stock_path_bytes": 658
+      },
+      {
+        "script": "maintainable_service_activity_differential.py",
+        "fixtures": 256,
+        "actual_stock_path_bytes": 2002
+      },
+      {
+        "script": "maintainable_service_hid_differential.py",
+        "fixtures": 256,
+        "actual_stock_path_bytes": 1884
+      },
+      {
+        "script": "maintainable_service_link_differential.py",
+        "fixtures": 540,
+        "actual_stock_path_bytes": 1494
+      },
+      {
+        "script": "maintainable_service_mode20_differential.py",
+        "fixtures": 256,
+        "actual_stock_path_bytes": 1844
+      },
+      {
+        "script": "maintainable_service_mode20_direct_differential.py",
+        "fixtures": 288,
+        "actual_stock_path_bytes": 2258
+      },
+      {
+        "script": "maintainable_service_prelude_differential.py",
+        "fixtures": 96,
+        "actual_stock_path_bytes": 1296
+      },
+      {
+        "script": "maintainable_service_wired_differential.py",
+        "fixtures": 320,
+        "actual_stock_path_bytes": 2518
+      },
+      {
+        "script": "maintainable_startup_input_differential.py",
+        "fixtures": 576,
+        "actual_stock_path_bytes": 338
+      },
+      {
+        "script": "maintainable_switch_report_differential.py",
+        "fixtures": 120,
+        "actual_stock_path_bytes": 732
+      },
+      {
+        "script": "maintainable_usb_bus_state_differential.py",
+        "fixtures": 384,
+        "actual_stock_path_bytes": 186
+      },
+      {
+        "script": "maintainable_usb_config_differential.py",
+        "fixtures": 140,
+        "actual_stock_path_bytes": 396
+      },
+      {
+        "script": "maintainable_usb_device_event_differential.py",
+        "fixtures": 1216,
+        "actual_stock_path_bytes": 362
+      },
+      {
+        "script": "maintainable_usb_ep0_differential.py",
+        "fixtures": 144,
+        "actual_stock_path_bytes": 142
+      },
+      {
+        "script": "maintainable_usb_mailbox_differential.py",
+        "fixtures": 390,
+        "actual_stock_path_bytes": 556
+      },
+      {
+        "script": "maintainable_usb_standard_differential.py",
+        "fixtures": 1344,
+        "actual_stock_path_bytes": 586
+      },
+      {
+        "script": "maintainable_xinput_differential.py",
+        "fixtures": 768,
+        "actual_stock_path_bytes": 294
+      }
+    ]
+  },
+  "whole_root_source_candidates": [
+    {
+      "root": "0x1e0033e",
+      "bytes": 78,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 78,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0038c",
+      "bytes": 32,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 32,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e003b2",
+      "bytes": 32,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 32,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e003d2",
+      "bytes": 142,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 138,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 97.1830985915493
+    },
+    {
+      "root": "0x1e00460",
+      "bytes": 50,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 50,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e00492",
+      "bytes": 30,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 30,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e004b0",
+      "bytes": 40,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 40,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e004d8",
+      "bytes": 22,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 22,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e00b18",
+      "bytes": 56,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 56,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e01864",
+      "bytes": 34,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 34,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e018bc",
+      "bytes": 112,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 104,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 92.85714285714286
+    },
+    {
+      "root": "0x1e01b96",
+      "bytes": 22,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 22,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e01bac",
+      "bytes": 50,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 50,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e01c16",
+      "bytes": 22,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 22,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e01c54",
+      "bytes": 268,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 268,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e01d6a",
+      "bytes": 536,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 536,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e01fae",
+      "bytes": 84,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 84,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02006",
+      "bytes": 56,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 56,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0203e",
+      "bytes": 46,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 46,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e026fa",
+      "bytes": 82,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 82,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02a14",
+      "bytes": 46,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 46,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02a42",
+      "bytes": 126,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 126,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02ac0",
+      "bytes": 4,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 4,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02e58",
+      "bytes": 28,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 28,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02e74",
+      "bytes": 234,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 222,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 94.87179487179488
+    },
+    {
+      "root": "0x1e02f5e",
+      "bytes": 38,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 38,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02f84",
+      "bytes": 98,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 98,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e02fe6",
+      "bytes": 172,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 172,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e03092",
+      "bytes": 120,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 120,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0310a",
+      "bytes": 56,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 56,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0317a",
+      "bytes": 56,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 56,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e031b2",
+      "bytes": 22,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 22,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e031c8",
+      "bytes": 778,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 778,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e034d2",
+      "bytes": 1470,
+      "scope": "application boot identity and RAM records scope only, no full boot",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 1022,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 69.52380952380952
+    },
+    {
+      "root": "0x1e03db8",
+      "bytes": 4,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 4,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e03dc6",
+      "bytes": 52,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 52,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e03e86",
+      "bytes": 38,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 38,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e03eac",
+      "bytes": 30,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 30,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e03eca",
+      "bytes": 28,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 26,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 92.85714285714286
+    },
+    {
+      "root": "0x1e03ee6",
+      "bytes": 28,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 28,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e03f02",
+      "bytes": 40,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 40,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e03f2a",
+      "bytes": 528,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 528,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04202",
+      "bytes": 202,
+      "scope": "select mode excludes boot/update route",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 202,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e042dc",
+      "bytes": 32,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 28,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 87.5
+    },
+    {
+      "root": "0x1e042fc",
+      "bytes": 114,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 114,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0436e",
+      "bytes": 792,
+      "scope": "command dispatcher: scoped supported commands only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 768,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 96.96969696969697
+    },
+    {
+      "root": "0x1e0472c",
+      "bytes": 20,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 20,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04740",
+      "bytes": 20,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 20,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04754",
+      "bytes": 24,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 24,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0476c",
+      "bytes": 20,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 20,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04780",
+      "bytes": 24,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 24,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04798",
+      "bytes": 16,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 16,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e047a8",
+      "bytes": 22,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 22,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e047be",
+      "bytes": 16,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 16,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e047ce",
+      "bytes": 16,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 16,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e047de",
+      "bytes": 22,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 22,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e047f4",
+      "bytes": 16,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 16,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04804",
+      "bytes": 16,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 16,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04814",
+      "bytes": 16,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 16,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04824",
+      "bytes": 56,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 56,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0485c",
+      "bytes": 180,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 180,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04910",
+      "bytes": 26,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 26,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0495a",
+      "bytes": 32,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 32,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0497a",
+      "bytes": 36,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 36,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0499e",
+      "bytes": 124,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 124,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04e62",
+      "bytes": 28,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 28,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04e7e",
+      "bytes": 90,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 90,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e04ed8",
+      "bytes": 400,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 400,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e05068",
+      "bytes": 32,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 32,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e05088",
+      "bytes": 262,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 262,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0518e",
+      "bytes": 54,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 54,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e051fc",
+      "bytes": 352,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 352,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0535c",
+      "bytes": 178,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 166,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 93.25842696629213
+    },
+    {
+      "root": "0x1e0540e",
+      "bytes": 70,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 70,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e057f0",
+      "bytes": 178,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 178,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e058a2",
+      "bytes": 228,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 228,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e06f48",
+      "bytes": 764,
+      "scope": "USB mailbox: mode10/11 dispatch only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 180,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 23.56020942408377
+    },
+    {
+      "root": "0x1e0724a",
+      "bytes": 240,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 240,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0733a",
+      "bytes": 36,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 36,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0735e",
+      "bytes": 180,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 180,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e07412",
+      "bytes": 146,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 146,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e074a4",
+      "bytes": 36,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 36,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e074c8",
+      "bytes": 144,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 144,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e07558",
+      "bytes": 176,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 176,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e07608",
+      "bytes": 838,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 818,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 97.61336515513126
+    },
+    {
+      "root": "0x1e07964",
+      "bytes": 84,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 84,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e079b8",
+      "bytes": 20,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 20,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e079cc",
+      "bytes": 156,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 156,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e07a68",
+      "bytes": 222,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 222,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e07b46",
+      "bytes": 46,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 46,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e07b74",
+      "bytes": 70,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 54,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 77.14285714285714
+    },
+    {
+      "root": "0x1e07bba",
+      "bytes": 174,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 164,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 94.25287356321839
+    },
+    {
+      "root": "0x1e07c70",
+      "bytes": 60,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 46,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 76.66666666666667
+    },
+    {
+      "root": "0x1e07cac",
+      "bytes": 74,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 74,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e07cf6",
+      "bytes": 438,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 360,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 82.1917808219178
+    },
+    {
+      "root": "0x1e07eac",
+      "bytes": 284,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 278,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 97.88732394366197
+    },
+    {
+      "root": "0x1e07fc8",
+      "bytes": 74,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 74,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e08012",
+      "bytes": 544,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 544,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e08232",
+      "bytes": 596,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 596,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e08486",
+      "bytes": 50,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 50,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e084b8",
+      "bytes": 8238,
+      "scope": "periodic service: scoped modes/states only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 6176,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 74.9696528283564
+    },
+    {
+      "root": "0x1e0a588",
+      "bytes": 20,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 20,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0a59c",
+      "bytes": 466,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 466,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0a76e",
+      "bytes": 1310,
+      "scope": "user_main periodic software tail only, no ADC/queue/full task",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 1266,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 96.6412213740458
+    },
+    {
+      "root": "0x1e0ac98",
+      "bytes": 260,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 260,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0adaa",
+      "bytes": 18,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 18,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0adbc",
+      "bytes": 76,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 76,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e0c8d2",
+      "bytes": 2,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": true,
+      "sampled_instruction_bytes": 2,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e17e2a",
+      "bytes": 30,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 30,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    },
+    {
+      "root": "0x1e17e48",
+      "bytes": 76,
+      "scope": "controller-ready handshake excludes null allocation assert and spin",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 70,
+      "all_disassembled_instruction_bytes_visited": false,
+      "sampled_coverage_percent": 92.10526315789474
+    },
+    {
+      "root": "0x1e1c524",
+      "bytes": 18,
+      "scope": "whole-root source candidate, sampled verification only",
+      "direct_exact": false,
+      "sampled_instruction_bytes": 18,
+      "all_disassembled_instruction_bytes_visited": true,
+      "sampled_coverage_percent": 100.0
+    }
+  ]
+}

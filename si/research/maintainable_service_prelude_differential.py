@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Actual stock local-axis tick vs ordinary compiled C, synthetic RAM only."""
+import pathlib,sys,os,json,random,collections,struct,itertools,re,subprocess,inspect,ast
+A=pathlib.Path(__file__).parent;M=A.parent;D=M.parent;sys.path.insert(0,str(M/'native-pass66'));os.environ['ABI_GATE']='1';os.environ['CORRECT66']='1';import batch66 as b
+from pi32 import Elf,relocate,digest
+G=0x7310;CFG=0x2960;ROOT=0x1e084b8;STARTUP=0x1e02e74;AXES=0x1e04ed8;SAMPLE=0x1e04e7e;MEAN=0x1e04e62;XINPUT=0x1e05088;SUBMIT=0x1e05068;SINK=0x1e00e6a;COPY=0x1127a8;RAW=0x1e02e58;GATE=0x1e03db8;DEBOUNCE=0x1e03dc6;COUNTER=0x6a09;PA=0x1e5004;EVENT=0x259e;CHANNEL=0x1e1499c;rng=random.Random(ROOT)
+symbols={ROOT:'service_prelude_native',STARTUP:'startup_input_native',AXES:'local_axes_tick_native',SAMPLE:'axis_sample_native',MEAN:'axis_mean_native',XINPUT:'xinput_report_native',SUBMIT:'xinput_submit_native',0x1e3f200:'put_le16',0x1e04740:'companion_lx',0x1e04754:'companion_ly',0x1e0476c:'companion_rx',0x1e04780:'companion_ry',RAW:'main_buttons_native',GATE:'startup_gate_native',DEBOUNCE:'strap_debounce_native',0x1e04804:'companion_lt',0x1e04814:'companion_rt'}
+objs=[pathlib.Path(os.environ.get('MAINTAINABLE_OBJECT',str(A/'maintainable/service_prelude_native.o'))),A/'maintainable/startup_input_native.o',A/'maintainable/local_axes_native.o',A/'maintainable/xinput_native.o',A/'maintainable/refactor/companion_input_refactor.o']
+bind={'stock_xinput_button_table':0x1e14466,'stock_xinput_dpad_table':0x1e164a0,'stock_memcpy':COPY,'stock_transport':SINK,'stock_game':G,'stock_config':CFG,'stock_strap_counter':COUNTER,'stock_gpio_a':PA,'stock_event_channel':CHANNEL,'stock_event_post':EVENT,**{v:k for k,v in symbols.items()}}
+programs={};comparisons=[]
+for objpath in objs:
+ obj=Elf(str(objpath),objpath.read_bytes());raw=subprocess.check_output([b.OBJDUMP,'-d',str(objpath)],text=True);by={};active=None
+ for line in raw.splitlines():
+  if line.startswith('Disassembly of section '):
+   name=line.removeprefix('Disassembly of section .text.').removesuffix(':');active=name if name in symbols.values() else None
+   if active:by[active]=set()
+   continue
+  if active and (m:=re.match(r'^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(.*)$',line)):
+   assert not re.fullmatch(r'< -?\d+ : 0x[0-9a-fA-F]+ >',m[3].strip());by[active].add(int(m[1],16))
+ for a,name in symbols.items():
+  if name not in by:continue
+  def resolve(t):
+   if t.name in bind:return bind[t.name],'named RAM/function ABI'
+   if t.name=='startup_input_native.map' and t.binding=='LOCAL' and t.kind==1 and t.section:
+    sec=obj.sec[t.section];assert sec[1]==1 and not sec[2]&5 and sec[2]&2 and not obj.relas.get(t.section) and t.size==16
+    addr=0xa00000;b.local_constants.update(dict(enumerate(obj.body(t),addr)));return addr,'immutable compiler-generated map'
+   raise AssertionError(t.name)
+  sym=obj.one(name);blob,rr=relocate(obj,sym,a,resolve)
+  assert 0 in by[name];programs[a]=b.Program(blob,a,0,by[name],{})
+  n=sum(n for p,n,t in b.a.inst[a]) if a in b.a.inst else 0;st=b.a.read(a,n) if n else b""
+  comparisons.append(dict(root=hex(a),symbol=name,compiler_size=len(blob),stock_size=n,direct_exact=blob==st,compiled_sha256=digest(blob),relocations=rr))
+assert set(programs)==set(symbols)
+base=b.bodies
+def compiled_provider(root,compiled):
+ if compiled and root in programs:return programs[root]
+ return base(root,compiled)
+b.bodies=compiled_provider
+source=inspect.getsource(b.execute)
+old='    while budget[0]>0:'
+new="""    while budget[0]>0:
+        if root==0x1e084b8 and not compiled and program.base+pc==0x1e084f2:
+            boundary_stop.append(root);return"""
+assert source.count(old)==1
+b.boundary_stop=[]
+exec(source.replace(old,new),b.__dict__)
+run_source=inspect.getsource(b.run)
+assert run_source.count('[3000]')==1
+exec(run_source.replace('[3000]','[30000]'),b.__dict__)
+original=b.execute;origread=b.read;origrom=b.rom_helper;captured=[];reads=[];rom=[]
+def fixture_read(M,addr,n):
+ if addr==PA:
+  if n!=4 or reads:raise b.Refusal('unexpected GPIO read')
+  reads.append((addr,n,gpio_value));return gpio_value
+ return origread(M,addr,n)
+b.read=fixture_read;b.d.read=fixture_read
+def observer(root,compiled,closure,R,M,budget,trace,footprint,depth=0):
+ if root==SINK:
+  captured.append((SINK,R[0],R[1],bytes(M.getbyte(R[0]+i)for i in range(R[1]))));return
+ if root==EVENT:
+  captured.append((EVENT,*R[:4]));return
+ return original(root,compiled,closure,R,M,budget,trace,footprint,depth)
+b.execute=observer
+def rom_abi(t,R,M,budget):
+ if t==COPY:
+  if M.stack(R[0]):
+   if R[1]!=G+650 or R[2]!=8:raise b.Refusal('unexpected prelude stack copy')
+   rom.append((t,'snapshot',R[1],R[2],bytes(M.getbyte(R[1]+i)for i in range(R[2]))))
+  else:rom.append((t,*R[:3]))
+ return origrom(t,R,M,budget)
+b.rom_helper=rom_abi
+mapping=(15,14,13,12,2,1,8,3,0,9,4,5,6,7,10,11)
+def extract(path,name):
+ tree=ast.parse((A/path).read_text());node=next(x for x in tree.body if isinstance(x,ast.FunctionDef)and x.name==name)
+ exec(compile(ast.Module(body=[node],type_ignores=[]),path,'exec'),globals());return globals()[name]
+axes_model=extract('maintainable_local_axes_differential.py','model')
+button=b.a.read(0x1e14466,12);dpad=struct.unpack('<8I',b.a.read(0x1e164a0,32))
+xinput_model=extract('maintainable_xinput_differential.py','model')
+results=collections.Counter();paths=set();mismatch=[];cases=[]
+for i,(mode,flag,tick,gate,count,high) in enumerate(itertools.product((10,18),(0,128),(0,31,32),(0,1),(0,17),(0,1))):
+ g=bytearray(rng.randbytes(1900));cfg=bytearray(rng.randbytes(120));g[92]=mode;g[96]=0;g[224]=gate;g[14]=tick;g[15]=i%2;g[16]=i%4;g[11]=i%16
+ struct.pack_into('<I',g,328,flag)
+ for a in range(4):
+  struct.pack_into('<H',g,658+2*a,4096);struct.pack_into('<H',g,666+2*a,2912);struct.pack_into('<H',g,674+2*a,5280)
+  struct.pack_into('<4h',g,1152+a*8,*(rng.randrange(-32768,32768)for _ in range(4)))
+ gpio_value=(rng.getrandbits(32)&~(1<<15))|(high<<15)
+ expected=bytearray(g);ec=bytearray(cfg);want=[];want_rom=[];loops=9 if mode==10 and flag&128 else 0
+ for k in range(loops):
+  want_rom.append((COPY,'snapshot',G+650,8,bytes(expected[650:658])))
+  expected=axes_model(expected)
+  bits=struct.unpack_from('<I',expected,288)[0];d=expected[11];d=d if d<128 else d-256
+  expected,p,changed,send=xinput_model(expected,bits,d,struct.unpack_from('<4H',expected,650),expected[12:14])
+  want_rom.append((COPY,G+1628,G+1692,20))
+  if changed:want_rom.append((COPY,G+1500,G+1628,20))
+  if send:want.append((SINK,G+1628,20,p))
+ raw=struct.unpack_from('<I',expected,949)[0]
+ mapped=sum(((raw>>j)&1)<<v for j,v in enumerate(mapping))|((raw>>24)&1)<<17|((raw>>27)&1)<<16
+ struct.pack_into('<I',expected,288,mapped);expected[12:14]=g[966:968]
+ pulse=not high and count>16;new_count=0 if high or pulse else count+1
+ if pulse:
+  struct.pack_into('<I',ec,96,1);struct.pack_into('<H',expected,152,80);struct.pack_into('<I',expected,500,7);want.append((EVENT,CHANNEL,0x40000a,0,0))
+ mem={**dict(enumerate(g,G)),**dict(enumerate(cfg,CFG)),COUNTER:count};case=dict(i=i,mode=mode,flag=flag,tick=tick,gate=gate,count=count,high=high,loops=loops);cases.append(case)
+ try:
+  b.boundary_stop.clear();reads.clear();captured.clear();rom.clear();w,wt,wr,wf=b.run(ROOT,False,False,(),5,i,0,mem);assert b.boundary_stop==[ROOT];wa=tuple(captured);we=tuple(reads);wx=tuple(rom)
+  b.boundary_stop.clear();reads.clear();captured.clear();rom.clear();q,qt,qr,qf=b.run(ROOT,True,True,(),5,i,0,mem);assert not b.boundary_stop;qa=tuple(captured);qe=tuple(reads);qx=tuple(rom)
+ except (b.Refusal,ValueError,TypeError,AssertionError,ZeroDivisionError,IndexError)as ex:results['refusal:'+str(ex)]+=1;continue
+ actual=dict(mem);actual.update(w[1])
+ if any(bytes(actual[a+j]for j in range(len(exp)))!=bytes(exp)for a,exp in ((G,expected),(CFG,ec))) or actual[COUNTER]!=new_count or wa!=tuple(want) or we!=((PA,4,gpio_value),) or wx!=tuple(want_rom):
+  mismatch.append(dict(case=case,kind='stock/model',stock_calls=repr(wa),want_calls=repr(want),stock_rom=repr(wx),want_rom=repr(want_rom),ram_diff=[(j,actual[G+j],expected[j])for j in range(len(g))if actual[G+j]!=expected[j]]));continue
+ # Original is intentionally stopped inside its live stack frame; only
+ # compare actual visible memory and tracked boundary ABI, not its temporary regs.
+ if q[1]!=w[1] or qa!=wa or qe!=we or qx!=wx:
+  mismatch.append(dict(case=case,kind='compiled observable or ABI',stock_calls=repr(wa),compiled_calls=repr(qa),stock_rom=repr(wx),compiled_rom=repr(qx)));continue
+ results['matched']+=1;results['nine-report prelude' if loops else 'startup only']+=1
+ results['transport boundary count']+=sum(c[0]==SINK for c in wa)
+ if pulse:results['event pulse']+=1
+ paths.update(p for f,p in wf)
+report=dict(candidate='source-only natural C scoped service prelude',compiler_comparisons=comparisons,tests=len(cases),results=results,distinct_stock_path_union=len(paths),mismatches=mismatch,cases=cases,stock_stop=hex(0x1e084f2),not_whole_task=True,not_actual_io=True)
+pathlib.Path(os.environ.get('MAINTAINABLE_REPORT',str(A/'maintainable-service-prelude-differential.json'))).write_text(json.dumps(report,indent=2));print({k:v if k not in ('mismatches','cases','compiler_comparisons')else len(v)for k,v in report.items()});print(mismatch[:3])
+if results['matched']!=len(cases):raise SystemExit(1)
