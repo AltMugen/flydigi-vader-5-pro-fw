@@ -1,0 +1,1277 @@
+{
+  "checkpoint": "PASS262",
+  "mixed": {
+    "final_manifest_sha256": "528f404cb061204a7e4e3d73bcbaa2b2fa8ae334d897df143884c8fde62e7103",
+    "prior_manifest_sha256": "06553cbe27a0cb51938db461217c133fc07ae14483bdc2f6857e6bf38eab83c7",
+    "physical_bytes": 217948,
+    "physical_providers": 1859,
+    "all_span_stock_and_linked_hashes_match": true,
+    "decoded_union_bytes": 188102,
+    "C_derived_union_bytes": 187828,
+    "architecture_ASM_union_bytes": 274,
+    "original_and_expanded_contexts": 1361,
+    "context_count_not_independent_body_count": true,
+    "previous_partial_source_spans_retained_bytes": 26,
+    "previous_partial_parents_fully_represented": true,
+    "direct_compiler_fixed_corpus_extents": 360,
+    "direct_compiler_fixed_corpus_bytes": 13716,
+    "direct_compiler_fixed_corpus_percent": 7.291788497729955,
+    "old_manual_normalization_bytes": 116372,
+    "constrained_backend_bytes": 52558,
+    "compiler_confirmed_variadic_prefix_bytes": 18,
+    "orphan_unclassified_textual_bytes": 350,
+    "not_semantic_proof": true
+  },
+  "semantic_pass246": {
+    "denominator": 188102,
+    "independent_path_bytes": 81028,
+    "sdk_behavior_additional_separate": 470,
+    "combined_including_sdk_derived": 81498,
+    "sdk_direct_compiler_exact_roots": 49,
+    "sdk_direct_compiler_exact_distinct_bytes": 1568,
+    "fixture_count": 12672,
+    "native_added": 424,
+    "native_new_direct_exact": {
+      "0x1e2217e": 28
+    },
+    "notes": "Six timer worker and six RAM record parsing continuations, three complete slot/calibration/table selection roots with prior source closure. No actual callback or hardware.",
+    "coverage_manifest_sha256": "50c9a145bf3b2807b71b6f4b8bbae777fc3cfa12df4f327cce9e71c2d3a23a65",
+    "note": "Unique sampled original instruction bytes across accumulated successful tests, not exhaustive equivalence. Counts are separate from compiler-direct coverage; do not add them. Individual report counts include scoped and reused fixture families and must not be summed as unique coverage."
+  },
+  "published": {
+    "maintainable_units": 91,
+    "typed_units": 119,
+    "selected_direct_units": 22,
+    "excluded_typed": [
+      "typed-controller-pass203/le_read_native.c"
+    ],
+    "direct_rows_with_published_source": 92,
+    "direct_bytes_with_published_source": 3702,
+    "typed_fixture_scripts": 110
+  },
+  "semantic_report_index": [
+    {
+      "scope": "whole EP0 setup callbacks original/compiled/RAM model, no physical USB; standard bounded ROM copy only",
+      "report": "typed-controller-pass194/ep0-setup-report.json",
+      "sha256": "3a3dd59d239a0b9385cf6992dd25e3b0d89bd12f07da4f83b4708f0c9dff26b2",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "scope": "whole native decoder/rumble RAM update, prior recovered decision source and independent amplitude model, actual stock RTS sink, no motor or transport",
+      "report": "typed-controller-pass194/rumble-decoder-report.json",
+      "sha256": "4e12d6188193aab4c72d800d273ea570eb44639d9c3060b0fd3cc105d8756833",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4096,
+      "direct_exact": false,
+      "report": "typed-controller-pass195/link-intervals-report.json",
+      "sha256": "47c54485258edbaa7e33bc13b8d684c0aa9c64e097bd25fe68303a26af725423",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2032,
+      "scope": "USB non10/11, no delayed ACK, no actual transport, read-only replies only; no serial config or SPI operations",
+      "report": "typed-controller-pass195/usb-handshake-report.json",
+      "sha256": "280b70381d48d9ebf292f2708d1e8d1a8c2f1ee827f8ab368129ac2748af2728",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2880,
+      "scope": "USB non10/11, bounded read-only virtual SPI, RAM rumble closure; no delayed ACK, physical transport or persistent writes",
+      "report": "typed-controller-pass196/usb-rumble-read-report.json",
+      "sha256": "5e6d6a4cbf014d1f48c2c67a13d7de7188911a97eea47fbc4595acf49d35abd8",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 780,
+      "scope": "actual EP0 class OUT valid payload and complete RAM copy helper, no actual USB, no persistent writes",
+      "report": "typed-controller-pass197/ep0-out-report.json",
+      "sha256": "6e5cb3dcbcaa20a8833cb2ef1674da3e727e1ffd094d231a1f0b7d539ff6c407",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1156,
+      "scope": "USB non10/11 delayed ACK software state with explicit RAM0x1908 timer request boundary; no actual scheduler, transport or persistent writes",
+      "report": "typed-controller-pass197/usb-delayed-ack-report.json",
+      "sha256": "1c541ebf87ce2b9915c8f1c5f43e6f220bb7c3510bc3cea4d63bb726ae29fd8d",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1647,
+      "scope": "actual established EP0 IRQ descriptor route 0x1e02346 to0x1e02626, before physical CSR/DMA; real RAM-copy, descriptor setup/config and known callbacks only",
+      "report": "typed-controller-pass198/ep0-descriptor-route-report.json",
+      "sha256": "4b7ea960a92f9ba2baf4124a9c0dc585e81a8f85eb0597b4924d37376da956d9",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2048,
+      "scope": "native list/scheduler software with explicit synthetic start/stop and slot timer intents; no radio/timer execution",
+      "report": "typed-controller-pass198/link-schedule-report.json",
+      "sha256": "55896ecf32d86eab5d1e3b396be2285ab6371c579ab30e4f2f3560a737b59fad",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1647,
+      "scope": "actual established EP0 IRQ descriptor route0x1e02346 to0x1e022c0 incl post-descriptor TX state; CSR read/write and DMA count synthetic fixture only; real RAM-copy/config/HID closure, no actual USB operation",
+      "report": "typed-controller-pass199/ep0-descriptor-continuation-report.json",
+      "sha256": "c17d33e0e563ee0a234cfaed310effcea8ac56f6c6a0ecac2ec9117970729fa0",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3491,
+      "scope": "native list/add/remove/locked lifecycle incl actual previously verified IRQ architecture state; explicit synthetic start/stop and timer intents only; no physical IRQ/radio/timer",
+      "report": "typed-controller-pass199/link-lifecycle-report.json",
+      "sha256": "995fea33a219632f26d273f2a6c19e56bbe616ebcb607552cfdc957e9163c008",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3168,
+      "scope": "native variadic argument home and caller stack, original/compiled read-only descriptor encoding, synthetic send intent only",
+      "report": "typed-controller-pass200/hci-encoder-report.json",
+      "sha256": "5e4c8d5a2226b55dae6941e172143e602dad40b5ebfafe476f27249508a7d61a",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4608,
+      "scope": "read-only USB and BT source layout replies and real pure RAM rumble closure; BT packet intent only, no physical transport/IRQ/persistent writes",
+      "report": "typed-controller-pass200/switch-reply-report.json",
+      "sha256": "fbc707dedb97e667944e9e3a2a0dc5f94f08b8c0d1bd13f04bfc36482249a884",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1536,
+      "scope": "actual caller variadic ABI original and compiled, exact captured packet intent no live connection or radio",
+      "report": "typed-controller-pass201/hci-adapters-report.json",
+      "sha256": "aea508cdcac4a1065d310b45bfc095d64306409c2b747348c2d409c792ff905b",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1689,
+      "scope": "SDP attribute renderer and matched ACL SDP CID route, read-only valid continuation; actual software, explicit captured send intent only",
+      "report": "typed-controller-pass201/sdp-attribute-report.json",
+      "sha256": "76bf4f62e8ccd9565c7453a4aeecc97a09bb05034cd52bc38013b01c7565fd7f",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 728,
+      "scope": "established HID incoming channel software, actual Switch read-only reply/rumble closure, exact packet send intents only, no physical operation or persistent write",
+      "report": "typed-controller-pass202/hid-acl-report.json",
+      "sha256": "220ac33fb402231fbdd73159a9954704cce01baa44d3fb34cc2e3d6a300f0bd5",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2400,
+      "scope": "established ACL CID1 L2CAP signalling, actual software and real nested connect/config packet builders, explicit synthetic transport/RTOS/USB intents only",
+      "report": "typed-controller-pass202/l2cap-report.json",
+      "sha256": "d372142279a91cf0a01ca170a9dd7b1c23d9b1094d2d93fae100bc15cf485303",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2552,
+      "scope": "read-only alternate-handle LE ATT CID4, real original/native software and qualified response helpers; exact synthetic packet/delay/post intents only, no SMP/update/write/actual radio",
+      "report": "typed-controller-pass203/le-read-report.json",
+      "sha256": "7c7f488ceca46f1f224982c4108b662b80a58b1615a03f1b0afef708f9db325d",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1721,
+      "scope": "pure binary64 integer conversions and subnormal normalization; archived carry/borrow instruction semantics only, no hardware or compiler runtime float helper",
+      "report": "typed-controller-pass204/binary64-convert-report.json",
+      "sha256": "9c768e85c062469328ec45315d1645bd27e3cdaddf5933c640a62ac34f230d62",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4480,
+      "scope": "pure clock selection/divider and lowpower ceil(log2) software math, initialized synthetic RAM only; no PLL/register or real clock configuration",
+      "report": "typed-controller-pass204/clock-math-report.json",
+      "sha256": "4eaf1fa7bb167ebabbb73c2f92fb2c79b36dd92a13206bf078c6d24675a2ed87",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 720,
+      "scope": "original live-frame software sample rolling history after acquisition, before re-enable/physical calibration. Explicit calibration intent only.",
+      "report": "typed-controller-pass204/clock-measure-report.json",
+      "sha256": "ae26afca07ed2190d2dce55054982898f6b21a6d95e177b23939fb98847d81c7",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3520,
+      "scope": "IEEE754 binary64 add/mul, independent unbounded integer rounding oracle and host floating cross-check for finite; stock NaN/Inf precedence; no hardware",
+      "report": "typed-controller-pass205/binary64-math-report.json",
+      "sha256": "1de2d5fdb1c0fa4b60204781869d1fe090c0ef18f9262b9e94cca4997c085420",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 795,
+      "scope": "pure address-derived polynomial checkword in RAM, no transmitter, pairing, encryption or hardware",
+      "report": "typed-controller-pass206/address-code-report.json",
+      "sha256": "bbc6435329d4871673dce127343ad70e3d7105dfc901bbae65c953624e8bffd1",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4160,
+      "scope": "pure software RAM calibration comparison and ceiling clock-unit conversion, no hardware",
+      "report": "typed-controller-pass206/calibration-compare-report.json",
+      "sha256": "6bf936b1203b625c2e80e2c45b81acdd33baf2a3dc4f5ba36b2d4201ec1bc54d",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2902,
+      "scope": "bounded valid RAM buffers; compares output and return, not original optimized read-ahead; no peripheral or actual device; REP count-register overwrite remains refused",
+      "direct_exact": {
+        "native_abs32": {
+          "address": "0x1e139fc",
+          "bytes": 6,
+          "sha256": "fb9519e341f4857edfc1b3465861d3276487cde56748aa3a06bff9522f86a012"
+        }
+      },
+      "report": "typed-controller-pass206/memory-report.json",
+      "sha256": "bf93abc9b53466918ef650813f3dadaac3f90cb4d1c8e643529934978dfdb407",
+      "mismatch_records": 0,
+      "refusal_records": 2
+    },
+    {
+      "tests": 2548,
+      "scope": "valid format descriptors, initialized finite link ring, packed RAM field only; no hardware or real radio/transmission",
+      "direct_exact": {
+        "native_all_ready": {
+          "address": "0x1e21ddc",
+          "bytes": 86,
+          "sha256": "edecdde96d8d46cc9b8ef38307458b52e7afa4a9ff38877098b1ea5877db22e3"
+        },
+        "native_set_signed27": {
+          "address": "0x1e21e32",
+          "bytes": 26,
+          "sha256": "11cefbfd3fc831298708841b53e60bbabe1c671326430f15b70d88387d8650a5"
+        }
+      },
+      "report": "typed-controller-pass207/format-link-report.json",
+      "sha256": "072661e474e5add3f68f1ecece3ef78a6737f83156ea1367644d11707405e841",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2176,
+      "scope": "selected early initialization software stages and idle states, exact captured descriptor intent only, no HCI command actual send or hardware; complex stage excluded",
+      "report": "typed-controller-pass207/link-init-scoped-report.json",
+      "sha256": "8b07ff158c2e4f9e62d67b5dfa0f2f02232656d00498735e1560146cded37869",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 896,
+      "scope": "complete bounded initialized software event and command sequence, exact descriptor/arity/arguments and RAM, no actual HCI transmission",
+      "report": "typed-controller-pass208/link-event-report.json",
+      "sha256": "fe18d7b4b4f6ae426c8d780bee01ab08148ae10ee199f4c2addd63654c6a0fb1",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2304,
+      "scope": "selected early initialization software stages and idle states, exact captured descriptor intent only, no HCI command actual send or hardware; complex stage32 excluded",
+      "report": "typed-controller-pass208/link-init-extended-report.json",
+      "sha256": "c1d4ab4006adf8c5be4766509c9bb9f021622af110ef19efe9bcdbbf3f5aa722",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 768,
+      "scope": "complete bounded valid non-null allocation success path; exact independent transmitted slice and RAM buffer, observed disabled branch leaves second allocation without free intent (preserved); synthetic alloc/free intents, no actual transport",
+      "report": "typed-controller-pass208/packet-builder-report.json",
+      "sha256": "c23e9f125657b58d5384affbea7b44fa778b41ce6d382ab729a752a05fe8fdc8",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1030,
+      "scope": "original established live-frame read-only bank/lane config response, after packet checksum; exact packet intent, no real transmission or config write",
+      "report": "typed-controller-pass209/config-read-report.json",
+      "sha256": "2a77846f53affe6b4f1e1acd2f8d2b05f546c1056809b7380fd2aa4ac423604f",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1856,
+      "scope": "mode32 all bounded nonhardware branches, exact descriptor/arity/argument and bounded delay intent, actual earlier create helper closure, actual mode18 hardware scheduler branch excluded",
+      "report": "typed-controller-pass209/mode32-report.json",
+      "sha256": "ca27e57afe46cbaab5a384ae513ab7ab804d073ebc5a32b817cc5857e8d678dc",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 256,
+      "scope": "original established live-frame software version response A5/01 only, exact packet intent, no real transmission or update",
+      "report": "typed-controller-pass209/version-read-report.json",
+      "sha256": "7434eb307f374fc845c8b6042f044d1aa0209a61487895783db46061e0f46683",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4020,
+      "scope": "ten actual live-frame scheduler state islands with exact continuation selectors, no actual scheduler iteration or hardware calls",
+      "report": "typed-controller-pass210/scheduler-islands-report.json",
+      "sha256": "b893706dcfb80e6fee2f601ff8b3fedc46c49e50fa93546e6e431d14d423245e",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1144,
+      "scope": "eight additional actual scheduler live-frame RAM/timeout islands and delay intent, no real scheduler or hardware",
+      "report": "typed-controller-pass210/scheduler-timers-report.json",
+      "sha256": "37a66ceb6f9e9e07374af3db4fdc12f09a00cbdbc7520ce96dadcc45a5b629ff",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1928,
+      "scope": "eleven actual scheduler live-frame RAM transition islands, exact branch continuation and observed command/post/delay intents; no actual timer, radio, scheduler or hardware",
+      "report": "typed-controller-pass211/scheduler-events-report.json",
+      "sha256": "e5b953aad1eb4a24a12dbce1fec8b3190219c9b5690104f9fd63d0f80cdae6b1",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1536,
+      "scope": "two real scheduler report live-frame paths, complete typed header provider, exact packet intent and successful synthetic allocation/free; no real submission",
+      "report": "typed-controller-pass211/scheduler-report-builders-report.json",
+      "sha256": "8117f8a9a232278c3cd22f85f711a0f2a94a4bc50a34209aeaf3410ea4c022ad",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1296,
+      "scope": "complete charge event translation, exact OTG event intent and RAM state; no power/lighting effect, real event delivery or hardware",
+      "report": "typed-controller-pass212/charging-event-report.json",
+      "sha256": "bcd4e2bae618408904fb70443acffbb1e9b506863827d888665df5f6dbd36a1c",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1792,
+      "scope": "thirteen scheduler live-frame software lifecycle islands, actual disconnect and known constant return closure, captured post/delay/command; pre-store stop before persistent callback",
+      "report": "typed-controller-pass212/scheduler-lifecycle-report.json",
+      "sha256": "82bfe27f2bd6fdc46b6830250ccf9cdc9a931c8d437d9117ba45bc0bab1b6be8",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1024,
+      "scope": "scoped original USB config read response after unknown hardware pre-call; exact RAM and submission intent incl preexisting 46-byte tail, no device or persistent write",
+      "report": "typed-controller-pass212/usb-config-read-report.json",
+      "sha256": "14850c8f0b22345a36a248e441fc2776b50ace6556b43bad952d82b9007563cc",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 5376,
+      "scope": "nine actual startup post-read normalization/validation islands; stop before persistent write or generation, no real NVM or hardware",
+      "report": "typed-controller-pass213/boot-record-report.json",
+      "sha256": "b5a2caadd6e27ef1e91224dac71f03068ae16660bc06fe4030e3979db3579c12",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4928,
+      "scope": "generic finite bounded multiword RAM right-shift and destructive BE serialization, independent arbitrary precision integer model, no crypto protocol or hardware",
+      "report": "typed-controller-pass213/integer-record-report.json",
+      "sha256": "0ecb97405edab6a3605eca34b68491c9150c2810e40f184291916928e1d38566",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3001,
+      "scope": "four whole typed RAM link/table/list validators and packed fields, finite initialized rings, no hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass213/link-record-report.json",
+      "sha256": "839bc133b5f17a4853461d38a0bcffeee916df6367dcce9998d0c4594cf373ed",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4288,
+      "scope": "actual live-frame mapped action dispatch, three config14 gates and four motion scale/add branches using actual curve closure, no actual device/effect",
+      "report": "typed-controller-pass214/gamepad-motion-branches-report.json",
+      "sha256": "9c0e71bb838875bbf864d0a3705ba68e65488e0ac049f74d5c092ac9134530ab",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1960,
+      "scope": "complete bounded standard/class RAM-only setup dispatch excluding hardware class request254; actual verified EP0 stage closure",
+      "report": "typed-controller-pass214/usb-class-control-report.json",
+      "sha256": "e4fad41c7771ce18a49dbdc2c2da84997b5094e291a794faf96c05506f828cf5",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3264,
+      "scope": "bounded link record dispatch software-only cases, actual original table, explicit typed inputs, stop before original variadic epilogue; no radio or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass215/link-record-dispatch-report.json",
+      "sha256": "46a9dbe0a25da196ebd06fc0f0fe24b3837c814888119f7d346e4f537abed363",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1440,
+      "scope": "bounded two-slot software selection and initialization before mode branch or failure callback, initialized empty external pointers; no real link or callback",
+      "direct_exact": {},
+      "report": "typed-controller-pass215/link-slot-prepare-report.json",
+      "sha256": "c9af099e3d1b1cf7fa9c8062552c30595586b2cbbf0a57e5a202c12e8fe7490c",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 72,
+      "scope": "complete RAM-only coordinate arithmetic native C and actual proven field closure with actual original closure and independent unbounded integer oracle; no protocol or hardware",
+      "direct_exact": {
+        "native_field_addmod": {
+          "address": "0x1e2d7a6",
+          "bytes": 38,
+          "sha256": "a63fc349e50ffeab440a3cc0eabe68b864d4cc58d43036c4d6b4e87fddfb5094"
+        },
+        "native_field_submod": {
+          "address": "0x1e2d7cc",
+          "bytes": 26,
+          "sha256": "71d2c5fb0d8040156fd74a89e90c8e5c5ba38f48565672e80b6935c71b021e35"
+        },
+        "native_field_scale_coordinates": {
+          "address": "0x1e2d770",
+          "bytes": 54,
+          "sha256": "8584e6a53e81edc559f47e380067e5995eedf8004feee8d7c73605f37d1eb914"
+        },
+        "native_field_coordinate_add": {
+          "address": "0x1e2d8c6",
+          "bytes": 154,
+          "sha256": "e02791ebf131dab1ff5d57bf73d485cdb235cac64b11635a071d753ac49d19b0"
+        }
+      },
+      "report": "typed-controller-pass216/field-coordinates-report.json",
+      "sha256": "45b759aefaea3cdd9c7813dc6e59c6eb9764054952d2b60a8f266154488042f7",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3474,
+      "scope": "complete RAM-only six-word arithmetic and P-192 prime reduction native source with actual original closure and independent unbounded integer oracle; no protocol or hardware",
+      "direct_exact": {
+        "native_field_addmod": {
+          "address": "0x1e2d7a6",
+          "bytes": 38,
+          "sha256": "a63fc349e50ffeab440a3cc0eabe68b864d4cc58d43036c4d6b4e87fddfb5094"
+        },
+        "native_field_submod": {
+          "address": "0x1e2d7cc",
+          "bytes": 26,
+          "sha256": "71d2c5fb0d8040156fd74a89e90c8e5c5ba38f48565672e80b6935c71b021e35"
+        }
+      },
+      "report": "typed-controller-pass216/field192-report.json",
+      "sha256": "445d0bb17fb5acf14111992f46bf26be47caa6baa1069fb64e9cb37931a59050",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 512,
+      "scope": "two additional link record dispatch RAM-only cases, actual original table, explicit typed inputs, stop before original variadic epilogue; no radio or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass216/link-record-dispatch-extended-report.json",
+      "sha256": "198d8e1b6ab3316215306585bcd00e0f9fd79b0486a3c445babec6ebb5c12e11",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 291,
+      "scope": "two complete software-only standard arithmetic block operations, mathematically independently verified constant tables and SHA hashlib known-answer comparison, no actual protocol or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass217/block-math-report.json",
+      "sha256": "1d63872f3b59cb69cb8c7cfd974269e20722cd8b802234f27a37c70ac0b6d4ff",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 96,
+      "scope": "full bounded nonoverlapping 272-byte round expansion, actual stock and compiled target C, independent mathematical bias and closed-form rotate; no protocol or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass217/byte-round-expand-report.json",
+      "sha256": "2adde4df94910fc55b18d770a8288291b9907ec17a5277e7066d570cb54ff42a",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1,
+      "scope": "full bounded scalar-coordinate arithmetic native C and actual proven field closure with actual original closure and independent unbounded integer oracle; no protocol or hardware",
+      "direct_exact": {
+        "native_field_addmod": {
+          "address": "0x1e2d7a6",
+          "bytes": 38,
+          "sha256": "a63fc349e50ffeab440a3cc0eabe68b864d4cc58d43036c4d6b4e87fddfb5094"
+        },
+        "native_field_submod": {
+          "address": "0x1e2d7cc",
+          "bytes": 26,
+          "sha256": "71d2c5fb0d8040156fd74a89e90c8e5c5ba38f48565672e80b6935c71b021e35"
+        },
+        "native_field_scale_coordinates": {
+          "address": "0x1e2d770",
+          "bytes": 54,
+          "sha256": "8584e6a53e81edc559f47e380067e5995eedf8004feee8d7c73605f37d1eb914"
+        },
+        "native_field_coordinate_add": {
+          "address": "0x1e2d8c6",
+          "bytes": 154,
+          "sha256": "e02791ebf131dab1ff5d57bf73d485cdb235cac64b11635a071d753ac49d19b0"
+        }
+      },
+      "report": "typed-controller-pass217/field-scalar-alt-report.json",
+      "sha256": "6a5a5c3e11e163db5ec2e39562aaab4b43949acca0ea33256dc50d1e7100e4f9",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1,
+      "scope": "full bounded scalar-coordinate arithmetic native C and actual proven field closure with actual original closure and independent unbounded integer oracle; no protocol or hardware",
+      "direct_exact": {
+        "native_field_addmod": {
+          "address": "0x1e2d7a6",
+          "bytes": 38,
+          "sha256": "a63fc349e50ffeab440a3cc0eabe68b864d4cc58d43036c4d6b4e87fddfb5094"
+        },
+        "native_field_submod": {
+          "address": "0x1e2d7cc",
+          "bytes": 26,
+          "sha256": "71d2c5fb0d8040156fd74a89e90c8e5c5ba38f48565672e80b6935c71b021e35"
+        },
+        "native_field_scale_coordinates": {
+          "address": "0x1e2d770",
+          "bytes": 54,
+          "sha256": "8584e6a53e81edc559f47e380067e5995eedf8004feee8d7c73605f37d1eb914"
+        },
+        "native_field_coordinate_add": {
+          "address": "0x1e2d8c6",
+          "bytes": 154,
+          "sha256": "e02791ebf131dab1ff5d57bf73d485cdb235cac64b11635a071d753ac49d19b0"
+        }
+      },
+      "report": "typed-controller-pass217/field-scalar-report.json",
+      "sha256": "206eb160aa1748d057f737a131ce7c2723ce551275ae99c7155aed4c651eeb7c",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1215,
+      "scope": "bounded descriptor packing valid decimal lengths and initialized argv, actual ROM copy and table, no transmission",
+      "direct_exact": {},
+      "report": "typed-controller-pass217/format-pack-report.json",
+      "sha256": "c3588880b19a1ab8b7370ad110aaf0ca3c1e312465028009ebd1d96812cabf73",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3000,
+      "scope": "three full RAM-only record roots: standard initial constants, permutation and bounded slot search, no actual protocol or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass217/record-leaf-report.json",
+      "sha256": "3085fb8d8be12a2f06e8c1de66a412422410f18370017197ac0b16c9623df979",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 128,
+      "scope": "full bounded byte arithmetic transform on synthetic block and expanded schedule, optional extra round, actual PHT/permutation closure, independent table math and diffusion matrix; no protocol or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass218/byte-block-report.json",
+      "sha256": "4dd9491121efafaddddfed9a01219517722f93ef3beff35e2b6f692f8ef7e707",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2000,
+      "scope": "slot selection and software channel map preparation, exact original live RAM effects and computed count, stop before first MMIO write or fatal callback; no actual or simulated hardware write",
+      "direct_exact": {},
+      "report": "typed-controller-pass218/channel-map-prepare-report.json",
+      "sha256": "8242ccbc0765710220c9604b39a9c228a70b395a25de104abb48ab52ad6b3387",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1376,
+      "scope": "whole bounded typed record builder, and pure controller status scratch formation before known software submission; no actual packet or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass218/controller-record-report.json",
+      "sha256": "597473dd3444ff105487fcaa796737fcc1257a8bd74261b82c49c1d8871dd57e",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1536,
+      "scope": "complete bounded two-list queued-byte sum, finite initialized rings, independently modeled synthetic actual original and compiled IRQ primitives; no real IRQ/hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass218/link-queued-bytes-report.json",
+      "sha256": "08488e84aa6bf03e6c667d8ff3ea0f435898a2ab3cc35e74bc418833fd3e7e9c",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3456,
+      "scope": "two complete bounded 20-byte RAM ring roots, explicit count and pointer state, independently modeled synthetic actual original and compiled IRQ primitives; no real IRQ/hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass218/ring20-report.json",
+      "sha256": "0ddc2244879d4566611ab2e3eb34f4383b779372c9366a060945d8d5241c989c",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 99,
+      "scope": "full synthetic AES arithmetic block, public known answer and finite-field independent model, actual copy/xor/mix closure; no protocol or hardware",
+      "direct_exact": {
+        "native_copy16": {
+          "address": "0x1e0fd30",
+          "bytes": 6,
+          "sha256": "4d0cb62ef3291acb849a7f12b92348c452c1933da4c4c0be3f9023a3eb2ec210"
+        }
+      },
+      "report": "typed-controller-pass219/aes-block-report.json",
+      "sha256": "756f5806d21bd5be2e69b51075054326f9fcf936d886e41e8d43db6f3a4fd24d",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1246,
+      "scope": "full bounded format record modifier prefix and actual previous format packing closure, exact RAM output and valid initialized argv; no packet transmission",
+      "direct_exact": {},
+      "report": "typed-controller-pass219/format-record-report.json",
+      "sha256": "8d665bc9566338c3c8b5a5d85e60bbe23dcbedf5cdb2bd358ad9fda9ce77ed90",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1920,
+      "scope": "full bounded GF column, polynomial remainder, pure record assembly and RAM queue read; no real radio or protocol session",
+      "direct_exact": {},
+      "report": "typed-controller-pass219/pure-record-report.json",
+      "sha256": "664cd032c2be405dcd3ed756baad3e3ba7c41d7ded420eb45466de6f9ceb61b0",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2304,
+      "scope": "finite initialized readiness list scan and scoped software preparation, exact IRQ depth and ordered synthetic trace, no scheduler callback or actual hardware; callback route intentionally leaves original IRQ scope active in diagnostic",
+      "direct_exact": {},
+      "report": "typed-controller-pass219/readiness-prepare-report.json",
+      "sha256": "e89329ff39a9dae8a11dab73a8e929430fce1f84e6ca15c0a3d5990b0eca7877",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 123,
+      "scope": "full bounded SHA finalization and one-shot digest, actual update/compression closure, independent hashlib and full context state; no hardware or protocol",
+      "direct_exact": {},
+      "report": "typed-controller-pass219/sha-final-digest-report.json",
+      "sha256": "75584e63b5bf765534c04f610ce5cb994974aba01942099a040030927a4d96e9",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 135,
+      "scope": "full bounded SHA context update actual prior compression closure, exact 64-bit byte count including wrap, buffer scheduling; no hardware or protocol",
+      "direct_exact": {},
+      "report": "typed-controller-pass219/sha-update-report.json",
+      "sha256": "0071885ad599b307dea538057c3c8099dd67b412783a914dcca10bba9aa42419",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 28,
+      "scope": "full bounded synthetic compound SHA digest, actual fixed descriptor dispatch with six proven indirect ABI sites, original/compiled closure and independent HMAC oracle; no protocol or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass220/compound-digest-report.json",
+      "sha256": "5c94cb2c009e0aa5d2b0e37ea356908d83163249b3167387d1d41ba308191523",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 5064,
+      "scope": "bounded link record lookup/state, phase arithmetic, finite RAM allocator budget and reset preparation, original failure/callback boundaries excluded, actual synthetic IRQ model; no physical operation or settings changed",
+      "direct_exact": {},
+      "report": "typed-controller-pass220/link-record-budget-report.json",
+      "sha256": "fb3793a0722c5af50e2de0a765a8d7dda5c178f4729c63be8bc8995426729f64",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 5840,
+      "scope": "complete RAM shadow-table and gain index state operations and bounded cached report copy; actual IRQ helper model and verified immutable lookup constants; no physical operation or settings changed",
+      "direct_exact": {
+        "native_gain_low": {
+          "address": "0x1e168fa",
+          "bytes": 18,
+          "sha256": "ee966dbf9460acbb219551013b749ab03eeb6fdc5671963a49a280ce45d8f033"
+        },
+        "native_gain_high": {
+          "address": "0x1e1690c",
+          "bytes": 18,
+          "sha256": "a72cc49cd28c34643f63df5a9c406ff45732e1740484b1351da6b7070ad05e75"
+        }
+      },
+      "report": "typed-controller-pass220/link-shadow-report.json",
+      "sha256": "8ab9a8fd4eaa024755f835b0b03360c07e7b3bf2d737696ab52868e33d871775",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1696,
+      "scope": "105-entry table independently validated; guarded safe subset and unsupported defaults, exact RAM and original pre-submission argument intent; complex allocation/unknown external operations excluded, no actual protocol or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass221/controller-command-scope-report.json",
+      "sha256": "f4716ea7205854e5d3600ac43e73e939e25c5f61a264fbeb5ff086e7c88128c9",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2630,
+      "scope": "complete bounded format length parser and three pure helpers, actual original table and six-word numeric ABI, independent constructed expected counts; no console/I/O",
+      "direct_exact": {},
+      "report": "typed-controller-pass221/format-count-report.json",
+      "sha256": "7dbd5cbd42cf9f4e8e92b8f7e924299912856fe6013dca1d7d1fd44b1171d1f3",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1296,
+      "scope": "two actual stock interior list continuations: filtered finite linked-node transfer, preallocated buffer preparation (including null boundary); stop before external callback, no allocator or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass222/app-list-continuation-report.json",
+      "sha256": "2d60cf73ea31ab23e0b3c4d1144a43ade0cbb58a08d5e5205f20b2b4cd3e292e",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2824,
+      "scope": "two guarded software application list/report scopes, finite initialized linked nodes, previous queued-byte and IRQ closures, no physical operations or allocation/callback",
+      "direct_exact": {
+        "native_list_join": {
+          "address": "0x1e0ec60",
+          "bytes": 6,
+          "sha256": "53f1aaff4468e50fc54f54e985a2661ca451fca6d3dbd37f9a891dc0b0d43064"
+        },
+        "native_list_append": {
+          "address": "0x1e0ec66",
+          "bytes": 12,
+          "sha256": "a1d65cc2df460ab1fd817133436c849d2f81f564f41c7fef236b6682848bb5d4"
+        }
+      },
+      "report": "typed-controller-pass222/app-list-report.json",
+      "sha256": "55f0c6239307657661a96103f54b1b3073ba1e17e554660d4159ce3f877fe448",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 144,
+      "scope": "bounded one-fragment synthetic preallocated packet assembly with preceding skipped node context, full and partial fragment arithmetic and exact pre-callback/fatal boundary; no allocation or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass222/app-packet-context-report.json",
+      "sha256": "adba6419aeea22e1cecb11a0a4bbaafef24e0a97dc9603ddedb3222986594caf",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 720,
+      "scope": "bounded one-fragment synthetic preallocated packet assembly, full and partial fragment arithmetic and exact pre-callback/fatal boundary; no allocation or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass222/app-packet-prepare-report.json",
+      "sha256": "17961a8ecbe9b913a3612a4040515b97d65c682507523daa1f3074e0122034bf",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4280,
+      "scope": "guarded volatile preallocated record decode and no-input idle state; no actual packet submission or external callback",
+      "direct_exact": {},
+      "report": "typed-controller-pass223/record-state-report.json",
+      "sha256": "08f5f486e7ea5fc6422050df5d2c2cfd0b4b29011d0781e04c23afa5d2571991",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2896,
+      "scope": "four interior live-frame RAM continuations, preallocated record only, no callback or device execution",
+      "direct_exact": {},
+      "report": "typed-controller-pass224/record-continuation-report.json",
+      "sha256": "4a7621d0d8141590388eb2a448dd3d45c5b9fb0f02ecd4000c87b35f7be59992",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3840,
+      "scope": "whole pure XOR/lookup/store, bounded classifier and two guarded pre-callback helper roots; no hardware",
+      "direct_exact": {
+        "0x1e1e03a": 6
+      },
+      "report": "typed-controller-pass224/record-helpers-report.json",
+      "sha256": "8a28456e0f3bb4559da9f756c6851e8d436134fed1b5e6b978c9a7af2d542b47",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3728,
+      "scope": "finite lookup plus guarded record router and preallocated local copy/state helpers; stop before unknown callbacks, no real protocol or hardware",
+      "direct_exact": {
+        "0x1e1af84": 44
+      },
+      "report": "typed-controller-pass225/record-router-report.json",
+      "sha256": "ce4852c27671c1ff4297f820daf867dfe80aaf4fd98dd53626b4f7b2eb1f6e1d",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 7056,
+      "scope": "two response routers before first unknown callback; actual bounded lookup closure, exact RAM and meaningful stack/ABI intent only; no actual transmission or hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass226/response-router-report.json",
+      "sha256": "04a814a500e7daa9dd62cac47403904329d949a185d0b1506113ea3fceebdd8d",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4480,
+      "scope": "volatile metadata classification and two actual pre-callback record arithmetic/copy continuations; explicit unknown dispatch boundary, no actual hardware or transmission",
+      "direct_exact": {},
+      "report": "typed-controller-pass227/metadata-report.json",
+      "sha256": "18fc7da70543ddd63e6aef37cf531071561b41dd01f9b0ee3cf194ea1a710d8b",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 7936,
+      "scope": "event list selection and cache tail software scope; complete finite ID root and null-callback timer scan with synthetic IRQ trace, no external callback or allocator",
+      "direct_exact": {},
+      "report": "typed-controller-pass228/event-scheduler-report.json",
+      "sha256": "2e3b90da223dfe7736b09f9b9d8487e95a1135cb9dc98285ee849c5e2ecf163a",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 7136,
+      "scope": "two complete scalar arithmetic roots, report header and sampled clock continuation, RAM get/set and finite pre-free queue cleanup; no external clock/timer/allocator or hardware",
+      "direct_exact": {
+        "0x1e1f6b6": 26,
+        "0x1e1c97c": 28
+      },
+      "report": "typed-controller-pass229/report-queue-report.json",
+      "sha256": "369614062b468d3dfead5d721e68c2f50bdd35cd050e031a1d12463ae42f2b0e",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 7499,
+      "scope": "board timer-plan before MMIO, config pointer and debounce post-sampled state, tick tail, complete pure RAM threshold and guarded callback list; no hardware",
+      "direct_exact": {},
+      "report": "typed-controller-pass230/board-config-report.json",
+      "sha256": "cc2a0fc39c7591ead7005aa6444964c421601e7ca066ac077036d3e2855e48e4",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 7392,
+      "scope": "finite preallocated report ack/queue groups and alternate complete list join; actual callbacks and frees excluded; synthetic IRQ state only",
+      "direct_exact": {
+        "0x1e0ebfa": 6
+      },
+      "report": "typed-controller-pass231/report-queue-group-report.json",
+      "sha256": "6a40812e991c622d6586cc5d67943f5f3bdf88c8d55d038fe93b66f220026cb1",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 7471,
+      "scope": "Eight complete bounded finite RAM control/clock/list roots; synthetic IRQ state only.",
+      "direct_exact": {
+        "0x1e1a09c": 30,
+        "0x1e168e2": 24,
+        "0x1e2b6f2": 26,
+        "0x1e2a0a8": 26
+      },
+      "report": "typed-controller-pass232/control-group-report.json",
+      "sha256": "5820df7bb6d5a68ca0048122d6adb2fe60488d0aa4c95529347d229fd70474e2",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 6656,
+      "scope": "Six bounded complete file-name/record/buffer roots with no actual storage or hardware; reused actual source closures and bounded ROM contracts.",
+      "direct_exact": {
+        "0x1e2bc56": 52,
+        "0x1e2b9bc": 44
+      },
+      "report": "typed-controller-pass233/record-name-report.json",
+      "sha256": "19a687b337e2865790546f7fe46ed12c1a82db821f5420e820df4a417ba73ec5",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4608,
+      "scope": "Safe packed-record dispatch before unknown callback, excludes crypto and clock; complete key-table copy.",
+      "direct_exact": {},
+      "report": "typed-controller-pass234/packed-record-report.json",
+      "sha256": "aa7c07009b88e40321784b4a90bc8e8eb3110c162d3ee9a5ed69c70af9f3ff15",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 5248,
+      "scope": "Guarded record/control dispatcher, exact response intents before unknown callbacks, no transport, real prior C key lookup/update closure.",
+      "direct_exact": {},
+      "report": "typed-controller-pass234/record-control-report.json",
+      "sha256": "4ac40aff5243ab9b6b65e34320d77c28fef5ec1080af3f788799cbb27bcc32e4",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2528,
+      "scope": "Preallocated synthetic RAM record init, existing pool slot claim (fatal callback excluded), list/data and mark scopes. Actual gain source closure, no allocation, hardware or callback.",
+      "direct_exact": {},
+      "report": "typed-controller-pass235/preallocated-record-report.json",
+      "sha256": "0114bab67f2c296ec5556675e5be45c5d16424e2682d07d39d06f44d09f524fc",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 6144,
+      "scope": "One full bounded RAM address record and five actual pre-callback intent scopes, no transport, real callbacks, hardware or pairing.",
+      "direct_exact": {},
+      "report": "typed-controller-pass236/link-intents-report.json",
+      "sha256": "7568f8f708aaa9c368ddb13e1d7618e2e0d274aed97a613a69697daf1090d3cc",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 8128,
+      "scope": "Finite existing capacity integer buffer/group; no actual allocation, protocol, pairing, keys or persistent effects. Pool fatal overflow excluded.",
+      "direct_exact": {
+        "0x1e2cb98": 32,
+        "0x1e2ce34": 44
+      },
+      "report": "typed-controller-pass237/integer-pool-report.json",
+      "sha256": "2c6fc7d3c1a2310afdf3e171f7cdc7ccc43c861e7f7c37ad992bef8a559d550d",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 336,
+      "scope": "Ordinary binary polynomial long division over finite synthetic public integers; actual source dependency closure, no protocol/pairing/keys/hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass237/integer-remainder-report.json",
+      "sha256": "790150278c44bbc15c341052e0476594819ddc084ea2e0e0029385fb0e25b5c5",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 400,
+      "scope": "Ordinary binary polynomial multiplication over finite public integers and existing capacity arena; real scratch allocation and protocol absent.",
+      "direct_exact": {},
+      "report": "typed-controller-pass238/integer-product-report.json",
+      "sha256": "2e4dd50f7ad109c9ede27c17c00abea7ba219c56d99f7320cbf2d9da57ddc234",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 6562,
+      "scope": "Three complete bounded RAM slot functions, actual synthetic IRQ and static gain source closure, no hardware or real allocation.",
+      "direct_exact": {},
+      "report": "typed-controller-pass238/slot-record-report.json",
+      "sha256": "1ce338e4eead218b723252b80e10aa08a4631c1986e754758517a704483fc82a",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2952,
+      "scope": "Two guarded RAM scan scopes, stop before actual hardware-dependent paths.",
+      "direct_exact": {},
+      "report": "typed-controller-pass238/slot-scan-report.json",
+      "sha256": "af8ecd43d7820df7b725f20097f0464ae01b463d3b443962a3094f52acc392af",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2736,
+      "scope": "Two bounded quota wrappers and valid RAM guard, actual prior finite pool and IRQ C source closure, no physical allocation, trap or diagnostic callback.",
+      "direct_exact": {},
+      "report": "typed-controller-pass239/quota-pool-report.json",
+      "sha256": "ee3769a248947e096f748648d320dded4f547af090f6128cad650d0694759d7e",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 8064,
+      "scope": "Two finite preallocated timer slot prefixes and supplied callback result tails; actual list/IRQ C closure; no real allocator or scheduling callbacks. Two complete RAM list operations.",
+      "direct_exact": {
+        "0x1e2a552": 12
+      },
+      "report": "typed-controller-pass239/timer-slot-report.json",
+      "sha256": "223579b07fb250faa1fa73f24baf830ff27532a0cb14419aba78947f9ac15011",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4608,
+      "scope": "Whole queue cleanup and removal with actual prior finite quota/free/guard source closure and synthetic IRQ; no actual allocation, trap, transport or hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass240/queue-cleanup-report.json",
+      "sha256": "aa40c396cea92e2094d67bf9d1658a1c0e66081ef2d47dbeb539e8d45fe530b7",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4512,
+      "scope": "Queue dispatch/teardown guarded before actual transport and scheduler; actual finite previously allocated source free closure; no physical allocation, trap or callbacks.",
+      "direct_exact": {},
+      "report": "typed-controller-pass240/queue-dispatch-report.json",
+      "sha256": "22f2c957b067c3340206393edcbda01d76e9216badc54ad88ef8776f83660231",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4608,
+      "scope": "Two preallocated finite fragment-assembly RAM scopes, actual free/guard and notification empty-list C closure, stop before dispatch lock. No transport.",
+      "direct_exact": {},
+      "report": "typed-controller-pass240/queue-fragment-report.json",
+      "sha256": "440b63ca5832be8f19e9b67e1da1ecadf727248fc2deb8be1496163d53257e15",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2560,
+      "scope": "Two read-only bounded RAM directory record decision scopes after supplied checksum, actual previously verified name-match closure; no checksum peripheral or physical storage.",
+      "direct_exact": {},
+      "report": "typed-controller-pass241/directory-step-report.json",
+      "sha256": "b9a72a906f6ed0bc2d39aa106c01abf6f881260ab3c97dcea573ee2dd1936370",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4224,
+      "scope": "Three guarded queue routing/ready-list scopes, explicit prior IRQ and call arguments, no actual scheduler or transport.",
+      "direct_exact": {},
+      "report": "typed-controller-pass241/queue-route-report.json",
+      "sha256": "f03b8b7cce428f8745d075c06b5da9d41d3ac60f049c1cbdd7086c048c68f8b2",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 5376,
+      "scope": "Three RAM list/start roots and three guarded pre-callback initialization/dispatch scopes; actual prior scratch inputs, no hardware or real allocation.",
+      "direct_exact": {
+        "0x1e1befc": 30,
+        "0x1e0e4f2": 12
+      },
+      "report": "typed-controller-pass241/record-start-report.json",
+      "sha256": "9c308f55ca41f67d68dd335f7ecdaa527c948a502e28979e53af05ff497d103b",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3072,
+      "scope": "Existing 20-byte ring initialization, post-allocation result and gated dispatch; actual ring source and synthetic IRQ; no actual allocation or scheduler callbacks.",
+      "direct_exact": {
+        "0x1e2a442": 28
+      },
+      "report": "typed-controller-pass242/event-ring-report.json",
+      "sha256": "a085bbc968eba0cf014effcf9d7a02f9d4b564eb4a1220ff43306ec320a898cd",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4992,
+      "scope": "Six guarded teardown scan and state continuations; explicit callback intent only, no real timer/free/transport/hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass242/teardown-report.json",
+      "sha256": "6cbfef5fe81fc51b4b893ce0c6d775fcb6fb7b9fdda39fc7d23e19e2a6717a94",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 6144,
+      "scope": "Guarded timer-plan and error route RAM-only continuations, no actual callbacks or timer actions.",
+      "direct_exact": {},
+      "report": "typed-controller-pass242/timer-plan-report.json",
+      "sha256": "6e71ea447d6025337301faf0c68884a478c04bf3736410e31ce8f443af85f11c",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 2112,
+      "scope": "Seven guarded event routing cases and default; exact argument intents only before callbacks, no transport, timer or hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass243/event-route-report.json",
+      "sha256": "abd07643b6151b21c44e785ee14dafd1755a41706b708abb98265f0cae745ad7",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4592,
+      "scope": "Eleven bounded finite RAM list/record/offset roots; synthetic IRQ only.",
+      "direct_exact": {
+        "0x1e0e274": 12,
+        "0x1e0e632": 12,
+        "0x1e0ebda": 12,
+        "0x1e0ec14": 12,
+        "0x1e2b5d4": 16
+      },
+      "report": "typed-controller-pass243/list-lifecycle-report.json",
+      "sha256": "6ee4fc77d1fe0fc5269ad591bba06b2134f1cd514251d0c0661ba13e507f92a7",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3968,
+      "scope": "Finite RAM channel record encoding with actual valid offset helper closure. Fatal invalid pointer excluded. No hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass244/record-channel-report.json",
+      "sha256": "2cf53ac435941fc5a9b99eff3499446a85975b5057e89557d8ccdfe34c7cc3c9",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1810,
+      "scope": "Four actual post-allocation or pre-callback RAM initialization scopes, immutable gain table; no actual allocator, callback, hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass244/record-setup-report.json",
+      "sha256": "5564a5e636ed0f2f75cc10a5ede22ba27e0aef3f63783b030d659d4c19dd398c",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3216,
+      "scope": "Four complete bounded RAM state, hexadecimal format and byte reverse roots; no console or physical operation.",
+      "direct_exact": {},
+      "report": "typed-controller-pass245/ram-format-report.json",
+      "sha256": "05820b9cb86a56ab066a37399d0702a5454815d856bc3c0d30e2a0af8b1e8fea",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4528,
+      "scope": "Six guarded record state and callback intent continuations, physical operations excluded.",
+      "direct_exact": {},
+      "report": "typed-controller-pass245/record-dispatch-report.json",
+      "sha256": "0af90fa43f0b3933704011e88b3093b7229a59caf5338de6292251b020258de9",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 1040,
+      "scope": "Alternate source: original guard and store order; whole bounded reversal, direct compiler exact.",
+      "direct_exact": {
+        "0x1e1ce2a": 36
+      },
+      "report": "typed-controller-pass245/reverse-direct-report.json",
+      "sha256": "aaaea6d6e683f6e74f0992b7481b31c401c764d04d8fbe47a6c6c287f4c60711",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3072,
+      "scope": "Four guarded RAM session setup scopes, explicit pre-callback boundaries instead of physical allocation or hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass245/session-plan-report.json",
+      "sha256": "7a9401a367400da1530a8dc4204304a2f0d7a2c01649ae8ac7cd6425320899fe",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3840,
+      "scope": "Six RAM record copy and halfword decoding continuations, actual previous LE16 source closure, callback and hardware excluded.",
+      "direct_exact": {},
+      "report": "typed-controller-pass246/record-parse-report.json",
+      "sha256": "dcbaa400c67f98790e3a2f249950ab6989018009ffa042e7b90ba9ea8df00377",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 3968,
+      "scope": "Three complete RAM state/calibration and immutable table lookup roots, actual prior slot-level source closure. No hardware.",
+      "direct_exact": {
+        "0x1e2217e": 28
+      },
+      "report": "typed-controller-pass246/slot-selection-report.json",
+      "sha256": "b898b5cd76f57b251534c68b572606c32fadda9e44037edaf6c4b5d43f45d521",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    },
+    {
+      "tests": 4864,
+      "scope": "Six finite timer-worker software continuations before real scheduler or callbacks; no hardware.",
+      "direct_exact": {},
+      "report": "typed-controller-pass246/timer-dispatch-report.json",
+      "sha256": "1f9736296d186f8f51d8fe7702d460e993205abc19cdea8c95be0a2b47172a52",
+      "mismatch_records": 0,
+      "refusal_records": 0
+    }
+  ],
+  "direct_pass262": {
+    "app_bytes": 217948,
+    "architecture_ASM": 274,
+    "behavior": 67694,
+    "behavior_intersection": 7504,
+    "decoded": 188102,
+    "diff": 0,
+    "direct": 21902,
+    "direct_percent": 11.643683,
+    "functions": 565,
+    "implicit_edges": 57,
+    "no_arch_ops": 19688,
+    "other_image_bytes": 29846,
+    "outside_direct": 166200,
+    "previous_C_including_normalization": 165926,
+    "relocations": {
+      "2": 811,
+      "5": 310
+    },
+    "sha256": "a567adda45609308eb4a190b43fc5af1f61669362ddbbd1b10dcc2b72cf9b62c",
+    "two_byte_bodies": 17,
+    "uncovered_mixed": 0,
+    "unique_only_bytes": 0
+  },
+  "direct_extent_count_detail": {
+    "complete_roots": 563,
+    "separate_terminal_helpers": 2
+  },
+  "fresh_checkout_validation": {
+    "maintainable_target_compiled": 91,
+    "typed_target_compiled": 115,
+    "host_model_compiled": 4,
+    "selected_direct_compiled": 22,
+    "usb_standard_comparisons_passed": 1344,
+    "record_parse_comparisons_passed": 3840,
+    "record_parse_mismatches": 0,
+    "record_parse_refusals": 0,
+    "root_production_build_run": false,
+    "physical_contact_by_source_tests": false
+  }
+}

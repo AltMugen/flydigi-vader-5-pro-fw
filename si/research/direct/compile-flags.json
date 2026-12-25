@@ -1,0 +1,70 @@
+{
+  "direct/pass257/notailcluster-1e00f62.c": [
+    "-fno-function-sections",
+    "-mllvm",
+    "-pi32v2-tailcall-opt=false"
+  ],
+  "direct/pass257/notailcluster-full-1e00f62.c": [
+    "-fno-function-sections",
+    "-mllvm",
+    "-pi32v2-tailcall-opt=false"
+  ],
+  "direct/pass251/cluster-multi-1e02006-shared.c": [
+    "-fno-function-sections"
+  ],
+  "direct/lighting-pass249/selector-local-unsigned.c": [
+    "-fno-function-sections"
+  ],
+  "direct/lighting-pass248/bank-wrapper-joint.c": [
+    "-fno-function-sections"
+  ],
+  "direct/lighting-pass248/lsr-compose-18-shared.c": [
+    "-fno-function-sections",
+    "-mllvm",
+    "-disable-lsr"
+  ],
+  "direct/lighting-pass248/charge-spacer-void.c": [
+    "-fno-function-sections"
+  ],
+  "direct/pass251/best-1e0ead2.c": [],
+  "direct/lighting-pass249/width-1e0fdc0.c": [],
+  "direct/pass257/notail-1e16a62-3.c": [
+    "-mllvm",
+    "-pi32v2-tailcall-opt=false"
+  ],
+  "direct/pass253/cluster-abi-1e1a924.c": [
+    "-fno-function-sections"
+  ],
+  "direct/pass254/abi-1e1cb4c.c": [],
+  "direct/pass256/noindex-1e2258c.c": [
+    "-mllvm",
+    "-pi32v2-indexed-ldst=false"
+  ],
+  "direct/pass251/cluster-1e2720c-shared.c": [
+    "-fno-function-sections"
+  ],
+  "direct/pass259/alias-1e28a3a.c": [],
+  "direct/pass259/sched0-1e29844.c": [
+    "-mllvm",
+    "-pi32v2-sched-type=0"
+  ],
+  "direct/pass257/notail-1e299ba-5.c": [
+    "-mllvm",
+    "-pi32v2-tailcall-opt=false"
+  ],
+  "direct/pass259/alias-1e2d5b6.c": [],
+  "direct/pass255/noindex-1e2e6cc.c": [
+    "-mllvm",
+    "-pi32v2-indexed-ldst=false"
+  ],
+  "direct/pass252/schedule-1e2ee74.c": [
+    "-Os",
+    "-fno-function-sections"
+  ],
+  "direct/lighting-pass261/cluster-startup-return.c": [
+    "-fno-function-sections"
+  ],
+  "direct/pass262/cluster-shared-1e03cfe-void-0.c": [
+    "-fno-function-sections"
+  ]
+}
