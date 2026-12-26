@@ -18,7 +18,7 @@ enum {
     VENDOR_SIZE = 64,
     VENDOR_REPORT_ID = 5,
     CMD_DEVICE_INFO = 0x01,
-    CMD_VIBRATION = 0x12,     /* both motor strengths, no reply */
+    CMD_VIBRATION = 0x12,     /* four motor strengths, no reply */
     CMD_HAPTIC_MODE = 0x53,   /* effect mode of a trigger or grip motor */
     CMD_HAPTIC_STREAM = 0x57, /* haptic samples played as they arrive */
     CMD_XINPUT_RUMBLE = 0xba, /* an XInput motor report wrapped in a frame */
@@ -151,6 +151,30 @@ static inline XReport xinput_report(const FullInput *input)
     };
 }
 
+/* Short CMD_VIBRATION (V2), or the prefix of its padded USB report.
+ * The length includes two bytes beyond the four motor levels. */
+typedef struct {
+    u8 left, right, lt, rt;
+} VibrationLevels;
+typedef struct {
+    u8 sync[2], command, length;
+    VibrationLevels levels;
+} VibrationRequest;
+STATIC_ASSERT(vibration_request_size, sizeof(VibrationRequest) == 8);
+static inline int claims_v2(const VibrationRequest *request, unsigned size)
+{
+    return size >= offsetof(VibrationRequest, levels) && request->command == CMD_VIBRATION &&
+           request->length == sizeof(VibrationLevels) + 2;
+}
+static inline int is_v2(const VibrationRequest *request, unsigned size)
+{
+    return size >= sizeof(*request) && claims_v2(request, size);
+}
+static inline int vibration_nonzero(VibrationLevels levels)
+{
+    return levels.left || levels.right || levels.lt || levels.rt;
+}
+
 /* XInput places the two motor strengths at the same offsets as CMD_XINPUT_RUMBLE. */
 typedef struct {
     u8 id, length, reserved, low_frequency, high_frequency, extra[3];
@@ -166,6 +190,7 @@ enum { REPEAT_TICK_MS = 10, REPEAT_TICKS = 5, STOP_REPEATS = 2, REPEAT_CONTINUOU
  * frame size and carries sticks, buttons, triggers, gyro and accelerometer. */
 typedef union {
     u8 bytes[REPORT_SIZE];
+    VibrationRequest vibration;
     struct {
         u8 sync[2], command;
         union {

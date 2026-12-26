@@ -46,6 +46,14 @@ _attribute_ram_code_sec_ void short_reply(void)
     reply_bytes[2] = 0;
 }
 
+void discard_reply_command(u8 command)
+{
+    if (reply_size >= offsetof(Report, command) + 1 + RF_TRAILER_SIZE &&
+        reply_bytes[0] == SYNC_FIRST && reply_bytes[1] == SYNC_SECOND &&
+        reply_bytes[offsetof(Report, command)] == command)
+        short_reply();
+}
+
 _attribute_ram_code_sec_ int parse_frame(RxSlot *rx)
 {
     Packet *packet = &rx->packet;

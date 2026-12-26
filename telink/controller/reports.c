@@ -85,9 +85,9 @@ void report_version(void)
 
 void handle_output(const u8 *src, u32 len)
 {
-    u8 n = len;
-    if (n > REPORT_SIZE)
+    if (len < offsetof(Report, command) + 1 || len > REPORT_SIZE)
         return;
+    u8 n = len;
     Report *report = &host_frame.report;
     u8 *p = host_frame.bytes;
     memcpy(p, src, n);
@@ -104,6 +104,12 @@ void handle_output(const u8 *src, u32 len)
         } else if (report->command == CMD_VERSION) {
             report_version();
         } else {
+            if (claims_v2(&report->vibration, n) && !is_v2(&report->vibration, n)) {
+                memset(p, 0, sizeof host_frame);
+                return;
+            }
+            if (is_v2(&report->vibration, n))
+                app_config.output_repeats = 0;
             report->checksum = report_checksum(p);
             uart_reply(p);
         }

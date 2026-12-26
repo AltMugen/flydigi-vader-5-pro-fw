@@ -326,6 +326,171 @@ def test_vibration_output(trace):
         assert ram[offset("reply_size")] == 3
 
 
+def test_v2_radio_stop_repeats(trace):
+    ram = initial()
+    ready, out = offset("vibration_ready"), offset("reply_bytes")
+    reply_size = offset("reply_size")
+    start = 1000
+
+    def host(levels, tick, n=8):
+        packet = b"\x5a\xa5\x12\x06" + bytes(levels) + bytes(n - 8)
+        ram[SCRATCH:SCRATCH+n] = packet
+        trace.run("handle_output", ram, RAM + SCRATCH, n, tick=tick)
+        return packet
+
+    def send(tick):
+        trace.run("schedule_response", ram, tick=tick)
+        data = bytes(ram[out:out+ram[reply_size]])
+        trace.run("stage_response", ram)
+        trace.run("commit_response", ram)
+        return data
+
+    # A selected frame does not consume a repeat until it is actually sent.
+    running = host((11, 22, 33, 44), start)
+    for _ in range(5):
+        trace.run("schedule_response", ram, tick=start)
+        assert ram[ready] == 3
+    assert send(start)[:8] == running and ram[ready] == 2
+    trace.run("schedule_response", ram, tick=start+1)
+    trace.run("stage_response", ram)  # old running state is in flight
+    stop = host((0, 0, 0, 0), start+2)
+    assert ram[reply_size] == 3  # old prepared bytes were discarded immediately
+    trace.run("commit_response", ram)
+    assert ram[ready] == 3  # an old transaction cannot consume the new stop
+    # Lose the first two copies: no acknowledgement is required to send again.
+    for remaining in (2, 1, 0):
+        assert send(start+3)[:8] == stop and ram[ready] == remaining
+    assert ram[reply_size] == 3  # no fourth repeat even before next scheduling
+    assert len(send(start+4)) == 3
+
+    # Latest V2 wins even when a stop is pending, including padded USB reports.
+    host((0, 0, 0, 0), start+5)
+    current = host((90, 91, 0, 93), start+6, 32)
+    assert send(start+7)[:32] == current
+    # Window expiry wraps safely, and old prepared payload cannot escape it.
+    now = 0xffff0000
+    host((99, 0, 20, 0), now)
+    trace.run("schedule_response", ram, tick=now)
+    trace.run("schedule_response", ram, tick=(now + 30001*16)&0xffffffff)
+    assert not ram[ready] and ram[reply_size] == 3
+    host((99, 0, 20, 0), 2000)
+    trace.run("usb_changed", ram, 2, tick=2001)
+    assert ram[ready] == 3
+    assert send(2002)[:8] == stop
+
+
+def test_v2_stop_over_actual_radio_reply_path(trace):
+    ram = initial()
+    packet = bytes.fromhex("5aa5120600000000")
+    ram[SCRATCH:SCRATCH+8] = packet
+    trace.run("handle_output", ram, RAM+SCRATCH, 8, tick=1000)
+    trace.run("schedule_response", ram, tick=1001)
+    response = offset("response")
+    ready = offset("vibration_ready")
+    # The controller's ACK never advances: model the first three outbound
+    # frames being lost. The real RX parser stages and retires each RF reply.
+    for i in range(3):
+        calls = receive(trace, ram, bytes([0xaa, 0, 0]))
+        assert calls == [("tx", 11)]
+        assert ram[response+6:response+14] == packet
+        assert ram[ready] == 3-i
+    calls = receive(trace, ram, bytes([0xaa, 0, 0]))
+    assert calls == [("tx",4)] and ram[ready] == 0
+    assert ram[response+4]==4
+
+
+def test_v2_supersedes_ba_and_vice_versa(trace):
+    ram = initial()
+    ready, out = offset("vibration_ready"), offset("reply_bytes")
+    q = offset("radio_tx_queue")
+    ba = bytes([0,8,0,50,60,0,0,0])
+    v2 = bytes.fromhex("5aa5120601020304")
+    ordinary = bytes.fromhex("5aa55303000000")
+
+    def host(packet):
+        ram[SCRATCH:SCRATCH+len(packet)] = packet
+        trace.run("handle_output", ram, RAM + SCRATCH, len(packet), tick=1000)
+
+    host(ba)
+    host(ordinary)
+    trace.run("schedule_response", ram, tick=1000)
+    assert ram[out+2] == 0xba and ram[offset("remaining_repeats")]
+    host(v2)
+    assert ram[offset("reply_size")] == 3 and not ram[offset("remaining_repeats")]
+    assert ram[q+6] == 1  # only unrelated command remains
+    # V2 and ordinary commands alternate despite newer V2 states continuously arriving.
+    for expected in (0x12, 0x53)*8:
+        host(v2)
+        trace.run("schedule_response", ram, tick=1001)
+        assert ram[out+2] == expected
+        trace.run("stage_response", ram)
+        trace.run("commit_response", ram)
+    host(v2)
+    trace.run("schedule_response", ram, tick=1002)
+    host(ba)
+    assert not ram[ready] and not ram[offset("vibration_v2")]
+    assert not (ram[offset("reply_size")] > 3 and ram[out+2] == 0x12)
+    trace.run("schedule_response", ram, tick=1003)
+    assert ram[out+2] in (0x53,0xba)
+
+
+def test_v2_ack_does_not_credit_unsent_ordinary_command(trace):
+    ram=initial()
+    v2=bytes.fromhex("5aa5120601020304")
+    ordinary=bytes.fromhex("5aa55303000000")
+    for packet in (ordinary,v2):
+        ram[SCRATCH:SCRATCH+len(packet)]=packet
+        trace.run("handle_output",ram,RAM+SCRATCH,len(packet),tick=1000)
+    front=offset("radio_tx_pool")
+    assert ram[front+1]==2
+    trace.run("schedule_response",ram,tick=1000)
+    assert receive(trace,ram,bytes([0xaa,0,0]))==[("tx",11)]
+    # The timer commits the V2 send before the acknowledgement arrives.
+    trace.run("commit_response",ram)
+    trace.run("schedule_response",ram,tick=1001)
+    # This ACK is for V2, not the queued 0x53 which is sent now.
+    receive(trace,ram,bytes([0xaa,1,0]))
+    assert ram[front+1]==2
+    assert ram[offset("response")+8]==0x53
+    trace.run("commit_response",ram)
+    receive(trace,ram,bytes([0xaa,2,0]))
+    assert ram[front+1]==1
+
+
+def test_v2_budget_counts_after_unacked_timed_reply(trace):
+    ram=initial()
+    packet=bytes.fromhex("5aa5120600000000")
+    ram[SCRATCH:SCRATCH+8]=packet
+    trace.run("handle_output",ram,RAM+SCRATCH,8,tick=1000)
+    # The timed item is no longer eligible, but its previous send may still
+    # await an ACK. A V2 response must not be sent without charging its budget.
+    sent=offset("sent_reply")
+    ram[sent:sent+4]=bytes((2,0,9,0))  # REPLY_TIMED
+    trace.run("schedule_response",ram,tick=1001)
+    trace.run("stage_response",ram)
+    trace.run("commit_response",ram)
+    assert ram[offset("vibration_ready")]==2
+    assert ram[sent]==3  # actual newer transmission, not credit to timed slot
+
+
+def test_v2_truncated_claim_is_not_a_stop(trace):
+    ram=initial()
+    packet = bytes.fromhex("5aa5120601020304")
+    ram[SCRATCH:SCRATCH+8] = packet
+    trace.run("handle_output", ram, RAM+SCRATCH, 8, tick=1500)
+    saved = offset("vibration_packet")
+    for n in range(4,8):
+        ram[SCRATCH:SCRATCH+8] = bytes.fromhex("5aa5120600000000")
+        trace.run("handle_output", ram, RAM+SCRATCH, n, tick=1501)
+        assert ram[offset("vibration_ready")] == 3
+        assert ram[saved:saved+8] == packet
+    # Other header lengths continue on the upstream one-shot path.
+    packet=bytes.fromhex("5aa5120500000000")
+    ram[SCRATCH:SCRATCH+8] = packet
+    trace.run("handle_output", ram, RAM+SCRATCH, 8, tick=1502)
+    assert ram[offset("vibration_ready")] == 1 and not ram[offset("vibration_v2")]
+
+
 def test_raw_input(trace):
     ram = initial()
     data = bytes([0, 20]) + bytes(range(2, 20))

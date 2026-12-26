@@ -288,6 +288,23 @@ def test_radio_reports():
     vm.finish("receive_payload report cache")
 
 
+def test_short_v2_rf_repeats_reach_main_uart():
+    vm=Boundary(symbols["receive_payload"],{UART_REPLY})
+    packet=offset("receive_buffer")
+    body=packet+6
+    ram=bytearray(0x4000)
+    for levels in ((12,34,56,78),(0,0,0,0),(0,0,0,0)):
+        command=bytes.fromhex("5aa51206")+bytes(levels)
+        ram[packet+4]=len(command)+3
+        ram[body:body+len(command)+2]=command+b"\x21\0"
+        trace,out,*_=vm.check(ram,RAM+packet)
+        assert len(trace)==1 and trace[0][0]==UART_REPLY
+        message=trace[0][2]
+        assert message[:8]==command and message[31]==sum(message[2:31])&255
+        ram[:len(out)]=out
+    vm.finish("Short V2 RF retries bypass duplicate suppression and reach Main UART")
+
+
 def test_output():
     vm = Boundary(symbols["handle_output"], {UART_REPLY, REMEMBER, OTHER, MODE, VERSION})
     rng = random.Random(0x5A04)
@@ -303,6 +320,24 @@ def test_output():
         if n > 32:
             assert not trace
     vm.finish("handle_output")
+
+
+def test_v2_output_cancels_ba_repeat():
+    vm = Boundary(symbols["handle_output"], {UART_REPLY})
+    for n in (4,5,6,7,8,32):
+        ram=bytearray(0x4000)
+        ram[offset("app_config")+3]=255
+        packet=bytes.fromhex("5aa5120601020304")+bytes(24)
+        ram[0x600:0x620]=packet
+        trace,out,*_=vm.check(ram,SCRATCH,n)
+        if n<8:
+            assert not trace and out[offset("app_config")+3]==255
+        else:
+            msg=bytearray(packet)
+            msg[31]=sum(msg[2:31])&255
+            assert trace==[(UART_REPLY,32,bytes(msg))]
+            assert out[offset("app_config")+3]==0
+    vm.finish("V2 direct USB cancellation and short-frame refusal")
 
 
 def test_rumble():

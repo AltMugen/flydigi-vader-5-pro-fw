@@ -6,6 +6,7 @@
 #include "output.h"
 #include "feedback.h"
 #include "scheduler.h"
+#include "parse.h"
 #include "test_mode.h"
 
 enum { RUMBLE_BYTES = sizeof(RumbleCommand), RUMBLE_ONCE_A = 0xaa, RUMBLE_ONCE_B = 0xbb };
@@ -92,6 +93,23 @@ static int replace_queued_rumble(void)
     return replaced;
 }
 
+/* A V2 state supersedes every queued/periodic BA state, including a stop.
+ * Removing a queued head must also prevent reuse of its prepared bytes. */
+void cancel_legacy_rumble(void)
+{
+    remaining_repeats = rumble_counter = 0;
+    for (u8 i = 0; i < queue_size(&radio_tx_queue);) {
+        if (!item_output(i)) {
+            ++i;
+            continue;
+        }
+        if (!i)
+            invalidate_queued_reply();
+        queue_remove_at(&radio_tx_queue, i);
+    }
+    discard_reply_command(CMD_XINPUT_RUMBLE);
+}
+
 static inline u8 cache_rumble(void)
 {
     const RumbleCommand *cmd = &output_data.rumble;
@@ -134,6 +152,8 @@ u8 rumble(u8 left, u8 right, u8 extra0, u8 extra1, u8 extra2)
 void usb_changed(UsbStatus status)
 {
     /* A suspended or detached host cannot send its final zero report. */
+    if (status != USB_ACTIVE)
+        stop_v2_output();
     if (status != USB_ACTIVE && remaining_repeats &&
         (repeat_data.rumble.low_frequency || repeat_data.rumble.high_frequency))
         queue_output(rumble(0, 0, 0, 0, 0));
