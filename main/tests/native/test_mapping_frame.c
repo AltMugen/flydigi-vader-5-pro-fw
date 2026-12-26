@@ -5,6 +5,7 @@
 #include "base/buttons.h"
 #include "mapping/engine.h"
 #include "mapping/mapping.h"
+#include "haptics/source_policy.h"
 #include "mapping/pad_keys.h"
 #include <assert.h>
 #include <stdio.h>
@@ -226,6 +227,22 @@ static void check_feedback(void)
         assert(controls.mapped.status[0] == (stopped && !lt ? 0 : 0x55));
         assert(controls.mapped.status[1] == (stopped && !rt ? 0 : 0x66));
     }
+    for (unsigned policy=0;policy<=HAPTIC_SOURCE_OFF;++policy) {
+        assert(haptic_source_set(policy));
+        for (unsigned direct=0;direct<2;++direct) {
+            Feedback f={100,200,0xcc,0,50,direct};
+            CompanionInput ci={0};
+            mapping_update(1,&ci,&f,&controls);
+            TriggerSource source=trigger_source(policy,direct);
+            assert(f.direct==(source==TRIGGER_SOURCE_DIRECT));
+            assert(controls.local_left==(source==TRIGGER_SOURCE_MIRROR?100:0));
+            assert(controls.local_right==(source==TRIGGER_SOURCE_MIRROR?200:source==TRIGGER_SOURCE_DIRECT?50:0));
+            if(source!=TRIGGER_SOURCE_MIRROR) assert(controls.mapped.status[LEFT]==0);
+            if(source==TRIGGER_SOURCE_SILENT) assert(controls.mapped.status[RIGHT]==0);
+            assert(controls.mapped.left==0x23 && controls.mapped.right==0x42);
+        }
+    }
+    assert(haptic_source_set(HAPTIC_SOURCE_AUTO));
     puts("Local and companion feedback selection, including independent mute and the "
          "triggers' own levels, passed");
 }

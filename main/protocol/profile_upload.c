@@ -1,9 +1,12 @@
 #include "protocol/profile_upload.h"
 #include "base/crc.h"
 #include "system/live_records.h"
+#include "system/haptic_config.h"
 #include <string.h>
 
 static PROFILE_BUFFER Upload upload;
+static uint32_t hcfg_at_begin;
+static uint8_t hcfg_written;
 
 const Upload *profile_upload(void)
 {
@@ -18,7 +21,15 @@ static bool fail(void)
 
 bool profile_upload_begin(CurrentRecord kind, BlockDigest expected)
 {
-    if ((kind != CURRENT_LIGHTING && kind != CURRENT_MAPPING) || !expected.size ||
+    bool supported = kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING;
+    if (kind == CURRENT_HAPTIC_CONFIG) {
+        if (expected.size != HCFG_SIZE || !hcfg_available())
+            return fail();
+        supported = true;
+        hcfg_at_begin = hcfg_generation();
+        hcfg_written = 0;
+    }
+    if (!supported || !expected.size ||
         expected.size > sizeof(upload.data))
         return fail();
     upload.mode = UPLOAD_FULL;
@@ -34,6 +45,12 @@ bool profile_upload_write(uint16_t offset, const uint8_t *bytes, uint8_t count)
     if ((unsigned)offset + count > upload.expected.size ||
         (unsigned)offset + count > sizeof(upload.data))
         return fail();
+    if (upload.kind == CURRENT_HAPTIC_CONFIG) {
+        if (upload.mode != UPLOAD_FULL || hcfg_at_begin != hcfg_generation())
+            return fail();
+        for (uint8_t i = 0; i < count; ++i)
+            hcfg_written |= 1u << (offset + i);
+    }
     if (count)
         memcpy(upload.data + offset, bytes, count);
     uint16_t end = offset + count;
@@ -81,6 +98,8 @@ static bool splice_bytes(uint8_t *buffer, uint16_t *used, uint16_t capacity, uin
 
 bool profile_upload_splice(uint16_t offset, uint16_t remove, const uint8_t *bytes, uint8_t count)
 {
+    if (upload.kind == CURRENT_HAPTIC_CONFIG)
+        return fail();
     if (!splice_bytes(upload.data, &upload.used, sizeof(upload.data), offset, remove, bytes, count))
         return fail();
     return true;
@@ -90,6 +109,9 @@ bool profile_upload_commit(BlockDigest announced, BlockDigest *held)
 {
     held->size = upload.used;
     held->crc = crc32(upload.data, upload.used);
+    if (upload.kind == CURRENT_HAPTIC_CONFIG &&
+        (upload.mode != UPLOAD_FULL || hcfg_at_begin != hcfg_generation() || hcfg_written != 0xff))
+        return fail();
     if (announced.size != upload.expected.size || announced.crc != upload.expected.crc ||
         announced.size != held->size || announced.crc != held->crc)
         return fail();

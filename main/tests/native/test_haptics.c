@@ -6,6 +6,7 @@
 #include "haptics/channels.h"
 #include "haptics/grips.h"
 #include "haptics/haptics.h"
+#include "haptics/source_policy.h"
 #include "haptics/notify.h"
 #include "haptics/profile.h"
 #include "haptics/required.h"
@@ -283,7 +284,7 @@ static void expect_duty(uint8_t l, uint8_t r, uint8_t travel, unsigned steps)
     for (unsigned step = 0; step < steps; ++step) {
         triggers_update(level, at, false, out);
         for (Side side = LEFT; side < SIDES; ++side) {
-            uint8_t own = level[side] ? level[side] : level[!side];
+            uint8_t own = level[side];
             unsigned want = travel < WAVE_THRESHOLD ? 0 : steady_duty(own);
             if (want && step < 3)
                 want = want + 100 > 255 ? 255 : want + 100;

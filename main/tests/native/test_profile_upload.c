@@ -3,6 +3,12 @@
 #include "base/crc.h"
 #include "protocol/profile_upload.h"
 #include "system/live_records.h"
+#include "system/haptic_config.h"
+
+static uint32_t generation;
+static bool hcfg_present = true;
+bool hcfg_available(void) { return hcfg_present; }
+uint32_t hcfg_generation(void) { return generation; }
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -390,8 +396,31 @@ static void check_delta_upload(void)
     puts("A run of edits passed");
 }
 
+static void check_hcfg(void)
+{
+    const uint8_t c[8] = {'H','C','F','G',1,3,0,0};
+    BlockDigest d = digest(c, sizeof c), held;
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, d));
+    assert(profile_upload_write(4, c + 4, 4));
+    assert(!profile_upload_commit(d, &held));
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, d));
+    assert(profile_upload_write(0, c, 8));
+    ++generation;
+    assert(!profile_upload_commit(d, &held));
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, d));
+    assert(!profile_upload_splice(0, 0, c, 1));
+    assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, d));
+    assert(profile_upload_write(4, c + 4, 4));
+    assert(profile_upload_write(0, c, 4));
+    expect_applied(CURRENT_HAPTIC_CONFIG, c, sizeof c);
+    hcfg_present = false;
+    assert(!profile_upload_begin(CURRENT_HAPTIC_CONFIG, d));
+    hcfg_present = true;
+}
+
 int main(void)
 {
+    check_hcfg();
     check_begin();
     check_full_upload();
     check_write_bounds();

@@ -10,6 +10,12 @@ from test_settings import SAVE_LATER, mock_storage
 from test_storage import STORAGE_KEY
 from elf import field, sym
 
+@pytest.fixture(autouse=True)
+def absent_hcfg_named_storage(fw):
+    # These pre-existing tests exercise standard records with no private HCFG
+    # record. Dedicated HCFG tests cover actual named persistence and faults.
+    fw.stub(sym("read_named_blob"), lambda *args: 1, 3)
+
 LIGHTING, MAPPING = 4, 5
 GET_SNAPSHOT, SET_SNAPSHOT = sym("get_snapshot"), sym("set_snapshot")
 SLOT = 2

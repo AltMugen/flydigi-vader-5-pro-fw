@@ -4,6 +4,7 @@
 #include "base/ram_code.h"
 #include "haptics/attenuation.h"
 #include "haptics/channels.h"
+#include "haptics/source_policy.h"
 #include "haptics/motor_stream.h"
 #include "haptics/units.h"
 #include "base/motors.h"
@@ -26,22 +27,18 @@ enum {
 static struct {
     uint8_t boost[SIDES]; /* steps left that still take the boost */
     bool running[SIDES];  /* the channel was given a duty on the step before */
+    bool native[SIDES]; /* last nonzero duty came from independent V2 */
 } duty;
 
 /* The duty a TRIGGER_WAVE motor takes for the rumble levels of the two grips.
- * A side follows its own level and falls back to the other one's when its own
- * is 0. It stays still below its threshold of travel. */
+ * Each side follows only its own level and stays still below its threshold. */
 static uint8_t trigger_duty(Side side, uint8_t left, uint8_t right, uint8_t value,
                             uint8_t threshold)
 {
-    uint8_t level = left;
-    if (side) {
-        if (right)
-            level = right;
-    } else if (!level) {
-        level = right;
-    }
-    if (side >= SIDES || level < 5 || value < threshold)
+    if (side >= SIDES)
+        return 0;
+    uint8_t level = side ? right : left;
+    if (level < 5 || value < threshold)
         return 0;
     uint32_t duty_percent = 20 + level * 110 / 255;
     return duty_percent * 90 / 100;
@@ -72,6 +69,7 @@ static uint8_t filter_duty(Side side, uint8_t level, bool direct)
          * no more of the boost than it would have had. */
         if (!direct && duty.boost[side] > DUTY_BOOST_STEPS)
             duty.boost[side] = DUTY_BOOST_STEPS;
+        duty.native[side] = direct;
         if (duty.boost[side]) {
             --duty.boost[side];
             uint16_t value = level + DUTY_BOOST;
@@ -82,7 +80,7 @@ static uint8_t filter_duty(Side side, uint8_t level, bool direct)
         return level;
     }
     duty.boost[side] = 0;
-    duty.running[side] = false;
+    duty.running[side] = duty.native[side] = false;
     return 0;
 }
 
@@ -92,8 +90,13 @@ static void drive_duties(const bool on[SIDES], const uint8_t level[SIDES],
                          const uint8_t travel[SIDES], bool direct, uint8_t out[SIDES][STEP_SAMPLES])
 {
     for (Side side = LEFT; side < SIDES; ++side) {
-        if (!on[side])
+        if (!on[side]) {
+            if (direct || duty.native[side]) {
+                duty.running[side] = duty.native[side] = false;
+                duty.boost[side] = 0;
+            }
             continue;
+        }
         uint8_t value = direct ? direct_duty(level[side])
                                : trigger_duty(side, level[LEFT], level[RIGHT], travel[side],
                                               trigger_threshold(side));
@@ -181,6 +184,12 @@ RAM_CODE void triggers_update(const uint8_t level[SIDES], const uint8_t travel[S
         started = player_render(travel, raw);
     else
         memset(raw, SAMPLE_CENTER, sizeof raw);
+    if (haptic_triggers_off()) {
+        /* Keep program/latch logic advancing without trigger PWM. */
+        memset(out, SAMPLE_CENTER, SIDES * STEP_SAMPLES);
+        triggers_silence();
+        return;
+    }
     shape_samples(&step, raw, out);
 
     if (!streaming) {
@@ -194,9 +203,15 @@ RAM_CODE void triggers_update(const uint8_t level[SIDES], const uint8_t travel[S
     drive_duties(step.duty, level, travel, direct, out);
 }
 
+void triggers_silence(void)
+{
+    memset(&duty, 0, sizeof duty);
+    stop_triggers();
+}
+
 void triggers_write(const uint8_t *left, const uint8_t *right, uint32_t count)
 {
-    if ((!left && !right) || !count)
+    if (haptic_triggers_off() || (!left && !right) || !count)
         return;
     queue_samples(left, right, left != NULL, right != NULL, count);
 }

@@ -15,6 +15,7 @@ typedef struct {
 } BlobHead;
 
 static BlobHead heads[BLOB_HEAD_SLOTS];
+static bool storage_is_ready;
 
 static BlobHead *blob_head(uint8_t index)
 {
@@ -34,7 +35,8 @@ static void remember(BlobHead *head, const void *data, uint16_t size, bool ok)
 void storage_init(void)
 {
     memset(heads, 0, sizeof heads);
-    if (easyflash_init() != EF_NO_ERR)
+    storage_is_ready = easyflash_init() == EF_NO_ERR;
+    if (!storage_is_ready)
         return;
     for (uint8_t i = 0; i < BLOB_HEAD_SLOTS; ++i) {
         BlobHead *head = &heads[i];
@@ -42,6 +44,24 @@ void storage_init(void)
             ef_get_env_blob(storage_key(KEY_MAPPING + i)->name, head->bytes, BLOB_HEAD_SIZE, NULL);
         head->known = true;
     }
+}
+
+bool storage_ready(void)
+{
+    return storage_is_ready;
+}
+
+StorageBlobResult read_named_blob(const char *name, void *out, uint16_t size)
+{
+    if (!storage_is_ready || !name || !out || !size)
+        return STORAGE_BLOB_ERROR;
+    size_t saved = 0;
+    size_t got = ef_get_env_blob(name, out, size, &saved);
+    if (saved == 0)
+        return STORAGE_BLOB_EMPTY;
+    if (saved != size || got != size)
+        return STORAGE_BLOB_ERROR;
+    return STORAGE_BLOB_OK;
 }
 
 uint16_t read_named(const char *name, void *out, uint16_t capacity)

@@ -12,10 +12,7 @@
 
 enum {
     HOLD_TICKS = 100, /* how long a rumble level lasts without a new request */
-    /* How long the levels of CMD_VIBRATION last once it has given the
-     * triggers theirs. The factory image 7.1.5.4 held them for 2 s, and SDL
-     * repeats a level that goes on every 2 s, so a repeat that comes a little
-     * late does not find the motors stopped. */
+    /* Exact four-byte V2 levels last 2250 ms. SDL can repeat every 2 s. */
     DIRECT_HOLD_MS = 2250,
     STARTUP_DELAY_MS = 1500, /* no rumble this soon after power-on */
     TRACED_RUMBLE = 64,      /* every 64th rumble request is traced */
@@ -51,9 +48,8 @@ static struct {
      * written into them at once. */
     Inputs *inputs;
     uint8_t left, right;
-    /* The triggers' own levels, and that a CMD_VIBRATION gave them: one of
-     * its two was not 0, in this request or in one before it that the levels
-     * have not ended since. Until then the triggers follow the grips. */
+    /* An exact four-byte V2 request gives independent trigger levels;
+     * two zeroes are stops, not an ambiguous legacy request. */
     uint8_t lt, rt;
     bool direct;
     /* When the last such CMD_VIBRATION came; its levels end DIRECT_HOLD_MS
@@ -88,7 +84,8 @@ void clear_output(void)
     rumble.right = 0;
     rumble.lt = 0;
     rumble.rt = 0;
-    rumble.direct = false;
+    /* Retain V2 selection while silent so the curve cannot mirror zero.
+     * A following BA explicitly selects legacy. */
     copy_levels(rumble.inputs);
 }
 
@@ -117,8 +114,9 @@ RAM_CODE void rumble_update(Inputs *inputs)
     if (!device_status()->active || power_state() == DEVICE_STANDBY)
         clear_output();
     if (rumble.direct) {
-        /* The triggers go back to following the grips, as in 7.1.5.4. */
-        if ((uint32_t)(ticks() - rumble.direct_start) >= DIRECT_HOLD_MS)
+        /* Retain the selected source while silent. */
+        if ((rumble.left || rumble.right || rumble.lt || rumble.rt) &&
+            (uint32_t)(ticks() - rumble.direct_start) >= DIRECT_HOLD_MS)
             clear_output();
     } else if (rumble.hold && !--rumble.hold) {
         rumble.left = 0;
@@ -147,12 +145,11 @@ int set_rumble(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
     const VibrationRequest *request = (const VibrationRequest *)data;
     if (size < sizeof *request)
         return 0;
-    /* A host that knows nothing of the trigger motors leaves their levels at
-     * 0 and has the triggers follow the grips, as in 7.2.2.8. One that has
-     * driven them keeps them, so that its 0 stops a trigger while a grip goes
-     * on. */
-    bool direct = rumble.direct || request->lt || request->rt;
-    request_levels(request->left, request->right, request->lt, request->rt, direct);
+    /* Fork compatibility: exact V2 means independent channels, even when
+     * both trigger levels are zero. BA is explicitly legacy. */
+    bool direct = size == sizeof *request;
+    request_levels(request->left, request->right, direct ? request->lt : 0,
+                   direct ? request->rt : 0, direct);
     if (!(request->left | request->right | request->lt | request->rt)) {
         rumble.trace_next = true;
         rumble.requests = 0;

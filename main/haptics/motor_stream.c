@@ -3,6 +3,7 @@
 #include "haptics/motor_stream.h"
 #include "haptics/attenuation.h"
 #include "haptics/triggers.h"
+#include "haptics/source_policy.h"
 #include "haptics/units.h"
 #include "base/clock.h"
 #include <stddef.h>
@@ -54,6 +55,10 @@ static void read_samples(const StreamTrigger *trigger, const StreamPacket *packe
 
 void motor_stream_play(const StreamPacket *packet)
 {
+    if (haptic_triggers_off()) {
+        stream.active = false;
+        return;
+    }
     uint8_t flags = packet->flags;
     uint8_t which = flags & STREAM_SIDE;
     bool plays[SIDES];
@@ -113,9 +118,14 @@ void motor_stream_enable(Side side, bool enabled)
     stream.trig[side == LEFT ? LEFT : RIGHT].enabled = enabled;
 }
 
+void motor_stream_cancel(void)
+{
+    stream.active = false;
+}
+
 bool motor_stream_active(void)
 {
-    return stream.active;
+    return stream.active && !haptic_triggers_off();
 }
 
 void motor_stream_tick(void)

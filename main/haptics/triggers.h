@@ -15,6 +15,7 @@ void triggers_update(const uint8_t level[SIDES], const uint8_t travel[SIDES], bo
                      uint8_t out[SIDES][STEP_SAMPLES]);
 /* Queues count samples of a stream packet. A side whose pointer is NULL takes
  * the center value. */
+void triggers_silence(void);
 void triggers_write(const uint8_t *left, const uint8_t *right, uint32_t count);
 
 #endif

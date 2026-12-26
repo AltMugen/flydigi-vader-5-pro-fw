@@ -48,6 +48,7 @@ void motor_stream_set_gains(uint8_t lt, uint8_t rt);
 void motor_stream_enable(Side side, bool enabled);
 /* True from a packet until 50 ms pass without one. */
 bool motor_stream_active(void);
+void motor_stream_cancel(void);
 /* Ends the stream when its packets have stopped. Once per pass. */
 void motor_stream_tick(void);
 

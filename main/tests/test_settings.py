@@ -7,6 +7,12 @@ import pytest
 from test_command import BUFFER, Firmware, exchange
 from elf import field, literal, status, sym
 
+@pytest.fixture(autouse=True)
+def absent_hcfg_named_storage(fw):
+    # These pre-existing tests exercise standard records with no private HCFG
+    # record. Dedicated HCFG tests cover actual named persistence and faults.
+    fw.stub(sym("read_named_blob"), lambda *args: 1, 3)
+
 GET, SET = sym("ef_get_env_blob"), sym("ef_set_env_blob")
 MODEL, STICKS = literal(b"f5.device_id_for_ip"), literal(b"fdg_stick_cal")
 FACTORY, IMU = literal(b"fdg_stick_cal_factory"), literal(b"fdg_imu_cal")

@@ -345,10 +345,10 @@ def test_controller(fw):
                 assert levels() == bytes((7, 8, 9, 10, 1))
         now = start + 2250
         fw.call(sym("protocol_update"), BUFFER)
-        assert levels() == bytes(5)
+        assert levels() == bytes((0,0,0,0,1))
     # Three bytes are no command, and all zeroes stop the motors at once.
     assert fw.call(sym("set_rumble"), 0x12, PACKET, 3, PACKET + 32) == 0
-    assert levels() == bytes(5)
+    assert levels() == bytes((0,0,0,0,1))
     fw.call(sym("set_rumble"), 0x12, PACKET, 4, PACKET + 32)
     cpu.mem_write(PACKET, bytes(4))
     fw.call(sym("set_rumble"), 0x12, PACKET, 4, PACKET + 32)
@@ -368,9 +368,10 @@ def test_controller(fw):
     fw.call(sym("set_rumble"), 0x12, PACKET, 4, PACKET + 32)
     for _ in range(99):
         fw.call(sym("protocol_update"), BUFFER)
-        assert levels() == bytes((7, 8, 0, 0, 0))
+        assert levels() == bytes((7, 8, 0, 0, 1))
+    now += 2250
     fw.call(sym("protocol_update"), BUFFER)
-    assert levels() == bytes(5)
+    assert levels() == bytes((0,0,0,0,1))
     # Once a trigger had its level, a 0 for it is a stop, not the grip's level.
     cpu.mem_write(PACKET, bytes((7, 8, 0, 9)))
     fw.call(sym("set_rumble"), 0x12, PACKET, 4, PACKET + 32)
@@ -382,7 +383,7 @@ def test_controller(fw):
     assert levels() == bytes((7, 8, 0, 0, 1))
     now += 2250
     fw.call(sym("protocol_update"), BUFFER)
-    assert levels() == bytes(5)
+    assert levels() == bytes((0,0,0,0,1))
     print("Frame priority, queue limits, idle notices, feedback timeout and the four "
           "levels of a vibration command passed")
 
