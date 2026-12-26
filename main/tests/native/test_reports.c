@@ -230,6 +230,33 @@ static void check_xinput(void)
     puts("1,536 XInput frames and a missing mapping passed");
 }
 
+static void check_start_select(void)
+{
+    Inputs in = sample();
+    unsigned cases = 0;
+    for (unsigned setting = 0; setting < 3; ++setting)
+        for (unsigned select = 0; select < 2; ++select)
+            for (unsigned start = 0; start < 2; ++start)
+                for (unsigned home = 0; home < 2; ++home)
+                    for (unsigned fn = 0; fn < 2; ++fn) {
+                        config.global.xinput_home = setting;
+                        in.controls.buttons.mask = (select << GP_SELECT) | (start << GP_START) |
+                                                   (home << GP_HOME) | (fn << GP_MENU);
+                        in.controls.mapped.buttons = (select << PAD_SELECT) | (start << PAD_START);
+                        uint8_t x[REPORT_SIZE], ef[REPORT_SIZE];
+                        assert(build_xinput(x, &in));
+                        assert(build_dinput(ef, &in));
+                        assert(!!(x[5] & 0x20) == select);
+                        assert(!!(x[5] & 0x10) == start);
+                        assert(!!(x[6] & 4) == (setting == 1 && home && !fn));
+                        assert(!!(ef[11] & 0x40) == select);
+                        assert(!!(ef[12] & 2) == start);
+                        assert(!!(ef[14] & 8) == home);
+                        ++cases;
+                    }
+    printf("%u Select/Start/Home/Fn combinations passed\n", cases);
+}
+
 /* What the controls hold for one report to the display board. The mapped
  * values and the plain ones are the same, unless said otherwise. */
 typedef struct {
@@ -480,6 +507,7 @@ int main(void)
 {
     check_dinput();
     check_xinput();
+    check_start_select();
     check_companion_report();
     check_resolution();
     check_legacy();

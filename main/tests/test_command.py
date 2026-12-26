@@ -87,6 +87,62 @@ def check_requests(fw):
     print("1,024 request cases passed")
 
 
+def check_sdl_get_control(fw):
+    # The radio pads the three-byte legacy status request and computes its
+    # UART checksum. The output must match an ordinary empty GPA6 request.
+    wire = bytes([0x5a, 0xa5, 0x10, 0]).ljust(31, b"\0") + b"\x10"
+    config = fw.call(sym("settings"))
+
+    def status(allowed, claimed):
+        expected = exchange(fw, 0x10)
+        assert expected[2:7] == bytes([claimed, 0, 0, 0, allowed])
+        fw.cpu.mem_write(BUFFER, wire)
+        fw.cpu.mem_write(PACKET, b"!" * 33)
+        assert fw.call(sym("dispatch_command"), BUFFER, PACKET) == 32
+        reply = fw.cpu.mem_read(PACKET, 33)
+        assert reply[3:31] == expected and reply[32] == ord("!")
+        assert reply[31] == sum(reply[2:31]) & 255
+
+    for enabled in (0, 1):
+        fw.cpu.mem_write(config + field("Settings.global.third_party"), bytes([enabled]))
+        status(enabled, 0)
+        # Exactly the 21-byte payload of SDL's acquire/release request.
+        owner = b"SDL".ljust(20, b"\0")
+        result = exchange(fw, 0x1c, b"\1" + owner)
+        assert result[2] == enabled
+        status(enabled, enabled)
+        assert fw.call(sym("dinput_due")) == enabled
+        result = exchange(fw, 0x1c, b"\0" + owner)
+        assert result[2] == 1
+        status(enabled, 0)
+
+    # A nonempty hidden payload, invalid checksum, other command, and
+    # length 1 remain invalid. Check every possible nonzero payload offset.
+    invalid = []
+    for i in range(4, 31):
+        packet = bytearray(wire)
+        packet[i] = 1
+        packet[31] = sum(packet[2:31]) & 255
+        invalid.append(packet)
+    for opcode in range(256):
+        if opcode != 0x10:
+            packet = bytearray(wire)
+            packet[2] = opcode
+            packet[31] = sum(packet[2:31]) & 255
+            invalid.append(packet)
+    packet = bytearray(wire)
+    packet[3] = 1
+    packet[31] = 0x11
+    invalid.append(packet)
+    invalid.append(wire[:-1] + b"\x11")
+    for packet in invalid:
+        fw.cpu.mem_write(BUFFER, bytes(packet))
+        fw.cpu.mem_write(PACKET, b"!" * 8)
+        assert not fw.call(sym("parse_request"), BUFFER, PACKET, PACKET + 4, PACKET + 1)
+        assert fw.cpu.mem_read(PACKET, 8) == b"!" * 8
+    print(f"SDL empty GET_CONTROL, acquire/release and {len(invalid)} refused malformed frames passed")
+
+
 def check_replies(fw):
     payload = bytes(range(1, 256))
     fw.cpu.mem_write(BUFFER, payload)
@@ -258,6 +314,7 @@ if __name__ == "__main__":
     elf = Path(sys.argv[1]).read_bytes()
     firmware = Firmware(elf)
     check_requests(firmware)
+    check_sdl_get_control(Firmware(elf))
     check_replies(firmware)
     check_profiles(firmware)
     check_diagnostics(Firmware(elf))
