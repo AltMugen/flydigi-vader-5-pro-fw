@@ -11,9 +11,7 @@
 
 /* The vendor HAPT and XMUL records stay byte-for-byte unchanged. These
  * private keys are per-slot and deliberately outside the numbered table. */
-static const char *const keys[SLOT_COUNT] = {
-    "f5.hcfg.0", "f5.hcfg.1", "f5.hcfg.2", "f5.hcfg.3"
-};
+static const char *const keys[SLOT_COUNT] = {"f5.hcfg.0", "f5.hcfg.1", "f5.hcfg.2", "f5.hcfg.3"};
 static const uint8_t default_config[HCFG_SIZE] = {'H', 'C', 'F', 'G', 1, 0, 0, 0};
 enum { STORED_SIZE = HCFG_SIZE + 4 };
 static uint8_t selected;
@@ -94,8 +92,7 @@ static bool persist(uint8_t slot, const uint8_t data[HCFG_SIZE])
     memcpy(record, data, HCFG_SIZE);
     put_le32(record + HCFG_SIZE, crc32(data, HCFG_SIZE));
     return write_named(keys[slot], record, sizeof record) &&
-           read_config(slot, verify) == HCFG_VALID &&
-           !memcmp(record, verify, sizeof record);
+           read_config(slot, verify) == HCFG_VALID && !memcmp(record, verify, sizeof record);
 }
 
 bool hcfg_commit(uint8_t slot, const uint8_t *data, uint16_t size)
@@ -103,8 +100,8 @@ bool hcfg_commit(uint8_t slot, const uint8_t *data, uint16_t size)
     if (!loaded || slot != selected || !valid(data, size))
         return false;
     uint8_t stored[STORED_SIZE];
-    if (data[5] == haptic_source_policy() &&
-        read_config(slot, stored) == HCFG_VALID && !memcmp(stored, data, HCFG_SIZE))
+    if (data[5] == haptic_source_policy() && read_config(slot, stored) == HCFG_VALID &&
+        !memcmp(stored, data, HCFG_SIZE))
         return true;
     if (!persist(slot, data))
         return false;

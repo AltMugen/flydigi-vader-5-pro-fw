@@ -87,7 +87,7 @@ def test_profile(fw):
         write(CONTROLS, struct.pack("<IB", sum(1 << BUTTON_ORDER[key] for key in keys), 1))
         write(CONTROLS + field("Controls.sticks"), struct.pack("<4h3B", *sticks, lt, 0, 1))
         write(feedback, bytes([rumble, rumble]))
-        fw.call(sym("mapping_update"), ms, companion, feedback, CONTROLS, limit=400000)
+        fw.call(sym("mapping_update"), ms, companion, feedback, CONTROLS, 0, limit=400000)
         buttons, *axes = struct.unpack("<H4h7B", read(CONTROLS + field("Controls.mapped"), 17))
         assert axes.pop() == 1
         return buttons, axes, bytes(read(CONTROLS + field("Controls.keyboard"), 14))

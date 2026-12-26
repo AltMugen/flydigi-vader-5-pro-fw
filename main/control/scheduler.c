@@ -5,6 +5,7 @@
 #include "driver/hardware.h"
 #include "driver/timebase.h"
 #include "haptics/haptics.h"
+#include "haptics/source_policy.h"
 #include "input/activity.h"
 #include "input/axes.h"
 #include "input/calibration_session.h"
@@ -107,7 +108,8 @@ static void run_wired(Inputs *inputs, uint16_t elapsed)
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
     step_done(STEP_INPUT);
-    mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls);
+    mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls,
+                   haptic_source_policy());
     step_done(STEP_MAPPING);
     haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
     step_done(STEP_HAPTICS);
@@ -132,7 +134,8 @@ static void run_companion(Inputs *inputs, uint16_t elapsed)
     update_controls(inputs, elapsed);
     shortcuts_step(elapsed, &inputs->controls, inputs->switches.mode);
     step_done(STEP_INPUT);
-    mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls);
+    mapping_update(elapsed, &inputs->companion, &inputs->feedback, &inputs->controls,
+                   haptic_source_policy());
     step_done(STEP_MAPPING);
     haptics_update(&inputs->controls, &inputs->feedback, elapsed, device_status()->active);
     step_done(STEP_HAPTICS);

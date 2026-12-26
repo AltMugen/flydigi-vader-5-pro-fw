@@ -5,7 +5,7 @@
 #include "base/buttons.h"
 #include "mapping/engine.h"
 #include "mapping/mapping.h"
-#include "haptics/source_policy.h"
+#include "base/haptic_source.h"
 #include "mapping/pad_keys.h"
 #include <assert.h>
 #include <stdio.h>
@@ -200,7 +200,7 @@ static void check_feedback(void)
         bool remote = i % 2;
         Feedback feedback = {.left = left, .right = right, .active = 0xcc};
         CompanionInput companion = {.feedback = {right, left}, .feedback_enabled = remote};
-        mapping_update(1, &companion, &feedback, &controls);
+        mapping_update(1, &companion, &feedback, &controls, HAPTIC_SOURCE_AUTO);
         uint8_t a = remote ? right : left, b = remote ? left : right;
         assert(feedback.active == (a || b));
         assert(controls.left == a && controls.right == b);
@@ -218,7 +218,7 @@ static void check_feedback(void)
         bool remote = i % 2, direct = i / 2 % 2;
         Feedback feedback = {100, 200, 0xcc, lt, rt, direct};
         CompanionInput companion = {.feedback = {1, 2}, .feedback_enabled = remote};
-        mapping_update(1, &companion, &feedback, &controls);
+        mapping_update(1, &companion, &feedback, &controls, HAPTIC_SOURCE_AUTO);
         uint8_t left = remote ? 0 : direct ? lt : 100, right = remote ? 0 : direct ? rt : 200;
         assert(feedback.active == 1 && feedback.lt == lt && feedback.rt == rt);
         assert(controls.left == (remote ? 1 : 100) && controls.right == (remote ? 2 : 200));
@@ -227,22 +227,24 @@ static void check_feedback(void)
         assert(controls.mapped.status[0] == (stopped && !lt ? 0 : 0x55));
         assert(controls.mapped.status[1] == (stopped && !rt ? 0 : 0x66));
     }
-    for (unsigned policy=0;policy<=HAPTIC_SOURCE_OFF;++policy) {
-        assert(haptic_source_set(policy));
-        for (unsigned direct=0;direct<2;++direct) {
-            Feedback f={100,200,0xcc,0,50,direct};
-            CompanionInput ci={0};
-            mapping_update(1,&ci,&f,&controls);
-            TriggerSource source=trigger_source(policy,direct);
-            assert(f.direct==(source==TRIGGER_SOURCE_DIRECT));
-            assert(controls.local_left==(source==TRIGGER_SOURCE_MIRROR?100:0));
-            assert(controls.local_right==(source==TRIGGER_SOURCE_MIRROR?200:source==TRIGGER_SOURCE_DIRECT?50:0));
-            if(source!=TRIGGER_SOURCE_MIRROR) assert(controls.mapped.status[LEFT]==0);
-            if(source==TRIGGER_SOURCE_SILENT) assert(controls.mapped.status[RIGHT]==0);
-            assert(controls.mapped.left==0x23 && controls.mapped.right==0x42);
+    for (unsigned policy = 0; policy <= HAPTIC_SOURCE_OFF; ++policy) {
+        for (unsigned direct = 0; direct < 2; ++direct) {
+            Feedback f = {100, 200, 0xcc, 0, 50, direct};
+            CompanionInput ci = {0};
+            mapping_update(1, &ci, &f, &controls, policy);
+            TriggerSource source = trigger_source(policy, direct);
+            assert(f.direct == (source == TRIGGER_SOURCE_DIRECT));
+            assert(controls.local_left == (source == TRIGGER_SOURCE_MIRROR ? 100 : 0));
+            assert(controls.local_right == (source == TRIGGER_SOURCE_MIRROR   ? 200
+                                            : source == TRIGGER_SOURCE_DIRECT ? 50
+                                                                              : 0));
+            if (source != TRIGGER_SOURCE_MIRROR)
+                assert(controls.mapped.status[LEFT] == 0);
+            if (source == TRIGGER_SOURCE_SILENT)
+                assert(controls.mapped.status[RIGHT] == 0);
+            assert(controls.mapped.left == 0x23 && controls.mapped.right == 0x42);
         }
     }
-    assert(haptic_source_set(HAPTIC_SOURCE_AUTO));
     puts("Local and companion feedback selection, including independent mute and the "
          "triggers' own levels, passed");
 }

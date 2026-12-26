@@ -1,5 +1,5 @@
 #include "mapping/mapping.h"
-#include "haptics/source_policy.h"
+#include "base/haptic_source.h"
 #include "base/ram_code.h"
 #include "mapping/action.h"
 #include "mapping/curves.h"
@@ -225,30 +225,28 @@ RAM_CODE MappingStatus mapping_apply(Controls *controls, uint16_t elapsed)
 }
 
 RAM_CODE void mapping_update(uint16_t elapsed, const CompanionInput *companion, Feedback *feedback,
-                             Controls *controls)
+                             Controls *controls, HapticSourcePolicy policy)
 {
     mapping_drain();
     if (!mapping.loaded) {
-        if (feedback->direct || haptic_source_policy() == HAPTIC_SOURCE_GAME ||
-            haptic_triggers_off())
+        if (feedback->direct || policy == HAPTIC_SOURCE_GAME || policy == HAPTIC_SOURCE_OFF)
             controls->mapped.status[LEFT] = controls->mapped.status[RIGHT] = 0;
         return;
     }
-    FeedbackSources sources = {feedback->left,
-                               feedback->right,
-                               companion->feedback.left,
-                               companion->feedback.right,
-                               companion->feedback_enabled};
+    FeedbackSources sources = {feedback->left, feedback->right, companion->feedback.left,
+                               companion->feedback.right, companion->feedback_enabled};
     ChosenFeedback chosen;
     select_feedback(&sources, &chosen);
     controls->left = chosen.left;
     controls->right = chosen.right;
-    TriggerSource source = trigger_source(haptic_source_policy(), feedback->direct && !companion->feedback_enabled);
+    TriggerSource source = trigger_source(policy, feedback->direct && !companion->feedback_enabled);
     feedback->direct = source == TRIGGER_SOURCE_DIRECT;
-    controls->local_left = source == TRIGGER_SOURCE_DIRECT ? feedback->lt :
-                           source == TRIGGER_SOURCE_MIRROR ? chosen.local_left : 0;
-    controls->local_right = source == TRIGGER_SOURCE_DIRECT ? feedback->rt :
-                            source == TRIGGER_SOURCE_MIRROR ? chosen.local_right : 0;
+    controls->local_left = source == TRIGGER_SOURCE_DIRECT   ? feedback->lt
+                           : source == TRIGGER_SOURCE_MIRROR ? chosen.local_left
+                                                             : 0;
+    controls->local_right = source == TRIGGER_SOURCE_DIRECT   ? feedback->rt
+                            : source == TRIGGER_SOURCE_MIRROR ? chosen.local_right
+                                                              : 0;
     feedback->active = chosen.active;
     mapping_apply(controls, elapsed);
     if (!chosen.left)

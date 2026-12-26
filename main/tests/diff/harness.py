@@ -167,6 +167,13 @@ class Storage:
         image.stub("ef_get_env_blob", self.get, 4)
         image.stub("ef_set_env_blob", self.set, 3)
         image.stub("ef_del_env", self.delete, 1)
+        # The stock comparison stands in for a working EasyFlash instance.
+        # New private named records explicitly check its initialization flag.
+        # Reflect the already mocked, initialized environment, without
+        # bypassing record decoding or private-feature logic.
+        if image.has("storage_is_ready"):
+            image.write(image.sym("storage_is_ready"), b"\1")
+            image.pristine = image.save()
 
     def get(self, key, out, capacity, saved):
         value = self.records.get(self.image.string(key))

@@ -3,6 +3,7 @@
 
 #include "mapping/engine.h"
 #include "base/frame.h"
+#include "base/haptic_source.h"
 #include "base/side.h"
 #include <stdbool.h>
 
@@ -26,7 +27,7 @@ void mapping_drain(void);
  * levels count, and from feedback otherwise; feedback->active is written.
  * Does nothing more than load until a first record has been accepted. */
 void mapping_update(uint16_t elapsed, const CompanionInput *companion, Feedback *feedback,
-                    Controls *controls);
+                    Controls *controls, HapticSourcePolicy policy);
 
 void mapping_info(MappingInfo *info);
 

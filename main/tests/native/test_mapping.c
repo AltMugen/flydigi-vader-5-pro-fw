@@ -54,7 +54,7 @@ static void step(unsigned ms)
     for (unsigned i = 0; i < ms; ++i) {
         controls.buttons_valid = 1;
         controls.axes_valid = 1;
-        mapping_update(1, &companion, &feedback, &controls);
+        mapping_update(1, &companion, &feedback, &controls, HAPTIC_SOURCE_AUTO);
     }
 }
 

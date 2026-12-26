@@ -27,7 +27,7 @@ enum {
 static struct {
     uint8_t boost[SIDES]; /* steps left that still take the boost */
     bool running[SIDES];  /* the channel was given a duty on the step before */
-    bool native[SIDES]; /* last nonzero duty came from independent V2 */
+    bool native[SIDES];   /* last nonzero duty came from independent V2 */
 } duty;
 
 /* The duty a TRIGGER_WAVE motor takes for the rumble levels of the two grips.

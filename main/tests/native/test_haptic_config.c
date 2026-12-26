@@ -41,7 +41,10 @@ StorageBlobResult read_named_blob(const char *name, void *out, uint16_t size)
     return read_named(name, out, size) == size ? STORAGE_BLOB_OK : STORAGE_BLOB_ERROR;
 }
 
-void trace_log(const char *format, ...) { (void)format; }
+void trace_log(const char *format, ...)
+{
+    (void)format;
+}
 
 bool write_named(const char *name, const void *data, uint16_t size)
 {
@@ -55,8 +58,14 @@ bool write_named(const char *name, const void *data, uint16_t size)
     return true;
 }
 
-void triggers_silence(void) { ++stops; }
-void motor_stream_cancel(void) { ++cancels; }
+void triggers_silence(void)
+{
+    ++stops;
+}
+void motor_stream_cancel(void)
+{
+    ++cancels;
+}
 
 static void check_source(void)
 {
@@ -74,7 +83,7 @@ static void check_source(void)
 
 static void check_record(void)
 {
-    uint8_t cfg[HCFG_SIZE] = {'H','C','F','G',1,3,0,0}, out[HCFG_SIZE];
+    uint8_t cfg[HCFG_SIZE] = {'H', 'C', 'F', 'G', 1, 3, 0, 0}, out[HCFG_SIZE];
     assert(!hcfg_available() && !hcfg_export(out, sizeof out));
     hcfg_load(0);
     uint32_t first = hcfg_generation();
@@ -128,7 +137,7 @@ static void check_record(void)
     unavailable = true;
     hcfg_load(3);
     assert(haptic_triggers_off()); /* missing cannot be assumed if storage unavailable */
-    assert(!hcfg_commit(3, (uint8_t[]){'H','C','F','G',1,0,0,0}, HCFG_SIZE));
+    assert(!hcfg_commit(3, (uint8_t[]){'H', 'C', 'F', 'G', 1, 0, 0, 0}, HCFG_SIZE));
     unavailable = false;
     lengths[3] = 0;
     hcfg_load(3);

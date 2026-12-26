@@ -60,7 +60,10 @@ void stop_motors(void)
     left = right = 0;
 }
 
-void stop_triggers(void) {}
+void stop_triggers(void)
+{
+    trigger_duty_now[LEFT] = trigger_duty_now[RIGHT] = 0;
+}
 
 void motor_stats(MotorStats *stats)
 {
@@ -392,6 +395,19 @@ int main(void)
     check_grip_levels();
     check_trigger_duty();
     check_direct_duty();
+    assert(haptic_source_set(HAPTIC_SOURCE_OFF));
+    const uint8_t level[SIDES] = {255, 255}, travel[SIDES] = {255, 255};
+    uint8_t out[SIDES][STEP_SAMPLES];
+    triggers_update(level, travel, true, out);
+    assert(out[LEFT][0] == SAMPLE_CENTER && out[RIGHT][0] == SAMPLE_CENTER);
+    assert(!trigger_duty_now[LEFT] && !trigger_duty_now[RIGHT]);
+    controls.mapped.left = 80;
+    controls.mapped.right = 160;
+    feedback.active = true;
+    feedback.direct = true;
+    run(5, true);
+    assert(left == grip_expected(weak_points, 80) && right == grip_expected(strong_points, 160));
+    assert(haptic_source_set(HAPTIC_SOURCE_AUTO));
     puts("Host rumble, pulses, the long cue, a missing host, the grip levels, the trigger "
          "duty and the triggers' own levels passed");
     return 0;

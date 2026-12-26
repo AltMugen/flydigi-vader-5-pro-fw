@@ -7,8 +7,14 @@
 
 static uint32_t generation;
 static bool hcfg_present = true;
-bool hcfg_available(void) { return hcfg_present; }
-uint32_t hcfg_generation(void) { return generation; }
+bool hcfg_available(void)
+{
+    return hcfg_present;
+}
+uint32_t hcfg_generation(void)
+{
+    return generation;
+}
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -398,7 +404,7 @@ static void check_delta_upload(void)
 
 static void check_hcfg(void)
 {
-    const uint8_t c[8] = {'H','C','F','G',1,3,0,0};
+    const uint8_t c[8] = {'H', 'C', 'F', 'G', 1, 3, 0, 0};
     BlockDigest d = digest(c, sizeof c), held;
     assert(profile_upload_begin(CURRENT_HAPTIC_CONFIG, d));
     assert(profile_upload_write(4, c + 4, 4));
