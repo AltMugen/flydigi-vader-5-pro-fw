@@ -1,5 +1,8 @@
 #include "protocol/profile_upload.h"
 #include "base/crc.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include "system/live_records.h"
 #include "system/haptic_config.h"
 #include <string.h>
@@ -29,8 +32,17 @@ bool profile_upload_begin(CurrentRecord kind, BlockDigest expected)
         hcfg_at_begin = hcfg_generation();
         hcfg_written = 0;
     }
-    if (!supported || !expected.size ||
-        expected.size > sizeof(upload.data))
+#ifdef F5_DYNAMIC_LIGHTING
+    supported = supported || kind == CURRENT_DYNAMIC_LIGHTING ||
+                kind == CURRENT_DYNAMIC_REACTIONS ||
+                (kind == CURRENT_ANIMATION && expected.size == ANIMATION_RECORD_SIZE);
+    if (kind == CURRENT_DYNAMIC_LIGHTING && expected.size != dynamic_lighting_encoded_size())
+        return fail();
+    if (kind == CURRENT_DYNAMIC_REACTIONS &&
+        expected.size != dynamic_lighting_reactions_encoded_size())
+        return fail();
+#endif
+    if (!supported || !expected.size || expected.size > sizeof(upload.data))
         return fail();
     upload.mode = UPLOAD_FULL;
     upload.kind = kind;

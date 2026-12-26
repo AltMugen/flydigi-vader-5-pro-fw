@@ -9,6 +9,9 @@
 #include "storage/keys.h"
 #include "storage/records.h"
 #include "system/device.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include "system/live_records.h"
 #include "system/haptic_config.h"
 #include "system/settings.h"
@@ -67,6 +70,25 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
             return copy_out(out, capacity, published_gyro(), sizeof(GyroRecord));
         case CURRENT_HAPTIC_CONFIG:
             return hcfg_export(out, capacity);
+#ifdef F5_DYNAMIC_LIGHTING
+        case CURRENT_ANIMATION:
+        case CURRENT_LIGHT_STATUS:
+            return kind == CURRENT_ANIMATION ? dynamic_animation_export(out, capacity)
+                                             : dynamic_status_export(out, capacity);
+
+        case CURRENT_DYNAMIC_LIGHTING: {
+            size_t size = 0;
+            if (!dynamic_lighting_export(out, capacity, &size) || size > UINT16_MAX)
+                return 0;
+            return (uint16_t)size;
+        }
+        case CURRENT_DYNAMIC_REACTIONS: {
+            size_t size = 0;
+            if (!dynamic_lighting_export_reactions(out, capacity, &size) || size > UINT16_MAX)
+                return 0;
+            return (uint16_t)size;
+        }
+#endif
     }
     return 0;
 }

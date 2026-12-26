@@ -36,12 +36,30 @@ LDFLAGS := $(CPU) -nostdlib -Wl,--gc-sections -T layout.ld
 # contribute only the files named here.
 DIRS := base startup driver system control usb storage profile display input haptics lighting mapping protocol
 SOURCES := $(sort $(wildcard $(addsuffix /*.c,$(DIRS)) $(addsuffix /*.S,$(DIRS))))
+# Keep the default object list identical, including linker veneer placement.
+DYNAMIC_LIGHTING ?= 0
+ifeq ($(filter 1 yes true,$(DYNAMIC_LIGHTING)),)
+SOURCES := $(filter-out lighting/dynamic.c system/dynamic_lighting.c display/dynamic_lighting.c,$(SOURCES))
+endif
 SPL_MODULES := stm32f10x_adc stm32f10x_dma stm32f10x_exti stm32f10x_flash stm32f10x_gpio \
                stm32f10x_iwdg stm32f10x_pwr stm32f10x_spi stm32f10x_tim stm32f10x_usart misc
 EF_MODULES := easyflash ef_env ef_utils
 MODULES := $(basename $(SOURCES)) $(addprefix spl/,$(SPL_MODULES)) \
            $(addprefix easyflash/,$(EF_MODULES))
 OBJECTS := $(addprefix $(OUT)/,$(MODULES:=.o))
+# Custom lighting requires an explicit build flag.
+ifneq ($(filter 1 yes true,$(DYNAMIC_LIGHTING)),)
+CFLAGS += -DF5_DYNAMIC_LIGHTING=1
+endif
+# Rebuild when changing features in the same OUT directory, including
+# when returning to the default image after an experimental build.
+FEATURES := $(OUT)/features
+$(FEATURES): FORCE
+	@mkdir -p $(@D)
+	@echo "lighting=$(DYNAMIC_LIGHTING) timing=$(PASS_TIMING)" > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+$(OBJECTS): $(FEATURES)
+.DEFAULT_GOAL := all
 ELF := $(OUT)/main.elf
 BIN := $(OUT)/main.bin
 
@@ -181,7 +199,9 @@ $(NATIVE)/test_scan: input/sample.c input/overrides.c input/debounce.c input/bat
                      input/activity.c
 $(NATIVE)/test_sticks: input/stick.c input/stick_pipeline.c input/rebound.c input/triggers.c \
                        tests/native/trace.c
-$(NATIVE)/test_lighting: $(wildcard lighting/*.c) profile/live_lighting.c
+$(NATIVE)/test_lighting: lighting/decode.c lighting/presets.c profile/live_lighting.c
+$(NATIVE)/test_lighting_engine: lighting/dynamic.c
+$(NATIVE)/test_lighting_engine: override HOSTFLAGS += -DF5_DYNAMIC_LIGHTING=1
 $(NATIVE)/test_haptics: $(wildcard haptics/*.c) profile/defaults.c tests/native/trace.c
 $(NATIVE)/test_system_policy: control/state_select.c control/sleep_policy.c
 $(NATIVE)/test_connection_mode: system/connection_mode.c
@@ -229,6 +249,8 @@ $(NATIVE)/test_usb_image: usb/image.c usb/regions.c tests/native/usb_board.c
 $(NATIVE)/test_usb_requests: override HOSTFLAGS += -Wl,--wrap=hid_data_setup
 $(NATIVE)/test_usb_requests: usb/control.c usb/standard.c usb/io.c usb/hid.c usb/reports.c usb/features.c \
                              usb/descriptors.c usb/image.c usb/regions.c tests/native/usb_board.c
+$(NATIVE)/test_dynamic_lighting: system/dynamic_lighting.c display/dynamic_lighting.c lighting/dynamic.c
+$(NATIVE)/test_dynamic_lighting: override HOSTFLAGS += -DF5_DYNAMIC_LIGHTING=1
 $(NATIVE)/test_%: tests/native/test_%.c FORCE
 	@mkdir -p $(@D)
 	@$(HOSTCC) $(HOSTFLAGS) -I. $(filter %.c,$^) -lm -o $@
@@ -243,7 +265,7 @@ native: $(NATIVE_TESTS)
 # the Arm toolchain.
 CLANG_TIDY ?= clang-tidy
 LINTED := $(filter %.c,$(SOURCES))
-TIDY_FLAGS = --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
+TIDY_FLAGS = $(filter -DF5_DYNAMIC_LIGHTING=1,$(CFLAGS)) --target=arm-none-eabi $(CPU) -std=gnu11 -fshort-enums -Wall -Wextra \
              -Wno-unused-parameter -I. -Idriver/spl -Istorage -DSTM32F10X_XL -DUSE_STDPERIPH_DRIVER \
              -isystem $(SPL)/inc -isystem $(CMSIS)/CoreSupport \
              -isystem $(CMSIS)/DeviceSupport/ST/STM32F10x -isystem $(EF_DIR)/inc \

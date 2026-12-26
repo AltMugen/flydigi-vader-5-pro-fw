@@ -23,5 +23,9 @@ void display_poll(Inputs *inputs);
  * when there is no data or it does not fit. */
 bool send_animation(const void *data, uint16_t length);
 bool send_colors(const void *data, uint16_t length);
+#ifdef F5_DYNAMIC_LIGHTING
+/* True while an animation or colour upload waits for the next display poll. */
+bool display_upload_pending(void);
+#endif
 
 #endif

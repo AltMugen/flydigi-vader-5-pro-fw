@@ -1,7 +1,7 @@
 """Exercise the companion board protocol and startup timing without an SPI device."""
 
 from test_command import BUFFER, PACKET, Firmware
-from elf import field, status, sym
+from elf import field, status, sym, symbols
 
 MAIN_VERSION = field("DeviceInfo.main_version")
 SERIAL = field("DeviceInfo.serial")
@@ -386,6 +386,30 @@ def test_upload(fw):
                 assert ok == (0 < length <= 24 * 255 and fault is None)
                 assert index == (2 if fault else (count if length <= 24 * 256 else 256))
     print("Animation and color uploads, partial chunks and index overflow passed")
+
+
+def test_stream_chunks(fw, elf):
+    if "upload_rgb_chunk" not in symbols(elf):
+        return
+    data = bytes(range(30))
+    fw.cpu.mem_write(PACKET, data)
+    sent = []
+
+    def transfer(tx, size, rx, reply_size):
+        assert size == reply_size == 32
+        part = data[index * 24:(index + 1) * 24]
+        assert fw.cpu.mem_read(tx, size) == frame(0x33, bytes([index, 2, len(part)]) + part)
+        sent.append(index)
+        answer = frame(0, bytes([index ^ (fault == "index")]))
+        answer[-1] ^= fault == "checksum"
+        fw.cpu.mem_write(rx, bytes(answer))
+
+    fw.stub(sym("display_bus_transfer"), transfer, 4)
+    for fault in (None, "checksum", "index"):
+        for index in (0, 1):
+            assert fw.call(sym("upload_rgb_chunk"), PACKET, index) == (fault is None)
+    assert not fw.call(sym("upload_rgb_chunk"), PACKET, 2)
+    assert sent == [0, 1] * 3
 
 
 def test_startup(fw):

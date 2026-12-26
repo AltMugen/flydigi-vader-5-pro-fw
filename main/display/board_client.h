@@ -32,6 +32,10 @@ bool board_pair(BoardAction action);
 bool board_display(const BoardDisplay *display);
 bool board_exchange(const CompanionOutput *output, BoardReport *report, bool slow);
 bool upload_animation(const uint8_t *data, uint16_t length);
+#ifdef F5_DYNAMIC_LIGHTING
+/* One of the two acknowledged chunks of a ten-LED RGB frame. */
+bool upload_rgb_chunk(const uint8_t colors[30], uint8_t index);
+#endif
 bool upload_colors(const uint8_t *data, uint16_t length);
 
 #endif

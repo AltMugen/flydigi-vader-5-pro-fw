@@ -10,6 +10,9 @@
 #include "storage/keys.h"
 #include "storage/records.h"
 #include "system/device.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include "system/settings.h"
 #include "system/haptic_config.h"
 #include "system/stage.h"
@@ -169,6 +172,11 @@ static bool update_lighting(const uint8_t *data, uint16_t size, SavePolicy save)
     if (size > LIGHTING_CAPACITY)
         return false;
     uint8_t key = KEY_LIGHTING + settings()->slot;
+#ifdef F5_DYNAMIC_LIGHTING
+    /* A standard lighting write takes the lights back from the dynamic
+     * adapter, so the stock software stays in control. */
+    dynamic_lighting_enable(false);
+#endif
     set_lighting(data, size, device_info()->model);
     settings_lighting_changed();
     save_live(key, lighting_data(), lighting_size(), save, SAVE_DELAY);
@@ -186,6 +194,23 @@ bool set_snapshot(CurrentRecord kind, uint8_t *data, uint16_t size, SavePolicy s
             return update_lighting(data, size, save);
         case CURRENT_HAPTIC_CONFIG:
             return hcfg_commit(settings()->slot, data, size);
+#ifdef F5_DYNAMIC_LIGHTING
+        case CURRENT_ANIMATION:
+            return dynamic_animation_configure(data, size);
+
+        case CURRENT_DYNAMIC_LIGHTING:
+            if (!dynamic_lighting_configure(data, size))
+                return false;
+            dynamic_lighting_enable(true);
+            return true;
+
+        case CURRENT_DYNAMIC_REACTIONS:
+            if (!dynamic_lighting_configure_reactions(data, size))
+                return false;
+            dynamic_lighting_enable(true);
+            return true;
+
+#endif
         default:
             return false;
     }
