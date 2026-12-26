@@ -28,6 +28,9 @@
 #include "control/state.h"
 #include "system/device.h"
 #include "system/pass_timing.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "display/dynamic_lighting.h"
+#endif
 #include "system/settings.h"
 #include "system/status.h"
 #include <stddef.h>
@@ -303,6 +306,11 @@ RAM_CODE void scheduler_step(void)
         }
 
         run_state(inputs, elapsed);
+#ifdef F5_DYNAMIC_LIGHTING
+        step_done(STEP_OTHER);
+        dynamic_lighting_update(inputs, elapsed);
+        step_done(STEP_LIGHTS);
+#endif
     }
 
     /* Nothing runs at these rates; the factory image lowers the flags too. */

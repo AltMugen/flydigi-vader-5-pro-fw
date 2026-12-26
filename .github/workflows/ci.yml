@@ -42,6 +42,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: make -j4 check
+      - name: Test the opt-in main MCU custom lighting image
+        run: make -j4 check TARGET=main DYNAMIC_LIGHTING=1 OUT=out/lighting
 
   # The image that times its passes is built only for a measurement on a
   # controller. This keeps it building, and its tests passing.
@@ -85,3 +87,4 @@ jobs:
       # make venv installed the clang-format that the sources are formatted with.
       - run: make format-check
       - run: make lint
+      - run: make lint TARGET=main DYNAMIC_LIGHTING=1 OUT=out/lighting

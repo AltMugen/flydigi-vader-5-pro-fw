@@ -9,6 +9,9 @@
 #include "protocol/link_monitor.h"
 #include "system/companion_power.h"
 #include "system/device.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include "system/status.h"
 #include <stdbool.h>
 #include <string.h>
@@ -37,6 +40,9 @@ static struct {
     uint16_t animation_size;
     uint8_t animation[500];
     bool colors_pending;
+#ifdef F5_DYNAMIC_LIGHTING
+    uint8_t rgb_index;
+#endif
     uint16_t colors_size;
     uint8_t colors[100];
 } upload;
@@ -147,6 +153,9 @@ bool send_animation(const void *data, uint16_t length)
         return false;
     memcpy(upload.animation, data, length);
     upload.animation_size = length;
+#ifdef F5_DYNAMIC_LIGHTING
+    upload.rgb_index = 0;
+#endif
     upload.animation_pending = true;
     return true;
 }
@@ -157,9 +166,19 @@ bool send_colors(const void *data, uint16_t length)
         return false;
     memcpy(upload.colors, data, length);
     upload.colors_size = length;
+#ifdef F5_DYNAMIC_LIGHTING
+    upload.rgb_index = 0;
+#endif
     upload.colors_pending = true;
     return true;
 }
+
+#ifdef F5_DYNAMIC_LIGHTING
+bool display_upload_pending(void)
+{
+    return upload.animation_pending || upload.colors_pending;
+}
+#endif
 
 static bool take_output(Inputs *inputs, CompanionOutput *output)
 {
@@ -221,12 +240,26 @@ static bool process_uploads(void)
     poll_shutdown();
     if (upload.animation_pending) {
         upload.animation_pending = false;
+#ifdef F5_DYNAMIC_LIGHTING
+        bool ok = upload_animation(upload.animation, upload.animation_size);
+        if (!ok)
+            dynamic_lighting_invalidate();
+        finish_upload(ok);
+#else
         finish_upload(upload_animation(upload.animation, upload.animation_size));
+#endif
         return true;
     }
     if (upload.colors_pending) {
         upload.colors_pending = false;
+#ifdef F5_DYNAMIC_LIGHTING
+        bool ok = upload_colors(upload.colors, upload.colors_size);
+        if (!ok)
+            dynamic_lighting_invalidate();
+        finish_upload(ok);
+#else
         finish_upload(upload_colors(upload.colors, upload.colors_size));
+#endif
         return true;
     }
     return false;
@@ -238,7 +271,30 @@ RAM_CODE void display_poll(Inputs *inputs)
     CompanionInput *input = inputs ? &inputs->companion : NULL;
     update_feedback(input, (CompanionFeedback){0});
 
+#ifdef F5_DYNAMIC_LIGHTING
+    bool pairing = board_pairing_service();
+    /* Read controls before each chunk. Keep the frame queued until both
+     * acknowledgements arrive, so the renderer cannot mix two frames. */
+    if (!pairing && input && upload.colors_pending && !upload.animation_pending &&
+        dynamic_lighting_streaming() && upload.colors_size == 30) {
+        update_display(false);
+        input->valid = exchange_input(inputs);
+        bool ok = upload_rgb_chunk(upload.colors, upload.rgb_index);
+        if (ok && upload.rgb_index == 0) {
+            upload.rgb_index = 1;
+            return;
+        }
+        upload.colors_pending = false;
+        upload.rgb_index = 0;
+        if (!ok)
+            dynamic_lighting_invalidate();
+        finish_upload(ok);
+        return;
+    }
+    if (pairing || process_uploads()) {
+#else
     if (board_pairing_service() || process_uploads()) {
+#endif
         if (input)
             input->valid = 0;
         return;

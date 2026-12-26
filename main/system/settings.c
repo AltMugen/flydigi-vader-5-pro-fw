@@ -3,6 +3,9 @@
 #include "system/change_queue.h"
 #include "system/companion_power.h"
 #include "system/connection_mode.h"
+#ifdef F5_DYNAMIC_LIGHTING
+#include "system/dynamic_lighting.h"
+#endif
 #include "system/live_records.h"
 #include "system/local_edit.h"
 #include "system/modes.h"
@@ -212,6 +215,11 @@ void reset_records(ResetMask mask)
     cache_select(slot);
     load_lighting(slot);
     load_haptics(slot);
+#ifdef F5_DYNAMIC_LIGHTING
+    dynamic_lighting_enable(false);
+    if (dynamic_lighting_dirty())
+        (void)dynamic_lighting_save();
+#endif
     request_haptics_reload(RELOAD_ALL);
 }
 
@@ -375,6 +383,12 @@ static void process_config_requests(void)
         uint8_t key = state.save_key;
         state.save_pending = false;
         flush_changes();
+#ifdef F5_DYNAMIC_LIGHTING
+        if (dynamic_lighting_dirty()) {
+            bool saved = dynamic_lighting_save();
+            trace_log("CFG dynLit %u", saved ? 1 : 0);
+        }
+#endif
         trace_log("CFG save t=%u id=%02X ok", type, key);
     }
     if (state.reset_pending) {

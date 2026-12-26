@@ -60,7 +60,7 @@ endif
 full_path = $(if $(findstring /,$(1)),$(abspath $(1)),$(1))
 PART_MAKE = $(MAKE) -C $(1) F5_TOOLS="$(abspath $(F5_TOOLS))" PYTHON="$(call full_path,$(PYTHON))" \
             HOSTCC="$(HOSTCC)" CLANG_TIDY="$(CLANG_TIDY)"
-MAIN_MAKE = $(call PART_MAKE,main) OUT="$(abspath $(OUT))/main"
+MAIN_MAKE = $(call PART_MAKE,main) OUT="$(abspath $(OUT))/main" DYNAMIC_LIGHTING="$(DYNAMIC_LIGHTING)"
 TELINK_MAKE = $(call PART_MAKE,telink) OUT="$(abspath $(OUT))" F5_SDK="$(abspath $(F5_SDK))" \
               F5_BIN="$(abspath $(F5_BIN))"
 
