@@ -66,12 +66,13 @@ bool parse_request(const uint8_t *frame, uint8_t *command, const uint8_t **paylo
     if (frame_checksum(frame) != request->checksum)
         return false;
 
-    /* Older SDL/Steam sends GET_CONTROL as only 5a a5 10, with the HID
-     * padding supplying a zero length. The radio has already computed the
-     * frame checksum. Accept only that exact empty, read-only request; keep
+    /* SDL/Steam sends protocol version (07) and control status (10)
+     * queries with a zero length. The radio has already computed their
+     * frame checksum. Accept only those exact empty, read-only requests; keep
      * every other command's length and checksum validation unchanged. */
     uint8_t size;
-    if (request->command == CMD_GET_CONTROL && request->length == 0) {
+    if (request->length == 0 &&
+        (request->command == CMD_GET_CONTROL || request->command == CMD_PROTOCOL_VERSIONS)) {
         for (unsigned i = 0; i < MAX_REQUEST; ++i)
             if (request->payload[i] != 0)
                 return false;
