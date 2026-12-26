@@ -91,6 +91,20 @@ def check_sdl_get_control(fw):
     # The radio pads the three-byte legacy status request and computes its
     # UART checksum. The output must match an ordinary empty GPA6 request.
     wire = bytes([0x5a, 0xa5, 0x10, 0]).ljust(31, b"\0") + b"\x10"
+    architecture = bytes([0x5a, 0xa5, 0x07, 0]).ljust(31, b"\0") + b"\x07"
+    # Steam's SDL c53ff74f2 first queries architecture, then info, then status.
+    # It aborts native-device initialization if the first response is absent.
+    expected_arch = exchange(fw, 0x07)
+    fw.cpu.mem_write(BUFFER, architecture)
+    assert fw.call(sym("dispatch_command"), BUFFER, PACKET) == 32
+    reply = fw.cpu.mem_read(PACKET, 32)
+    assert reply[3:31] == expected_arch and reply[3:5] == b"\1\0"
+    assert reply[31] == sum(reply[2:31]) & 255
+    # The boot task normally populates this version before USB starts.
+    device = fw.call(sym("device_info"))
+    fw.cpu.mem_write(device + field("DeviceInfo.main_version"), b"\x28\x72")
+    info = exchange(fw, 0x01)
+    assert info[12:14] == b"\x72\x28"
     config = fw.call(sym("settings"))
 
     def status(allowed, claimed):
@@ -119,13 +133,14 @@ def check_sdl_get_control(fw):
     # A nonempty hidden payload, invalid checksum, other command, and
     # length 1 remain invalid. Check every possible nonzero payload offset.
     invalid = []
-    for i in range(4, 31):
-        packet = bytearray(wire)
-        packet[i] = 1
-        packet[31] = sum(packet[2:31]) & 255
-        invalid.append(packet)
+    for packet_template in (wire, architecture):
+        for i in range(4, 31):
+            packet = bytearray(packet_template)
+            packet[i] = 1
+            packet[31] = sum(packet[2:31]) & 255
+            invalid.append(packet)
     for opcode in range(256):
-        if opcode != 0x10:
+        if opcode not in (0x07, 0x10):
             packet = bytearray(wire)
             packet[2] = opcode
             packet[31] = sum(packet[2:31]) & 255
@@ -140,7 +155,7 @@ def check_sdl_get_control(fw):
         fw.cpu.mem_write(PACKET, b"!" * 8)
         assert not fw.call(sym("parse_request"), BUFFER, PACKET, PACKET + 4, PACKET + 1)
         assert fw.cpu.mem_read(PACKET, 8) == b"!" * 8
-    print(f"SDL empty GET_CONTROL, acquire/release and {len(invalid)} refused malformed frames passed")
+    print(f"SDL empty architecture/status, acquire/release and {len(invalid)} refused malformed frames passed")
 
 
 def check_replies(fw):
