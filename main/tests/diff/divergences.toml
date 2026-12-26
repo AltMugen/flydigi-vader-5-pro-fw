@@ -700,3 +700,18 @@ first, then the one about the axis across the controller and the one along it. T
 accelerometer of the same report is across, along and up, and a host reads both the same \
 way, so it took a turn about one axis for a turn about another. This image sends the \
 gyroscope in the accelerometer's order, with the turn about the vertical negated."""
+
+[DV-75]
+title = "exact empty read-only Steam queries"
+commit = "Port Preview4 guarded Steam 07 and 10 hotfix"
+why = "Only the exact zero padded, checksummed read requests for protocol version or control status are accepted. The factory refuses both. All other malformed frames remain refused."
+
+[DV-76]
+title = "opt-in custom lighting read records"
+commit = "Add opt-in custom lighting with reviewed architecture and codecs"
+why = "The enabled custom branch defines A3 and diagnostic current reads for lighting kinds 8–11. The stock reference does not. Exact observed outcomes for page bounds, digest, polling and abort sequences are recorded only for those read-only cases; no writes occurred."
+
+[DV-77]
+title = "HCFG v1 current configuration read"
+commit = "Preserve Preview4 HCFG v1 and explicit independent rumble policy"
+why = "The custom HCFG record kind12 is not known to stock. The exact diagnostic current read reports the currently selected Auto config from mocked absent named storage and can be aborted, without writing any record."
