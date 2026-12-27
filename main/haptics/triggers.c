@@ -135,8 +135,13 @@ static RAM_CODE void shape_samples(const TriggerStep *step, uint8_t raw[SIDES][S
                                    uint8_t out[SIDES][STEP_SAMPLES])
 {
     for (Side side = LEFT; side < SIDES; ++side) {
-        for (unsigned i = 0; i < STEP_SAMPLES; ++i)
-            out[side][i] = step->player[side] ? raw[side][i] : SAMPLE_CENTER;
+        /* Attenuation leaves the neutral sample exactly neutral for every
+         * travel. Non-player sides need neither the gain nor its arithmetic. */
+        if (!step->player[side]) {
+            memset(out[side], SAMPLE_CENTER, STEP_SAMPLES);
+            continue;
+        }
+        memcpy(out[side], raw[side], STEP_SAMPLES);
         attenuate(out[side], end_stop_gain(step->position[side]), STEP_SAMPLES);
     }
 }

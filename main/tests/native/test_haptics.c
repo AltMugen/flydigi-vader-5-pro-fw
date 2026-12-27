@@ -24,6 +24,8 @@ static uint32_t now;
 static HapticProfile profile;
 static uint8_t left, right;
 static uint16_t trigger_duty_now[SIDES];
+static unsigned trigger_samples;
+static uint8_t last_trigger_sample[SIDES];
 static uint8_t left_at[HISTORY], right_at[HISTORY];
 static unsigned recorded;
 static Controls controls;
@@ -52,7 +54,9 @@ void drive_trigger(Side side, uint16_t duty)
 
 void trigger_sample(uint8_t l, uint8_t r)
 {
-    (void)l, (void)r;
+    ++trigger_samples;
+    last_trigger_sample[LEFT] = l;
+    last_trigger_sample[RIGHT] = r;
 }
 
 void stop_motors(void)
@@ -337,6 +341,35 @@ static void expect_duty(uint8_t l, uint8_t r, uint8_t travel, unsigned steps)
     }
 }
 
+static void check_neutral_triggers(void)
+{
+    /* Neither the non-player side nor a duty side may emit a non-neutral
+     * queued sample at any travel, especially at the attenuated end stop. */
+    const uint8_t wave[] = {0, GAIN_UNITY, WAVE_THRESHOLD};
+    const uint8_t level[SIDES] = {0, 0};
+    uint8_t out[SIDES][STEP_SAMPLES];
+    assert(set_channel_mode(HAPTIC_BOTH, TRIGGER_OFF, NULL, 0) == HAPTIC_OK);
+    for (unsigned mode = 0; mode < 3; ++mode) {
+        if (mode == 1)
+            assert(set_channel_mode(HAPTIC_LEFT, TRIGGER_WAVE, wave, sizeof wave) == HAPTIC_OK);
+        if (mode == 2) {
+            assert(set_channel_mode(HAPTIC_LEFT, TRIGGER_OFF, NULL, 0) == HAPTIC_OK);
+            assert(set_channel_mode(HAPTIC_RIGHT, TRIGGER_WAVE, wave, sizeof wave) == HAPTIC_OK);
+        }
+        for (unsigned pos = 0; pos <= 255; ++pos) {
+            const uint8_t travel[SIDES] = {pos, 255 - pos};
+            trigger_samples = 0;
+            triggers_update(level, travel, false, out);
+            assert(trigger_samples == STEP_SAMPLES);
+            assert(last_trigger_sample[LEFT] == SAMPLE_CENTER &&
+                   last_trigger_sample[RIGHT] == SAMPLE_CENTER);
+            for (Side side = LEFT; side < SIDES; ++side)
+                for (unsigned i = 0; i < STEP_SAMPLES; ++i)
+                    assert(out[side][i] == (mode == side + 1u ? 0 : SAMPLE_CENTER));
+        }
+    }
+}
+
 static void check_trigger_duty(void)
 {
     const uint8_t wave[] = {0, GAIN_UNITY, WAVE_THRESHOLD};
@@ -431,6 +464,7 @@ int main(void)
     check_inactive();
     check_grip_levels();
     check_grip_sequence();
+    check_neutral_triggers();
     check_trigger_duty();
     check_direct_duty();
     assert(haptic_source_set(HAPTIC_SOURCE_OFF));
