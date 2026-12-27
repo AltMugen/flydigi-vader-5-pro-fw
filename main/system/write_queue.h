@@ -16,6 +16,7 @@ typedef struct {
     uint16_t size;
     uint16_t delay; /* in calls of write_queue_tick() */
     bool active;
+    uint8_t failures;
 } PendingWrite;
 
 enum { WRITE_CAPACITY = 8 };
@@ -28,5 +29,7 @@ void write_queue_cancel(uint8_t key);
 void write_queue_tick(void);
 /* Writes every waiting record now. */
 void write_queue_flush(void);
+/* Whether a slot still owns an unwritten live lighting/haptic record. */
+bool write_queue_profile_pending(uint8_t slot);
 
 #endif

@@ -281,6 +281,12 @@ static void select_slot(uint8_t source, uint8_t slot)
         return;
     }
     flush_changes();
+    /* Retain live profile buffers on a refused write. The host can read
+     * the unchanged actual slot via A1, retry A7, or explicitly reset. */
+    if (write_queue_profile_pending(state.config.slot)) {
+        trace_log("mbx F SlotErr save");
+        return;
+    }
     if (cache_load(slot)) {
         trace_log("mbx F SlotErr load");
         return;
