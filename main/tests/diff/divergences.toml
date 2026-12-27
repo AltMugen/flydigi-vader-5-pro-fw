@@ -715,3 +715,8 @@ why = "The enabled custom branch defines A3 and diagnostic current reads for lig
 title = "HCFG v1 current configuration read"
 commit = "Preserve Preview4 HCFG v1 and explicit independent rumble policy"
 why = "The custom HCFG record kind12 is not known to stock. The exact diagnostic current read reports the currently selected Auto config from mocked absent named storage and can be aborted, without writing any record."
+
+[DV-78]
+title = "Idle countdown independent of dongle host heartbeat"
+commit = "Do not count passive wireless host polls as player activity"
+why = "On the factory image periodic GET_INFO, GET_CONTROL and existing-owner SET_CONTROL renewal prevent wireless idle sleep indefinitely. The revised wireless dongle policy counts a real claim change, genuine input and other host commands, but not a passive poll. The observed factory and new sleep deadlines are recorded only for the three exact periodic-query scenarios."

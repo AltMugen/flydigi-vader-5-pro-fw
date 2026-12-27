@@ -8,6 +8,6 @@ void protocol_update(Inputs *inputs);
 
 /* A frame from the radio chip is about to be taken. A command that still waits
  * for room for its reply does not count. Provided by the app. */
-void protocol_frame_received(void);
+void protocol_frame_received(const uint8_t *frame);
 
 #endif

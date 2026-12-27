@@ -9,6 +9,8 @@
  * tick and no XInput reports. set_control() in handlers.h claims and releases
  * them. */
 bool third_party_active(void);
+/* A valid SET_CONTROL payload that renews its existing owner, not a new claim. */
+bool control_is_renewal(const uint8_t *data, uint8_t size);
 bool dinput_due(void);
 void revoke_control(void);
 void control_tick(void);

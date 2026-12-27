@@ -96,8 +96,8 @@ typedef struct {
     int16_t sticks[4];
     uint8_t lt, rt;
     uint8_t axes_valid;
-    /* lt and rt are readings, not values the stop at the end of the travel
-     * has put in their place. */
+    /* Flags: whether lt and rt are analog readings rather than a value
+     * imposed by the digital stop at the end of the travel. */
     uint8_t lt_analog, rt_analog;
     /* From motion_update(). Valid once the gyro's bias is known. */
     int16_t gyro[3], accel[3];

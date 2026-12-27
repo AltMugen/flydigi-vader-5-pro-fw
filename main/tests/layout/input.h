@@ -12,6 +12,11 @@ static inline void layout_input(void)
     OFFSET(Inputs, controls.buttons);
     OFFSET(Inputs, controls.buttons.bytes[3]);
     OFFSET(Inputs, controls.buttons_valid);
+    OFFSET(Inputs, controls.axes_valid);
+    OFFSET(Inputs, controls.rt);
+    OFFSET(Inputs, controls.lt_analog);
+    OFFSET(Inputs, controls.rt_analog);
+    OFFSET(Inputs, changed);
     OFFSET(Inputs, controls.sticks);
     OFFSET(Inputs, raw.axes);
     OFFSET(Inputs, raw.axes_valid);
@@ -21,5 +26,6 @@ static inline void layout_input(void)
     /* The settings that the shortcuts read, from a stub of settings(). */
     OFFSET(Settings, global.local_mapping);
     OFFSET(Settings, global.quick_switch);
+    OFFSET(Settings, global.sleep_minutes);
     OFFSET(Settings, slot);
 }

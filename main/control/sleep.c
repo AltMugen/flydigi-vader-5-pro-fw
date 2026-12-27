@@ -12,6 +12,10 @@
 #include "driver/power_pins.h"
 #include "display/indication.h"
 #include "haptics/notify.h"
+#include "input/calibration_session.h"
+#include "protocol/control_claim.h"
+#include "protocol/test_stream.h"
+#include "protocol/transfer.h"
 #include "storage/sleep.h"
 
 enum {
@@ -23,6 +27,13 @@ enum {
      * each is read back. */
     CLEAR_TRIES = 3,
     CLEAR_DELAY_MS = 10,
+    /* Safety margins while a native host owns control. Do not mistake a
+     * held button or meaningful, steady analog/gyro input for an idle player
+     * merely because the stock edge/large-stick detector did not change.
+     * Thresholds leave headroom for centered sensor noise. */
+    CLAIM_STICK_ACTIVITY = 4096,
+    CLAIM_TRIGGER_ACTIVITY = 16,
+    CLAIM_GYRO_ACTIVITY = 128,
 };
 
 /* The sleep button is held and its countdown has begun. */
@@ -70,11 +81,42 @@ static bool idle_timer_runs(void)
            sleep_state.timeout;
 }
 
+static bool wireless_dongle(void)
+{
+    const DeviceStatus *status = device_status();
+    return on_dongle(status->mode) && status->transport == TRANSPORT_WIRELESS;
+}
+
+static bool exceeds(int16_t value, int16_t limit)
+{
+    return value > limit || value < -limit;
+}
+
+static bool claimed_input_active(const Controls *controls)
+{
+    if (!wireless_dongle() || !third_party_active())
+        return false;
+    if (controls->buttons_valid && controls->buttons.mask)
+        return true;
+    if (controls->axes_valid) {
+        if (controls->lt > CLAIM_TRIGGER_ACTIVITY || controls->rt > CLAIM_TRIGGER_ACTIVITY)
+            return true;
+        for (unsigned axis = 0; axis < 4; ++axis)
+            if (exceeds(controls->sticks[axis], CLAIM_STICK_ACTIVITY))
+                return true;
+    }
+    if (controls->imu_valid)
+        for (unsigned axis = 0; axis < 3; ++axis)
+            if (exceeds(controls->gyro[axis], CLAIM_GYRO_ACTIVITY))
+                return true;
+    return false;
+}
+
 void activity_update(const Inputs *inputs)
 {
     if (!idle_timer_runs())
         return;
-    if (inputs->changed)
+    if (inputs->changed || claimed_input_active(&inputs->controls))
         reload();
 }
 
@@ -104,6 +146,14 @@ void inactivity_tick(void)
     if (!idle_timer_runs())
         return;
 
+    /* The host may be doing real work even when its status polls are
+     * passive. Let a calibration, diagnostic stream, transfer or pending
+     * save/reset finish; then start a full idle interval. */
+    if (wireless_dongle() &&
+        (calibration_active() || transfer_active() || stream_active() || settings_busy())) {
+        reload();
+        return;
+    }
     if (sleep_state.remaining)
         --sleep_state.remaining;
     else

@@ -38,7 +38,7 @@ static void receive_command(void)
     /* Leave the command queued until its reply can be sent. */
     if (kind == FRAME_COMMAND && send_capacity(false) <= 0)
         return;
-    protocol_frame_received();
+    protocol_frame_received(request);
     if (!poll_frame(request))
         return;
 

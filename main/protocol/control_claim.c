@@ -75,6 +75,12 @@ static bool matches_owner(const uint8_t *name, uint8_t length)
     return true;
 }
 
+bool control_is_renewal(const uint8_t *data, uint8_t size)
+{
+    return size && data[0] && claim.claimed && settings()->global.third_party &&
+           matches_owner(data + 1, size - 1);
+}
+
 static inline void release_control(void)
 {
     claim.claimed = false;
