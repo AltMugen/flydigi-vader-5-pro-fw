@@ -124,6 +124,9 @@ void cache_schedule(uint8_t slot, uint32_t delay)
 {
     if (cache.slot != slot)
         return;
+    /* Even an identical/default upload may request persistence for the
+     * first time. Treat it as owned until that write has succeeded. */
+    cache.dirty = true;
     if (!delay) {
         flush(slot);
         return;
