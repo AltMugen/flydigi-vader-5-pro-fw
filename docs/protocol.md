@@ -50,6 +50,11 @@ byte 8 and `E0` sums bytes 2 to 8 into byte 9.
 Everything else that starts with `5A A5` is passed to the main MCU unchanged
 and its reply is passed back.
 
+The receiver requires all 32 bytes of an `EE` or `EF` report and at least
+20 bytes for raw XInput, excluding the two radio trailer bytes. A shorter
+report still carries the link acknowledgement and leaves pending USB input
+unchanged.
+
 ### `EE`: input and link control
 
 Byte 3 selects the format.

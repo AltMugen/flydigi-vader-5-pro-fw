@@ -53,7 +53,7 @@ static inline void sample_channel(void)
     }
 }
 
-static void process_input(const Report *report, u8 n)
+static void process_input(const Report *report)
 {
     const FullInput *input = &report->input;
     u8 groups = input->groups;
@@ -68,12 +68,10 @@ static void process_input(const Report *report, u8 n)
             input_ready = 1;
         }
     }
-    enum { SYSTEM_HIGH = offsetof(Report, input.system.high) };
-    u8 high = n > SYSTEM_HIGH ? report->input.system.high : 0;
     if (groups & GROUP_DESKTOP) {
         desktop_idle_frames = 0;
         last_desktop_tick = clock_time();
-        merge_desktop(groups & GROUP_DESKTOP, input, high, &desktop_held);
+        merge_desktop(groups & GROUP_DESKTOP, input, input->system.high, &desktop_held);
         stage_input();
         u8 scroll = input->extra >> 8;
         if ((groups & MOUSE) && (input->dx || input->dy || scroll)) {
@@ -136,6 +134,11 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
         sample_channel();
     if (p[0] == SYNC_FIRST && p[1] == SYNC_SECOND) {
         const Report *report = (const Report *)p;
+        /* EE and EF have fixed layouts. Neither the radio trailer nor
+         * bytes left in a DMA slot are part of a truncated report. */
+        if ((report->command == CMD_INPUT || report->command == CMD_DINPUT) &&
+            n < REPORT_SIZE + RF_TRAILER_SIZE)
+            return;
         if (report->command == CMD_INPUT && report->type == INPUT_STICK_BITS) {
             stick_resolution = report->value;
             return;
@@ -151,14 +154,14 @@ _attribute_ram_code_sec_ void route_input(u8 *p, u8 n)
             memcpy(dinput_data, p, n);
             dinput_ready = 1;
         } else if (report->command == CMD_INPUT && report->type == INPUT_FULL) {
-            process_input(report, n);
+            process_input(report);
         } else if (report->command == CMD_PACKET_COUNTS) {
             forward_packet_counts((const DiagnosticReport *)p, n);
             return;
         } else {
             queue_reply(p, n);
         }
-    } else if (!p[0] && p[1] == XINPUT_SIZE) {
+    } else if (!p[0] && p[1] == XINPUT_SIZE && n >= XINPUT_SIZE + RF_TRAILER_SIZE) {
         motion_state = MOTION_IDLE;
         if (receiver_config.report_stats == REPORT_STATS_RUNNING)
             count_report(REPORT_RECEIVED);

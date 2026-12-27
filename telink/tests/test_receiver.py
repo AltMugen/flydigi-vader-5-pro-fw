@@ -243,7 +243,31 @@ def test_forwarding(trace):
     assert usb(trace, ram) == packet
     prefix = b"\x5a\xa5\xef\x09\x00\x08"
     receive(trace, ram, prefix)
-    assert usb(trace, ram) == prefix + packet[len(prefix):]
+    # A truncated EF cannot replay the previous sample's axes and IMU.
+    assert not usb(trace, ram)
+
+
+@pytest.mark.parametrize("kind", ["ee", "ef", "raw"])
+def test_truncated_input(trace, kind):
+    # The sequence byte at offset 6 in EE or 3 in raw XInput would assert
+    # Guide. Exercise every shorter payload, including a busy USB endpoint.
+    ee = bytes.fromhex("5aa5ee1001") + bytes(27)
+    ef = bytes.fromhex("5aa5ef") + bytes(range(3, 32))
+    raw = bytes.fromhex("0014") + bytes(18)
+    good, endpoint = {"ee": (ee, 1), "ef": (ef, 3), "raw": (raw, 1)}[kind]
+    expected = ef if kind == "ef" else raw
+    for length in range(3, len(good)):
+        ram = initial()
+        receive(trace, ram, good + bytes(2))
+        assert not usb(trace, ram, busy=True, endpoint=endpoint)
+        short = good[:length] + b"\x04\x00"
+        assert receive(trace, ram, short) == [("tx", 4)]
+        assert usb(trace, ram, endpoint=endpoint) == expected, length
+        # A malformed sample on an idle endpoint must not create input either.
+        receive(trace, ram, short)
+        writes, _ = trace.run("service_input", ram, tick=16001)
+        for ep in (1, 2, 3):
+            assert not endpoint_payload(writes, ep), (length, ep)
 
 
 def test_frame_lengths(trace):
