@@ -646,6 +646,8 @@ def test_local_edits(fw):
     fw.cpu.mem_write(targets, b"\xff" * 8)
     # The cache header precedes its data. Install an active slot with a minimal XMUL body.
     fw.cpu.mem_write(mapping - 16, struct.pack("<hH", 2, 8))
+    config = fw.call(sym("settings"))
+    fw.cpu.mem_write(config + field("Settings.slot"), b"\2")
     fw.cpu.mem_write(mapping + 4, b"XMUL")
     error = -1
     edit(1, 14, 7)

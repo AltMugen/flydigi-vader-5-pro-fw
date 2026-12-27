@@ -99,8 +99,9 @@ def test_no_wrong_slot_after_failed_flush(fw, store):
         assert bytes(read_block(fw, 5)[1]) == other
     else:
         assert slot == 0 and bytes(read_block(fw, 5)[1]) == target
-    # Advance the entire settings task to the 10,000-pass delayed save.
-    for _ in range(9998):
+    # Advance the entire settings task through the new full retry delay
+    # (counted from the failed outgoing flush, not from the original edit).
+    for _ in range(10000):
         stock.tick(fw)
     assert store[b'dev_map_1'] == other
     saved = store[b'dev_map_0']

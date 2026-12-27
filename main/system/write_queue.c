@@ -76,7 +76,8 @@ bool write_queue_profile_pending(uint8_t slot)
 static void save_pending(PendingWrite *p)
 {
     RecordStatus status = save_record(p->key, p->data, p->size);
-    if (profile_key(p->key) && (status == RECORD_WRITE_FAILED || status == RECORD_LIGHTING_FAILED)) {
+    if (profile_key(p->key) &&
+        (status == RECORD_WRITE_FAILED || status == RECORD_LIGHTING_FAILED)) {
         if (p->failures < PROFILE_MAX_FAILURES)
             ++p->failures;
         p->delay = p->failures < PROFILE_MAX_FAILURES ? PROFILE_RETRY_DELAY : 0;
