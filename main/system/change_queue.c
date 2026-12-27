@@ -9,13 +9,14 @@ void change_queue_init(void)
     memset(&change_queue, 0, sizeof(change_queue));
 }
 
-static void put(const Change *change)
+static bool put(const Change *change)
 {
     if (change_queue.count >= CHANGE_CAPACITY)
-        return;
+        return false;
     change_queue.entries[change_queue.write] = *change;
     change_queue.write = (change_queue.write + 1) % CHANGE_CAPACITY;
     change_queue.count++;
+    return true;
 }
 
 bool change_queue_take(Change *change)
@@ -28,19 +29,24 @@ bool change_queue_take(Change *change)
     return true;
 }
 
-static void enqueue(ChangeOp operation, uint8_t source, uint8_t value)
+static bool enqueue(ChangeOp operation, uint8_t source, uint8_t value)
 {
     Change change;
     memset(&change, 0, sizeof(change));
     change.operation = operation;
     change.source = source;
     change.value = value;
-    put(&change);
+    return put(&change);
 }
 
 void request_slot(uint8_t source, uint8_t slot)
 {
-    enqueue(SELECT_SLOT, source, slot);
+    (void)enqueue(SELECT_SLOT, source, slot);
+}
+
+bool request_host_slot(uint8_t slot)
+{
+    return enqueue(SELECT_HOST_SLOT, 0, slot);
 }
 
 void request_reset(ResetMask mask)

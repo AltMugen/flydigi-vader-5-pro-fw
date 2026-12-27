@@ -96,8 +96,9 @@ def test_other_profile_failed_flush_switch(fw,store,kind):
         writes.append((key,bytes(fw.cpu.mem_read(data,size))))
         return -5 if kind==4 else -2
     hook=fw.stub(sym('save_record'),fail_write,3)
-    assert exchange(fw,0xa2,b'\1')[:3]==b'\1\0\1'
+    stock.post_slot(fw,1)
     stock.tick(fw)
+    assert stock.slot_result(fw)[:3] == b'\0\0\4'
     fw.cpu.hook_del(hook)
     assert len(writes)==1 and writes[0][1]==target[:len(writes[0][1])]
     current=exchange(fw,0xa1)[2]
@@ -126,7 +127,8 @@ def test_mapping_retry_budget_and_explicit_recovery(fw,store):
     for _ in range(4):
         fw.call(sym('cache_tick'),10000)
     assert calls==[(3,target)]*3 and fw.call(sym('cache_dirty'))==1
-    assert exchange(fw,0xa2,b'\1')[:3]==b'\1\0\1'; stock.tick(fw)
+    stock.post_slot(fw,1); stock.tick(fw)
+    assert stock.slot_result(fw)[:3] == b'\0\0\4'
     assert exchange(fw,0xa1)[2]==0 and len(calls)==4
     fw.cpu.hook_del(hook)
     stock.save(fw)
@@ -159,7 +161,8 @@ def test_profile_queue_retry_budget(fw,store,kind):
     for _ in range(10002): fw.call(sym('write_queue_tick'))
     assert len(writes)==3
     assert fw.call(sym('write_queue_profile_pending'),0)==1
-    assert exchange(fw,0xa2,b'\1')[:3]==b'\1\0\1'; stock.tick(fw)
+    stock.post_slot(fw,1); stock.tick(fw)
+    assert stock.slot_result(fw)[:3] == b'\0\0\4'
     assert exchange(fw,0xa1)[2]==0 and len(writes)==4
     fw.cpu.hook_del(hook); stock.save(fw)
     assert store[key]==target[:len(store[key])]

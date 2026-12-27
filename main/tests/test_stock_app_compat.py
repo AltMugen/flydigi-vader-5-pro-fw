@@ -5,7 +5,7 @@ import struct
 
 import pytest
 from elf import sym, symbols
-from test_command import exchange
+from test_command import BUFFER, PACKET, exchange
 from test_dynamic_lighting import read_block, upload, crc16_ccitt
 from test_lighting import preset, stored
 
@@ -19,9 +19,31 @@ def tick(fw):
     fw.call(sym("device_update"), 0, limit=1000000)
 
 
+def post_slot(fw, n):
+    request = bytes([0x5a, 0xa5, 0xa2, 3, n]).ljust(31, b"\0")
+    request += bytes([sum(request[2:]) & 255])
+    fw.cpu.mem_write(BUFFER, request)
+    fw.cpu.mem_write(PACKET, b"!" * 33)
+    assert fw.call(sym("dispatch_command"), BUFFER, PACKET, limit=500000) == 0
+    assert fw.cpu.mem_read(PACKET, 33) == b"!" * 33
+
+
+def slot_result(fw):
+    replies = []
+    hook = fw.stub(sym("send_reply"), lambda out: replies.append(bytes(fw.cpu.mem_read(out, 32))), 1)
+    try:
+        fw.call(sym("send_profile_select_result"), limit=500000)
+    finally:
+        fw.cpu.hook_del(hook)
+    assert len(replies) == 1 and replies[0][:3] == b"\x5a\xa5\xa2"
+    assert replies[0][31] == sum(replies[0][2:31]) & 255
+    return replies[0][3:31]
+
+
 def slot(fw, n):
-    assert exchange(fw, 0xa2, bytes([n]))[:3] == bytes([1, 0, n])
+    post_slot(fw,n)
     tick(fw)
+    assert slot_result(fw)[:3] == bytes([1, 0, n])
     assert exchange(fw, 0xa1)[:3] == bytes([1, 0, n])
 
 

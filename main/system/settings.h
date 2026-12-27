@@ -49,5 +49,7 @@ void settings_resolution_changed(void);
 /* A SELECT_SLOT or a RESET_SETTINGS has been carried out; the arguments are
  * those of the Change. */
 void settings_change_done(ChangeOp operation, uint8_t source, uint8_t value);
+/* An A2-initiated selection was attempted in the settings task. */
+void settings_host_slot_done(uint8_t slot, bool selected);
 
 #endif

@@ -17,7 +17,8 @@ typedef enum {
     EDIT_MAPPING,
     PAIR_RADIO,
     SET_MODE,
-    SWITCH_MODE
+    SWITCH_MODE,
+    SELECT_HOST_SLOT /* A2 requires a completion result */
 } ChangeOp;
 
 typedef struct {
@@ -42,6 +43,8 @@ bool change_queue_take(Change *change);
  * user's choice and is saved; request_mode_switch() follows the slide switch
  * and is not. */
 void request_slot(uint8_t source, uint8_t slot);
+/* Unlike gestures, a host request must know whether it was queued. */
+bool request_host_slot(uint8_t slot);
 void request_reset(ResetMask mask);
 void request_edit(const LocalEdit *edit);
 void request_mode(ConnectionMode mode);

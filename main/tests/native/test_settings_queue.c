@@ -39,6 +39,7 @@ static void check_requests(void)
     expect_empty();
 
     request_slot(7, 3);
+    assert(request_host_slot(2));
     request_reset(RESET_WITH_CALIBRATION);
     request_mode(CONNECTION_FLASHPLAY);
     request_mode_switch(CONNECTION_BLUETOOTH_ALIAS);
@@ -49,6 +50,7 @@ static void check_requests(void)
     edit.target = 0;
 
     expect(SELECT_SLOT, 7, 3);
+    expect(SELECT_HOST_SLOT, 0, 2);
     expect(RESET_SETTINGS, 0, RESET_WITH_CALIBRATION);
     expect(SET_MODE, 0, CONNECTION_FLASHPLAY);
     expect(SWITCH_MODE, 0, CONNECTION_BLUETOOTH_ALIAS);
@@ -82,6 +84,7 @@ static void check_full(void)
     for (unsigned i = 0; i < CHANGE_CAPACITY; ++i)
         request_slot(i, i + 100);
     /* A request that finds the queue full is dropped. */
+    assert(!request_host_slot(2));
     request_reset(RESET_PROFILES);
     LocalEdit edit = {.operation = LOCAL_EDIT_GRIP, .slot = 1, .source = 50};
     request_edit(&edit);

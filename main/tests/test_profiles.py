@@ -8,6 +8,7 @@ from test_command import Firmware, exchange
 from test_lighting import preset, stored
 from test_settings import SAVE_LATER, mock_storage
 from test_storage import STORAGE_KEY
+from test_stock_app_compat import post_slot, slot_result
 from elf import field, sym
 
 @pytest.fixture(autouse=True)
@@ -34,18 +35,22 @@ def check_slots(fw):
     config = bytes(range(80))
     fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.global"), config)
     fw.stub(sym("cache_header"), header, 2)
-    fw.stub(sym("request_slot"), lambda source, slot: changes.append((source, slot)), 2)
+    fw.stub(sym("request_host_slot"), lambda slot: (changes.append(slot) or 1), 1)
     fw.stub(sym("send_reply"), send, 1)
     crc = crc_hqx(b"XMUL" + config, 0xffff)
     checksums = struct.pack("<5H", 0x1234, 0, 0x1236, 0x1237, crc)
     listing = exchange(fw, 0xa1)
     assert listing == b"\1\0" + bytes([SLOT]) + checksums + bytes(15)
     for slot in range(4):
-        reply = exchange(fw, 0xa2, bytes([slot]))
-        assert reply == b"\1\0" + bytes([slot]) + checksums + bytes(15)
+        post_slot(fw, slot)
+        fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.slot"), bytes([slot]))
+        fw.call(sym("profile_select_done"), slot, 1)
+        fw.call(sym("send_profile_select_result"), limit=12000)
+        assert notifications.pop()[3:31] == b"\1\0" + bytes([slot]) + checksums + bytes(15)
+    fw.cpu.mem_write(fw.call(sym("settings")) + field("Settings.slot"), bytes([SLOT]))
     assert exchange(fw, 0xa2)[:3] == b"\0\0\2"
     assert exchange(fw, 0xa2, b"\4")[:3] == b"\0\0\1"
-    assert changes == [(0, 0), (0, 1), (0, 3)]
+    assert changes == [0, 1, 2, 3]
     for entry in (sym("notify_mapping"), sym("notify_mapping"), sym("send_mapping_notice"), sym("send_mapping_notice")):
         fw.call(entry, limit=12000)
     assert len(notifications) == 1 and notifications[0][3:31] == listing
@@ -188,13 +193,14 @@ def test_profile_tasks(fw):
     assert identity[2] == 130 and identity[26] == 0x27
     assert exchange(fw, 7)[2:8] == struct.pack("<3H", 22, 110, 10)
 
-    # A2 acknowledges the new slot immediately. The storage task applies it.
+    # A2 is acknowledged only after the storage task applies it.
     page(0, 0, original)
     listing = exchange(fw, 0xa1)
     assert listing[:3] == b"\1\0\0"
-    assert exchange(fw, 0xa2, b"\1") == b"\1\0\1" + listing[3:]
+    post_slot(fw, 1)
     assert exchange(fw, 0xa1) == listing
     tick()
+    assert slot_result(fw) == exchange(fw, 0xa1)
     assert exchange(fw, 0xa1)[:3] == b"\1\0\1"
 
     # A changed profile invalidates later pages until the host refreshes.

@@ -89,8 +89,9 @@ def test_no_wrong_slot_after_failed_flush(fw, store):
         failed.append((key, bytes(fw.cpu.mem_read(data, size))))
         return 0
     hook = fw.stub(sym('write_blob'), fail_write, 3)
-    assert exchange(fw, 0xa2, b'\1')[:3] == b'\1\0\1'
+    stock.post_slot(fw, 1)
     stock.tick(fw)
+    assert stock.slot_result(fw)[:3] == b'\0\0\4'
     fw.cpu.hook_del(hook)
     assert failed == [(3, target)]
     assert store[b'dev_map_0'] == original

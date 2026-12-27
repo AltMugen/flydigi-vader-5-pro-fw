@@ -725,3 +725,18 @@ why = "On the factory image periodic GET_INFO, GET_CONTROL and existing-owner SE
 title = "Opt-in DBCF v1 current configuration read"
 commit = "Add optional global stick debounce policy"
 why = "Kind 13 is a private DBCF record. The factory refuses that diagnostic read. The new firmware returns its default enabled state from absent named storage and can be aborted; no write or legacy setting change is performed."
+
+[DV-80]
+title = "A2 reports actual queued profile selection"
+commit = "Report profile selection only after queued result"
+why = """\
+Factory A2 replies with the requested slot before the settings task processes it, \
+including when the outgoing profile cannot be saved. SS5 then caches the wrong \
+slot and can upload a mapping to the old one. The new firmware admits one host \
+selection at a time, reports the actual completed selection using the same success \
+frame layout and sends a generic failure on failed or outdated selection. A3/A4 \
+slot-bound requests and profile haptic edits are refused while the result is \
+pending. The harness observes the deferred frame after the explicit update, \
+without omitting immediate replies or flash observations. These exact A2 cases \
+record the one-pass timing and actual selected-slot checksum/response differences; \
+the full observed flash-write traces match the factory in these cases."""

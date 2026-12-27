@@ -5,6 +5,7 @@
 #include "base/wire.h"
 #include "haptics/commands.h"
 #include "protocol/command.h"
+#include "protocol/profiles.h"
 #include "protocol/handlers.h"
 #include "system/status.h"
 #include <stdbool.h>
@@ -178,6 +179,8 @@ int set_motor(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (size < MOTOR_REQUEST_SIZE)
         return reply_status(CMD_HAPTIC_MODE, REPLY_BAD_LENGTH, reply);
+    if (data[0] == 0 && profile_selection_pending())
+        return reply_status(CMD_HAPTIC_MODE, REPLY_UNAVAILABLE, reply);
     HapticStatus rc = motor_control(data, size);
     uint8_t area = data[0], target = data[1], mode = data[2];
     trace_log("MOT53 area=%u target=%02X mode=%u rc=%d", area, target, mode, rc);

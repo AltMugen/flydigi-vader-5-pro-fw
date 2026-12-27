@@ -62,3 +62,32 @@ still cancels the queued write before settings service. The actual A2/AF and
 settings-task emulator tests verify both directions, including returning to the
 original slot before committing. No vendor record format, private schema or
 multi-client/session-lock claims are introduced by this integration.
+
+## A2 confirms completed selection
+
+A2 formerly reported the requested profile before deferred settings service.
+If saving the outgoing dirty profile failed, the actual slot could remain old
+while SS5 believed it had switched. SS5's `switchConfig` ignores the returned
+slot and `readConfig` takes the A3 data without checking the echoed active slot.
+A fresh standard mapping delta could then overwrite the old record. The failure
+is reproduced on the preceding combined image with a refused EasyFlash write.
+
+A2 now admits one host selection to the normal bounded settings queue and returns
+its result via the normal TX queue after storage service, rather than doing flash
+work synchronously in command handling. Successful replies keep the factory
+layout and report the *actual* selected slot and mapping checksums; same-slot
+requests remain a no-op, including with unsaved edits. Failed storage or a stale
+selection generation yields generic `REPLY_FAILED` (4). A full queue or another
+pending A2 yields `REPLY_UNAVAILABLE` (5). No unsolicited response or hidden retry
+is generated. Ordinary input processing is not blocked waiting for TX capacity.
+A3/A4 per-profile accesses and stored haptic edits are refused while selection
+is unresolved; A1 still reports actual state. Global and independent operations
+retain their record ownership. No general multi-client lock is promised.
+
+`test_profile_select_result.py` verifies retry, refusal, queue and delayed-TX
+behavior, same-slot no-op, local switch ordering, reset, and private records.
+The real extracted SS5 parser was separately replayed with actual emulator frames:
+its generic-error handling retries the failed request three times and does not
+proceed to the A3 edit flow. Success proceeds with the actual slot. Our app's
+existing A1/A3 scope and commit digest tests also pass. This does not substitute
+for a live browser, real flash latency or hardware verification.

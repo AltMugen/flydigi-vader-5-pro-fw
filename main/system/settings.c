@@ -273,23 +273,23 @@ static void load_initial_profile(void)
 enum { SLOT_SAVE_DELAY = 500 };
 
 /* Flush the outgoing slot before reusing the live buffers. */
-static void select_slot(uint8_t source, uint8_t slot)
+static bool select_slot(uint8_t source, uint8_t slot)
 {
     trace_log("mbx F Slot p%u s%u", source, slot);
     if (slot >= SLOT_COUNT) {
         trace_log("mbx F SlotErr range");
-        return;
+        return false;
     }
     flush_changes();
     /* Retain live profile buffers on a refused write. The host can read
      * the unchanged actual slot via A1, retry A7, or explicitly reset. */
     if (write_queue_profile_pending(state.config.slot)) {
         trace_log("mbx F SlotErr save");
-        return;
+        return false;
     }
     if (cache_load(slot)) {
         trace_log("mbx F SlotErr load");
-        return;
+        return false;
     }
     ++profile_generation_count;
     enqueue_mapping();
@@ -303,6 +303,7 @@ static void select_slot(uint8_t source, uint8_t slot)
     request_haptics_reload(RELOAD_ALL);
     settings_change_done(SELECT_SLOT, source, slot);
     trace_log("mbx F EvtSL p%u s%u", source, slot);
+    return true;
 }
 
 static void select_default_slot(void)
@@ -369,7 +370,12 @@ static void apply_changes(void)
     while (change_queue_take(&change)) {
         switch (change.operation) {
             case SELECT_SLOT:
-                select_slot(change.source, change.value);
+                (void)select_slot(change.source, change.value);
+                break;
+            case SELECT_HOST_SLOT:
+                /* Re-selecting the actual slot is a no-op, even with dirty edits. */
+                settings_host_slot_done(change.value, change.value == state.config.slot ||
+                                                          select_slot(change.source, change.value));
                 break;
             case RESET_SETTINGS:
                 reset_settings(change.value);

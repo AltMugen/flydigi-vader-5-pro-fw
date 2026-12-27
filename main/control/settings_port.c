@@ -38,3 +38,8 @@ void settings_change_done(ChangeOp operation, uint8_t source, uint8_t value)
     else if (operation == RESET_SETTINGS)
         queue_event(EVENTS_SETTINGS, EVENT_RESET, value, 0, NULL, 0);
 }
+
+void settings_host_slot_done(uint8_t slot, bool selected)
+{
+    profile_select_done(slot, selected);
+}

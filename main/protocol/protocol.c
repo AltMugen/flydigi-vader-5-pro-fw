@@ -156,6 +156,7 @@ RAM_CODE void protocol_update(Inputs *inputs)
     rumble_update(inputs);
     control_tick();
     send_model_result();
+    send_profile_select_result();
     receive_command();
     process_signals();
     transfer_tick();

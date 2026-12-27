@@ -53,6 +53,27 @@ def update(image, count=1):
     return None
 
 
+def observe_selection(image):
+    """Consume the normal deferred A2 result after an explicit device update.
+
+    Capture the real wire frame rather than normalize the immediate reply or
+    suppress flash writes. Older images have no deferred selection source.
+    """
+    if not image.has("send_profile_select_result") or not image.call("profile_selection_pending"):
+        return ()
+    replies = []
+    hook = image.firmware.stub(image.sym("send_reply"),
+                               lambda address: replies.append(image.read(address, 32)), 1)
+    try:
+        outcome = image.call("send_profile_select_result")
+    finally:
+        image.cpu.hook_del(hook)
+    if isinstance(outcome, Fault):
+        return (outcome,)
+    assert len(replies) <= 1
+    return tuple(replies)
+
+
 def poll(image, name, count):
     """Call a frame source such as transfer_poll count times and return
     each count and frame."""
@@ -79,7 +100,12 @@ def play(steps):
             if isinstance(step, bytes):
                 out.append(exchange(image, step))
             elif step[0] == "update":
-                out.append(update(image, step[1]))
+                outcome = update(image, step[1])
+                out.append(outcome)
+                if not isinstance(outcome, Fault):
+                    replies = observe_selection(image)
+                    if replies:
+                        out.append(("A2 deferred", replies))
             elif step[0] == "poll":
                 out.append(poll(image, step[1], step[2]))
             elif step[0] == "tick":

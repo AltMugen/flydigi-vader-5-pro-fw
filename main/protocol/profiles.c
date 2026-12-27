@@ -170,6 +170,19 @@ int profile_list(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
     return REPORT_SIZE;
 }
 
+/* A2 shares the normal command queue but its storage work remains in the
+ * settings task. The result is retained until there is room to send it. */
+static struct {
+    uint32_t generation;
+    uint8_t slot;
+    bool pending, complete, success;
+} selection;
+
+bool profile_selection_pending(void)
+{
+    return selection.pending;
+}
+
 int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
     if (!size)
@@ -177,15 +190,49 @@ int profile_select(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *repl
     uint8_t slot = data[0];
     if (slot >= SLOT_COUNT)
         return reply_status(PROFILE_SELECT, REPLY_BAD_VALUE, reply);
-    uint8_t current = settings()->slot;
-    ChecksumList list = profile_checksums(slot);
-    if (slot == current) {
-        trace_log("mbx U A2 s%u skip", slot);
-    } else {
-        request_slot(0, slot);
-        trace_log("mbx U A2 s%u post", slot);
-    }
-    return reply_data(PROFILE_SELECT, &list, sizeof(list), reply);
+    if (selection.pending)
+        return reply_status(PROFILE_SELECT, REPLY_UNAVAILABLE, reply);
+    if (!request_host_slot(slot))
+        return reply_status(PROFILE_SELECT, REPLY_UNAVAILABLE, reply);
+    selection.slot = slot;
+    selection.pending = true;
+    selection.complete = false;
+    trace_log("mbx U A2 s%u post", slot);
+    return 0;
+}
+
+void profile_select_done(uint8_t slot, bool selected)
+{
+    if (!selection.pending || selection.complete || selection.slot != slot)
+        return;
+    selection.success = selected;
+    selection.generation = profile_generation();
+    selection.complete = true;
+}
+
+void send_profile_select_result(void)
+{
+    if (!selection.pending || !selection.complete || send_capacity(false) <= 0)
+        return;
+    uint8_t reply[REPORT_SIZE];
+    uint8_t actual = settings()->slot;
+    if (selection.success && selection.slot == actual &&
+        selection.generation == profile_generation()) {
+        ChecksumList list = profile_checksums(actual);
+        build_reply(PROFILE_SELECT, REPLY_OK, &list, sizeof(list), reply);
+    } else
+        build_reply(PROFILE_SELECT, REPLY_FAILED, NULL, 0, reply);
+    send_reply(reply);
+    selection.pending = false;
+}
+
+/* A request for a slot is outstanding; avoid reusing per-slot data while its
+ * owner is unresolved. A1 still reports the actual slot and abort can close
+ * an older transfer. Global/independent public and private records remain. */
+static bool slot_record(CurrentRecord kind)
+{
+    return kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING || kind == CURRENT_HAPTICS ||
+           kind == CURRENT_HAPTIC_CONFIG;
 }
 
 /* The PROFILE_WRITE payloads, one per operation. Each starts with the
@@ -307,8 +354,19 @@ static int abort_upload(uint8_t *reply)
  * not fit is answered as a bad length and leaves the transfer as it was. */
 int profile_write(uint8_t cmd, const uint8_t *data, uint8_t size, uint8_t *reply)
 {
-    UploadMode mode = profile_upload()->mode;
-    switch (size ? data[0] : NO_OPERATION) {
+    const Upload *upload = profile_upload();
+    UploadMode mode = upload->mode;
+    WriteOp op = size ? data[0] : NO_OPERATION;
+    if (profile_selection_pending()) {
+        uint8_t kind = upload->kind;
+        if ((op == BEGIN || op == BEGIN_DELTA) && size >= 2)
+            kind = data[1];
+        if (op != ABORT && slot_record(kind)) {
+            profile_upload_abort();
+            return write_reply(op, REPLY_UNAVAILABLE, kind, (BlockDigest){0}, reply);
+        }
+    }
+    switch (op) {
         case BEGIN:
             if (size == sizeof(BeginRequest))
                 return begin_upload((const BeginRequest *)data, reply);
@@ -375,6 +433,10 @@ static uint16_t refresh(uint8_t kind)
 
 static void read_digest(uint8_t kind, uint8_t *reply)
 {
+    if (profile_selection_pending() && slot_record(kind)) {
+        send_digest(reply, REPLY_UNAVAILABLE, kind, 0, 0);
+        return;
+    }
     uint16_t total = refresh(kind);
     if (!total) {
         send_digest(reply, REPLY_FAILED, kind, 0, 0);
@@ -416,6 +478,10 @@ static void read_page(const PageRequest *request, uint8_t *reply)
     if (count == 0 || count > PAGE_SIZE)
         count = PAGE_SIZE;
 
+    if (profile_selection_pending() && slot_record(kind)) {
+        send_page(reply, REPLY_UNAVAILABLE, kind, 0, index, NULL, 0);
+        return;
+    }
     uint8_t private_size = kind == CURRENT_HAPTIC_CONFIG  ? HCFG_SIZE
                            : kind == CURRENT_STICK_CONFIG ? DBCF_SIZE
                                                           : 0;

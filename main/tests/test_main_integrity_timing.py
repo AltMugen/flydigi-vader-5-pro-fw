@@ -42,7 +42,8 @@ def test_partial_profile_save_recovery(fw,store,kind):
         store[key]=value[:len(value)//2]
         return -5 if kind==4 else -2
     hook=fw.stub(sym('save_record'),refuse,3)
-    assert exchange(fw,0xa2,b'\1')[:3]==b'\1\0\1'; stock.tick(fw)
+    stock.post_slot(fw,1); stock.tick(fw)
+    assert stock.slot_result(fw)[:3] == b'\0\0\4'
     assert exchange(fw,0xa1)[2]==0 and len(writes)==1 and store[key]!=writes[0]
     assert bytes(read_block(fw,kind)[1])==target
     fw.cpu.hook_del(hook)
