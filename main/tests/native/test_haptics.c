@@ -266,6 +266,43 @@ static void check_grip_levels(void)
     grips_silence();
 }
 
+static void check_grip_sequence(void)
+{
+    /* The lookup must not cross channels or change the preview/lock/feedback
+     * gates, including the reported host samples while the motors are muted. */
+    const uint8_t own_levels[][SIDES] = {{0, 0}, {37, 0}, {0, 155}, {37, 155}};
+    for (unsigned own = 0; own < 4; ++own) {
+        grips_set_levels(own_levels[own][LEFT], own_levels[own][RIGHT]);
+        for (unsigned mask = 0; mask < 4; ++mask) {
+            for (Side side = LEFT; side < SIDES; ++side)
+                grips_enable_rumble(side, (mask & (1u << side)) != 0);
+            for (unsigned flags = 0; flags < 4; ++flags) {
+                bool active = (flags & 1u) != 0, locked = (flags & 2u) != 0;
+                for (unsigned level = 0; level <= 255; ++level) {
+                    const uint8_t asked[SIDES] = {level, 255 - level};
+                    uint8_t out[SIDES][STEP_SAMPLES];
+                    grips_update(asked, active, locked, out);
+                    for (Side side = LEFT; side < SIDES; ++side) {
+                        unsigned preview = own_levels[own][side];
+                        bool rumble = (mask & (1u << side)) != 0;
+                        unsigned want = preview;
+                        if (!want && active && !locked && rumble)
+                            want = grip_expected(side == LEFT ? weak_points : strong_points,
+                                                 asked[side]);
+                        assert((side == LEFT ? left : right) == want);
+                        unsigned sample = preview ? preview : rumble ? asked[side] : SAMPLE_CENTER;
+                        for (unsigned i = 0; i < STEP_SAMPLES; ++i)
+                            assert(out[side][i] == sample);
+                    }
+                }
+            }
+        }
+    }
+    grips_silence();
+    grips_enable_rumble(LEFT, true);
+    grips_enable_rumble(RIGHT, true);
+}
+
 enum { WAVE_THRESHOLD = 6 };
 
 /* The duty a TRIGGER_WAVE motor runs at for a rumble level, once it has
@@ -393,6 +430,7 @@ int main(void)
     check_pulses();
     check_inactive();
     check_grip_levels();
+    check_grip_sequence();
     check_trigger_duty();
     check_direct_duty();
     assert(haptic_source_set(HAPTIC_SOURCE_OFF));
