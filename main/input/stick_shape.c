@@ -72,9 +72,9 @@ static inline bool outside_axis_range(uint16_t radius)
     return radius > INT16_MAX;
 }
 
-static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int16_t y)
+static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int16_t y,
+                                        uint16_t radius)
 {
-    uint16_t radius = magnitude(x, y);
     if (outside_axis_range(radius))
         radius = INT16_MAX;
 
@@ -82,28 +82,26 @@ static inline uint16_t linearize_radius(const RadiusTable table, int16_t x, int1
     if (angle == RADIUS_SECTORS * 256)
         angle = 0;
 
-    uint16_t sample[RADIUS_LEVELS];
-    for (unsigned i = 0; i < RADIUS_LEVELS; ++i)
-        sample[i] = radial_sample(table[i], angle);
+    /* The center was handled by correct_radius(). The first segment runs
+     * from the origin to the second level; table[0] was never used. */
+    uint16_t previous = radial_sample(table[1], angle);
+    if (radius <= previous)
+        return radius * level_radius(2) / previous;
 
-    if (radius <= CENTER)
-        return radius;
-
-    /* The first segment runs from the origin to the second level. */
-    if (radius <= sample[1])
-        return radius * level_radius(2) / sample[1];
-
-    /* Invert the measured curve between neighboring radii. */
+    /* Sample only the rows up to the segment we need. Keep identical
+     * interpolation, order and integer rounding, including zero width. */
     for (uint8_t i = 2; i < RADIUS_LEVELS; ++i) {
-        if (radius <= sample[i]) {
+        uint16_t sample = radial_sample(table[i], angle);
+        if (radius <= sample) {
             uint32_t base = i * INT16_MAX;
             uint32_t low = (base + RADIUS_LEVELS / 2) / RADIUS_LEVELS;
             uint32_t high = (base + INT16_MAX + RADIUS_LEVELS / 2) / RADIUS_LEVELS;
-            uint32_t width = sample[i] - sample[i - 1];
+            uint32_t width = sample - previous;
             if (width)
-                low += (radius - sample[i - 1]) * (high - low) / width;
+                low += (radius - previous) * (high - low) / width;
             return low > INT16_MAX ? INT16_MAX : low;
         }
+        previous = sample;
     }
     return INT16_MAX;
 }
@@ -116,7 +114,7 @@ __attribute__((noinline)) RAM_CODE void correct_radius(Side stick, int16_t *x, i
     if (at_center(original))
         return;
 
-    uint16_t target = linearize_radius(table, *x, *y);
+    uint16_t target = linearize_radius(table, *x, *y, original);
     if (target == original)
         return;
 
