@@ -97,7 +97,7 @@ MapStatus cache_resize(uint8_t slot, uint16_t size)
 
 static void flush(uint8_t slot)
 {
-    if (cache.slot < 0 || !cache.size)
+    if (cache.slot != slot || !cache.size)
         return;
     if (write_blob(KEY_MAPPING + slot, cache.data, cache.size)) {
         cache.dirty = false;
@@ -202,6 +202,10 @@ static MapStatus prepare(uint8_t *data, uint16_t *size)
  * mapping, so the default takes its place. The record in flash stays. */
 MapStatus cache_load(uint8_t slot)
 {
+    /* A failed outgoing flush leaves the only live copy here. Refuse
+     * reload until a save succeeds or a reset explicitly invalidates it. */
+    if (cache_active() && cache.dirty)
+        return MAP_REFUSED;
     uint16_t size = read_blob(KEY_MAPPING + slot, cache.data, sizeof(cache.data));
     if (!size || check_mapping(cache.data, size))
         return load_default(slot);
