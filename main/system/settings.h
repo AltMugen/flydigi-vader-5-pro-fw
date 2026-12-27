@@ -17,6 +17,8 @@ typedef struct {
 
 void load_settings(void);
 const Settings *settings(void);
+/* Changes when the live profile is reloaded or reset. */
+uint32_t profile_generation(void);
 /* For update_global() in live_records.h, which the rest calls instead. */
 void settings_set_global(const GlobalConfig *config);
 /* An out-of-range selected slot becomes the first one. */

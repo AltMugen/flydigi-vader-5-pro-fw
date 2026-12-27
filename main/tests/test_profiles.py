@@ -197,8 +197,9 @@ def test_profile_tasks(fw):
     tick()
     assert exchange(fw, 0xa1)[:3] == b"\1\0\1"
 
-    # The slot in the reply is live, but the old A3 block survives until a refresh.
-    page(1, 1, original)
+    # A changed profile invalidates later pages until the host refreshes.
+    stale = exchange(fw, 0xa3, bytes([0, LIGHTING, 1, 16]))
+    assert stale[1] != 0 and stale[7] == 0
     digest = exchange(fw, 0xa3, bytes([1, LIGHTING]))
     assert digest[:10] == struct.pack("<4BHI", 1, 0, LIGHTING, 1, len(other), crc32(other))
     page(1, 1, other)

@@ -24,6 +24,8 @@
 #include <stdbool.h>
 #include <string.h>
 
+static uint32_t profile_generation_count;
+
 static struct {
     Settings config;
     /* Set while load_settings() reads the records it starts from. */
@@ -90,6 +92,7 @@ static int stick_resolution(int value)
 
 void load_settings(void)
 {
+    ++profile_generation_count;
     change_queue_init();
     write_queue_init();
     state.loading = true;
@@ -117,6 +120,11 @@ void load_settings(void)
     hcfg_load(state.config.slot);
     dbcf_load();
     init_pairing();
+}
+
+uint32_t profile_generation(void)
+{
+    return profile_generation_count;
 }
 
 const Settings *settings(void)
@@ -199,6 +207,7 @@ void reset_records(ResetMask mask)
     ResetScope scope = reset_scope(mask);
     if (!scope.valid)
         return;
+    ++profile_generation_count;
 
     if (scope.global) {
         write_queue_cancel(KEY_GLOBAL);
@@ -271,6 +280,7 @@ static void select_slot(uint8_t source, uint8_t slot)
         trace_log("mbx F SlotErr load");
         return;
     }
+    ++profile_generation_count;
     enqueue_mapping();
     state.config.slot = slot;
     settings_mapping_changed();

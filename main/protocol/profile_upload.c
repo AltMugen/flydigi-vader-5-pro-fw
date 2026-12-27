@@ -6,11 +6,13 @@
 #include "system/live_records.h"
 #include "system/haptic_config.h"
 #include "system/stick_config.h"
+#include "system/settings.h"
 #include <string.h>
 
 static PROFILE_BUFFER Upload upload;
 /* Both small private records require a complete atomic upload. */
 static uint32_t private_at_begin;
+static uint32_t profile_at_begin;
 static uint8_t private_written;
 _Static_assert(HCFG_SIZE == 8 && DBCF_SIZE == 8, "private record coverage mask");
 
@@ -59,6 +61,7 @@ bool profile_upload_begin(CurrentRecord kind, BlockDigest expected)
 #endif
     if (!supported || !expected.size || expected.size > sizeof(upload.data))
         return fail();
+    profile_at_begin = profile_generation();
     upload.mode = UPLOAD_FULL;
     upload.kind = kind;
     upload.used = 0;
@@ -96,6 +99,7 @@ bool profile_upload_begin_delta(CurrentRecord kind, BlockDigest base, BlockDiges
     held->crc = crc32(upload.data, held->size);
     if (!held->size || base.size != held->size || base.crc != held->crc)
         return fail();
+    profile_at_begin = profile_generation();
     upload.mode = UPLOAD_DELTA;
     upload.kind = kind;
     upload.used = base.size;
@@ -134,11 +138,21 @@ bool profile_upload_splice(uint16_t offset, uint16_t remove, const uint8_t *byte
 
 bool profile_upload_commit(BlockDigest announced, BlockDigest *held)
 {
+    /* SS5 accepts a COMMIT with matching digest even when status is not OK.
+     * Refuse a stale slot-scoped transfer with a nonmatching digest. The
+     * private HCFG and DBCF clients also track the echoed slot; an accepted
+     * DBCF commit is global and its queued save is independent of later slot
+     * changes, but a pre-commit upload cannot apply after a slot reload. */
+    bool private = private_kind(upload.kind);
+    if (((upload.kind == CURRENT_MAPPING || upload.kind == CURRENT_LIGHTING || private) &&
+         profile_at_begin != profile_generation()) ||
+        (private && private_at_begin != private_generation(upload.kind))) {
+        *held = (BlockDigest){0};
+        return fail();
+    }
     held->size = upload.used;
     held->crc = crc32(upload.data, upload.used);
-    if (private_kind(upload.kind) &&
-        (upload.mode != UPLOAD_FULL || private_at_begin != private_generation(upload.kind) ||
-         private_written != 0xff))
+    if (private && (upload.mode != UPLOAD_FULL || private_written != 0xff))
         return fail();
     if (announced.size != upload.expected.size || announced.crc != upload.expected.crc ||
         announced.size != held->size || announced.crc != held->crc)

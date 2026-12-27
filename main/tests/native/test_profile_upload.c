@@ -8,6 +8,11 @@
 
 static uint32_t generation;
 static bool hcfg_present = true;
+static uint32_t profile_generation_value;
+uint32_t profile_generation(void)
+{
+    return profile_generation_value;
+}
 bool hcfg_available(void)
 {
     return hcfg_present;
@@ -458,10 +463,42 @@ static void check_dbcf(void)
     dbcf_present = true;
 }
 
+static void check_profile_generation(void)
+{
+    const uint8_t bytes[3] = {1, 2, 3};
+    BlockDigest expected = digest(bytes, sizeof bytes), held;
+    unsigned before = applications;
+    assert(profile_upload_begin(CURRENT_LIGHTING, expected));
+    assert(profile_upload_write(0, bytes, sizeof bytes));
+    ++profile_generation_value;
+    assert(!profile_upload_commit(expected, &held));
+    assert(!held.size && !held.crc && idle() && applications == before);
+    assert(profile_upload_begin(CURRENT_LIGHTING, expected));
+    assert(profile_upload_write(0, bytes, sizeof bytes));
+    expect_applied(CURRENT_LIGHTING, bytes, sizeof bytes);
+    const CurrentRecord kinds[] = {CURRENT_HAPTIC_CONFIG, CURRENT_STICK_CONFIG};
+    const uint8_t configs[][8] = {{'H', 'C', 'F', 'G', 1, 0, 0, 0},
+                                  {'D', 'B', 'C', 'F', 1, 0, 0, 0}};
+    for (unsigned i = 0; i < 2; ++i) {
+        BlockDigest expected = digest(configs[i], sizeof configs[i]);
+        before = applications;
+        assert(profile_upload_begin(kinds[i], expected));
+        assert(profile_upload_write(0, configs[i], sizeof configs[i]));
+        ++profile_generation_value;
+        assert(!profile_upload_commit(expected, &held));
+        assert(!held.size && !held.crc && idle() && applications == before);
+        assert(profile_upload_begin(kinds[i], expected));
+        assert(profile_upload_write(0, configs[i], sizeof configs[i]));
+        expect_applied(kinds[i], configs[i], sizeof configs[i]);
+    }
+    puts("A reloaded profile refuses a stale full or private upload without a matching digest");
+}
+
 int main(void)
 {
     check_hcfg();
     check_dbcf();
+    check_profile_generation();
     check_begin();
     check_full_upload();
     check_write_bounds();

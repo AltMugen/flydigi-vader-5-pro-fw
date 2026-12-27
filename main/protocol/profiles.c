@@ -42,12 +42,13 @@ typedef struct __attribute__((packed)) {
 
 _Static_assert(sizeof(ChecksumList) == 11, "profile checksum list");
 
+/* The generation belongs to the cached snapshot, not the live slot. */
+static uint32_t read_generation;
+
 /* What the profile commands keep between requests. */
 static PROFILE_BUFFER struct {
-    /* A3 caches one block by kind. The slot in each reply is read live, so a
-     * slot change can label later pages of the old block with the new slot.
-     * refresh() fills it; kind and size mean something only while valid is
-     * set. */
+    /* A3 caches one block by kind and profile generation. refresh() fills it;
+     * kind and size mean something only while valid is set. */
     struct {
         uint8_t data[MAPPING_CAPACITY];
         uint16_t size;
@@ -365,6 +366,7 @@ static uint16_t refresh(uint8_t kind)
         profiles.read.size = 0;
         return 0;
     }
+    read_generation = profile_generation();
     profiles.read.valid = true;
     profiles.read.kind = kind;
     profiles.read.size = size;
@@ -388,7 +390,7 @@ static bool ensure_snapshot(uint8_t kind, uint8_t index)
     if (!index || !profiles.read.valid || profiles.read.kind != kind)
         return refresh(kind) != 0;
 
-    return true;
+    return read_generation == profile_generation();
 }
 
 /* The PROFILE_READ payloads. */
