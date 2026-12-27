@@ -1291,3 +1291,75 @@ def test_ba_replacement_does_not_consume_timed_reply(trace):
         trace.run("schedule_response", ram, tick=16)
         assert receive(trace, ram, bytes((0xAA, ram[offset("sequence")], 0))) == [("tx", 11)]
         assert ram[pos:pos+5] == bytes((0x5A,0xA5,0xBA,new,new))
+
+
+def test_motor_compaction_preserves_wrapped_fifo(trace):
+    # Populate every slot through the actual USB handler with distinct BA
+    # vendor commands and ordinary commands, including queue cursor wrap.
+    # Superseding a motor state must retain the exact order, payload and
+    # remaining retry counts of all unrelated commands.
+    # The unoptimized eight-slot BA path exceeds the usual 5000-instruction
+    # fixture cap. Use a larger bounded cap so this also tests its semantics.
+    class LongReceiver(Receiver):
+        def call(self, ram, *args, **kwargs):
+            return super().call(ram, *args, limit=20000, **kwargs)
+
+    trace.runners["handle_output"] = LongReceiver(trace.rom, "handle_output")
+    q, pool = offset("radio_tx_queue"), offset("radio_tx_pool")
+
+    def contents(ram):
+        head, tail = ram[q+6:q+8]
+        result = []
+        for i in range((head-tail) & 255):
+            pos = pool + ((tail+i) & 7)*39
+            result.append(bytes(ram[pos:pos+2+ram[pos]]))
+        return result
+
+    for tail, mask, action in product((7, 253), (0, 0xAD, 0xAA, 0xFF),
+                                      ("v2", "same", "stop")):
+        ram = initial()
+        ram[q+6:q+8] = bytes((tail,tail))
+
+        def host(packet):
+            ram[SCRATCH:SCRATCH+len(packet)] = packet
+            writes, _ = trace.run("handle_output",ram,RAM+SCRATCH,len(packet),tick=1000)
+            irq_enabled = True
+            for addr, _, value in writes:
+                if addr == IRQ_ENABLE:
+                    irq_enabled = bool(value & 1)
+                elif (RAM+q+6 <= addr < RAM+q+8 or RAM+pool <= addr < RAM+pool+8*39):
+                    assert not irq_enabled, (tail,mask,action,hex(addr))
+            assert irq_enabled
+
+        oldest = None
+        for i in range(8):
+            if mask & (1 << i):
+                packet = bytes((0x5A,0xA5,0xBA,30+i,40+i,0,0,0))
+                if oldest is None:
+                    oldest = packet
+            else:
+                packet = bytes((0x5A,0xA5,0x53,i,1,2,3,4))
+            host(packet)
+        ram[pool+(tail & 7)*39+1] = 1  # head has already used one retry
+        original = contents(ram)
+        assert len(original) == 8
+        trace.run("schedule_response",ram,tick=1000)
+        if action == "v2":
+            host(bytes.fromhex("5aa5120600000000"))
+            expected = [entry for entry in original if entry[4] != 0xBA]
+        else:
+            levels = oldest[3:5] if oldest and action == "same" else b"\0\0"
+            host(bytes((0,8,0))+levels+bytes(3))
+            expected = []
+            retained_ba = False
+            for entry in original:
+                if entry[4] != 0xBA:
+                    expected.append(entry)
+                elif not retained_ba:
+                    payload = bytes((0x5A,0xA5,0xBA))+levels+bytes(5)
+                    repeats = entry[1] if entry[2:] == payload else 2
+                    expected.append(bytes((10,repeats))+payload)
+                    retained_ba = True
+        assert contents(ram) == expected, (tail,mask,action)
+        assert ram[q+7] == tail
+        assert ram[q+6] == (tail+len(expected)) & 255

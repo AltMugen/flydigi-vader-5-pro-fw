@@ -56,12 +56,19 @@ static inline Command *front_output(void)
     return cmd->data[offsetof(Report, command)] == CMD_XINPUT_RUMBLE ? cmd : NULL;
 }
 
-/* The queued command at a position from the front when it is a motor
- * command, which the caller has checked to be occupied. */
-static Command *item_output(u8 position)
+/* Preserve order while dropping superseded motor commands. The caller
+ * masks the radio ISR; read the original occupied span once, then publish
+ * its new length. Each retained command is moved at most once. */
+static inline void retain_output(Command *cmd, u8 read, u8 kept)
 {
-    Command *cmd = queue_at(&radio_tx_queue, position);
-    return cmd->data[offsetof(Report, command)] == CMD_XINPUT_RUMBLE ? cmd : NULL;
+    if (read != kept)
+        memcpy(queue_at(&radio_tx_queue, kept), cmd, sizeof *cmd);
+}
+
+static inline void finish_output(u8 count, u8 kept)
+{
+    if (kept < count)
+        radio_tx_queue.in -= count - kept;
 }
 
 /* Replace the oldest queued motor command and drop any later stale stop or
@@ -69,28 +76,27 @@ static Command *item_output(u8 position)
 static int replace_queued_rumble(void)
 {
     int replaced = 0, keep_reply = 0;
-    u8 i = 0;
-    while (i < queue_size(&radio_tx_queue)) {
-        Command *cmd = item_output(i);
-        if (!cmd) {
-            ++i;
-            continue;
-        }
-        if (!replaced) {
+    u8 count = queue_size(&radio_tx_queue), kept = 0;
+    for (u8 i = 0; i < count; ++i) {
+        Command *cmd = queue_at(&radio_tx_queue, i);
+        if (cmd->data[offsetof(Report, command)] == CMD_XINPUT_RUMBLE) {
+            if (replaced)
+                continue;
             if (cmd->length != output_frame_length ||
                 memcmp(cmd->data, output_data.bytes, output_frame_length)) {
-                if (!i)
+                if (!kept)
                     invalidate_queued_reply();
                 cmd->repeats = COMMAND_REPEATS;
-            } else if (!i)
+            } else if (!kept)
                 keep_reply = 1;
             cmd->length = output_frame_length;
             memcpy(cmd->data, output_data.bytes, output_frame_length);
             replaced = 1;
-            ++i;
-        } else
-            queue_remove_at(&radio_tx_queue, i);
+        }
+        retain_output(cmd, i, kept);
+        ++kept;
     }
+    finish_output(count, kept);
     /* The radio may still have the old BA prepared even after its
      * queue entry was retired. Keep only an unchanged head. */
     if (!keep_reply)
@@ -103,15 +109,18 @@ static int replace_queued_rumble(void)
 void cancel_legacy_rumble(void)
 {
     remaining_repeats = rumble_counter = 0;
-    for (u8 i = 0; i < queue_size(&radio_tx_queue);) {
-        if (!item_output(i)) {
-            ++i;
+    u8 count = queue_size(&radio_tx_queue), kept = 0;
+    for (u8 i = 0; i < count; ++i) {
+        Command *cmd = queue_at(&radio_tx_queue, i);
+        if (cmd->data[offsetof(Report, command)] == CMD_XINPUT_RUMBLE) {
+            if (!i)
+                invalidate_queued_reply();
             continue;
         }
-        if (!i)
-            invalidate_queued_reply();
-        queue_remove_at(&radio_tx_queue, i);
+        retain_output(cmd, i, kept);
+        ++kept;
     }
+    finish_output(count, kept);
     discard_reply_command(CMD_XINPUT_RUMBLE);
 }
 
