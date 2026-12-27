@@ -163,7 +163,13 @@ static const Pulse turbo_off_pulse = {
 void edit_mapping(const LocalEdit *edit)
 {
     uint8_t slot = edit->slot;
-    if ((cache_slot() != slot || !cache_active()) && cache_load(slot)) {
+    /* A quick switch can precede this edit in the same change queue.
+     * Never replace the selected mapping with the old gesture's slot. */
+    if (cache_active() && cache_slot() != slot) {
+        trace_log("mbx F MpPatErr stale");
+        return;
+    }
+    if (!cache_active() && cache_load(slot)) {
         trace_log("mbx F MpPatErr load");
         return;
     }
