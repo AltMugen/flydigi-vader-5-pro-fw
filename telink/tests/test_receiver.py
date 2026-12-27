@@ -838,6 +838,48 @@ def test_repeat_feedback(trace):
         assert ram[first:first + 12] == bytes([10, 2]) + expected
 
 
+@pytest.mark.parametrize("old,new", [(73, 0), (0, 73)])
+def test_superseded_rumble_before_next_schedule(trace, old, new):
+    # USB can replace a BA after the main loop selected it but before
+    # the radio interrupt copies the prepared reply into the TX buffer.
+    for sent in (0, 1, 2):
+        ram = initial()
+
+        def host(level):
+            ram[SCRATCH:SCRATCH + 8] = bytes([0, 8, 0, level, level, 0, 0, 0])
+            trace.run("handle_output", ram, RAM + SCRATCH, 8)
+
+        def frame():
+            receive(trace, ram, bytes([0xAA, ram[offset("sequence")], 0]))
+            pos = offset("response")
+            return ram[pos + 6:pos + 5 + ram[pos + 4]]
+
+        host(old)
+        trace.run("schedule_response", ram)
+        for _ in range(sent):
+            assert frame()[:5] == bytes([0x5A, 0xA5, 0xBA, old, old])
+        host(new)
+        assert len(frame()) == 3, sent
+        trace.run("schedule_response", ram)
+        assert frame()[:5] == bytes([0x5A, 0xA5, 0xBA, new, new])
+
+
+def test_rumble_preserves_current_reply(trace):
+    for ordinary in (False, True):
+        ram = initial()
+        ba = bytes([0, 8, 0, 73, 73, 0, 0, 0])
+        first = bytes.fromhex("5aa55303000000") if ordinary else ba
+        ram[SCRATCH:SCRATCH + len(first)] = first
+        trace.run("handle_output", ram, RAM + SCRATCH, len(first))
+        trace.run("schedule_response", ram)
+        ram[SCRATCH:SCRATCH + 8] = ba
+        trace.run("handle_output", ram, RAM + SCRATCH, 8)
+        receive(trace, ram, bytes([0xAA, 0, 0]))
+        pos = offset("response") + 6
+        expected = first if ordinary else bytes.fromhex("5aa5ba4949000000")
+        assert ram[pos:pos + len(expected)] == expected
+
+
 def test_stop_cancellation(trace):
     # A new motor effect replaces the oldest queued motor command and removes
     # later stale motor commands, including a stop and a one-shot queued

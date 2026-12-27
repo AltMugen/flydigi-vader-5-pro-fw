@@ -68,7 +68,7 @@ static Command *item_output(u8 position)
  * motor repeats, so a new effect cancels an old pending stop. */
 static int replace_queued_rumble(void)
 {
-    int replaced = 0;
+    int replaced = 0, keep_reply = 0;
     u8 i = 0;
     while (i < queue_size(&radio_tx_queue)) {
         Command *cmd = item_output(i);
@@ -82,7 +82,8 @@ static int replace_queued_rumble(void)
                 if (!i)
                     invalidate_queued_reply();
                 cmd->repeats = COMMAND_REPEATS;
-            }
+            } else if (!i)
+                keep_reply = 1;
             cmd->length = output_frame_length;
             memcpy(cmd->data, output_data.bytes, output_frame_length);
             replaced = 1;
@@ -90,6 +91,10 @@ static int replace_queued_rumble(void)
         } else
             queue_remove_at(&radio_tx_queue, i);
     }
+    /* The radio may still have the old BA prepared even after its
+     * queue entry was retired. Keep only an unchanged head. */
+    if (!keep_reply)
+        discard_reply_command(CMD_XINPUT_RUMBLE);
     return replaced;
 }
 
