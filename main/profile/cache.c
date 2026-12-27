@@ -84,6 +84,9 @@ uint16_t cache_capacity(void)
 void cache_invalidate(void)
 {
     cache.slot = -1;
+    cache.size = 0;
+    cache.dirty = false;
+    cache.pending.delay = 0;
 }
 
 MapStatus cache_resize(uint8_t slot, uint16_t size)
@@ -161,8 +164,7 @@ static MapStatus upgrade(uint8_t *data, uint16_t *size)
 /* The cache holds nothing usable: no slot owns it. */
 static MapStatus cache_drop(MapStatus status)
 {
-    cache.slot = -1;
-    cache.size = 0;
+    cache_invalidate();
     return status;
 }
 

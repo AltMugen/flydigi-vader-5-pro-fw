@@ -228,11 +228,16 @@ void reset_records(ResetMask mask)
 
     settings_clamp_slot();
     uint8_t slot = state.config.slot;
-    cache_invalidate();
-    cache_select(slot);
-    load_lighting(slot);
-    load_haptics(slot);
-    hcfg_load(slot);
+    /* Do not reload untouched live profile records: their delayed writes
+     * point at these buffers, and flash may still contain the prior edit. */
+    if (!cache_active() || cache_slot() != slot ||
+        (slot >= scope.first && slot - scope.first < scope.count)) {
+        cache_invalidate();
+        cache_select(slot);
+        load_lighting(slot);
+        load_haptics(slot);
+        hcfg_load(slot);
+    }
 #ifdef F5_DYNAMIC_LIGHTING
     dynamic_lighting_enable(false);
     if (dynamic_lighting_dirty())
