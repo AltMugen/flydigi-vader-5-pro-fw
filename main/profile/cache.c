@@ -28,6 +28,7 @@ typedef struct {
     struct {
         uint32_t delay;
         uint8_t slot;
+        uint8_t failures;
     } pending;
     uint8_t data[MAPPING_CAPACITY];
 } MappingCache;
@@ -87,6 +88,7 @@ void cache_invalidate(void)
     cache.size = 0;
     cache.dirty = false;
     cache.pending.delay = 0;
+    cache.pending.failures = 0;
 }
 
 MapStatus cache_resize(uint8_t slot, uint16_t size)
@@ -98,6 +100,10 @@ MapStatus cache_resize(uint8_t slot, uint16_t size)
     return MAP_OK;
 }
 
+/* Finite automatic retries after a storage refusal. Retain the dirty
+ * buffer if exhausted, so an explicit save can retry or reset can discard. */
+enum { SAVE_RETRY_DELAY = 10000, SAVE_MAX_FAILURES = 3 };
+
 static void flush(uint8_t slot)
 {
     if (cache.slot != slot || !cache.size)
@@ -105,25 +111,34 @@ static void flush(uint8_t slot)
     if (write_blob(KEY_MAPPING + slot, cache.data, cache.size)) {
         cache.dirty = false;
         cache.pending.delay = 0;
+        cache.pending.failures = 0;
+    } else {
+        cache.pending.slot = slot;
+        if (cache.pending.failures < SAVE_MAX_FAILURES)
+            ++cache.pending.failures;
+        cache.pending.delay = cache.pending.failures < SAVE_MAX_FAILURES ? SAVE_RETRY_DELAY : 0;
     }
 }
 
 void cache_schedule(uint8_t slot, uint32_t delay)
 {
-    if (cache.pending.delay && cache.pending.slot != slot)
-        flush(cache.pending.slot);
+    if (cache.slot != slot)
+        return;
     if (!delay) {
         flush(slot);
         return;
     }
     cache.pending.slot = slot;
     cache.pending.delay = delay;
+    cache.pending.failures = 0;
 }
 
 void cache_cancel(uint8_t slot)
 {
-    if (cache.pending.delay && cache.pending.slot == slot)
+    if (cache.pending.slot == slot) {
         cache.pending.delay = 0;
+        cache.pending.failures = 0;
+    }
 }
 
 void cache_tick(uint32_t elapsed)
