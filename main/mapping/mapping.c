@@ -142,20 +142,17 @@ static inline uint32_t map_buttons(uint32_t raw)
 {
     /* Both layouts are fixed bit orders. Groups sharing a displacement can
      * be moved together, excluding analog and system-only source bits. */
-    _Static_assert(GP_B - PAD_B == GP_A - PAD_A && GP_Y - PAD_Y == GP_X - PAD_X,
-                   "face key groups");
+    _Static_assert(GP_B - PAD_B == GP_A - PAD_A && GP_Y - PAD_Y == GP_X - PAD_X, "face key groups");
     _Static_assert(GP_RB - PAD_RB == GP_LB - PAD_LB && GP_THL - PAD_LS == GP_LB - PAD_LB &&
                        GP_THR - PAD_RS == GP_LB - PAD_LB,
                    "shoulder and stick key group");
-    _Static_assert((int)GP_SELECT == (int)PAD_SELECT && GP_Z - PAD_Z == GP_START - PAD_START &&
-                       GP_C - PAD_C == GP_START - PAD_START &&
-                       GP_M1 - PAD_M1 == GP_START - PAD_START &&
-                       GP_M2 - PAD_M2 == GP_START - PAD_START &&
-                       GP_M3 - PAD_M3 == GP_START - PAD_START &&
-                       GP_M4 - PAD_M4 == GP_START - PAD_START &&
-                       GP_M5 - PAD_M5 == GP_START - PAD_START &&
-                       GP_M6 - PAD_M6 == GP_START - PAD_START,
-                   "select, start and extra keys");
+    _Static_assert(
+        (int)GP_SELECT == (int)PAD_SELECT && GP_Z - PAD_Z == GP_START - PAD_START &&
+            GP_C - PAD_C == GP_START - PAD_START && GP_M1 - PAD_M1 == GP_START - PAD_START &&
+            GP_M2 - PAD_M2 == GP_START - PAD_START && GP_M3 - PAD_M3 == GP_START - PAD_START &&
+            GP_M4 - PAD_M4 == GP_START - PAD_START && GP_M5 - PAD_M5 == GP_START - PAD_START &&
+            GP_M6 - PAD_M6 == GP_START - PAD_START,
+        "select, start and extra keys");
     _Static_assert(PAD_DPAD_LEFT - GP_DPAD_LEFT == PAD_DPAD_DOWN - GP_DPAD_DOWN,
                    "dpad down and left group");
     return ((raw & ((1u << GP_A) | (1u << GP_B))) >> (GP_A - PAD_A)) |
@@ -163,12 +160,12 @@ static inline uint32_t map_buttons(uint32_t raw)
            ((raw & ((1u << GP_LB) | (1u << GP_RB) | (1u << GP_THL) | (1u << GP_THR))) >>
             (GP_LB - PAD_LB)) |
            (raw & (1u << GP_SELECT)) |
-           ((raw & ((1u << GP_START) | (1u << GP_C) | (1u << GP_Z) | (1u << GP_M1) |
-                    (1u << GP_M2) | (1u << GP_M3) | (1u << GP_M4) | (1u << GP_M5) |
-                    (1u << GP_M6))) >> (GP_START - PAD_START)) |
+           ((raw & ((1u << GP_START) | (1u << GP_C) | (1u << GP_Z) | (1u << GP_M1) | (1u << GP_M2) |
+                    (1u << GP_M3) | (1u << GP_M4) | (1u << GP_M5) | (1u << GP_M6))) >>
+            (GP_START - PAD_START)) |
            ((raw & (1u << GP_DPAD_UP)) << (PAD_DPAD_UP - GP_DPAD_UP)) |
-           ((raw & ((1u << GP_DPAD_DOWN) | (1u << GP_DPAD_LEFT))) <<
-            (PAD_DPAD_DOWN - GP_DPAD_DOWN)) |
+           ((raw & ((1u << GP_DPAD_DOWN) | (1u << GP_DPAD_LEFT)))
+            << (PAD_DPAD_DOWN - GP_DPAD_DOWN)) |
            ((raw & (1u << GP_DPAD_RIGHT)) << (PAD_DPAD_RIGHT - GP_DPAD_RIGHT));
 }
 
