@@ -122,6 +122,54 @@ static void check_centers(void)
     puts("Automatic and manual centers and the limits of an axis passed");
 }
 
+static void check_debounce(void)
+{
+    /* Disable only the final 24-count hysteresis. Small motion comes through,
+     * center tracking still works, and the previous sample stays current. */
+    stick_init(&cal);
+    assert(stick_debounce_enabled());
+    stick_auto_center(&cal, false);
+    sample_near(1, 0);
+    for (unsigned i = 0; i < STICK_AXES; ++i)
+        assert(axes[i] == 0);
+    stick_debounce_enable(false);
+    sample_near(1, 0);
+    int16_t small[STICK_AXES];
+    memcpy(small, axes, sizeof small);
+    for (unsigned i = 0; i < STICK_AXES; ++i) {
+        assert(axes[i] > 0 && axes[i] <= 24);
+        assert(cal.previous[i] == axes[i]);
+    }
+    stick_debounce_enable(true);
+    sample_near(1, 0);
+    assert(!memcmp(small, axes, sizeof small));
+    expect_limits();
+    stick_debounce_enable(false);
+    expect_limits();
+    stick_init(&cal);
+    cal.tracker.window = 2;
+    sample_near(10, 0);
+    sample_near(10, 0);
+    for (unsigned i = 0; i < STICK_AXES; ++i) {
+        assert(cal.limits.center[i] == default_center[i] + 10);
+        assert(axes[i] == 0);
+    }
+    /* Identical manual calibration independent of filter state. */
+    stick_init(&cal);
+    stick_begin(&cal);
+    sample_near(40, 100);
+    StickCalibration saved = cal;
+    int16_t unfiltered[STICK_AXES];
+    memcpy(unfiltered, axes, sizeof unfiltered);
+    stick_debounce_enable(true);
+    stick_init(&cal);
+    stick_begin(&cal);
+    sample_near(40, 100);
+    assert(!memcmp(unfiltered, axes, sizeof unfiltered));
+    assert(!memcmp(&cal, &saved, sizeof cal));
+    puts("Debounce bypass, no stale previous axis, endpoints, auto/manual center passed");
+}
+
 static TriggerGuard guard;
 
 /* One pass of the triggers. Both answers must agree with what is held. */
@@ -157,6 +205,7 @@ int main(void)
 {
     check_run();
     check_centers();
+    check_debounce();
     check_guard();
     return 0;
 }

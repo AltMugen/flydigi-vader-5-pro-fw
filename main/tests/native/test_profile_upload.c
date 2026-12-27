@@ -4,6 +4,7 @@
 #include "protocol/profile_upload.h"
 #include "system/live_records.h"
 #include "system/haptic_config.h"
+#include "system/stick_config.h"
 
 static uint32_t generation;
 static bool hcfg_present = true;
@@ -14,6 +15,16 @@ bool hcfg_available(void)
 uint32_t hcfg_generation(void)
 {
     return generation;
+}
+static uint32_t dbgeneration;
+static bool dbcf_present = true;
+bool dbcf_available(void)
+{
+    return dbcf_present;
+}
+uint32_t dbcf_generation(void)
+{
+    return dbgeneration;
 }
 #include <assert.h>
 #include <stdio.h>
@@ -424,9 +435,33 @@ static void check_hcfg(void)
     hcfg_present = true;
 }
 
+static void check_dbcf(void)
+{
+    const uint8_t c[8] = {'D', 'B', 'C', 'F', 1, 0, 0, 0};
+    BlockDigest d = digest(c, sizeof c), held;
+    assert(profile_upload_begin(CURRENT_STICK_CONFIG, d));
+    /* Zero-filled reserved bytes are still required, not implied. */
+    assert(profile_upload_write(0, c, 6));
+    assert(!profile_upload_commit(d, &held));
+    assert(profile_upload_begin(CURRENT_STICK_CONFIG, d));
+    assert(profile_upload_write(0, c, 8));
+    ++dbgeneration;
+    assert(!profile_upload_commit(d, &held));
+    assert(profile_upload_begin(CURRENT_STICK_CONFIG, d));
+    assert(!profile_upload_splice(0, 0, c, 1));
+    assert(profile_upload_begin(CURRENT_STICK_CONFIG, d));
+    assert(profile_upload_write(4, c + 4, 4));
+    assert(profile_upload_write(0, c, 4));
+    expect_applied(CURRENT_STICK_CONFIG, c, sizeof c);
+    dbcf_present = false;
+    assert(!profile_upload_begin(CURRENT_STICK_CONFIG, d));
+    dbcf_present = true;
+}
+
 int main(void)
 {
     check_hcfg();
+    check_dbcf();
     check_begin();
     check_full_upload();
     check_write_bounds();

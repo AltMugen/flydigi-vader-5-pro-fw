@@ -6,6 +6,19 @@
 #include "base/ram_code.h"
 #include <stdbool.h>
 
+/* BSS zero preserves the factory behaviour even before settings load. */
+static bool debounce_disabled;
+
+void stick_debounce_enable(bool enabled)
+{
+    debounce_disabled = !enabled;
+}
+
+bool stick_debounce_enabled(void)
+{
+    return !debounce_disabled;
+}
+
 static inline void sample_axis(StickCalibration *cal, unsigned i, int32_t value)
 {
     CenterWindow *axis = &cal->tracker.axis[i];
@@ -178,7 +191,7 @@ static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *ax
 
     rebound_apply(&cal->rebound, axes, ms);
     for (int8_t i = 0; i < STICK_AXES; ++i) {
-        int16_t output = suppress_jitter(axes[i], cal->previous[i]);
+        int16_t output = debounce_disabled ? axes[i] : suppress_jitter(axes[i], cal->previous[i]);
         cal->previous[i] = output;
         axes[i] = output;
     }

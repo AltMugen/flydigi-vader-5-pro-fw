@@ -14,6 +14,7 @@
 #include "system/record_reads.h"
 #include "system/settings.h"
 #include "system/haptic_config.h"
+#include "system/stick_config.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -413,8 +414,11 @@ static void read_page(const PageRequest *request, uint8_t *reply)
     if (count == 0 || count > PAGE_SIZE)
         count = PAGE_SIZE;
 
-    if (kind == CURRENT_HAPTIC_CONFIG && (index || count < HCFG_SIZE)) {
-        send_page(reply, REPLY_BAD_LENGTH, kind, HCFG_SIZE, index, NULL, 0);
+    uint8_t private_size = kind == CURRENT_HAPTIC_CONFIG  ? HCFG_SIZE
+                           : kind == CURRENT_STICK_CONFIG ? DBCF_SIZE
+                                                          : 0;
+    if (private_size && (index || count < private_size)) {
+        send_page(reply, REPLY_BAD_LENGTH, kind, private_size, index, NULL, 0);
         return;
     }
     if (!ensure_snapshot(kind, index)) {

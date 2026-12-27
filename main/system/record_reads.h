@@ -22,7 +22,8 @@ typedef enum {
     CURRENT_ANIMATION = 10,
     CURRENT_LIGHT_STATUS = 11,
 #endif
-    CURRENT_HAPTIC_CONFIG = 12
+    CURRENT_HAPTIC_CONFIG = 12,
+    CURRENT_STICK_CONFIG = 13
 } CurrentRecord;
 
 /* Copies a structure out whole. Returns its size, or 0 when there is nothing

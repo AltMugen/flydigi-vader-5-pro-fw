@@ -5,11 +5,24 @@
 #endif
 #include "system/live_records.h"
 #include "system/haptic_config.h"
+#include "system/stick_config.h"
 #include <string.h>
 
 static PROFILE_BUFFER Upload upload;
-static uint32_t hcfg_at_begin;
-static uint8_t hcfg_written;
+/* Both small private records require a complete atomic upload. */
+static uint32_t private_at_begin;
+static uint8_t private_written;
+_Static_assert(HCFG_SIZE == 8 && DBCF_SIZE == 8, "private record coverage mask");
+
+static bool private_kind(CurrentRecord kind)
+{
+    return kind == CURRENT_HAPTIC_CONFIG || kind == CURRENT_STICK_CONFIG;
+}
+
+static uint32_t private_generation(CurrentRecord kind)
+{
+    return kind == CURRENT_HAPTIC_CONFIG ? hcfg_generation() : dbcf_generation();
+}
 
 const Upload *profile_upload(void)
 {
@@ -25,12 +38,14 @@ static bool fail(void)
 bool profile_upload_begin(CurrentRecord kind, BlockDigest expected)
 {
     bool supported = kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING;
-    if (kind == CURRENT_HAPTIC_CONFIG) {
-        if (expected.size != HCFG_SIZE || !hcfg_available())
+    if (private_kind(kind)) {
+        uint16_t size = kind == CURRENT_HAPTIC_CONFIG ? HCFG_SIZE : DBCF_SIZE;
+        bool available = kind == CURRENT_HAPTIC_CONFIG ? hcfg_available() : dbcf_available();
+        if (expected.size != size || !available)
             return fail();
         supported = true;
-        hcfg_at_begin = hcfg_generation();
-        hcfg_written = 0;
+        private_at_begin = private_generation(kind);
+        private_written = 0;
     }
 #ifdef F5_DYNAMIC_LIGHTING
     supported = supported || kind == CURRENT_DYNAMIC_LIGHTING ||
@@ -57,11 +72,11 @@ bool profile_upload_write(uint16_t offset, const uint8_t *bytes, uint8_t count)
     if ((unsigned)offset + count > upload.expected.size ||
         (unsigned)offset + count > sizeof(upload.data))
         return fail();
-    if (upload.kind == CURRENT_HAPTIC_CONFIG) {
-        if (upload.mode != UPLOAD_FULL || hcfg_at_begin != hcfg_generation())
+    if (private_kind(upload.kind)) {
+        if (upload.mode != UPLOAD_FULL || private_at_begin != private_generation(upload.kind))
             return fail();
         for (uint8_t i = 0; i < count; ++i)
-            hcfg_written |= 1u << (offset + i);
+            private_written |= 1u << (offset + i);
     }
     if (count)
         memcpy(upload.data + offset, bytes, count);
@@ -110,7 +125,7 @@ static bool splice_bytes(uint8_t *buffer, uint16_t *used, uint16_t capacity, uin
 
 bool profile_upload_splice(uint16_t offset, uint16_t remove, const uint8_t *bytes, uint8_t count)
 {
-    if (upload.kind == CURRENT_HAPTIC_CONFIG)
+    if (private_kind(upload.kind))
         return fail();
     if (!splice_bytes(upload.data, &upload.used, sizeof(upload.data), offset, remove, bytes, count))
         return fail();
@@ -121,8 +136,9 @@ bool profile_upload_commit(BlockDigest announced, BlockDigest *held)
 {
     held->size = upload.used;
     held->crc = crc32(upload.data, upload.used);
-    if (upload.kind == CURRENT_HAPTIC_CONFIG &&
-        (upload.mode != UPLOAD_FULL || hcfg_at_begin != hcfg_generation() || hcfg_written != 0xff))
+    if (private_kind(upload.kind) &&
+        (upload.mode != UPLOAD_FULL || private_at_begin != private_generation(upload.kind) ||
+         private_written != 0xff))
         return fail();
     if (announced.size != upload.expected.size || announced.crc != upload.expected.crc ||
         announced.size != held->size || announced.crc != held->crc)
