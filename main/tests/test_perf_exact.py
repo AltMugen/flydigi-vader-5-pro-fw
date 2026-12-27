@@ -76,3 +76,27 @@ def test_exact_button_projection(fw):
         assert fw.call(sym('mapping_apply'),CONTROLS,1)==1
         expected=sum(((mask>>bit)&1)<<i for i,bit in enumerate(BUTTON_ORDER))
         assert count.pop()==expected
+
+
+def test_exact_expanded_clear(fw):
+    import unicorn as uc
+
+    # Actual sizes of the large activator and macro arrays in this ARM image.
+    # Exercise every destination alignment, including the production +1/+2
+    # member offsets, and observe individual writes (not just final bytes).
+    base=BUFFER+0x1000
+    for length in (864,4192):
+        for offset in range(4):
+            before=16+offset
+            size=before+length+16
+            fw.cpu.mem_write(base,bytes([0xa5])*size)
+            writes=[]
+            def write(cpu,access,address,width,value,data):
+                writes.append((address,width))
+            hook=fw.cpu.hook_add(uc.UC_HOOK_MEM_WRITE,write,begin=base,end=base+size-1)
+            fw.call(sym('clear_expanded_storage'),base+before,length,limit=20000)
+            fw.cpu.hook_del(hook)
+            assert bytes(fw.cpu.mem_read(base,size))==bytes([0xa5])*before + bytes(length) + bytes([0xa5])*16
+            assert sum(width for _,width in writes)==length
+            assert all(base+before<=address and address+width<=base+before+length for address,width in writes)
+            assert all(width==1 or (width==4 and address%4==0) for address,width in writes)

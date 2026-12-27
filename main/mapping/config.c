@@ -8,6 +8,37 @@
 #include "mapping/validate.h"
 #include <stdbool.h>
 
+/* Only the two large expanded-layer arrays use this byte-exact clear.
+ * Their member offsets need not be word-aligned. Reach alignment with
+ * byte stores, then clear object representations with constant-size
+ * memcpy (no typed alias of an Activator or Macro), and finish the tail. */
+__attribute__((noinline)) static void clear_expanded_storage(void *data, size_t size)
+{
+    uint8_t *p = data;
+    while (size && ((uintptr_t)p & (sizeof(uint32_t) - 1))) {
+        *p++ = 0;
+        --size;
+    }
+    const uint32_t zero = 0;
+    while (size >= 4 * sizeof zero) {
+        memcpy(p, &zero, sizeof zero);
+        memcpy(p + sizeof zero, &zero, sizeof zero);
+        memcpy(p + 2 * sizeof zero, &zero, sizeof zero);
+        memcpy(p + 3 * sizeof zero, &zero, sizeof zero);
+        p += 4 * sizeof zero;
+        size -= 4 * sizeof zero;
+    }
+    while (size >= sizeof zero) {
+        memcpy(p, &zero, sizeof zero);
+        p += sizeof zero;
+        size -= sizeof zero;
+    }
+    while (size) {
+        *p++ = 0;
+        --size;
+    }
+}
+
 void clear_layer(MappingLayer *layer)
 {
     memset(layer, 0, sizeof *layer);
@@ -161,7 +192,7 @@ static bool read_trigger(TriggerZones *trigger, const TriggerSection *section, u
  * key for it to watch. The layer keeps the others, in their order. */
 static bool expand_activators(MappingLayer *layer, Cursor *cursor, unsigned version)
 {
-    memset(layer->activators, 0, sizeof layer->activators);
+    clear_expanded_storage(layer->activators, sizeof layer->activators);
     uint16_t records = layer->activator_count;
     layer->activator_count = 0;
     for (uint16_t i = 0; i < records; ++i) {
@@ -181,7 +212,7 @@ static bool expand_activators(MappingLayer *layer, Cursor *cursor, unsigned vers
 
 static bool expand_macros(MappingLayer *layer, Cursor *cursor, unsigned version)
 {
-    memset(layer->macros, 0, sizeof layer->macros);
+    clear_expanded_storage(layer->macros, sizeof layer->macros);
     memset((void *)layer->macro_index, 0, sizeof layer->macro_index);
     for (uint16_t i = 0; i < layer->macro_count; ++i) {
         Cursor steps;
