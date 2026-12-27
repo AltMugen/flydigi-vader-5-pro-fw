@@ -17,15 +17,16 @@ static u8 reply_size;
 /* The shortest data frame carries RF_SYNC and the two trailer bytes. */
 enum { MIN_BODY_LENGTH = 1 + RF_TRAILER_SIZE, TICK_AFTER_FRAME_US = 380 };
 
-void prepare_reply(u8 *p, u8 n)
+void prepare_reply(const u8 *p, u8 n)
 {
     if (!n || !p) {
         short_reply();
         return;
     }
     reply_size = n;
-    p[n - RF_TRAILER_SIZE] = sequence;
+    /* USB retries compare against the original queue entry. */
     memcpy(reply_bytes, p, n);
+    reply_bytes[n - RF_TRAILER_SIZE] = sequence;
 }
 
 /* Align the 1 ms tick to the controller: it next fires shortly after this frame. */

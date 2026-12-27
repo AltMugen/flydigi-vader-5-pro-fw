@@ -320,6 +320,32 @@ def test_queued_replies(trace):
         assert struct.unpack_from("<H", ram, offset("input_expiry_ticks"))[0] == 900
 
 
+def test_queued_retry_after_selection(trace):
+    # Scheduling must not make an identical USB retry look like a new
+    # command. A distinct last byte must still get the next FIFO slot.
+    for seq, size in product((0, 1, 255), (8, 32)):
+        ram = initial()
+        ram[offset("sequence")] = seq
+        first = bytes.fromhex("5aa55306") + bytes(size - 4)
+        second = first[:-1] + b"\x01"
+        ram[SCRATCH:SCRATCH + size] = first
+        trace.run("handle_output", ram, RAM + SCRATCH, size)
+        trace.run("schedule_response", ram)
+        for _ in range(7):
+            trace.run("handle_output", ram, RAM + SCRATCH, size)
+        ram[SCRATCH:SCRATCH + size] = second
+        trace.run("handle_output", ram, RAM + SCRATCH, size)
+        q = offset("radio_tx_queue")
+        assert ram[q + 6:q + 8] == bytes([2, 0]), (seq, size)
+        pos = offset("radio_tx_pool")
+        for cmd in (first, second):
+            assert ram[pos + 2:pos + 4 + size] == cmd + bytes(2)
+            pos += 39
+        assert receive(trace, ram, bytes([0xAA, seq, 0])) == [("tx", size + 3)]
+        start = offset("response") + 6
+        assert ram[start:start + size + 2] == first + bytes([(seq + 1) & 255, 0])
+
+
 def test_vibration_output(trace):
     # Command 12 has a separate single slot. A newer packet replaces it
     # while queued commands continue to take precedence.
