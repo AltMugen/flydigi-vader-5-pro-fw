@@ -27,7 +27,7 @@ enum {
      * each is read back. */
     CLEAR_TRIES = 3,
     CLEAR_DELAY_MS = 10,
-    /* Safety margins while a native host owns control. Do not mistake a
+    /* Safety margins for a connected wireless player. Do not mistake a
      * held button or meaningful, steady analog/gyro input for an idle player
      * merely because the stock edge/large-stick detector did not change.
      * Thresholds leave headroom for centered sensor noise. */
@@ -92,9 +92,9 @@ static bool exceeds(int16_t value, int16_t limit)
     return value > limit || value < -limit;
 }
 
-static bool claimed_input_active(const Controls *controls)
+static bool wireless_input_active(const Controls *controls)
 {
-    if (!wireless_dongle() || !third_party_active())
+    if (!wireless_dongle() || (!third_party_active() && device_status()->link != LINK_CONNECTED))
         return false;
     if (controls->buttons_valid && controls->buttons.mask)
         return true;
@@ -105,7 +105,7 @@ static bool claimed_input_active(const Controls *controls)
             if (exceeds(controls->sticks[axis], CLAIM_STICK_ACTIVITY))
                 return true;
     }
-    if (controls->imu_valid)
+    if (controls->imu_valid && third_party_active())
         for (unsigned axis = 0; axis < 3; ++axis)
             if (exceeds(controls->gyro[axis], CLAIM_GYRO_ACTIVITY))
                 return true;
@@ -116,7 +116,7 @@ void activity_update(const Inputs *inputs)
 {
     if (!idle_timer_runs())
         return;
-    if (inputs->changed || claimed_input_active(&inputs->controls))
+    if (inputs->changed || wireless_input_active(&inputs->controls))
         reload();
 }
 
