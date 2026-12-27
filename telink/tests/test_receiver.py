@@ -1215,3 +1215,79 @@ def test_pending_commands(trace):
             assert ram[entry + 42] == 1
             receive(trace, ram, b"\xaa\x00\x00")
             assert ram[entry + 41] == 0
+
+
+def test_complete_stick_config_and_truncation_ack(trace):
+    # Main/RF always sends a complete 32-byte report including subtype 06.
+    # A short one may carry a valid link ACK, but may not configure sticks.
+    for seq in (0, 254, 255):
+        ram = initial()
+        ram[offset("stick_resolution")] = 2
+        ram[offset("sequence")] = seq
+        cmd = bytes.fromhex("5aa55303000000")
+        ram[SCRATCH:SCRATCH + len(cmd)] = cmd
+        trace.run("handle_output", ram, RAM + SCRATCH, len(cmd))
+        trace.run("schedule_response", ram)
+        for i in range(2):
+            current = (seq + i) & 255
+            short = bytes.fromhex("5aa5ee0605") + bytes((current, 0))
+            receive(trace, ram, short)
+            assert ram[offset("sequence")] == (current + 1) & 255
+            assert ram[offset("stick_resolution")] == 2
+        q = offset("radio_tx_queue")
+        assert ram[q + 6:q + 8] == bytes((1, 1))
+        full = bytes.fromhex("5aa5ee0605") + bytes(27)
+        receive(trace, ram, full + bytes((ram[offset("sequence")], 0)))
+        assert ram[offset("stick_resolution")] == 5
+
+
+def test_identical_request_after_retirement_is_not_lost(trace):
+    for seq, n in product((0, 1, 254, 255), (8, 32)):
+        ram = initial()
+        ram[offset("sequence")] = seq
+        cmd = bytes.fromhex("5aa55306") + bytes(n - 4)
+        ram[SCRATCH:SCRATCH + n] = cmd
+        trace.run("handle_output", ram, RAM + SCRATCH, n)
+        q = offset("radio_tx_queue")
+        for _ in range(2):
+            trace.run("schedule_response", ram)
+            trace.run("handle_output", ram, RAM + SCRATCH, n)
+            assert ram[q + 6:q + 8] == bytes((1, 0))
+            receive(trace, ram, bytes((0xAA, ram[offset("sequence")], 0)))
+        assert ram[q + 6:q + 8] == bytes((1, 1))
+        trace.run("handle_output", ram, RAM + SCRATCH, n)
+        assert ram[q + 6:q + 8] == bytes((2, 1))
+        trace.run("schedule_response", ram)
+        assert receive(trace, ram, bytes((0xAA, ram[offset("sequence")], 0))) == [("tx", n + 3)]
+        pos = offset("response") + 6
+        assert ram[pos:pos+n] == cmd
+
+
+def test_ba_replacement_does_not_consume_timed_reply(trace):
+    for old, new in ((73, 0), (0, 73)):
+        ram = initial()
+
+        def host(packet):
+            ram[SCRATCH:SCRATCH + len(packet)] = packet
+            trace.run("handle_output", ram, RAM + SCRATCH, len(packet), tick=16)
+
+        host(bytes((0,8,0,old,old,0,0,0)))
+        # A timed feedback stream gets priority over the BA.
+        timed = b"\x5a\xa5\x57\x1b" + bytes(range(4,32))
+        host(timed)
+        trace.run("schedule_response", ram, tick=16)
+        nxt = offset("next_reply")
+        held = ram[nxt:nxt+4]
+        assert held[KIND] == 2
+        host(bytes((0,8,0,new,new,0,0,0)))
+        assert ram[nxt:nxt+4] == held
+        assert receive(trace, ram, b"\xaa\x00\x00") == [("tx",35)]
+        pos = offset("response") + 6
+        assert ram[pos:pos+len(timed)] == timed
+        assert ram[offset("pending") + 41] == 1
+        receive(trace, ram, bytes((0xAA, ram[offset("sequence")], 0)))
+        assert ram[offset("pending") + 41] == 0
+        # The timed ACK must not consume the newer BA; it gets scheduled next.
+        trace.run("schedule_response", ram, tick=16)
+        assert receive(trace, ram, bytes((0xAA, ram[offset("sequence")], 0))) == [("tx", 11)]
+        assert ram[pos:pos+5] == bytes((0x5A,0xA5,0xBA,new,new))
