@@ -6,24 +6,28 @@
 #include "system/live_records.h"
 #include "system/haptic_config.h"
 #include "system/stick_config.h"
+#include "system/rebound_config.h"
 #include "system/settings.h"
 #include <string.h>
 
 static PROFILE_BUFFER Upload upload;
-/* Both small private records require a complete atomic upload. */
+/* All small private records require a complete atomic upload. */
 static uint32_t private_at_begin;
 static uint32_t profile_at_begin;
 static uint8_t private_written;
-_Static_assert(HCFG_SIZE == 8 && DBCF_SIZE == 8, "private record coverage mask");
+_Static_assert(HCFG_SIZE == 8 && DBCF_SIZE == 8 && RBCF_SIZE == 8, "private record coverage mask");
 
 static bool private_kind(CurrentRecord kind)
 {
-    return kind == CURRENT_HAPTIC_CONFIG || kind == CURRENT_STICK_CONFIG;
+    return kind == CURRENT_HAPTIC_CONFIG || kind == CURRENT_STICK_CONFIG ||
+           kind == CURRENT_REBOUND_CONFIG;
 }
 
 static uint32_t private_generation(CurrentRecord kind)
 {
-    return kind == CURRENT_HAPTIC_CONFIG ? hcfg_generation() : dbcf_generation();
+    if (kind == CURRENT_HAPTIC_CONFIG)
+        return hcfg_generation();
+    return kind == CURRENT_STICK_CONFIG ? dbcf_generation() : rbcf_generation();
 }
 
 const Upload *profile_upload(void)
@@ -41,8 +45,12 @@ bool profile_upload_begin(CurrentRecord kind, BlockDigest expected)
 {
     bool supported = kind == CURRENT_LIGHTING || kind == CURRENT_MAPPING;
     if (private_kind(kind)) {
-        uint16_t size = kind == CURRENT_HAPTIC_CONFIG ? HCFG_SIZE : DBCF_SIZE;
-        bool available = kind == CURRENT_HAPTIC_CONFIG ? hcfg_available() : dbcf_available();
+        uint16_t size = kind == CURRENT_HAPTIC_CONFIG  ? HCFG_SIZE
+                        : kind == CURRENT_STICK_CONFIG ? DBCF_SIZE
+                                                       : RBCF_SIZE;
+        bool available = kind == CURRENT_HAPTIC_CONFIG  ? hcfg_available()
+                         : kind == CURRENT_STICK_CONFIG ? dbcf_available()
+                                                        : rbcf_available();
         if (expected.size != size || !available)
             return fail();
         supported = true;
@@ -140,8 +148,8 @@ bool profile_upload_commit(BlockDigest announced, BlockDigest *held)
 {
     /* SS5 accepts a COMMIT with matching digest even when status is not OK.
      * Refuse a stale slot-scoped transfer with a nonmatching digest. The
-     * private HCFG and DBCF clients also track the echoed slot; an accepted
-     * DBCF commit is global and its queued save is independent of later slot
+     * private HCFG, DBCF and RBCF clients also track the echoed slot; an accepted
+     * DBCF or RBCF commit is global and its queued save is independent of later slot
      * changes, but a pre-commit upload cannot apply after a slot reload. */
     bool private = private_kind(upload.kind);
     if (((upload.kind == CURRENT_MAPPING || upload.kind == CURRENT_LIGHTING || private) &&

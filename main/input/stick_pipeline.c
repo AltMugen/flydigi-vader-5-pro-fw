@@ -5,9 +5,11 @@
 #include "input/rebound.h"
 #include "base/ram_code.h"
 #include <stdbool.h>
+#include <string.h>
 
 /* BSS zero preserves the factory behaviour even before settings load. */
 static bool debounce_disabled;
+static bool rebound_disabled;
 
 void stick_debounce_enable(bool enabled)
 {
@@ -17,6 +19,16 @@ void stick_debounce_enable(bool enabled)
 bool stick_debounce_enabled(void)
 {
     return !debounce_disabled;
+}
+
+void stick_rebound_enable(bool enabled)
+{
+    rebound_disabled = !enabled;
+}
+
+bool stick_rebound_enabled(void)
+{
+    return !rebound_disabled;
 }
 
 static inline void sample_axis(StickCalibration *cal, unsigned i, int32_t value)
@@ -189,7 +201,15 @@ static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *ax
     for (uint8_t i = 0; i < STICK_AXES; ++i)
         axes[i] = scale_axis(cal, i, raw[i], range);
 
-    rebound_apply(&cal->rebound, axes, ms);
+    if (rebound_disabled) {
+        /* Track real samples even while bypassing output, so enabling the
+         * filter again cannot resurrect a stale gate or ramp. */
+        int16_t scratch[STICK_AXES];
+        memcpy(scratch, axes, sizeof scratch);
+        rebound_apply(&cal->rebound, scratch, ms);
+    } else {
+        rebound_apply(&cal->rebound, axes, ms);
+    }
     for (int8_t i = 0; i < STICK_AXES; ++i) {
         int16_t output = debounce_disabled ? axes[i] : suppress_jitter(axes[i], cal->previous[i]);
         cal->previous[i] = output;

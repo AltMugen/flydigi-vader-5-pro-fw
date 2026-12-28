@@ -148,7 +148,8 @@ def test_shortcut_and_local_edit_same_pass(fw, store):
     assert mapping == other and fw.call(sym('cache_slot')) == 1
     assert ack[:2] == b'\2\0' and store[b'dev_map_1'] == target
 
-def test_easyflash_cold_start():
+@pytest.mark.parametrize("kind,magic,load", [(13, b"DBCF", "dbcf_load"), (14, b"RBCF", "rbcf_load")])
+def test_easyflash_cold_start(kind, magic, load):
     # Keep EasyFlash itself running. Only the flash peripheral is emulated.
     from preempt import Flash, Preempted
     start, size, limit = 0x080e0000, 0x20000, 20000000
@@ -160,28 +161,28 @@ def test_easyflash_cold_start():
         m.cpu.mem_write(start, area)
         m.call(sym('storage_init'), limit=limit)
         assert m.cpu.mem_read(sym('storage_is_ready'), 1)[0] == 1
-        m.call(sym('dbcf_load'), limit=limit)
+        m.call(sym(load), limit=limit)
         m.call(sym('hcfg_load'), 0, limit=limit)
         assert not hw.trouble
         return m, hw
     f, model = boot(b'\xff'*size)
-    off = b'DBCF\1\0\0\0'
+    off = magic + b'\1\0\0\0'
     before = bytes(f.cpu.mem_read(start, size))
-    stock.begin(f, 13, off)
+    stock.begin(f, kind, off)
     assert stock.commit(f, off)[:2] == b'\2\0'
-    assert read_block(f, 13)[1] == b'DBCF\1\1\1\0'
+    assert read_block(f, kind)[1] == magic + b'\1\1\1\0'
     assert bytes(f.cpu.mem_read(start,size)) == before
     f.call(sym('device_update'),0,limit=limit)
-    assert read_block(f, 13)[1] == off
+    assert read_block(f, kind)[1] == off
     assert not model.trouble
     f, model = boot(bytes(f.cpu.mem_read(start,size)))
-    assert not model.erased and read_block(f,13)[1] == off
+    assert not model.erased and read_block(f,kind)[1] == off
     assert read_block(f,12)[1] == stock.config(0)
     assert exchange(f, 0xaf, b'\x80')[2] == 0
     f.call(sym('device_update'),0,limit=limit)
     assert not model.trouble
     f, model = boot(bytes(f.cpu.mem_read(start,size)))
-    assert not model.erased and read_block(f,13)[1] == b'DBCF\1\1\0\0'
+    assert not model.erased and read_block(f,kind)[1] == magic + b'\1\1\0\0'
 
 def test_no_initialized_flash(fw):
     # No storage_init. The real EasyFlash entry point must reject the save.

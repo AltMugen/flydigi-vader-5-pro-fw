@@ -5,6 +5,7 @@
 #include "system/live_records.h"
 #include "system/haptic_config.h"
 #include "system/stick_config.h"
+#include "system/rebound_config.h"
 
 static uint32_t generation;
 static bool hcfg_present = true;
@@ -30,6 +31,16 @@ bool dbcf_available(void)
 uint32_t dbcf_generation(void)
 {
     return dbgeneration;
+}
+static uint32_t rbgeneration;
+static bool rbcf_present = true;
+bool rbcf_available(void)
+{
+    return rbcf_present;
+}
+uint32_t rbcf_generation(void)
+{
+    return rbgeneration;
 }
 #include <assert.h>
 #include <stdio.h>
@@ -463,6 +474,29 @@ static void check_dbcf(void)
     dbcf_present = true;
 }
 
+static void check_rbcf(void)
+{
+    const uint8_t c[8] = {'R', 'B', 'C', 'F', 1, 0, 0, 0};
+    BlockDigest d = digest(c, sizeof c), held;
+    assert(profile_upload_begin(CURRENT_REBOUND_CONFIG, d));
+    /* Zero-filled reserved bytes are still required, not implied. */
+    assert(profile_upload_write(0, c, 6));
+    assert(!profile_upload_commit(d, &held));
+    assert(profile_upload_begin(CURRENT_REBOUND_CONFIG, d));
+    assert(profile_upload_write(0, c, 8));
+    ++rbgeneration;
+    assert(!profile_upload_commit(d, &held));
+    assert(profile_upload_begin(CURRENT_REBOUND_CONFIG, d));
+    assert(!profile_upload_splice(0, 0, c, 1));
+    assert(profile_upload_begin(CURRENT_REBOUND_CONFIG, d));
+    assert(profile_upload_write(4, c + 4, 4));
+    assert(profile_upload_write(0, c, 4));
+    expect_applied(CURRENT_REBOUND_CONFIG, c, sizeof c);
+    rbcf_present = false;
+    assert(!profile_upload_begin(CURRENT_REBOUND_CONFIG, d));
+    rbcf_present = true;
+}
+
 static void check_profile_generation(void)
 {
     const uint8_t bytes[3] = {1, 2, 3};
@@ -476,10 +510,12 @@ static void check_profile_generation(void)
     assert(profile_upload_begin(CURRENT_LIGHTING, expected));
     assert(profile_upload_write(0, bytes, sizeof bytes));
     expect_applied(CURRENT_LIGHTING, bytes, sizeof bytes);
-    const CurrentRecord kinds[] = {CURRENT_HAPTIC_CONFIG, CURRENT_STICK_CONFIG};
+    const CurrentRecord kinds[] = {CURRENT_HAPTIC_CONFIG, CURRENT_STICK_CONFIG,
+                                   CURRENT_REBOUND_CONFIG};
     const uint8_t configs[][8] = {{'H', 'C', 'F', 'G', 1, 0, 0, 0},
-                                  {'D', 'B', 'C', 'F', 1, 0, 0, 0}};
-    for (unsigned i = 0; i < 2; ++i) {
+                                  {'D', 'B', 'C', 'F', 1, 0, 0, 0},
+                                  {'R', 'B', 'C', 'F', 1, 0, 0, 0}};
+    for (unsigned i = 0; i < 3; ++i) {
         BlockDigest expected = digest(configs[i], sizeof configs[i]);
         before = applications;
         assert(profile_upload_begin(kinds[i], expected));
@@ -498,6 +534,7 @@ int main(void)
 {
     check_hcfg();
     check_dbcf();
+    check_rbcf();
     check_profile_generation();
     check_begin();
     check_full_upload();

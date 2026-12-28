@@ -15,6 +15,7 @@
 #include "system/live_records.h"
 #include "system/haptic_config.h"
 #include "system/stick_config.h"
+#include "system/rebound_config.h"
 #include "system/settings.h"
 #include "system/status.h"
 #include <stddef.h>
@@ -73,6 +74,8 @@ uint16_t get_snapshot(CurrentRecord kind, uint8_t *out, uint16_t capacity)
             return hcfg_export(out, capacity);
         case CURRENT_STICK_CONFIG:
             return dbcf_export(out, capacity);
+        case CURRENT_REBOUND_CONFIG:
+            return rbcf_export(out, capacity);
 #ifdef F5_DYNAMIC_LIGHTING
         case CURRENT_ANIMATION:
         case CURRENT_LIGHT_STATUS:

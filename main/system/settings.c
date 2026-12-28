@@ -9,6 +9,7 @@
 #include "system/live_records.h"
 #include "system/haptic_config.h"
 #include "system/stick_config.h"
+#include "system/rebound_config.h"
 #include "system/local_edit.h"
 #include "system/modes.h"
 #include "system/pairing.h"
@@ -119,6 +120,7 @@ void load_settings(void)
     load_haptics(state.config.slot);
     hcfg_load(state.config.slot);
     dbcf_load();
+    rbcf_load();
     init_pairing();
 }
 
@@ -215,6 +217,8 @@ void reset_records(ResetMask mask)
         reset_record(KEY_GLOBAL, &state.config.global, sizeof(state.config.global));
         if (!dbcf_reset())
             trace_log("DBCF reset failed");
+        if (!rbcf_reset())
+            trace_log("RBCF reset failed");
     }
     for (uint8_t i = 0; i < scope.count; ++i)
         reset_slot_records(scope.first + i);
@@ -453,4 +457,5 @@ void settings_update(Inputs *inputs)
     cache_tick(1);
     process_config_requests();
     dbcf_service();
+    rbcf_service();
 }

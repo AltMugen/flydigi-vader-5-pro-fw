@@ -15,6 +15,7 @@
 #include "system/settings.h"
 #include "system/haptic_config.h"
 #include "system/stick_config.h"
+#include "system/rebound_config.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -482,9 +483,10 @@ static void read_page(const PageRequest *request, uint8_t *reply)
         send_page(reply, REPLY_UNAVAILABLE, kind, 0, index, NULL, 0);
         return;
     }
-    uint8_t private_size = kind == CURRENT_HAPTIC_CONFIG  ? HCFG_SIZE
-                           : kind == CURRENT_STICK_CONFIG ? DBCF_SIZE
-                                                          : 0;
+    uint8_t private_size = kind == CURRENT_HAPTIC_CONFIG    ? HCFG_SIZE
+                           : kind == CURRENT_STICK_CONFIG   ? DBCF_SIZE
+                           : kind == CURRENT_REBOUND_CONFIG ? RBCF_SIZE
+                                                            : 0;
     if (private_size && (index || count < private_size)) {
         send_page(reply, REPLY_BAD_LENGTH, kind, private_size, index, NULL, 0);
         return;
