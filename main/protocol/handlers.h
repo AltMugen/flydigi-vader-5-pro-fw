@@ -26,6 +26,8 @@ Handler reboot, power_off, service_sequence;
 
 /* option_commands.c */
 Handler set_options;
+Handler get_stick_options;
+Handler set_stick_options;
 
 /* profiles.c */
 Handler profile_list, profile_select, profile_read, profile_write, profile_save, profile_reset;

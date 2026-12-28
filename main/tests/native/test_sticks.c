@@ -122,6 +122,79 @@ static void check_centers(void)
     puts("Automatic and manual centers and the limits of an axis passed");
 }
 
+/* Full-pipeline release with an opposite-side overshoot from a held edge.
+ * Compare two instances consuming the same samples; only output filtering
+ * may differ while disabled, not the rebound detector or calibration. */
+static void check_rebound(void)
+{
+    StickCalibration on, off;
+    int16_t filtered[STICK_AXES], bypassed[STICK_AXES];
+    stick_init(&on);
+    stick_auto_center(&on, false);
+    for (unsigned i = 0; i < STICK_AXES; ++i) {
+        on.limits.center[i] = 0;
+        on.limits.minimum[i] = -10000;
+        on.limits.maximum[i] = 10000;
+    }
+    off = on;
+    assert(stick_filters() == STICK_FILTERS);
+    stick_filters_set(stick_filters() & ~STICK_JITTER);
+    const int16_t release[] = {9156, 9156, 9156, 9156, 9156, 4578, -1200, 900, -600, 300};
+    for (unsigned i = 0; i < sizeof release / sizeof *release; ++i) {
+        int16_t x = release[i];
+        const int16_t raw[STICK_AXES] = {x, 0, 0, -x};
+        stick_filters_set(stick_filters() | STICK_REBOUND);
+        process_sticks(&on, raw, filtered, 1);
+        stick_filters_set(stick_filters() & ~STICK_REBOUND);
+        process_sticks(&off, raw, bypassed, 1);
+        assert(!memcmp(&on.rebound, &off.rebound, sizeof on.rebound));
+        assert(!memcmp(&on.limits, &off.limits, sizeof on.limits));
+        assert(off.previous[0] == bypassed[0]);
+        if (i < 6)
+            assert(!memcmp(filtered, bypassed, sizeof filtered));
+        if (i == 6) {
+            assert(on.rebound.stick[LEFT].gate.active);
+            assert(on.rebound.stick[RIGHT].gate.active);
+            assert(bypassed[0] < -3900 && bypassed[3] > 3900);
+            assert(filtered[0] > -100 && filtered[3] < 100);
+        }
+    }
+    stick_filters_set(stick_filters() | STICK_REBOUND);
+    const int16_t tail[STICK_AXES] = {-200, 0, 0, 200};
+    process_sticks(&off, tail, bypassed, 1);
+    process_sticks(&on, tail, filtered, 1);
+    assert(!memcmp(filtered, bypassed, sizeof filtered));
+    assert(!memcmp(&on.rebound, &off.rebound, sizeof on.rebound));
+
+    /* Small jitter still suppressed when rebound is independently off. */
+    stick_init(&cal);
+    stick_auto_center(&cal, false);
+    stick_filters_set(stick_filters() & ~STICK_REBOUND);
+    stick_filters_set(stick_filters() | STICK_JITTER);
+    sample_near(1, 0);
+    for (unsigned i = 0; i < STICK_AXES; ++i)
+        assert(!axes[i]);
+    stick_filters_set(stick_filters() & ~STICK_JITTER);
+    sample_near(1, 0);
+    for (unsigned i = 0; i < STICK_AXES; ++i)
+        assert(axes[i] > 0 && axes[i] <= 24);
+    expect_limits();
+    stick_init(&cal);
+    stick_begin(&cal);
+    sample_near(40, 100);
+    StickCalibration saved = cal;
+    memcpy(bypassed, axes, sizeof bypassed);
+    stick_filters_set(stick_filters() | STICK_REBOUND);
+    stick_filters_set(stick_filters() | STICK_JITTER);
+    stick_init(&cal);
+    stick_begin(&cal);
+    sample_near(40, 100);
+    assert(!memcmp(bypassed, axes, sizeof bypassed));
+    assert(!memcmp(&cal, &saved, sizeof cal));
+    puts("Rebound release, overshoot, live detector history, independent jitter and calibration "
+         "passed");
+}
+
 static TriggerGuard guard;
 
 /* One pass of the triggers. Both answers must agree with what is held. */
@@ -157,6 +230,7 @@ int main(void)
 {
     check_run();
     check_centers();
+    check_rebound();
     check_guard();
     return 0;
 }

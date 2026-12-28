@@ -10,12 +10,14 @@
  * reads itself the same way in telink/common/protocol.h. */
 enum {
     CMD_DEVICE_INFO = 0x01,
+    CMD_STICK_OPTIONS_INFO = 0x03, /* restored 7.1 hardware option flags */
     CMD_SERIAL = 0x04,
     CMD_PROTOCOL_VERSIONS = 0x07,
     CMD_PRODUCT = 0x0f,
     CMD_GET_CONTROL = 0x10, /* whether a third-party program drives the outputs */
     CMD_DINPUT_REPORTS = 0x11,
     CMD_VIBRATION = 0x12,
+    CMD_STICK_OPTIONS = 0x13, /* restored 7.1 hardware option selectors */
     CMD_SET_CONTROL = 0x1c,
     CMD_REBOOT = 0x1d,
     CMD_POWER_OFF = 0x1e,

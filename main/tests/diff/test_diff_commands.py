@@ -331,6 +331,24 @@ def chunks(data, size=20, base=0):
                           data[offset:offset + size]) for offset in range(0, len(data), size)]
 
 
+def check_legacy_stick_options(pair, comparison, start):
+    """Qualified Main-side requests: the two restored settings and the
+    existing auto-center alias. Malformed/unrelated writes do not activate."""
+    info = request(0x03)
+    jitter_off = request(0x13, b"\x05\0")
+    rebound_off = request(0x13, b"\x07\0")
+    center_off = request(0x13, b"\x06\0")
+    center_on = request(0xa0, b"\x19\1")
+    check(pair, comparison, "empty",
+          [info, jitter_off, info, ("update", 1), info, rebound_off,
+           info, ("update", 1), info], start)
+    check(pair, comparison, "empty",
+          [info, center_off, info, center_on, info], start)
+    check(pair, comparison, "empty",
+          [request(0x13, b"\x03\1"), request(0x13, b"\x07\2"),
+           request(0x13, b"\x05"), info], start)
+
+
 def check_profile_reads(pair, comparison, start, name):
     """Pages and digests of every kind, with every count at the edges."""
     for kind in range(10):
@@ -547,6 +565,7 @@ if __name__ == "__main__":
     starts = {name: boot(pair, comparison, name) for name in FLASH}
     start = starts["empty"]
     check_codes(pair, comparison, starts)
+    check_legacy_stick_options(pair, comparison, start)
     check_diagnostics(pair, comparison, start)
     check_injections(pair, comparison, start)
     check_snapshots(pair, comparison, start)

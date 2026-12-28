@@ -5,6 +5,20 @@
 #include "input/rebound.h"
 #include "base/ram_code.h"
 #include <stdbool.h>
+#include <string.h>
+
+/* A zero-initialized policy preserves the current firmware by default. */
+static uint8_t disabled_filters;
+
+uint8_t stick_filters(void)
+{
+    return STICK_FILTERS ^ disabled_filters;
+}
+
+void stick_filters_set(uint8_t enabled)
+{
+    disabled_filters = STICK_FILTERS & ~enabled;
+}
 
 static inline void sample_axis(StickCalibration *cal, unsigned i, int32_t value)
 {
@@ -176,9 +190,17 @@ static void filter_sticks(StickCalibration *cal, const int16_t *raw, int16_t *ax
     for (uint8_t i = 0; i < STICK_AXES; ++i)
         axes[i] = scale_axis(cal, i, raw[i], range);
 
-    rebound_apply(&cal->rebound, axes, ms);
+    if (disabled_filters & STICK_REBOUND) {
+        /* Bypass the output, not the detector history. */
+        int16_t scratch[STICK_AXES];
+        memcpy(scratch, axes, sizeof scratch);
+        rebound_apply(&cal->rebound, scratch, ms);
+    } else {
+        rebound_apply(&cal->rebound, axes, ms);
+    }
     for (int8_t i = 0; i < STICK_AXES; ++i) {
-        int16_t output = suppress_jitter(axes[i], cal->previous[i]);
+        int16_t output =
+            disabled_filters & STICK_JITTER ? axes[i] : suppress_jitter(axes[i], cal->previous[i]);
         cal->previous[i] = output;
         axes[i] = output;
     }

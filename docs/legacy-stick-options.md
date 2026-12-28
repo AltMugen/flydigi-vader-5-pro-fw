@@ -1,8 +1,9 @@
 # Restoring the 7.1.5.4 stick controls
 
-The original Main-side hardware-option selectors are distinct from the
-underlying algorithms. This note records their independently verified behavior
-before making any change to the newer firmware.
+This restores the **Main-side hardware-option selectors and their meaning**,
+not the old algorithms. The firmware remains 7.2.2.8 and preserves its stock
+input processing by default. In particular the newer rebound algorithm is not
+replaced by the 7.1 filter.
 
 ## Evidence from the original 7.1.5.4 Main and SS4
 
@@ -59,3 +60,38 @@ The optional local oracle `main/tools/check-legacy-stick-flags.py` reproduces
 the original Main-side selector/readback evidence and the two numerical
 traces, from a user-supplied original image. It neither distributes the
 original firmware nor accesses a physical controller.
+
+## Restored use in 7.2
+
+The existing full-checksum Main transport accepts a 0x13 request with exactly
+two payload bytes, selector and 0/1. This patch restores selectors 5, 6, 7 only.
+The success reply retains the value at byte 5, as observed in the original
+Main. The 0x03 zero-payload query advertises only the restored capabilities
+and returns their live status at the original bit positions. Other legacy
+selectors, unsupported capabilities, bad payload lengths and invalid values
+are refused. Selector 6 also changes the existing native 0xA0 option 0x19
+field; it does not introduce another auto-center state.
+
+Both stick settings are stored globally in a separate versioned EasyFlash
+record (`f5.stick_filters`), so the vendor 80-byte `sys.gcfg` stays unchanged.
+The live setting changes immediately as in 7.1, the settings task performs
+the save and readback, and a failed verification restores the previously
+loaded/verified policy. Global reset restores both enabled and cancels pending
+writes; individual profile resets leave them alone. Missing/invalid storage
+retains the stock 7.2 default. No flash write is done in the command handler.
+
+For the 7.2 stick pipeline the debounce selector controls the final small-axis
+hysteresis and the rebound selector controls the existing post-calibration
+rebound output; the detector keeps tracking actual samples even while its
+output is bypassed. Calibration, ADC smoothing, triggers, mapping, the
+other existing 7.2 commands and both enabled algorithms remain unchanged.
+This is a deliberately bounded compatibility patch for the **controls**.
+
+SS4's HID framing/ack translation uses a distinct interface from the
+Main-facing packet. The archived SDK and Main-side evidence establish the
+option meanings, but not end-to-end translation through current SI/RF
+firmwares with SS4. Before claiming SS4 interoperability, capture the real
+selector command and response via cable and dongle on V1 and V2 and confirm
+the UI enumerates these controls and reads back after physical reboot.
+Test the SS5/native API in parallel, and measure stick release/noise with
+each switch state. Without those checks this is a local candidate only.

@@ -10,6 +10,8 @@ static inline void layout_storage(void)
     OFFSET(Change, source);
     OFFSET(ChangeQueue, read);
     OFFSET(GlobalConfig, stick_bits);
+    OFFSET(GlobalConfig, auto_center);
+    OFFSET(GlobalConfig, sleep_minutes);
     OFFSET(Inputs, controls.buttons.bytes[3]);
     OFFSET(Inputs, controls.gyro);
     OFFSET(Inputs, controls.imu_valid);

@@ -73,6 +73,7 @@ def test_load(fw):
     fw.stub(SAVE, save, 3)
     fw.stub(sym("read_mode_switch"), lambda: position, 0)
     fw.stub(sym("load_calibration"), lambda: events.append("calibrate"), 0)
+    fw.stub(sym("load_stick_filters"), lambda: None, 0)
     fw.stub(sym("reset_record"), lambda key, out, n: events.append(("reset", key, n)), 3)
     fw.stub(sym("init_pairing"), lambda: events.append("init"), 0)
 
@@ -119,6 +120,7 @@ def test_load_order(fw):
     note_calls(fw, events, *starts, ("read_mode_switch", 0), ("load_calibration", 0),
                ("init_pairing", 0), ("reset_record", 3), ("save_record", 3))
     fw.stub(sym("load_record"), lambda key, out, size: events.append(("load", key)) or 0, 3)
+    fw.stub(sym("load_stick_filters"), lambda: None, 0)
     loads = [("read_mode_switch",), ("load", 21), ("load", 31)]
     for _ in range(2):
         events.clear()
@@ -363,6 +365,7 @@ def test_resets(fw):
 
     fw.stub(sym("delete_blob"), lambda key: events.append(("delete", key)), 1)
     fw.stub(sym("reset_record"), lambda key, out, n: events.append(("reset", key, n)), 3)
+    fw.stub(sym("reset_stick_filters"), lambda: events.append(("reset_stick_filters",)), 0)
     fw.stub(sym("load_record"), read, 3)
     fw.stub(sym("load_calibration"), lambda: events.append("calibrate"), 0)
     fw.stub(sym("cache_invalidate"), lambda: events.append("invalidate"), 0)
@@ -388,7 +391,7 @@ def test_resets(fw):
 
         expected, cancelled = [], set()
         if mask == 0x80 or mask >= 0xfd:
-            expected.extend([("delete", 31), ("reset", 31, 80)])
+            expected.extend([("delete", 31), ("reset", 31, 80), ("reset_stick_filters",)])
             cancelled.add(31)
         slots = range(8 if mask == 0xfd else 4) if mask >= 0xfd else []
         for index in [mask] if mask < 4 else slots:

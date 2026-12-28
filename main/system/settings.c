@@ -1,4 +1,5 @@
 #include "system/settings.h"
+#include "system/stick_filters.h"
 #include "storage/keys.h"
 #include "system/change_queue.h"
 #include "system/companion_power.h"
@@ -106,6 +107,7 @@ void load_settings(void)
     if (old != bits)
         save_record(KEY_GLOBAL, &state.config.global, sizeof(state.config.global));
     load_calibration();
+    load_stick_filters();
 
     settings_clamp_slot();
     load_haptics(state.config.slot);
@@ -195,6 +197,7 @@ void reset_records(ResetMask mask)
         write_queue_cancel(KEY_GLOBAL);
         delete_blob(KEY_GLOBAL);
         reset_record(KEY_GLOBAL, &state.config.global, sizeof(state.config.global));
+        reset_stick_filters();
     }
     for (uint8_t i = 0; i < scope.count; ++i)
         reset_slot_records(scope.first + i);
@@ -401,4 +404,5 @@ void settings_update(Inputs *inputs)
     write_queue_tick();
     cache_tick(1);
     process_config_requests();
+    save_stick_filters();
 }
