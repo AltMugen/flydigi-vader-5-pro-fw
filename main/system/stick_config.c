@@ -77,11 +77,16 @@ static bool persist(const uint8_t data[DBCF_SIZE])
 
 bool dbcf_commit(const uint8_t *data, uint16_t size)
 {
-    if (!dbcf_available() || !valid(data, size))
+    return valid(data, size) && dbcf_set_enabled(data[5]);
+}
+
+bool dbcf_set_enabled(bool enabled)
+{
+    if (!dbcf_available())
         return false;
-    if (status == DBCF_SETTLED && data[5] == stick_debounce_enabled())
+    if (status == DBCF_SETTLED && enabled == stick_debounce_enabled())
         return true;
-    requested = data[5];
+    requested = enabled;
     status = DBCF_PENDING;
     ++generation;
     return true;

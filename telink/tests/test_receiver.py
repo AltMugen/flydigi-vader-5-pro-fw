@@ -1363,3 +1363,23 @@ def test_motor_compaction_preserves_wrapped_fifo(trace):
         assert contents(ram) == expected, (tail,mask,action)
         assert ram[q+7] == tail
         assert ram[q+6] == (tail+len(expected)) & 255
+
+
+def test_stock_stick_option_frames(trace):
+    """Normal 03/13 full host reports enter the receiver FIFO unchanged."""
+    ram = initial()
+    frames = (b"\x5a\xa5\x03\x02", b"\x5a\xa5\x13\x04\x05\0",
+              b"\x5a\xa5\x13\x04\x07\1")
+    reports = []
+    for prefix in frames:
+        padded = prefix.ljust(31, b"\0")
+        report = padded + bytes([sum(padded[2:]) & 255])
+        reports.append(report)
+        ram[SCRATCH:SCRATCH + 32] = report
+        trace.run("handle_output", ram, RAM + SCRATCH, 32)
+    q = offset("radio_tx_queue")
+    assert ram[q + 6:q + 8] == bytes([len(frames), 0])
+    pos = offset("radio_tx_pool")
+    for report in reports:
+        assert ram[pos + 2:pos + 36] == report + bytes(2)
+        pos += 39

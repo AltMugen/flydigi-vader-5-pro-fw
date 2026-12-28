@@ -77,11 +77,16 @@ static bool persist(const uint8_t data[RBCF_SIZE])
 
 bool rbcf_commit(const uint8_t *data, uint16_t size)
 {
-    if (!rbcf_available() || !valid(data, size))
+    return valid(data, size) && rbcf_set_enabled(data[5]);
+}
+
+bool rbcf_set_enabled(bool enabled)
+{
+    if (!rbcf_available())
         return false;
-    if (status == RBCF_SETTLED && data[5] == stick_rebound_enabled())
+    if (status == RBCF_SETTLED && enabled == stick_rebound_enabled())
         return true;
-    requested = data[5];
+    requested = enabled;
     status = RBCF_PENDING;
     ++generation;
     return true;

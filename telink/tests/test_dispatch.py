@@ -434,3 +434,30 @@ def test_output_flags():
         assert out[flags] == expected
     track.finish("track_output")
     expire.finish("expire_output across timer wrap")
+
+
+def test_stock_stick_option_frames():
+    """Ordinary full native 03/13 frames reach Main, directly and via RF."""
+    direct = Boundary(symbols["handle_output"], {UART_REPLY})
+    wireless = Boundary(symbols["receive_payload"], {UART_REPLY})
+    packet = offset("receive_buffer")
+    body = packet + 6
+    ram = bytearray(0x4000)
+    frames = (b"\x5a\xa5\x03\x02", b"\x5a\xa5\x13\x04\x05\0",
+              b"\x5a\xa5\x03\x02", b"\x5a\xa5\x13\x04\x07\1",
+              b"\x5a\xa5\x03\x02")
+    for number, prefix in enumerate(frames):
+        padded = prefix.ljust(31, b"\0")
+        report = padded + bytes([sum(padded[2:]) & 255])
+        ram[SCRATCH - RAM:SCRATCH - RAM + 32] = report
+        trace, _, *_ = direct.check(ram, SCRATCH, 32)
+        assert trace == [(UART_REPLY, 32, report)]
+        ram[packet + 4] = 35
+        ram[body:body + 34] = report + bytes((number, 0))
+        trace, out, *_ = wireless.check(ram, RAM + packet)
+        assert trace == [(UART_REPLY, 32, report)]
+        ram[:len(out)] = out
+    # Wireless generic duplicates are intentionally suppressed until timeout
+    # or another frame changes the cache; never claim identical polls are sent.
+    trace, _, *_ = wireless.check(ram, RAM + packet)
+    assert trace == []

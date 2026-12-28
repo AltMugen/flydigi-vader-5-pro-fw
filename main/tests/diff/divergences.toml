@@ -745,3 +745,8 @@ the full observed flash-write traces match the factory in these cases."""
 title = "Opt-in RBCF v1 current configuration read"
 commit = "Add independent stick rebound compensation control"
 why = "Kind 14 is a private RBCF record. The factory refuses that diagnostic read. The new firmware returns its default enabled state from absent named storage and can be completed; no write or legacy setting change is performed."
+
+[DV-82]
+title = "Native legacy selector aliases for the global stick filters"
+commit = "Restore stock stick option commands on the shared filter state"
+why = "Factory Main 7.2.2.8 does not answer command 03 or the hardware configuration command 13. Restore read and selectors 5/6/7 from 7.1, preserving effective 7.2 filters and using the existing DBCF/RBCF queues and named records. Unsupported selectors and malformed requests remain refused. Exact read replies, explicit queued write sequences, and storage writes only are recorded."

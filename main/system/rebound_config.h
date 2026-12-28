@@ -13,6 +13,7 @@ uint32_t rbcf_generation(void);
 uint16_t rbcf_export(uint8_t *out, uint16_t capacity);
 /* Queue, not durable acknowledgement. Service in settings task only. */
 bool rbcf_commit(const uint8_t *data, uint16_t size);
+bool rbcf_set_enabled(bool enabled);
 void rbcf_service(void);
 
 #endif
